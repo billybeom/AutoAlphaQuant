@@ -8,6 +8,10 @@
 // 🆕 R278(01 §8 미결 227 · 계약 v1.37 §46 K323) — 현금 축 원천 = 그 계좌 원화 `cash_flow`(별칭) + 그 계좌(`order_intents.account`)
 //    KR 브로커 체결 대금 · 기준일까지(수량 축과 같은 «그날» = 집행일) · 계좌를 모르는 현금 · 체결 = 모름 · 셈 = core.
 //    🔴 이 패키지는 Decimal 을 쓰지 않는다 — 원천 사실만 읽어 넘긴다(셈 · 판정 = core `selfReportLedgerCashOf`).
+// 🆕 R280(01 §8 미결 226 · 계약 v1.37 §46 K320 · K321 ④) — 0오차 실사 = 그 계좌의 기준일까지 열린 자가 보고 차이 전부 RESOLVED · 그 뒤
+//    `ADVICE_LEDGER_UNVERIFIED` 가 서 있고 대응 계좌 전부가 발동한 날 이후 기준일 0오차면 같은 트랜잭션에서 내린다(수동 해제 0).
+//    🔴 같은 달 · 같은 계좌 다시 실사 = 없다(위 «한 번» 그대로) — 결과가 원장 값을 보여 준 뒤 같은 기준일을 다시 받으면 그 숫자를 옮겨
+//    적는 것으로 0오차가 된다(앵커링 · 02 §3-10) → 계약 창 = 01 §8 미결 260.
 // 🆕 R281(01 §8 미결 256 · 계약 v1.42 §51) — 실사 행에 제출 순간의 현금 축 판정(`cash_check` · `cash_tolerance_krw`)을 같이 적고
 //    결과는 그 칸을 읽는다(읽을 때 다시 정하지 않는다) · 두 칸 = 원장 해시 투영 밖.
 
@@ -42,6 +46,7 @@ import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'fill_sign_sql.dart' show signedFillSql;
 import 'ledger_read_model.dart' show storedLedgerDiffs;
 import 'position_replay_sql.dart' show krSignedFillsAfter;
+import 'self_audit_resolve_source.dart' show releaseAdviceLedgerUnverifiedIn;
 
 /// 정기 실사 원장 원천.
 class SqliteSelfReportSource {
@@ -221,7 +226,8 @@ class SqliteSelfReportSource {
 
   /// 🔴 실사 기록(한 트랜잭션) — [diffs] = 엔진 대조 결과 · [stateLabel] = 엔진 접수증 글자 · 🆕 R281 [cashCheck] ·
   /// [cashToleranceKrw] = 제출 순간 현금 축 판정(core `selfReportCashRecordOf` — 대조함일 때만 허용 오차 · DDL 짝 CHECK) ·
-  /// 같은 기준일 · 계좌 실사가 이미 있으면 [StateError](쓰기 0).
+  /// 같은 기준일 · 계좌 실사가 이미 있으면 [StateError](쓰기 0) · 🆕 R280 [accounts] = 대응 계좌 차례(`ADVICE_LEDGER_UNVERIFIED` 해제
+  /// 판정 — 빈 목록 = 풀지 않는다).
   void record({
     required SelfReportBalance wire,
     required String commandId,
@@ -234,9 +240,11 @@ class SqliteSelfReportSource {
     required RunMode runMode,
     required OperatingMode operatingMode,
     int? leaseEpoch,
+    List<String> accounts = const <String>[],
   }) {
     final String at = reportedAtUtc.toUtc().toIso8601String();
     final String reportId = 'sr_$commandId';
+    final String asOf = wire.asOfTradeDate.yyyyMmDd;
     _db.execute('BEGIN IMMEDIATE');
     try {
       if (_db.select(
@@ -288,6 +296,24 @@ class SqliteSelfReportSource {
           ],
         );
       }
+      if (diffs.isEmpty) {
+        // 🆕 R280 0오차(K320 · K321 ④) — 그 계좌의 기준일까지 열린 자가 보고 차이 전부 RESOLVED.
+        for (final StoredLedgerDiff d in storedLedgerDiffs(_db)) {
+          if (d.pair == LedgerPair.canonSelfReport &&
+              d.status == DiffStatus.open &&
+              d.authoredDate.yyyyMmDd.compareTo(asOf) <= 0 &&
+              selfReportAccountOfDelta(d.delta) == wire.accountAlias) {
+            _db.execute(
+              'UPDATE ledger_diff SET status = ? WHERE diff_id = ? AND status = ?',
+              <Object?>[
+                DiffStatus.resolved.wire,
+                d.diffId,
+                DiffStatus.open.wire,
+              ],
+            );
+          }
+        }
+      }
       _inbox(
         commandId: commandId,
         state: CommandState.executed,
@@ -296,6 +322,12 @@ class SqliteSelfReportSource {
         operatingMode: operatingMode,
         leaseEpoch: leaseEpoch,
         payloadDigest: selfReportPayloadDigestOf(wire),
+      );
+      // 🆕 R280(K321 ④) — 플래그 해제 = 같은 트랜잭션(서 있고 · 대응 계좌 전부가 발동한 날 이후 기준일 0오차).
+      releaseAdviceLedgerUnverifiedIn(
+        _db,
+        accounts: accounts,
+        nowUtc: reportedAtUtc,
       );
       _db.execute('COMMIT');
     } catch (_) {
@@ -346,4 +378,26 @@ class SqliteSelfReportSource {
       payloadDigest,
     ],
   );
+}
+
+/// 🆕 R280 — 계좌 → 가장 늦은 0오차 실사 기준일(실사가 있고 그 실사가 남긴 차이 행 0 — 상태 무관 · `zeroErrorAudit` 와 같은 뜻: 나중
+/// 0오차 실사가 닫은 옛 차이도 «0오차 아님» 그대로 · 없음 = 빠짐).
+Map<String, TradeDate> latestZeroErrorByAccountIn(Database db) {
+  final Set<(String, String)> withDiff = <(String, String)>{
+    for (final StoredLedgerDiff d in storedLedgerDiffs(db))
+      if (d.pair == LedgerPair.canonSelfReport)
+        if (selfReportAccountOfDelta(d.delta) case final String a)
+          (d.authoredDate.yyyyMmDd, a),
+  };
+  final Map<String, TradeDate> out = <String, TradeDate>{};
+  for (final Row r in db.select(
+    'SELECT DISTINCT as_of_trade_date AS d, account_alias AS a FROM self_report_balance '
+    'ORDER BY as_of_trade_date DESC, account_alias',
+  )) {
+    final String a = r['a'] as String;
+    final String d = r['d'] as String;
+    if (out.containsKey(a) || withDiff.contains((d, a))) continue;
+    out[a] = TradeDate(d);
+  }
+  return out;
 }
