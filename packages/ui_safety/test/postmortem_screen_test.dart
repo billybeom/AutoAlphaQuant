@@ -65,6 +65,29 @@ class _Actions extends UnimplementedSafetyActions {
   }
 }
 
+class _Saves extends UnimplementedSafetyActions {
+  @override
+  Future<SafetyActionResult> runPostmortem(
+    PostmortemSubmission submission,
+  ) async => const SafetyActionResult(
+    actionRunId: 'run-ok',
+    id: SafetyActionId.postmortemRecord,
+    level: UiLevel.ok,
+    headline: '사후 검토를 저장했습니다.',
+    retryable: false,
+  );
+}
+
+class _Later extends UnimplementedSafetyActions {
+  _Later(this._result);
+
+  final Future<SafetyActionResult> _result;
+
+  @override
+  Future<SafetyActionResult> runPostmortem(PostmortemSubmission submission) =>
+      _result;
+}
+
 Future<(_Repo, _Links)> _pump(WidgetTester t, {SafetyActions? actions}) async {
   t.view.physicalSize = const Size(800, 3000);
   t.view.devicePixelRatio = 1;
@@ -159,6 +182,144 @@ void main() {
     ]);
     expect(find.text('엔진 결과 글 (POSTMORTEM_BLANK)'), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('🔴 저장하면 닫히는 건(SEV2) = 행이 목록에서 빠져도 결과 문장은 남는다', (
+    WidgetTester t,
+  ) async {
+    final (_Repo repo, _Links _) = await _pump(t, actions: _Saves());
+    final PostmortemRow row = _vm('due').rows.single;
+    await _show(t, repo, _vm('due'));
+    await t.enterText(find.byKey(Key('m54-text-${row.incidentId}')), '원인');
+    await t.tap(find.byKey(Key('m54-submit-${row.incidentId}')));
+    await t.pump();
+    expect(find.text('사후 검토를 저장했습니다.'), findsOneWidget);
+    await _show(t, repo, _vm('empty'));
+    expect(_cards(t), isEmpty);
+    expect(find.text('사후 검토를 저장했습니다.'), findsOneWidget);
+  });
+
+  testWidgets('🔴 행이 남으면(SEV1 · 거부) 결과 문장 = 행 안에 한 줄(머리 아래에 겹쳐 그리지 않는다)', (
+    WidgetTester t,
+  ) async {
+    final (_Repo repo, _Links _) = await _pump(t, actions: _Saves());
+    final PostmortemListVm vm = _vm('written_overdue');
+    final String late = vm.rows.last.incidentId;
+    await _show(t, repo, vm);
+    await t.enterText(find.byKey(Key('m54-text-$late')), '원인');
+    await t.tap(find.byKey(Key('m54-submit-$late')));
+    await t.pump();
+    await _show(t, repo, vm);
+    expect(find.text('사후 검토를 저장했습니다.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(Key('m54-row-$late')),
+        matching: find.text('사후 검토를 저장했습니다.'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('🔴 아래쪽 건을 저장해 빠지면 맨 위로 — 결과 문장이 화면에 보인다', (
+    WidgetTester t,
+  ) async {
+    final (_Repo repo, _Links _) = await _pump(t, actions: _Saves());
+    t.view.physicalSize = const Size(400, 500);
+    final PostmortemRow base = _vm('due').rows.single;
+    PostmortemListVm many(int n) => _vm('due').copyWith(
+      rows: <PostmortemRow>[
+        for (int i = 0; i < n; i++) base.copyWith(incidentId: 'I-$i'),
+      ],
+    );
+    await _show(t, repo, many(6));
+    await t.scrollUntilVisible(
+      find.byKey(const Key('m54-submit-I-5')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    await _show(t, repo, many(5));
+    await t.pump();
+    expect(find.text('사후 검토를 저장했습니다.').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 목록이 결과보다 먼저 와도(원장 쓰기가 먼저 알린다) 맨 위 · 결과 문장은 머리 아래에 보인다', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> done = Completer<SafetyActionResult>();
+    final (_Repo repo, _Links _) = await _pump(t, actions: _Later(done.future));
+    t.view.physicalSize = const Size(400, 500);
+    final PostmortemRow base = _vm('due').rows.single;
+    PostmortemListVm many(int n) => _vm('due').copyWith(
+      rows: <PostmortemRow>[
+        for (int i = 0; i < n; i++) base.copyWith(incidentId: 'I-$i'),
+      ],
+    );
+    await _show(t, repo, many(6));
+    await t.scrollUntilVisible(
+      find.byKey(const Key('m54-submit-I-5')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    await _show(t, repo, many(5));
+    await t.pump();
+    expect(find.text('사후 검토를 저장했습니다.'), findsNothing);
+    done.complete(
+      await _Saves().runPostmortem(
+        const PostmortemSubmission(incidentId: 'I-5', text: ''),
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    expect(find.text('사후 검토를 저장했습니다.').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 맨 위로 = 빠진 순간 한 번만 — 목록이 다시 와도(1분 주기) 쓰던 자리를 옮기지 않는다', (
+    WidgetTester t,
+  ) async {
+    final (_Repo repo, _Links _) = await _pump(t, actions: _Saves());
+    t.view.physicalSize = const Size(400, 500);
+    final PostmortemRow base = _vm('due').rows.single;
+    PostmortemListVm many(int n, String asOf) => _vm('due').copyWith(
+      asOf: _vm('due').asOf.copyWith(label: asOf),
+      rows: <PostmortemRow>[
+        for (int i = 0; i < n; i++) base.copyWith(incidentId: 'I-$i'),
+      ],
+    );
+    double offset() =>
+        t.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+    await _show(t, repo, many(6, '기준 1'));
+    await t.scrollUntilVisible(
+      find.byKey(const Key('m54-submit-I-5')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    final double before = offset();
+    expect(before, greaterThan(0));
+    await _show(t, repo, many(6, '기준 1-1'));
+    await t.pump();
+    expect(offset(), before);
+    await t.tap(find.byKey(const Key('m54-submit-I-5')));
+    await t.pump();
+    await _show(t, repo, many(5, '기준 2'));
+    await t.pump();
+    expect(offset(), 0);
+    await t.drag(find.byKey(const Key('m54-root')), const Offset(0, -300));
+    await t.pump();
+    final double at = offset();
+    expect(at, greaterThan(0));
+    await _show(t, repo, many(5, '기준 3'));
+    await t.pump();
+    expect(offset(), at);
   });
 
   testWidgets('제출 자체 실패 = 정적 문장(지어낸 결과 0)', (WidgetTester t) async {
