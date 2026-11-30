@@ -945,3 +945,14 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | AU-1 | 🆕 `SelfReportCashCheck`(`compared` · `noTolerance` · `ledgerUnknown`) | `enums/ledger.dart` · 실사 한 건의 현금 축 판정(엔진 · 원장 전용) |
 | AU-2 | 🆕 와이어 `COMPARED` · `NO_TOLERANCE` · `LEDGER_UNKNOWN` | `self_report_balance.cash_check` CHECK |
 | AU-3 | 🆕 배치 F 칸 `cash_check` · `cash_tolerance_krw` | `ddl/batch_f_x7_advisory.sql` · 원장 해시 모집단 밖 |
+
+## AV. 🆕 계약 v1.43 (2026-11-30 · 보관 명령 확정의 조건 · `M5-13` 글자) — Dart 이름 4 · 와이어 글자 3
+
+`contractVersion` = **`1.43.0`**. 상태 = 🔄 PR [#371](https://github.com/billybeom/AutoAlphaQuant/pull/371) 열림. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §52 · 13 §8 R286 · 01 §8 미결 258 · 259).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AV-1 | 🆕 `BiometricPurpose.heldCommandsConfirm`(`HELD_COMMANDS_CONFIRM`) | `enums/biometric.dart` · 다섯째 · `SafetyActionId.heldCommandsConfirm` 과 같은 와이어 |
+| AV-2 | 🆕 `BiometricPromptText.heldCommandsConfirm` | `biometric_prompt_text.dart` · 제목 «보관된 명령 확정» |
+| AV-3 | 🆕 `HeldReviewResultCodes.notReplayable`(`HELD_REVIEW_NOT_REPLAYABLE`) | `labels/safety_codes.dart` · 묶음에 다시 처리할 수 있는지 확인되지 않은 명령이 있다 |
+| AV-4 | 🆕 `AdviceRejectCodes.selfReportAlreadyAudited`(`SELF_REPORT_ALREADY_AUDITED`) | `labels/advice_codes.dart` · 다시 건넨 실사의 기준일 · 계좌에 이미 기록된 실사가 있다 |

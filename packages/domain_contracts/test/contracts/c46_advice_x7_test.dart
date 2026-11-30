@@ -1138,7 +1138,8 @@ void main() {
         ]),
         reason: 'v1.12 새 거부 코드 3종의 표본.',
       );
-      expect(AdviceRejectCodes.values, hasLength(18));
+      // 🆕 v1.43(01 §52 · K384) +1.
+      expect(AdviceRejectCodes.values, hasLength(19));
     });
 
     test('C-46 ⑩ L-3 — 유니버스 라벨 · 닫힘 ⇒ 결과 0 · 결과 = 자가보고 쌍 · 원장 수량 키 0', () {

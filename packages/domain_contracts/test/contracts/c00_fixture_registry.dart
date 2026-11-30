@@ -600,6 +600,9 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m5SelfAuditResolveHeldBlocked: FixtureBinding(
     _selfAuditResolveVm,
   ),
+  FixturePaths.m5SelfAuditResolveHeldNotReplayable: FixtureBinding(
+    _selfAuditResolveVm,
+  ),
   FixturePaths.m5SelfAuditResolveClear: FixtureBinding(_selfAuditResolveVm),
   FixturePaths.m5PostmortemListEmpty: FixtureBinding(_postmortemListVm),
   FixturePaths.m5PostmortemListDue: FixtureBinding(_postmortemListVm),

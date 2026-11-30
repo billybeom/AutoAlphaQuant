@@ -341,12 +341,18 @@
 //    대조함일 때만) · 🆕 `enums/ledger.dart` `SelfReportCashCheck` 3(`COMPARED` · `NO_TOLERANCE` · `LEDGER_UNKNOWN`) · C-15 축 +1 ·
 //    🆕 C-75 · 픽스처 402(버전 줄만) — 🆕 tool/gen_v142_self_report_cash_check_fixtures.py. 🔴 두 칸 = 엔진 판정 → 원장 해시 모집단 밖
 //    (투영 칸 · `hash_format_version` 무변경) · 로컬 스키마 v1 동결 전(R20 Q0)이라 표 본문(ALTER 0) · DTO · 창구 · 라우트 · `ui_*` = 0.
+// 🆕 '1.43.0'(보관 명령 확정의 조건 · M5-13 글자 · 01 §52 · 13 §8 R286 · 발주자 위임 2026-11-14 — 권고대로 · K380~) — 미결 258 · 259 작은 창:
+//    `BiometricPurpose` +1(`HELD_COMMANDS_CONFIRM`) · `BiometricPromptText` +1 · `HeldReviewResultCodes` +1(`HELD_REVIEW_NOT_REPLAYABLE`) ·
+//    `AdviceRejectCodes` +1(`SELF_REPORT_ALREADY_AUDITED`) · 확정 = 묶음 전부를 다시 처리할 수 있을 때만(원문 = 기기 로컬 내구 큐 ⓐ — 새 저장 0 ·
+//    `command_inbox` = 지문만 그대로) · 자가 보고 차이 = «다음 실사로 해소» · 행 조치 «실사 결과 보기»(미결 260 발주자 결정) · 🆕 C-76 · 픽스처
+//    402 → 403(신설 1 · 개정 4) — 🆕 tool/gen_v143_held_review_fixtures.py. 🔴 여는 것 0 — 확정은 조립 카드(미결 267) 전까지 막혀 있다 · DDL · DTO 칸 ·
+//    라우트 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.42.0';
+const String contractVersion = '1.43.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

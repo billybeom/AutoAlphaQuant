@@ -898,7 +898,7 @@ export 'src/ops/ledger_views.dart'
         routeLabelOf,
         routeOf,
         selfReportCellOf,
-        selfReportReauditLinkOf,
+        selfReportResultLinkOf,
         severityLabelOf,
         statusLabelOf;
 // 🆕 E11q-c1b — 실전 키 검증 사실(별칭 → 세트 · S3 · 기동 · 설계 13 §8 R196 · 미결 207 ⓑ).

@@ -177,11 +177,13 @@ void main() {
       expect(safetyActions, isNot(contains('runSelfAudit')));
     });
 
-    test('C-70 ④ 일괄 확정 — 거부 사전 3 · 도메인 · 결과 표본 · 버림 코드 0', () {
+    test('C-70 ④ 일괄 확정 — 거부 사전 4(🆕 v1.43 +1) · 도메인 · 결과 표본 · 버림 코드 0', () {
       expect(HeldReviewResultCodes.values, <String>{
         'HELD_REVIEW_STALE',
         'HELD_REVIEW_INTEGRITY_ACTIVE',
         'HELD_REVIEW_ARGS_INVALID',
+        // 🆕 v1.43(01 §52 · K382).
+        'HELD_REVIEW_NOT_REPLAYABLE',
       });
       expect(
         ContractCodes.byDomain['held_review_result'],
@@ -191,7 +193,7 @@ void main() {
       final List<SafetyActionResult> rs = _rows(
         FixturePaths.m5HeldReviewResults,
       ).map(SafetyActionResult.fromJson).toList();
-      expect(rs, hasLength(4));
+      expect(rs, hasLength(5));
       expect(rs.map((SafetyActionResult r) => r.id).toSet(), <SafetyActionId>{
         SafetyActionId.heldCommandsConfirm,
       });
@@ -255,7 +257,9 @@ void main() {
           isNot(RepairRoute.approval),
           reason: 'K320 — X5 정정 대상 아님',
         );
-        expect(r.routeLabel, isNot('승인 필요'));
+        // 🆕 v1.43(K389 · 미결 260) — 같은 달 다시 실사 없음.
+        expect(r.routeLabel, '다음 실사로 해소');
+        expect(r.actionLink?.label, '실사 결과 보기');
         expect(r.actionLink, isNotNull);
         expect(r.actionLink!.deepLink, startsWith(_l3Prefix));
         expect(r.actionLink!.deepLink, isNot(contains('repair-wizard')));
