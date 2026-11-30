@@ -423,7 +423,7 @@ class OperatorSafetyActions implements SafetyActions {
 
   /// 🆕 미결 243 ⓐ(설계 13 §8 R282 · R243 P4 · 계약 v1.39 K345) — `M5-4` postmortem 쓰기: 엔진 저장 `SqliteIncidentStore.recordPostmortem`
   /// (같은 원장 · 판정 = 엔진 — 건 없음 · 빈 글 · 이미 씀 · 한 번만 · SEV2 · SEV3 = 같은 트랜잭션에서 건을 닫음 · SEV1 = 열린 채 ·
-  /// `command_inbox` 멱등) · 원문 그대로(손질 0) · 생체 = 구현 0(서약 · 규칙 변경 선례 · 운영 등급 공통 관문 = 미결 169) ·
+  /// `command_inbox` 멱등) · 제출 글 그대로 넘김(여기서 손질 0 · 엔진이 앞뒤 빈칸만 떼고 적는다 — R63 V2) · 생체 = 구현 0(서약 · 규칙 변경 선례 · 운영 등급 공통 관문 = 미결 169) ·
   /// 결과 글자 = 엔진(`postmortemActionResultOf`) · 닫힌 원장 = `LEDGER_CLOSED`(R279) · 받아들여짐 = 깨어남 한 번(건이 닫힌다).
   @override
   Future<SafetyActionResult> runPostmortem(

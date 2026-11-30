@@ -5,6 +5,8 @@
 // 🔴 쓰기 = 행의 `form` 이 있을 때만 · 제출 = `SafetyActions.runPostmortem(PostmortemSubmission{행 incidentId 그대로, 칸 원문})`
 //    (화면 검증 · 손질 0 — 빈 글 = 엔진 `POSTMORTEM_BLANK`) · 결과 = 엔진 `headline` + `reasonCode` 원문 · 제출 자체 실패 = 정적 문장 ·
 //    확인 대화 0 · 쓰기 주입 null(뷰어 · 기기 id 없음) = 동작 0.
+// 🔴 저장하면 닫히는 건(SEV2 · SEV3)은 행이 목록에서 빠진다 → 마지막 제출의 결과 줄을 머리 아래에 남기고 그 순간 한 번 맨 위로
+//    옮긴다(차단 보드 RECON 해제 선례 — 결과 문장이 행과 함께 사라지지 않게 · 행이 남아 있으면 행 안에만 = 한 줄).
 // 🔴 한 번만 쓴다 — 쓴 행 = 글 읽기 전용 · SEV1 링크(«STOPPED 결정으로») = 엔진이 본문 있을 때만 싣는다 · 여는 곳 = 셸 링크 열기.
 
 import 'package:domain_contracts/domain_contracts.dart';
@@ -49,13 +51,29 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
       <String, SafetyActionResult?>{};
   bool _busy = false;
 
+  /// 마지막으로 제출한 사건 id(행이 빠져도 그 결과 줄을 머리 아래에 남긴다).
+  String? _last;
+  final ScrollController _scroll = ScrollController();
+
   @override
   void dispose() {
     for (final TextEditingController c in _text.values) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
+
+  /// 마지막으로 제출한 건이 이 목록에서 빠졌나(제출 전 · 목록 없음 = 아니다).
+  bool _gone(PostmortemListVm? vm) =>
+      _last != null &&
+      vm != null &&
+      !vm.rows.any((PostmortemRow r) => r.incidentId == _last);
+
+  /// 다음 그림 뒤 맨 위(머리 · 결과 줄)로 — 빠진 순간 한 번뿐(목록은 주기마다 다시 온다 — 쓰던 자리를 옮기지 않는다).
+  void _top() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+  });
 
   TextEditingController _controllerOf(String id) =>
       _text.putIfAbsent(id, TextEditingController.new);
@@ -63,7 +81,10 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
   Future<void> _submit(String id) async {
     final SafetyActions? actions = ref.read(safetyActionsProvider);
     if (actions == null || _busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _last = id;
+    });
     SafetyActionResult? r;
     try {
       r = await actions.runPostmortem(
@@ -214,6 +235,12 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(_listProvider, (
+      AsyncValue<PostmortemListVm>? before,
+      AsyncValue<PostmortemListVm> after,
+    ) {
+      if (!_gone(before?.valueOrNull) && _gone(after.valueOrNull)) _top();
+    });
     final AsyncValue<PostmortemListVm> data = ref.watch(_listProvider);
     final PostmortemListVm? vm = data.valueOrNull;
     if (vm == null) {
@@ -236,6 +263,7 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
     final bool canRun = ref.watch(safetyActionsProvider) != null;
     return ListView(
       key: const Key('m54-root'),
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         Row(
@@ -254,6 +282,7 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
             ),
           ],
         ),
+        if (_gone(vm)) _result(_last!),
         if (vm.emptyLabel != null)
           Padding(
             padding: const EdgeInsets.only(top: 16),
