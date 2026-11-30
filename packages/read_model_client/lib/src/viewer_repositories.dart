@@ -123,7 +123,9 @@ import 'read_model_source.dart'
         ReadModelOrder,
         ReadModelQuery,
         ReadModelRowMissing,
-        ReadModelSource;
+        ReadModelSource,
+        ReadModelSourceFailure,
+        ReadModelSourceFailureKind;
 import 'version_gate.dart' show ReadModelGate, readModelGateOfRow;
 
 /// 🆕 R290 차례 열은 있으나 엔진이 그 표를 보내지 않는다(보유 행 · 안내 수신함 · 이력 — 13 R275 L9).
@@ -205,8 +207,13 @@ final class ViewerReadModels {
   /// 이행 갭(S7-10).
   late final ExecutionGapRepository executionGap = _ViewerExecutionGap(this);
 
-  /// 스키마 버전 게이트(M4-8) — 이 모드의 `rm_config_view` 행. 🔴 행 없음 · 여럿 · 원천 오류(RLS 거부 · 표 부재) =
-  /// `incompatible`(«모름» 상태 없음).
+  /// 스키마 버전 게이트(M4-8) — 이 모드의 `rm_config_view` 행. 🔴 행 없음 · 여럿 · 표 부재 · 그 밖 오류 = `incompatible`
+  /// («모름» 상태 없음).
+  ///
+  /// 🆕 R294 — 원천이 **읽지 못한 것**([ReadModelSourceFailure] · 망 · 서버 · 세션 · 폐기 · 나눠 읽기 어긋남)은 게이트 값이
+  /// 아니라 스트림 **오류**로 흘린다: 판정할 행을 못 받았을 뿐인데 `incompatible`(본문 중단 · 업데이트 안내 · 화면 이동 불가)이
+  /// 되면 지하철에서 앱이 통째로 막힌다(`readModelGateAfter` «전송은 게이트를 바꾸지 않는다»와 같은 규칙).
+  /// 🔴 받는 쪽(조립) = 앞 값이 있으면 그 값 그대로 · **첫 값 전 오류 = 본문을 그리지 않는다**(`ok` 로 치지 않는다).
   Stream<ReadModelGate> watchGate() => source
       .watch(_query(ReadModelTables.configView))
       .map(
@@ -215,11 +222,12 @@ final class ViewerReadModels {
       )
       .transform(
         StreamTransformer<ReadModelGate, ReadModelGate>.fromHandlers(
-          handleError: (
-            Object _,
-            StackTrace _,
-            EventSink<ReadModelGate> sink,
-          ) => sink.add(ReadModelGate.incompatible),
+          handleError:
+              (Object e, StackTrace st, EventSink<ReadModelGate> sink) =>
+                  e is ReadModelSourceFailure &&
+                      e.kind != ReadModelSourceFailureKind.schema
+                  ? sink.addError(e, st)
+                  : sink.add(ReadModelGate.incompatible),
         ),
       );
 

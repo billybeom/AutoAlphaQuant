@@ -1,7 +1,7 @@
 // 🆕 E11-viewer-223(01 §8 미결 223 · 지도 D2) — 뷰어가 읽기 모델 표에 닿는 창구 뼈대(네트워크 0).
 //
-// 🔴 실제 읽기(Supabase 순수 Dart 클라이언트 · RLS select · Realtime)는 이 카드 밖이다 — E11l2(push RPC) 뒤
-//    뷰어 앱 착수 카드가 [ReadModelSource] 를 구현한다(설계 13 §8 R250 · 미결 223 꼬리).
+// 🔴 실제 읽기(PostgREST · RLS select)는 이 파일 밖이다 — 실물 = `supabase/viewer_read_source.dart`(🆕 R294 · 설계 13 §8
+//    R277 VC10 · Realtime 0) · 시험 = 메모리 가짜.
 // 🔴 조회 = 표 하나 · 조건 · 차례 · 개수뿐 — 표 이름 · 열 이름은 계약 상수 안에서만(모르는 표 · 열 = ArgumentError).
 //    조인 · 집계 · 세기는 없다(경계 규칙 ① — 뷰어가 행을 세어 글자를 만들지 않는다).
 // 🆕 R290(R277 VC9 · 01 §48 K339) — 조건 = 같음 · 비지 않음(`<목록>_rank is not null`) · 거래일 범위(양끝 포함) · 목록 안
@@ -10,6 +10,7 @@
 import 'package:domain_contracts/domain_contracts.dart'
     show
         DateRange,
+        OnboardingResultCodes,
         ReadModelColumn,
         ReadModelColumnType,
         ReadModelPushColumns,
@@ -139,8 +140,64 @@ final class ReadModelRowMissing implements Exception {
   String toString() => 'ReadModelRowMissing: $table $key 행 없음';
 }
 
-/// 읽기 모델 원천 — 🔴 구현 = 뷰어 앱 착수 카드(Supabase · E11l2 뒤) · 시험 = 메모리 가짜.
+/// 🆕 R294 원천이 읽지 못한 까닭.
+enum ReadModelSourceFailureKind {
+  /// 주소 · 공개 키 · 기기 id 없음(페어링 전 · 보관 실패).
+  notPaired,
+
+  /// 접근 토큰 없음(세션 없음 · 새로고침 실패).
+  notSignedIn,
+
+  /// 이 기기가 ACTIVE 뷰어가 아니다(행 0 포함) — 자기 기기 행을 **읽었을 때만**(`PAIRING_TOKEN_REVOKED` · V-01 재페어링).
+  revoked,
+
+  /// 401 · 403(토큰을 새로 받아 한 번 더 해도).
+  unauthorized,
+
+  /// 망 · 시간 초과.
+  network,
+
+  /// 서버 오류(5xx).
+  server,
+
+  /// 나눠 읽는 사이 행이 바뀌었다(한 번 더 읽어도) — 섞인 목록을 내지 않는다.
+  unsteady,
+
+  /// 서버가 이 물음을 받아들이지 않았다 — 표 · 열 · 형 · 스키마가 이 빌드와 다르다(서버가 부르는 오류 코드로만).
+  schema,
+
+  /// 그 밖의 HTTP · 응답 꼴(JSON 행 아님 · 전체 개수 없음).
+  badResponse,
+}
+
+/// 🆕 R294 원천이 읽지 못했다 — 부재([ReadModelRowMissing])도 «못 읽는 행»([FormatException])도 아니다.
 ///
+/// 🔴 [FormatException] 이 아닌 까닭 — 게이트는 그것을 `incompatible`(본문 중단 · 업데이트 안내)로 읽는다. 망이 끊긴 것을
+///    «앱을 업데이트하세요»로 그리지 않는다. 🔴 토큰 · 주소 · 키 · 행 값은 [toString] 에 없다.
+final class ReadModelSourceFailure implements Exception {
+  /// 만든다.
+  const ReadModelSourceFailure(this.kind, {this.statusCode});
+
+  /// 까닭.
+  final ReadModelSourceFailureKind kind;
+
+  /// HTTP 상태(있을 때).
+  final int? statusCode;
+
+  /// 계약 코드 — 폐기 = `PAIRING_TOKEN_REVOKED` · 그 밖 = null(상태 코드로 짓지 않는다 · K365).
+  String? get reasonCode => kind == ReadModelSourceFailureKind.revoked
+      ? OnboardingResultCodes.pairingTokenRevoked
+      : null;
+
+  @override
+  String toString() =>
+      'ReadModelSourceFailure(${kind.name}'
+      '${statusCode == null ? '' : ' · $statusCode'})';
+}
+
+/// 읽기 모델 원천 — 실물 = `ViewerReadSource`(🆕 R294 · Supabase) · 시험 = 메모리 가짜.
+///
+/// 🆕 R294 — 읽지 못하면 [ReadModelSourceFailure] 를 낸다(망 · 세션 · 서버를 [FormatException] · 빈 목록으로 바꾸지 않는다).
 /// 🔵 구현 주의(시험 실측) — [watch] 를 `async*` + 변경 스트림 `await for` 로 짜면 구독 취소가 «다음 변경»까지
 ///    끝나지 않는다(목록 봉투 창구가 두 구독을 함께 끊을 때 멈춤) → `StreamController`(onListen · onCancel)로 짓는다.
 abstract interface class ReadModelSource {

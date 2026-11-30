@@ -28,19 +28,26 @@ enum ViewerRestFailure {
 /// 한 번의 호출 결과 — 🔴 본문 = 행 값(기록 금지 · [toString] 에 0).
 final class ViewerRestResult {
   /// 응답을 받았다.
-  const ViewerRestResult.response(int this.statusCode, String this.body)
-    : failure = null;
+  const ViewerRestResult.response(
+    int this.statusCode,
+    String this.body, {
+    this.contentRange,
+  }) : failure = null;
 
   /// 서버에 닿지 못했다.
   const ViewerRestResult.failed(ViewerRestFailure this.failure)
     : statusCode = null,
-      body = null;
+      body = null,
+      contentRange = null;
 
   /// HTTP 상태(응답을 받았을 때).
   final int? statusCode;
 
   /// 본문(응답을 받았을 때).
   final String? body;
+
+  /// 🆕 R294 `Content-Range` 머리(응답에 있을 때 · `0-24/3573` 꼴) — 행 값이 아니다(자리 · 전체 개수).
+  final String? contentRange;
 
   /// 닿지 못한 까닭.
   final ViewerRestFailure? failure;
@@ -88,9 +95,20 @@ final class ViewerRest {
   /// 한 번의 상한.
   final Duration timeout;
 
-  /// `GET /rest/v1/<table>?<query>` — [query] = PostgREST 꼴(`col=eq.값` · `select=a,b`).
-  Future<ViewerRestResult> select(String table, Map<String, String> query) =>
-      _send(<String>['rest', 'v1', table], query: query);
+  /// `GET /rest/v1/<table>?<query>` — [query] = PostgREST 꼴(`col=eq.값` · `select=a,b`) · 🆕 R294 [prefer] = `Prefer` 머리
+  /// (`count=exact` — 전체 개수를 [ViewerRestResult.contentRange] 로 받는다) · [refreshOnForbidden] = 403 에도 토큰을 새로 받아
+  /// 한 번 더(기본) — 주기로 읽는 쪽은 «새로 받아도 403»을 본 뒤 끈다(권한이 없는 표를 읽을 때마다 토큰을 새로 받지 않게).
+  Future<ViewerRestResult> select(
+    String table,
+    Map<String, String> query, {
+    String? prefer,
+    bool refreshOnForbidden = true,
+  }) => _send(
+    <String>['rest', 'v1', table],
+    query: query,
+    prefer: prefer,
+    refreshOnForbidden: refreshOnForbidden,
+  );
 
   /// `POST /rest/v1/<table>` 한 행 넣기 — `Prefer: return=representation`(넣은 행을 돌려받는다 · RLS select 정책이 통과시킬 때).
   Future<ViewerRestResult> insert(String table, Map<String, Object?> row) =>
@@ -109,10 +127,12 @@ final class ViewerRest {
     Map<String, String>? query,
     String? body,
     String? prefer,
+    bool refreshOnForbidden = true,
   }) async {
     final ViewerEndpoint? ep;
     try {
-      ep = await _session.endpoint();
+      // 🆕 R294 세션도 같은 상한 — 보관소 · 새로고침이 끝나지 않으면 주기 읽기가 오류도 없이 영영 멎는다.
+      ep = await _session.endpoint().timeout(timeout);
     } on Object {
       return const ViewerRestResult.failed(ViewerRestFailure.notPaired);
     }
@@ -128,7 +148,8 @@ final class ViewerRest {
       return const ViewerRestResult.failed(ViewerRestFailure.notSignedIn);
     }
     http.Response? r = await _once(uri, ep.publishableKey, token, body, prefer);
-    if (r != null && (r.statusCode == 401 || r.statusCode == 403)) {
+    if (r != null &&
+        (r.statusCode == 401 || (r.statusCode == 403 && refreshOnForbidden))) {
       token = await _token(forceRefresh: true);
       if (token == null) {
         return const ViewerRestResult.failed(ViewerRestFailure.notSignedIn);
@@ -145,12 +166,18 @@ final class ViewerRest {
     } on FormatException {
       text = ''; // UTF-8 아님 = 꼴 아님(행 null).
     }
-    return ViewerRestResult.response(r.statusCode, text);
+    return ViewerRestResult.response(
+      r.statusCode,
+      text,
+      contentRange: r.headers['content-range'],
+    );
   }
 
   Future<String?> _token({bool forceRefresh = false}) async {
     try {
-      final String? t = await _session.accessToken(forceRefresh: forceRefresh);
+      final String? t = await _session
+          .accessToken(forceRefresh: forceRefresh)
+          .timeout(timeout);
       return t == null || t.isEmpty ? null : t;
     } on Object {
       return null;
