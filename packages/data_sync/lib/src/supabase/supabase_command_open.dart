@@ -16,6 +16,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:http/http.dart' as http;
 
 import 'supabase_auth.dart';
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// command_open 이 행을 받지 못한 까닭.
@@ -139,7 +140,7 @@ class SupabaseCommandOpen implements CommandOpenReader {
         statusCode: c,
       );
     }
-    final List<Map<String, Object?>>? rows = _parse(r.body);
+    final List<Map<String, Object?>>? rows = _parse(r);
     return rows == null
         ? CommandOpenResult.failed(
             CommandOpenFailure.badResponse,
@@ -187,13 +188,8 @@ class SupabaseCommandOpen implements CommandOpenReader {
   }
 
   /// 배열(행마다 객체) → 행 — 꼴이 아니면 null(한 행이라도 객체가 아니면 전부 버린다).
-  static List<Map<String, Object?>>? _parse(String text) {
-    Object? body;
-    try {
-      body = jsonDecode(text);
-    } on FormatException {
-      return null;
-    }
+  static List<Map<String, Object?>>? _parse(http.Response r) {
+    final Object? body = supabaseJsonOf(r);
     if (body is! List) return null;
     final List<Map<String, Object?>> out = <Map<String, Object?>>[];
     for (final Object? row in body) {

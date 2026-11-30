@@ -10,13 +10,13 @@
 // 🔴 토큰 · 주소 · 키는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다.
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart'
     show RestartDevice, RestartLease, RestartLedger, SecretVault;
 import 'package:http/http.dart' as http;
 
 import 'supabase_auth.dart';
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// 기기 원장 읽기 실패 종류.
@@ -184,7 +184,7 @@ class SupabaseDeviceLedger {
       );
     }
     // 🔴 JSON = UTF-8(머리 charset 이 빠져도 한글 라벨이 깨지지 않게 바이트로 푼다).
-    final List<Object?>? rows = c == 200 ? _array(r.bodyBytes) : null;
+    final List<Object?>? rows = c == 200 ? _array(r) : null;
     if (rows == null) {
       return (
         null,
@@ -207,13 +207,9 @@ class SupabaseDeviceLedger {
     );
   }
 
-  static List<Object?>? _array(List<int> body) {
-    try {
-      final Object? v = jsonDecode(utf8.decode(body));
-      return v is List<Object?> ? v : null;
-    } on FormatException {
-      return null;
-    }
+  static List<Object?>? _array(http.Response r) {
+    final Object? v = supabaseJsonOf(r);
+    return v is List<Object?> ? v : null;
   }
 
   static DateTime? _time(Object? v) {

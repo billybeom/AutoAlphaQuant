@@ -8,7 +8,6 @@
 // 🔴 토큰 · 주소 · 키는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다.
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart' show DerivedStamp, SecretVault;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -16,6 +15,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:http/http.dart' as http;
 
 import 'supabase_auth.dart';
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// 원격 스탬프 읽기 실패 종류.
@@ -141,7 +141,7 @@ class SupabaseLedgerStampRead implements LedgerStampReader {
         statusCode: c,
       );
     }
-    final List<Object?>? rows = _array(r.bodyBytes);
+    final List<Object?>? rows = _array(r);
     if (rows == null || rows.length > 1) {
       return LedgerStampRead.failed(
         LedgerStampReadFailure.badResponse,
@@ -190,13 +190,9 @@ class SupabaseLedgerStampRead implements LedgerStampReader {
     }
   }
 
-  static List<Object?>? _array(List<int> body) {
-    try {
-      final Object? v = jsonDecode(utf8.decode(body));
-      return v is List<Object?> ? v : null;
-    } on FormatException {
-      return null;
-    }
+  static List<Object?>? _array(http.Response r) {
+    final Object? v = supabaseJsonOf(r);
+    return v is List<Object?> ? v : null;
   }
 
   static DerivedStamp? _stamp(Object? row) {
