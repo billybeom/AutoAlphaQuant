@@ -17,6 +17,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         BlindReviewCard,
         ContributionSetting,
         ContributionVm,
+        DateRange,
         DisclosureGateVm,
         DrawdownContextVm,
         ExecutionGapResult,
@@ -466,8 +467,9 @@ abstract final class ReadModelReaders {
 
 /// `rm_performance_series` 한 행 + 그 시리즈의 `rm_performance_point` 행 → `PerformanceSeries`.
 ///
-/// 🔴 점 = 그 시리즈 행(`metric` · `granularity` · `cumulative` 같음 — 다르면 [FormatException]) · `date` 오름차순
-///    (계약 제외 사유 «date 오름차순 · 뷰어가 다시 정규화하지 않는다») · 결측 점(`value` null)도 행 그대로(K312).
+/// 🔴 점 = 그 시리즈 행(`metric` · `granularity` · `cumulative` 같음 — 다르면 [FormatException]) · **받은 차례 그대로**
+///    (🆕 R290 — 차례 = 조회의 `series_rank` = 그 시리즈 기본 구간의 엔진 차례(K339 · 230 ⓔ) · 이 함수는 다시 정렬하지 않는다) ·
+///    결측 점(`value` null)도 행 그대로(K312).
 PerformanceSeries performanceSeriesOfRows(
   ReadModelRow seriesRow,
   List<ReadModelRow> pointRows,
@@ -476,7 +478,7 @@ PerformanceSeries performanceSeriesOfRows(
     seriesRow,
   );
   const List<String> key = <String>['metric', 'granularity', 'cumulative'];
-  final List<(String, PerfPoint)> points = <(String, PerfPoint)>[];
+  final List<PerfPoint> points = <PerfPoint>[];
   for (final ReadModelRow p in pointRows) {
     for (final String k in key) {
       if (p[k] != seriesRow[k]) {
@@ -485,20 +487,9 @@ PerformanceSeries performanceSeriesOfRows(
         );
       }
     }
-    final Object? date = p['date'];
-    if (date is! String) {
-      throw FormatException(
-        '${ReadModelTables.performancePoint.name}: date 글자 아님',
-      );
-    }
-    points.add((date, ReadModelReaders.perfPoint.fromRow(p)));
+    points.add(ReadModelReaders.perfPoint.fromRow(p));
   }
-  points.sort(
-    ((String, PerfPoint) a, (String, PerfPoint) b) => a.$1.compareTo(b.$1),
-  );
-  return head.copyWith(
-    points: <PerfPoint>[for (final (String, PerfPoint) p in points) p.$2],
-  );
+  return head.copyWith(points: points);
 }
 
 /// `rm_config_view.sleeve_catalog`(DTO 밖 열 · K308) → `ConfigRepository.watchSleeves` 목록(받은 순서).
@@ -518,6 +509,16 @@ List<OpsRhythmRow> opsRhythmOfRow(ReadModelRow row) => _jsonList<OpsRhythmRow>(
   'rhythm',
   OpsRhythmRow.fromJson,
   (OpsRhythmRow v) => v.toJson(),
+);
+
+/// 🆕 R290 `rm_config_view.range_presets`(목록 열 · 계약 v1.39 K341) → `ConfigRepository.watchRangePresets` 목록(엔진 차례 그대로).
+/// 🔴 null(아직 안 채움)은 여기서 빈 목록으로 바꾸지 않는다 — [FormatException](부재 판정 = 부르는 창구 몫).
+List<DateRange> rangePresetsOfRow(ReadModelRow row) => _jsonList<DateRange>(
+  ReadModelTables.configView.name,
+  row,
+  'range_presets',
+  DateRange.fromJson,
+  (DateRange v) => v.toJson(),
 );
 
 List<T> _jsonList<T>(

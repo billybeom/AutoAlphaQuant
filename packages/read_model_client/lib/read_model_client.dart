@@ -18,12 +18,18 @@ export 'src/read_model_rows.dart'
         decodeReadModelJson,
         opsRhythmOfRow,
         performanceSeriesOfRows,
+        rangePresetsOfRow,
         readModelBindingColumns,
         readModelBindingJson,
         sleeveCatalogOfRow;
-// 🆕 E11-viewer-223 — 읽기 모델 원천 창구 뼈대(네트워크 0 · 구현 = 뷰어 앱 착수 카드).
+// 🆕 E11-viewer-223 — 읽기 모델 원천 창구 뼈대(네트워크 0 · 구현 = 뷰어 앱 착수 카드) · 🆕 R290 조건 꼴(비지 않음 · 거래일 범위 · 목록 안).
 export 'src/read_model_source.dart'
-    show ReadModelOrder, ReadModelQuery, ReadModelRowMissing, ReadModelSource;
+    show
+        ReadModelDateSpan,
+        ReadModelOrder,
+        ReadModelQuery,
+        ReadModelRowMissing,
+        ReadModelSource;
 // 🆕 R277(E11m-b · 설계 13 §8 R277) — 뷰어 `CommandApi`(뷰어 4종 INSERT · `command_status` 읽기 · 큐 없음).
 export 'src/supabase/viewer_command_api.dart'
     show ViewerCommandApi, ViewerCommandFailure, ViewerCommandFailureKind;
