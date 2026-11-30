@@ -2,8 +2,8 @@
 // 설계 13 §8 R237 · R240 · R278 · R280).
 //
 // 🔴 해제 경로 = 실사 0오차 통과 하나(06 M5-13) — 수동 해제 0 · 버림 0(«명령은 사실을 잃지 않는다» 01 §10-8).
-// 🔴 `CANON_SELF_REPORT` 차이 = 관측 · 정정 마법사 대상 아님(K320) — 해소 = 그 계좌 다시 실사 0오차(경로 글자 «다시 실사로 해소» ·
-//    행 조치 «다시 실사하기» = 그 달 · 그 계좌 `L-3` — `ledgerDiffRowOf`).
+// 🔴 `CANON_SELF_REPORT` 차이 = 관측 · 정정 마법사 대상 아님(K320) — 같은 달 다시 실사 없음(미결 260) · 그 계좌의 다음 실사에서 맞으면
+//    닫힌다(경로 글자 «다음 실사로 해소» · 행 조치 «실사 결과 보기» = 그 달 · 그 계좌 `L-3` — `ledgerDiffRowOf` · v1.43 K389).
 // 🔴 두 카운터(K321 ② ③ · X7-3):
 //    · 미처리 갭 = 미이행 · 미기록으로 닫힌(만료) 안내 가운데 아직 0오차 실사로 덮이지 않은 가장 이른 것의 마감 뒤 경과 거래일 ·
 //      그날 열린 안내가 0건인 거래일은 세지 않는다(경보 피로 규칙) · 덮임 = 그 안내 계좌(계좌 없음 = 대응 계좌 전부)의 0오차 실사
@@ -17,8 +17,8 @@
 //      🔴 R291 — 그 계좌의 마지막 실사가 0오차이고 열린 자가 보고 차이가 없을 때만 센다(0오차 뒤의 차이를 무시하지 않는다).
 // 🔴 보관 명령(B18 · K319) 검토 = 일괄 확정 하나 — `review_id` = 지금 보관 묶음 스냅숏(접수 차례 명령 id 의 지문) ·
 //    확정 = 그 묶음의 `HELD_FOR_INTEGRITY` 전부 → `RECEIVED`(상태 기계 무변경) · 그 뒤 = 보통 소비 규칙.
-//    🔴 지금은 막아 둔다(01 §8 미결 258) — K319 생체의 목적이 `BiometricPurpose` 에 없고 · 원문을 남기지 않는 종류는 확정 뒤 처리하는
-//    곳이 없다(`RECEIVED` 로 옮기면 목록에서만 사라진다).
+//    🔴 지금은 막아 둔다 — 묶음 전부를 다시 처리할 수 있을 때만(계약 v1.43 K382 · 원문 = 기기 로컬 내구 큐 ⓐ) · 운영 앱이 큐를 잇고
+//    판정을 세우기 전(01 §8 미결 267) = 늘 «확인되지 않음»(쓰기 0).
 
 import 'dart:convert';
 
@@ -48,7 +48,7 @@ abstract final class SelfAuditResolveTexts {
   static String headlineHeld(int n) => '보관된 명령 $n건 — 확정을 기다립니다';
 
   /// 머리 — 열린 자가 보고 차이.
-  static String headlineDiffs(int n) => '열린 자가 보고 차이 $n건 — 다시 실사로 해소합니다';
+  static String headlineDiffs(int n) => '열린 자가 보고 차이 $n건 — 다음 실사에서 맞으면 닫힙니다';
 
   /// 머리 — 해소할 것 없음.
   static const String headlineClear = '원장 실사로 해소할 것이 없습니다';
@@ -108,9 +108,17 @@ abstract final class SelfAuditResolveTexts {
   /// 보관 행 요약 — 수신함은 원문을 남기지 않는다(지문만 · 🔴 «초안에 있다» · «처리된다» 를 지어내지 않는다).
   static const String heldSummary = '원문은 원장에 없습니다 — 접수 사실과 지문만 남아 있습니다';
 
-  /// 확정 막힘 — 생체 확인 목적 · 확정 뒤 처리 길이 없다(01 §8 미결 258 — 막아 둔다).
+  /// 확정 막힘 — 다시 처리할 수 있는지 확인되지 않은 명령이 있다(계약 v1.43 K382 · K386 · 표본 `self_audit_resolve_held_not_replayable`).
   static const String heldNotReady =
-      '아직 확정할 수 없습니다 — 생체 확인이 준비되지 않았습니다 · 보관된 명령은 그대로 남습니다';
+      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정할 수 없습니다 · 보관된 명령은 그대로 남습니다';
+
+  /// 결과 — 같은 까닭(표본 `held_review_results` 다섯째 행).
+  static const String notReplayable =
+      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다';
+
+  /// 결과 — 생체 확인을 하지 못함.
+  static const String biometricUnavailable =
+      '생체 확인을 하지 못해 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다';
 
   /// 머리 — 보관 명령 · 확정 막힘.
   static String headlineHeldNotReady(int n) => '보관된 명령 $n건 — 아직 확정할 수 없습니다';
@@ -510,9 +518,13 @@ SafetyActionResult heldReviewResultOf({
       UiLevel.blocked,
       SelfAuditResolveTexts.argsInvalid,
     ),
+    HeldReviewResultCodes.notReplayable => r(
+      UiLevel.blocked,
+      SelfAuditResolveTexts.notReplayable,
+    ),
     SettingsResultCodes.biometricUnavailable => r(
       UiLevel.blocked,
-      SelfAuditResolveTexts.heldNotReady,
+      SelfAuditResolveTexts.biometricUnavailable,
     ),
     _ => throw ArgumentError.value(code, 'code', '보관 확정 사유가 아니다'),
   };
@@ -522,8 +534,8 @@ int _axisRank(LedgerAxis a) => LedgerAxis.values.indexOf(a);
 
 /// 🔴 `M5-13` VM(K318 · 불변식 C-70 ②) — [flagSetAtUtc] = `ADVICE_LEDGER_UNVERIFIED` 가 서 있으면 선 시각(아니면 null) ·
 /// [openDiffs] = 열린 `CANON_SELF_REPORT` 차이(다른 쌍 · 닫힌 행은 빠진다) · [held] = 보관 명령 · [integrityActive] =
-/// `LEDGER_INTEGRITY` 서 있음 · [confirmReady] = 생체 확인 목적과 확정 뒤 처리 길이 있나(🔴 지금 조립 = 거짓 — 확정 0 · 막힘 문장 ·
-/// 01 §8 미결 258) · [nowUtc] = 관측. 머리 차례 = 플래그 → 보관 → 차이 → 없음.
+/// `LEDGER_INTEGRITY` 서 있음 · [confirmReady] = 묶음 전부를 다시 처리할 수 있나(K382 · 🔴 지금 조립 = 거짓 — 확정 0 · 막힘 문장 ·
+/// 01 §8 미결 267) · [nowUtc] = 관측. 머리 차례 = 플래그 → 보관 → 차이 → 없음.
 SelfAuditResolveVm selfAuditResolveVmOf({
   required DateTime? flagSetAtUtc,
   required List<String> counterLines,

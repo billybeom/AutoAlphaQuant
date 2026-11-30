@@ -5,8 +5,8 @@
 // 🔴 카운터 = 투자 안내 모드에서만 두 줄 · 오늘 = 신뢰 시각(모르면 «세지 않았습니다» — 기기 시계로 대신하지 않는다).
 // 🔴 쓰기 = 일괄 확정 하나(`run(heldCommandsConfirm, {review_id})` — 엔진 판정 · 한 트랜잭션 · 버림 0) · 플래그 해제 동작 0
 //    (해제 = 실사 기록 트랜잭션이 스스로 — `OperatorSelfReport.submit`).
-// 🔴 확정 = 막아 둔다(01 §8 미결 258) — 생체 목적(K319)이 `BiometricPurpose` 에 없고 · 원문을 남기지 않는 종류는 확정 뒤 처리하는 곳이
-//    없다 → VM 확정 버튼 0 · 막힘 문장 · 동작 = 거부 판정 뒤 `BIOMETRIC_UNAVAILABLE`(쓰기 0 · 보관 그대로).
+// 🔴 확정 = 막아 둔다 — 묶음 전부를 다시 처리할 수 있을 때만(계약 v1.43 K382) · 이 앱은 아직 원문을 내구 큐 ⓐ 에 두지 않고 그 판정도 없다
+//    (01 §8 미결 267) → VM 확정 버튼 0 · 막힘 문장 · 동작 = 거부 차례 뒤 `HELD_REVIEW_NOT_REPLAYABLE`(쓰기 0 · 생체를 묻지 않음 · 보관 그대로).
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -24,10 +24,10 @@ import 'package:data_sync/data_sync.dart'
     show SqliteSelfAuditResolveSource, watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        HeldReviewResultCodes,
         SafetyActionResult,
         SelfAuditResolveRepository,
         SelfAuditResolveVm,
-        SettingsResultCodes,
         TradeDate;
 
 import 'operator_runtime.dart';
@@ -111,11 +111,11 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
   );
 }
 
-/// 🔴 보관 명령 일괄 확정이 열려 있나 — 거짓(01 §8 미결 258: 생체 목적 · 확정 뒤 처리 길이 서기 전 = 닫힌 쪽).
+/// 🔴 보관 명령 일괄 확정이 열려 있나 — 거짓(01 §8 미결 267: 내구 큐 ⓐ 연결 · 다시 처리 판정 · 생체 배선이 서기 전 = 닫힌 쪽).
 const bool kHeldConfirmReady = false;
 
-/// 🔴 보관 명령 일괄 확정(K319) — 거부 판정(엔진 차례) 뒤 생체 목적이 없어 `BIOMETRIC_UNAVAILABLE` · 쓰기 0(보관 그대로) · 화면 상태
-/// 없음 = 오류.
+/// 🔴 보관 명령 일괄 확정(K319 · K383) — 거부 판정(인자 → 무결성 → 묶음) 뒤 `HELD_REVIEW_NOT_REPLAYABLE` · 쓰기 0(보관 그대로) · 화면
+/// 상태 없음 = 오류.
 SafetyActionResult operatorHeldCommandsConfirm(
   OperatorRuntime rt,
   String actionRunId,
@@ -127,6 +127,6 @@ SafetyActionResult operatorHeldCommandsConfirm(
     actionRunId: actionRunId,
     code:
         SqliteSelfAuditResolveSource(v.db).judgeHeld(args) ??
-        SettingsResultCodes.biometricUnavailable,
+        HeldReviewResultCodes.notReplayable,
   );
 }

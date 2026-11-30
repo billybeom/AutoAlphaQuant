@@ -1,7 +1,8 @@
 // 🆕 E11-viewer-223(01 §8 미결 223 · 계약 v1.36 §45) — 뷰어 계약 창구 뼈대(메모리 원천).
 //
 // 🔴 서는 창구 = 모드별 1행 · 키 한 행 · jsonb 목록 열 · 시리즈 점 · `is_default` 행 · 봉투.
-// 🔴 서지 않는 창구 = UnsupportedError(행 차례 · 소속 열 없음 = 계약 창 대기 · 원천 열 0 · 사용자 지정 구간).
+// 🔴 서지 않는 창구 = UnsupportedError(엔진이 보내지 않는 목록 · 체인 조각 · 원천 열 0 · 사용자 지정 구간).
+// 🆕 R290 — 행 표 목록 창구(V3) = `viewer_lists_test.dart`.
 
 import 'dart:async';
 
@@ -354,14 +355,19 @@ void main() {
       expect(src.queries.last.equals.containsKey('is_default'), isFalse);
     });
 
-    test('series = 기본 구간 시리즈 + 그 점(date 오름차순) · 구간 지정 = 불가', () async {
+    test('series = 기본 구간 시리즈 + 그 점(series_rank 차례) · 구간 지정 = 불가', () async {
       final ReadModelRow head = _row(ReadModelTables.performanceSeries);
       final ReadModelRow p = _row(ReadModelTables.performancePoint);
       src.put(ReadModelTables.performanceSeries.name, <ReadModelRow>[head]);
       src.put(ReadModelTables.performancePoint.name, <ReadModelRow>[
-        <String, Object?>{...p, 'date': '2026-11-03'},
-        <String, Object?>{...p, 'date': '2026-11-01'},
-        <String, Object?>{...p, 'date': '2026-11-02', 'metric': 'MWR'},
+        <String, Object?>{...p, 'date': '2026-11-03', 'series_rank': 2},
+        <String, Object?>{...p, 'date': '2026-11-01', 'series_rank': 1},
+        <String, Object?>{
+          ...p,
+          'date': '2026-11-02',
+          'series_rank': 1,
+          'metric': 'MWR',
+        },
       ]);
       final PerformanceSeries s = await m.performance.series(
         metric: PerfMetric.twr,
@@ -394,6 +400,8 @@ void main() {
       'as_of': _asOf,
       'empty_kind': EmptyKind.noData.wire,
       'empty_label': label,
+      'filtered_empty_label': null,
+      'scope_empty_label': null,
     };
 
     test('행 = rhythm(받은 순서 · 전부) · 봉투 = 그 창구 행 · hasMore false', () async {
@@ -431,11 +439,10 @@ void main() {
   });
 
   group('서지 않는 창구 = UnsupportedError(빈 값 · 지어낸 차례 0)', () {
-    test('행 차례 · 소속 열 없음(계약 창 대기) · 원천 열 0', () async {
+    test('엔진이 보내지 않는 목록 · 체인 조각 · 원천 열 0', () async {
       const DateRange r = _custom;
       final List<(String, Future<Object?> Function())>
       cases = <(String, Future<Object?> Function())>[
-        ('watchTimeline', () => m.journal.watchTimeline(range: r).first),
         ('findByDecisionId', () => m.journal.findByDecisionId('d')),
         ('chainOf', () => m.journal.chainOf('d')),
         ('fillChain', () => m.journal.fillChain('e')),
@@ -447,10 +454,6 @@ void main() {
         (
           'watchDecisionJournal',
           () => m.journal.watchDecisionJournal('d').first,
-        ),
-        (
-          'watchBlindReviewQueue',
-          () => m.journal.watchBlindReviewQueue().first,
         ),
         ('watchInbox', () => m.advice.watchInbox().first),
         ('watchHistory', () => m.advice.watchHistory(range: r).first),
@@ -470,12 +473,10 @@ void main() {
         ),
         ('annualReview', () => m.performance.annualReview()),
         ('goalPath', () => m.performance.goalPath(yyyyMm: '2026-10')),
-        ('watchEvents', () => m.rebalance.watchEvents().first),
+        ('watchEvents', () => m.rebalance.watchEvents(range: r).first),
         ('watchNext', () => m.rebalance.watchNext().first),
-        ('alerts.watchInbox', () => m.alerts.watchInbox().first),
         ('watchCenter', () => m.alerts.watchCenter(p0Only: false).first),
         ('watchAlert', () => m.alerts.watchAlert('a').first),
-        ('watchRangePresets', () => m.config.watchRangePresets().first),
         ('watchHome', () => m.settings.watchHome().first),
         ('watchOperations', () => m.settings.watchOperations().first),
         ('watchCredentials', () => m.settings.watchCredentials().first),
@@ -485,7 +486,6 @@ void main() {
           'watchDiagnosticsScreen',
           () => m.settings.watchDiagnosticsScreen().first,
         ),
-        ('watchOpenDiffs', () => m.ledger.watchOpenDiffs().first),
         ('watchExternalHoldings', () => m.ledger.watchExternalHoldings().first),
         ('watchRepairs', () => m.ledger.watchRepairs().first),
         ('watchConnections', () => m.opsStatus.watchConnections().first),
@@ -503,7 +503,7 @@ void main() {
       for (final (String what, Future<Object?> Function() call) in cases) {
         await expectLater(call(), _unsupported, reason: what);
       }
-      expect(cases, hasLength(43));
+      expect(cases, hasLength(38));
       expect(src.queries, isEmpty, reason: '서지 않는 창구는 원천을 부르지 않는다');
     });
   });

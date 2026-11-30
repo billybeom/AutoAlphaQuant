@@ -1,15 +1,19 @@
 // 🆕 E11-viewer-223(설계 13 §8 R250 · 01 §8 미결 223 · 계약 v1.36 §45) — 뷰어 계약 창구 뼈대: 읽기 모델 22표 → 계약 저장소.
+// 🆕 R290(설계 13 §8 R290 · R277 VC9 · 01 §8 미결 242 ⓕ · 계약 v1.39 §48 K339~K342) — 행 표 목록 창구(V3).
 //
 // 🔴 창구가 서는 것 = 계약 상수만으로 «어느 행 · 어떤 차례»가 정해지는 것뿐이다:
-//    모드별 1행 표 · 키 한 행 · jsonb 목록 열(받은 순서) · 시리즈 점(`date` 오름차순 — 계약 제외 사유) ·
-//    `is_default` 행(미결 223 ⓓ) · 목록 봉투(`rm_list_envelope`).
+//    모드별 1행 표 · 키 한 행 · jsonb 목록 열(받은 순서 — 슬리브 · 리듬 · 🆕 기간 프리셋) · `is_default` 행(미결 223 ⓓ) ·
+//    목록 봉투(`rm_list_envelope`) · 🆕 행 표 목록 = 그 창구 차례 열이 **비지 않은** 행을 차례 열 오름차순으로
+//    (일지 · 회차 · 알림 수신함 · 원장 차이 · blind 대기 · 시리즈 점) — 차례 열 이름 = 계약 `ReadModelListColumn.window` 에서.
+// 🔴 인자 = 그 행 열과 같음 · 거래일 범위(양끝) · 알림 `min`(선언 차례 앞쪽까지)만 — 그 밖 인자(회차 `range` · 시리즈 구간 ·
+//    사용자 지정 구간) = [UnsupportedError](엔진 의미 0 — 지어내지 않는다).
 // 🔴 서지 않는 것 = 던진다(빈 VM · 기본 글자 · 지어낸 차례 0):
-//    ① 행 표 목록(일지 · 보유 · 회차 · 안내 · 차이 · blind · 알림 · 체인) — 엔진 차례 · 소속을 실을 열이 없다
-//       → [_noOrder](계약 창 대기 · 미결 223 꼬리) · 봉투 · limit+1 · 필터 빈 문장 규칙은 `listResultOf` 에 이미 있다.
-//    ② 한 표가 아닌 조립 VM · 폰 전용 창구 → [_noSource](미결 223 ⓒ).
-//    ③ 사용자 지정 구간 · 구간 지정 시리즈 → [_noRange](미결 223 ⓓ — 행 = 프리셋 · 엔진 기본 구간뿐).
-// 🔴 모드 = [ViewerReadModels.mode](조립 앱이 정한다 — 화면 상태 모드 · 모드 인자가 있는 창구는 지금 서지 않는다).
-// 🔴 쓰기 0 — 뷰어 명령(INSERT)은 E11m(`CommandApi`) 몫이다.
+//    ① 보유 행 · 안내 수신함 · 이력 — 차례 열은 있으나 엔진이 push 하지 않는다(13 R275 L9) → [_noEngine]
+//    ② 조각 조회 셋(체인) — 엔진 · 운영 원천 0 · 차례 열 0(01 §48 K339) → [_noChain]
+//    ③ 한 표가 아닌 조립 VM · 폰 전용 창구 → [_noSource](미결 223 ⓒ).
+//    ④ 사용자 지정 구간 · 구간 지정 시리즈 · 회차 → [_noRange] · [_noEventRange].
+// 🔴 모드 = [ViewerReadModels.mode](조립 앱이 정한다 — 화면 상태 모드) · 모드 인자가 있는 창구 = [ViewerReadModels._modeOf].
+// 🔴 쓰기 0 — 뷰어 명령(INSERT)은 `ViewerCommandApi`(E11m-b) 몫이다.
 
 import 'dart:async';
 
@@ -82,6 +86,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         PerformanceRepository,
         PerformanceSeries,
         ReadModelListCodes,
+        ReadModelListColumn,
         ReadModelTable,
         ReadModelTables,
         RebalanceEvent,
@@ -98,9 +103,11 @@ import 'package:domain_contracts/domain_contracts.dart'
         SleeveId,
         TradeJournalEntry,
         UnknownBoardVm,
-        WatchdogBoardVm;
+        WatchdogBoardVm,
+        routeParamKeyOf;
 
-import 'list_envelope.dart' show listEnvelopeOfRow, listResultOf;
+import 'list_envelope.dart'
+    show ReadModelListEnvelope, listEnvelopeOfRow, listResultOf;
 import 'read_model_rows.dart'
     show
         ReadModelReader,
@@ -108,13 +115,23 @@ import 'read_model_rows.dart'
         ReadModelRow,
         opsRhythmOfRow,
         performanceSeriesOfRows,
+        rangePresetsOfRow,
         sleeveCatalogOfRow;
 import 'read_model_source.dart'
-    show ReadModelOrder, ReadModelQuery, ReadModelRowMissing, ReadModelSource;
+    show
+        ReadModelDateSpan,
+        ReadModelOrder,
+        ReadModelQuery,
+        ReadModelRowMissing,
+        ReadModelSource;
 import 'version_gate.dart' show ReadModelGate, readModelGateOfRow;
 
-/// 엔진 차례 · 소속(어느 행이 그 목록에 드는가)을 실을 열이 없다.
-const String _noOrder = '행 차례 · 소속 열 없음(계약 창 대기 — 01 §8 미결 223 꼬리)';
+/// 🆕 R290 차례 열은 있으나 엔진이 그 표를 보내지 않는다(보유 행 · 안내 수신함 · 이력 — 13 R275 L9).
+/// 🔴 이어 두지 않는 까닭 — 봉투도 오지 않아 [FormatException](= 게이트 incompatible «앱을 업데이트하세요»)이 되고 만다.
+const String _noEngine = '뷰어 원천 없음(엔진이 이 목록을 보내지 않는다 — 설계 13 R275 L9)';
+
+/// 🆕 R290 조각 조회 셋 — 엔진 · 운영 원천 0(차례 열도 없다 · 01 §48 K339).
+const String _noChain = '뷰어 원천 없음(체인 조각 — 엔진 · 운영 원천 0 · 01 §48 K339)';
 
 /// 읽기 모델 원천 열 0(조립 VM · 폰 전용).
 const String _noSource = '뷰어 원천 없음(읽기 모델 열 0 — 01 §8 미결 223 ⓒ)';
@@ -122,6 +139,18 @@ const String _noSource = '뷰어 원천 없음(읽기 모델 열 0 — 01 §8 �
 /// 사용자 지정 구간 · 구간 지정 시리즈.
 const String _noRange =
     '사용자 지정 구간 = 뷰어 불가(행 = 프리셋 · 엔진 기본 구간 — 01 §8 미결 223 ⓓ)';
+
+/// 🆕 R290 회차 구간 인자.
+const String _noEventRange = '회차 range 인자 = 엔진 의미 0(01 §48 K339)';
+
+/// 🆕 R290 봉투 없는 목록 창구(`ListResult` 가 아니다 — `ReadModelListCodes` 밖) — 차례 열의 창구 이름.
+const String _alertInboxWindow = 'AlertRepository.watchInbox';
+
+/// 🆕 R290 시리즈 점의 창구 이름.
+const String _seriesWindow = 'PerformanceRepository.series';
+
+/// 🆕 R290 기간 프리셋의 창구 이름.
+const String _rangePresetsWindow = 'ConfigRepository.watchRangePresets';
 
 /// 뷰어 읽기 창구 묶음 — 원천 하나 · 화면 모드 하나.
 final class ViewerReadModels {
@@ -150,7 +179,7 @@ final class ViewerReadModels {
   late final RebalanceRepository rebalance = _ViewerRebalance(this);
 
   /// 알림(N-01).
-  final AlertRepository alerts = const _ViewerAlerts();
+  late final AlertRepository alerts = _ViewerAlerts(this);
 
   /// 안전 상태.
   late final SafetyRepository safety = _ViewerSafety(this);
@@ -162,7 +191,7 @@ final class ViewerReadModels {
   late final SettingsRepository settings = _ViewerSettings(this);
 
   /// 원장 대조(L-1).
-  final LedgerRepository ledger = const _ViewerLedger();
+  late final LedgerRepository ledger = _ViewerLedger(this);
 
   /// 운영 상태(W-01 워치독).
   late final OpsStatusRepository opsStatus = _ViewerOpsStatus(this);
@@ -194,16 +223,94 @@ final class ViewerReadModels {
         ),
       );
 
-  /// 조회 — 이 묶음의 화면 모드 행만(🔵 모드 인자가 있는 창구 = 일지 · 배지 · blind 대기 = 지금 서지 않는다 ·
-  /// 서면 그 인자를 여기로 넘긴다).
+  /// 조회 — [rowMode] 행만(null = 이 묶음의 화면 모드).
   ReadModelQuery _query(
     ReadModelTable table, {
+    RunMode? rowMode,
     Map<String, Object?> where = const <String, Object?>{},
-    List<ReadModelOrder> orderBy = const <ReadModelOrder>[],
   }) => ReadModelQuery(
     table,
-    equals: <String, Object?>{'mode': mode.wire, ...where},
-    orderBy: orderBy,
+    equals: <String, Object?>{'mode': (rowMode ?? mode).wire, ...where},
+  );
+
+  /// 🆕 R290 창구의 모드 인자 → 읽을 행의 모드.
+  ///
+  /// 🔴 계약 기본값 = LIVE 라 «넘기지 않음»과 구별되지 않고, J-1 · J-4 화면은 넘기지 않는다(01 §8 미결 89) — 운영 폰은
+  ///    그래서 원장 축을 따른다(`OperatorJournalRepository`). 뷰어도 같다: LIVE = 이 묶음의 화면 모드(= 원장 축) ·
+  ///    모의 모드를 적어 부르면 그 모드 행. LIVE 를 그대로 걸면 모의 기간의 일지 · 큐가 봉투 없음(= 업데이트 안내)이 된다.
+  RunMode _modeOf(RunMode arg) => arg == RunMode.live ? mode : arg;
+
+  /// 🆕 R290 목록 조회(K339) — 그 창구 차례 열이 비지 않은 행 · 차례 열 오름차순(1부터 · 엔진 차례).
+  ReadModelQuery _ranked(
+    ReadModelTable table,
+    String window, {
+    RunMode? rowMode,
+    Map<String, Object?> where = const <String, Object?>{},
+    Map<String, ReadModelDateSpan> between =
+        const <String, ReadModelDateSpan>{},
+    Map<String, List<Object>> within = const <String, List<Object>>{},
+    int? limit,
+  }) {
+    final String rank = _listColumnOf(table, window);
+    return ReadModelQuery(
+      table,
+      equals: <String, Object?>{'mode': (rowMode ?? mode).wire, ...where},
+      notNull: <String>[rank],
+      between: between,
+      within: within,
+      orderBy: <ReadModelOrder>[ReadModelOrder(rank)],
+      limit: limit,
+    );
+  }
+
+  /// 🆕 R290 행 표 목록 창구 — 행 조회 + 그 `list_code` 봉투(둘 중 하나가 바뀌면 다시 낸다).
+  ///
+  /// 🔴 무필터 창구가 0행인데 봉투 빈 문장이 null = 엔진은 «비지 않았다»고 했다(일곱 목록이 모두 «행 0 일 때만 글자») → 행이 덜
+  ///    왔다(행 push 가 실패해도 봉투는 나간다 — 13 R290) → [ReadModelRowMissing](빈 목록으로 그리지 않는다 · 게이트 무변경).
+  Stream<ListResult<T>> _watchList<T extends Object>(
+    ReadModelReader<T> reader,
+    String listCode, {
+    RunMode? rowMode,
+    Map<String, Object?> where = const <String, Object?>{},
+    Map<String, ReadModelDateSpan> between =
+        const <String, ReadModelDateSpan>{},
+    int? limit,
+    bool filtered = false,
+    bool scoped = false,
+  }) {
+    final ReadModelQuery rows = _ranked(
+      reader.table,
+      listCode,
+      rowMode: rowMode,
+      where: where,
+      between: between,
+      limit: limit == null ? null : limit + 1,
+    );
+    final ReadModelQuery env = _envelopeQuery(listCode, rowMode: rowMode);
+    return _latest2<List<ReadModelRow>, List<ReadModelRow>, ListResult<T>>(
+      source.watch(rows),
+      source.watch(env),
+      (List<ReadModelRow> got, List<ReadModelRow> envRows) {
+        final ListResult<T> r = listResultOf<T>(
+          fetched: _inRankOrder(rows, got, reader.fromRow),
+          envelope: _envelopeOf(env, envRows, listCode),
+          listCode: listCode,
+          limit: limit,
+          filtered: filtered,
+          scoped: scoped,
+        );
+        if (!filtered && got.isEmpty && r.emptyLabel == null) {
+          throw ReadModelRowMissing(reader.table.name, rows.equals);
+        }
+        return r;
+      },
+    );
+  }
+
+  ReadModelQuery _envelopeQuery(String listCode, {RunMode? rowMode}) => _query(
+    ReadModelTables.listEnvelope,
+    rowMode: rowMode,
+    where: <String, Object?>{'list_code': listCode},
   );
 
   Stream<T> _watchOne<T extends Object>(
@@ -236,6 +343,45 @@ ReadModelRow _one(ReadModelQuery q, List<ReadModelRow> rows) {
     );
   }
   return rows.single;
+}
+
+/// 🆕 R290 그 창구가 쓰는 목록 열 이름(계약 상수 — 이 파일이 열 이름을 따로 적지 않는다).
+String _listColumnOf(ReadModelTable table, String window) {
+  for (final ReadModelListColumn c in table.listColumns) {
+    if (c.window == window) return c.name;
+  }
+  throw StateError('${table.name}: $window 목록 열 없음(계약 새 판)');
+}
+
+/// 🆕 R290 봉투 조회 결과 → 봉투(행 없음 = null — `listResultOf` 가 던진다).
+ReadModelListEnvelope? _envelopeOf(
+  ReadModelQuery q,
+  List<ReadModelRow> rows,
+  String listCode,
+) => rows.isEmpty ? null : listEnvelopeOfRow(_one(q, rows), listCode: listCode);
+
+/// 🆕 R290 목록 행 → DTO — **받은 차례 그대로**(다시 정렬 0).
+///
+/// 🔴 원천이 조건 · 차례를 지켰는지 본다 — 차례 칸이 1 이상 정수가 아니거나(null = 그 목록 밖 행) 거꾸로면
+///    [FormatException]: 목록 밖 행을 섞거나 지어낸 차례로 그리지 않는다. 같은 차례 둘은 받는다(나눠 보내는 push 사이에
+///    옛 행이 잠깐 같은 번호를 쥔다 — 못 읽음이 아니다).
+List<T> _inRankOrder<T>(
+  ReadModelQuery q,
+  List<ReadModelRow> rows,
+  T Function(ReadModelRow) decode,
+) {
+  final String rank = q.orderBy.single.column;
+  int last = 1;
+  final List<T> out = <T>[];
+  for (final ReadModelRow r in rows) {
+    final Object? n = r[rank];
+    if (n is! int || n < last) {
+      throw FormatException('${q.table.name}: $rank $n — 목록 밖 행이거나 차례가 어긋남');
+    }
+    last = n;
+    out.add(decode(r));
+  }
+  return out;
 }
 
 Stream<T> _none<T>(String what, String why) =>
@@ -321,19 +467,46 @@ final class _ViewerJournal implements JournalRepository {
     String? rebalanceEventId,
     RunMode mode = RunMode.live,
     int limit = 100,
-  }) => _none('watchTimeline', _noOrder);
+  }) {
+    try {
+      // 🔴 `limit + 1` 로 조회하기 앞에서 막는다(−1 이 «0개 조회»로 둔갑하지 않게).
+      if (limit < 0) throw ArgumentError.value(limit, 'limit', '0 이상이어야 한다');
+      return _m._watchList(
+        ReadModelReaders.journalEntry,
+        ReadModelListCodes.journalWatchTimeline,
+        rowMode: _m._modeOf(mode),
+        where: <String, Object?>{
+          'sleeve': ?sleeve?.wire,
+          'symbol': ?symbol,
+          'status': ?status?.wire,
+          'fill_origin': ?origin?.wire,
+          if (rebalanceEventId != null)
+            'rebalance_event_id': _eventKeyOf(rebalanceEventId),
+        },
+        between: <String, ReadModelDateSpan>{
+          'trade_date': ReadModelDateSpan.of(range),
+        },
+        limit: limit,
+        // 구간은 늘 걸린다 — 전체가 빔 = 봉투 `empty_label` · 그 밖에 빔 = `filtered_empty_label`(엔진과 같은 갈래).
+        filtered: true,
+        scoped: rebalanceEventId != null,
+      );
+    } on ArgumentError catch (e, st) {
+      return Stream<ListResult<TradeJournalEntry>>.error(e, st);
+    }
+  }
 
   @override
   Future<TradeJournalEntry?> findByDecisionId(String decisionId) =>
-      _noneNow('findByDecisionId', _noOrder);
+      _noneNow('findByDecisionId', _noChain);
 
   @override
   Future<List<TradeJournalEntry>> chainOf(String decisionId) =>
-      _noneNow('chainOf', _noOrder);
+      _noneNow('chainOf', _noChain);
 
   @override
   Future<List<TradeJournalEntry>> fillChain(String entryId) =>
-      _noneNow('fillChain', _noOrder);
+      _noneNow('fillChain', _noChain);
 
   @override
   Stream<JournalFilterCatalog> watchFilterCatalog() =>
@@ -361,12 +534,19 @@ final class _ViewerJournal implements JournalRepository {
       _none('watchDecisionJournal', _noSource);
 
   /// 그 회차 행의 `scope_` 칸 — 행 없음 = null(칩 부재) · `scope_` 두 칸 다 null = null(엔진이 칩을 내지 않았다).
+  /// 🆕 R290 — 키 = [watchTimeline] 회차 필터와 같은 글자 · 같은 풀이([_eventKeyOf] — 셸이 같은 조각을 두 창구에 넘기고 엔진도 둘 다
+  /// 한 번 푼다): 한쪽만 풀면 «칩은 없는데 행은 있는» 계약 위반(null 이면 같은 id 의 타임라인 = 0행)이 된다.
   @override
   Stream<JournalRebalanceScope?> watchRebalanceScope(String rebalanceEventId) {
-    final ReadModelQuery q = _m._query(
-      ReadModelTables.rebalanceEvent,
-      where: <String, Object?>{'event_id': rebalanceEventId},
-    );
+    final ReadModelQuery q;
+    try {
+      q = _m._query(
+        ReadModelTables.rebalanceEvent,
+        where: <String, Object?>{'event_id': _eventKeyOf(rebalanceEventId)},
+      );
+    } on ArgumentError catch (e, st) {
+      return Stream<JournalRebalanceScope?>.error(e, st);
+    }
     return _m.source.watch(q).map((List<ReadModelRow> rows) {
       if (rows.isEmpty) return null;
       final ReadModelRow row = _one(q, rows);
@@ -377,10 +557,15 @@ final class _ViewerJournal implements JournalRepository {
     });
   }
 
+  /// 대기 = `queue_rank` 가 있는 카드(채점한 카드 = null · 카드 창구는 그 행 그대로) · 개수 상한 없음 → `hasMore` 늘 false.
   @override
   Stream<ListResult<BlindReviewCard>> watchBlindReviewQueue({
     RunMode mode = RunMode.live,
-  }) => _none('watchBlindReviewQueue', _noOrder);
+  }) => _m._watchList(
+    ReadModelReaders.blindReview,
+    ReadModelListCodes.journalWatchBlindReviewQueue,
+    rowMode: _m._modeOf(mode),
+  );
 
   @override
   Stream<BlindReviewCard> watchBlindReviewCard(String decisionId) =>
@@ -388,6 +573,22 @@ final class _ViewerJournal implements JournalRepository {
         ReadModelReaders.blindReview,
         where: <String, Object?>{'decision_id': decisionId},
       );
+}
+
+/// 🆕 R290 회차 키(K342 · 계약 `routeParamKeyOf` 한 번 — 일지 회차 필터 · 회차 범위 칩).
+///
+/// 🔴 퍼센트 꼴은 맞는데 UTF-8 이 아닌 조각(`%FF`)은 계약 함수가 [FormatException] 을 낸다(01 §8 미결 278) — 행을 못 읽은
+///    것이 아니므로 [ArgumentError] 로 바꾼다(게이트 incompatible 로 새지 않게).
+String _eventKeyOf(String rebalanceEventId) {
+  try {
+    return routeParamKeyOf(rebalanceEventId);
+  } on FormatException {
+    throw ArgumentError.value(
+      rebalanceEventId,
+      'rebalanceEventId',
+      '풀 수 없는 라우트 조각',
+    );
+  }
 }
 
 final class _ViewerAdvice implements AdviceRepository {
@@ -399,7 +600,7 @@ final class _ViewerAdvice implements AdviceRepository {
   Stream<ListResult<AdviceItem>> watchInbox({
     AdviceStatus? status,
     int limit = 50,
-  }) => _none('watchInbox', _noOrder);
+  }) => _none('watchInbox', _noEngine);
 
   @override
   Stream<AdviceInboxSummary> watchSummary() =>
@@ -419,7 +620,7 @@ final class _ViewerAdvice implements AdviceRepository {
 
   @override
   Stream<ListResult<AdviceItem>> watchHistory({required DateRange range}) =>
-      _none('watchHistory', _noOrder);
+      _none('watchHistory', _noEngine);
 
   @override
   Stream<ManualFillFormSpec> watchManualFillFormSpec() =>
@@ -438,7 +639,7 @@ final class _ViewerHoldings implements HoldingsRepository {
 
   @override
   Stream<ListResult<HoldingRow>> watchHoldings({bool includePnl = false}) =>
-      _none('watchHoldings', _noOrder);
+      _none('watchHoldings', _noEngine);
 
   @override
   Stream<HoldingsOverviewVm> watchHoldingsOverview({bool includePnl = false}) =>
@@ -460,7 +661,8 @@ final class _ViewerPerformance implements PerformanceRepository {
 
   final ViewerReadModels _m;
 
-  /// 행 = 엔진 기본 구간 시리즈 하나 + 그 점(`date` 오름차순). 🔴 [range] 지정 = 불가.
+  /// 행 = 엔진 기본 구간 시리즈 하나 + 그 구간의 점(🆕 R290 `series_rank` 차례 — 구간 밖 옛 점 = null = 빠진다 · K339 ⓔ).
+  /// 🔴 [range] 지정 = 불가.
   @override
   Future<PerformanceSeries> series({
     required PerfMetric metric,
@@ -479,14 +681,19 @@ final class _ViewerPerformance implements PerformanceRepository {
       where: key,
     );
     final ReadModelRow seriesRow = _one(head, await _m.source.select(head));
-    final List<ReadModelRow> points = await _m.source.select(
-      _m._query(
-        ReadModelTables.performancePoint,
-        where: key,
-        orderBy: const <ReadModelOrder>[ReadModelOrder('date')],
+    final ReadModelQuery points = _m._ranked(
+      ReadModelTables.performancePoint,
+      _seriesWindow,
+      where: key,
+    );
+    return performanceSeriesOfRows(
+      seriesRow,
+      _inRankOrder(
+        points,
+        await _m.source.select(points),
+        (ReadModelRow r) => r,
       ),
     );
-    return performanceSeriesOfRows(seriesRow, points);
   }
 
   @override
@@ -556,9 +763,15 @@ final class _ViewerRebalance implements RebalanceRepository {
 
   final ViewerReadModels _m;
 
+  /// 전체 기간 · 개수 상한 없음 → `hasMore` 늘 false. 🔴 [range] 지정 = 불가(엔진 의미 0 · K339).
   @override
   Stream<ListResult<RebalanceEvent>> watchEvents({DateRange? range}) =>
-      _none('watchEvents', _noOrder);
+      range != null
+      ? _none('watchEvents(range)', _noEventRange)
+      : _m._watchList(
+          ReadModelReaders.rebalanceEvent,
+          ReadModelListCodes.rebalanceWatchEvents,
+        );
 
   @override
   Stream<RebalanceEvent> watchEvent(String rebalanceEventId) => _m._watchOne(
@@ -570,13 +783,32 @@ final class _ViewerRebalance implements RebalanceRepository {
   Stream<NextRebalanceVm> watchNext() => _none('watchNext', _noSource);
 }
 
-/// 🔵 알림 창구 셋 다 지금 원천이 서지 않는다(`rm_alert` = 행 차례 열 없음 · N-01 · N-02 = 조립 VM).
 final class _ViewerAlerts implements AlertRepository {
-  const _ViewerAlerts();
+  _ViewerAlerts(this._m);
 
+  final ViewerReadModels _m;
+
+  /// 🆕 R290 수신함(`inbox_rank` 차례 · 봉투 없는 창구) — [min] = `AlertLevel` 선언 차례 앞쪽까지(엔진 `alertInboxOf` 와 같다).
   @override
-  Stream<List<AlertItem>> watchInbox({AlertLevel? min}) =>
-      _none('watchInbox', _noOrder);
+  Stream<List<AlertItem>> watchInbox({AlertLevel? min}) {
+    final ReadModelQuery q = _m._ranked(
+      ReadModelTables.alert,
+      _alertInboxWindow,
+      within: <String, List<Object>>{
+        if (min != null)
+          'level': <Object>[
+            for (final AlertLevel l in AlertLevel.values.take(min.index + 1))
+              l.wire,
+          ],
+      },
+    );
+    return _m.source
+        .watch(q)
+        .map(
+          (List<ReadModelRow> rows) =>
+              _inRankOrder(q, rows, ReadModelReaders.alert.fromRow),
+        );
+  }
 
   @override
   Stream<AlertCenterVm> watchCenter({required bool p0Only}) =>
@@ -610,9 +842,21 @@ final class _ViewerConfig implements ConfigRepository {
   Stream<List<SleeveCatalogEntry>> watchSleeves() =>
       _m._watchRow(ReadModelTables.configView).map(sleeveCatalogOfRow);
 
+  /// 🆕 R290 — `rm_config_view.range_presets`(엔진 차례 그대로 · K341).
   @override
-  Stream<List<DateRange>> watchRangePresets() =>
-      _none('watchRangePresets', _noSource);
+  Stream<List<DateRange>> watchRangePresets() {
+    const ReadModelTable t = ReadModelTables.configView;
+    final String col = _listColumnOf(t, _rangePresetsWindow);
+    return _m._watchRow(t).map((ReadModelRow row) {
+      // null = 엔진이 아직 안 채움(K341 · 그 열만 못 읽은 push) — 부재다(꼴 틀림 · 빈 목록이 아니다).
+      if (row.containsKey(col) && row[col] == null) {
+        throw ReadModelRowMissing('${t.name}.$col', <String, Object?>{
+          'mode': _m.mode.wire,
+        });
+      }
+      return rangePresetsOfRow(row);
+    });
+  }
 
   @override
   Stream<ContributionSetting> watchContributionSetting() =>
@@ -651,13 +895,18 @@ final class _ViewerSettings implements SettingsRepository {
       _m._watchOne(ReadModelReaders.allocationEditor);
 }
 
-/// 🔵 원장 창구 셋 다 지금 원천이 서지 않는다(`rm_ledger_diff` = 행 차례 · 소속 열 없음 · 나머지 = 원천 0).
 final class _ViewerLedger implements LedgerRepository {
-  const _ViewerLedger();
+  _ViewerLedger(this._m);
 
+  final ViewerReadModels _m;
+
+  /// 🆕 R290 최근 차이 전부(`open_diffs_rank` 차례 · 30일 지난 닫힌 차이 = null = 빠진다) — 개수 인자가 없는 창구라 자르지 않는다
+  /// (`hasMore` false).
   @override
-  Stream<ListResult<LedgerDiffRow>> watchOpenDiffs() =>
-      _none('watchOpenDiffs', _noOrder);
+  Stream<ListResult<LedgerDiffRow>> watchOpenDiffs() => _m._watchList(
+    ReadModelReaders.ledgerDiff,
+    ReadModelListCodes.ledgerWatchOpenDiffs,
+  );
 
   @override
   Stream<ListResult<ExternalHoldingRow>> watchExternalHoldings() =>
@@ -713,18 +962,13 @@ final class _ViewerOpsSummary implements OpsSummaryRepository {
   @override
   Stream<ListResult<OpsRhythmRow>> watchRhythm() {
     const String code = ReadModelListCodes.opsSummaryWatchRhythm;
-    final ReadModelQuery env = _m._query(
-      ReadModelTables.listEnvelope,
-      where: const <String, Object?>{'list_code': code},
-    );
+    final ReadModelQuery env = _m._envelopeQuery(code);
     return _latest2<ReadModelRow, List<ReadModelRow>, ListResult<OpsRhythmRow>>(
       _m._watchRow(ReadModelTables.opsSummary),
       _m.source.watch(env),
       (ReadModelRow row, List<ReadModelRow> envRows) => listResultOf(
         fetched: opsRhythmOfRow(row),
-        envelope: envRows.isEmpty
-            ? null
-            : listEnvelopeOfRow(_one(env, envRows), listCode: code),
+        envelope: _envelopeOf(env, envRows, code),
         listCode: code,
       ),
     );

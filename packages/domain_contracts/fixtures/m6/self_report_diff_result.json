@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.42.0",
+    "contract_version": "1.43.0",
     "generated_at": "2026-10-22T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -46,7 +46,7 @@
             "axis_label": "수량",
             "severity_label": "관측 항목 — 주문을 막지 않습니다",
             "status_label": "열림",
-            "route_label": "다시 실사로 해소",
+            "route_label": "다음 실사로 해소",
             "candidate_origins": [
               { "code": "UNRECORDED_FILL", "label": "기록되지 않은 체결", "tone": "NEUTRAL" },
               { "code": "SELF_REPORT_CORRECTION", "label": "실사 보고와 원장이 다름", "tone": "NEUTRAL" }

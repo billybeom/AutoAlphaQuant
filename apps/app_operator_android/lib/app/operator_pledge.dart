@@ -16,7 +16,7 @@
 //    깨어남 한 번(`OperatorRuntime.wakeNow` · 기다리지 않는다) — FGS 상시 알림이 다음 알람까지 옛 상태로 남지 않게(04 §5-6).
 // 🆕 미결 249(설계 13 §8 R279 · 계약 v1.39 K347 둘째 축) — 화면 원장에 쓰는 동작(서약 · 계절 3택 · 개입 · 정정 · 재개 · 규칙 변경 ·
 //    RECON 해제)이 쓸 원장이 닫혔으면(전환 커밋 ~ 깨어남 끝 틈) 결과 `LEDGER_CLOSED`(쓰기 0 · 깨어남 0) · X1 = 실전 파일 · 원격 대상이라 뺀다.
-// 🆕 R280(01 §8 미결 226 ⓓ) — `run(heldCommandsConfirm)` = `M5-13` 보관 묶음 일괄 확정(엔진 판정 · 🔴 생체 목적 전 = `BIOMETRIC_UNAVAILABLE` · 쓰기 0 · 미결 258 ·
+// 🆕 R280(01 §8 미결 226 ⓓ) — `run(heldCommandsConfirm)` = `M5-13` 보관 묶음 일괄 확정(엔진 판정 · 🔴 막아 둠 = `HELD_REVIEW_NOT_REPLAYABLE` · 쓰기 0 · 미결 267 ·
 //    닫힌 원장 = `LEDGER_CLOSED` R279 관문).
 
 import 'dart:async';

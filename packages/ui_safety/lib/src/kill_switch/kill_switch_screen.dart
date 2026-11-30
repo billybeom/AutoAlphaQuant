@@ -6,6 +6,9 @@
 // 🔴 해제 칸 · 버튼 0 — 해제 = 재개 게이트(`gateLink`) 7문항뿐.
 // 🔴 기록 폼(켜짐 ∧ 기록 전) — 칸 대응 = 카드 정적(1 행동 · 2 규칙/감정 + 감정 · 강도 · 수면 · 3 시나리오 / 해당 없음 · 4 재개 조건 ·
 //    5 범위 · 확인 3 · 1줄) · 예시 · 프리필 0 · 화면 검증 0(파싱 · 판정 = 명령 구현 · 엔진) · 결과 = 접수증 `stateLabel` 원문.
+// 🔴 기록이 적히면 엔진이 폼을 비운다 → 접수증을 머리 아래에 남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-9 선례 · 설계 13 §8 R284 · 미결 264) ·
+//    폼이 남아 있으면 폼 안에만 = 한 줄 · 이 화면은 게이트 화면 아래 살아 있다(셸 링크 = 늘 push) → 해제되면(꺼짐) 지난 발동의 접수증을
+//    걷고 · 폼이 다시 서면(새 발동) 빈 폼(옛 접수증 · 옛 칸 · 옛 확인 3 을 물려주지 않는다 · 잠김이 풀린 것 = 같은 발동이라 그대로).
 
 import 'dart:async';
 
@@ -204,25 +207,72 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
   bool _recordFailed = false;
   bool _submitting = false;
 
+  /// 이 발동의 기록을 낸 적 있나(폼이 빠져도 그 접수증을 머리 아래에 남긴다).
+  bool _sent = false;
+  final ScrollController _scroll = ScrollController();
+
+  List<TextEditingController> get _fields => <TextEditingController>[
+    _ruleAction,
+    _emotion,
+    _intensity,
+    _sleep,
+    _scenario,
+    _resume,
+    _note,
+  ];
+
   @override
   void dispose() {
-    for (final TextEditingController c in <TextEditingController>[
-      _ruleAction,
-      _emotion,
-      _intensity,
-      _sleep,
-      _scenario,
-      _resume,
-      _note,
-    ]) {
+    for (final TextEditingController c in _fields) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// 낸 기록의 폼이 빠졌나(제출 전 · 읽기 전 = 아니다).
+  bool _gone(KillSwitchScreenVm? vm) => _sent && vm != null && vm.form == null;
+
+  /// 다음 그림 뒤 맨 위(머리 · 접수증)로 — 빠진 순간 한 번뿐(읽기 모델은 주기마다 다시 온다 — 보던 자리를 옮기지 않는다).
+  void _top() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+  });
+
+  /// 지난 기록의 접수증을 걷는다.
+  void _forgetRecord() {
+    _sent = false;
+    _record = null;
+    _recordFailed = false;
+  }
+
+  /// 읽기 모델이 바뀔 때(같은 값을 `build` 가 본다 — 따로 다시 그리지 않는다).
+  void _onScreen(KillSwitchScreenVm? before, KillSwitchScreenVm? after) {
+    if (before == null || after == null) return;
+    // 해제됐다(꺼짐 = 발동 버튼이 선다) — 지난 발동의 접수증 둘.
+    if (before.activateLabel == null && after.activateLabel != null) {
+      _activation = null;
+      _activationFailed = false;
+      if (!_submitting) _forgetRecord();
+    }
+    // 폼이 다시 섰다 = 새 발동(잠김이 풀린 것은 같은 발동).
+    if (before.form == null &&
+        before.lockedLabel == null &&
+        after.form != null) {
+      _forgetRecord();
+      for (final TextEditingController c in _fields) {
+        c.clear();
+      }
+      _reason = null;
+      _scope = null;
+      _scenarioNone = _queried = _cancelled = _zero = false;
+    }
+    if (!_gone(before) && _gone(after)) _top();
   }
 
   Future<void> _submit(CommandApi api) async {
     setState(() {
       _submitting = true;
+      _sent = true;
       _recordFailed = false;
     });
     CommandReceipt? r;
@@ -327,6 +377,14 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     );
   }
 
+  /// 기록 결과(접수증 글자 원문 · 제출 자체 실패 = 정적 문장).
+  List<Widget> _recordLines() => <Widget>[
+    if (_record != null)
+      Text(_record!.stateLabel, key: const Key('m51-record-receipt')),
+    if (_recordFailed)
+      const Text(SafetyLabels.submitNotAccepted, key: Key('m51-record-failed')),
+  ];
+
   Widget _form(KillActivationFormVm f, CommandApi? api) {
     final bool done =
         _record != null &&
@@ -373,13 +431,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
                   child: const Text(SafetyLabels.killRecordSubmit),
                 ),
               ),
-            if (_record != null)
-              Text(_record!.stateLabel, key: const Key('m51-record-receipt')),
-            if (_recordFailed)
-              const Text(
-                SafetyLabels.submitNotAccepted,
-                key: Key('m51-record-failed'),
-              ),
+            ..._recordLines(),
           ],
         ),
       ),
@@ -388,6 +440,13 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      _screenProvider,
+      (
+        AsyncValue<KillSwitchScreenVm>? before,
+        AsyncValue<KillSwitchScreenVm> after,
+      ) => _onScreen(before?.valueOrNull, after.valueOrNull),
+    );
     final AsyncValue<KillSwitchScreenVm> data = ref.watch(_screenProvider);
     final CommandApi? api = ref.watch(safetyKillCommandApiProvider);
     final KillSwitchScreenVm? vm = data.valueOrNull;
@@ -406,6 +465,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     final ColorScheme cs = Theme.of(context).colorScheme;
     return ListView(
       key: const Key('m51-root'),
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         Text(
@@ -416,6 +476,8 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
         ),
         if (vm.activatedText != null)
           Text(vm.activatedText!, key: const Key('m51-activated')),
+        // 제출 중에는 그리지 않는다 — 읽기 모델이 접수증보다 먼저 오면 앞선 거부 문장이 남아 있다.
+        if (!_submitting && _gone(vm)) ..._recordLines(),
         if (vm.activateLabel != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),

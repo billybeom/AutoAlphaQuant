@@ -46,11 +46,18 @@ abstract final class BiometricPromptText {
     '기기 이전을 마치고 이 폰에서 실거래를 다시 엽니다.',
   );
 
+  /// 🆕 v1.43(K381) `M5-13` 보관 명령 일괄 확정.
+  static const BiometricPrompt heldCommandsConfirm = BiometricPrompt(
+    '보관된 명령 확정',
+    '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
+  );
+
   /// 목적 → 글자(빠짐 0 — 새 목적 = 컴파일 실패).
   static BiometricPrompt of(BiometricPurpose p) => switch (p) {
     BiometricPurpose.pledgeSign => pledgeSign,
     BiometricPurpose.handoverStart => handoverStart,
     BiometricPurpose.livePromotion => livePromotion,
     BiometricPurpose.x1Migration => x1Migration,
+    BiometricPurpose.heldCommandsConfirm => heldCommandsConfirm,
   };
 }

@@ -75,7 +75,8 @@ abstract class LedgerDiffRow with _$LedgerDiffRow {
     required String detectedAtText,
 
     /// 조치 1개(엔진이 고른다): `route == approval` ∧ 폰 = «정정하기» → `aaq://x5/repair-wizard` ·
-    /// `pair == canonSelfReport` ∧ 폰 = «다시 실사하기» → `aaq://ledger/self-report/<yyyy-MM>/<별칭>`(02 §5-1 X7 추가 · K26) ·
+    /// `pair == canonSelfReport` ∧ 폰 = 🆕 v1.43 «실사 결과 보기»(~~«다시 실사하기»~~ — 같은 달 다시 실사 없음 · K389) →
+    /// `aaq://ledger/self-report/<yyyy-MM>/<별칭>`(02 §5-1 X7 추가 · K26) ·
     /// `SelfReportResult.diffs` 안 = null · 그 밖·뷰어 = null(부재). 해소(`M5-13`) = `SelfReportResult.resolveLink`.
     LinkAction? actionLink,
   }) = _LedgerDiffRow;

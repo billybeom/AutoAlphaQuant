@@ -6,7 +6,8 @@
 //    원인 코드(엔진 선택지 · 받은 차례 · 고르기 전 = 확인 꺼짐) · 사전 저널 세 칸(원문 · 화면 검증 0) · 확인 → `runReconClear` ·
 //    확인 대화 0 · 쓰기 주입 null(뷰어) = 폼 0 ·
 //    결과 = 엔진 `headline` + `reasonCode` 원문(폼이 있으면 확인 아래 · 풀려 행이 사라지면 맨 위로 옮겨 남고 성공 = 맨 위로 스크롤) ·
-//    제출 자체 실패 = 정적 문장.
+//    제출 자체 실패 = 정적 문장 · 🆕 R284(미결 264) 새로 내거나 RECON 행이 다시 서면 앞선 결과를 걷는다(옛 «해제» · 옛 거부 문장이 새 폼 ·
+//    맨 위에 서지 않게) · 화면을 떠난 뒤 온 결과 = 버린다.
 // 🔴 킬스위치 진입 = 늘(VM `killSwitchLink` · 보드가 긴급 진입점 둘째 길) — 읽기 실패에도 같은 화면으로 가는 길 하나는 남긴다.
 // 🔴 사다리 지금 단 = 색 + «지금 단계» 글자(색만으로 말하지 않는다).
 
@@ -53,7 +54,25 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
     super.dispose();
   }
 
+  /// 새로 낸다 — 앞선 결과를 걷는다.
+  void _onReconStart() => setState(_forgetRecon);
+
+  void _forgetRecon() {
+    _reconDone = false;
+    _reconResult = null;
+  }
+
+  /// 보드가 바뀔 때(같은 값을 `build` 가 본다 — 따로 다시 그리지 않는다) — RECON 폼이 다시 섰다 = 새 불일치.
+  void _onBoard(BlockBoardVm? before, BlockBoardVm? after) {
+    if (before == null || after == null) return;
+    if (!_hasRecon(before) && _hasRecon(after)) _forgetRecon();
+  }
+
+  static bool _hasRecon(BlockBoardVm vm) =>
+      vm.rows.any((BlockBoardRow r) => r.reconClear != null);
+
   void _onReconResult(SafetyActionResult? r) {
+    if (!mounted) return;
     setState(() {
       _reconDone = true;
       _reconResult = r;
@@ -84,6 +103,11 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      _boardProvider,
+      (AsyncValue<BlockBoardVm>? before, AsyncValue<BlockBoardVm> after) =>
+          _onBoard(before?.valueOrNull, after.valueOrNull),
+    );
     final AsyncValue<BlockBoardVm> data = ref.watch(_boardProvider);
     final BlockBoardVm? vm = data.valueOrNull;
     void open(String link) => ref.read(safetyLinkOpenerProvider).open(link);
@@ -116,7 +140,7 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
     // 결과 자리 — 폼이 있으면 그 안(확인 아래) · 없으면(풀려 행이 빠짐) 맨 위.
     //    (폼이 없는 보드 = 쓰기 주입을 읽지 않는다.)
     final bool formShown =
-        vm.rows.any((BlockBoardRow r) => r.reconClear != null) &&
+        _hasRecon(vm) &&
         ref.watch(
           safetyActionsProvider.select((SafetyActions? a) => a != null),
         );
@@ -169,6 +193,7 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
             key: ValueKey<String>('m55-rowcard-${r.rowId}'),
             row: r,
             onOpen: open,
+            onReconStart: _onReconStart,
             onReconResult: _onReconResult,
             reconResult: _reconDone && formShown ? _reconResultLine() : null,
           ),
@@ -235,12 +260,14 @@ class _RowCard extends StatelessWidget {
     super.key,
     required this.row,
     required this.onOpen,
+    required this.onReconStart,
     required this.onReconResult,
     this.reconResult,
   });
 
   final BlockBoardRow row;
   final void Function(String link) onOpen;
+  final VoidCallback onReconStart;
   final void Function(SafetyActionResult? r) onReconResult;
 
   /// RECON 해제 결과 줄(폼이 있을 때 · 확인 아래).
@@ -301,6 +328,7 @@ class _RowCard extends StatelessWidget {
             if (row.reconClear != null)
               _ReconClearPanel(
                 form: row.reconClear!,
+                onStart: onReconStart,
                 onResult: onReconResult,
                 result: reconResult,
               ),
@@ -315,11 +343,13 @@ class _RowCard extends StatelessWidget {
 class _ReconClearPanel extends ConsumerStatefulWidget {
   const _ReconClearPanel({
     required this.form,
+    required this.onStart,
     required this.onResult,
     this.result,
   });
 
   final ReconClearForm form;
+  final VoidCallback onStart;
   final void Function(SafetyActionResult? r) onResult;
   final Widget? result;
 
@@ -344,6 +374,7 @@ class _ReconClearPanelState extends ConsumerState<_ReconClearPanel> {
   }
 
   Future<void> _submit(SafetyActions actions, String origin) async {
+    widget.onStart();
     setState(() => _busy = true);
     SafetyActionResult? r;
     try {

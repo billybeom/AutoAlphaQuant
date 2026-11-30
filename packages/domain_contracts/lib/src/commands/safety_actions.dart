@@ -85,6 +85,11 @@ part 'safety_actions.g.dart';
 ///    · `heldCommandsConfirm` = `{review_id}`(엔진 완성 `SelfAuditResolveVm.confirmHeld` · 보관 묶음 스냅숏 id · 구현 = 그 묶음의
 ///                              `HELD_FOR_INTEGRITY` 전부 → `RECEIVED`(그 뒤 판정 = 보통 소비 규칙) · 버림 동작 0 · 거부 =
 ///                              `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 신뢰 시각 비의존 · 결과 id = 같은 id).
+/// 🆕 v1.43(01 §52 · K382~K386) — 그 확정은 묶음의 명령 **전부**를 다시 처리할 수 있을 때만: ① 폰에서 낸 것 = 기기 로컬 내구 큐 ⓐ 에 같은
+///    명령 id 의 원문이 있고 지문(`payload_digest`)이 같다(01 §10-8 · 🔴 원장에는 원문을 다시 적지 않는다) ② 뷰어에서 낸 것 = 서버가
+///    종단 ack 전까지 다시 준다 ③ `DISCLOSURE_VIEW` = 행 자체가 기록이라 원문이 필요 없다(확정 = `EXECUTED` 까지). 하나라도 확인되지
+///    않으면 `HELD_REVIEW_NOT_REPLAYABLE`(쓰기 0). 🔴 다시 온 원문의 지문이 보관 행과 다르면 처리하지 않는다(① ② 모두 · F7).
+///    생체 목적 = `BiometricPurpose.heldCommandsConfirm`(맨 끝에 묻는다).
 /// 🔴 `ADVICE_LEDGER_UNVERIFIED` 해제 동작은 없다(해제 = 실사 0오차를 본 엔진이 스스로 · 06 M5-13 · C-70 ③) — 생산 = 01 §8 미결 226.
 abstract interface class SafetyActions {
   /// ⚠️ `SettingsActions.run` 과 같은 최소 보정 — non-nullable 선택 명명 인자에 `const {}` 기본값.

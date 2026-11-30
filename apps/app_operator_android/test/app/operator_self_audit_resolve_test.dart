@@ -1,7 +1,7 @@
 // 🆕 R280 — `M5-13` 원장 실사 해소 게이트 operator 조립(01 §8 미결 226 ⓖ · 계약 v1.37 §46 K318 ~ K321) — 실 SQLite(sim 원장 ·
 // 투자 안내 화면 상태).
 //
-// 🔴 VM = 엔진(플래그 · 카운터 2 · 열린 자가 보고 차이 · 실사 링크 · 보관 · 확정) · 흐름 = 원장 변경 · 주기 · 확정 = 막아 둔다(미결 258) ·
+// 🔴 VM = 엔진(플래그 · 카운터 2 · 열린 자가 보고 차이 · 실사 링크 · 보관 · 확정) · 흐름 = 원장 변경 · 주기 · 확정 = 막아 둔다(미결 267) ·
 //    해제 = 실사 기록 트랜잭션(대응 계좌 전부 · 발동 뒤 기준일 0오차 · 같은 달 다시 실사 없음) · 수동 해제 0 · 레지스트리 = 본문.
 
 import 'dart:async';
@@ -171,7 +171,7 @@ void main() {
   int count(String sql) => files.sim.select(sql).first.columnAt(0) as int;
 
   test(
-    '🔴 실사 차이 → 행(다시 실사로 해소 · 다시 실사하기 = 그 달 그 계좌 L-3) · 흐름이 다시 낸다',
+    '🔴 실사 차이 → 행(다음 실사로 해소 · 실사 결과 보기 = 그 달 그 계좌 L-3) · 흐름이 다시 낸다',
     () async {
       final List<SelfAuditResolveVm> seen = <SelfAuditResolveVm>[];
       final StreamSubscription<SelfAuditResolveVm> sub = repo
@@ -185,12 +185,12 @@ void main() {
       );
       await until(() => seen.last.diffs.isNotEmpty);
       final LedgerDiffRow r = seen.last.diffs.single;
-      expect(seen.last.headline, '열린 자가 보고 차이 1건 — 다시 실사로 해소합니다');
-      expect(r.routeLabel, '다시 실사로 해소');
+      expect(seen.last.headline, '열린 자가 보고 차이 1건 — 다음 실사에서 맞으면 닫힙니다');
+      expect(r.routeLabel, '다음 실사로 해소');
       expect(
         r.actionLink,
         const LinkAction(
-          label: '다시 실사하기',
+          label: '실사 결과 보기',
           deepLink: 'aaq://ledger/self-report/2026-08/연금저축',
         ),
       );
@@ -262,7 +262,7 @@ void main() {
     expect(v().level, UiLevel.ok);
   });
 
-  test('🔴 보관 일괄 확정 = 막아 둔다(미결 258) — 확정 버튼 0 · 막힘 문장 · 동작 = 거부 차례 뒤 BIOMETRIC_UNAVAILABLE · 어느 갈래도 쓰기 0 · 깨어남 0', () async {
+  test('🔴 보관 일괄 확정 = 막아 둔다(미결 267) — 확정 버튼 0 · 막힘 문장 · 동작 = 거부 차례 뒤 HELD_REVIEW_NOT_REPLAYABLE · 생체를 묻지 않음 · 어느 갈래도 쓰기 0 · 깨어남 0', () async {
     expect(kHeldConfirmReady, isFalse);
     held('cmd_1', '2026-09-02T01:14:00.000Z');
     flag(FlagIds.ledgerIntegrity, '2026-09-02T00:00:00.000Z');
@@ -315,9 +315,9 @@ void main() {
       (
         SafetyActionId.heldCommandsConfirm,
         UiLevel.blocked,
-        'BIOMETRIC_UNAVAILABLE',
+        'HELD_REVIEW_NOT_REPLAYABLE',
         false,
-        SelfAuditResolveTexts.heldNotReady,
+        SelfAuditResolveTexts.notReplayable,
       ),
     );
     expect(await actions.watch(r.actionRunId).single, r);

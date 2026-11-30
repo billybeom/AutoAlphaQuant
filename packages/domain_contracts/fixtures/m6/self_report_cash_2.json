@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.42.0",
+    "contract_version": "1.43.0",
     "generated_at": "2026-11-24T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -28,7 +28,7 @@
       "declare_complete_label": "이것이 전부입니다",
       "session_closed_text": null,
       "blocked_text": null,
-      "result": { "diffs": [{ "diff_id": "ld_sr_0002", "pair": "CANON_SELF_REPORT", "axis": "CASH", "authored_date": "2026-08-31", "delta_label": "원화 현금이 기록과 다릅니다 (원장 412,300원 / 자가 보고 405,300원)", "severity": "OBSERVATIONAL", "candidate_origin_codes": ["EXTERNAL_CASHFLOW", "UNRECORDED_FILL", "SELF_REPORT_CORRECTION"], "status": "OPEN", "route": "AUTO", "evidence_hash": "ev_9c27e1d4b083", "applicable": true, "pair_label": "자가 보고 대조", "axis_label": "현금", "severity_label": "관측 항목 — 주문을 막지 않습니다", "status_label": "열림", "route_label": "다시 실사로 해소", "candidate_origins": [{ "code": "EXTERNAL_CASHFLOW", "label": "시스템 밖 입출금", "tone": "NEUTRAL" }, { "code": "UNRECORDED_FILL", "label": "기록되지 않은 체결", "tone": "NEUTRAL" }, { "code": "SELF_REPORT_CORRECTION", "label": "실사 보고와 원장이 다름", "tone": "NEUTRAL" }], "detected_at_text": "탐지 2026-08-31 12:10", "action_link": null }], "empty_label": null, "resolve_link": { "label": "차이 해소하기", "deep_link": "aaq://m5/self-audit-resolve" }, "next_account_link": { "label": "다음 계좌 실사 — 일반 위탁 계좌", "deep_link": "aaq://ledger/self-report/2026-08/일반" } },
+      "result": { "diffs": [{ "diff_id": "ld_sr_0002", "pair": "CANON_SELF_REPORT", "axis": "CASH", "authored_date": "2026-08-31", "delta_label": "원화 현금이 기록과 다릅니다 (원장 412,300원 / 자가 보고 405,300원)", "severity": "OBSERVATIONAL", "candidate_origin_codes": ["EXTERNAL_CASHFLOW", "UNRECORDED_FILL", "SELF_REPORT_CORRECTION"], "status": "OPEN", "route": "AUTO", "evidence_hash": "ev_9c27e1d4b083", "applicable": true, "pair_label": "자가 보고 대조", "axis_label": "현금", "severity_label": "관측 항목 — 주문을 막지 않습니다", "status_label": "열림", "route_label": "다음 실사로 해소", "candidate_origins": [{ "code": "EXTERNAL_CASHFLOW", "label": "시스템 밖 입출금", "tone": "NEUTRAL" }, { "code": "UNRECORDED_FILL", "label": "기록되지 않은 체결", "tone": "NEUTRAL" }, { "code": "SELF_REPORT_CORRECTION", "label": "실사 보고와 원장이 다름", "tone": "NEUTRAL" }], "detected_at_text": "탐지 2026-08-31 12:10", "action_link": null }], "empty_label": null, "resolve_link": { "label": "차이 해소하기", "deep_link": "aaq://m5/self-audit-resolve" }, "next_account_link": { "label": "다음 계좌 실사 — 일반 위탁 계좌", "deep_link": "aaq://ledger/self-report/2026-08/일반" } },
       "trust": { "grade": "SELF_REPORTED", "level": "INFO", "label": "자가 보고", "consequence_line": "브로커 대사 대신 사용자가 보고한 잔고입니다.", "upgrade_hint": "증권사 연결을 마치면 대사 등급으로 올라갑니다.", "last_verified_on": "2026-08-31" },
       "as_of": { "observed_at": "2026-09-01T09:00:00Z", "trade_date": "2026-09-01", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "실사 기준 2026-09-01 18:00" }
     },

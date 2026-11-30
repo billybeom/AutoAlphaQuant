@@ -23,7 +23,12 @@ enum BiometricPurpose {
 
   /// X1 기기 이전 — 새 폰에서 실거래를 다시 연다(복구 마지막 단계 `biometricConfirmed`).
   @JsonValue('X1_MIGRATION')
-  x1Migration('X1_MIGRATION');
+  x1Migration('X1_MIGRATION'),
+
+  /// 🆕 v1.43(01 §52 · K381 · 01 §8 미결 258 ⓐ) — `M5-13` 보관 명령 일괄 확정(`heldCommandsConfirm` · K319 «생체 = 구현»).
+  /// 🔴 이 목적이 생겼다고 확정이 열리는 것이 아니다 — 묶음 전부를 다시 처리할 수 있을 때만(K382 · K383).
+  @JsonValue('HELD_COMMANDS_CONFIRM')
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
 
   const BiometricPurpose(this.wire);
 

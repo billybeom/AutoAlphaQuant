@@ -2,11 +2,19 @@
 //
 // 🔴 실제 읽기(Supabase 순수 Dart 클라이언트 · RLS select · Realtime)는 이 카드 밖이다 — E11l2(push RPC) 뒤
 //    뷰어 앱 착수 카드가 [ReadModelSource] 를 구현한다(설계 13 §8 R250 · 미결 223 꼬리).
-// 🔴 조회 = 표 하나 · 같음 조건 · 차례 · 개수뿐 — 표 이름 · 열 이름은 계약 상수 안에서만(모르는 표 · 열 = ArgumentError).
+// 🔴 조회 = 표 하나 · 조건 · 차례 · 개수뿐 — 표 이름 · 열 이름은 계약 상수 안에서만(모르는 표 · 열 = ArgumentError).
 //    조인 · 집계 · 세기는 없다(경계 규칙 ① — 뷰어가 행을 세어 글자를 만들지 않는다).
+// 🆕 R290(R277 VC9 · 01 §48 K339) — 조건 = 같음 · 비지 않음(`<목록>_rank is not null`) · 거래일 범위(양끝 포함) · 목록 안
+//    (알림 `min`). 조건은 모두 함께 걸린다(그리고) — 또는 · 아님 · 크다 · 작다 · 글자 찾기는 없다(엔진 의미 0).
 
 import 'package:domain_contracts/domain_contracts.dart'
-    show ReadModelColumn, ReadModelPushColumns, ReadModelTable;
+    show
+        DateRange,
+        ReadModelColumn,
+        ReadModelColumnType,
+        ReadModelPushColumns,
+        ReadModelTable,
+        TradeDate;
 
 import 'read_model_rows.dart' show ReadModelRow;
 
@@ -22,25 +30,67 @@ final class ReadModelOrder {
   final bool descending;
 }
 
+/// 🆕 R290 거래일 범위 한 칸 — **양끝 포함**(`열 >= from` 그리고 `열 <= to` · K339 «구간 = `trade_date` 양끝 포함»).
+///
+/// 🔴 견주기 = `yyyy-MM-dd` 글자 그대로(엔진 `journalTimelineOf` 와 같은 셈 — 날짜 산술 0) · 꼴이 다르면 조용히 틀린
+///    답이 되므로 [ReadModelQuery] 가 [ArgumentError] 로 막는다. 거꾸로 된 구간(from > to) = 0행(엔진과 같다).
+final class ReadModelDateSpan {
+  /// 범위를 만든다.
+  const ReadModelDateSpan({required this.from, required this.to});
+
+  /// 창구의 구간 인자 → 범위(프리셋 코드 · 글자는 조건이 아니다).
+  ReadModelDateSpan.of(DateRange range) : from = range.from, to = range.to;
+
+  /// 첫 거래일(포함).
+  final TradeDate from;
+
+  /// 끝 거래일(포함).
+  final TradeDate to;
+}
+
+/// `yyyy-MM-dd`.
+final RegExp _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
 /// 조회 한 건 — 표 하나.
 final class ReadModelQuery {
-  /// 조회를 만든다. 🔴 [table] 밖의 열 이름 = [ArgumentError].
+  /// 조회를 만든다. 🔴 [table] 밖의 열 이름 · 글자 열이 아닌 [between] · 빈 [within] = [ArgumentError].
   ReadModelQuery(
     this.table, {
     this.equals = const <String, Object?>{},
+    this.notNull = const <String>[],
+    this.between = const <String, ReadModelDateSpan>{},
+    this.within = const <String, List<Object>>{},
     this.orderBy = const <ReadModelOrder>[],
     this.limit,
   }) {
-    final Set<String> cols = <String>{
-      for (final ReadModelColumn c in ReadModelPushColumns.all) c.name,
-      for (final ReadModelColumn c in table.columns) c.name,
+    final Map<String, ReadModelColumnType> cols = <String, ReadModelColumnType>{
+      for (final ReadModelColumn c in ReadModelPushColumns.all) c.name: c.type,
+      for (final ReadModelColumn c in table.columns) c.name: c.type,
     };
     for (final String c in <String>[
       ...equals.keys,
+      ...notNull,
+      ...between.keys,
+      ...within.keys,
       for (final ReadModelOrder o in orderBy) o.column,
     ]) {
-      if (!cols.contains(c)) {
+      if (!cols.containsKey(c)) {
         throw ArgumentError.value(c, 'column', '${table.name} 의 열 아님');
+      }
+    }
+    for (final MapEntry<String, ReadModelDateSpan> e in between.entries) {
+      if (cols[e.key] != ReadModelColumnType.text) {
+        throw ArgumentError.value(e.key, 'between', '거래일(글자) 열만');
+      }
+      for (final TradeDate d in <TradeDate>[e.value.from, e.value.to]) {
+        if (!_isoDay.hasMatch(d.yyyyMmDd)) {
+          throw ArgumentError.value(d.yyyyMmDd, 'between', 'yyyy-MM-dd 아님');
+        }
+      }
+    }
+    for (final MapEntry<String, List<Object>> e in within.entries) {
+      if (e.value.isEmpty) {
+        throw ArgumentError.value(e.key, 'within', '값이 하나도 없다');
       }
     }
     final int? n = limit;
@@ -55,10 +105,20 @@ final class ReadModelQuery {
   /// 열 = 값(와이어 · null = `is null`).
   final Map<String, Object?> equals;
 
+  /// 🆕 R290 비지 않은 열(`is not null`) — 목록 소속(`<목록>_rank` · null = 그 목록 밖).
+  final List<String> notNull;
+
+  /// 🆕 R290 열 → 거래일 범위(양끝 포함 · 빈 칸(null) = 맞지 않음).
+  final Map<String, ReadModelDateSpan> between;
+
+  /// 🆕 R290 열 → 그 값 가운데 하나(`in (…)` · 와이어 · 빈 칸(null) = 맞지 않음).
+  final Map<String, List<Object>> within;
+
   /// 차례(빈 = 원천 차례 — 차례가 뜻을 갖는 조회는 반드시 적는다).
   final List<ReadModelOrder> orderBy;
 
-  /// 개수(null = 전부 · 목록 창구 = limit+1).
+  /// 개수(null = **전부** · 목록 창구 = limit+1) — 🔴 원천은 null 을 서버의 기본 행 상한으로 자르지 않는다(자르면 목록이
+  /// 조용히 짧아진다 — 나눠 읽기 = 원천 몫).
   final int? limit;
 }
 

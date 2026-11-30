@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 138개 · 계약 v1.42.0 · 조립일 2026-11-27(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 138개 · 계약 v1.43.0 · 조립일 2026-11-30(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -113,12 +113,19 @@ abstract final class BiometricPromptText {
     '기기 이전을 마치고 이 폰에서 실거래를 다시 엽니다.',
   );
 
+  /// 🆕 v1.43(K381) `M5-13` 보관 명령 일괄 확정.
+  static const BiometricPrompt heldCommandsConfirm = BiometricPrompt(
+    '보관된 명령 확정',
+    '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
+  );
+
   /// 목적 → 글자(빠짐 0 — 새 목적 = 컴파일 실패).
   static BiometricPrompt of(BiometricPurpose p) => switch (p) {
     BiometricPurpose.pledgeSign => pledgeSign,
     BiometricPurpose.handoverStart => handoverStart,
     BiometricPurpose.livePromotion => livePromotion,
     BiometricPurpose.x1Migration => x1Migration,
+    BiometricPurpose.heldCommandsConfirm => heldCommandsConfirm,
   };
 }
 ```
@@ -540,12 +547,18 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    대조함일 때만) · 🆕 `enums/ledger.dart` `SelfReportCashCheck` 3(`COMPARED` · `NO_TOLERANCE` · `LEDGER_UNKNOWN`) · C-15 축 +1 ·
 //    🆕 C-75 · 픽스처 402(버전 줄만) — 🆕 tool/gen_v142_self_report_cash_check_fixtures.py. 🔴 두 칸 = 엔진 판정 → 원장 해시 모집단 밖
 //    (투영 칸 · `hash_format_version` 무변경) · 로컬 스키마 v1 동결 전(R20 Q0)이라 표 본문(ALTER 0) · DTO · 창구 · 라우트 · `ui_*` = 0.
+// 🆕 '1.43.0'(보관 명령 확정의 조건 · M5-13 글자 · 01 §52 · 13 §8 R286 · 발주자 위임 2026-11-14 — 권고대로 · K380~) — 미결 258 · 259 작은 창:
+//    `BiometricPurpose` +1(`HELD_COMMANDS_CONFIRM`) · `BiometricPromptText` +1 · `HeldReviewResultCodes` +1(`HELD_REVIEW_NOT_REPLAYABLE`) ·
+//    `AdviceRejectCodes` +1(`SELF_REPORT_ALREADY_AUDITED`) · 확정 = 묶음 전부를 다시 처리할 수 있을 때만(원문 = 기기 로컬 내구 큐 ⓐ — 새 저장 0 ·
+//    `command_inbox` = 지문만 그대로) · 자가 보고 차이 = «다음 실사로 해소» · 행 조치 «실사 결과 보기»(미결 260 발주자 결정) · 🆕 C-76 · 픽스처
+//    402 → 403(신설 1 · 개정 4) — 🆕 tool/gen_v143_held_review_fixtures.py. 🔴 여는 것 0 — 확정은 조립 카드(미결 267) 전까지 막혀 있다 · DDL · DTO 칸 ·
+//    라우트 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.42.0';
+const String contractVersion = '1.43.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -1994,6 +2007,11 @@ part 'safety_actions.g.dart';
 ///    · `heldCommandsConfirm` = `{review_id}`(엔진 완성 `SelfAuditResolveVm.confirmHeld` · 보관 묶음 스냅숏 id · 구현 = 그 묶음의
 ///                              `HELD_FOR_INTEGRITY` 전부 → `RECEIVED`(그 뒤 판정 = 보통 소비 규칙) · 버림 동작 0 · 거부 =
 ///                              `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 신뢰 시각 비의존 · 결과 id = 같은 id).
+/// 🆕 v1.43(01 §52 · K382~K386) — 그 확정은 묶음의 명령 **전부**를 다시 처리할 수 있을 때만: ① 폰에서 낸 것 = 기기 로컬 내구 큐 ⓐ 에 같은
+///    명령 id 의 원문이 있고 지문(`payload_digest`)이 같다(01 §10-8 · 🔴 원장에는 원문을 다시 적지 않는다) ② 뷰어에서 낸 것 = 서버가
+///    종단 ack 전까지 다시 준다 ③ `DISCLOSURE_VIEW` = 행 자체가 기록이라 원문이 필요 없다(확정 = `EXECUTED` 까지). 하나라도 확인되지
+///    않으면 `HELD_REVIEW_NOT_REPLAYABLE`(쓰기 0). 🔴 다시 온 원문의 지문이 보관 행과 다르면 처리하지 않는다(① ② 모두 · F7).
+///    생체 목적 = `BiometricPurpose.heldCommandsConfirm`(맨 끝에 묻는다).
 /// 🔴 `ADVICE_LEDGER_UNVERIFIED` 해제 동작은 없다(해제 = 실사 0오차를 본 엔진이 스스로 · 06 M5-13 · C-70 ③) — 생산 = 01 §8 미결 226.
 abstract interface class SafetyActions {
   /// ⚠️ `SettingsActions.run` 과 같은 최소 보정 — non-nullable 선택 명명 인자에 `const {}` 기본값.
@@ -5071,7 +5089,8 @@ abstract class LedgerDiffRow with _$LedgerDiffRow {
     required String detectedAtText,
 
     /// 조치 1개(엔진이 고른다): `route == approval` ∧ 폰 = «정정하기» → `aaq://x5/repair-wizard` ·
-    /// `pair == canonSelfReport` ∧ 폰 = «다시 실사하기» → `aaq://ledger/self-report/<yyyy-MM>/<별칭>`(02 §5-1 X7 추가 · K26) ·
+    /// `pair == canonSelfReport` ∧ 폰 = 🆕 v1.43 «실사 결과 보기»(~~«다시 실사하기»~~ — 같은 달 다시 실사 없음 · K389) →
+    /// `aaq://ledger/self-report/<yyyy-MM>/<별칭>`(02 §5-1 X7 추가 · K26) ·
     /// `SelfReportResult.diffs` 안 = null · 그 밖·뷰어 = null(부재). 해소(`M5-13`) = `SelfReportResult.resolveLink`.
     LinkAction? actionLink,
   }) = _LedgerDiffRow;
@@ -9486,8 +9505,9 @@ abstract class RuleChangeQueueRow with _$RuleChangeQueueRow {
 //    (창구 = `SelfAuditResolveRepository.watchResolve()` · 라우트 = `AppRoutes.m5SelfAuditResolve`(파라미터 0) · 🔒 `ui_safety`).
 // 🔴 해제 경로 = **실사 0오차 통과 하나**(06 M5-13 · D8) — 수동 해제 버튼 · 필드 · 동작 0(M5-5 꼴 · C-70 ③).
 //    플래그 `ADVICE_LEDGER_UNVERIFIED` 는 엔진이 0오차 실사를 본 순간 스스로 내린다(화면이 부르는 동작 없음).
-// 🔴 `CANON_SELF_REPORT` 차이는 X5 정정 마법사 대상이 아니다(K320) — 행 조치 = «다시 실사하기»(그 달 · 그 계좌 `L-3`) ·
-//    차이를 없애는 길 = 기록(`A-3` · `M5-6`) · 정정(`M5-12`) 뒤 다시 실사 · 닫힘 = RESOLVED(ACCEPTED 갈래 0).
+// 🔴 `CANON_SELF_REPORT` 차이는 X5 정정 마법사 대상이 아니다(K320) — 🆕 v1.43(K389 · 미결 260 발주자 결정 «열지 않는다») 같은 달 다시
+//    실사는 없다: 차이는 그 계좌의 **다음** 실사에서 맞을 때(대조한 축만 — 01 §46-8) 닫힌다(RESOLVED · ACCEPTED 갈래 0) · 행 조치 = «실사 결과 보기»(그 달 · 그 계좌 `L-3`) ·
+//    차이를 없애는 길 = 기록(`A-3` · `M5-6`) · 정정(`M5-12`) 뒤 다음 달 실사.
 // 🔴 보관 명령(`CommandState.heldForIntegrity` · B18) 검토 = **일괄 확정** 하나(K319) — 버림 동작 0(«명령은 사실을 잃지 않는다» 01 §10-8) ·
 //    확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`) 을 화면이 그대로 넘긴다.
 // 🔴 폰 전용 · 읽기 모델 열 0(v1.36 `ReadModelTables` 무변경 · K321 ⑤) · 화면은 받은 글자 · 차례 그대로(분기 0).
@@ -9524,13 +9544,14 @@ abstract class SelfAuditResolveVm with _$SelfAuditResolveVm {
     /// 두 카운터(B22 · X7-3) — 받은 차례 = [미처리 갭, 실사 갭] · 엔진 완성 문장 · 투자 안내 모드가 아니면 빈 목록.
     @Default(<String>[]) List<String> counterLines,
 
-    /// 열린 `CANON_SELF_REPORT` 차이(`L-1` 과 같은 엔진 사전 · 받은 차례) — 행 `actionLink` = «다시 실사하기»(폰 · 그 달 · 그 계좌 `L-3`).
+    /// 열린 `CANON_SELF_REPORT` 차이(`L-1` 과 같은 엔진 사전 · 받은 차례) — 행 `actionLink` = «실사 결과 보기»(폰 · 그 달 · 그 계좌 `L-3`).
     @Default(<LedgerDiffRow>[]) List<LedgerDiffRow> diffs,
 
     /// «열린 차이가 없습니다»(엔진) — non-null ⇔ [diffs] 빈.
     String? diffsEmptyLabel,
 
-    /// 0오차 실사가 아직 필요한 계좌(엔진 차례) — «연금저축 계좌 실사 하기» → `aaq://ledger/self-report/<yyyy-MM>/<별칭>`.
+    /// 0오차 실사가 아직 필요한 계좌(엔진 차례) — «연금저축 계좌 실사 하기» → `aaq://ledger/self-report/<yyyy-MM>/<별칭>` ·
+    /// 🆕 v1.43(K388) 달 = 기준일이 플래그가 선 한국 날 이후인 첫 달(그 달을 이미 마쳤으면 그다음 달).
     @Default(<LinkAction>[]) List<LinkAction> auditLinks,
 
     /// 보관 명령(`HELD_FOR_INTEGRITY` · 받은 차례 = 접수 차례).
@@ -9542,7 +9563,8 @@ abstract class SelfAuditResolveVm with _$SelfAuditResolveVm {
     /// 일괄 확정(엔진 완성 · `SafetyActionId.heldCommandsConfirm` · `{review_id}`) — null = 확정할 것 없음 또는 무결성 점검 중.
     SafetyActionCall? confirmHeld,
 
-    /// «원장 무결성 점검이 끝나야 확정할 수 있습니다»(엔진) — non-null ⇒ [confirmHeld] null.
+    /// «원장 무결성 점검이 끝나야 확정할 수 있습니다» · 🆕 v1.43(K386) «다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정할 수 없습니다 ·
+    /// 보관된 명령은 그대로 남습니다»(엔진) — non-null ⇒ [confirmHeld] null.
     String? heldBlockedText,
     required AsOf asOf,
   }) = _SelfAuditResolveVm;
@@ -9563,7 +9585,8 @@ abstract class HeldCommandRow with _$HeldCommandRow {
     /// «수기 체결 기록» · «실입금 등록» · «정기 실사 제출»(엔진 — 명령 종류 글자).
     required String kindLabel,
 
-    /// 한 줄 요약(엔진 — «069500 매수 3주 · 2026-09-02 체결» 꼴).
+    /// 한 줄 요약(엔진) — 🆕 v1.43(K387) 원문이 이 폰 큐 ⓐ 에 있으면 «069500 매수 3주 · 2026-09-02 체결» 꼴(계좌번호 · 잔고 0) ·
+    /// 없으면 «원문은 원장에 없습니다 — 접수 사실과 지문만 남아 있습니다»(🔴 «초안에 있다» · «처리된다» 를 지어내지 않는다).
     required String summaryText,
 
     /// «2026-09-02 10:14 접수»(엔진).
@@ -10112,7 +10135,12 @@ enum BiometricPurpose {
 
   /// X1 기기 이전 — 새 폰에서 실거래를 다시 연다(복구 마지막 단계 `biometricConfirmed`).
   @JsonValue('X1_MIGRATION')
-  x1Migration('X1_MIGRATION');
+  x1Migration('X1_MIGRATION'),
+
+  /// 🆕 v1.43(01 §52 · K381 · 01 §8 미결 258 ⓐ) — `M5-13` 보관 명령 일괄 확정(`heldCommandsConfirm` · K319 «생체 = 구현»).
+  /// 🔴 이 목적이 생겼다고 확정이 열리는 것이 아니다 — 묶음 전부를 다시 처리할 수 있을 때만(K382 · K383).
+  @JsonValue('HELD_COMMANDS_CONFIRM')
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
 
   const BiometricPurpose(this.wire);
 
@@ -10568,7 +10596,8 @@ enum SafetyActionId {
   x1RecoveryStep('X1_RECOVERY_STEP'),
 
   /// 🆕 v1.37(01 §46 · K319) — `M5-13` 보관 명령 일괄 확정(`run{review_id}` · 엔진 완성 `SelfAuditResolveVm.confirmHeld` ·
-  /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0).
+  /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0) · 🆕 v1.43(K381~K383) 생체 목적
+  /// = `BiometricPurpose.heldCommandsConfirm` · 묶음 전부를 다시 처리할 수 있을 때만.
   @JsonValue('HELD_COMMANDS_CONFIRM')
   heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
 
@@ -12405,6 +12434,10 @@ abstract final class FixturePaths {
   static const String m5SelfAuditResolveHeldBlocked =
       'm5/self_audit_resolve_held_blocked.json';
 
+  /// 🆕 v1.43(K386) — `M5-13` 보관 2 · 무결성 정상 · 다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정 막힘(원문 있는 행 · 없는 행).
+  static const String m5SelfAuditResolveHeldNotReplayable =
+      'm5/self_audit_resolve_held_not_replayable.json';
+
   /// 🆕 v1.37 — `M5-13` 표식 없음 · 차이 0 · 보관 0(빈 문장들).
   static const String m5SelfAuditResolveClear =
       'm5/self_audit_resolve_clear.json';
@@ -13458,6 +13491,7 @@ abstract final class FixturePaths {
     m5SafetyActionResultsE13,
     m5SelfAuditResolveOpen,
     m5SelfAuditResolveHeldBlocked,
+    m5SelfAuditResolveHeldNotReplayable,
     m5SelfAuditResolveClear,
     m5HeldReviewResults,
     m5PostmortemListEmpty,
@@ -13878,7 +13912,11 @@ abstract final class AdviceRejectCodes {
   /// 🔴 `ADVICE_NOT_OPEN` 은 `EXPIRED` 를 제외하는 코드라 재사용하지 않는다.
   static const String deferAlreadyUsed = 'DEFER_ALREADY_USED';
 
-  /// 전량 18종.
+  /// 🆕 v1.43(01 §52 · K384) — 다시 건넨 정기 실사의 기준일 · 계좌에 이미 기록된 실사가 있다(«그 달 그 계좌 실사 = 한 번» · 미결 260).
+  /// 🔴 쓰기 0 — 먼저 기록된 실사가 이긴다(그 결과가 원장 값을 보여 줬으므로 뒤에 온 것이 덮거나 더하지 않는다).
+  static const String selfReportAlreadyAudited = 'SELF_REPORT_ALREADY_AUDITED';
+
+  /// 전량 19종.
   static const Set<String> values = <String>{
     modeCombinationDenied,
     operatingModeMismatch,
@@ -13898,6 +13936,7 @@ abstract final class AdviceRejectCodes {
     inputInvalid,
     selfReportOutsideSession,
     deferAlreadyUsed,
+    selfReportAlreadyAudited,
   };
 }
 
@@ -16912,6 +16951,8 @@ abstract final class ReconClearResultCodes {
 /// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **엔진 예고** —
 /// 생산 = 01 §8 미결 226). 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
 /// 공용 `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
+/// 🆕 v1.43(K383) — 거부 차례 = 인자 꼴 → 무결성 점검 → 묶음 스냅숏 → 다시 처리할 수 있나 → **생체**(맨 끝) → 확정 트랜잭션 안에서 앞 넷을
+///    한 번 더(생체를 묻는 사이 바뀐 묶음을 확정하지 않는다).
 /// 🔴 버림(DISCARD) 코드 0 — 보관 명령은 사람이 낸 사실이라 버리지 않는다(01 §10-8) · 확정 뒤 판정 = 보통 소비 규칙
 ///    (`staleContext` · 접수증 거부 사전 그대로).
 abstract final class HeldReviewResultCodes {
@@ -16924,10 +16965,15 @@ abstract final class HeldReviewResultCodes {
   /// 인자가 `{review_id}` 꼴이 아니다(모르는 키 · 열거형 밖 자유 서술 — 06 M5-13 검증 게이트).
   static const String argsInvalid = 'HELD_REVIEW_ARGS_INVALID';
 
+  /// 🆕 v1.43(01 §52 · K382 · K383 · 미결 258 ⓑ) — 묶음에 «확정한 뒤 다시 처리할 수 있음»이 확인되지 않은 명령이 하나라도 있다.
+  /// 🔴 묶음 통째 거부(부분 확정 0 · 쓰기 0 · 버림 0 — 보관 행 그대로) · 생체를 묻기 **전에** 낸다.
+  static const String notReplayable = 'HELD_REVIEW_NOT_REPLAYABLE';
+
   static const Set<String> values = <String>{
     stale,
     integrityActive,
     argsInvalid,
+    notReplayable,
   };
 }
 ```

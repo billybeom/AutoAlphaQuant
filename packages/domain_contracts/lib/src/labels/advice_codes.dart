@@ -77,7 +77,11 @@ abstract final class AdviceRejectCodes {
   /// 🔴 `ADVICE_NOT_OPEN` 은 `EXPIRED` 를 제외하는 코드라 재사용하지 않는다.
   static const String deferAlreadyUsed = 'DEFER_ALREADY_USED';
 
-  /// 전량 18종.
+  /// 🆕 v1.43(01 §52 · K384) — 다시 건넨 정기 실사의 기준일 · 계좌에 이미 기록된 실사가 있다(«그 달 그 계좌 실사 = 한 번» · 미결 260).
+  /// 🔴 쓰기 0 — 먼저 기록된 실사가 이긴다(그 결과가 원장 값을 보여 줬으므로 뒤에 온 것이 덮거나 더하지 않는다).
+  static const String selfReportAlreadyAudited = 'SELF_REPORT_ALREADY_AUDITED';
+
+  /// 전량 19종.
   static const Set<String> values = <String>{
     modeCombinationDenied,
     operatingModeMismatch,
@@ -97,6 +101,7 @@ abstract final class AdviceRejectCodes {
     inputInvalid,
     selfReportOutsideSession,
     deferAlreadyUsed,
+    selfReportAlreadyAudited,
   };
 }
 
