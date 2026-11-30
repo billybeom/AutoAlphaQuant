@@ -430,7 +430,7 @@ void main() {
           reason: n,
         );
       }
-      expect(t, contains('6/6 뷰어 페어링 RPC'));
+      expect(t, contains('6/7 뷰어 페어링 RPC'));
       expect(t, isNot(contains('/5 ')));
       expect(
         SupabaseBootstrapSql.assemble().text,

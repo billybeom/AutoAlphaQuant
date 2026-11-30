@@ -33,6 +33,8 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated;
 `);
 await db.exec(full);
+// 🆕 R287 — 전문 ⑦ 이 표 권한을 정책만큼으로 좁힌다(권한 = grants_harness.mjs 가 잰다). 이 하네스는 RLS 를 따로 재므로 다시 연다.
+await db.exec('grant all on all tables in schema public to anon, authenticated');
 
 // 사용자 — 운영자(옛 폰 · 새 폰 · 셋째 폰이 같은 운영 사용자로 로그인 — 13 R197 T8) · 공개 가입 사용자 X · 뷰어 사용자 V
 const U = { op: '11111111-1111-1111-1111-111111111111', x: '99999999-9999-9999-9999-999999999999', v: '22222222-2222-2222-2222-222222222222' };

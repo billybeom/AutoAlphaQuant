@@ -9,6 +9,9 @@
 //    다시 읽기 = 진척 · 받은편지 표 변경(연결 · 로그인 · 비상 기록) · 로그인 자리의 `poke` · 주기(리스 남은 시간).
 // 🆕 E11p4c(R127) — 마무리(O-04) = 엔진 `onboardingFinishVmOf` · 사실 = 선택 · 서약(`pledge`) · 시작 선언(개시 결정) ·
 //    설정 해시(모의 개시 뒤) · ③ 생체 · ④ 셀프테스트 · ⑤ 복구 카드 = 원천 0(null — 엔진이 막힘으로 그린다) · 고르기 전 = 오류.
+// 🆕 R287(01 §8 미결 250 · 270) — o_07 ④ 쓰기-읽기 왕복: 처음 시작하기 단계 화면이 듣는 동안 · 방식을 골랐고 확정 전 · o_07 진행 중 ·
+//    로그인됨일 때만 돈다(들을 때 · 표가 바뀔 때 · 주기) · 통과 = o_01 · o_07 을 VERIFIED 로 한 번 적는다 · 그 밖 = 확인 글자만.
+//    🔴 R-01(재시작) · 로그인 동작에는 걸지 않는다 — R-01 은 쓰기 0(새 폰은 거기서 아무것도 바꾸지 않는다).
 // 🔴 첫 실행 판정(미결 158) = [watchOnboardingDone] — `committed_at` 전이면 조립 앱 루트가 온보딩을 띄운다.
 
 import 'dart:async';
@@ -17,7 +20,11 @@ import 'package:core_engine/core_engine.dart'
     show
         OnboardingFinishFacts,
         OnboardingStepFact,
+        kOnboardingStageDeviceBlocked,
+        kOnboardingStageRejected,
         kOnboardingStageSignedIn,
+        kOnboardingStageSignupOpen,
+        kOnboardingStageUnreachable,
         goldenSelftestFactOf,
         kDeviceGoldenSuite,
         RestartFacts,
@@ -42,6 +49,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteX1EmergencyStore,
         SupabaseDeviceLedger,
         SupabaseFirstClaim,
+        SupabaseRoundTripState,
         currentP0sOpsConfig,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -133,17 +141,66 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     // 🆕 E11k-d2(R216) — o_07 진행 중(② 통과)에서 로그인됨 = 안쪽 지점만(상태 · 슬롯 그대로 · 확인 글자 = 엔진).
     //    원천 = 실측(금고 세션) 또는 이 프로세스의 로그인(실측 주기 전에도 바로 보이게).
     final OnboardingStepFact? o7 = f['o_07'];
-    final bool signedIn =
-        (p?.supabaseSignedIn ?? false) || _rt.supabaseAuth?.userId != null;
-    if (o7 != null && o7.state == StepState.inProgress && signedIn) {
+    if (o7 != null && o7.state == StepState.inProgress && _signedIn) {
       f['o_07'] = OnboardingStepFact(
         state: o7.state,
         verifiedUntil: o7.verifiedUntil,
         failureReasonCode: o7.failureReasonCode,
-        stage: kOnboardingStageSignedIn,
+        stage: _stageOf(_lastTrip),
       );
     }
     return f;
+  }
+
+  bool get _signedIn =>
+      (_probe?.supabaseSignedIn ?? false) || _rt.supabaseAuth?.userId != null;
+
+  /// 🆕 R287 — 왕복이 아직 통과하지 못한 까닭(확인 글자 키 · SQL 전 · 아직 안 돎 = 로그인됨).
+  static String _stageOf(SupabaseRoundTripState? s) => switch (s) {
+    SupabaseRoundTripState.signupOpen => kOnboardingStageSignupOpen,
+    SupabaseRoundTripState.deviceBlocked => kOnboardingStageDeviceBlocked,
+    SupabaseRoundTripState.unreachable => kOnboardingStageUnreachable,
+    SupabaseRoundTripState.rejected => kOnboardingStageRejected,
+    SupabaseRoundTripState.sqlMissing ||
+    SupabaseRoundTripState.notSignedIn ||
+    SupabaseRoundTripState.passed ||
+    null => kOnboardingStageSignedIn,
+  };
+
+  SupabaseRoundTripState? _lastTrip;
+  Future<void>? _tripInFlight;
+
+  /// 🆕 R287 — 왕복을 돌 차례인가(처음 시작하기 · 방식 고름 ∧ 확정 전 ∧ o_07 진행 중 ∧ 로그인됨).
+  bool get _tripDue {
+    if (_rt.supabaseRoundTrip == null) return false;
+    final OnboardingChoice? c = _choice();
+    if (c == null || c.committed) return false;
+    final StepState? s = SqliteOnboardingProgressStore(
+      _db,
+      clock: _rt.clock,
+    ).lastRecord('o_07')?.state;
+    return s == StepState.inProgress && _signedIn;
+  }
+
+  /// 🆕 R287 — 왕복 한 번(도는 중이면 그것을 기다린다).
+  Future<void> _trip() =>
+      _tripInFlight ??= _runTrip().whenComplete(() => _tripInFlight = null);
+
+  Future<void> _runTrip() async {
+    final SupabaseRoundTripState s;
+    try {
+      s = await _rt.supabaseRoundTrip!();
+    } on Object {
+      return;
+    }
+    // 🔴 도는 사이 확정됐거나 다른 상태가 됐으면 적지 않는다.
+    if (!_tripDue) return;
+    _lastTrip = s;
+    if (s != SupabaseRoundTripState.passed) return;
+    SqliteOnboardingProgressStore(_db, clock: _rt.clock)
+      // 🔴 o_01 먼저 — o_07 이 VERIFIED 가 되면 더 돌지 않는다.
+      ..record('o_01', StepState.verified)
+      ..record('o_07', StepState.verified);
   }
 
   Future<void> _measure() async {
@@ -161,6 +218,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     T Function() build, {
     Set<String> tables = SqliteOnboardingProgressStore.watchedTables,
     bool golden = false,
+    bool trip = false,
   }) {
     late final StreamController<T> c;
     StreamSubscription<T>? sub;
@@ -173,6 +231,17 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       has = true;
       last = v;
       c.add(v);
+    }
+
+    // 🆕 R287 — 차례일 때만 왕복 → 까닭(확인 글자)이 바뀌었으면 다시 낸다(통과 = 표 변경이 낸다).
+    Future<void> roundTrip() async {
+      try {
+        if (c.isClosed || !_tripDue) return;
+        await _trip();
+        if (!c.isClosed) put(build());
+      } on Object catch (e, st) {
+        if (!c.isClosed) c.addError(e, st);
+      }
     }
 
     Future<void> refresh() async {
@@ -188,6 +257,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       if (c.isClosed) return;
       try {
         put(build());
+        if (trip) unawaited(roundTrip());
       } on Object catch (e, st) {
         if (!c.isClosed) c.addError(e, st);
       }
@@ -195,11 +265,11 @@ class OperatorOnboardingRepository implements OnboardingRepository {
 
     c = StreamController<T>(
       onListen: () {
-        sub = watchLedgerQuery<T>(
-          _db,
-          tables,
-          build,
-        ).listen(put, onError: c.addError);
+        sub = watchLedgerQuery<T>(_db, tables, build).listen((T v) {
+          put(v);
+          // 🆕 R287 — 로그인 동작이 진척을 적으면 주기를 기다리지 않고 돈다.
+          if (trip) unawaited(roundTrip());
+        }, onError: c.addError);
         timer = Timer.periodic(tick, (_) => unawaited(refresh()));
         unawaited(refresh());
       },
@@ -242,6 +312,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       facts: _facts(),
       nowUtc: _rt.clock.nowUtc(),
     ),
+    trip: true,
   );
 
   @override
@@ -253,6 +324,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
           facts: _facts(),
           nowUtc: _rt.clock.nowUtc(),
         ),
+        trip: true,
       );
 
   /// 🆕 R127 — 마무리가 다시 읽는 표(선택 · 서약 · 개시 결정 · 설정 판).

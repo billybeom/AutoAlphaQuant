@@ -7,8 +7,10 @@
 //    ⑤ 운영 폰 공유 표 push RPC 본문(`data_sync/sql/supabase_ops_push_rpc.sql` · 🆕 01 §8 미결 229 · 13 §8 R270 — rm_* 밖 쓰기 표 다섯) →
 //    ⑥ 뷰어 페어링 RPC · 명령 표 읽는 함수 본문(`data_sync/sql/supabase_command_pairing_rpc.sql` · 🆕 01 §8 미결 246 · 13 §8 R272 — 티켓 ·
 //    클레임 · 폐기 · `command_open` · `command_status`(NO_OPERATOR 서버 판정 · G-26) — 이주 장치가 없어 첫 판에 싣는다).
+//    → ⑦ 표 권한(`supabase_table_grants.dart` · 🆕 01 §8 미결 271 · 13 §8 R287 — 앞 조각의 정책에서 뽑는다 · 자동 권한이 없는 새 Supabase
+//    규칙에서 이 조각이 없으면 모든 표가 42501).
 //    ① · ② · ④ · ⑤ · ⑥ = `supabase_bootstrap_sources.dart`(생성 · 바이트 대조 시험) · ③ = [SupabaseBootstrapSql.assemble] 인자.
-// 🔵 판 = 여섯 조각 원문의 sha256 앞 12 — ③ 이 들어오거나 원문 하나가 바뀌면 판이 바뀐다(«같은 판» = 이 묶음 하나 · 따로 붙여 넣는 조각 0).
+// 🔵 판 = 일곱 조각 글자의 sha256 앞 12 — ③ 이 들어오거나 원문 하나가 바뀌면 판이 바뀐다(«같은 판» = 이 묶음 하나 · 따로 붙여 넣는 조각 0).
 // 🔴 ③ 없음 = 미완 판(`complete` false) — o_07 ① 은 보이지 않는다(K232 · E11l1 뒤) · 잘못 보여도 첫 문장이 멈춘다(부분 적용 0 —
 //    부분 적용 뒤에는 «이미 적용됨» 가드가 완성 판까지 막는다).
 // 🔴 한 트랜잭션(`begin` … `commit`) — 중간 실패 = 아무것도 바뀌지 않는다 · 이미 적용된 프로젝트(`operator_lease` 있음) = 첫 문장에서 멈춘다.
@@ -20,6 +22,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart' show sha256;
 
 import 'supabase_bootstrap_sources.dart';
+import 'supabase_table_grants.dart';
 
 /// 🆕 부트스트랩 SQL 묶음 한 판.
 class SupabaseBootstrapSql {
@@ -34,10 +37,13 @@ class SupabaseBootstrapSql {
     final String? rm = (readModelsSql == null || readModelsSql.trim().isEmpty)
         ? null
         : readModelsSql;
+    final String grants = supabaseTableGrantsSql(
+      '$kSupabaseBatchDSql\n${rm ?? ''}',
+    );
     final String edition = sha256
         .convert(
           utf8.encode(
-            '$kSupabaseBatchDSql\u0000$kSupabaseLeaseRpcSql\u0000${rm ?? ''}\u0000$kSupabaseReadModelPushRpcSql\u0000$kSupabaseOpsPushRpcSql\u0000$kSupabaseCommandPairingRpcSql',
+            '$kSupabaseBatchDSql\u0000$kSupabaseLeaseRpcSql\u0000${rm ?? ''}\u0000$kSupabaseReadModelPushRpcSql\u0000$kSupabaseOpsPushRpcSql\u0000$kSupabaseCommandPairingRpcSql\u0000$grants',
           ),
         )
         .toString()
@@ -76,16 +82,16 @@ class SupabaseBootstrapSql {
       ..writeln(r'$guard$;')
       ..writeln()
       ..writeln(
-        '-- ════ 1/6 배치 D — 계약 사본(packages/domain_contracts/ddl/batch_d_supabase.sql) ════',
+        '-- ════ 1/7 배치 D — 계약 사본(packages/domain_contracts/ddl/batch_d_supabase.sql) ════',
       )
       ..write(kSupabaseBatchDSql)
       ..writeln()
       ..writeln(
-        '-- ════ 2/6 operator 리스 RPC(packages/data_sync/sql/supabase_lease_rpc.sql) ════',
+        '-- ════ 2/7 operator 리스 RPC(packages/data_sync/sql/supabase_lease_rpc.sql) ════',
       )
       ..write(kSupabaseLeaseRpcSql)
       ..writeln()
-      ..writeln('-- ════ 3/6 읽기 모델 rm_*(E11l1 생성기) ════');
+      ..writeln('-- ════ 3/7 읽기 모델 rm_*(E11l1 생성기) ════');
     if (rm != null) {
       b.write(rm);
       if (!rm.endsWith('\n')) b.writeln();
@@ -95,19 +101,22 @@ class SupabaseBootstrapSql {
     b
       ..writeln()
       ..writeln(
-        '-- ════ 4/6 읽기 모델 push RPC(packages/data_sync/sql/supabase_read_model_push_rpc.sql) ════',
+        '-- ════ 4/7 읽기 모델 push RPC(packages/data_sync/sql/supabase_read_model_push_rpc.sql) ════',
       )
       ..write(kSupabaseReadModelPushRpcSql)
       ..writeln()
       ..writeln(
-        '-- ════ 5/6 운영 폰 공유 표 push RPC(packages/data_sync/sql/supabase_ops_push_rpc.sql) ════',
+        '-- ════ 5/7 운영 폰 공유 표 push RPC(packages/data_sync/sql/supabase_ops_push_rpc.sql) ════',
       )
       ..write(kSupabaseOpsPushRpcSql)
       ..writeln()
       ..writeln(
-        '-- ════ 6/6 뷰어 페어링 RPC · 명령 표 읽는 함수(packages/data_sync/sql/supabase_command_pairing_rpc.sql) ════',
+        '-- ════ 6/7 뷰어 페어링 RPC · 명령 표 읽는 함수(packages/data_sync/sql/supabase_command_pairing_rpc.sql) ════',
       )
       ..write(kSupabaseCommandPairingRpcSql)
+      ..writeln()
+      ..writeln('-- ════ 7/7 표 권한(앞 조각의 정책에서 뽑음) ════')
+      ..write(grants)
       ..writeln()
       ..writeln('commit;');
     return SupabaseBootstrapSql._(
@@ -120,10 +129,10 @@ class SupabaseBootstrapSql {
   /// 붙여 넣을 전문.
   final String text;
 
-  /// 판(여섯 조각 원문 sha256 앞 12 · 소문자 16진).
+  /// 판(일곱 조각 글자 sha256 앞 12 · 소문자 16진).
   final String edition;
 
-  /// 여섯 조각이 다 있다(③ 생성기 출력이 들어왔다 — o_07 ① 에 보여도 된다).
+  /// 조각이 다 있다(③ 생성기 출력이 들어왔다 — o_07 ① 에 보여도 된다).
   final bool complete;
 
   @override

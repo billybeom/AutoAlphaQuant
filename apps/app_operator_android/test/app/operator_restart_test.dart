@@ -21,6 +21,8 @@ import 'package:app_operator_android/secret/supabase_connect_field.dart'
     show SupabaseConnectField;
 import 'package:app_operator_android/secret/supabase_login_field.dart'
     show SupabaseLoginPanel;
+import 'package:app_operator_android/secret/supabase_sql_field.dart'
+    show SupabaseSqlField;
 import 'package:core_engine/core_engine.dart'
     show
         OperationsConfig,
@@ -37,7 +39,8 @@ import 'package:data_sync/data_sync.dart'
         SqliteX1EmergencyStore,
         SupabaseAuth,
         SupabaseDeviceLedger,
-        SupabaseSecretIds;
+        SupabaseSecretIds,
+        SupabaseRoundTripState;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AppRoutes,
@@ -161,6 +164,7 @@ void main() {
   OperatorRuntime runtime({
     bool ledger = true,
     Future<bool> Function()? refresh,
+    Future<SupabaseRoundTripState> Function()? roundTrip,
   }) {
     final SupabaseAuth auth = SupabaseAuth(net.client, vault, clock: clock);
     return OperatorRuntime(
@@ -173,6 +177,7 @@ void main() {
       kisHttp: net.client,
       supabaseAuth: auth,
       operations: ops,
+      supabaseRoundTrip: roundTrip,
       deviceLedger: ledger
           ? SupabaseDeviceLedger(net.client, vault, auth)
           : null,
@@ -466,5 +471,32 @@ void main() {
       expect(net.calls, isEmpty);
       await done(tester);
     });
+
+    testWidgets(
+      '🔴 R287 — 왕복이 조립된 폰이어도 R-01 로그인 자리 = SQL 칸 0 · 왕복 0번(R-01 = 쓰기 0)',
+      (WidgetTester tester) async {
+        int trips = 0;
+        vault = MemorySecretVault(_vault(session: false));
+        await pump(
+          tester,
+          runtime(
+            roundTrip: () async {
+              trips++;
+              return SupabaseRoundTripState.passed;
+            },
+          ),
+        );
+        await open(tester, AppRoutes.onboardingRestart);
+        expect(find.byType(SupabaseLoginPanel), findsOneWidget);
+        expect(find.byType(SupabaseSqlField), findsNothing);
+        await tester.tap(find.byKey(const Key('r01-login-submit')));
+        for (int i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(tester.takeException(), isNull);
+        expect(trips, 0);
+        await done(tester);
+      },
+    );
   });
 }

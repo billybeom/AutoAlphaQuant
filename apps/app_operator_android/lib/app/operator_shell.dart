@@ -49,9 +49,11 @@ import 'package:data_sync/data_sync.dart'
         DeviceLocal,
         SqliteAlertRepository,
         SqliteLedgerRepository,
+        SupabaseBootstrapSql,
         SupabaseDeviceLedger,
         SupabaseFirstClaim,
-        SupabaseX1Emergency;
+        SupabaseX1Emergency,
+        supabaseReadModelsSql;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AlertRepository,
@@ -192,6 +194,7 @@ import '../secret/restart_login_slot.dart';
 import '../secret/secret_handoff.dart';
 import '../secret/supabase_connect_field.dart';
 import '../secret/supabase_login_field.dart';
+import '../secret/supabase_sql_field.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
 import 'operator_block_board.dart';
@@ -571,7 +574,12 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
 /// 🆕 R115 — 온보딩 슬롯 빌더(M4-11 ①) — 엔진에 있는 키 세트의 시크릿 칸 · 🆕 R157 O-04 ② 서약(M5-8) · 🆕 R159 ③ 생체 서명 ·
 /// 🆕 R167 ④ 골든벡터 셀프테스트 · 🆕 R206 o_07 ② Supabase 연결 칸 · 🆕 R216 ③ 로그인 칸 · 🆕 R229 ⑤ 복구 카드 체크섬 ·
 /// 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
-ShellSlotBuilder operatorSlotBuilder(OperatorRuntime rt) => (String slotId) {
+///
+/// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음).
+ShellSlotBuilder operatorSlotBuilder(
+  OperatorRuntime rt, {
+  bool bootstrapSql = true,
+}) => (String slotId) {
   if (slotId == OnboardingSlotIds.pledgeWrite) return const PledgePanel();
   // 🆕 R248 — R-01 로그인 자리(연결 → 로그인 두 지점 · 칸 = 아래 o_07 ② · ③ 칸 그대로 · 제출 = 설정 동작 · 끝 = R-01 다시 읽기) ·
   //    기기 원장 읽기 없음 = 자리 부재(첫 화면 링크도 없다).
@@ -584,7 +592,7 @@ ShellSlotBuilder operatorSlotBuilder(OperatorRuntime rt) => (String slotId) {
         );
         return RestartLoginSlot(
           connected: ledger.connected,
-          field: operatorSlotBuilder(rt),
+          field: operatorSlotBuilder(rt, bootstrapSql: false),
           run: actions == null
               ? null
               : (OnboardingAction a) => actions.run(a.id, args: a.args),
@@ -603,10 +611,23 @@ ShellSlotBuilder operatorSlotBuilder(OperatorRuntime rt) => (String slotId) {
   }
   // 🆕 R216 — o_07 ③ 이메일 · 비밀번호 붙여넣기(② 통과 뒤 같은 단계 · 엔진 상세 VM 이 슬롯을 바꾼다).
   if (slotId == OnboardingSlotIds.supabaseLogin) {
-    return SupabaseLoginPanel(
+    final Widget login = SupabaseLoginPanel(
       handoff: rt.secrets,
       janitor: rt.clipboard,
       secure: rt.secure,
+    );
+    if (!bootstrapSql || rt.supabaseRoundTrip == null) return login;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SupabaseSqlField(
+          sql: () => SupabaseBootstrapSql.assemble(
+            readModelsSql: supabaseReadModelsSql(),
+          ),
+        ),
+        login,
+      ],
     );
   }
   // 🆕 R167 — O-04 ④ 골든벡터 셀프테스트(조립 앱 칸 · S10 과 같은 실행기 · 기록 = sim 파일).

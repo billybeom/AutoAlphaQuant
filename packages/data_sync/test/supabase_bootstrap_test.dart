@@ -349,6 +349,135 @@ void main() {
       expect(t, isNot(contains('supabase.co')));
     });
 
+    test('🔴 🆕 R287 ⑦ 표 권한 = 맨 끝(표 · 정책 · 함수 뒤 · commit 앞) · 미완 판에도 있다', () {
+      for (final SupabaseBootstrapSql s in <SupabaseBootstrapSql>[
+        SupabaseBootstrapSql.assemble(readModelsSql: supabaseReadModelsSql()),
+        SupabaseBootstrapSql.assemble(),
+      ]) {
+        final int at = s.text.indexOf('-- ════ 7/7 표 권한');
+        expect(
+          at,
+          greaterThan(s.text.lastIndexOf('create or replace function')),
+        );
+        expect(at, greaterThan(s.text.lastIndexOf('create policy')));
+        expect(at, greaterThan(s.text.lastIndexOf('create table')));
+        expect(at, lessThan(s.text.lastIndexOf('commit;')));
+        for (final int i in <int>[1, 2, 3, 4, 5, 6, 7]) {
+          expect('-- ════ $i/7 '.allMatches(s.text), hasLength(1));
+        }
+      }
+    });
+
+    test('🔴 🆕 R287 ⑦ 표 권한 = 정책 그대로 — 표 32 · 걷기 32 · 주기 30 · anon 주기 0 · 정책 0 표 둘 = 주기 0', () {
+      final String t = SupabaseBootstrapSql.assemble(
+        readModelsSql: supabaseReadModelsSql(),
+      ).text;
+      final String g = t.substring(t.indexOf('-- ════ 7/7 표 권한'));
+      final Map<String, String> granted = <String, String>{
+        for (final RegExpMatch m in RegExp(
+          r'^grant ([a-z, ]+) on table public\.([a-z0-9_]+) to ([a-z, ]+);$',
+          multiLine: true,
+        ).allMatches(g))
+          m.group(2)!: '${m.group(1)} → ${m.group(3)}',
+      };
+      final List<String> revoked = <String>[
+        for (final RegExpMatch m in RegExp(
+          r'^revoke all on table public\.([a-z0-9_]+) from public, anon, authenticated;$',
+          multiLine: true,
+        ).allMatches(g))
+          m.group(1)!,
+      ];
+      expect(revoked, hasLength(32));
+      expect(revoked.toSet(), hasLength(32));
+      expect(granted, hasLength(30));
+      expect(granted.keys, isNot(contains('recovery_secret')));
+      expect(granted.keys, isNot(contains('pairing_ticket')));
+      expect(granted.remove('app_device'), 'select, insert → authenticated');
+      expect(granted.remove('command_queue'), 'select, insert → authenticated');
+      expect(granted.values.toSet(), <String>{'select → authenticated'});
+      // 걷기가 주기보다 앞(같은 표).
+      for (final String k in revoked) {
+        final int r = g.indexOf('revoke all on table public.$k from');
+        final int w = g.indexOf(' on table public.$k to authenticated;');
+        if (w >= 0) expect(r, lessThan(w), reason: k);
+      }
+    });
+
+    group('🆕 R287 표 권한 만들기', () {
+      const String tbl = 'create table if not exists a (x int);\n';
+      String p(String s) => supabaseTableGrantsSql('$tbl$s');
+
+      test('정책 없음 = 걷기만', () {
+        expect(
+          p(''),
+          contains(
+            'revoke all on table public.a from public, anon, authenticated;',
+          ),
+        );
+        expect(p(''), isNot(contains('grant ')));
+      });
+
+      test('정책 둘(insert · select) = 한 줄 · 차례 = select, insert · public. 접두 · 대문자 · 줄바꿈', () {
+        expect(
+          p(
+            'CREATE POLICY i ON public.a FOR INSERT\n  TO authenticated WITH CHECK (true);\n'
+            'create policy s on a for select to authenticated using (true);',
+          ),
+          endsWith(
+            'grant select, insert on table public.a to authenticated;\n',
+          ),
+        );
+      });
+
+      test('🔴 같은 명령 정책 둘 = 한 번 · 다른 표는 그대로', () {
+        final String g = supabaseTableGrantsSql(
+          '${tbl}create table b (x int);\n'
+          'create policy s1 on a for select to authenticated using (true);\n'
+          'create policy s2 on a for select to authenticated using (false);',
+        );
+        expect('grant '.allMatches(g), hasLength(1));
+        expect(g, contains('revoke all on table public.b from'));
+        expect(g, isNot(contains('grant select on table public.b')));
+      });
+
+      test('🔴 주석 속 표 · 정책은 보지 않는다', () {
+        final String g = p(
+          '-- create table if not exists ghost (x int);\n'
+          '-- create policy s on ghost for select to authenticated using (true);\n',
+        );
+        expect(g, isNot(contains('ghost')));
+      });
+
+      for (final (String name, String bad) in <(String, String)>[
+        (
+          'anon 에 준 정책',
+          'create policy s on a for select to anon using (true);',
+        ),
+        (
+          '역할 둘',
+          'create policy s on a for select to anon, authenticated using (true);',
+        ),
+        (
+          '모르는 명령 update',
+          'create policy s on a for update to authenticated using (true);',
+        ),
+        ('all', 'create policy s on a for all to authenticated using (true);'),
+        (
+          '없는 표',
+          'create policy s on zzz for select to authenticated using (true);',
+        ),
+        ('역할 안 적음(= public)', 'create policy s on a for select using (true);'),
+        (
+          '명령 안 적음(= all)',
+          'create policy s on a to authenticated using (true);',
+        ),
+      ]) {
+        test('🔴 $name = StateError(조용히 빠뜨리지 않는다)', () {
+          expect(() => p(bad), throwsStateError);
+        });
+      }
+    });
+
     test('판 = 원문 셋의 sha256 앞 12 — rm_* 가 바뀌면 바뀐다 · 같은 원문 = 같은 판', () {
       final SupabaseBootstrapSql a = SupabaseBootstrapSql.assemble();
       final SupabaseBootstrapSql b = SupabaseBootstrapSql.assemble(

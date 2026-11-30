@@ -161,7 +161,9 @@ export 'src/supabase/supabase_ops_push.dart'; // 🆕 미결 244 ⓐ — op_push
 export 'src/supabase/supabase_read_model_push.dart'; // 🆕 E11l2b — rm_push 클라이언트 · 시크릿 관문(13 R256 · 222 ⓒⓔ)
 export 'src/supabase/supabase_read_models.dart'; // 🆕 E11l1 — 읽기 모델 rm_* DDL + RLS 생성기(13 R246 · 01 §8 미결 222 ⓐ)
 export 'src/supabase/supabase_recovery_code.dart';
+export 'src/supabase/supabase_round_trip.dart'; // 🆕 o_07 ④ 쓰기-읽기 왕복(13 R287 · 01 §8 미결 250 · 270)
 export 'src/supabase/supabase_server_time.dart';
 // 🆕 E16t3c(설계 13 §8 R244) — X1-3 ① 비상 시작(새 복구 카드 · 종이 확인 · 기기 행 · lease_revoke).
+export 'src/supabase/supabase_table_grants.dart'; // 🆕 부트스트랩 ⑦ 표 권한(13 R287 · 01 §8 미결 271)
 export 'src/supabase/supabase_x1_emergency.dart';
 export 'src/watchdog/healthchecks_client.dart';

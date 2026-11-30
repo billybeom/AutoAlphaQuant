@@ -44,6 +44,8 @@ import 'package:data_sync/data_sync.dart'
         SupabaseLedgerStampRead,
         SupabaseOpsPush,
         SupabaseReadModelPush,
+        SupabaseRoundTrip,
+        SupabaseRoundTripState,
         SupabaseServerTime,
         SupabaseX1Emergency;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -264,6 +266,21 @@ SupabaseX1Emergency? operatorX1Emergency({
     ? null
     : SupabaseX1Emergency(rpc, sim, deviceId: deviceId, clock: clock);
 
+/// 🆕 R287 — o_07 ④ 쓰기-읽기 왕복(기기 id 없음 = null · 같은 로그인 세션 · ⑤ 첫 클레임과 같은 기기 행).
+Future<SupabaseRoundTripState> Function()? operatorRoundTrip({
+  required SupabaseAuth auth,
+  required SupabaseDeviceLedger ledger,
+  required SupabaseLeaseRpc rpc,
+  required String? deviceId,
+}) => deviceId == null
+    ? null
+    : SupabaseRoundTrip(
+        auth: auth,
+        ledger: ledger,
+        rpc: rpc,
+        deviceId: deviceId,
+      ).check;
+
 /// 🆕 E11k-a(R197 T6) — 조립 앱의 신뢰 시각(Supabase 서버 시각 기준점 · 연결 칸 = [vault] · 없으면 망에 가지 않고 모름).
 AnchoredTrustedClock operatorTrustedClock({
   required http.Client http,
@@ -352,6 +369,12 @@ Future<OperatorRuntime?> openOperatorRuntime() async {
           deviceId: deviceId,
           clock: clock,
         );
+    // 🆕 R248 — R-01 기기 원장 읽기(같은 로그인 세션 · 읽기만) · 🆕 R287 o_07 ④ 왕복이 같은 읽기를 쓴다.
+    final SupabaseDeviceLedger deviceLedger = SupabaseDeviceLedger(
+      http.Client(),
+      AndroidSecretVault(),
+      supabaseAuth,
+    );
     return OperatorRuntime(
       files: files,
       clock: clock,
@@ -399,11 +422,12 @@ Future<OperatorRuntime?> openOperatorRuntime() async {
         deviceId: deviceId,
         clock: clock,
       ),
-      // 🆕 R248 — R-01 기기 원장 읽기(같은 로그인 세션 · 읽기만).
-      deviceLedger: SupabaseDeviceLedger(
-        http.Client(),
-        AndroidSecretVault(),
-        supabaseAuth,
+      deviceLedger: deviceLedger,
+      supabaseRoundTrip: operatorRoundTrip(
+        auth: supabaseAuth,
+        ledger: deviceLedger,
+        rpc: leaseRpc,
+        deviceId: deviceId,
       ),
       leaseRemote: lease.leaseRemote,
       // 🆕 E11l2c-2(R264) — 읽기 모델 push(같은 로그인 세션 · 시크릿 관문 · 실행 = 깨어남 뒤 · 조립 = main.dart).

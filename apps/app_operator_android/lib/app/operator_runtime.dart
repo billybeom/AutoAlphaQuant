@@ -38,6 +38,7 @@ import 'package:data_sync/data_sync.dart'
         SupabaseAuth,
         SupabaseDeviceLedger,
         SupabaseFirstClaim,
+        SupabaseRoundTripState,
         SupabaseServerTime,
         SupabaseX1Emergency,
         contributionRowsOf,
@@ -101,6 +102,7 @@ class OperatorRuntime {
     this.firstClaim,
     this.x1Emergency,
     this.deviceLedger,
+    this.supabaseRoundTrip,
     this.leaseRemote,
     this.biometricSign,
     this.golden,
@@ -184,6 +186,10 @@ class OperatorRuntime {
   /// 🆕 R248 — R-01 기기 원장 읽기(`app_device` · `operator_lease` · 같은 로그인 세션 · 읽기만 · 없음 = 로그인 구현 없음 ·
   /// 플랫폼 밖 → O-00 «기존 계정에서 다시 시작하기» 링크 없음).
   final SupabaseDeviceLedger? deviceLedger;
+
+  /// 🆕 R287(01 §8 미결 250 · 270) — o_07 ④ 쓰기-읽기 왕복 한 번(던지지 않는다 · 없음 = 기기 id 없음 · 플랫폼 밖 → o_07 · o_01 은
+  /// 그대로 · SQL 칸 부재). 부르는 곳 = 처음 시작하기 단계 화면뿐(R-01 = 쓰기 0).
+  final Future<SupabaseRoundTripState> Function()? supabaseRoundTrip;
 
   /// 🆕 E11k-e3(R229 F8) — 원격 리스 원천(live · simBroker 판정에만 끼운다 · 엔진과 같은 하나 · 없음 = 실물 전과 같다).
   final LeaseRemoteOf? leaseRemote;

@@ -46,6 +46,8 @@ async function fresh() {
 
 const db = await fresh();
 await db.exec(full);
+// 🆕 R287 — 전문 ⑦ 이 표 권한을 정책만큼으로 좁힌다(권한 = grants_harness.mjs 가 잰다). 이 하네스는 RLS 를 따로 재므로 다시 연다.
+await db.exec('grant all on all tables in schema public to anon, authenticated');
 const U = { op: '11111111-1111-1111-1111-111111111111', view: '22222222-2222-2222-2222-222222222222', none: '33333333-3333-3333-3333-333333333333', pend: '44444444-4444-4444-4444-444444444444', ret: '55555555-5555-5555-5555-555555555555' };
 
 // ② 표 22 · RLS 켜짐 · 정책 = select 하나 · authenticated
