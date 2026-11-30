@@ -6,8 +6,9 @@
 // 🔴 잠김 · 쓰기 주입 null = 동작 0(엔진이 비워서 준다 · 뷰어 = 주입 null) · 결과 = 엔진 `headline` + `reasonCode` 원문 ·
 //    제출 자체 실패 = 정적 문장 · 확인 대화 0 · 신뢰 시각 모름 = 결과 원문으로 거부(우회 0).
 // 🔴 성공하면 그 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행 · 새 행의 id 는 다르다) → 마지막 제출의 결과 줄을 머리 아래에
-//    남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-4 선례 · 설계 13 §8 R283 · 미결 251) · 행이 남아 있으면 행 안에만 = 한 줄 · 빠진 건의
-//    줄은 다음 제출 때 걷는다(거두면 같은 후보 id 로 후보가 다시 선다 — 옛 «요청» 결과가 되살아나지 않게).
+//    남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-4 선례 · 설계 13 §8 R283 · 미결 251) · 행이 남아 있으면 행 안에만 = 한 줄 · 🔴 같은
+//    열쇠의 후보 · 행이 다시 서면 옛 결과를 걷는다(거두면 같은 후보 id 로 후보가 다시 선다 — 위에 겹친 같은 화면에서 거둬도 옛 «요청»
+//    결과가 되살아나지 않게 · 설계 13 §8 R292 · 미결 265 ⓑ).
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
@@ -79,19 +80,31 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
     super.dispose();
   }
 
-  /// 이 열쇠의 행(후보 또는 큐)이 목록에 있나.
-  static bool _listed(RuleChangeGateVm vm, String key) =>
-      vm.candidates.any((RuleChangeCandidateRow c) => c.candidateId == key) ||
-      vm.rows.any((RuleChangeQueueRow r) => r.requestId == key);
+  /// 이 목록의 열쇠(후보 · 큐 행 — 결과 줄을 그리는 자리).
+  static Set<String> _keys(RuleChangeGateVm vm) => <String>{
+    for (final RuleChangeCandidateRow c in vm.candidates) c.candidateId,
+    for (final RuleChangeQueueRow r in vm.rows) r.requestId,
+  };
 
-  /// 마지막으로 제출한 건이 이 목록에서 빠졌나(제출 전 · 목록 없음 = 아니다).
-  bool _gone(RuleChangeGateVm? vm) =>
-      _last != null && vm != null && !_listed(vm, _last!);
+  /// 마지막으로 제출한 건이 이 목록에서 빠졌나(제출 전 = 아니다).
+  bool _gone(RuleChangeGateVm vm) =>
+      _last != null && !_keys(vm).contains(_last);
 
   /// 다음 그림 뒤 맨 위(머리 · 결과 줄)로 — 빠진 순간 한 번뿐(목록은 주기마다 다시 온다 — 보던 자리를 옮기지 않는다).
   void _top() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
   });
+
+  /// 목록이 바뀔 때(같은 값을 `build` 가 본다 — 따로 다시 그리지 않는다).
+  void _onGate(RuleChangeGateVm? before, RuleChangeGateVm? after) {
+    if (before == null || after == null) return;
+    // 다시 선 자리 — 옛 결과를 걷는다(마지막으로 낸 것이면 낸 적 없는 것으로 · 내는 중이면 이번 결과를 기다린다).
+    for (final String k in _keys(after).difference(_keys(before))) {
+      _results.remove(k);
+      if (!_busy && k == _last) _last = null;
+    }
+    if (!_gone(before) && _gone(after)) _top();
+  }
 
   Future<void> _submit(
     String key,
@@ -99,12 +112,8 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
   ) async {
     final SafetyActions? actions = ref.read(safetyActionsProvider);
     if (actions == null || _busy) return;
-    final RuleChangeGateVm? vm = ref.read(_gateProvider).valueOrNull;
     setState(() {
       _busy = true;
-      _results.removeWhere(
-        (String k, SafetyActionResult? _) => vm != null && !_listed(vm, k),
-      );
       _last = key;
     });
     SafetyActionResult? r;
@@ -365,12 +374,13 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(_gateProvider, (
-      AsyncValue<RuleChangeGateVm>? before,
-      AsyncValue<RuleChangeGateVm> after,
-    ) {
-      if (!_gone(before?.valueOrNull) && _gone(after.valueOrNull)) _top();
-    });
+    ref.listen(
+      _gateProvider,
+      (
+        AsyncValue<RuleChangeGateVm>? before,
+        AsyncValue<RuleChangeGateVm> after,
+      ) => _onGate(before?.valueOrNull, after.valueOrNull),
+    );
     final AsyncValue<RuleChangeGateVm> data = ref.watch(_gateProvider);
     final RuleChangeGateVm? vm = data.valueOrNull;
     if (vm == null) {
