@@ -2,6 +2,8 @@
 //
 // 🔴 화면은 받은 글자 · 차례 그대로 · 요청 = 후보 id 그대로 + 사람 글 원문 · 승인 = `approveLabel` 행만 · 취소 = 행의 `cancel`
 //    그대로 · 잠김 · 쓰기 주입 null = 동작 0 · 결과 = 엔진 글자 · 제출 실패 = 정적 문장 · 확인 대화 0.
+// 🔴 성공하면 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행) → 시험 대역도 성공 뒤 행을 뺀다 · 결과 문장은 머리 아래에
+//    남는다(설계 13 §8 R283 · 미결 251).
 
 import 'dart:async';
 import 'dart:convert';
@@ -111,6 +113,112 @@ List<String> _cards(WidgetTester t) => <String>[
   for (final Element e in find.byType(Card).evaluate())
     (e.widget.key! as ValueKey<String>).value,
 ];
+
+/// 세 동작이 모두 받아들여진다(결과 글자 = 동작 id) — 시험이 엔진처럼 성공 뒤 행이 빠진 목록을 다음에 낸다.
+class _Accepts extends UnimplementedSafetyActions {
+  @override
+  Future<SafetyActionResult> runRuleChangeRequest(
+    RuleChangeRequestSubmission submission,
+  ) async => _result(SafetyActionId.ruleChangeRequest, null);
+
+  @override
+  Future<SafetyActionResult> runRuleChangeApproval(
+    RuleChangeApprovalSubmission submission,
+  ) async => _result(SafetyActionId.ruleChangeApprove, null);
+
+  @override
+  Future<SafetyActionResult> run(
+    SafetyActionId id, {
+    Map<String, String> args = const <String, String>{},
+  }) async => _result(id, null);
+}
+
+/// 요청 · 취소의 결과를 시험이 차례로 낸다(목록이 결과보다 먼저 오는 쪽).
+class _Later extends UnimplementedSafetyActions {
+  _Later(this._results);
+
+  final List<Future<SafetyActionResult>> _results;
+
+  @override
+  Future<SafetyActionResult> runRuleChangeRequest(
+    RuleChangeRequestSubmission submission,
+  ) => _results.removeAt(0);
+
+  @override
+  Future<SafetyActionResult> run(
+    SafetyActionId id, {
+    Map<String, String> args = const <String, String>{},
+  }) => _results.removeAt(0);
+}
+
+const String _kRequested = '엔진 결과 RULE_CHANGE_REQUEST';
+const String _kApproved = '엔진 결과 RULE_CHANGE_APPROVE';
+const String _kCancelled = '엔진 결과 RULE_CHANGE_CANCEL';
+const String _kRejected = '$_kRequested (TRUSTED_TIME_UNKNOWN)';
+
+/// 큐 [n]줄(요청 id `RC-0` ~ · 취소 있음).
+RuleChangeGateVm _queue(int n, {String? asOf}) {
+  final RuleChangeGateVm vm = _vm('cooling');
+  return vm.copyWith(
+    asOf: asOf == null ? vm.asOf : vm.asOf.copyWith(label: asOf),
+    rows: <RuleChangeQueueRow>[
+      for (int i = 0; i < n; i++) vm.rows.single.copyWith(requestId: 'RC-$i'),
+    ],
+  );
+}
+
+double _offset(WidgetTester t) =>
+    t.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+
+/// 작은 화면에서 그 행의 취소까지 내린다(내린 자리를 돌려준다).
+Future<double> _scrollToCancel(WidgetTester t, String id) async {
+  await t.scrollUntilVisible(
+    find.byKey(Key('m59-cancel-$id')),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await t.ensureVisible(find.byKey(Key('m59-cancel-$id')));
+  await t.pump();
+  return _offset(t);
+}
+
+Future<void> _cancel(WidgetTester t, String id) async {
+  await t.tap(find.byKey(Key('m59-cancel-$id')));
+  await t.pump();
+  await t.pump();
+}
+
+Future<void> _openRequest(WidgetTester t, String candidateId) async {
+  await t.ensureVisible(find.byKey(Key('m59-req-open-$candidateId')));
+  await t.pump();
+  await t.tap(find.byKey(Key('m59-req-open-$candidateId')));
+  await t.pump();
+}
+
+Future<void> _submitRequest(WidgetTester t) async {
+  await t.ensureVisible(find.byKey(const Key('m59-req-submit')));
+  await t.pump();
+  await t.tap(find.byKey(const Key('m59-req-submit')));
+  await t.pump();
+  await t.pump();
+}
+
+/// 이 글자가 그 열쇠 카드 안에 있나.
+Finder _in(String card, String text) =>
+    find.descendant(of: find.byKey(Key(card)), matching: find.text(text));
+
+/// 결과 줄 = 한 줄 · 머리 바로 아래([below] 위).
+void _expectUnderHead(WidgetTester t, String text, Finder below) {
+  expect(find.text(text), findsOneWidget);
+  final double y = t.getTopLeft(find.text(text)).dy;
+  expect(
+    y,
+    greaterThanOrEqualTo(
+      t.getBottomLeft(find.byKey(const Key('m59-headline'))).dy,
+    ),
+  );
+  expect(y, lessThan(t.getTopLeft(below).dy));
+}
 
 void main() {
   for (final String f in <String>[
@@ -271,6 +379,277 @@ void main() {
     await t.pump();
     expect(find.byKey(Key('m59-result-failed-$id')), findsOneWidget);
     expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+  });
+
+  testWidgets('🔴 요청이 서면 후보가 빠진다 — 결과 문장은 머리 아래 한 줄로 남는다(새 행 id ≠ 후보 id)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    final String rid = cooling.rows.single.requestId;
+    expect(rid, isNot(id));
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _submitRequest(t);
+    expect(_in('m59-cand-$id', _kRequested), findsOneWidget);
+    await _show(t, repo, cooling);
+    expect(_cards(t), <String>['m59-row-$rid']);
+    expect(_in('m59-row-$rid', _kRequested), findsNothing);
+    _expectUnderHead(t, _kRequested, find.byKey(const Key('m59-window')));
+  });
+
+  testWidgets('🔴 승인하면 행이 빠진다 — 결과 문장은 머리 아래 한 줄로 남는다', (WidgetTester t) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm vm = _vm('approvable');
+    final String rid = vm.rows.single.requestId;
+    await _show(t, repo, vm);
+    await t.tap(find.byKey(Key('m59-approve-open-$rid')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('m59-approve-submit')));
+    await t.pump();
+    await t.pump();
+    expect(_in('m59-row-$rid', _kApproved), findsOneWidget);
+    await _show(t, repo, _vm('empty'));
+    expect(_cards(t), isEmpty);
+    _expectUnderHead(t, _kApproved, find.byKey(const Key('m59-empty')));
+  });
+
+  testWidgets('🔴 거두면 행이 빠진다 — 결과 문장은 머리 아래 한 줄로 남는다', (WidgetTester t) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm vm = _vm('cooling');
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String rid = vm.rows.single.requestId;
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, vm);
+    await _cancel(t, rid);
+    expect(_in('m59-row-$rid', _kCancelled), findsOneWidget);
+    await _show(t, repo, first);
+    expect(_cards(t), <String>['m59-cand-$id']);
+    expect(_in('m59-cand-$id', _kCancelled), findsNothing);
+    _expectUnderHead(t, _kCancelled, find.byKey(const Key('m59-window')));
+  });
+
+  testWidgets('🔴 행이 남으면 결과 문장 = 그 행 안에 한 줄(머리 아래에 겹쳐 그리지 않는다)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Actions());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _submitRequest(t);
+    await _show(
+      t,
+      repo,
+      first.copyWith(asOf: first.asOf.copyWith(label: '기준 2')),
+    );
+    expect(find.text(_kRejected), findsOneWidget);
+    expect(_in('m59-cand-$id', _kRejected), findsOneWidget);
+    // 큐 행도 같다(다른 행이 빠져도 이 행이 남으면 행 안).
+    await _show(t, repo, _queue(3));
+    await _cancel(t, 'RC-0');
+    await _show(t, repo, _queue(2));
+    expect(find.text(_kCancelled), findsOneWidget);
+    expect(_in('m59-row-RC-0', _kCancelled), findsOneWidget);
+  });
+
+  testWidgets('🔴 요청 → 거두기: 같은 후보 id 로 후보가 다시 서도 옛 «요청» 결과는 되살아나지 않는다', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    final String rid = cooling.rows.single.requestId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _submitRequest(t);
+    await _show(t, repo, cooling);
+    await _cancel(t, rid);
+    expect(find.text(_kRequested), findsNothing);
+    expect(_in('m59-row-$rid', _kCancelled), findsOneWidget);
+    await _show(t, repo, first);
+    expect(_cards(t), <String>['m59-cand-$id']);
+    expect(find.text(_kRequested), findsNothing);
+    _expectUnderHead(t, _kCancelled, find.byKey(const Key('m59-window')));
+  });
+
+  testWidgets(
+    '🔴 요청 → (목록 전) 다른 행 거두기 → 새 행 거두기: 걷는 것 = 빠진 건 모두(마지막 하나만이 아니다)',
+    (WidgetTester t) async {
+      final _Repo repo = await _pump(t, actions: _Accepts());
+      final RuleChangeGateVm first = _vm('first_candidate');
+      final RuleChangeGateVm cooling = _vm('cooling');
+      final String id = first.candidates.single.candidateId;
+      final String rid = cooling.rows.single.requestId;
+      await _show(t, repo, first.copyWith(rows: _queue(1).rows));
+      await _openRequest(t, id);
+      await _submitRequest(t);
+      await _cancel(t, 'RC-0');
+      await _show(t, repo, cooling);
+      _expectUnderHead(t, _kCancelled, find.byKey(const Key('m59-window')));
+      await _cancel(t, rid);
+      await _show(t, repo, first);
+      expect(_cards(t), <String>['m59-cand-$id']);
+      expect(find.text(_kRequested), findsNothing);
+      _expectUnderHead(t, _kCancelled, find.byKey(const Key('m59-window')));
+    },
+  );
+
+  testWidgets('🔴 목록에 남은 다른 행의 결과 줄은 다음 제출에도 그대로다(걷는 것 = 빠진 건의 줄뿐)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    await _show(t, repo, _queue(3));
+    await _cancel(t, 'RC-1');
+    await _cancel(t, 'RC-2');
+    expect(_in('m59-row-RC-1', _kCancelled), findsOneWidget);
+    expect(_in('m59-row-RC-2', _kCancelled), findsOneWidget);
+    expect(find.text(_kCancelled), findsNWidgets(2));
+  });
+
+  testWidgets('🔴 아래쪽 행이 빠지면 맨 위로 — 결과 문장이 화면에 보인다', (WidgetTester t) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    t.view.physicalSize = const Size(400, 500);
+    await _show(t, repo, _queue(8));
+    expect(await _scrollToCancel(t, 'RC-7'), greaterThan(0));
+    await _cancel(t, 'RC-7');
+    await _show(t, repo, _queue(7));
+    await t.pump();
+    expect(find.text(_kCancelled).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 요청이 서면 폼 아래까지 내려가 있어도 맨 위로 — 결과 문장이 화면에 보인다', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    t.view.physicalSize = const Size(400, 500);
+    final RuleChangeGateVm first = _vm('first_candidate');
+    await _show(t, repo, first);
+    await _openRequest(t, first.candidates.single.candidateId);
+    await _submitRequest(t);
+    expect(_offset(t), greaterThan(0));
+    await _show(t, repo, _queue(8));
+    await t.pump();
+    expect(_offset(t), 0);
+    expect(find.text(_kRequested).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 목록이 결과보다 먼저 와도(원장 쓰기가 먼저 알린다) 맨 위 · 결과 문장은 머리 아래에 보인다', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> done = Completer<SafetyActionResult>();
+    final _Repo repo = await _pump(
+      t,
+      actions: _Later(<Future<SafetyActionResult>>[done.future]),
+    );
+    t.view.physicalSize = const Size(400, 500);
+    await _show(t, repo, _queue(8));
+    expect(await _scrollToCancel(t, 'RC-7'), greaterThan(0));
+    await _cancel(t, 'RC-7');
+    await _show(t, repo, _queue(7));
+    await t.pump();
+    expect(_offset(t), 0);
+    expect(find.text(_kCancelled), findsNothing);
+    done.complete(_result(SafetyActionId.ruleChangeCancel, null));
+    await t.pump();
+    await t.pump();
+    expect(find.text(_kCancelled).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 거부 뒤 다시 요청 — 목록이 결과보다 먼저 와도 옛 거부 문장을 머리 아래에 그리지 않는다', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> second =
+        Completer<SafetyActionResult>();
+    final _Repo repo = await _pump(
+      t,
+      actions: _Later(<Future<SafetyActionResult>>[
+        Future<SafetyActionResult>.value(
+          _result(SafetyActionId.ruleChangeRequest, 'TRUSTED_TIME_UNKNOWN'),
+        ),
+        second.future,
+      ]),
+    );
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _submitRequest(t);
+    expect(_in('m59-cand-$id', _kRejected), findsOneWidget);
+    await _submitRequest(t);
+    await _show(t, repo, _vm('cooling'));
+    expect(find.text(_kRejected), findsNothing);
+    second.complete(_result(SafetyActionId.ruleChangeRequest, null));
+    await t.pump();
+    await t.pump();
+    expect(find.text(_kRejected), findsNothing);
+    expect(find.text(_kRequested), findsOneWidget);
+  });
+
+  testWidgets('🔴 제출 자체 실패인데 행이 빠졌다 = 정적 문장이 머리 아래에 남는다(지어낸 결과 0)', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> done = Completer<SafetyActionResult>();
+    final _Repo repo = await _pump(
+      t,
+      actions: _Later(<Future<SafetyActionResult>>[done.future]),
+    );
+    await _show(t, repo, _queue(1));
+    await _cancel(t, 'RC-0');
+    await _show(t, repo, _queue(0));
+    done.completeError(StateError('제출 실패'));
+    await t.pump();
+    await t.pump();
+    expect(find.byKey(const Key('m59-result-failed-RC-0')), findsOneWidget);
+    expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+  });
+
+  testWidgets('🔴 맨 위로 = 빠진 순간 한 번만 — 목록이 다시 와도(1분 주기) 보던 자리를 옮기지 않는다', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    t.view.physicalSize = const Size(400, 500);
+    await _show(t, repo, _queue(8, asOf: '기준 1'));
+    final double before = await _scrollToCancel(t, 'RC-7');
+    expect(before, greaterThan(0));
+    // 제출 전 · 제출했지만 행이 그대로인 목록 = 옮기지 않는다.
+    await _show(t, repo, _queue(8, asOf: '기준 1-1'));
+    await t.pump();
+    expect(_offset(t), before);
+    await _cancel(t, 'RC-7');
+    final double sent = _offset(t);
+    expect(sent, greaterThan(0));
+    await _show(t, repo, _queue(8, asOf: '기준 1-2'));
+    await t.pump();
+    expect(_offset(t), sent);
+    await _show(t, repo, _queue(7, asOf: '기준 2'));
+    await t.pump();
+    expect(_offset(t), 0);
+    await t.drag(find.byKey(const Key('m59-root')), const Offset(0, -300));
+    await t.pump();
+    final double at = _offset(t);
+    expect(at, greaterThan(0));
+    await _show(t, repo, _queue(7, asOf: '기준 3'));
+    await t.pump();
+    expect(_offset(t), at);
+  });
+
+  testWidgets('🔴 행이 빠진 바로 그때 화면을 떠나도 오류 0(맨 위로 = 화면이 남아 있을 때만)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    t.view.physicalSize = const Size(400, 500);
+    await _show(t, repo, _queue(8));
+    await _scrollToCancel(t, 'RC-7');
+    await _cancel(t, 'RC-7');
+    repo.c.add(_queue(7));
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.byType(RuleChangeGateScreen), findsNothing);
   });
 
   testWidgets('🔴 쓰기 주입 null(뷰어) = 요청 · 승인 · 취소 버튼 0', (WidgetTester t) async {

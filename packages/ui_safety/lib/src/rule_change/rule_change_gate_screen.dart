@@ -5,6 +5,9 @@
 //    승인 = `approveLabel` 이 있는 행만(골든 영향 두 버튼 · 승인자 · 제3자 통지) · 취소 = 행의 `cancel` 그대로.
 // 🔴 잠김 · 쓰기 주입 null = 동작 0(엔진이 비워서 준다 · 뷰어 = 주입 null) · 결과 = 엔진 `headline` + `reasonCode` 원문 ·
 //    제출 자체 실패 = 정적 문장 · 확인 대화 0 · 신뢰 시각 모름 = 결과 원문으로 거부(우회 0).
+// 🔴 성공하면 그 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행 · 새 행의 id 는 다르다) → 마지막 제출의 결과 줄을 머리 아래에
+//    남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-4 선례 · 설계 13 §8 R283 · 미결 251) · 행이 남아 있으면 행 안에만 = 한 줄 · 빠진 건의
+//    줄은 다음 제출 때 걷는다(거두면 같은 후보 id 로 후보가 다시 선다 — 옛 «요청» 결과가 되살아나지 않게).
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +50,10 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
       <String, SafetyActionResult?>{};
   bool _busy = false;
 
+  /// 마지막으로 제출한 열쇠(후보 id 또는 요청 id · 행이 빠져도 그 결과 줄을 머리 아래에 남긴다).
+  String? _last;
+  final ScrollController _scroll = ScrollController();
+
   final TextEditingController _reason = TextEditingController();
   final TextEditingController _rollback = TextEditingController();
   final TextEditingController _rationale = TextEditingController();
@@ -68,8 +75,23 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
     ]) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
+
+  /// 이 열쇠의 행(후보 또는 큐)이 목록에 있나.
+  static bool _listed(RuleChangeGateVm vm, String key) =>
+      vm.candidates.any((RuleChangeCandidateRow c) => c.candidateId == key) ||
+      vm.rows.any((RuleChangeQueueRow r) => r.requestId == key);
+
+  /// 마지막으로 제출한 건이 이 목록에서 빠졌나(제출 전 · 목록 없음 = 아니다).
+  bool _gone(RuleChangeGateVm? vm) =>
+      _last != null && vm != null && !_listed(vm, _last!);
+
+  /// 다음 그림 뒤 맨 위(머리 · 결과 줄)로 — 빠진 순간 한 번뿐(목록은 주기마다 다시 온다 — 보던 자리를 옮기지 않는다).
+  void _top() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+  });
 
   Future<void> _submit(
     String key,
@@ -77,7 +99,14 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
   ) async {
     final SafetyActions? actions = ref.read(safetyActionsProvider);
     if (actions == null || _busy) return;
-    setState(() => _busy = true);
+    final RuleChangeGateVm? vm = ref.read(_gateProvider).valueOrNull;
+    setState(() {
+      _busy = true;
+      _results.removeWhere(
+        (String k, SafetyActionResult? _) => vm != null && !_listed(vm, k),
+      );
+      _last = key;
+    });
     SafetyActionResult? r;
     try {
       r = await call(actions);
@@ -336,6 +365,12 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(_gateProvider, (
+      AsyncValue<RuleChangeGateVm>? before,
+      AsyncValue<RuleChangeGateVm> after,
+    ) {
+      if (!_gone(before?.valueOrNull) && _gone(after.valueOrNull)) _top();
+    });
     final AsyncValue<RuleChangeGateVm> data = ref.watch(_gateProvider);
     final RuleChangeGateVm? vm = data.valueOrNull;
     if (vm == null) {
@@ -359,6 +394,7 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
         ref.watch(safetyActionsProvider) != null && vm.lockedLabel == null;
     return ListView(
       key: const Key('m59-root'),
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         Row(
@@ -377,6 +413,8 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
             ),
           ],
         ),
+        // 제출 중에는 그리지 않는다 — 목록이 결과보다 먼저 오면 앞선 거부 문장이 남아 있다.
+        if (!_busy && _gone(vm)) _result(_last!),
         if (vm.windowText != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
