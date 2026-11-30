@@ -282,7 +282,8 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
             ),
           ],
         ),
-        if (_gone(vm)) _result(_last!),
+        // 제출 중에는 그리지 않는다 — 목록이 결과보다 먼저 오면 앞선 거부 문장이 남아 있다(R284 · 미결 264).
+        if (!_busy && _gone(vm)) _result(_last!),
         if (vm.emptyLabel != null)
           Padding(
             padding: const EdgeInsets.only(top: 16),

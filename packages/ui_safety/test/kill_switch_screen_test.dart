@@ -1,6 +1,8 @@
 // M5-1 킬스위치 화면(설계 13 §8 R178) — 읽기 모델 = 계약 픽스처(`m5/kill_switch_*`) · 접수증 = 픽스처 행.
 //
 // 🔴 골든 README 세 검사 중 둘을 위젯 시험으로 지킨다: 발동에 확인 대화가 없다 · 시각 글자는 VM 그대로(화면 계산 0).
+// 🔴 기록이 적히면 엔진이 폼을 비운다 → 시험 대역도 성공 뒤 폼을 뺀다 · 접수증은 머리 아래에 남는다 · 다시 발동하면 폼이 다시 선다
+//    (설계 13 §8 R284 · 미결 264).
 
 import 'dart:async';
 import 'dart:convert';
@@ -65,6 +67,76 @@ class _Api extends UnimplementedCommandApi {
     sent.add(submission);
     return _receipt('kill_checklist_receipts.json', CommandState.executed);
   }
+}
+
+/// 기록 제출의 접수증을 시험이 차례로 낸다(목록이 접수증보다 먼저 오는 쪽).
+class _LaterApi extends _Api {
+  _LaterApi(this._records);
+
+  final List<Future<CommandReceipt>> _records;
+
+  @override
+  Future<CommandReceipt> confirmKillChecklist(
+    KillChecklistSubmission submission,
+  ) {
+    sent.add(submission);
+    return _records.removeAt(0);
+  }
+}
+
+/// 발동 제출 자체가 실패한다.
+class _FailApi extends _Api {
+  @override
+  Future<CommandReceipt> activateKillSwitch() async =>
+      throw StateError('제출 실패');
+}
+
+/// 기록 접수증(표본 행) — [code] null = 실행됨.
+CommandReceipt _record(String? code) =>
+    ((jsonDecode(
+              File(
+                '../domain_contracts/fixtures/m5/kill_checklist_receipts.json',
+              ).readAsStringSync(),
+            ) as Map<String, dynamic>)['rows']
+            as List<dynamic>)
+        .map((dynamic r) => CommandReceipt.fromJson(r as Map<String, dynamic>))
+        .firstWhere((CommandReceipt r) => r.rejectReasonCode == code);
+
+final String _kRecorded = _record(null).stateLabel;
+final String _kMissing = _record('KILL_CHECKLIST_ITEM_MISSING').stateLabel;
+
+Future<void> _submitRecord(WidgetTester t) async {
+  await t.ensureVisible(find.byKey(const Key('m51-record-submit')));
+  await t.pump();
+  await t.tap(find.byKey(const Key('m51-record-submit')));
+  await t.pump();
+  await t.pump();
+}
+
+Finder _inForm(String text) => find.descendant(
+  of: find.byKey(const Key('m51-form')),
+  matching: find.text(text),
+);
+
+double _offset(WidgetTester t) =>
+    t.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+
+Future<void> _toSubmit(WidgetTester t) => t.scrollUntilVisible(
+  find.byKey(const Key('m51-record-submit')),
+  200,
+  scrollable: find.byType(Scrollable).first,
+);
+
+/// 접수증 = 한 줄 · 머리(상태 · 발동 줄) 바로 아래([below] 위).
+void _expectUnderHead(WidgetTester t, String text, Finder below) {
+  expect(find.text(text), findsOneWidget);
+  final double y = t.getTopLeft(find.text(text)).dy;
+  final Finder activated = find.byKey(const Key('m51-activated'));
+  final Finder head = activated.evaluate().isEmpty
+      ? find.byKey(const Key('m51-state'))
+      : activated;
+  expect(y, greaterThanOrEqualTo(t.getBottomLeft(head).dy));
+  expect(y, lessThan(t.getTopLeft(below).dy));
 }
 
 class _Links implements AppLinkOpener {
@@ -250,5 +322,385 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text(SafetyLabels.killSwitchReadFailed), findsOneWidget);
+  });
+
+  group('🆕 R284 기록이 적히면 폼이 빠진다', () {
+    final KillSwitchScreenVm off = _vm('kill_switch_off.json');
+    final KillSwitchScreenVm open = _vm('kill_switch_active_unrecorded.json');
+    final KillSwitchScreenVm waiting = _vm('kill_switch_recorded_waiting.json');
+    final KillSwitchScreenVm locked = _vm('kill_switch_active_locked.json');
+    const Size small = Size(400, 300);
+    const Key cancel = Key('m51-cancel');
+
+    testWidgets('🔴 접수증은 머리 아래 한 줄로 남는다', (WidgetTester t) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      expect(_inForm(_kRecorded), findsOneWidget);
+      expect(find.text(_kRecorded), findsOneWidget);
+      await _show(t, repo, waiting);
+      expect(find.byKey(const Key('m51-form')), findsNothing);
+      _expectUnderHead(t, _kRecorded, find.byKey(cancel));
+      expect(find.byKey(const Key('m51-record-receipt')), findsOneWidget);
+      // 읽기 모델이 다시 와도(1분 주기) 줄은 남는다.
+      await _show(
+        t,
+        repo,
+        waiting.copyWith(asOf: waiting.asOf.copyWith(label: '기준 2')),
+      );
+      _expectUnderHead(t, _kRecorded, find.byKey(cancel));
+    });
+
+    testWidgets('🔴 폼이 남으면(거부) 접수증 = 폼 안 한 줄(머리 아래에 겹쳐 그리지 않는다)', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_record('KILL_CHECKLIST_ITEM_MISSING')),
+        ]),
+      );
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      await _show(
+        t,
+        repo,
+        open.copyWith(asOf: open.asOf.copyWith(label: '기준 2')),
+      );
+      expect(find.text(_kMissing), findsOneWidget);
+      expect(_inForm(_kMissing), findsOneWidget);
+    });
+
+    testWidgets('🔴 낸 적 없으면 폼이 빠져도(다른 곳에서 기록) 줄 0 · 자리를 옮기지 않는다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      t.view.physicalSize = small;
+      await _show(t, repo, open);
+      await t.drag(find.byKey(const Key('m51-root')), const Offset(0, -60));
+      await t.pump();
+      final double at = _offset(t);
+      expect(at, greaterThan(0));
+      await _show(t, repo, waiting);
+      await t.pump();
+      expect(_offset(t), at);
+      expect(find.byKey(const Key('m51-record-receipt')), findsNothing);
+      expect(find.byKey(const Key('m51-record-failed')), findsNothing);
+    });
+
+    testWidgets('🔴 폼 아래까지 내려가 있어도 맨 위로 — 접수증이 화면에 보인다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      t.view.physicalSize = small;
+      await _show(t, repo, open);
+      await _toSubmit(t);
+      await _submitRecord(t);
+      expect(_offset(t), greaterThan(0));
+      await _show(t, repo, waiting);
+      await t.pump();
+      expect(_offset(t), 0);
+      expect(find.text(_kRecorded).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('🔴 목록이 접수증보다 먼저 와도 맨 위 · 접수증은 머리 아래에 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[done.future]),
+      );
+      t.view.physicalSize = small;
+      await _show(t, repo, open);
+      await _toSubmit(t);
+      await _submitRecord(t);
+      expect(_offset(t), greaterThan(0));
+      await _show(t, repo, waiting);
+      await t.pump();
+      expect(_offset(t), 0);
+      expect(find.byKey(const Key('m51-record-receipt')), findsNothing);
+      done.complete(_record(null));
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRecorded).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('🔴 거부 뒤 다시 제출 — 목록이 먼저 와도 옛 거부 문장을 머리 아래에 그리지 않는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> second = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_record('KILL_CHECKLIST_ITEM_MISSING')),
+          second.future,
+        ]),
+      );
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      expect(_inForm(_kMissing), findsOneWidget);
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      expect(find.text(_kMissing), findsNothing);
+      second.complete(_record(null));
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kMissing), findsNothing);
+      _expectUnderHead(t, _kRecorded, find.byKey(cancel));
+    });
+
+    testWidgets('🔴 제출 자체 실패인데 폼이 빠졌다 = 정적 문장이 머리 아래에 남는다(지어낸 접수증 0)', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[done.future]),
+      );
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      done.completeError(StateError('끊김'));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-record-failed')), findsOneWidget);
+      expect(find.byKey(const Key('m51-record-receipt')), findsNothing);
+      _expectUnderHead(t, SafetyLabels.submitNotAccepted, find.byKey(cancel));
+    });
+
+    testWidgets('🔴 맨 위로 = 빠진 순간 한 번만 — 목록이 다시 와도(1분 주기) 보던 자리를 옮기지 않는다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      t.view.physicalSize = small;
+      KillSwitchScreenVm at(KillSwitchScreenVm v, String label) =>
+          v.copyWith(asOf: v.asOf.copyWith(label: label));
+      await _show(t, repo, at(open, '기준 1'));
+      await _toSubmit(t);
+      await _submitRecord(t);
+      final double sent = _offset(t);
+      expect(sent, greaterThan(0));
+      await _show(t, repo, at(open, '기준 1-1'));
+      await t.pump();
+      expect(_offset(t), sent);
+      await _show(t, repo, at(waiting, '기준 2'));
+      await t.pump();
+      expect(_offset(t), 0);
+      await t.drag(find.byKey(const Key('m51-root')), const Offset(0, -120));
+      await t.pump();
+      final double moved = _offset(t);
+      expect(moved, greaterThan(0));
+      await _show(t, repo, at(waiting, '기준 3'));
+      await t.pump();
+      expect(_offset(t), moved);
+    });
+
+    testWidgets('🔴 빠진 바로 그때 화면을 떠나도 오류 0', (WidgetTester t) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      repo.c.add(waiting);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.byType(KillSwitchScreen), findsNothing);
+    });
+
+    testWidgets(
+      '🔴 다시 발동하면(폼이 다시 섬) 옛 접수증 0 · 칸 · 고름 · 확인 = 빈 채 · 제출을 낼 수 있다',
+      (WidgetTester t) async {
+        final _Api api = _Api();
+        final (_Repo repo, _) = await _pump(t, api);
+        await _show(t, repo, open);
+        for (final String k in <String>[
+          'm51-rule-action',
+          'm51-emotion',
+          'm51-intensity',
+          'm51-sleep',
+          'm51-scenario',
+          'm51-resume-condition',
+          'm51-note',
+        ]) {
+          await t.ensureVisible(find.byKey(Key(k)));
+          await t.enterText(find.byKey(Key(k)), '옛 글');
+        }
+        for (final String k in <String>[
+          'm51-choice-2-감정',
+          'm51-choice-5-전량 청산',
+          'm51-scenario-none',
+          'm51-ack-queried',
+          'm51-ack-cancelled',
+          'm51-ack-zero',
+        ]) {
+          await t.ensureVisible(find.byKey(Key(k)));
+          await t.pump();
+          await t.tap(find.byKey(Key(k)));
+          await t.pump();
+        }
+        await _submitRecord(t);
+        await _show(t, repo, waiting);
+        // 해제 뒤(꺼짐) 다시 발동 — M5-1 은 게이트 화면 아래 살아 있다(셸 링크 = 늘 push).
+        await _show(t, repo, off);
+        await _show(t, repo, open);
+        expect(find.byKey(const Key('m51-form')), findsOneWidget);
+        expect(find.text(_kRecorded), findsNothing);
+        expect(find.byKey(const Key('m51-record-receipt')), findsNothing);
+        await _submitRecord(t);
+        expect(api.sent, hasLength(2), reason: '새 발동 = 제출을 낼 수 있다');
+        expect(
+          api.sent.first.openOrdersCancelled,
+          isTrue,
+          reason: '첫 발동에는 체크했다',
+        );
+        final KillChecklistSubmission s = api.sent.last;
+        expect(
+          (s.ruleAction, s.emotion, s.intensity, s.sleepHours),
+          ('', '', '', ''),
+        );
+        expect((s.scenarioId, s.resumeCondition, s.note), ('', '', ''));
+        expect((s.reasonKind, s.scope, s.scenarioNone), (null, null, false));
+        expect(
+          (s.openOrdersQueried, s.openOrdersCancelled, s.remainingCountZero),
+          (false, false, false),
+          reason: '🔴 지난 발동의 확인 3 을 물려주지 않는다',
+        );
+      },
+    );
+
+    testWidgets('🔴 꺼짐을 건너뛰고 폼이 다시 서도 옛 접수증 · 옛 «접수되지 않음» 0', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> lost = Completer<CommandReceipt>();
+      final _LaterApi api = _LaterApi(<Future<CommandReceipt>>[
+        Future<CommandReceipt>.value(_record(null)),
+        lost.future,
+        Future<CommandReceipt>.value(_record(null)),
+      ]);
+      final (_Repo repo, _) = await _pump(t, api);
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      expect(find.text(_kRecorded), findsOneWidget);
+      await _show(t, repo, open);
+      expect(find.text(_kRecorded), findsNothing);
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      lost.completeError(StateError('끊김'));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-record-failed')), findsOneWidget);
+      await _show(t, repo, open);
+      expect(find.byKey(const Key('m51-record-failed')), findsNothing);
+      // 새로 낸 적 없이 다시 빠지면 줄 0.
+      await _show(t, repo, waiting);
+      expect(find.byKey(const Key('m51-record-receipt')), findsNothing);
+      expect(api.sent, hasLength(2));
+    });
+
+    testWidgets('🔴 다시 발동한 뒤 낸 적 없이 폼이 빠지면 보던 자리를 옮기지 않는다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      t.view.physicalSize = small;
+      await _show(t, repo, open);
+      await _toSubmit(t);
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      await t.pump();
+      expect(_offset(t), 0);
+      await _show(t, repo, open);
+      await t.drag(find.byKey(const Key('m51-root')), const Offset(0, -60));
+      await t.pump();
+      final double at = _offset(t);
+      expect(at, greaterThan(0));
+      await _show(t, repo, waiting);
+      await t.pump();
+      expect(_offset(t), at);
+    });
+
+    testWidgets('🔴 해제되면(꺼짐) 옛 접수증 두 줄(발동 · 기록)이 «꺼짐» 옆에 남지 않는다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _Api());
+      final String activated = _receipt(
+        'kill_switch_activate_receipts.json',
+        CommandState.executed,
+      ).stateLabel;
+      await _show(t, repo, off);
+      await t.tap(find.byKey(const Key('m51-activate')));
+      await t.pump();
+      await t.pump();
+      expect(find.text(activated), findsOneWidget);
+      await _show(t, repo, open);
+      expect(find.text(activated), findsOneWidget, reason: '켜짐 = 남는다');
+      await _submitRecord(t);
+      await _show(t, repo, waiting);
+      expect(find.text(activated), findsOneWidget);
+      expect(find.text(_kRecorded), findsOneWidget);
+      await _show(t, repo, off);
+      expect(find.text(activated), findsNothing);
+      expect(find.text(_kRecorded), findsNothing);
+      expect(find.byKey(const Key('m51-activate')), findsOneWidget);
+    });
+
+    testWidgets('🔴 꺼짐 목록이 다시 와도 방금 낸 발동 접수증(거부 · 실패)은 그대로다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(t, _FailApi());
+      await _show(t, repo, off);
+      await t.tap(find.byKey(const Key('m51-activate')));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-activate-failed')), findsOneWidget);
+      await _show(
+        t,
+        repo,
+        off.copyWith(asOf: off.asOf.copyWith(label: '기준 2')),
+      );
+      expect(find.byKey(const Key('m51-activate-failed')), findsOneWidget);
+      // 다른 길(뷰어 · 파일)로 켜졌다 꺼지면 옛 «접수되지 않음»도 걷는다.
+      await _show(t, repo, waiting);
+      await _show(t, repo, off);
+      expect(find.byKey(const Key('m51-activate-failed')), findsNothing);
+    });
+
+    testWidgets('🔴 낸 사이 꺼졌다(거부 «꺼져 있습니다») = 그 접수증은 머리 아래에 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[done.future]),
+      );
+      await _show(t, repo, open);
+      await _submitRecord(t);
+      await _show(t, repo, off);
+      done.complete(_record('KILL_SWITCH_NOT_ACTIVE'));
+      await t.pump();
+      await t.pump();
+      _expectUnderHead(
+        t,
+        _record('KILL_SWITCH_NOT_ACTIVE').stateLabel,
+        find.byKey(const Key('m51-activate')),
+      );
+    });
+
+    testWidgets('🔴 잠겼다 풀리면(같은 발동) 쓰던 칸 · 접수증이 그대로다', (WidgetTester t) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterApi(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_record('KILL_CHECKLIST_ITEM_MISSING')),
+        ]),
+      );
+      await _show(t, repo, open);
+      await t.enterText(find.byKey(const Key('m51-note')), '쓰던 줄');
+      await _submitRecord(t);
+      await _show(t, repo, locked);
+      expect(find.byKey(const Key('m51-form')), findsNothing);
+      await _show(t, repo, open);
+      expect(_inForm(_kMissing), findsOneWidget);
+      expect(find.text('쓰던 줄'), findsOneWidget);
+    });
   });
 }

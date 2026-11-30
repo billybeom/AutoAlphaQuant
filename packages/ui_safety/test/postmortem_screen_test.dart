@@ -88,6 +88,17 @@ class _Later extends UnimplementedSafetyActions {
       _result;
 }
 
+/// 저장 결과를 시험이 차례로 낸다(거부 → 다시 저장).
+class _Turns extends UnimplementedSafetyActions {
+  _Turns(this._results);
+
+  final List<Future<SafetyActionResult>> _results;
+
+  @override
+  Future<SafetyActionResult> runPostmortem(PostmortemSubmission submission) =>
+      _results.removeAt(0);
+}
+
 Future<(_Repo, _Links)> _pump(WidgetTester t, {SafetyActions? actions}) async {
   t.view.physicalSize = const Size(800, 3000);
   t.view.devicePixelRatio = 1;
@@ -279,6 +290,41 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.text('사후 검토를 저장했습니다.').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('🔴 거부 뒤 다시 저장 — 목록이 결과보다 먼저 와도 옛 거부 문장을 머리 아래에 그리지 않는다(R284)', (
+    WidgetTester t,
+  ) async {
+    const String no = '엔진 결과 글 (POSTMORTEM_BLANK)';
+    final Completer<SafetyActionResult> second =
+        Completer<SafetyActionResult>();
+    final PostmortemRow row = _vm('due').rows.single;
+    final PostmortemSubmission any = PostmortemSubmission(
+      incidentId: row.incidentId,
+      text: '',
+    );
+    final (_Repo repo, _Links _) = await _pump(
+      t,
+      actions: _Turns(<Future<SafetyActionResult>>[
+        _Actions().runPostmortem(any),
+        second.future,
+      ]),
+    );
+    await _show(t, repo, _vm('due'));
+    await t.tap(find.byKey(Key('m54-submit-${row.incidentId}')));
+    await t.pump();
+    await t.pump();
+    expect(find.text(no), findsOneWidget);
+    await t.tap(find.byKey(Key('m54-submit-${row.incidentId}')));
+    await t.pump();
+    await _show(t, repo, _vm('empty'));
+    expect(_cards(t), isEmpty);
+    expect(find.text(no), findsNothing);
+    second.complete(await _Saves().runPostmortem(any));
+    await t.pump();
+    await t.pump();
+    expect(find.text(no), findsNothing);
+    expect(find.text('사후 검토를 저장했습니다.'), findsOneWidget);
   });
 
   testWidgets('🔴 맨 위로 = 빠진 순간 한 번만 — 목록이 다시 와도(1분 주기) 쓰던 자리를 옮기지 않는다', (

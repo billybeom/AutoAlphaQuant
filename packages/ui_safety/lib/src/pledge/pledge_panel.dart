@@ -4,6 +4,8 @@
 // 🔴 읽기 = `PledgeRepository.watchPledge()` · 쓰기 = `SafetyActions.runPledge`(폰 전용 — 뷰어 = null → 컨트롤 부재).
 // 🔴 첫 판 없음 = 빈 세 칸(예시 · 힌트 · 프리필 0) · 화면 검증 0 — 빈칸 · 셋 아님 = 엔진 `PLEDGE_SENTENCES_MISSING`.
 //    결과 = `headline` 원문만(분기 0 · 01 §30) · 저장되면 읽기 모델이 세 줄을 내고 칸은 사라진다.
+// 🔴 칸이 사라져도 결과 문장은 세 줄 위에 남는다 · 바뀐 순간 한 번 보이는 자리로(M5-9 선례 · 설계 13 §8 R284 · 미결 264) · 칸이 다시 서면
+//    (다른 원장) 옛 결과 0 · 빈 칸. 🔵 품은 화면이 자리째 빼면(O-04 ② = 엔진이 `slotId` 를 비운다) 이 줄도 같이 빠진다 = 미결 265.
 // 🔴 판 있음 = 원문 세 줄만(엔진 글자가 있는 칸만 덧붙인다) · 편집 컨트롤 0 — 편집 = 12월 창 + 사전 저널
 //    (01 §8 미결 185 · 원천 전).
 // 🔴 건너뛰기 없음 — 다음 단계 판정 = 엔진(마무리 VM 의 서약 사실).
@@ -58,6 +60,9 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
   bool _saving = false;
   bool _notAccepted = false;
 
+  /// 낸 적 있나(칸이 세 줄로 바뀌는 순간 결과 줄이 보이는 자리로).
+  bool _sent = false;
+
   @override
   void dispose() {
     for (final TextEditingController c in _lines) {
@@ -71,6 +76,7 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
     if (actions == null) return;
     setState(() {
       _saving = true;
+      _sent = true;
       _notAccepted = false;
     });
     final SafetyActionResult r;
@@ -87,6 +93,7 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
       if (mounted) {
         setState(() {
           _saving = false;
+          _result = null;
           _notAccepted = true;
         });
       }
@@ -99,16 +106,53 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
     });
   }
 
+  /// 읽기 모델이 바뀔 때(같은 값을 `build` 가 본다 — 따로 다시 그리지 않는다).
+  void _onPledge(PledgeVm? before, PledgeVm? after) {
+    if (before == null || after == null) return;
+    if (before.lines.isNotEmpty && after.lines.isEmpty) {
+      // 칸이 다시 섰다(다른 원장) — 옛 결과 · 옛 글을 물려주지 않는다.
+      _sent = false;
+      _result = null;
+      _notAccepted = false;
+      for (final TextEditingController c in _lines) {
+        c.clear();
+      }
+    }
+    if (_sent && before.lines.isEmpty && after.lines.isNotEmpty) {
+      // 스크롤은 품은 화면의 것 — 칸이 줄어든 다음 그림 뒤 이 자리로 한 번.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(Scrollable.ensureVisible(context));
+      });
+    }
+  }
+
   Widget _line(String text, Key key) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Text(text, key: key),
   );
 
-  Widget _written(PledgeVm vm) => Column(
+  /// 결과 줄(엔진 글자 원문 · 제출 자체 실패 = 정적 문장).
+  List<Widget> _resultLines(BuildContext context) => <Widget>[
+    if (_result case final SafetyActionResult r)
+      _line(r.headline, const Key('m5-8-result')),
+    if (_notAccepted)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text(
+          SafetyLabels.submitNotAccepted,
+          key: const Key('m5-8-not-accepted'),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+  ];
+
+  Widget _written(BuildContext context, PledgeVm vm) => Column(
     key: const Key('m5-8-written'),
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: <Widget>[
+      // 저장 중에는 그리지 않는다 — 읽기 모델이 결과보다 먼저 오면 앞선 거부 문장이 남아 있다.
+      if (!_saving) ..._resultLines(context),
       for (final (int i, String s) in vm.lines.indexed)
         _line(s, ValueKey<String>('m5-8-line-$i')),
       if (vm.statusLine case final String s) _line(s, const Key('m5-8-status')),
@@ -120,7 +164,6 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
   );
 
   Widget _form(BuildContext context) {
-    final SafetyActionResult? r = _result;
     return Column(
       key: const Key('m5-8-form'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,16 +180,7 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
               decoration: InputDecoration(labelText: label),
             ),
           ),
-        if (r != null) _line(r.headline, const Key('m5-8-result')),
-        if (_notAccepted)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Text(
-              SafetyLabels.submitNotAccepted,
-              key: const Key('m5-8-not-accepted'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
+        ..._resultLines(context),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: FilledButton(
@@ -162,11 +196,16 @@ class _PledgePanelState extends ConsumerState<PledgePanel> {
   @override
   Widget build(BuildContext context) {
     final SafetyActions? actions = ref.watch(safetyActionsProvider);
+    ref.listen(
+      _pledgeProvider,
+      (AsyncValue<PledgeVm>? before, AsyncValue<PledgeVm> after) =>
+          _onPledge(before?.valueOrNull, after.valueOrNull),
+    );
     return ref
         .watch(_pledgeProvider)
         .when(
           data: (PledgeVm value) => value.lines.isNotEmpty
-              ? _written(value)
+              ? _written(context, value)
               : actions == null
               ? const SizedBox.shrink(key: Key('m5-8-absent'))
               : _form(context),

@@ -61,6 +61,17 @@ class _Actions extends UnimplementedSafetyActions {
   }
 }
 
+/// 해제 결과를 시험이 차례로 낸다(보드가 결과보다 먼저 오는 쪽 · 화면을 떠난 뒤 오는 쪽).
+class _Later extends UnimplementedSafetyActions {
+  _Later(this._answers);
+
+  final List<Future<SafetyActionResult>> _answers;
+
+  @override
+  Future<SafetyActionResult> runReconClear(ReconClearSubmission submission) =>
+      _answers.removeAt(0);
+}
+
 class _Repo implements BlockBoardRepository {
   final StreamController<BlockBoardVm> c = StreamController<BlockBoardVm>();
 
@@ -372,6 +383,122 @@ void main() {
         );
       },
     );
+
+    testWidgets('🔴 제출 중 화면을 떠나도 오류 0(R284 — 결과는 화면이 남아 있을 때만)', (
+      WidgetTester t,
+    ) async {
+      final Completer<SafetyActionResult> done =
+          Completer<SafetyActionResult>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        actions: _Later(<Future<SafetyActionResult>>[done.future]),
+      );
+      await _show(t, repo, recon());
+      await fill(t, OriginCodes.fillLag);
+      await submit(t);
+      await t.pumpWidget(const SizedBox.shrink());
+      done.complete(_results().first);
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.byType(BlockBoardScreen), findsNothing);
+    });
+
+    testWidgets('🔴 보드가 결과보다 먼저 와도(행이 빠짐) 결과 문장은 맨 위에 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<SafetyActionResult> done =
+          Completer<SafetyActionResult>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        actions: _Later(<Future<SafetyActionResult>>[done.future]),
+      );
+      await _show(t, repo, recon());
+      await fill(t, OriginCodes.fillLag);
+      await submit(t);
+      await _show(t, repo, _vm('block_board_clear'));
+      expect(find.byKey(const Key('m55-recon-result')), findsNothing);
+      done.complete(_results().first);
+      await t.pump();
+      await t.pump();
+      expect(
+        _text(t, const Key('m55-recon-result')),
+        _results().first.headline,
+      );
+    });
+
+    testWidgets('🔴 풀린 뒤 RECON 이 다시 서도 옛 «해제» 결과가 새 폼에 되살아나지 않는다(R284)', (
+      WidgetTester t,
+    ) async {
+      final _Actions a = _Actions(next: _results().first);
+      final (_Repo repo, _) = await _pump(t, actions: a);
+      await _show(t, repo, recon());
+      await fill(t, OriginCodes.fillLag);
+      await submit(t);
+      await _show(t, repo, _vm('block_board_clear'));
+      expect(
+        _text(t, const Key('m55-recon-result')),
+        _results().first.headline,
+      );
+      await _show(t, repo, recon());
+      expect(find.byKey(const Key('m55-recon-form')), findsOneWidget);
+      expect(find.byKey(const Key('m55-recon-result')), findsNothing);
+      expect(find.byKey(const Key('m55-recon-result-failed')), findsNothing);
+      expect(find.text(_results().first.headline), findsNothing);
+    });
+
+    testWidgets('🔴 폼이 남은 채 보드가 다시 와도(1분 주기) 거부 문장은 그대로다(R284)', (
+      WidgetTester t,
+    ) async {
+      final SafetyActionResult no = _results().firstWhere(
+        (SafetyActionResult r) => r.reasonCode != null,
+      );
+      final (_Repo repo, _) = await _pump(t, actions: _Actions(next: no));
+      final BlockBoardVm vm = recon();
+      await _show(t, repo, vm);
+      await fill(t, OriginCodes.fillLag);
+      await submit(t);
+      await _show(t, repo, vm.copyWith(asOf: vm.asOf.copyWith(label: '기준 2')));
+      expect(
+        _text(t, const Key('m55-recon-result')),
+        '${no.headline} (${no.reasonCode})',
+      );
+    });
+
+    testWidgets('🔴 거부 뒤 다시 제출 — 보드가 먼저 와도 옛 거부 문장을 맨 위에 그리지 않는다(R284)', (
+      WidgetTester t,
+    ) async {
+      final Completer<SafetyActionResult> second =
+          Completer<SafetyActionResult>();
+      final SafetyActionResult no = _results().firstWhere(
+        (SafetyActionResult r) => r.reasonCode != null,
+      );
+      final String text = '${no.headline} (${no.reasonCode})';
+      final (_Repo repo, _) = await _pump(
+        t,
+        actions: _Later(<Future<SafetyActionResult>>[
+          Future<SafetyActionResult>.value(no),
+          second.future,
+        ]),
+      );
+      await _show(t, repo, recon());
+      await fill(t, OriginCodes.fillLag);
+      await submit(t);
+      expect(find.text(text), findsOneWidget);
+      await submit(t);
+      expect(
+        find.byKey(const Key('m55-recon-result-failed')),
+        findsNothing,
+        reason: '내는 중 = 줄 0(옛 거부도 정적 문장도)',
+      );
+      await _show(t, repo, _vm('block_board_clear'));
+      expect(find.text(text), findsNothing);
+      expect(find.byKey(const Key('m55-recon-result-failed')), findsNothing);
+      second.complete(_results().first);
+      await t.pump();
+      await t.pump();
+      expect(find.text(text), findsNothing);
+      expect(find.text(_results().first.headline), findsOneWidget);
+    });
 
     testWidgets('거부 = 엔진 글자 (코드) 원문 — 표본 결과 6 · 입력은 남는다', (
       WidgetTester t,
