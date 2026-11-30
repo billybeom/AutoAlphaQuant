@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.42.0",
+    "contract_version": "1.43.0",
     "generated_at": "2026-11-24T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -46,6 +46,15 @@
       "level": "BLOCKED",
       "headline": "(합성) 확정 요청의 꼴이 맞지 않습니다 — 화면의 확정 버튼만 받습니다",
       "reason_code": "HELD_REVIEW_ARGS_INVALID",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_held_05",
+      "id": "HELD_COMMANDS_CONFIRM",
+      "level": "BLOCKED",
+      "headline": "(합성) 다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다",
+      "reason_code": "HELD_REVIEW_NOT_REPLAYABLE",
       "handoff_route": null,
       "retryable": false
     }

@@ -107,11 +107,11 @@ abstract final class SelfReportTexts {
   /// 결과 — 해소 링크(→ `M5-13`).
   static const String resolve = '차이 해소하기';
 
-  /// 🆕 R280(K320) — 자가 보고 차이의 경로 글자(관측 · 자동 재동기화도 승인 필요도 아니다 — 해소 = 다시 실사 0오차).
-  static const String routeReaudit = '다시 실사로 해소';
+  /// 🆕 R286(계약 v1.43 K389) — 자가 보고 차이의 경로 글자(같은 달 다시 실사 없음 — 그 계좌의 다음 실사가 0오차면 닫힌다).
+  static const String routeNextAudit = '다음 실사로 해소';
 
-  /// 🆕 R280(K320) — 자가 보고 차이 행의 폰 조치(그 달 · 그 계좌 `L-3`).
-  static const String reaudit = '다시 실사하기';
+  /// 🆕 R286(K389) — 자가 보고 차이 행의 폰 조치(그 달 · 그 계좌 `L-3` = 결과만 열린다).
+  static const String viewResult = '실사 결과 보기';
 
   /// 결과 — 다음 계좌.
   static String nextAccount(String alias) => '다음 계좌 실사 — ${account(alias)}';

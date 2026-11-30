@@ -91,7 +91,8 @@ void main() {
     //    다음 판 = 1.42.0(미결 256 실사 현금 판정 칸).
     // 🔵 '1.42.0'(실사 현금 판정 원장 기록 · 01 §51) — 배치 F `self_report_balance` 판정 칸 2 · `SelfReportCashCheck` 3 · C-15 축 +1 ·
     //    픽스처 402(버전 줄만) · C-75.
-    expect(contractVersion, '1.42.0');
+    // 🔵 '1.43.0'(보관 명령 확정의 조건 · M5-13 글자 · 01 §52) — 생체 목적 +1 · 거부 +2 · 픽스처 403(신설 1 · 개정 4) · C-76 · 여는 것 0.
+    expect(contractVersion, '1.43.0');
     expect(schemaVersion, 1);
     expect(hashFormatVersion, 1);
     // 🔴 draft 표식이 남아 있으면 화면이 «필드명을 굳혀도 되는가»를 판단할 수 없다.

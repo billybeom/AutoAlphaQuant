@@ -53,10 +53,10 @@ String _columnDef(String column) {
 
 void main() {
   group('C-75 실사 현금 판정 원장 기록 (01 §51)', () {
-    test('C-75 ① 판 · 표본 — 1.42.0 · 402(버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.42.0');
-      expect(FixturePaths.all, hasLength(402));
-      expect(allFixtureFilesOnDisk(), hasLength(402));
+    // 🔵 v1.43(01 §52) — 판 글자 · 수 고정 = 최신 창 시험(C-76 ①)만 · 여기는 «봉투 판 = 계약 판».
+    test('C-75 ① 판 · 표본 — 1.42.0 이상 · 402 이상(버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(402));
+      expect(allFixtureFilesOnDisk().length, FixturePaths.all.length);
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             (jsonDecode(readFixture(path)) as Map<String, Object?>)['meta']!

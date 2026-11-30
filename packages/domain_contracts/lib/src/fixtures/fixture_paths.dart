@@ -234,6 +234,10 @@ abstract final class FixturePaths {
   static const String m5SelfAuditResolveHeldBlocked =
       'm5/self_audit_resolve_held_blocked.json';
 
+  /// 🆕 v1.43(K386) — `M5-13` 보관 2 · 무결성 정상 · 다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정 막힘(원문 있는 행 · 없는 행).
+  static const String m5SelfAuditResolveHeldNotReplayable =
+      'm5/self_audit_resolve_held_not_replayable.json';
+
   /// 🆕 v1.37 — `M5-13` 표식 없음 · 차이 0 · 보관 0(빈 문장들).
   static const String m5SelfAuditResolveClear =
       'm5/self_audit_resolve_clear.json';
@@ -1287,6 +1291,7 @@ abstract final class FixturePaths {
     m5SafetyActionResultsE13,
     m5SelfAuditResolveOpen,
     m5SelfAuditResolveHeldBlocked,
+    m5SelfAuditResolveHeldNotReplayable,
     m5SelfAuditResolveClear,
     m5HeldReviewResults,
     m5PostmortemListEmpty,

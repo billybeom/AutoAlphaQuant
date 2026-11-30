@@ -31,6 +31,7 @@ SelfAuditResolveVm _vm(String name) =>
 const List<String> _fixtures = <String>[
   'self_audit_resolve_open',
   'self_audit_resolve_held_blocked',
+  'self_audit_resolve_held_not_replayable',
   'self_audit_resolve_clear',
 ];
 
@@ -175,7 +176,7 @@ void main() {
     );
   });
 
-  testWidgets('링크 = 행 «다시 실사하기» · 실사 링크 목적지 그대로', (WidgetTester t) async {
+  testWidgets('링크 = 행 «실사 결과 보기» · 실사 링크 목적지 그대로', (WidgetTester t) async {
     final (_Repo repo, _Links links) = await _pump(t);
     final SelfAuditResolveVm vm = _vm('self_audit_resolve_open');
     await _show(t, repo, vm);

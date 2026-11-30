@@ -211,9 +211,9 @@ class StoredLedgerDiff {
   final bool applicable;
 }
 
-/// 🆕 R280(01 §8 미결 226 ⓕ · 계약 v1.37 §46 K320) — 자가 보고 차이의 «다시 실사하기»(그 달 · 그 계좌 `L-3`) — 달 = 차이의
+/// 🆕 R280(01 §8 미결 226 ⓕ · 계약 v1.37 §46 K320) — 자가 보고 차이의 «실사 결과 보기»(그 달 · 그 계좌 `L-3`) — 달 = 차이의
 /// 기준일(`authored_date`) 달 · 계좌 = `delta` 의 별칭 · 열린 행만 · 별칭 없음 · 링크를 지을 수 없음(`/` `?` `#`) = null.
-LinkAction? selfReportReauditLinkOf(StoredLedgerDiff d) {
+LinkAction? selfReportResultLinkOf(StoredLedgerDiff d) {
   if (d.pair != LedgerPair.canonSelfReport || d.status != DiffStatus.open) {
     return null;
   }
@@ -225,12 +225,12 @@ LinkAction? selfReportReauditLinkOf(StoredLedgerDiff d) {
   );
   return link == null
       ? null
-      : LinkAction(label: SelfReportTexts.reaudit, deepLink: link);
+      : LinkAction(label: SelfReportTexts.viewResult, deepLink: link);
 }
 
 /// 저장 행 → `LedgerDiffRow`(R59 S3 · S4) — [phone] = operator 폰(조치 링크를 단다).
-/// 🆕 R280(K320) — `CANON_SELF_REPORT` 행 = 경로 글자 «다시 실사로 해소»(관측 · `route` = `AUTO` 그대로 — 정정 마법사 대상 아님) ·
-/// 폰 조치 = «다시 실사하기»([selfReportReauditLinkOf]).
+/// 🆕 R280(K320) — `CANON_SELF_REPORT` 행 = 경로 글자 «다음 실사로 해소»(관측 · `route` = `AUTO` 그대로 — 정정 마법사 대상 아님) ·
+/// 폰 조치 = «실사 결과 보기»([selfReportResultLinkOf]).
 LedgerDiffRow ledgerDiffRowOf(StoredLedgerDiff d, {bool phone = true}) {
   final RepairRoute route = routeOf(d.severity);
   final bool selfReport = d.pair == LedgerPair.canonSelfReport;
@@ -251,7 +251,9 @@ LedgerDiffRow ledgerDiffRowOf(StoredLedgerDiff d, {bool phone = true}) {
     axisLabel: axisLabelOf(d.axis),
     severityLabel: severityLabelOf(d.severity),
     statusLabel: statusLabelOf(d.status, d.closedAtUtc),
-    routeLabel: selfReport ? SelfReportTexts.routeReaudit : routeLabelOf(route),
+    routeLabel: selfReport
+        ? SelfReportTexts.routeNextAudit
+        : routeLabelOf(route),
     candidateOrigins: <ReasonChip>[
       for (final String c in candidates) originChipOf(c),
     ],
@@ -260,7 +262,7 @@ LedgerDiffRow ledgerDiffRowOf(StoredLedgerDiff d, {bool phone = true}) {
     actionLink: !phone
         ? null
         : selfReport
-        ? selfReportReauditLinkOf(d)
+        ? selfReportResultLinkOf(d)
         : d.status == DiffStatus.open && route == RepairRoute.approval
         ? LinkAction(
             label: '정정하기',

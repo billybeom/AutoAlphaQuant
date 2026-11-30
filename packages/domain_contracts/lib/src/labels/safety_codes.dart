@@ -331,6 +331,8 @@ abstract final class ReconClearResultCodes {
 /// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **엔진 예고** —
 /// 생산 = 01 §8 미결 226). 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
 /// 공용 `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
+/// 🆕 v1.43(K383) — 거부 차례 = 인자 꼴 → 무결성 점검 → 묶음 스냅숏 → 다시 처리할 수 있나 → **생체**(맨 끝) → 확정 트랜잭션 안에서 앞 넷을
+///    한 번 더(생체를 묻는 사이 바뀐 묶음을 확정하지 않는다).
 /// 🔴 버림(DISCARD) 코드 0 — 보관 명령은 사람이 낸 사실이라 버리지 않는다(01 §10-8) · 확정 뒤 판정 = 보통 소비 규칙
 ///    (`staleContext` · 접수증 거부 사전 그대로).
 abstract final class HeldReviewResultCodes {
@@ -343,9 +345,14 @@ abstract final class HeldReviewResultCodes {
   /// 인자가 `{review_id}` 꼴이 아니다(모르는 키 · 열거형 밖 자유 서술 — 06 M5-13 검증 게이트).
   static const String argsInvalid = 'HELD_REVIEW_ARGS_INVALID';
 
+  /// 🆕 v1.43(01 §52 · K382 · K383 · 미결 258 ⓑ) — 묶음에 «확정한 뒤 다시 처리할 수 있음»이 확인되지 않은 명령이 하나라도 있다.
+  /// 🔴 묶음 통째 거부(부분 확정 0 · 쓰기 0 · 버림 0 — 보관 행 그대로) · 생체를 묻기 **전에** 낸다.
+  static const String notReplayable = 'HELD_REVIEW_NOT_REPLAYABLE';
+
   static const Set<String> values = <String>{
     stale,
     integrityActive,
     argsInvalid,
+    notReplayable,
   };
 }

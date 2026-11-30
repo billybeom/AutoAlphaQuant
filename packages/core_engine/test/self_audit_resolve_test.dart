@@ -63,12 +63,12 @@ final DateTime _now = DateTime.utc(2026, 9, 1, 9);
 void main() {
   group('ⓕ 자가 보고 차이 행(K320)', () {
     test(
-      '경로 = AUTO 그대로 · 글자 «다시 실사로 해소» · 폰 조치 «다시 실사하기» = 그 달 · 그 계좌 L-3',
+      '경로 = AUTO 그대로 · 글자 «다음 실사로 해소» · 폰 조치 «실사 결과 보기» = 그 달 · 그 계좌 L-3',
       () {
         final LedgerDiffRow r = ledgerDiffRowOf(_diff('ld_sr_1'));
         expect(r.route, RepairRoute.auto);
-        expect(r.routeLabel, '다시 실사로 해소');
-        expect(r.actionLink?.label, '다시 실사하기');
+        expect(r.routeLabel, '다음 실사로 해소');
+        expect(r.actionLink?.label, '실사 결과 보기');
         expect(r.actionLink?.deepLink, 'aaq://ledger/self-report/2026-08/연금저축');
         expect(r.actionLink!.deepLink, isNot(contains('repair-wizard')));
       },
@@ -80,7 +80,7 @@ void main() {
         _diff('b', status: DiffStatus.resolved),
       );
       expect(closed.actionLink, isNull);
-      expect(closed.routeLabel, '다시 실사로 해소');
+      expect(closed.routeLabel, '다음 실사로 해소');
       expect(ledgerDiffRowOf(_diff('c', alias: 'a/b')).actionLink, isNull);
       final StoredLedgerDiff noAlias = StoredLedgerDiff(
         diffId: 'd',
@@ -114,7 +114,7 @@ void main() {
         cashSkipped: null,
       );
       expect(res.diffs.single.actionLink, isNull);
-      expect(res.diffs.single.routeLabel, '다시 실사로 해소');
+      expect(res.diffs.single.routeLabel, '다음 실사로 해소');
       expect(res.resolveLink?.deepLink, AppRoutes.m5SelfAuditResolve);
     });
 
@@ -588,7 +588,12 @@ void main() {
           actionRunId: 'ar_held_04',
           code: HeldReviewResultCodes.argsInvalid,
         ),
+        heldReviewResultOf(
+          actionRunId: 'ar_held_05',
+          code: HeldReviewResultCodes.notReplayable,
+        ),
       ];
+      expect(fx, hasLength(got.length));
       for (int i = 0; i < fx.length; i++) {
         final SafetyActionResult want = SafetyActionResult.fromJson(fx[i]);
         expect(got[i].id, want.id);
@@ -621,7 +626,7 @@ void main() {
           UiLevel.blocked,
           'BIOMETRIC_UNAVAILABLE',
           false,
-          SelfAuditResolveTexts.heldNotReady,
+          '생체 확인을 하지 못해 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다',
         ),
       );
       expect(
@@ -735,6 +740,20 @@ void main() {
         want.heldCommands.single.kindLabel,
       );
       expect(v.confirmHeld?.label, want.confirmHeld?.label);
+      // 🆕 R286(미결 259) — 카운터 · 실사 링크 글자 · 목적지도 표본 = 엔진.
+      expect(counters, want.counterLines);
+      expect(
+        selfAuditLinksOf(
+          flagSetDay: const TradeDate('2026-09-01'),
+          accounts: _accounts,
+          latestZeroError: const <String, TradeDate>{},
+          lastVerified: const <String, TradeDate>{
+            '연금저축': TradeDate('2026-08-31'),
+          },
+          kr: _kr,
+        ),
+        want.auditLinks,
+      );
       expect(v.asOf.label, '실사 기준 2026-09-01 18:00');
       expect(v.asOf.label, want.asOf.label);
       expect(v.asOf.staleAfter, want.asOf.staleAfter);
@@ -829,7 +848,7 @@ void main() {
       final SelfAuditResolveVm diffOnly = vm(
         diffs: <StoredLedgerDiff>[_diff('d')],
       );
-      expect(diffOnly.headline, '열린 자가 보고 차이 1건 — 다시 실사로 해소합니다');
+      expect(diffOnly.headline, '열린 자가 보고 차이 1건 — 다음 실사가 0오차면 닫힙니다');
       expect(diffOnly.level, UiLevel.watch);
       final SelfAuditResolveVm flagged = vm(
         flag: DateTime.utc(2026, 9, 1, 0, 30),
@@ -857,7 +876,7 @@ void main() {
       expect(v.heldEmptyLabel, SelfAuditResolveTexts.heldEmpty);
     });
 
-    test('🔴 확정이 준비되지 않음(미결 258) = 확정 0 · 막힘 문장 · 머리도 확정을 약속하지 않는다 · 무결성 중 = 그 문장이 먼저', () {
+    test('🔴 다시 처리할 수 있는지 확인되지 않음(v1.43 K382 · 미결 267) = 확정 0 · 막힘 문장 · 머리도 확정을 약속하지 않는다 · 무결성 중 = 그 문장이 먼저', () {
       SelfAuditResolveVm vm({required bool integrity, int n = 1}) =>
           selfAuditResolveVmOf(
             flagSetAtUtc: null,
@@ -873,6 +892,16 @@ void main() {
           );
       final SelfAuditResolveVm v = vm(integrity: false);
       invariants(v);
+      final SelfAuditResolveVm want = SelfAuditResolveVm.fromJson(
+        _rows(FixturePaths.m5SelfAuditResolveHeldNotReplayable).single,
+      );
+      expect(v.heldBlockedText, _strip(want.heldBlockedText!));
+      expect(vm(integrity: false, n: 2).headline, _strip(want.headline));
+      expect(v.level, want.level);
+      expect(
+        v.heldCommands.single.summaryText,
+        want.heldCommands.last.summaryText,
+      );
       expect(v.confirmHeld, isNull);
       expect(v.heldBlockedText, SelfAuditResolveTexts.heldNotReady);
       expect(v.headline, '보관된 명령 1건 — 아직 확정할 수 없습니다');

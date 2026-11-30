@@ -447,9 +447,9 @@ void main() {
       });
     });
 
-    test('C-72 ⑨ 생체 목적 — 4 · 목적마다 글자 · 서약 글자 = 서약만 · 실주문 동작 = «실제 주문» · 수치 0', () {
+    test('C-72 ⑨ 생체 목적 — 4(뒤에 더함만 — v1.43) · 목적마다 글자 · 서약 글자 = 서약만 · 실주문 동작 = «실제 주문» · 수치 0', () {
       expect(
-        BiometricPurpose.values.map((BiometricPurpose p) => p.wire),
+        BiometricPurpose.values.take(4).map((BiometricPurpose p) => p.wire),
         <String>[
           'PLEDGE_SIGN',
           'HANDOVER_START',

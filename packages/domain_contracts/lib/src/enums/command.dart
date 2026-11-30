@@ -372,7 +372,8 @@ enum SafetyActionId {
   x1RecoveryStep('X1_RECOVERY_STEP'),
 
   /// 🆕 v1.37(01 §46 · K319) — `M5-13` 보관 명령 일괄 확정(`run{review_id}` · 엔진 완성 `SelfAuditResolveVm.confirmHeld` ·
-  /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0).
+  /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0) · 🆕 v1.43(K381~K383) 생체 목적
+  /// = `BiometricPurpose.heldCommandsConfirm` · 묶음 전부를 다시 처리할 수 있을 때만.
   @JsonValue('HELD_COMMANDS_CONFIRM')
   heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
 
