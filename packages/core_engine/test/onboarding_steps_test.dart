@@ -404,7 +404,7 @@ void main() {
             stage: kOnboardingStageSignedIn,
           ),
         ),
-        isNull,
+        '기기 행 쓰기-읽기 왕복 1회',
       );
       // 다른 단계에 stage 를 붙여도 그 단계 글자 그대로(o_02).
       expect(
@@ -419,8 +419,52 @@ void main() {
       );
     });
 
+    test('🆕 R287 o_07 왕복이 통과하지 못한 까닭 = 확인 글자만(상태 · 슬롯 · 동작 무변경)', () {
+      final Map<String, String> want = <String, String>{
+        kOnboardingStageSignedIn: 'SQL 단계가 남았습니다',
+        kOnboardingStageSignupOpen: '새 사용자 가입이 열려 있습니다',
+        kOnboardingStageDeviceBlocked: '은퇴했거나 회수된 기기입니다',
+        kOnboardingStageUnreachable: '서버에 닿지 못해',
+        kOnboardingStageRejected: '서버가 확인을 받아 주지 않았습니다',
+      };
+      final Set<String> seen = <String>{};
+      for (final MapEntry<String, String> e in want.entries) {
+        final OnboardingStepDetailVm vm = onboardingStepDetailVmOf(
+          stepId: 'o_07',
+          mode: OperatingMode.autoTrade,
+          facts: <String, OnboardingStepFact>{
+            'o_07': OnboardingStepFact(
+              state: StepState.inProgress,
+              stage: e.key,
+            ),
+          },
+          nowUtc: _now,
+        );
+        final String label = vm.step!.verificationLabel!;
+        expect(label, startsWith('로그인됨 — '));
+        expect(label, contains(e.value));
+        seen.add(label);
+        expect(vm.step!.state, StepState.inProgress);
+        expect(vm.secretSlotId, OnboardingSlotIds.supabaseLogin);
+        expect(vm.verify!.id, SettingsActionId.supabaseSignIn);
+      }
+      expect(seen, hasLength(want.length));
+    });
+
+    test('🆕 R287 o_01 = 등록 동작 0 · 어떻게 확인하나 = 연결 단계에서 함께', () {
+      final OnboardingStepDetailVm vm = onboardingStepDetailVmOf(
+        stepId: 'o_01',
+        mode: OperatingMode.autoTrade,
+        facts: const <String, OnboardingStepFact>{},
+        nowUtc: _now,
+      );
+      expect(vm.howText, contains('Supabase 연결 단계'));
+      expect(vm.verify, isNull);
+      expect(vm.secretSlotId, isNull);
+    });
+
     test(
-      '🆕 R206 o_07 확인 글자 = 진행 중만 · 시작 전 = 없음 · 그 밖 상태 = 카탈로그 기본(아직 없음)',
+      '🆕 R206 o_07 확인 글자 = 진행 중만 · 시작 전 = 없음 · 그 밖 상태 = 카탈로그 기본(🆕 R287 왕복)',
       () {
         String? label(StepState? st) =>
             onboardingStepsVmOf(
@@ -437,8 +481,8 @@ void main() {
         expect(label(StepState.inProgress), '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다');
         expect(label(StepState.notStarted), isNull);
         expect(label(null), isNull);
-        expect(label(StepState.verified), isNull);
-        expect(label(StepState.failed), isNull);
+        expect(label(StepState.verified), '기기 행 쓰기-읽기 왕복 1회');
+        expect(label(StepState.failed), '기기 행 쓰기-읽기 왕복 1회');
         // 다른 단계의 진행 중 = 그 단계의 기본 확인 글자 그대로(o_02).
         expect(
           onboardingStepsVmOf(

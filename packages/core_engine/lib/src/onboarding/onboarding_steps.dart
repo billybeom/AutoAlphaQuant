@@ -61,6 +61,19 @@ class OnboardingStepFact {
 /// 🆕 E11k-d2(R216) — o_07 로그인을 마친 지점(조립 앱 = 이 기기 Auth 세션이 있다).
 const String kOnboardingStageSignedIn = 'SIGNED_IN';
 
+/// 🆕 R287(01 §8 미결 250 · 270) — o_07 ④ 왕복이 아직 통과하지 못한 까닭(로그인 뒤 · 확인 글자만 · 상태 · 슬롯 · 동작 무변경 — K241).
+/// SQL 을 아직 안 돌림 = [kOnboardingStageSignedIn] 그대로.
+const String kOnboardingStageSignupOpen = 'SIGNUP_OPEN';
+
+/// 🆕 R287 — 이 폰의 기기 행이 은퇴 · 회수 상태.
+const String kOnboardingStageDeviceBlocked = 'DEVICE_BLOCKED';
+
+/// 🆕 R287 — 망 · 서버(잠시 뒤 다시 확인한다).
+const String kOnboardingStageUnreachable = 'UNREACHABLE';
+
+/// 🆕 R287 — 서버가 거절했거나 쓴 행이 되읽히지 않음.
+const String kOnboardingStageRejected = 'REJECTED';
+
 /// 🆕 E11k-d2 — 진행 중일 때 바꿔 끼우는 상세(안내 · 동작 · 슬롯 · 계약 v1.31 K241 «단계 안 슬롯 바뀜»).
 class _Phase {
   const _Phase({
@@ -156,6 +169,8 @@ const List<_Spec> _catalogue = <_Spec>[
     auto: _Place(StepRequirement.required_, 1),
     advisory: _Place(StepRequirement.required_, 1),
     verificationLabel: '이 폰을 운영 기기로 등록함',
+    // 🆕 R287 — 원천 = o_07 ④ 왕복이 되읽은 이 폰의 기기 행(등록 동작은 따로 없다).
+    howText: 'Supabase 연결 단계에서 이 폰의 기기 행을 서버에 쓰고 되읽어 함께 확인합니다.',
     unknownGate: ('DEVICE_LEDGER', '기기 원장을 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다'),
   ),
   _Spec(
@@ -226,6 +241,8 @@ const List<_Spec> _catalogue = <_Spec>[
     estimatedText: '약 10분',
     auto: _Place(StepRequirement.required_, 6),
     advisory: _Place(StepRequirement.required_, 6),
+    // 🆕 R287 — VERIFIED = ④ 왕복 통과(가입 닫힘 ∧ 이 폰의 기기 행을 쓰고 되읽음 — 미결 250).
+    verificationLabel: '기기 행 쓰기-읽기 왕복 1회',
     // 🆕 E11k-c(R206 · 계약 v1.29 01 §39 · 표본 `m8/onboarding_step_detail_supabase`) — 첫 판 = ② 주소 · 공개 키 → 서버 시각
     //    1회(진행 중 · VERIFIED = 쓰기-읽기 왕복 뒤 — 로그인 · SQL = E11k-d · e · 그때 VERIFIED 글자를 단다).
     inProgressLabel: '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다',
@@ -241,6 +258,14 @@ const List<_Spec> _catalogue = <_Spec>[
     //    같은 단계에서 ③ 로그인 칸 · `supabaseSignIn{}` · 로그인 통과 = 여전히 진행 중 + 확인 글자만 바뀜(VERIFIED = 왕복 뒤).
     stageLabels: <String, String>{
       kOnboardingStageSignedIn: '로그인됨 — SQL 단계가 남았습니다',
+      kOnboardingStageSignupOpen:
+          '로그인됨 — 새 사용자 가입이 열려 있습니다. Authentication 설정에서 끄면 확인을 이어 갑니다',
+      kOnboardingStageDeviceBlocked:
+          '로그인됨 — 이 폰은 은퇴했거나 회수된 기기입니다. 첫 화면의 다시 시작하기로 들어가십시오',
+      kOnboardingStageUnreachable:
+          '로그인됨 — 서버에 닿지 못해 확인을 마치지 못했습니다. 잠시 뒤 다시 확인합니다',
+      kOnboardingStageRejected:
+          '로그인됨 — 서버가 확인을 받아 주지 않았습니다. SQL 실행 결과와 연결 단계를 다시 보십시오',
     },
     inProgressPhase: _Phase(
       whereText: 'Supabase 프로젝트의 Authentication 화면에서 만든 계정의 이메일과 비밀번호를 비밀번호 관리자에서 복사합니다.',
