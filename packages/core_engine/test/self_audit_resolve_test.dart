@@ -848,7 +848,7 @@ void main() {
       final SelfAuditResolveVm diffOnly = vm(
         diffs: <StoredLedgerDiff>[_diff('d')],
       );
-      expect(diffOnly.headline, '열린 자가 보고 차이 1건 — 다음 실사가 0오차면 닫힙니다');
+      expect(diffOnly.headline, '열린 자가 보고 차이 1건 — 다음 실사에서 맞으면 닫힙니다');
       expect(diffOnly.level, UiLevel.watch);
       final SelfAuditResolveVm flagged = vm(
         flag: DateTime.utc(2026, 9, 1, 0, 30),

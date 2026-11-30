@@ -2,7 +2,7 @@
 // 설계 13 §8 R237 · R240 · R278 · R280).
 //
 // 🔴 해제 경로 = 실사 0오차 통과 하나(06 M5-13) — 수동 해제 0 · 버림 0(«명령은 사실을 잃지 않는다» 01 §10-8).
-// 🔴 `CANON_SELF_REPORT` 차이 = 관측 · 정정 마법사 대상 아님(K320) — 같은 달 다시 실사 없음(미결 260) · 그 계좌의 다음 실사가 0오차면
+// 🔴 `CANON_SELF_REPORT` 차이 = 관측 · 정정 마법사 대상 아님(K320) — 같은 달 다시 실사 없음(미결 260) · 그 계좌의 다음 실사에서 맞으면
 //    닫힌다(경로 글자 «다음 실사로 해소» · 행 조치 «실사 결과 보기» = 그 달 · 그 계좌 `L-3` — `ledgerDiffRowOf` · v1.43 K389).
 // 🔴 두 카운터(K321 ② ③ · X7-3):
 //    · 미처리 갭 = 미이행 · 미기록으로 닫힌(만료) 안내 가운데 아직 0오차 실사로 덮이지 않은 가장 이른 것의 마감 뒤 경과 거래일 ·
@@ -46,7 +46,7 @@ abstract final class SelfAuditResolveTexts {
   static String headlineHeld(int n) => '보관된 명령 $n건 — 확정을 기다립니다';
 
   /// 머리 — 열린 자가 보고 차이.
-  static String headlineDiffs(int n) => '열린 자가 보고 차이 $n건 — 다음 실사가 0오차면 닫힙니다';
+  static String headlineDiffs(int n) => '열린 자가 보고 차이 $n건 — 다음 실사에서 맞으면 닫힙니다';
 
   /// 머리 — 해소할 것 없음.
   static const String headlineClear = '원장 실사로 해소할 것이 없습니다';

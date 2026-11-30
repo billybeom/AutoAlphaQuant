@@ -185,7 +185,7 @@ void main() {
       );
       await until(() => seen.last.diffs.isNotEmpty);
       final LedgerDiffRow r = seen.last.diffs.single;
-      expect(seen.last.headline, '열린 자가 보고 차이 1건 — 다음 실사가 0오차면 닫힙니다');
+      expect(seen.last.headline, '열린 자가 보고 차이 1건 — 다음 실사에서 맞으면 닫힙니다');
       expect(r.routeLabel, '다음 실사로 해소');
       expect(
         r.actionLink,
