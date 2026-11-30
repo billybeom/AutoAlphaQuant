@@ -23,6 +23,7 @@ import 'package:core_engine/core_engine.dart'
         heldReviewRejectOf,
         kstDateText,
         kstMinuteText,
+        selfAuditOpenDiffAccountsOf,
         selfAuditUnprocessedGapOf;
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -49,8 +50,18 @@ DateTime? _unverifiedSetAt(Database db) {
   return r.isEmpty ? null : DateTime.parse(r.first['set_at'] as String).toUtc();
 }
 
+Map<String, TradeDate> _lastVerifiedByAccountIn(
+  Database db,
+) => <String, TradeDate>{
+  for (final Row r in db.select(
+    'SELECT account_alias, MAX(as_of_trade_date) AS d FROM self_report_balance '
+    'GROUP BY account_alias ORDER BY account_alias',
+  ))
+    r['account_alias'] as String: TradeDate(r['d'] as String),
+};
+
 /// 🔴 플래그 해제(K321 ④ · 부르는 쪽 트랜잭션 안 — 실사 기록) — 서 있고 대응 계좌 전부가 발동한 날(한국 날) 이후 기준일의 0오차
-/// 실사를 가졌으면 내린다 · 내렸나.
+/// 실사를 가졌으면 내린다 · 🔴 R291 — 마지막 실사가 차이를 남겼거나 열린 자가 보고 차이가 남은 대응 계좌가 있으면 풀지 않는다 · 내렸나.
 bool releaseAdviceLedgerUnverifiedIn(
   Database db, {
   required List<String> accounts,
@@ -62,6 +73,8 @@ bool releaseAdviceLedgerUnverifiedIn(
     flagSetDay: TradeDate(kstDateText(at)),
     accounts: accounts,
     latestZeroError: latestZeroErrorByAccountIn(db),
+    lastVerified: _lastVerifiedByAccountIn(db),
+    openDiffAccounts: selfAuditOpenDiffAccountsOf(storedLedgerDiffs(db)),
   )) {
     return false;
   }
@@ -138,13 +151,8 @@ class SqliteSelfAuditResolveSource {
   Map<String, TradeDate> latestZeroError() => latestZeroErrorByAccountIn(_db);
 
   /// 계좌 → 마지막 정기 실사 기준일(실사 갭 원천 · R240 과 같은 표).
-  Map<String, TradeDate> lastVerifiedByAccount() => <String, TradeDate>{
-    for (final Row r in _db.select(
-      'SELECT account_alias, MAX(as_of_trade_date) AS d FROM self_report_balance '
-      'GROUP BY account_alias ORDER BY account_alias',
-    ))
-      r['account_alias'] as String: TradeDate(r['d'] as String),
-  };
+  Map<String, TradeDate> lastVerifiedByAccount() =>
+      _lastVerifiedByAccountIn(_db);
 
   /// 만료(미이행 · 미기록)로 닫힌 안내 — [today] = 신뢰 시각의 한국 날(마감이 지난 `OPEN` · `PARTIAL` = 만료 파생 · A4).
   List<LapsedAdvice> lapsedAdvices(TradeDate today) => <LapsedAdvice>[

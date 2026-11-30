@@ -258,6 +258,163 @@ void main() {
     });
   });
 
+  group('🔴 R291 해제 · 닫기를 좁힘(#364 안전 검토 F5 · F12)', () {
+    const SelfReportCashCheck compared = SelfReportCashCheck.compared;
+    void up() =>
+        flag(FlagIds.adviceLedgerUnverified, '2026-09-15T00:30:00.000Z');
+    bool standing() => gate().unverifiedSetAt() != null;
+    List<SelfReportDiffRow> cash(String alias, String asOf) =>
+        selfReportCashDiffRowsOf(
+          asOf: TradeDate(asOf),
+          alias: alias,
+          verdict: SelfReportCashMismatch(
+            ledgerKrw: Decimal.fromInt(1300000),
+            reportedKrw: Decimal.fromInt(1250000),
+            toleranceKrw: Decimal.fromInt(1000),
+          ),
+        );
+    List<SelfReportDiffRow> one(String alias, String asOf) =>
+        _qty(alias, asOf, <String, int>{'133690': 1});
+
+    test('F5 — 0오차 뒤의 실사가 차이를 남겼으면 풀지 않는다 · 그 계좌의 다음 0오차에서 내린다', () {
+      up();
+      record('일반', '2026-09-30');
+      record('연금저축', '2026-09-30', diffs: one('연금저축', '2026-09-30'));
+      record('일반', '2026-10-30', diffs: one('일반', '2026-10-30'));
+      record('연금저축', '2026-10-30');
+      expect(standing(), isTrue, reason: '일반 10월 실사 = 차이');
+      expect(gate().latestZeroError(), <String, TradeDate>{
+        '연금저축': const TradeDate('2026-10-30'),
+        '일반': const TradeDate('2026-09-30'),
+      }, reason: '미처리 갭의 원천은 그대로');
+      record('일반', '2026-11-30');
+      expect(standing(), isFalse);
+    });
+
+    test('F5 — 나중에 낸 옛 달 0오차가 더 늦은 달의 열린 차이를 넘어 풀지 못한다', () {
+      up();
+      record('연금저축', '2026-10-30');
+      record('일반', '2026-10-30', diffs: one('일반', '2026-10-30'));
+      record('일반', '2026-09-30');
+      expect(standing(), isTrue);
+      expect(statuses().values, <String>['OPEN']);
+    });
+
+    test('F5 — 마지막 실사의 차이 행이 다른 길로 닫혀도(받아들임 · 해소) 그 실사는 0오차가 아니다', () {
+      up();
+      record('일반', '2026-09-30');
+      record('연금저축', '2026-09-30', accounts: const <String>[]);
+      record(
+        '일반',
+        '2026-10-30',
+        diffs: one('일반', '2026-10-30'),
+        accounts: const <String>[],
+      );
+      for (final String st in <String>['ACCEPTED', 'RESOLVED']) {
+        db.execute('UPDATE ledger_diff SET status = ?', <Object?>[st]);
+        expect(
+          releaseAdviceLedgerUnverifiedIn(db, accounts: _accounts, nowUtc: _t0),
+          isFalse,
+          reason: st,
+        );
+      }
+      expect(standing(), isTrue);
+    });
+
+    test('마지막 실사가 0오차여도 늦게 낸 옛 달의 열린 차이가 남았으면 풀지 않는다 · 다음 0오차가 닫고 내린다', () {
+      up();
+      record('일반', '2026-09-30');
+      record('일반', '2026-08-31', diffs: one('일반', '2026-08-31'));
+      record('연금저축', '2026-09-30');
+      expect(standing(), isTrue, reason: '일반 8월 차이가 열려 있다');
+      record('일반', '2026-10-30');
+      expect(statuses().values, <String>['RESOLVED']);
+      expect(standing(), isFalse);
+    });
+
+    test('대응 밖 계좌의 열린 차이는 막지 않는다(닫을 길이 없다 — 01 §8 미결 282)', () {
+      up();
+      record(
+        '옛계좌',
+        '2026-09-30',
+        diffs: one('옛계좌', '2026-09-30'),
+        accounts: const <String>[],
+      );
+      record('일반', '2026-09-30');
+      record('연금저축', '2026-09-30');
+      expect(standing(), isFalse);
+    });
+
+    for (final SelfReportCashCheck check in <SelfReportCashCheck>[
+      SelfReportCashCheck.noTolerance,
+      SelfReportCashCheck.ledgerUnknown,
+    ]) {
+      test(
+        'F12 — 현금을 대조하지 않은 0오차(${check.wire}) = 수량 차이만 닫는다 · 현금 차이 · 플래그 그대로',
+        () {
+          up();
+          const String sep = '2026-09-30';
+          final List<SelfReportDiffRow> q = one('일반', sep);
+          final List<SelfReportDiffRow> c = cash('일반', sep);
+          record('연금저축', sep, check: compared, tolerance: 1000);
+          record(
+            '일반',
+            sep,
+            diffs: <SelfReportDiffRow>[...q, ...c],
+            check: compared,
+            tolerance: 1000,
+          );
+          record('일반', '2026-10-30', check: check);
+          expect(statuses(), <String, String>{
+            q.single.diffId: 'RESOLVED',
+            c.single.diffId: 'OPEN',
+          });
+          expect(
+            sr().zeroErrorAudit(const TradeDate('2026-10-30'), '일반'),
+            isTrue,
+            reason: '0오차 뜻은 그대로(현금 = 대조한 때만 · K321 ④)',
+          );
+          expect(standing(), isTrue, reason: '열린 현금 차이가 남았다');
+          record('일반', '2026-11-30', check: compared, tolerance: 1000);
+          expect(statuses().values.toSet(), <String>{'RESOLVED'});
+          expect(standing(), isFalse);
+        },
+      );
+    }
+
+    test('F12 — 현금을 대조한 실사라도 차이를 남겼으면 아무것도 닫지 않는다', () {
+      record(
+        '일반',
+        '2026-09-30',
+        diffs: cash('일반', '2026-09-30'),
+        check: compared,
+        tolerance: 1000,
+      );
+      record(
+        '일반',
+        '2026-10-30',
+        diffs: one('일반', '2026-10-30'),
+        check: compared,
+        tolerance: 1000,
+      );
+      expect(statuses().values, <String>['OPEN', 'OPEN']);
+    });
+
+    test('대조하지 않는 축(체결 줄 · 체인 해시)의 열린 자가 보고 행은 실사가 닫지 않는다', () {
+      record('일반', '2026-09-30', diffs: one('일반', '2026-09-30'));
+      for (final String axis in <String>['EXECUTION_ROW', 'CHAIN_HASH']) {
+        db.execute('UPDATE ledger_diff SET axis = ?', <Object?>[axis]);
+        record(
+          '일반',
+          axis == 'EXECUTION_ROW' ? '2026-10-30' : '2026-11-30',
+          check: compared,
+          tolerance: 1000,
+        );
+        expect(statuses().values, <String>['OPEN'], reason: axis);
+      }
+    });
+  });
+
   group('보관 일괄 확정(K319)', () {
     void held(String id, String at, {String kind = 'SELF_REPORT_BALANCE'}) =>
         db.execute(

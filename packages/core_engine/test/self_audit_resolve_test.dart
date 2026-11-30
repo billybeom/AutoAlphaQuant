@@ -409,6 +409,8 @@ void main() {
             flagSetDay: const TradeDate('2026-09-01'),
             accounts: accounts,
             latestZeroError: z,
+            lastVerified: z,
+            openDiffAccounts: const <String>{},
           );
       expect(rel(const <String, TradeDate>{}), isFalse);
       expect(
@@ -438,6 +440,119 @@ void main() {
       );
     });
 
+    test('🔴 R291 해제 — 마지막 실사가 0오차가 아니거나 열린 차이가 남은 대응 계좌가 하나라도 있으면 풀지 않는다', () {
+      const Map<String, TradeDate> zero = <String, TradeDate>{
+        '일반': TradeDate('2026-09-30'),
+        '연금저축': TradeDate('2026-10-30'),
+      };
+      bool rel({
+        Map<String, TradeDate> last = zero,
+        Set<String> open = const <String>{},
+        List<String> accounts = _accounts,
+      }) => adviceLedgerUnverifiedReleaseOf(
+        flagSetDay: const TradeDate('2026-09-01'),
+        accounts: accounts,
+        latestZeroError: zero,
+        lastVerified: last,
+        openDiffAccounts: open,
+      );
+      expect(rel(), isTrue);
+      for (final String a in _accounts) {
+        expect(
+          rel(
+            last: <String, TradeDate>{
+              ...zero,
+              a: const TradeDate('2026-11-30'),
+            },
+          ),
+          isFalse,
+          reason: '$a 마지막 실사 = 차이',
+        );
+        expect(rel(open: <String>{a}), isFalse, reason: '$a 열린 차이');
+        final Map<String, TradeDate> none = <String, TradeDate>{...zero}
+          ..remove(a);
+        expect(rel(last: none), isFalse, reason: '$a 마지막 실사 모름 = 닫힌 쪽');
+      }
+      // 대응 밖 계좌는 막지 않는다(닫을 길이 없다 — 01 §8 미결 282).
+      expect(
+        rel(
+          last: <String, TradeDate>{
+            ...zero,
+            '옛계좌': const TradeDate('2026-11-30'),
+          },
+          open: const <String>{'옛계좌'},
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      '🔴 R291 열린 차이 계좌 = 자가 보고 쌍 · OPEN 만(축 무관) · 다른 쌍 · 닫힌 행 · 계좌 없는 행 = 빠짐',
+      () {
+        final StoredLedgerDiff open = _diff('a', alias: '일반');
+        final StoredLedgerDiff noAlias = StoredLedgerDiff(
+          diffId: 'n',
+          pair: open.pair,
+          axis: open.axis,
+          authoredDate: open.authoredDate,
+          delta: '{"axis":"QUANTITY"}',
+          deltaLabel: open.deltaLabel,
+          severity: open.severity,
+          status: open.status,
+          detectedAtUtc: open.detectedAtUtc,
+          applicable: true,
+        );
+        expect(selfAuditOpenDiffAccountsOf(<StoredLedgerDiff>[open]), <String>{
+          '일반',
+        });
+        for (final LedgerAxis x in LedgerAxis.values) {
+          expect(
+            selfAuditOpenDiffAccountsOf(<StoredLedgerDiff>[
+              _diff('x', alias: '일반', axis: x),
+            ]),
+            <String>{'일반'},
+            reason: x.wire,
+          );
+        }
+        expect(
+          selfAuditOpenDiffAccountsOf(<StoredLedgerDiff>[
+            _diff('b', alias: '연금저축', status: DiffStatus.resolved),
+            _diff('c', alias: '연금저축', status: DiffStatus.accepted),
+            for (final LedgerPair p in LedgerPair.values)
+              if (p != LedgerPair.canonSelfReport) _diff('p', pair: p),
+            noAlias,
+          ]),
+          isEmpty,
+        );
+      },
+    );
+
+    test('🔴 R291 실사는 대조한 축의 차이만 닫는다 — 현금 = 대조한 때만 · 체결 줄 · 체인 해시 = 닫지 않음', () {
+      const Map<LedgerAxis, Set<SelfReportCashCheck>> closes =
+          <LedgerAxis, Set<SelfReportCashCheck>>{
+            LedgerAxis.quantity: <SelfReportCashCheck>{
+              SelfReportCashCheck.compared,
+              SelfReportCashCheck.noTolerance,
+              SelfReportCashCheck.ledgerUnknown,
+            },
+            LedgerAxis.cash: <SelfReportCashCheck>{
+              SelfReportCashCheck.compared,
+            },
+            LedgerAxis.executionRow: <SelfReportCashCheck>{},
+            LedgerAxis.chainHash: <SelfReportCashCheck>{},
+          };
+      expect(closes.keys.toSet(), LedgerAxis.values.toSet());
+      for (final LedgerAxis a in LedgerAxis.values) {
+        for (final SelfReportCashCheck c in SelfReportCashCheck.values) {
+          expect(
+            selfReportAuditClosesAxis(a, c),
+            closes[a]!.contains(c),
+            reason: '${a.wire} ${c.wire}',
+          );
+        }
+      }
+    });
+
     test(
       '해제에 필요한 달 = 기준일 ≥ 발동일인 첫 달 · 실사 링크 = 아직 0오차 없는 계좌 · 이미 실사한 달 = 그 뒤 첫 달',
       () {
@@ -459,12 +574,14 @@ void main() {
           Map<String, TradeDate> zero,
           Map<String, TradeDate> last, {
           TradeDate? flag = const TradeDate('2026-09-01'),
+          Set<String> open = const <String>{},
         }) => <String>[
           for (final LinkAction l in selfAuditLinksOf(
             flagSetDay: flag,
             accounts: _accounts,
             latestZeroError: zero,
             lastVerified: last,
+            openDiffAccounts: open,
             kr: _kr,
           ))
             '${l.label} ${l.deepLink}',
@@ -509,6 +626,23 @@ void main() {
           ),
           isEmpty,
         );
+        // 🔴 R291 — 0오차 뒤의 실사가 차이(마지막 실사 > 0오차) · 열린 차이가 남음 = 그 뒤 달의 링크(막다른 길로 두지 않는다).
+        const Map<String, TradeDate> both = <String, TradeDate>{
+          '일반': TradeDate('2026-09-30'),
+          '연금저축': TradeDate('2026-09-30'),
+        };
+        expect(links(both, both), isEmpty);
+        expect(
+          links(both, const <String, TradeDate>{
+            '일반': TradeDate('2026-10-30'),
+            '연금저축': TradeDate('2026-09-30'),
+          }),
+          <String>['일반 계좌 실사 하기 aaq://ledger/self-report/2026-11/일반'],
+        );
+        expect(links(both, both, open: const <String>{'연금저축'}), <String>[
+          '연금저축 계좌 실사 하기 aaq://ledger/self-report/2026-10/연금저축',
+        ]);
+        expect(links(both, both, open: const <String>{'옛계좌'}), isEmpty);
       },
     );
   });

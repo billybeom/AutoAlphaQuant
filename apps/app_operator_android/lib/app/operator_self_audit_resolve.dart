@@ -17,6 +17,7 @@ import 'package:core_engine/core_engine.dart'
         selfAuditCounterLinesOf,
         selfAuditGapOf,
         selfAuditLinksOf,
+        selfAuditOpenDiffAccountsOf,
         selfAuditResolveVmOf,
         selfReportAccountsOf;
 import 'package:data_sync/data_sync.dart'
@@ -86,6 +87,7 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
         accounts: accounts,
         latestZeroError: zero,
         lastVerified: last,
+        openDiffAccounts: selfAuditOpenDiffAccountsOf(open),
         kr: _rt.calendars.kr,
       ),
       held: src.heldCommands(),

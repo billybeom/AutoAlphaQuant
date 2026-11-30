@@ -578,6 +578,17 @@ String? selfReportAccountOfDelta(String delta) {
   return a is String ? a : null;
 }
 
+/// 🆕 R291 🔴 0오차 실사가 그 축의 열린 자가 보고 차이를 닫나 — **대조한 축만** 닫는다: 수량 = 늘 · 현금 = 그 실사가 현금을 대조한
+/// 때만([cashCheck] = 대조함 · 값 없음 · 모름 = 보지 않은 차이를 닫지 않는다) · 체결 줄 · 체인 해시 = 실사가 대조하지 않는다.
+bool selfReportAuditClosesAxis(
+  LedgerAxis axis,
+  SelfReportCashCheck cashCheck,
+) => switch (axis) {
+  LedgerAxis.quantity => true,
+  LedgerAxis.cash => cashCheck == SelfReportCashCheck.compared,
+  LedgerAxis.executionRow || LedgerAxis.chainHash => false,
+};
+
 /// 저장할 차이 한 행(`ledger_diff`).
 class SelfReportDiffRow {
   /// 만든다.
