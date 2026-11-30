@@ -748,8 +748,8 @@ void main() {
         kOperatorRouteBodies.byPattern.containsKey(
           AppRoutes.m5SelfAuditResolve,
         ),
-        isFalse,
-        reason: 'M5-13 = 아직(해소 링크 0)',
+        isTrue,
+        reason: '🆕 R280 — 뒤집은 단언(R234 «M5-13 = 아직»)',
       );
     });
 

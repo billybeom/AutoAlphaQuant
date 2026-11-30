@@ -427,6 +427,8 @@ class OperatorSelfReport {
       runMode: v.flags.runMode,
       operatingMode: mode,
       leaseEpoch: epoch,
+      // 🆕 R280(K321 ④) — 플래그 해제 판정의 대응 계좌.
+      accounts: selfReportAccountsOf(human.inputs.accountByStrategy),
     );
     sessions.close(m, alias);
     // 🆕 E11q-q6c(R240) — 실사 1회 = 그 계좌 갭이 기준일부터 다시 센다 → 표식을 곧바로 맞춘다(엔진 일정과 같은 판정).
