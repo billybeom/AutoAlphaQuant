@@ -1,4 +1,4 @@
-// 시험 도우미 — 메모리 읽기 모델 원천(같음 조건 · 차례 · 개수 · 바뀌면 다시 냄).
+// 시험 도우미 — 메모리 읽기 모델 원천(조건(같음 · 🆕 R290 비지 않음 · 거래일 범위 · 목록 안) · 차례 · 개수 · 바뀌면 다시 냄).
 
 import 'dart:async';
 
@@ -16,6 +16,9 @@ final class MemorySource implements ReadModelSource {
   /// 원천 오류(설정 시 모든 읽기가 이 오류 — RLS 거부 · 표 부재 흉내).
   Exception? failure;
 
+  /// 🆕 R290 조건 · 차례를 어기는 원천 흉내(null = 바른 원천).
+  List<ReadModelRow> Function(ReadModelQuery, List<ReadModelRow>)? tamper;
+
   /// 표 행을 통째로 바꾼다.
   void put(String table, List<ReadModelRow> rows) {
     _tables[table] = rows;
@@ -31,22 +34,37 @@ final class MemorySource implements ReadModelSource {
     if (f != null) throw f;
     final List<ReadModelRow> rows = <ReadModelRow>[
       for (final ReadModelRow r in _tables[q.table.name] ?? <ReadModelRow>[])
-        if (q.equals.entries.every(
-          (MapEntry<String, Object?> e) => r[e.key] == e.value,
-        ))
-          r,
+        if (_matches(q, r)) r,
     ];
-    for (final ReadModelOrder o in q.orderBy.reversed) {
-      rows.sort((ReadModelRow a, ReadModelRow b) {
+    rows.sort((ReadModelRow a, ReadModelRow b) {
+      for (final ReadModelOrder o in q.orderBy) {
         final int c = (a[o.column]! as Comparable<Object>).compareTo(
           b[o.column]!,
         );
-        return o.descending ? -c : c;
-      });
-    }
+        if (c != 0) return o.descending ? -c : c;
+      }
+      return 0;
+    });
     final int? n = q.limit;
-    return n == null ? rows : rows.take(n).toList();
+    final List<ReadModelRow> out = n == null ? rows : rows.take(n).toList();
+    return tamper?.call(q, out) ?? out;
   }
+
+  /// 서버 뜻 그대로 — 조건은 모두 함께 · null 칸은 범위 · 목록 안에 맞지 않는다(SQL 3값).
+  static bool _matches(ReadModelQuery q, ReadModelRow r) =>
+      q.equals.entries.every(
+        (MapEntry<String, Object?> e) => r[e.key] == e.value,
+      ) &&
+      q.notNull.every((String c) => r[c] != null) &&
+      q.between.entries.every((MapEntry<String, ReadModelDateSpan> e) {
+        final Object? v = r[e.key];
+        return v is String &&
+            v.compareTo(e.value.from.yyyyMmDd) >= 0 &&
+            v.compareTo(e.value.to.yyyyMmDd) <= 0;
+      }) &&
+      q.within.entries.every(
+        (MapEntry<String, List<Object>> e) => e.value.contains(r[e.key]),
+      );
 
   @override
   Future<List<ReadModelRow>> select(ReadModelQuery query) async => _run(query);

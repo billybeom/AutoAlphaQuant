@@ -278,7 +278,7 @@ void main() {
           'value': value,
         };
 
-    test('점 = `date` 오름차순(받은 차례와 무관) · 결측 점(value null) 그대로', () {
+    test('점 = 받은 차례 그대로(다시 정렬 0 · R290 — 차례 = 조회의 series_rank) · 결측 점(value null) 그대로', () {
       final PerformanceSeries s = performanceSeriesOfRows(
         rowOf(ReadModelTables.performanceSeries),
         <Map<String, Object?>>[
@@ -288,11 +288,21 @@ void main() {
         ],
       );
       expect(s.points.map((PerfPoint p) => p.date.yyyyMmDd).toList(), <String>[
+        '2026-11-03',
         '2026-11-01',
         '2026-11-02',
-        '2026-11-03',
       ]);
-      expect(s.points.first.value, isNull);
+      expect(s.points[1].value, isNull);
+      expect(
+        () => performanceSeriesOfRows(
+          rowOf(ReadModelTables.performanceSeries),
+          <Map<String, Object?>>[
+            <String, Object?>{...point('2026-11-01'), 'date': 20261101},
+          ],
+        ),
+        _fmt,
+        reason: 'date 글자 아님',
+      );
     });
 
     test('다른 시리즈의 점 = FormatException', () {

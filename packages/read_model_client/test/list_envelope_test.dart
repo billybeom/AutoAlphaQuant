@@ -1,6 +1,6 @@
 // 🆕 E11-viewer-223(01 §8 미결 223 ⓑ · 계약 v1.36 §45 K310) — 목록 봉투 · `ListResult` 조립.
 //
-// 🔴 빈 목록에도 봉투 · hasMore = limit+1 · 받은 차례 그대로 · 필터 빈 문장 = 봉투 글자 또는 null(뷰어가 짓지 않는다).
+// 🔴 빈 목록에도 봉투 · hasMore = limit+1 · 받은 차례 그대로 · 빈 문장 = 엔진 글자 차례(회차 → 전체 빔 → 필터 · R290 K340).
 
 import 'dart:convert';
 
@@ -14,6 +14,8 @@ Map<String, Object?> _envRow({
   String code = _code,
   Object? emptyKind = 'NO_DATA',
   Object? emptyLabel = '아직 기록된 거래가 없습니다',
+  Object? filteredEmptyLabel,
+  Object? scopeEmptyLabel,
 }) => <String, Object?>{
   'row_version': 1,
   'lease_epoch': 1,
@@ -23,6 +25,8 @@ Map<String, Object?> _envRow({
   'as_of': _asOf,
   'empty_kind': emptyKind,
   'empty_label': emptyLabel,
+  'filtered_empty_label': filteredEmptyLabel,
+  'scope_empty_label': scopeEmptyLabel,
 };
 
 ReadModelListEnvelope _env({String? label = '아직 기록된 거래가 없습니다'}) =>
@@ -44,7 +48,7 @@ final Map<String, Object?> _asOf = jsonDecode(
 Matcher get _fmt => throwsA(isA<FormatException>());
 
 void main() {
-  test('봉투 행 → 봉투(열 4 · 와이어 그대로)', () {
+  test('봉투 행 → 봉투(열 6 · 와이어 그대로)', () {
     for (final EmptyKind k in EmptyKind.values) {
       final ReadModelListEnvelope e = listEnvelopeOfRow(
         _envRow(emptyKind: k.wire, emptyLabel: null),
@@ -56,6 +60,19 @@ void main() {
       expect(e.asOf.tradeDate.yyyyMmDd, '2026-11-21');
     }
     expect(_env().emptyLabel, '아직 기록된 거래가 없습니다');
+    final ReadModelListEnvelope three = listEnvelopeOfRow(
+      _envRow(
+        emptyLabel: '전체',
+        filteredEmptyLabel: '조건',
+        scopeEmptyLabel: '회차',
+      ),
+      listCode: _code,
+    );
+    expect(three.emptyLabel, '전체');
+    expect(three.filteredEmptyLabel, '조건');
+    expect(three.scopeEmptyLabel, '회차');
+    expect(_env().filteredEmptyLabel, isNull);
+    expect(_env().scopeEmptyLabel, isNull);
   });
 
   test('봉투 행을 못 읽으면 던진다 — 열 없음 · 다른 창구 · 모르는 갈래 · 꼴', () {
@@ -64,6 +81,8 @@ void main() {
       'as_of',
       'empty_kind',
       'empty_label',
+      'filtered_empty_label',
+      'scope_empty_label',
     ]) {
       expect(
         () => listEnvelopeOfRow(_envRow()..remove(col), listCode: _code),
@@ -88,6 +107,14 @@ void main() {
     );
     expect(
       () => listEnvelopeOfRow(_envRow(emptyLabel: 3), listCode: _code),
+      _fmt,
+    );
+    expect(
+      () => listEnvelopeOfRow(_envRow(filteredEmptyLabel: 3), listCode: _code),
+      _fmt,
+    );
+    expect(
+      () => listEnvelopeOfRow(_envRow(scopeEmptyLabel: true), listCode: _code),
       _fmt,
     );
     expect(
@@ -140,6 +167,16 @@ void main() {
     expect(zero.rows, isEmpty);
     expect(zero.hasMore, isTrue);
     expect(
+      listResultOf<int>(
+        fetched: <int>[7],
+        envelope: _env(),
+        listCode: _code,
+        limit: 0,
+      ).emptyLabel,
+      isNull,
+      reason: '조회는 비지 않았다(limit 0 이 잘랐을 뿐)',
+    );
+    expect(
       () => listResultOf<int>(
         fetched: <int>[],
         envelope: _env(),
@@ -180,6 +217,53 @@ void main() {
     );
   });
 
+  test('빈 문장 차례 = 회차 → 전체 빔 → 필터 · 글자 null = 다음 갈래 · 행 있으면 null', () {
+    for (final bool filtered in <bool>[false, true]) {
+      for (final bool scoped in <bool>[false, true]) {
+        for (final String? whole in <String?>[null, '전체']) {
+          for (final String? cond in <String?>[null, '조건']) {
+            for (final String? scope in <String?>[null, '회차']) {
+              final ReadModelListEnvelope e = listEnvelopeOfRow(
+                _envRow(
+                  emptyLabel: whole,
+                  filteredEmptyLabel: cond,
+                  scopeEmptyLabel: scope,
+                ),
+                listCode: _code,
+              );
+              final List<String?> order = <String?>[
+                if (scoped) scope,
+                whole,
+                if (filtered) cond,
+              ];
+              expect(
+                listResultOf<int>(
+                  fetched: <int>[],
+                  envelope: e,
+                  listCode: _code,
+                  filtered: filtered,
+                  scoped: scoped,
+                ).emptyLabel,
+                order.firstWhere((String? x) => x != null, orElse: () => null),
+                reason: '$filtered $scoped $order',
+              );
+              expect(
+                listResultOf<int>(
+                  fetched: <int>[1],
+                  envelope: e,
+                  listCode: _code,
+                  filtered: filtered,
+                  scoped: scoped,
+                ).emptyLabel,
+                isNull,
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
   test('필터 빈 문장 갈래 — 봉투 글자(전체가 빔) 또는 null · 행 있으면 null', () {
     // 전체가 비었다(봉투 글자 있음) → 필터 결과도 비었고 그 글자가 참이다.
     expect(
@@ -192,7 +276,7 @@ void main() {
       ).emptyLabel,
       '아직 기록된 거래가 없습니다',
     );
-    // 전체는 비지 않았는데(봉투 글자 null) 필터가 비웠다 → 필터 빈 문장 = 엔진 글자 · 열 없음 → null.
+    // 전체는 비지 않았는데(봉투 글자 null) 필터가 비웠다 → 필터 빈 문장(그 목록에 그 문장 없음 = null).
     expect(
       listResultOf<int>(
         fetched: <int>[],
