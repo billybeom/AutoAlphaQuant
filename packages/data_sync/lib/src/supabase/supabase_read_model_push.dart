@@ -25,6 +25,7 @@ import 'package:http/http.dart' as http;
 
 import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
 import 'supabase_auth.dart';
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// push 가 서버 답을 받지 못한 까닭(서버 거부가 아닌 것).
@@ -261,12 +262,7 @@ class SupabaseReadModelPush implements ReadModelPusher {
 
   /// 한 행(배열 한 칸 · 객체) → 결과 — 꼴 · 모르는 코드 = null.
   static ReadModelPushResult? _parse(http.Response r) {
-    Object? body;
-    try {
-      body = jsonDecode(r.body);
-    } on FormatException {
-      return null;
-    }
+    Object? body = supabaseJsonOf(r);
     if (body is List) {
       if (body.length != 1) return null;
       body = body.single;

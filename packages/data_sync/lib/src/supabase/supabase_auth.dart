@@ -18,6 +18,7 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' show Clock;
 import 'package:http/http.dart' as http;
 
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// 🆕 인증 실패 종류(E11k-d1) · 🆕 E11k-d2 [wire] = 계약 v1.31(01 §40 K240 · 미결 215): 전송 6 = `SupabaseTimeResultCodes` 글자 한 벌 ·
@@ -253,12 +254,7 @@ class SupabaseAuth {
 
   /// 토큰 응답 → 새 세션 + 새로고침 토큰(꼴이 틀리면 null).
   (_Session, String)? _parse(http.Response r) {
-    final Object? body;
-    try {
-      body = jsonDecode(r.body);
-    } on FormatException {
-      return null;
-    }
+    final Object? body = supabaseJsonOf(r);
     if (body is! Map<String, Object?>) return null;
     final Object? access = body['access_token'];
     final Object? refresh = body['refresh_token'];
@@ -362,12 +358,7 @@ class SupabaseAuth {
         statusCode: r.statusCode,
       );
     }
-    Object? body;
-    try {
-      body = jsonDecode(r.body);
-    } on FormatException {
-      body = null;
-    }
+    final Object? body = supabaseJsonOf(r);
     final Object? disabled = body is Map<String, Object?>
         ? body['disable_signup']
         : null;

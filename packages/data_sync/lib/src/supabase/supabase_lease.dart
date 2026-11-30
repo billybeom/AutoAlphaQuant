@@ -35,6 +35,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/lease_store.dart'
     show RecordedLeaseGate, kLeaseSyncTarget, sealLeaseRow;
 import 'supabase_auth.dart';
+import 'supabase_json.dart';
 import 'supabase_server_time.dart';
 
 /// 🆕 리스 RPC 실패(서버 거부가 아닌 것 — 전부 «모름» 쪽).
@@ -268,12 +269,7 @@ class SupabaseLeaseRpc {
 
   /// 한 행(배열 한 칸 · 객체) → 결과 — 꼴 · 모르는 코드 = null.
   static LeaseRpcResult? _parse(http.Response r) {
-    Object? body;
-    try {
-      body = jsonDecode(r.body);
-    } on FormatException {
-      return null;
-    }
+    Object? body = supabaseJsonOf(r);
     if (body is List) {
       if (body.length != 1) return null;
       body = body.single;
