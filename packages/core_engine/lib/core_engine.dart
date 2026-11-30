@@ -1107,6 +1107,7 @@ export 'src/ops/self_audit_resolve.dart'
         selfAuditCounterLinesOf,
         selfAuditGapOf,
         selfAuditLinksOf,
+        selfAuditOpenDiffAccountsOf,
         selfAuditReleaseMonthOf,
         selfAuditResolveVmOf,
         selfAuditUnprocessedGapOf;
@@ -1139,6 +1140,7 @@ export 'src/ops/self_report.dart'
         selfReportAccountOfDelta,
         selfReportAccountsOf,
         selfReportAsOfOf,
+        selfReportAuditClosesAxis,
         selfReportCashDiffIdOf,
         selfReportCashDiffRowsOf,
         selfReportCashRecordOf,

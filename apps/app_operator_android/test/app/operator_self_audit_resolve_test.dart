@@ -331,6 +331,75 @@ void main() {
     expect(repo.resolveOf(rt.view.value!).heldCommands, hasLength(1));
   });
 
+  test('🔴 R291 F5 — 0오차 뒤의 실사가 차이를 남기면 플래그 그대로 · 실사 링크 = 그 계좌의 다음 달 · 그 달 0오차에서 내린다', () {
+    flag(FlagIds.adviceLedgerUnverified, '2026-08-20T01:00:00.000Z');
+    SelfAuditResolveVm v() => repo.resolveOf(rt.view.value!);
+    int seed = 10;
+    void audit(String alias, String m, String b) {
+      sr.start('r$seed', args(alias, m));
+      expect(
+        sr
+            .submit(
+              _sub(alias, b: b, m: m),
+              random: Random(seed++),
+            )
+            .state,
+        CommandState.executed,
+      );
+    }
+
+    audit('일반', '2026-08', '0');
+    audit('연금저축', '2026-08', '242');
+    clock.now = kst(2026, 10, 1, 10, 0);
+    trusted.at = kst(2026, 10, 1, 10, 0);
+    audit('일반', '2026-09', '5');
+    audit('연금저축', '2026-09', '245');
+    expect(unverified(), isNotNull, reason: '일반 9월 실사 = 차이');
+    expect(v().headline, SelfAuditResolveTexts.headlineFlag);
+    expect(v().diffs.single.deltaLabel, '133690 수량 +5주 (원장 0 / 자가 보고 5)');
+    expect(v().auditLinks, const <LinkAction>[
+      LinkAction(
+        label: '일반 계좌 실사 하기',
+        deepLink: 'aaq://ledger/self-report/2026-10/일반',
+      ),
+    ]);
+    clock.now = kst(2026, 11, 2, 10, 0);
+    trusted.at = kst(2026, 11, 2, 10, 0);
+    audit('일반', '2026-10', '0');
+    expect(unverified(), isNull);
+    expect(count("SELECT COUNT(*) FROM ledger_diff WHERE status = 'OPEN'"), 0);
+    expect(v().level, UiLevel.ok);
+  });
+
+  test('🔴 R291 — 마지막 실사가 0오차여도 늦게 낸 옛 달의 열린 차이가 남은 계좌 = 실사 링크가 선다(다음 달)', () {
+    flag(FlagIds.adviceLedgerUnverified, '2026-08-20T01:00:00.000Z');
+    SelfAuditResolveVm v() => repo.resolveOf(rt.view.value!);
+    sr.start('s1', args('일반', '2026-08'));
+    sr.submit(_sub('일반', b: '0'), random: Random(21));
+    List<String> links() =>
+        v().auditLinks.map((LinkAction l) => l.deepLink).toList();
+    expect(links(), <String>['aaq://ledger/self-report/2026-08/연금저축']);
+    sr.start('s2', args('일반', '2026-07'));
+    expect(
+      sr
+          .submit(
+            _sub('일반', b: '5', m: '2026-07'),
+            random: Random(22),
+          )
+          .state,
+      CommandState.executed,
+    );
+    expect(v().diffs, hasLength(1));
+    expect(links(), <String>[
+      'aaq://ledger/self-report/2026-09/일반',
+      'aaq://ledger/self-report/2026-08/연금저축',
+    ]);
+    sr.start('s3', args('연금저축', '2026-08'));
+    sr.submit(_sub('연금저축', b: '245'), random: Random(23));
+    expect(unverified(), isNotNull, reason: '일반 7월 차이가 열려 있다');
+    expect(links(), <String>['aaq://ledger/self-report/2026-09/일반']);
+  });
+
   test('🔴 레지스트리 = M5-13 본문(뒤집은 단언 R234 · R237 Q1) · 화면 상태 없음 = 오류', () async {
     expect(
       kOperatorRouteBodies.byPattern.containsKey(AppRoutes.m5SelfAuditResolve),
