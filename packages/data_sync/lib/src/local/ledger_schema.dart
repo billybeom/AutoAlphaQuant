@@ -6,6 +6,9 @@
 // 🔴 이미 있는 파일은 다시 적용하지 않는다(ALTER ADD COLUMN 은 멱등이 아니다). 대신 **파일 식별**
 //    (`PRAGMA application_id`)과 번호를 대조하고, 어긋나면 열지 않는다:
 //    다른 계열의 파일 · 번호 없는 표 · 더 새 판(앱 되돌림) · 식별 없는 v1 — 전부 [StateError].
+// 🆕 R289(설계 13 §8 · 01 §8 미결 261) — 🔴 번호가 같아도 **표 본문**이 이 앱과 다르면 열지 않는다(`ledger_schema_body.dart` —
+//    번호 그대로 고친 v1 앞에 만든 파일이 조용히 열려 나중에 SQL 오류로 죽던 틈). 낮은 판 = 이주 걸음이 빈틈없이 있을 때만 올린다
+//    (`ledger_migration.dart` · 실물 0개 — 그래서 v1 앱에서 낮은 판은 여전히 거부) · 올리기 전에도 옛 판의 본문을 먼저 대조한다.
 // 🔴 두 파일을 한 연결에 묶지 않는다(`ATTACH` 0 — 한 트랜잭션이 두 파일에 걸치지 않는다 · 01 §9-2).
 
 import 'package:domain_contracts/domain_contracts.dart'
@@ -13,6 +16,8 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import 'ledger_database.dart';
+import 'ledger_migration.dart';
+import 'ledger_schema_body.dart';
 import 'schema_v1_sql.dart';
 
 /// 배치 파일에서 거르는 제어문(줄 전체가 이것일 때만).
@@ -57,15 +62,48 @@ List<String> ledgerSchemaV1Scripts(LedgerFile file) => <String>[
     stripControlStatements(ledgerDdlFor(file, sql)),
 ];
 
-/// [db] 를 [file] 의 v1 로 맞춘다. 새 파일이면 만들고, 이미 v1 이면 식별만 대조한다.
+String _stepSql(LedgerFile file, LedgerMigrationStep step) => ledgerStepDdl(
+  stripControlStatements(ledgerDdlFor(file, step.liveSql)),
+  step.to,
+);
+
+// 판마다의 기대 본문(기본 스크립트 · 실물 걸음일 때만 — 시험 주입은 담지 않는다).
+final Map<(LedgerFile, int), LedgerBody> _bodies =
+    <(LedgerFile, int), LedgerBody>{};
+
+// 🔴 [file] 의 판 [version] 이 가져야 할 표 본문 — v1 스크립트 뒤에 그 판까지의 걸음(시험용 [scripts] · [migrations]).
+LedgerBody _expectedBody(
+  LedgerFile file,
+  int version, {
+  List<String>? scripts,
+  List<LedgerMigrationStep>? migrations,
+}) {
+  LedgerBody build() => LedgerBody.ofScripts(<String>[
+    ...scripts ?? ledgerSchemaV1Scripts(file),
+    for (final LedgerMigrationStep s in migrations ?? kLedgerMigrationSteps)
+      if (s.to <= version) _stepSql(file, s),
+  ]);
+  return scripts != null || migrations != null
+      ? build()
+      : _bodies[(file, version)] ??= build();
+}
+
+/// [db] 를 [file] 의 이 앱 판([schemaVersion])으로 맞춘다. 새 파일이면 만들고, 같은 판이면 식별 · 표 본문만 대조하고,
+/// 낮은 판이면 이주 걸음이 빈틈없이 있을 때만 올린다.
 ///
-/// [scripts] 는 시험용(원자성 실패 주입) — 생략하면 [ledgerSchemaV1Scripts].
+/// [scripts] · [migrations] · [target] 은 시험용(원자성 실패 주입 · 가짜 걸음 · 그 걸음의 끝 판) — 생략하면 [ledgerSchemaV1Scripts] ·
+/// 실물 걸음(0개) · [schemaVersion].
 void ensureLedgerSchema(
   Database db,
   LedgerFile file, {
   DateTime Function()? clock,
   List<String>? scripts,
+  List<LedgerMigrationStep>? migrations,
+  int target = schemaVersion,
 }) {
+  final List<LedgerMigrationStep> steps = migrations ?? kLedgerMigrationSteps;
+  LedgerBody bodyOf(int version) =>
+      _expectedBody(file, version, scripts: scripts, migrations: migrations);
   final int appId =
       db.select('PRAGMA application_id').first.values.first! as int;
   final int tables =
@@ -81,6 +119,7 @@ void ensureLedgerSchema(
       file,
       clock ?? DateTime.now,
       scripts ?? ledgerSchemaV1Scripts(file),
+      _pathOf(steps, from: 1, to: target),
     );
     return;
   }
@@ -103,23 +142,49 @@ void ensureLedgerSchema(
   if (version == null) {
     throw StateError('원장 파일에 schema_version 행이 없다 — 열지 않는다: ${file.fileName}');
   }
-  if (version > schemaVersion) {
+  if (version > target) {
     throw StateError(
-      '원장 파일이 더 새 판이다(schema_version $version > $schemaVersion) — 앱을 되돌린 채 열지 않는다',
+      '원장 파일이 더 새 판이다(schema_version $version > $target) — 앱을 되돌린 채 열지 않는다',
     );
   }
-  if (version < schemaVersion) {
+  final List<LedgerMigrationStep> path = _pathOf(
+    steps,
+    from: version,
+    to: target,
+  );
+  final List<String> different = LedgerBody.read(db)
+      .differencesFrom(bodyOf(version));
+  if (different.isNotEmpty) {
     throw StateError(
-      'schema_version $version → $schemaVersion 마이그레이션이 없다(v1 이 첫 판이다)',
+      '원장 파일의 표 본문이 이 앱의 판 $version 과 다르다(${different.length}곳: '
+      '${different.take(5).join(' · ')}) — 열지 않는다: ${file.fileName}',
     );
   }
+  if (path.isEmpty) return;
+  runLedgerMigration(
+    db,
+    file,
+    path: path,
+    sqlOf: (LedgerMigrationStep s) => _stepSql(file, s),
+    bodyOf: bodyOf,
+    clock: clock ?? DateTime.now,
+  );
 }
+
+List<LedgerMigrationStep> _pathOf(
+  List<LedgerMigrationStep> steps, {
+  required int from,
+  required int to,
+}) =>
+    ledgerMigrationPath(steps, from: from, to: to) ??
+    (throw StateError('schema_version $from → $to 마이그레이션이 없다(v1 이 첫 판이다)'));
 
 void _install(
   Database db,
   LedgerFile file,
   DateTime Function() clock,
   List<String> scripts,
+  List<LedgerMigrationStep> steps,
 ) {
   db.execute('BEGIN IMMEDIATE');
   try {
@@ -127,14 +192,16 @@ void _install(
       db.execute(sql);
     }
     db.execute('PRAGMA application_id = ${file.applicationId}');
-    db.execute(
-      'INSERT INTO schema_version (version, applied_at, description) VALUES (?, ?, ?)',
-      <Object>[
-        schemaVersion,
-        clock().toUtc().toIso8601String(),
-        'v1 — 02 기본 + 배치 A·B·C·F 한 판(${file.fileName})',
-      ],
+    insertSchemaVersion(
+      db,
+      1,
+      clock(),
+      'v1 — 02 기본 + 배치 A·B·C·F 한 판(${file.fileName})',
     );
+    for (final LedgerMigrationStep s in steps) {
+      db.execute(_stepSql(file, s));
+      insertSchemaVersion(db, s.to, clock(), s.description);
+    }
     db.execute('COMMIT');
   } catch (_) {
     if (!db.autocommit) db.execute('ROLLBACK');
@@ -142,7 +209,7 @@ void _install(
   }
 }
 
-/// [directory] 안에서 [mode] 가 쓰는 원장 파일(`LedgerFile.of`)을 열고 v1 을 보장한다.
+/// [directory] 안에서 [mode] 가 쓰는 원장 파일(`LedgerFile.of`)을 열고 이 앱의 판을 보장한다.
 ///
 /// 🔴 실패하면 연결을 닫고 다시 던진다 — 잘못된 파일을 연 채로 돌려주지 않는다.
 Database openLocalLedger(
