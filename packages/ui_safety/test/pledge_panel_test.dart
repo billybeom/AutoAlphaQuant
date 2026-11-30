@@ -52,6 +52,17 @@ class _Actions extends UnimplementedSafetyActions {
   }
 }
 
+/// 저장 결과를 시험이 차례로 낸다(읽기 모델이 결과보다 먼저 오는 쪽).
+class _Later extends UnimplementedSafetyActions {
+  _Later(this._results);
+
+  final List<Future<SafetyActionResult>> _results;
+
+  @override
+  Future<SafetyActionResult> runPledge(PledgeSubmission submission) =>
+      _results.removeAt(0);
+}
+
 Future<_Repo> _pump(WidgetTester tester, SafetyActions? actions) async {
   final _Repo repo = _Repo();
   addTearDown(repo.close);
@@ -245,5 +256,302 @@ void main() {
     await _emit(tester, repo, _vm('pledge_written.json'));
     expect(find.byKey(const Key('m5-8-line-0')), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
+  });
+
+  // 🔴 저장되면 엔진이 판을 내고 칸이 세 줄로 바뀐다 → 결과 문장은 세 줄 위에 남는다 · 칸이 다시 서면(다른 원장) 옛 결과 0 · 빈 칸
+  //    (설계 13 §8 R284 · 미결 264).
+  group('🆕 R284 저장되면 칸이 세 줄로 바뀐다', () {
+    final SafetyActionResult ok = _result(SafetyActionId.pledgeWrite, null);
+    final SafetyActionResult no = _result(
+      SafetyActionId.pledgeWrite,
+      PledgeResultCodes.sentencesMissing,
+    );
+    final PledgeVm empty = _vm('pledge_not_written.json');
+    final PledgeVm written = _vm('pledge_written.json');
+    const Key result = Key('m5-8-result');
+
+    Future<void> save(WidgetTester t) async {
+      await t.ensureVisible(find.byKey(const Key('m5-8-save')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('m5-8-save')));
+      await t.pump();
+      await t.pump();
+    }
+
+    /// 결과 줄 = 세 줄 칸 안 · 첫 줄 위 · 한 줄.
+    void expectOnTop(WidgetTester t, String text, Key key) {
+      expect(find.text(text), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('m5-8-written')),
+          matching: find.byKey(key),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        t.getTopLeft(find.text(text)).dy,
+        lessThan(
+          t.getTopLeft(find.byKey(const ValueKey<String>('m5-8-line-0'))).dy,
+        ),
+      );
+    }
+
+    /// 아래로 긴 화면 안의 서약 칸(스크롤 = 품은 화면).
+    Future<_Repo> inScreen(WidgetTester t, SafetyActions actions) async {
+      t.view.physicalSize = const Size(400, 300);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final _Repo repo = _Repo();
+      addTearDown(repo.close);
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            safetyPledgeRepositoryProvider.overrideWithValue(repo),
+            safetyActionsProvider.overrideWithValue(actions),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: <Widget>[
+                    SizedBox(height: 120, width: 10),
+                    PledgePanel(),
+                    SizedBox(height: 1200, width: 10),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return repo;
+    }
+
+    double offset(WidgetTester t) => t
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(PledgePanel),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    testWidgets('🔴 결과 문장은 세 줄 위에 남는다', (WidgetTester t) async {
+      final _Repo repo = await _pump(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      await save(t);
+      expect(find.text(ok.headline), findsOneWidget);
+      await _emit(t, repo, written);
+      expect(find.byKey(const Key('m5-8-form')), findsNothing);
+      expectOnTop(t, ok.headline, result);
+      // 읽기 모델이 다시 와도 줄은 남는다.
+      await _emit(
+        t,
+        repo,
+        written.copyWith(asOf: written.asOf.copyWith(label: '기준 2')),
+      );
+      expectOnTop(t, ok.headline, result);
+    });
+
+    testWidgets('🔴 낸 적 없으면(이미 있는 판) 결과 줄 0', (WidgetTester t) async {
+      final _Repo repo = await _pump(t, _Actions(() async => ok));
+      await _emit(t, repo, written);
+      expect(find.byKey(result), findsNothing);
+      expect(find.byKey(const Key('m5-8-not-accepted')), findsNothing);
+    });
+
+    testWidgets('🔴 읽기 모델이 결과보다 먼저 와도 — 옛 거부 문장을 세 줄 위에 그리지 않는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<SafetyActionResult> second =
+          Completer<SafetyActionResult>();
+      final _Repo repo = await _pump(
+        t,
+        _Later(<Future<SafetyActionResult>>[
+          Future<SafetyActionResult>.value(no),
+          second.future,
+        ]),
+      );
+      await _emit(t, repo, empty);
+      await save(t);
+      expect(find.text(no.headline), findsOneWidget);
+      await save(t);
+      await _emit(t, repo, written);
+      expect(find.text(no.headline), findsNothing);
+      second.complete(ok);
+      await t.pump();
+      await t.pump();
+      expect(find.text(no.headline), findsNothing);
+      expectOnTop(t, ok.headline, result);
+    });
+
+    testWidgets('🔴 제출 자체 실패인데 판이 섰다 = 정적 문장만 남는다(옛 거부 · 지어낸 결과 0)', (
+      WidgetTester t,
+    ) async {
+      final Completer<SafetyActionResult> second =
+          Completer<SafetyActionResult>();
+      final _Repo repo = await _pump(
+        t,
+        _Later(<Future<SafetyActionResult>>[
+          Future<SafetyActionResult>.value(no),
+          second.future,
+        ]),
+      );
+      await _emit(t, repo, empty);
+      await save(t);
+      await save(t);
+      await _emit(t, repo, written);
+      second.completeError(StateError('끊김'));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(result), findsNothing);
+      expectOnTop(
+        t,
+        SafetyLabels.submitNotAccepted,
+        const Key('m5-8-not-accepted'),
+      );
+    });
+
+    testWidgets('🔴 칸이 다시 서면(다른 원장) 옛 «저장» 결과 0 · 칸 = 빈 채', (
+      WidgetTester t,
+    ) async {
+      final _Repo repo = await _pump(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      for (int i = 0; i < 3; i++) {
+        await t.enterText(find.byKey(ValueKey<String>('m5-8-input-$i')), '옛 글');
+      }
+      await save(t);
+      await _emit(t, repo, written);
+      expect(find.text(ok.headline), findsOneWidget);
+      await _emit(t, repo, empty);
+      expect(find.byKey(const Key('m5-8-form')), findsOneWidget);
+      expect(find.text(ok.headline), findsNothing);
+      expect(find.byKey(result), findsNothing);
+      for (int i = 0; i < 3; i++) {
+        expect(_field(t, i).controller!.text, '', reason: '$i');
+      }
+      // 새로 낸 적 없이 판이 서면 결과 줄 0.
+      await _emit(t, repo, written);
+      expect(find.byKey(result), findsNothing);
+    });
+
+    testWidgets('🔴 칸이 다시 서면 옛 «접수되지 않음» 문장도 0', (WidgetTester t) async {
+      final Completer<SafetyActionResult> done =
+          Completer<SafetyActionResult>();
+      final _Repo repo = await _pump(
+        t,
+        _Later(<Future<SafetyActionResult>>[done.future]),
+      );
+      await _emit(t, repo, empty);
+      await save(t);
+      await _emit(t, repo, written);
+      done.completeError(StateError('끊김'));
+      await t.pump();
+      await t.pump();
+      expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+      await _emit(t, repo, empty);
+      expect(find.text(SafetyLabels.submitNotAccepted), findsNothing);
+    });
+
+    testWidgets('🔴 쓰던 중에 읽기 모델이 다시 와도 친 글 · 거부 문장이 그대로다', (
+      WidgetTester t,
+    ) async {
+      final _Repo repo = await _pump(t, _Actions(() async => no));
+      await _emit(t, repo, empty);
+      await t.enterText(
+        find.byKey(const ValueKey<String>('m5-8-input-0')),
+        '쓰던 글',
+      );
+      await save(t);
+      await _emit(
+        t,
+        repo,
+        empty.copyWith(asOf: empty.asOf.copyWith(label: '기준 2')),
+      );
+      expect(find.text(no.headline), findsOneWidget);
+      expect(_field(t, 0).controller!.text, '쓰던 글');
+    });
+
+    testWidgets('🔴 칸 아래까지 내려가 있어도 결과 문장이 보이는 자리로 — 바뀐 순간 한 번만', (
+      WidgetTester t,
+    ) async {
+      final _Repo repo = await inScreen(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      await t.enterText(
+        find.byKey(const ValueKey<String>('m5-8-input-2')),
+        List<String>.filled(30, '줄').join('\n'),
+      );
+      await t.pump();
+      await save(t);
+      final double sent = offset(t);
+      expect(sent, greaterThan(300));
+      await _emit(
+        t,
+        repo,
+        empty.copyWith(asOf: empty.asOf.copyWith(label: '기준 2')),
+      );
+      await t.pump();
+      expect(offset(t), sent);
+      await _emit(t, repo, written);
+      await t.pump();
+      expect(find.text(ok.headline).hitTestable(), findsOneWidget);
+      // 칸의 맨 위(위 여백 120)가 화면 맨 위다.
+      expect(offset(t), 120);
+      await t.drag(find.byType(SingleChildScrollView), const Offset(0, -200));
+      await t.pump();
+      final double at = offset(t);
+      expect(at, greaterThan(0));
+      await _emit(
+        t,
+        repo,
+        written.copyWith(asOf: written.asOf.copyWith(label: '기준 3')),
+      );
+      await t.pump();
+      expect(offset(t), at);
+    });
+
+    testWidgets('🔴 낸 적 없으면 판이 서도 자리를 옮기지 않는다', (WidgetTester t) async {
+      final _Repo repo = await inScreen(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      await t.drag(find.byType(SingleChildScrollView), const Offset(0, -260));
+      await t.pump();
+      final double at = offset(t);
+      expect(at, greaterThan(150));
+      await _emit(t, repo, written);
+      await t.pump();
+      expect(offset(t), at);
+    });
+
+    testWidgets('🔴 칸이 다시 선 뒤 낸 적 없이 판이 서면 자리를 옮기지 않는다', (
+      WidgetTester t,
+    ) async {
+      final _Repo repo = await inScreen(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      await save(t);
+      await _emit(t, repo, written);
+      await t.pump();
+      await _emit(t, repo, empty);
+      await t.drag(find.byType(SingleChildScrollView), const Offset(0, -260));
+      await t.pump();
+      final double at = offset(t);
+      expect(at, greaterThan(150));
+      await _emit(t, repo, written);
+      await t.pump();
+      expect(offset(t), at);
+    });
+
+    testWidgets('🔴 바뀐 바로 그때 화면을 떠나도 오류 0', (WidgetTester t) async {
+      final _Repo repo = await inScreen(t, _Actions(() async => ok));
+      await _emit(t, repo, empty);
+      await save(t);
+      repo.c.add(written);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.byType(PledgePanel), findsNothing);
+    });
   });
 }

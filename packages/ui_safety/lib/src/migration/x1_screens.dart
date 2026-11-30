@@ -6,6 +6,9 @@
 //    색 = `level` 하나 · 코드 칸(`reasonCode` · `blockCode` · `code` · `gateStateCode`) = 그리지 않는다.
 // 🔴 동작 = VM · 행이 준 `SafetyActionCall` 그대로 `SafetyActions.run`(확인 대화 0 · 결과 = 엔진 `headline` + `reasonCode` 원문 ·
 //    제출 자체 실패 = 정적 문장) · 쓰기 주입 null = 버튼 부재.
+// 🔴 시작되면 시작 버튼이 · 그만두면(계획이 실패로 닫히면) 행이 빠진다 → 마지막 제출의 결과 줄을 머리 아래에 남기고 빠진 순간 한 번 맨 위로
+//    옮긴다(M5-9 선례 · 설계 13 §8 R284 · 미결 264) · 자리가 남아 있으면 그 자리에만 = 한 줄 · 🔴 같은 열쇠의 버튼 · 행이 다시 서면 옛
+//    결과를 걷는다(실패로 닫힌 뒤 «이전을 시작했습니다» · 다시 시작한 뒤 «이전을 그만뒀습니다»가 되살아나지 않게).
 // 🔴 `D-03` 카드 = 건너뛰기 버튼 0(06 X1-2) — 시작 버튼은 카드 아래에만 · 인쇄 · QR · 복구 코드 · 재발급 값 = 슬롯(조립 앱 · null = 자리 부재).
 
 import 'package:domain_contracts/domain_contracts.dart';
@@ -119,12 +122,52 @@ mixin _X1Runner<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       <String, SafetyActionResult?>{};
   final Set<String> pending = <String>{};
 
+  /// 마지막으로 낸 열쇠(버튼 · 행이 빠져도 그 결과 줄을 머리 아래에 남긴다).
+  String? last;
+  final ScrollController scroll = ScrollController();
+
   bool get canRun => ref.watch(safetyActionsProvider) != null;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  /// 마지막으로 낸 자리가 이 목록([places] = 결과 줄을 그리는 버튼 · 행 열쇠)에서 빠졌나(제출 전 · 읽기 전 = 아니다).
+  bool gone(Set<String>? places) =>
+      last != null && places != null && !places.contains(last);
+
+  /// 목록이 바뀔 때(같은 값을 `build` 가 본다 — 따로 다시 그리지 않는다).
+  void onPlaces(Set<String>? before, Set<String>? after) {
+    if (before == null || after == null) return;
+    // 다시 선 자리 — 옛 결과를 걷는다(마지막으로 낸 것이면 낸 적 없는 것으로).
+    for (final String k in after.difference(before)) {
+      results.remove(k);
+      if (k == last) last = null;
+    }
+    // 다음 그림 뒤 맨 위(머리 · 결과 줄)로 — 빠진 순간 한 번뿐(목록은 주기마다 다시 온다 — 보던 자리를 옮기지 않는다).
+    if (!gone(before) && gone(after)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && scroll.hasClients) scroll.jumpTo(0);
+      });
+    }
+  }
+
+  /// 머리 아래 결과 줄 — 마지막으로 낸 자리가 빠졌을 때만 · 🔴 그 제출이 도는 동안은 그리지 않는다(목록이 결과보다 먼저 오면 앞선 거부
+  /// 문장이 남아 있다).
+  Widget headResult(Set<String> places) =>
+      gone(places) && !pending.contains(last)
+      ? _result(true, results[last], '$last-result')
+      : const SizedBox.shrink();
 
   Future<void> runCall(String key, SafetyActionCall a) async {
     final SafetyActions? actions = ref.read(safetyActionsProvider);
     if (actions == null || pending.contains(key)) return;
-    setState(() => pending.add(key));
+    setState(() {
+      pending.add(key);
+      last = key;
+    });
     SafetyActionResult? r;
     try {
       r = await actions.run(a.id, args: a.args);
@@ -269,8 +312,20 @@ class X1PlanWizardScreen extends ConsumerStatefulWidget {
 
 class _PlanState extends ConsumerState<X1PlanWizardScreen>
     with _X1Runner<X1PlanWizardScreen> {
+  static Set<String>? _places(X1PlanWizardVm? vm) => vm == null
+      ? null
+      : <String>{
+          if (vm.startAction != null) 'x1p-start',
+          for (final X1StepRow r in vm.rows) 'x1p-row-${r.code}',
+        };
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      _planProvider,
+      (AsyncValue<X1PlanWizardVm>? before, AsyncValue<X1PlanWizardVm> after) =>
+          onPlaces(_places(before?.valueOrNull), _places(after.valueOrNull)),
+    );
     final AsyncValue<X1PlanWizardVm> data = ref.watch(_planProvider);
     final X1PlanWizardVm? vm = data.valueOrNull;
     if (vm == null) return _loadingOr(data, 'x1p');
@@ -279,9 +334,11 @@ class _PlanState extends ConsumerState<X1PlanWizardScreen>
     final X1TicketCard? t = vm.ticket;
     return ListView(
       key: const Key('x1p-root'),
+      controller: scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         _head(context, vm.headline, vm.level, 'x1p-headline'),
+        headResult(_places(vm)!),
         if (vm.lockedLabel != null) _line(vm.lockedLabel!, 'x1p-locked'),
         if (vm.d03Card != null) _D03Card(card: vm.d03Card!, slot: slot),
         if (vm.startAction != null) startButton('x1p-start', vm.startAction!),
@@ -344,13 +401,26 @@ class X1RecoveryScreen extends ConsumerStatefulWidget {
 
 class _RecoveryState extends ConsumerState<X1RecoveryScreen>
     with _X1Runner<X1RecoveryScreen> {
+  static Set<String>? _places(X1RecoveryVm? vm) => vm == null
+      ? null
+      : <String>{
+          if (vm.startAction != null) 'x1r-start',
+          for (final X1ReissueRow r in vm.reissue) 'x1r-reissue-${r.code}',
+          for (final X1StepRow r in vm.steps) 'x1r-row-${r.code}',
+        };
+
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<X1RecoveryVm> data = ref.watch(
-      widget.route == X1RecoveryRoute.plan
-          ? _planRecoveryProvider
-          : _emergencyProvider,
+    final AutoDisposeStreamProvider<X1RecoveryVm> provider =
+        widget.route == X1RecoveryRoute.plan
+        ? _planRecoveryProvider
+        : _emergencyProvider;
+    ref.listen(
+      provider,
+      (AsyncValue<X1RecoveryVm>? before, AsyncValue<X1RecoveryVm> after) =>
+          onPlaces(_places(before?.valueOrNull), _places(after.valueOrNull)),
     );
+    final AsyncValue<X1RecoveryVm> data = ref.watch(provider);
     final X1RecoveryVm? vm = data.valueOrNull;
     if (vm == null) return _loadingOr(data, 'x1r');
     final ThemeData theme = Theme.of(context);
@@ -360,9 +430,11 @@ class _RecoveryState extends ConsumerState<X1RecoveryScreen>
     final X1GateCard? g = vm.gate;
     return ListView(
       key: const Key('x1r-root'),
+      controller: scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         _head(context, vm.headline, vm.level, 'x1r-headline'),
+        headResult(_places(vm)!),
         _line(vm.kindLabel, 'x1r-kind', style: theme.textTheme.bodySmall),
         if (vm.lockedLabel != null) _line(vm.lockedLabel!, 'x1r-locked'),
         if (vm.noticeText != null) _line(vm.noticeText!, 'x1r-notice'),
