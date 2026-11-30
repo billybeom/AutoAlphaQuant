@@ -136,16 +136,18 @@ void main() {
         RegExp(r'(storePassword|keyPassword)\s*=\s*"').hasMatch(g),
         isFalse,
       );
-      final List<String> keys = <String>[
-        for (final File f in Directory(
-          'android',
-        ).listSync(recursive: true).whereType<File>())
-          if (f.path.endsWith('.jks') ||
-              f.path.endsWith('.keystore') ||
-              f.path.endsWith('key.properties') ||
-              f.path.endsWith('signing.properties'))
-            f.path,
+      const List<String> banned = <String>[
+        '.jks',
+        '.keystore',
+        'key.properties',
+        'signing.properties',
       ];
+      final List<String> keys = Directory('android')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .map((File f) => f.path)
+          .where((String p) => banned.any(p.endsWith))
+          .toList();
       expect(keys, isEmpty);
     });
 
