@@ -12,6 +12,8 @@
 // 🆕 E11q-s05(R252) — M9 S05 운용 관리 = 엔진 `operationsVmOf` · 사실 = 화면 상태(모드 · 운영 방식 · hold · 기동 거부) +
 //    실전 관찰 판정(실전 파일 · 관찰 설정) + 모의 체험 판정(모의 파일) + 램프(`ramp_state`) + 잡 행(잡 표 × `job_run` — trading_runtime) +
 //    원장 신뢰 배지(홈 9b 와 같은 판정 [trustOf]) + 버튼 창구 유무([canAct] · 위저드 본문 · 생체 · 관찰 설정).
+// 🔴 🆕 R295(미결 283) — S01 «규칙 변경 게이트» 카드 = `M5-9` 와 같은 원천(`operatorRuleChangeGateSourceOf`) · 읽지 못해도 홈 전체를
+//    막지 않고 길도 남는다 · 다시 낸다 = 게이트 표(요청 · 결정 · 설정 판 · 평가)가 바뀔 때도.
 //    S01 상태 칩 승격 줄 = 같은 관찰 판정(v1.18 K-o). 다시 낸다 = 화면 상태 원장의 잡 · 모드 · 램프 · 대사 표 · 주기 · 화면 상태 변경.
 
 import 'dart:async';
@@ -59,6 +61,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteLiveObservationFacts,
         SqliteSimTrialFacts,
         SqliteOnboardingProgressStore,
+        SqliteRuleChangeGateSource,
         contributionRowsOf,
         credentialRecordsOf,
         currentP0sOpsConfig,
@@ -79,6 +82,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         LedgerTrustBadge,
         MonthlyContributionVm,
         OperationsVm,
+        RuleChangeGateVm,
         RunMode,
         SettingsHomeVm,
         SettingsRepository,
@@ -90,6 +94,7 @@ import 'package:trading_runtime/trading_runtime.dart'
 
 import 'operator_golden.dart' show GoldenPrepared, OperatorGolden;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
+import 'operator_rule_change.dart' show operatorRuleChangeGateSourceOf;
 import 'operator_runtime.dart';
 import 'operator_self_report.dart' show OperatorSelfReport;
 import 'operator_view.dart';
@@ -281,6 +286,15 @@ class OperatorSettingsRepository implements SettingsRepository {
     }
   }
 
+  /// 🆕 R295(미결 283) — 규칙 변경 게이트(`M5-9` 와 같은 원천 · 읽기 실패 = 카드 WATCH 한 줄 · 설정 홈 전체를 막지 않는다).
+  RuleChangeGateVm? _ruleChangeOf(OperatorView v) {
+    try {
+      return operatorRuleChangeGateSourceOf(_rt, v).gate();
+    } on Object {
+      return null;
+    }
+  }
+
   /// 🆕 R134 — 지금 설정 홈(화면 상태 없음 = 오류).
   Future<SettingsHomeVm> home() async {
     final OperatorView? v = _rt.view.value;
@@ -301,14 +315,21 @@ class OperatorSettingsRepository implements SettingsRepository {
         trustedNowUtc: _rt.trusted.trustedNowUtc(),
         // 🆕 R252 — 상태 칩 승격 줄(S05 와 같은 관찰 판정 · 관찰 중일 때만).
         promotionLabel: _observation(v)?.promotionLabel,
+        // 🆕 R295(미결 283) — «규칙» 묶음의 규칙 변경 게이트 카드(M5-9 로 가는 길).
+        ruleChange: _ruleChangeOf(v),
       ),
       nowUtc: now,
     );
   }
 
+  /// 🆕 R295 — 설정 홈 다시 읽는 표(월 납입 + 규칙 변경 게이트).
+  static const Set<String> homeTables = <String>{
+    'operating_param_log',
+    ...SqliteRuleChangeGateSource.watchedTables,
+  };
+
   @override
-  Stream<SettingsHomeVm> watchHome() =>
-      _follow(home, viewTables: const <String>{'operating_param_log'});
+  Stream<SettingsHomeVm> watchHome() => _follow(home, viewTables: homeTables);
 
   /// 표가 바뀔 때마다 한 번(값 = 매번 새 표지 — «바뀐 값만» 감시라 같은 값을 내지 않게) · 구독 첫 값은 건너뛴다.
   static Stream<Object> _touches(Database db, Set<String> tables) =>

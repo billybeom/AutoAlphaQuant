@@ -3,6 +3,8 @@
 
 import 'dart:async';
 
+import 'package:app_operator_android/app/operator_pledge.dart'
+    show OperatorSafetyActions;
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_settings_repository.dart';
 import 'package:app_operator_android/app/operator_view.dart';
@@ -16,7 +18,9 @@ import 'package:core_engine/core_engine.dart'
         P0sHumanInputs,
         P0sOpsConfig,
         P0sStrategyIds,
+        RuleChangeGateTexts,
         SecretVaultError,
+        TrustedClock,
         allocationEditorVmOfConfig,
         checkpointLabelOf,
         kSettingsAllocationLabel;
@@ -49,6 +53,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         OnboardingSlotIds,
         OperatingMode,
         OperatingParamKeys,
+        RuleChangeRequestSubmission,
         RunMode,
         SelfReportBalance,
         SelfReportPurpose,
@@ -66,6 +71,13 @@ import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import '../engine/support.dart';
+
+class _Trusted implements TrustedClock {
+  _Trusted(this.at);
+  final DateTime at;
+  @override
+  DateTime? trustedNowUtc() => at;
+}
 
 void main() {
   tearDownAll(deleteTempDirs);
@@ -409,6 +421,124 @@ void main() {
     final SettingsHomeVm vm = await OperatorSettingsRepository(rt).home();
     expect(cardOf(vm, 'SET_CONTRIBUTION'), isNull);
     expect(cardOf(vm, 'SET_CREDENTIALS'), isNotNull);
+  });
+
+  // ── 🆕 R295(미결 283) — S01 → M5-9 규칙 변경 게이트 ──────────────────────────
+
+  bool onlyGate(String r) => r == AppRoutes.m5RuleChangeGate;
+
+  String register() => SqliteConfigVersionStore(
+    files.sim,
+    clock: clock,
+  ).register(<String, Object?>{'p0s': true, 'v': 1});
+
+  test(
+    '🔴 R295 — 등재된 설정이 없으면(모의 시작 전) INFO «모의 시작을 마치면 …» · 배지 0 · 길은 있다',
+    () async {
+      rt.view.value = viewOf(files.sim, hash: '');
+      expect(
+        cardOf(
+          await OperatorSettingsRepository(rt, hasBody: onlyGate).home(),
+          'SET_RULE_CHANGE',
+        ),
+        const SettingsCard(
+          code: 'SET_RULE_CHANGE',
+          title: '규칙 변경 게이트',
+          level: UiLevel.info,
+          statusLabel: RuleChangeGateTexts.headlineNoConfig,
+          route: AppRoutes.m5RuleChangeGate,
+        ),
+      );
+    },
+  );
+
+  test(
+    '🔴 R295 — 첫 승인 차례 = ACT · 배지 1 → 요청하면 그 자리에서 다시 낸다(냉각 중 WATCH · 배지 0)',
+    () async {
+      final OperatorRuntime r = OperatorRuntime(
+        files: files,
+        clock: clock,
+        vault: vault,
+        trusted: _Trusted(clock.nowUtc()),
+      );
+      final String hash = register();
+      r.view.value = viewOf(files.sim, hash: hash);
+      final List<SettingsHomeVm> got = <SettingsHomeVm>[];
+      final StreamSubscription<SettingsHomeVm> sub = OperatorSettingsRepository(
+        r,
+        hasBody: onlyGate,
+      ).watchHome().listen(got.add);
+      addTearDown(sub.cancel);
+      await until(() => got.isNotEmpty);
+      expect(
+        cardOf(got.last, 'SET_RULE_CHANGE'),
+        const SettingsCard(
+          code: 'SET_RULE_CHANGE',
+          title: '규칙 변경 게이트',
+          level: UiLevel.act,
+          statusLabel: RuleChangeGateTexts.headlineFirst,
+          attentionText: '1',
+          route: AppRoutes.m5RuleChangeGate,
+        ),
+      );
+      final int n = got.length;
+      expect(
+        (await OperatorSafetyActions(r).runRuleChangeRequest(
+          RuleChangeRequestSubmission(
+            candidateId: hash,
+            reason: '첫 승인',
+            rollbackMethod: '이전 설정으로',
+            rationaleBefore: '모의 체험 결과',
+            expectedOutcome: '실전 기동 조건',
+            ruleCited: '03 §6-4',
+          ),
+        )).reasonCode,
+        isNull,
+      );
+      await until(() => got.length > n);
+      expect(
+        cardOf(got.last, 'SET_RULE_CHANGE'),
+        const SettingsCard(
+          code: 'SET_RULE_CHANGE',
+          title: '규칙 변경 게이트',
+          level: UiLevel.watch,
+          statusLabel: RuleChangeGateTexts.headlineCooling,
+          route: AppRoutes.m5RuleChangeGate,
+        ),
+      );
+    },
+  );
+
+  test('🔴 R295 — 게이트를 읽지 못해도 설정 홈 전체를 막지 않고 길도 남는다(WATCH 한 줄)', () async {
+    rt.view.value = viewOf(files.sim);
+    files.sim.execute('PRAGMA foreign_keys = OFF');
+    files.sim.execute('DROP TABLE rule_change_decision');
+    final SettingsHomeVm vm = await OperatorSettingsRepository(
+      rt,
+      hasBody: onlyGate,
+    ).home();
+    expect(
+      cardOf(vm, 'SET_RULE_CHANGE'),
+      const SettingsCard(
+        code: 'SET_RULE_CHANGE',
+        title: '규칙 변경 게이트',
+        level: UiLevel.watch,
+        statusLabel: '규칙 변경 상태를 읽지 못했습니다',
+        route: AppRoutes.m5RuleChangeGate,
+      ),
+    );
+    expect(cardOf(vm, 'SET_CREDENTIALS'), isNotNull);
+  });
+
+  test('🔴 R295 — 본문이 등록되지 않았으면 카드 부재(없는 화면으로 보내지 않는다)', () async {
+    rt.view.value = viewOf(files.sim);
+    expect(
+      cardOf(
+        await OperatorSettingsRepository(rt, hasBody: onlyS02).home(),
+        'SET_RULE_CHANGE',
+      ),
+      isNull,
+    );
   });
 
   test(

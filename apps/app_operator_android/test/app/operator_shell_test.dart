@@ -2903,6 +2903,54 @@ void main() {
     },
   );
 
+  testWidgets(
+    '🔴 R295(미결 283) — 더보기(S01) «규칙 변경 게이트» 카드를 누르면 M5-9 가 열린다(앱에서 가는 길)',
+    (WidgetTester tester) async {
+      await pumpApp(tester);
+      await ready(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('s01-tabs')),
+          matching: find.text('더보기'),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      await tester.pump();
+      final Finder home = find.byType(SettingsHome);
+      final Finder card = find.descendant(
+        of: home,
+        matching: find.text('규칙 변경 게이트'),
+      );
+      await tester.scrollUntilVisible(
+        card,
+        200,
+        scrollable: find
+            .descendant(of: home, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.ensureVisible(card);
+      await tester.pump();
+      expect(card, findsOneWidget);
+      expect(find.byType(RuleChangeGateScreen), findsNothing);
+      await tester.tap(card);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(RuleChangeGateScreen), findsOneWidget);
+      expect(find.byKey(const Key('s01-placeholder')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      disposed = true;
+    },
+  );
+
   test('🔴 일지 패키지 링크 열기 = 셸과 같은 것(https = 바깥)', () async {
     final List<String> outside = <String>[];
     final ProviderContainer c = ProviderContainer(
