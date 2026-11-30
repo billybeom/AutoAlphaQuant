@@ -19,47 +19,50 @@ const Set<String> _noEntry = <String>{
 final RegExp _registered = RegExp(r'^\s*AppRoutes\.(\w+):', multiLine: true);
 final RegExp _used = RegExp(r'AppRoutes\.(\w+)\b');
 
+String _slash(String p) => p.replaceAll('\\', '/');
+
+/// 훑는 소스 = 앱 lib + 패키지 lib(생성물 · 계약 상수 자리 빼고).
+bool _isSource(String path) =>
+    path.endsWith('.dart') &&
+    (path.startsWith('lib/') || path.contains('/lib/')) &&
+    !path.endsWith('.freezed.dart') &&
+    !path.endsWith('.g.dart') &&
+    !path.endsWith('/app_links.dart');
+
+/// 링크를 내는 줄 = 주석이 아니고 · 등록부의 등록 줄이 아닌 줄.
+bool _emits(String path, String line) =>
+    !line.trimLeft().startsWith('//') &&
+    !(path == 'lib/app/operator_shell.dart' && _registered.hasMatch(line));
+
 void main() {
   test('🔴 등록된 본문마다 그 링크를 내는 곳이 있다(없는 것 = 미결 290 셋뿐)', () {
-    final Set<String> bodies = <String>{
-      for (final RegExpMatch m in _registered.allMatches(
-        File('lib/app/operator_shell.dart').readAsStringSync(),
-      ))
-        m.group(1)!,
-    };
+    final Set<String> bodies = _registered
+        .allMatches(File('lib/app/operator_shell.dart').readAsStringSync())
+        .map((RegExpMatch m) => m.group(1)!)
+        .toSet();
     expect(bodies.length, greaterThan(60));
     expect(bodies, contains('m5RuleChangeGate'));
 
-    final Set<String> emitted = <String>{};
-    int scanned = 0;
-    for (final String root in <String>['lib', '../../packages']) {
-      for (final FileSystemEntity e in Directory(
-        root,
-      ).listSync(recursive: true, followLinks: false)) {
-        final String path = e.path.replaceAll('\\', '/');
-        final bool source =
-            e is File &&
-            path.endsWith('.dart') &&
-            (path.startsWith('lib/') || path.contains('/lib/'));
-        final bool skipped =
-            path.endsWith('.freezed.dart') ||
-            path.endsWith('.g.dart') ||
-            path.endsWith('/app_links.dart');
-        if (!source || skipped) continue;
-        scanned++;
-        for (final String line in e.readAsLinesSync()) {
-          final bool comment = line.trimLeft().startsWith('//');
-          final bool registry =
-              path == 'lib/app/operator_shell.dart' &&
-              _registered.hasMatch(line);
-          if (comment || registry) continue;
-          emitted.addAll(
-            _used.allMatches(line).map((RegExpMatch m) => m.group(1)!),
-          );
-        }
-      }
-    }
-    expect(scanned, greaterThan(300));
+    final List<File> sources = <String>['lib', '../../packages']
+        .expand(
+          (String root) =>
+              Directory(root)
+                  .listSync(recursive: true, followLinks: false)
+                  .whereType<File>(),
+        )
+        .where((File f) => _isSource(_slash(f.path)))
+        .toList();
+    expect(sources.length, greaterThan(300));
+
+    final Set<String> emitted = sources
+        .expand(
+          (File f) => f.readAsLinesSync().where(
+            (String line) => _emits(_slash(f.path), line),
+          ),
+        )
+        .expand(_used.allMatches)
+        .map((RegExpMatch m) => m.group(1)!)
+        .toSet();
     expect(bodies.difference(emitted), _noEntry);
   });
 }
