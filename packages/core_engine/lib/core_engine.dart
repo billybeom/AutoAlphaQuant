@@ -855,6 +855,8 @@ export 'src/ops/ledger_integrity.dart'
         StoredDayStamp,
         kLedgerIntegrityAlertCode,
         verifyLedgerChain;
+// 🆕 R314(미결 275 ⓐ) — 원장 파일을 열지 못한 까닭의 종류(글자 = 계약 v1.46).
+export 'src/ops/ledger_open.dart' show LedgerOpenKind;
 // 🆕 E11q-q6c(R240) — X7 신뢰 등급 사다리(실사 갭) · 실사 예정 · 기한 표식 계획.
 export 'src/ops/ledger_trust.dart'
     show

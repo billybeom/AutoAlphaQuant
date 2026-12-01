@@ -38,10 +38,50 @@ void _expectX5(LedgerBoundaryVerdict v, BoundaryReason reason) {
 
 void main() {
   test('🔴 파일이 열리지 않음 = X1 · 후보 0 · 무결성 없어도 된다', () {
-    final LedgerBoundaryVerdict v = ledgerBoundaryOf(dbOpened: false);
+    final LedgerBoundaryVerdict v = ledgerBoundaryOf(
+      dbOpened: false,
+      refusal: LedgerOpenKind.openFailed,
+    );
     _expectX1(v, BoundaryReason.dbOpenFailed);
     expect(v.originCandidates, isEmpty);
     expect(v.firstBadDate, isNull);
+  });
+
+  test('🔴 X1 = 열리지 않음 하나 — 판 · 이주 · 본문 · 계열이 다른 파일 · 까닭 모름은 판정을 주지 않는다', () {
+    for (final LedgerOpenKind? k in <LedgerOpenKind?>[
+      null,
+      ...LedgerOpenKind.values,
+    ]) {
+      if (k == LedgerOpenKind.openFailed) continue;
+      expect(
+        () => ledgerBoundaryOf(dbOpened: false, refusal: k),
+        throwsA(
+          isA<ArgumentError>().having(
+            (ArgumentError e) => e.name,
+            'name',
+            'refusal',
+          ),
+        ),
+        reason: '$k',
+      );
+    }
+  });
+
+  test('🔴 열린 원장에 까닭이 있으면 ArgumentError(열림과 거부를 섞지 않는다)', () {
+    for (final LedgerOpenKind k in LedgerOpenKind.values) {
+      expect(
+        () => ledgerBoundaryOf(
+          dbOpened: true,
+          refusal: k,
+          integrity: const LedgerIntegrityVerdict.ok(
+            daysChecked: 0,
+            checkedThrough: null,
+          ),
+        ),
+        throwsArgumentError,
+        reason: k.wire,
+      );
+    }
   });
 
   test('열렸는데 무결성 결과 없음 = ArgumentError', () {
@@ -211,7 +251,7 @@ void main() {
 
   test('문장에 금액 · «DRY_RUN» 0 · X1 = 자동 기동 안 함', () {
     final List<LedgerBoundaryVerdict> all = <LedgerBoundaryVerdict>[
-      ledgerBoundaryOf(dbOpened: false),
+      ledgerBoundaryOf(dbOpened: false, refusal: LedgerOpenKind.openFailed),
       for (final LedgerIntegrityReason r in LedgerIntegrityReason.values)
         ledgerBoundaryOf(dbOpened: true, integrity: _bad(r)),
     ];

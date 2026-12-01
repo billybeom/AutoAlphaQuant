@@ -10,9 +10,11 @@
 
 import 'dart:io' show Directory, File;
 
-import 'package:data_sync/data_sync.dart' show openLocalLedger;
+import 'package:core_engine/core_engine.dart' show LedgerOpenKind;
+import 'package:data_sync/data_sync.dart'
+    show LedgerOpenRefusal, openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, LedgerFile, RunMode;
+    show Clock, LedgerFile, LedgerOpenGuide, LedgerOpenRefusalText, RunMode;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 /// 원장 파일을 연다(시험이 가짜 폴더를 넣는다).
@@ -21,6 +23,7 @@ typedef LedgerOpener = Database Function(String directory, RunMode mode);
 /// 🆕 미결 275(R299) — 원장 파일을 열지 못했다(거부 · 실패 — 다른 계열 · 판 · 표 본문 · 이주 · PRAGMA · 입출력).
 ///
 /// 🔴 [cause] 는 시험 · 진단용이다 — 경로 · SQL 이 들어 있을 수 있어 화면 · 알림 · 글자에 싣지 않는다([toString] = 파일 축만).
+/// 🆕 R314 — 사람에게 말할 것 = [code] · [guide](계약 글자). 종류는 data_sync 가 거부한 자리에서 붙인 것이고 던진 글을 들여다보지 않는다.
 class LedgerOpenRefused implements Exception {
   /// 만든다.
   const LedgerOpenRefused(this.file, this.cause);
@@ -30,6 +33,25 @@ class LedgerOpenRefused implements Exception {
 
   /// 던진 것.
   final Object cause;
+
+  /// 🆕 R314 — 까닭의 종류. 🔴 data_sync 의 거부가 아닌 것(폴더를 못 만듦 등) = «열리지 않았다».
+  LedgerOpenKind get kind {
+    final Object c = cause;
+    return c is LedgerOpenRefusal ? c.kind : LedgerOpenKind.openFailed;
+  }
+
+  /// 🆕 R314 — 까닭 코드(계약).
+  String get code => kind.wire;
+
+  /// 🆕 R314 — 사람에게 말할 한 벌(계약 글자 — 여기서 짓지 않는다).
+  LedgerOpenGuide get guide {
+    final Object c = cause;
+    return LedgerOpenRefusalText.of(
+      code,
+      file: file,
+      damaged: c is LedgerOpenRefusal && c.damaged,
+    );
+  }
 
   @override
   String toString() =>

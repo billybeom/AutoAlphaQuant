@@ -7,18 +7,20 @@
 //    되돌린다 = 옛 파일 그대로(판 번호 · 표 · 행). 백업 없이는 시작하지 않는다.
 // 🔴 이주는 해시를 다시 세지 않는다 — 모집단 행이 한 글자라도 바뀌면 거부한다(`hash_format_version` 을 올리는 일은 이 실행기의
 //    몫이 아니다: 체인 검사 `verifyLedgerChain` 은 판 하나만 안다).
+// 🆕 R314(01 §8 미결 275 ⓐ) — 어디서 던져도 [LedgerOpenRefusal] `migrationFailed`(백업 · 검증 · 걸음 · 커밋 앞 검사 — 커밋 앞이면 원장은 옛 판 그대로).
 // 🔴 파일마다 따로(sim · live) — 트랜잭션은 두 파일에 걸치지 않는다(`ATTACH` 0).
 
 import 'dart:convert' show utf8;
 import 'dart:io' show File, FileMode, RandomAccessFile;
 
 import 'package:core_engine/core_engine.dart'
-    show LedgerHashTable, canonicalRow, kLedgerHashPopulationV1;
+    show LedgerHashTable, LedgerOpenKind, canonicalRow, kLedgerHashPopulationV1;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:domain_contracts/domain_contracts.dart' show LedgerFile;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'ledger_integrity_check.dart' show sqliteIntegrityLines;
+import 'ledger_open_refusal.dart';
 import 'ledger_schema_body.dart';
 
 /// 이주 한 걸음 — 판 [from] → [to].
@@ -226,7 +228,8 @@ String ledgerStepDdl(String sql, int to) {
   return sql;
 }
 
-/// 🔴 [db] 를 [path] 의 끝 판으로 올린다 — 끝나면 이주 앞 백업 파일을 돌려준다.
+/// 🔴 [db] 를 [path] 의 끝 판으로 올린다 — 끝나면 이주 앞 백업 파일을 돌려준다 · 못 올리면 [LedgerOpenRefusal]
+/// ([LedgerOpenKind.migrationFailed] · 원장은 옛 판 그대로).
 ///
 /// [path] = 지금 판 다음부터 빈틈없는 걸음(하나 이상 · [ledgerMigrationPath]) · [sqlOf] = 걸음의 이 파일 판 SQL([ledgerStepDdl] 을 지난 것) ·
 /// [bodyOf] = 그 판의 기대 본문 · [sqliteIntegrity] = 시험 주입(기본 = `PRAGMA integrity_check`). 부르기 전에 파일 식별 · 지금 판의 본문을 대조해 둔다(`ensureLedgerSchema`).
@@ -238,6 +241,27 @@ File runLedgerMigration(
   required LedgerBody Function(int version) bodyOf,
   required DateTime Function() clock,
   List<String> Function(Database db) sqliteIntegrity = sqliteIntegrityLines,
+}) => ledgerOpenGuarded(
+  LedgerOpenKind.migrationFailed,
+  () => _migrate(
+    db,
+    file,
+    path: path,
+    sqlOf: sqlOf,
+    bodyOf: bodyOf,
+    clock: clock,
+    sqliteIntegrity: sqliteIntegrity,
+  ),
+);
+
+File _migrate(
+  Database db,
+  LedgerFile file, {
+  required List<LedgerMigrationStep> path,
+  required String Function(LedgerMigrationStep step) sqlOf,
+  required LedgerBody Function(int version) bodyOf,
+  required DateTime Function() clock,
+  required List<String> Function(Database db) sqliteIntegrity,
 }) {
   if (!db.autocommit) throw StateError('원장 이주는 트랜잭션 밖에서만');
   // 🔴 걸음의 SQL 을 먼저 만든다 — 틀린 걸음은 백업도 트랜잭션도 시작하지 않는다.
