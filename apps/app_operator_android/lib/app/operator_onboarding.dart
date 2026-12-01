@@ -12,6 +12,9 @@
 // 🆕 R287(01 §8 미결 250 · 270) — o_07 ④ 쓰기-읽기 왕복: 처음 시작하기 단계 화면이 듣는 동안 · 방식을 골랐고 확정 전 · o_07 진행 중 ·
 //    로그인됨일 때만 돈다(들을 때 · 표가 바뀔 때 · 주기) · 통과 = o_01 · o_07 을 VERIFIED 로 한 번 적는다 · 그 밖 = 확인 글자만.
 //    🔴 R-01(재시작) · 로그인 동작에는 걸지 않는다 — R-01 은 쓰기 0(새 폰은 거기서 아무것도 바꾸지 않는다).
+// 🆕 R305(01 §8 미결 270 ⓒ) — o_03 절세계좌 판정 = 저장하지 않고 그때그때 판정한다(o_02 통과 ∧ 사람 값 있음 → SAF-309 시작 시 검사
+//    · 실전 잣대 · 사람이 누르는 동작 0) · 사람 값 못 읽음 = 원천 없음 그대로(막힘).
+// 🆕 R306(미결 270 ⓓ) — o_11 상세를 열면 5분 실측을 시작한다(실측기 = `operator_survival.dart` · 진척 행 = 실측기가 적는다).
 // 🔴 첫 실행 판정(미결 158) = [watchOnboardingDone] — `committed_at` 전이면 조립 앱 루트가 온보딩을 띄운다.
 
 import 'dart:async';
@@ -20,6 +23,11 @@ import 'package:core_engine/core_engine.dart'
     show
         OnboardingFinishFacts,
         OnboardingStepFact,
+        P0sStrategyIds,
+        Saf309Decision,
+        Saf309Verdict,
+        kSurvivalProbeStepId,
+        saf309StartupCheck,
         kOnboardingStageDeviceBlocked,
         kOnboardingStageRejected,
         kOnboardingStageSignedIn,
@@ -40,6 +48,7 @@ import 'package:data_sync/data_sync.dart'
         OnboardingChoice,
         OpsConfigRead,
         OpsConfigReady,
+        P0sHumanDecision,
         RecoveryCardFact,
         RecoveryCardState,
         SqliteOnboardingProgressStore,
@@ -138,6 +147,9 @@ class OperatorOnboardingRepository implements OnboardingRepository {
         state: p.batteryExempt ? StepState.verified : StepState.notStarted,
       );
     }
+    // 🆕 R305 — o_03 = 그때그때 판정(저장 0).
+    final OnboardingStepFact? o3 = _taxFact(f['o_02']);
+    if (o3 != null) f['o_03'] = o3;
     // 🆕 E11k-d2(R216) — o_07 진행 중(② 통과)에서 로그인됨 = 안쪽 지점만(상태 · 슬롯 그대로 · 확인 글자 = 엔진).
     //    원천 = 실측(금고 세션) 또는 이 프로세스의 로그인(실측 주기 전에도 바로 보이게).
     final OnboardingStepFact? o7 = f['o_07'];
@@ -150,6 +162,23 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       );
     }
     return f;
+  }
+
+  /// 🆕 R305 — o_03 절세계좌 판정(앞 단계 전 · 사람 값 못 읽음 = null — 원천 없음 그대로).
+  /// 🔴 P0S 는 POT 를 늘 싣는다(`kP0sMappedStrategies`) → POT 켜짐 · 실전 잣대(모의라고 «경고만»으로 통과시키지 않는다).
+  OnboardingStepFact? _taxFact(OnboardingStepFact? o2) {
+    final P0sHumanDecision? human = _rt.humanDecision;
+    if (human == null || o2?.state != StepState.verified) return null;
+    final Saf309Verdict v = saf309StartupCheck(
+      potEnabled: true,
+      potAccount: human.taxTypeOf(P0sStrategyIds.pot),
+    );
+    return v.decision == Saf309Decision.allow
+        ? const OnboardingStepFact(state: StepState.verified)
+        : OnboardingStepFact(
+            state: StepState.failed,
+            failureReasonCode: v.code,
+          );
   }
 
   bool get _signedIn =>
@@ -219,6 +248,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     Set<String> tables = SqliteOnboardingProgressStore.watchedTables,
     bool golden = false,
     bool trip = false,
+    void Function()? onOpen,
   }) {
     late final StreamController<T> c;
     StreamSubscription<T>? sub;
@@ -272,6 +302,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
         }, onError: c.addError);
         timer = Timer.periodic(tick, (_) => unawaited(refresh()));
         unawaited(refresh());
+        onOpen?.call();
       },
       onCancel: () async {
         timer?.cancel();
@@ -325,6 +356,10 @@ class OperatorOnboardingRepository implements OnboardingRepository {
           nowUtc: _rt.clock.nowUtc(),
         ),
         trip: true,
+        // 🆕 R306 — o_11 = 여는 것이 시작이다(주기 · 표 변경으로는 다시 시작하지 않는다 — 실패를 말한 화면이 스스로 다시 재지 않게).
+        onOpen: stepId == kSurvivalProbeStepId
+            ? () => unawaited(_rt.startSurvival())
+            : null,
       );
 
   /// 🆕 R127 — 마무리가 다시 읽는 표(선택 · 서약 · 개시 결정 · 설정 판).

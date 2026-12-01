@@ -59,6 +59,8 @@ import 'package:trading_runtime/trading_runtime.dart'
 import '../app/operator_golden.dart' show OperatorGolden;
 import '../app/operator_onboarding.dart' show OnboardingProbe;
 import '../app/operator_runtime.dart';
+import '../app/operator_survival.dart'
+    show OperatorSurvivalProbe, SurvivalAlarm;
 import '../app/operator_view.dart' show OperatorView;
 import '../app/secure_screen.dart' show SecureScreen;
 import '../engine/command_wiring.dart' show commandConsumeHookOf;
@@ -93,6 +95,17 @@ Future<OperatorEngineHost?> startOperatorPlatform({
     us: frozenExchangeCalendar(Market.us),
   );
   late final OperatorEngineHost host;
+  // 🆕 R306 — o_11 5분 실측(실행 묶음이 있을 때만) · 알람 = 호스트 목록에 얹고 깨어남마다 먼저 본다.
+  final OperatorSurvivalProbe? survival = runtime == null
+      ? null
+      : operatorSurvivalProbe(
+          runtime,
+          diagnose: ops.diagnose,
+          rearm: () async {
+            await host.rearm();
+            return host.lastExact;
+          },
+        );
   host = OperatorEngineHost(
     ops: ops,
     calendars: cals,
@@ -106,12 +119,39 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           runtime: runtime,
         ),
     onLink: onLink,
+    extraAlarms: survival == null ? null : () => survivalAlarmItems(survival),
+    onAlarmProbe: survival == null
+        ? null
+        : (WakeEvent e) =>
+              survival.onAlarm(tag: e.tag, firedAtUtc: e.firedAtUtc),
   );
+  // 🔴 R306 — 알람을 처음 걸기 전에: «재는 중» 행이 남아 있으면 앞 프로세스가 죽은 것이다.
+  survival?.onProcessStart();
   await host.start();
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
   runtime?.attachWake(host.wakeNow);
+  if (survival != null) runtime!.attachSurvival(survival.start);
   return host;
 }
+
+/// 🆕 R306 — o_11 5분 실측기(읽기 = 플랫폼 자가진단의 두 칸).
+OperatorSurvivalProbe operatorSurvivalProbe(
+  OperatorRuntime runtime, {
+  required Future<SurvivalFacts> Function() diagnose,
+  required Future<bool> Function() rearm,
+}) => OperatorSurvivalProbe(
+  runtime,
+  read: () async {
+    final SurvivalFacts f = await diagnose();
+    return (exactAlarm: f.exactAlarm, fgsRunning: f.fgsRunning);
+  },
+  rearm: rearm,
+);
+
+/// 🆕 R306 — 실측 알람 → 호스트 알람 목록의 칸.
+List<AlarmItem> survivalAlarmItems(OperatorSurvivalProbe p) => <AlarmItem>[
+  for (final SurvivalAlarm a in p.alarms) AlarmItem(tag: a.tag, atUtc: a.atUtc),
+];
 
 /// 깨어남 → 엔진(처음 깨어날 때 조립 · 실패하면 다음 깨어남에 다시).
 ///

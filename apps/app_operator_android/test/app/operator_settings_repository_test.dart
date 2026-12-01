@@ -737,7 +737,8 @@ void main() {
       humanDecision: p0sHumanDecisionFromText(
         '{"version": 1, "decision": "R153", "sleeve_a_symbol": "229200", '
         '"accounts": {"P0S_A": "isa", "P0S_B": "pension", "P0S_C": "general", "P0S_POT": "isa"}, '
-        '"account_labels": {"isa": "ISA", "pension": "연금저축", "general": "일반 위탁"}}',
+        '"account_labels": {"isa": "ISA", "pension": "연금저축", "general": "일반 위탁"}, '
+        '"account_types": {"isa": "ISA", "pension": "PENSION_SAVINGS", "general": "TAXABLE"}}',
       ),
     );
     withHuman.view.value = viewOf(files.sim);

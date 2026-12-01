@@ -3,7 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:core_engine/core_engine.dart' show P0sStrategyIds;
+import 'package:core_engine/core_engine.dart'
+    show P0sHumanInputs, P0sStrategyIds, TaxAccountType;
 import 'package:data_sync/data_sync.dart';
 import 'package:test/test.dart';
 
@@ -41,6 +42,32 @@ void main() {
       kP0sHumanAssetKey,
       'packages/data_sync/assets/config/p0s_human.json',
     );
+  });
+
+  test('🆕 R305 실린 자산의 계좌 유형 = 발주자 결정(R153 D1)의 계좌 이름 그대로 — A · POT = ISA · B = 연금저축 · C = 일반', () {
+    final P0sHumanDecision d = p0sHumanDecisionFromText(
+      File(kP0sHumanAssetPath).readAsStringSync(),
+    );
+    expect(d.accountTypes, <String, TaxAccountType>{
+      'isa': TaxAccountType.isa,
+      'pension': TaxAccountType.pensionSavings,
+      'general': TaxAccountType.taxable,
+    });
+    expect(d.taxTypeOf(P0sStrategyIds.pot), TaxAccountType.isa);
+    expect(d.taxTypeOf(P0sStrategyIds.sleeveA), TaxAccountType.isa);
+    expect(d.taxTypeOf(P0sStrategyIds.sleeveB), TaxAccountType.pensionSavings);
+    expect(d.taxTypeOf(P0sStrategyIds.sleeveC), TaxAccountType.taxable);
+    // 🔴 모르는 전략 · 유형 목록 없음 = 확인 안 됨(절세로 지어내지 않는다).
+    expect(d.taxTypeOf('P0S_X'), TaxAccountType.unverified);
+    final P0sHumanDecision bare = P0sHumanDecision(
+      inputs: P0sHumanInputs(
+        aSymbol: d.inputs.aSymbol,
+        accountByStrategy: d.inputs.accountByStrategy,
+      ),
+      accountLabels: const <String, String>{},
+      decisionRef: 'test',
+    );
+    expect(bare.taxTypeOf(P0sStrategyIds.pot), TaxAccountType.unverified);
   });
 
   test('🔴 꼴 틀림 = FormatException(조용히 넘어가지 않는다) — JSON 아님 · 판 · 종목 · 결정 근거 · 계좌 · 표시 글자', () {
@@ -105,5 +132,26 @@ void main() {
       _with((Map<String, Object?> j) => j.remove('account_labels')),
       '표시 글자 없음',
     );
+    // 🆕 R305 — 계좌 유형.
+    bad(
+      _with((Map<String, Object?> j) => j.remove('account_types')),
+      '계좌 유형 없음',
+    );
+    bad(
+      _with(
+        (Map<String, Object?> j) =>
+            (j['account_types']! as Map<String, Object?>).remove('isa'),
+      ),
+      '쓰는 별칭의 유형 빠짐',
+    );
+    for (final String v in <String>['IRP', 'UNVERIFIED', 'isa']) {
+      bad(
+        _with(
+          (Map<String, Object?> j) =>
+              (j['account_types']! as Map<String, Object?>)['isa'] = v,
+        ),
+        '모르는 유형 글자 $v',
+      );
+    }
   });
 }

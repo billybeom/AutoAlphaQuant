@@ -288,6 +288,31 @@ class OperatorRuntime {
   /// 🆕 리뷰 3차 H1(설계 13 §8 R261 · 01 §8 미결 235) — 엔진 깨어남 창구를 단다(조립 = 플랫폼 호스트 `wakeNow` · 프로세스에 하나).
   void attachWake(Future<void> Function() wake) => _wake = wake;
 
+  Future<void> Function()? _survival;
+  bool _survivalAsked = false;
+
+  /// 🆕 R306 — o_11 5분 실측의 시작 창구를 단다(조립 = 플랫폼 호스트 · 화면이 먼저 물었으면 그때 한 번 시작한다).
+  void attachSurvival(Future<void> Function() start) {
+    _survival = start;
+    if (!_survivalAsked) return;
+    _survivalAsked = false;
+    unawaited(startSurvival());
+  }
+
+  /// 🆕 R306 — o_11 5분 실측을 시작한다(o_11 상세를 열 때 · 차례 · 재는 중 판정 = 실측기 · 던지지 않는다 · 창구 없음 = 단 뒤에).
+  Future<void> startSurvival() async {
+    final Future<void> Function()? start = _survival;
+    if (start == null) {
+      _survivalAsked = true;
+      return;
+    }
+    try {
+      await start();
+    } on Object {
+      // 실측 실패 = 진척 행 그대로(다시 열면 다시 잰다).
+    }
+  }
+
   /// 🆕 R261 — 화면 상태를 바꾸는 동작(온보딩 마무리 · 모의 개시 · simToAuto 커밋 · 승격 · 안전 명령) 뒤 엔진 깨어남 한 번
   /// (기동 판정 → 회차 → FGS → [onWake] — 다음 알람을 기다리지 않는다) · 끝나면 완료 · 던지지 않는다 · 창구 없음(플랫폼 밖 · 시험) =
   /// 깨어남 0.
