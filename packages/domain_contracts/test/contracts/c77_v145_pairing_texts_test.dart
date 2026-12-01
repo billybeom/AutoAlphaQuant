@@ -409,6 +409,40 @@ void main() {
       );
     });
 
+    test('C-77 ⑩-2 페어링 클라이언트 갈래 → 코드 — 실패 일곱 모두 문장이 있다', () {
+      // 🔴 짝 짓기(갈래 → 코드)는 조립 카드 몫 — 여기는 그 코드들에 문장이 있는지와 갈래 목록이 그대로인지만 본다.
+      const Map<String, String> codes = <String, String>{
+        'ticketInvalid': PairingRpcResultCodes.ticketInvalid,
+        'ticketExpired': PairingRpcResultCodes.ticketExpired,
+        'deviceNotEligible': PairingRpcResultCodes.deviceNotEligible,
+        'notTicket': PairingQrResultCodes.invalid,
+        'network': SupabaseTimeResultCodes.network,
+        'server': SupabaseTimeResultCodes.badResponse,
+        'vault': SupabaseAuthResultCodes.vault,
+      };
+      final String src = stripComments(
+        _repoFile(
+          'packages/read_model_client/lib/src/supabase/viewer_pairing_client.dart',
+        ),
+      );
+      final String body = RegExp(r'enum ViewerPairingOutcome \{([^}]*)\}')
+          .firstMatch(src)!
+          .group(1)!;
+      final Set<String> names = body
+          .split(',')
+          .map((String s) => s.trim())
+          .where((String s) => s.isNotEmpty)
+          .toSet();
+      expect(names, <String>{'paired', ...codes.keys});
+      for (final String code in codes.values) {
+        expect(
+          ViewerPairingText.failed(code).headline,
+          isNot(ViewerPairingText.unknown),
+          reason: code,
+        );
+      }
+    });
+
     test('C-77 ⑪ 표본 = 카탈로그 — 스캔 전 · 성공 · 폐기(글자 · 등급 · 링크)', () {
       final PairingVm waiting = _vm(FixturePaths.m8PairingWaiting);
       expect(waiting.headline, ViewerPairingText.waiting);
@@ -432,8 +466,36 @@ void main() {
         final String h = ViewerPairingText.failed(code).headline;
         expect(h, contains('결과를 확인하지 못했습니다'), reason: code);
         expect(h, isNot(contains('연결되지 않았')), reason: code);
-        expect(h, contains('새로 띄워'), reason: code);
       }
+      // 같은 QR 먼저 · 무효면 새 QR — 페어링 클라이언트(13 §8 R311)가 하는 일 그대로(곧바로 새 QR = 쓰지 않는 기기 행이 남는다).
+      for (final String code in <String>{
+        ..._unsure,
+        SupabaseAuthResultCodes.rateLimited,
+        SupabaseAuthResultCodes.vault,
+      }) {
+        final String h = ViewerPairingText.failed(code).headline;
+        expect(
+          h,
+          endsWith(
+            '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.',
+          ),
+          reason: code,
+        );
+      }
+      // 무효 · 만료 · 깨진 꼴은 같은 QR 을 다시 비춰도 같다 — 새 QR 만.
+      for (final String code in <String>{
+        PairingRpcResultCodes.ticketInvalid,
+        PairingRpcResultCodes.ticketExpired,
+        PairingQrResultCodes.invalid,
+      }) {
+        final String h = ViewerPairingText.failed(code).headline;
+        expect(h, endsWith('운영 폰에서 QR 코드를 새로 띄워 비추십시오.'), reason: code);
+        expect(h, isNot(contains('같은 QR')), reason: code);
+      }
+      expect(
+        ViewerPairingText.failed(PairingRpcResultCodes.ticketInvalid).headline,
+        startsWith('쓸 수 없는'),
+      );
       for (final String h in <String>[
         ViewerPairingText.waiting,
         ViewerPairingText.title,

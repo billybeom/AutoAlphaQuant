@@ -3,7 +3,9 @@
 // 🔴 누가 쓰나 = 뷰어 조립 앱의 `PairingRepository` 구현(뷰어에는 폰 엔진이 없다) — 글자를 골라 `PairingVm.headline` ·
 //    `PairingResult` 에 싣는다. 화면은 받은 글자 · 등급 · 코드를 그대로 그린다(코드로 문장을 고르지 않는다).
 // 🔴 모르는 코드도 문장이 있다([failed] 는 늘 돌려준다) — 조립 앱이 문장을 지을 자리를 남기지 않는다. 코드는 받은 원문 그대로 싣는다.
-// 🔴 답을 받지 못한 것은 «연결되지 않았다»고 말하지 않는다 — 클레임이 서버에 닿아 티켓이 쓰였을 수 있다(«확인하지 못했습니다» + 새 QR).
+// 🔴 답을 받지 못한 것은 «연결되지 않았다»고 말하지 않는다 — 클레임이 서버에 닿아 티켓이 쓰였을 수 있다(«확인하지 못했습니다»).
+//    그때와 저장하지 못한 때는 **같은 QR** 을 먼저 다시 비추게 한다(페어링 클라이언트가 쓰기만 다시 하거나 서버에 다시 묻는다 — 13 §8 R311) ·
+//    곧바로 새 QR 을 띄우게 하면 쓰지 않는 뷰어 기기 행이 하나 더 남는다.
 // 🔴 주소 · 키 · 논스 · 기기 id · 금액 · 계좌 · 수치 0.
 
 import 'dto/common.dart';
@@ -32,12 +34,15 @@ abstract final class ViewerPairingText {
 
   static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
 
+  static const String _same =
+      '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+
   static const String _broken = '연결 코드가 온전하지 않습니다. $_again';
 
   static const String _secret =
       '연결 코드에 앱이 받지 않는 비밀 키가 있어 쓰지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하십시오.';
 
-  static const String _unread = '서버의 답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_again';
+  static const String _unread = '서버의 답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
 
   /// 성공 결과 — 다음 링크는 이때만(K27).
   static PairingResult ok() => const PairingResult(
@@ -99,13 +104,13 @@ abstract final class ViewerPairingText {
         // ── 답을 받지 못했거나 믿을 답이 아니다 ──
         SupabaseTimeResultCodes.network: (
           UiLevel.watch,
-          '인터넷에 닿지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_again',
+          '인터넷에 닿지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
         ),
         SupabaseTimeResultCodes.server: (UiLevel.watch, _unread),
         SupabaseTimeResultCodes.badResponse: (UiLevel.watch, _unread),
         SupabaseAuthResultCodes.rateLimited: (
           UiLevel.watch,
-          '요청이 잦아 서버가 받지 않았습니다. 잠시 뒤 $_again',
+          '요청이 잦아 서버가 받지 않았습니다. 잠시 뒤 $_same',
         ),
         SupabaseTimeResultCodes.unauthorized: (
           UiLevel.act,
@@ -113,7 +118,7 @@ abstract final class ViewerPairingText {
         ),
         SupabaseAuthResultCodes.vault: (
           UiLevel.act,
-          '연결 정보를 이 기기에 저장하지 못했습니다. 기기 잠금을 푼 뒤 $_again',
+          '연결 정보를 이 기기에 저장하지 못했습니다. 기기 잠금을 푼 뒤 $_same',
         ),
       };
 }

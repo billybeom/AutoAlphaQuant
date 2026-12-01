@@ -1061,7 +1061,7 @@ abstract interface class SettingsActions {
 
 🆕 **v1.43(2026-11-30 · 01 §52 · 보관 명령 확정의 조건 · `M5-13` 글자 · 🔄 PR [#371](https://github.com/billybeom/AutoAlphaQuant/pull/371) 열림)** — 픽스처 402 → **403**(신설 1 · 개정 4 · 버전 줄만 398) · 생성기 `tool/gen_v143_held_review_fixtures.py` · C-76 9항(판 · 생체 목적 · 거부 사전 · 실사 중복 거부 · 막힘 표본 · 새 저장 0 · 자가 보고 행 글자 · 실사 링크 달 · 여는 것 0) · 개정 C-46 · C-70 ④⑥ · C-72 ⑨ · C-75 ①.
 
-🆕 **v1.45(2026-12-01 · 01 §53 · 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그) · ⬜ PR 대기)** — 픽스처 403(버전 줄만) · 생성기 `tool/gen_v145_pairing_texts_fixtures.py` · C-77 13항(판 · 왕복 · 꼴 · 쓰기 거절 · 읽기 거절 · 비밀 키 · 값이 새지 않음 · 두 앱 원문과 같은 꼴 · 거절 사전 · 카탈로그 전수 · 표본 = 카탈로그 · 말하지 않을 것 · 사본 0) · 개정 C-76 ①.
+🆕 **v1.45(2026-12-01 · 01 §53 · 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그) · ⬜ PR 대기)** — 픽스처 403(버전 줄만) · 생성기 `tool/gen_v145_pairing_texts_fixtures.py` · C-77 14항(판 · 왕복 · 꼴 · 쓰기 거절 · 읽기 거절 · 비밀 키 · 값이 새지 않음 · 두 앱 원문과 같은 꼴 · 거절 사전 · 카탈로그 전수 · 표본 = 카탈로그 · 말하지 않을 것 · 사본 0) · 개정 C-76 ①.
 
 🆕 **v1.24(2026-11-18 · 01 §33 · R9 선행 — M9 `S09` · `S10` · `S12` · ✅ 병합 PR #235 squash `bbed5ef` · 2026-11-18 · R8a 병합 뒤)** — **신설 17 · 개정 0 → 322**(나머지 305 봉투 `contract_version` 한 줄만): `m9/` VM 1행 봉투 15(`backup*` 6 · `diagnostics_screen*` 5 · `annual_review_index*` 4) · 목록 봉투 2(`backup_action_results` 10행 · `selftest_action_results` 12행) · 생성기 `tool/gen_r9_v124_fixtures.py` · `board` = `m8/recon_board_*` `rows[0]` 복사.
 
