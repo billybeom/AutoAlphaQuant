@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 138개 · 계약 v1.43.0 · 조립일 2026-11-30(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 140개 · 계약 v1.45.0 · 조립일 2026-12-01(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -52,12 +52,14 @@ export 'src/fixtures.dart';
 export 'src/labels/labels.dart';
 export 'src/mode_marker_text.dart'; // 🆕 v1.22 영역 E — 표지 글자(사전 아님 · 01 §31 K67)
 export 'src/navigation.dart';
+export 'src/pairing_qr_payload.dart'; // 🆕 v1.45 — 뷰어 페어링 QR 페이로드 쓰기 · 읽기(01 §53 K392)
 export 'src/primitives.dart';
 export 'src/repositories.dart';
 export 'src/schema/ledger_file.dart';
 export 'src/schema/read_model_columns.dart'; // 🆕 v1.28 — rm_config_view S04 배분 7열(01 §37 K201)
 export 'src/schema/read_model_tables.dart'; // 🆕 v1.36 — 읽기 모델 rm_* 표 22 · 열 · 키 · 형 · 결속 DTO(01 §45 K303 · 지도 D15)
 export 'src/schema/supabase_rpc.dart'; // 🆕 v1.29 — operator 리스 RPC 표(01 §39 K228 · 지도 X18)
+export 'src/viewer_pairing_text.dart'; // 🆕 v1.45 영역 E — V-01 글자 카탈로그(사전 아님 · 01 §53 K396)
 ```
 
 ---
@@ -553,12 +555,17 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    `command_inbox` = 지문만 그대로) · 자가 보고 차이 = «다음 실사로 해소» · 행 조치 «실사 결과 보기»(미결 260 발주자 결정) · 🆕 C-76 · 픽스처
 //    402 → 403(신설 1 · 개정 4) — 🆕 tool/gen_v143_held_review_fixtures.py. 🔴 여는 것 0 — 확정은 조립 카드(미결 267) 전까지 막혀 있다 · DDL · DTO 칸 ·
 //    라우트 · 수치 0.
+// 🆕 '1.45.0'(뷰어 페어링 글자 · 01 §53 · 13 §8 R312 · 발주자 위임 2026-11-14 — 권고대로 · K391~) — 미결 291 작은 창(1.44.0 = R304 자리 · 비어 있음):
+//    🆕 `pairing_qr_payload.dart` `PairingQrPayload`(`of` · `encode` · `read` · 판 1) · `PairingQrOutcome` · 🆕 `PairingQrResultCodes` 3
+//    (`pairing_qr_result`) · 🆕 `viewer_pairing_text.dart` `ViewerPairingText`(V-01 글자 · 등급 카탈로그 — 모르는 코드도 문장) · 🆕 C-77 · 픽스처
+//    403(버전 줄만) — 🆕 tool/gen_v145_pairing_texts_fixtures.py. 🔴 조립(S06 슬롯 · V-01 스캔 · 페어링 클라이언트) 0 · DTO 칸 · 라우트 · SQL ·
+//    DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.43.0';
+const String contractVersion = '1.45.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -735,6 +742,165 @@ export 'navigation/app_links.dart';
 
 ---
 
+## `packages/domain_contracts/lib/src/pairing_qr_payload.dart`
+
+```dart
+// 🆕 계약 v1.45(01 §53 · K392~K395 · 01 §8 미결 291 ⓐ · v1.16 K27 · v1.20 K15) — 뷰어 페어링 QR 페이로드의 꼴(쓰기 · 읽기 한 쌍).
+// 🔴 쓰는 쪽 = 운영 앱 S06 QR 슬롯 · 읽는 쪽 = 뷰어 앱 V-01 스캔 — 두 앱이 함께 보는 자리가 여기뿐이라 꼴을 한 벌로 둔다(각자 짓지 않는다).
+// 🔴 꼴(판 1) = `AAQ-VIEWER-PAIR|1|<프로젝트 ref>|<공개 키>|<티켓 논스>` 한 줄. 주소는 ref 로만 싣고 `|` 로 나눈다 — URL · 스킴 꼴이
+//    아니라서 기기 카메라 앱이 링크로 열지 않는다(논스가 브라우저 기록 · 서버 기록에 남지 않게).
+// 🔴 값(주소 · 키 · 논스)은 `toString` · 오류 · VM · 픽스처 · 기록 어디에도 나오지 않는다 — 던지지 않고(코드만 돌려준다) JSON 도 없다.
+// 🔴 비밀 키(`sb_secret_…`) · service_role JWT 는 쓰기 · 읽기 **둘 다** 거절한다(모든 RLS 를 건너뛰는 키다).
+// 🔴 논스의 만료 · 한 번만 · 기기 자격 = 서버(`pairing_claim`) — 여기는 꼴만 본다.
+
+import 'dart:convert';
+
+import 'labels/onboarding_codes.dart';
+import 'labels/supabase_codes.dart';
+
+// 🔴 주소 · 공개 키 꼴 = data_sync · read_model_client 와 같은 글자(C-77 이 원문과 대조).
+final RegExp _projectUrl = RegExp(
+  r'^https://([a-z0-9]{16,40})\.supabase\.co/?$',
+);
+final RegExp _publishable = RegExp(r'^sb_publishable_[A-Za-z0-9_-]{8,}$');
+
+/// 옛 anon JWT — 세 조각 base64url(나눔 글자 `|` 가 섞일 수 없다).
+final RegExp _jwt = RegExp(
+  r'^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$',
+);
+
+/// 논스 = base64url 22~128(X1 이전 티켓 `TransferTicket` 과 같은 글자).
+final RegExp _nonce = RegExp(r'^[A-Za-z0-9_-]{22,128}$');
+
+/// 판 번호 = 앞자리 0 없는 양의 정수.
+final RegExp _version = RegExp(r'^[1-9][0-9]{0,3}$');
+
+/// 페어링 QR 에 싣는 한 벌. 🔴 [of] · [read] 로만 생긴다(꼴이 아닌 값은 이 객체가 되지 못한다).
+final class PairingQrPayload {
+  const PairingQrPayload._(this._ref, this.publishableKey, this.ticketNonce);
+
+  final String _ref;
+
+  /// 공개 키(publishable · 옛 anon JWT). 🔴 기록 금지.
+  final String publishableKey;
+
+  /// 티켓 논스 평문(서버에는 sha256 만 있다). 🔴 기록 금지.
+  final String ticketNonce;
+
+  /// 프로젝트 주소(끝 `/` 없음). 🔴 기록 금지.
+  String get projectUrl => 'https://$_ref.supabase.co';
+
+  /// 이 앱의 페어링 QR 이라는 머리 글자.
+  static const String magic = 'AAQ-VIEWER-PAIR';
+
+  /// 지금 판.
+  static const int version = 1;
+
+  /// QR 한 장(판 40 · 오류 정정 L · 바이트)이 담을 수 있는 최대 글자 — 더 긴 글자는 QR 에서 온 것이 아니다.
+  static const int maxLength = 2953;
+
+  /// 만든다(쓰는 쪽). 꼴이 아니면 [PairingQrOutcome.reasonCode] 만 — 던지지 않는다.
+  static PairingQrOutcome of({
+    required String projectUrl,
+    required String publishableKey,
+    required String ticketNonce,
+  }) {
+    final RegExpMatch? url = _projectUrl.firstMatch(projectUrl);
+    if (url == null) {
+      return const PairingQrOutcome._failed(
+        SupabaseInputResultCodes.notProjectUrl,
+      );
+    }
+    final String? key = _keyProblem(publishableKey);
+    if (key != null) return PairingQrOutcome._failed(key);
+    if (!_nonce.hasMatch(ticketNonce)) {
+      return const PairingQrOutcome._failed(PairingQrResultCodes.invalid);
+    }
+    final PairingQrPayload p = PairingQrPayload._(
+      url.group(1)!,
+      publishableKey,
+      ticketNonce,
+    );
+    return p.encode().length > maxLength
+        ? const PairingQrOutcome._failed(PairingQrResultCodes.invalid)
+        : PairingQrOutcome._ok(p);
+  }
+
+  /// QR 에 그릴 한 글자. 🔴 비밀 — QR 위젯에만 넘긴다(VM · 기록 · 클립보드 0).
+  String encode() => '$magic|$version|$_ref|$publishableKey|$ticketNonce';
+
+  /// 읽는다(읽는 쪽). 다듬지 않는다 — [encode] 가 낸 글자와 한 글자라도 다르면 받지 않는다.
+  static PairingQrOutcome read(String text) {
+    if (text.length > maxLength) {
+      return const PairingQrOutcome._failed(PairingQrResultCodes.notRecognized);
+    }
+    final List<String> parts = text.split('|');
+    if (parts.first != magic) {
+      return const PairingQrOutcome._failed(PairingQrResultCodes.notRecognized);
+    }
+    if (parts.length < 2 || !_version.hasMatch(parts[1])) {
+      return const PairingQrOutcome._failed(PairingQrResultCodes.invalid);
+    }
+    if (parts[1] != '$version') {
+      return const PairingQrOutcome._failed(
+        PairingQrResultCodes.versionUnsupported,
+      );
+    }
+    if (parts.length != 5) {
+      return const PairingQrOutcome._failed(PairingQrResultCodes.invalid);
+    }
+    return of(
+      projectUrl: 'https://${parts[2]}.supabase.co',
+      publishableKey: parts[3],
+      ticketNonce: parts[4],
+    );
+  }
+
+  static String? _keyProblem(String key) {
+    if (key.startsWith('sb_secret_')) return SupabaseInputResultCodes.secretKey;
+    if (_publishable.hasMatch(key)) return null;
+    if (!_jwt.hasMatch(key)) return SupabaseInputResultCodes.notPublishableKey;
+    final String? role = _jwtRole(key);
+    if (role == 'anon') return null;
+    return role == 'service_role'
+        ? SupabaseInputResultCodes.serviceRoleKey
+        : SupabaseInputResultCodes.notPublishableKey;
+  }
+
+  static String? _jwtRole(String jwt) {
+    try {
+      final Object? body = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1]))),
+      );
+      final Object? role = body is Map<String, Object?> ? body['role'] : null;
+      return role is String ? role : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  String toString() => 'PairingQrPayload(…)';
+}
+
+/// 쓰기 · 읽기 결과 — [payload] 와 [reasonCode] 가운데 **정확히 하나**.
+final class PairingQrOutcome {
+  const PairingQrOutcome._ok(PairingQrPayload this.payload) : reasonCode = null;
+  const PairingQrOutcome._failed(String this.reasonCode) : payload = null;
+
+  /// 성공.
+  final PairingQrPayload? payload;
+
+  /// 거절 — [PairingQrResultCodes] 또는 주소 · 키 축 [SupabaseInputResultCodes].
+  final String? reasonCode;
+
+  @override
+  String toString() => 'PairingQrOutcome(${reasonCode ?? 'OK'})';
+}
+```
+
+---
+
 ## `packages/domain_contracts/lib/src/primitives.dart`
 
 ```dart
@@ -800,6 +966,137 @@ export 'repositories/safety_repository.dart';
 export 'repositories/self_audit_resolve_repository.dart'; // 🆕 v1.37 — M5-13(01 §46)
 export 'repositories/settings_repository.dart';
 export 'repositories/what_if_api.dart';
+```
+
+---
+
+## `packages/domain_contracts/lib/src/viewer_pairing_text.dart`
+
+```dart
+// 🆕 계약 v1.45(01 §53 · K396~K398 · 01 §8 미결 291 ⓑ) — `V-01` 조회 전용 페어링의 고정 글자 카탈로그.
+// 🔴 표지 글자 상수라 C-5 사전 대상(`lib/src/labels/`) 밖에 둔다(`CommandStatusText` · `BiometricPromptText` 선례 · byDomain 0).
+// 🔴 누가 쓰나 = 뷰어 조립 앱의 `PairingRepository` 구현(뷰어에는 폰 엔진이 없다) — 글자를 골라 `PairingVm.headline` ·
+//    `PairingResult` 에 싣는다. 화면은 받은 글자 · 등급 · 코드를 그대로 그린다(코드로 문장을 고르지 않는다).
+// 🔴 모르는 코드도 문장이 있다([failed] 는 늘 돌려준다) — 조립 앱이 문장을 지을 자리를 남기지 않는다. 코드는 받은 원문 그대로 싣는다.
+// 🔴 답을 받지 못한 것은 «연결되지 않았다»고 말하지 않는다 — 클레임이 서버에 닿아 티켓이 쓰였을 수 있다(«확인하지 못했습니다»).
+//    그때와 저장하지 못한 때는 **같은 QR** 을 먼저 다시 비추게 한다(페어링 클라이언트가 쓰기만 다시 하거나 서버에 다시 묻는다 — 13 §8 R311) ·
+//    곧바로 새 QR 을 띄우게 하면 쓰지 않는 뷰어 기기 행이 하나 더 남는다.
+// 🔴 주소 · 키 · 논스 · 기기 id · 금액 · 계좌 · 수치 0.
+
+import 'dto/common.dart';
+import 'dto/onboarding.dart';
+import 'enums/ui.dart';
+import 'labels/onboarding_codes.dart';
+import 'labels/supabase_codes.dart';
+import 'navigation/app_links.dart';
+
+/// `V-01` 고정 글자.
+abstract final class ViewerPairingText {
+  /// 스캔 전 머리(`PairingVm.headline` · `result` null).
+  static const String waiting = '운영 폰에 뜬 QR 코드를 비추십시오.';
+
+  /// 결과가 있을 때의 머리(`PairingVm.headline`).
+  static const String title = '조회 전용 기기 연결';
+
+  /// 성공.
+  static const String connected = '연결되었습니다. 이 기기는 보기만 합니다.';
+
+  /// 성공 뒤 다음 화면 버튼.
+  static const String nextLabel = '보유현황 보기';
+
+  /// 모르는 코드.
+  static const String unknown = '연결하지 못했습니다. $_again';
+
+  static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+
+  static const String _same =
+      '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+
+  static const String _broken = '연결 코드가 온전하지 않습니다. $_again';
+
+  static const String _secret =
+      '연결 코드에 앱이 받지 않는 비밀 키가 있어 쓰지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하십시오.';
+
+  static const String _unread = '서버의 답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
+
+  /// 성공 결과 — 다음 링크는 이때만(K27).
+  static PairingResult ok() => const PairingResult(
+    level: UiLevel.ok,
+    headline: connected,
+    nextLink: LinkAction(
+      label: nextLabel,
+      deepLink: AppRoutes.holdingsOverview,
+    ),
+  );
+
+  /// 실패 결과 — [reasonCode] 원문을 그대로 싣는다.
+  static PairingResult failed(String reasonCode) {
+    final (UiLevel level, String headline) =
+        _lines[reasonCode] ?? (UiLevel.act, unknown);
+    return PairingResult(
+      level: level,
+      headline: headline,
+      reasonCode: reasonCode,
+    );
+  }
+
+  /// 코드 → (등급, 글자). 🔴 여기 없는 코드 = [unknown](C-12 — 나머지 전부 받기 대신 표 + 하나뿐인 기본).
+  static const Map<String, (UiLevel, String)> _lines =
+      <String, (UiLevel, String)>{
+        // ── 서버가 답했다(`pairing_claim`) ──
+        PairingRpcResultCodes.ticketInvalid: (
+          UiLevel.act,
+          '쓸 수 없는 연결 코드입니다. $_again',
+        ),
+        PairingRpcResultCodes.ticketExpired: (
+          UiLevel.act,
+          '유효 시간이 지난 연결 코드입니다. $_again',
+        ),
+        PairingRpcResultCodes.deviceNotEligible: (
+          UiLevel.blocked,
+          '이 기기는 이 연결 코드로 연결할 수 없습니다. 운영 폰의 기기 목록을 확인하십시오.',
+        ),
+        OnboardingResultCodes.pairingTokenRevoked: (
+          UiLevel.blocked,
+          '폐기된 연결 코드입니다. 운영 폰에서 새로 발급하십시오.',
+        ),
+        // ── QR 을 읽지 못했다(망에 가지 않았다) ──
+        PairingQrResultCodes.notRecognized: (
+          UiLevel.act,
+          '이 앱의 연결 코드가 아닙니다. 운영 폰에 뜬 QR 코드를 비추십시오.',
+        ),
+        PairingQrResultCodes.versionUnsupported: (
+          UiLevel.act,
+          '이 앱이 읽지 못하는 판의 연결 코드입니다. 두 기기의 앱을 모두 최신으로 맞추십시오.',
+        ),
+        PairingQrResultCodes.invalid: (UiLevel.act, _broken),
+        SupabaseInputResultCodes.empty: (UiLevel.act, _broken),
+        SupabaseInputResultCodes.whitespace: (UiLevel.act, _broken),
+        SupabaseInputResultCodes.notProjectUrl: (UiLevel.act, _broken),
+        SupabaseInputResultCodes.notPublishableKey: (UiLevel.act, _broken),
+        SupabaseInputResultCodes.secretKey: (UiLevel.blocked, _secret),
+        SupabaseInputResultCodes.serviceRoleKey: (UiLevel.blocked, _secret),
+        // ── 답을 받지 못했거나 믿을 답이 아니다 ──
+        SupabaseTimeResultCodes.network: (
+          UiLevel.watch,
+          '인터넷에 닿지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
+        ),
+        SupabaseTimeResultCodes.server: (UiLevel.watch, _unread),
+        SupabaseTimeResultCodes.badResponse: (UiLevel.watch, _unread),
+        SupabaseAuthResultCodes.rateLimited: (
+          UiLevel.watch,
+          '요청이 잦아 서버가 받지 않았습니다. 잠시 뒤 $_same',
+        ),
+        SupabaseTimeResultCodes.unauthorized: (
+          UiLevel.act,
+          '서버가 연결 코드의 공개 키를 받지 않았습니다. 운영 폰의 Supabase 연결을 확인한 뒤 $_again',
+        ),
+        SupabaseAuthResultCodes.vault: (
+          UiLevel.act,
+          '연결 정보를 이 기기에 저장하지 못했습니다. 기기 잠금을 푼 뒤 $_same',
+        ),
+      };
+}
 ```
 
 ---
@@ -15338,6 +15635,8 @@ abstract final class ContractCodes {
     // 🆕 v1.41(01 §50 · 미결 246 · 13 R272) — 뷰어 페어링 RPC 고유 거부 3(리스 거부 = `lease_rpc_result` 한 벌) · 명령 runMode 불일치 거부
     'pairing_rpc_result': PairingRpcResultCodes.values,
     'command_context_reject': CommandContextRejectCodes.values,
+    // 🆕 v1.45(01 §53 · 미결 291 ⓐ) — 페어링 QR 글자 거절 3(주소 · 키 축 = `supabase_input_result` 한 벌).
+    'pairing_qr_result': PairingQrResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
@@ -16013,6 +16312,25 @@ abstract final class OnboardingResultCodes {
     credentialRejected,
     dryRunStartRolledBack,
     pairingTokenRevoked,
+  };
+}
+
+/// 🆕 v1.45(01 §53 · K395 · 01 §8 미결 291) — 페어링 QR 글자를 읽지 · 짓지 못한 까닭(도메인 `pairing_qr_result` · `pairing_qr_payload.dart`).
+/// 🔴 망에 가기 전 판정(서버가 준 거부 = `PairingRpcResultCodes`). 주소 · 키 축 = `SupabaseInputResultCodes` 한 벌 — 다시 적지 않는다.
+abstract final class PairingQrResultCodes {
+  /// 이 앱의 페어링 QR 이 아니다(머리 글자가 다르다).
+  static const String notRecognized = 'PAIRING_QR_NOT_RECOGNIZED';
+
+  /// 이 앱이 모르는 판이다(두 기기의 앱 판이 다르다).
+  static const String versionUnsupported = 'PAIRING_QR_VERSION_UNSUPPORTED';
+
+  /// 머리는 맞는데 꼴이 아니다(칸 수 · 판 글자 · 논스).
+  static const String invalid = 'PAIRING_QR_INVALID';
+
+  static const Set<String> values = <String>{
+    notRecognized,
+    versionUnsupported,
+    invalid,
   };
 }
 
