@@ -121,6 +121,7 @@ import 'read_model_source.dart'
     show
         ReadModelDateSpan,
         ReadModelOrder,
+        ReadModelPair,
         ReadModelQuery,
         ReadModelRowMissing,
         ReadModelSource,
@@ -207,29 +208,44 @@ final class ViewerReadModels {
   /// 이행 갭(S7-10).
   late final ExecutionGapRepository executionGap = _ViewerExecutionGap(this);
 
-  /// 스키마 버전 게이트(M4-8) — 이 모드의 `rm_config_view` 행. 🔴 행 없음 · 여럿 · 표 부재 · 그 밖 오류 = `incompatible`
+  /// 스키마 버전 게이트(M4-8) — 이 모드의 `rm_config_view` 행. 🔴 여럿 · 칸 모자람 · 표 부재 · 그 밖 오류 = `incompatible`
   /// («모름» 상태 없음).
+  ///
+  /// 🆕 R310(01 §8 미결 286) — 그 모드 행이 **없다** = 게이트 값이 아니라 [ReadModelRowMissing] **오류**: 운영 폰이 아직 올리지 않았거나
+  /// (첫 push 전) 화면 모드(252)가 운영 폰과 다를 뿐이라 업데이트로 풀리지 않는다(폐기된 기기의 0행은 원천이 앞에서 가른다 — `revoked`).
   ///
   /// 🆕 R294 — 원천이 **읽지 못한 것**([ReadModelSourceFailure] · 망 · 서버 · 세션 · 폐기 · 나눠 읽기 어긋남)은 게이트 값이
   /// 아니라 스트림 **오류**로 흘린다: 판정할 행을 못 받았을 뿐인데 `incompatible`(본문 중단 · 업데이트 안내 · 화면 이동 불가)이
   /// 되면 지하철에서 앱이 통째로 막힌다(`readModelGateAfter` «전송은 게이트를 바꾸지 않는다»와 같은 규칙).
-  /// 🔴 받는 쪽(조립) = 앞 값이 있으면 그 값 그대로 · **첫 값 전 오류 = 본문을 그리지 않는다**(`ok` 로 치지 않는다).
-  Stream<ReadModelGate> watchGate() => source
-      .watch(_query(ReadModelTables.configView))
-      .map(
-        (List<ReadModelRow> rows) =>
-            readModelGateOfRow(rows.length == 1 ? rows.single : null),
-      )
-      .transform(
-        StreamTransformer<ReadModelGate, ReadModelGate>.fromHandlers(
-          handleError:
-              (Object e, StackTrace st, EventSink<ReadModelGate> sink) =>
-                  e is ReadModelSourceFailure &&
-                      e.kind != ReadModelSourceFailureKind.schema
-                  ? sink.addError(e, st)
-                  : sink.add(ReadModelGate.incompatible),
-        ),
-      );
+  /// 🔴 받는 쪽(조립) = 앞 값이 있으면 그 값 그대로 · **첫 값 전 오류 = 본문을 그리지 않는다**(`ok` 로 치지 않는다 · 부재도 읽지 못함도).
+  Stream<ReadModelGate> watchGate() {
+    final ReadModelQuery q = _query(ReadModelTables.configView);
+    // 판정은 앞의 map 에서 — 판정 중에 던진 것도 아래 handleError 를 지나 incompatible 이 된다(null = 행 없음).
+    return source
+        .watch(q)
+        .map<ReadModelGate?>(
+          (List<ReadModelRow> rows) => rows.isEmpty
+              ? null
+              : readModelGateOfRow(rows.length == 1 ? rows.single : null),
+        )
+        .transform(
+          StreamTransformer<ReadModelGate?, ReadModelGate>.fromHandlers(
+            handleData: (ReadModelGate? gate, EventSink<ReadModelGate> sink) =>
+                gate == null
+                ? sink.addError(
+                    ReadModelRowMissing(q.table.name, q.equals),
+                    StackTrace.current,
+                  )
+                : sink.add(gate),
+            handleError:
+                (Object e, StackTrace st, EventSink<ReadModelGate> sink) =>
+                    e is ReadModelSourceFailure &&
+                        e.kind != ReadModelSourceFailureKind.schema
+                    ? sink.addError(e, st)
+                    : sink.add(ReadModelGate.incompatible),
+          ),
+        );
+  }
 
   /// 조회 — [rowMode] 행만(null = 이 묶음의 화면 모드).
   ReadModelQuery _query(
@@ -271,13 +287,13 @@ final class ViewerReadModels {
     );
   }
 
-  /// 🆕 R290 행 표 목록 창구 — 행 조회 + 그 `list_code` 봉투(둘 중 하나가 바뀌면 다시 낸다).
+  /// 🆕 R290 행 표 목록 창구 — 행 조회 + 그 `list_code` 봉투(둘 중 하나가 바뀌면 다시 낸다 · 🆕 R310 늘 한 시점의 짝 — 01 §8 미결 287).
   ///
   /// 🔴 🆕 R297(01 §8 미결 285) 봉투 행 없음 = [ReadModelRowMissing] — push 전이거나 그 표의 행이 아직 다 가지 않았다(운영 폰은 행을
   ///    다 보낸 표의 봉투만 보낸다 — 13 R293). 행이 있어도 목록을 내지 않는다 · 게이트 무변경 · 봉투가 오면 다시 낸다. 못 읽는 행은
   ///    그보다 먼저다([FormatException] — 부재가 «못 읽음»을 가리지 않는다).
   /// 🔴 무필터 창구가 0행인데 봉투 빈 문장이 null = 그 봉투를 만든 때 엔진은 «비지 않았다»고 했다(일곱 목록이 모두 «행 0 일 때만
-  ///    글자») → 행과 봉투의 때가 다르다(덜 간 push 뒤에 남은 옛 봉투 — 13 R293 · 둘을 따로 읽는 사이 — 01 §8 미결 287) →
+  ///    글자») → 서버에서 봉투가 아직이다(push 가 끝나는 중 · 다 가지 못해 보류된 봉투 — 13 R293) →
   ///    [ReadModelRowMissing](빈 목록으로 그리지 않는다 · 게이트 무변경).
   Stream<ListResult<T>> _watchList<T extends Object>(
     ReadModelReader<T> reader,
@@ -299,24 +315,20 @@ final class ViewerReadModels {
       limit: limit == null ? null : limit + 1,
     );
     final ReadModelQuery env = _envelopeQuery(listCode, rowMode: rowMode);
-    return _latest2<List<ReadModelRow>, List<ReadModelRow>, ListResult<T>>(
-      source.watch(rows),
-      source.watch(env),
-      (List<ReadModelRow> got, List<ReadModelRow> envRows) {
-        final ListResult<T> r = listResultOf<T>(
-          fetched: _inRankOrder(rows, got, reader.fromRow),
-          envelope: _envelopeOf(env, envRows, listCode),
-          listCode: listCode,
-          limit: limit,
-          filtered: filtered,
-          scoped: scoped,
-        );
-        if (!filtered && got.isEmpty && r.emptyLabel == null) {
-          throw ReadModelRowMissing(reader.table.name, rows.equals);
-        }
-        return r;
-      },
-    );
+    return source.watchPair(rows, env).map((ReadModelPair p) {
+      final ListResult<T> r = listResultOf<T>(
+        fetched: _inRankOrder(rows, p.rows, reader.fromRow),
+        envelope: _envelopeOf(env, p.envelope, listCode),
+        listCode: listCode,
+        limit: limit,
+        filtered: filtered,
+        scoped: scoped,
+      );
+      if (!filtered && p.rows.isEmpty && r.emptyLabel == null) {
+        throw ReadModelRowMissing(reader.table.name, rows.equals);
+      }
+      return r;
+    });
   }
 
   ReadModelQuery _envelopeQuery(String listCode, {RunMode? rowMode}) => _query(
@@ -401,68 +413,6 @@ Stream<T> _none<T>(String what, String why) =>
 
 Future<T> _noneNow<T>(String what, String why) =>
     Future<T>.error(UnsupportedError('$what: $why'));
-
-/// 두 스트림의 최신 값 짝(둘 다 한 번씩 낸 뒤부터 · 한쪽 오류 = 그 오류).
-Stream<R> _latest2<A, B, R>(
-  Stream<A> a,
-  Stream<B> b,
-  R Function(A, B) combine,
-) {
-  late StreamController<R> out;
-  StreamSubscription<A>? sa;
-  StreamSubscription<B>? sb;
-  (A,)? la;
-  (B,)? lb;
-  int done = 0;
-  void finish() {
-    if (++done == 2) unawaited(out.close());
-  }
-
-  void emit() {
-    final (A,)? x = la;
-    final (B,)? y = lb;
-    if (x == null || y == null) return;
-    try {
-      out.add(combine(x.$1, y.$1));
-    } on Object catch (e, st) {
-      out.addError(e, st);
-    }
-  }
-
-  out = StreamController<R>(
-    onListen: () {
-      sa = a.listen(
-        (A v) {
-          la = (v,);
-          emit();
-        },
-        onError: out.addError,
-        onDone: finish,
-      );
-      sb = b.listen(
-        (B v) {
-          lb = (v,);
-          emit();
-        },
-        onError: out.addError,
-        onDone: finish,
-      );
-    },
-    onPause: () {
-      sa?.pause();
-      sb?.pause();
-    },
-    onResume: () {
-      sa?.resume();
-      sb?.resume();
-    },
-    onCancel: () async {
-      await sa?.cancel();
-      await sb?.cancel();
-    },
-  );
-  return out.stream;
-}
 
 final class _ViewerJournal implements JournalRepository {
   _ViewerJournal(this._m);
@@ -975,16 +925,17 @@ final class _ViewerOpsSummary implements OpsSummaryRepository {
   @override
   Stream<ListResult<OpsRhythmRow>> watchRhythm() {
     const String code = ReadModelListCodes.opsSummaryWatchRhythm;
+    final ReadModelQuery row = _m._query(ReadModelTables.opsSummary);
     final ReadModelQuery env = _m._envelopeQuery(code);
-    return _latest2<ReadModelRow, List<ReadModelRow>, ListResult<OpsRhythmRow>>(
-      _m._watchRow(ReadModelTables.opsSummary),
-      _m.source.watch(env),
-      (ReadModelRow row, List<ReadModelRow> envRows) => listResultOf(
-        fetched: opsRhythmOfRow(row),
-        envelope: _envelopeOf(env, envRows, code),
-        listCode: code,
-      ),
-    );
+    return _m.source
+        .watchPair(row, env)
+        .map(
+          (ReadModelPair p) => listResultOf(
+            fetched: opsRhythmOfRow(_one(row, p.rows)),
+            envelope: _envelopeOf(env, p.envelope, code),
+            listCode: code,
+          ),
+        );
   }
 }
 

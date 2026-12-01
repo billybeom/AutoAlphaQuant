@@ -13,6 +13,12 @@
 //    없었다 = 마지막 쪽은 꼭 그 뒤다. 달라졌으면 처음부터 한 번 더 · 또 달라지면 `unsteady`.
 //    차례 끝에 늘 키 열을 붙인다 — 같은 차례 값 둘이 쪽마다 다르게 서지 않게.
 //    🔵 한 장면이어도 push 는 200행씩 따로 커밋한다 — 덜 보낸 장면은 읽는 쪽이 가를 수 없다(차례 동률 = R290 VV3 이 받는다).
+// 🔴 🆕 R310(01 §8 미결 287) 목록 행 + 봉투 = **봉투 → 행 → 봉투**. 두 요청은 두 시점이라 그 사이 push 가 들어오면 섞인다 — 행을 먼저
+//    읽으면 낡은 행 옆에 새 기준 시각이 서고(더 새로 보인다 — 틀린 쪽), 봉투를 먼저 읽으면 새 행 옆에 옛 봉투가 선다. 앞뒤 봉투가 같으면
+//    (봉투는 push 마다 판이 커지므로 «바뀌었다 되돌아온» 것도 드러난다) 행을 읽은 그 시점에도 그 봉투였다 = 짝은 서버의 한 시점이다.
+//    달라졌으면 새 봉투로 한 번 더 · 또 달라지면 `unsteady`. 지난 짝 그대로면 낼 것이 없으니 뒤 봉투를 묻지 않는다(평소 = 조회마다 한 번).
+//    🔵 남는 것 = 서버 쪽 어긋남: 봉투는 모든 표 뒤에 가고(push 가 끝나는 중) 다 가지 못한 표의 봉투는 보류된다(R293) — 그동안 새 행 옆의
+//    옛 기준 시각(더 낡아 보인다 — 안전한 쪽)은 그대로 낸다 · 0행 옆의 옛 봉투는 창구가 부재로 낸다(0행에는 견줄 것이 없다).
 // 🔴 0행 = «없다»가 아니라 «안 보인다»일 수 있다: 폐기된 기기는 RLS(`ReadModelRls.selectUsing`)로 모든 `rm_*` 가 0행이다 →
 //    0행이면 자기 기기 행을 읽어 행이 없거나 ACTIVE 뷰어가 아니면 `revoked`(R277 VC6 과 같은 판정 — HTTP 상태로 짓지 않는다 · K365).
 //    그 확인을 못 읽으면 0행도 내지 않는다(그 실패 그대로 — 가르지 못한 빈 목록을 «없음»으로 그리지 않는다).
@@ -28,6 +34,7 @@ import '../read_model_source.dart'
     show
         ReadModelDateSpan,
         ReadModelOrder,
+        ReadModelPair,
         ReadModelQuery,
         ReadModelSource,
         ReadModelSourceFailure,
@@ -71,13 +78,29 @@ final class ViewerReadSource implements ReadModelSource {
   /// 머문다 — 게이트도). 멈춤(pause) = 새로 청하지 않는다(남은 쪽도) · 다시 들으면 밀린 읽기 한 번(처음부터). 취소 = 곧바로
   /// 끝난다(받던 응답은 버리고 남은 쪽은 읽지 않는다).
   @override
-  Stream<List<ReadModelRow>> watch(ReadModelQuery query) {
-    late final StreamController<List<ReadModelRow>> out;
+  Stream<List<ReadModelRow>> watch(ReadModelQuery query) =>
+      _poll((bool Function() wanted, _) => _read(query, wanted));
+
+  /// 🆕 R310 한 주기에 봉투 → 행 → 봉투(이 파일 머리) — 주기 · 멈춤 · 취소 · 오류 = [watch] 와 같은 길([_poll]).
+  @override
+  Stream<ReadModelPair> watchPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) => _poll(
+    (bool Function() wanted, List<List<ReadModelRow>>? last) =>
+        _readPair(rows, envelope, wanted, last),
+  ).map((List<List<ReadModelRow>> pair) => (rows: pair[0], envelope: pair[1]));
+
+  /// 주기 읽기 — [read] 에 마지막으로 낸 값(없음 · 오류 뒤 = null)을 준다.
+  Stream<T> _poll<T extends List<Object?>>(
+    Future<T> Function(bool Function() wanted, T? last) read,
+  ) {
+    late final StreamController<T> out;
     Timer? timer;
     bool live = true;
     bool paused = false;
     bool due = false;
-    List<ReadModelRow>? last;
+    T? last;
 
     late final Future<void> Function() tick;
 
@@ -90,15 +113,12 @@ final class ViewerReadSource implements ReadModelSource {
 
     tick = () async {
       try {
-        final List<ReadModelRow> rows = await _read(
-          query,
-          () => live && !paused,
-        );
+        final T? before = last;
+        final T now = await read(() => live && !paused, before);
         if (!live) return;
-        final List<ReadModelRow>? before = last;
-        if (before == null || !_sameJson(before, rows)) {
-          last = rows;
-          out.add(rows);
+        if (before == null || !_sameJson(before, now)) {
+          last = now;
+          out.add(now);
         }
       } on _NotWanted {
         if (!live) return;
@@ -116,7 +136,7 @@ final class ViewerReadSource implements ReadModelSource {
       });
     };
 
-    out = StreamController<List<ReadModelRow>>(
+    out = StreamController<T>(
       onListen: () => unawaited(tick()),
       onPause: () => paused = true,
       onResume: () {
@@ -133,6 +153,27 @@ final class ViewerReadSource implements ReadModelSource {
   }
 
   // ───── 읽기 ─────
+
+  /// 🆕 R310 한 시점의 짝(행 · 봉투) — [last] = 지난 짝(그대로면 뒤 봉투를 묻지 않는다).
+  Future<List<List<ReadModelRow>>> _readPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+    bool Function() wanted,
+    List<List<ReadModelRow>>? last,
+  ) async {
+    List<ReadModelRow> before = await _read(envelope, wanted);
+    for (int turn = 0; turn < 2; turn++) {
+      final List<List<ReadModelRow>> pair = <List<ReadModelRow>>[
+        await _read(rows, wanted),
+        before,
+      ];
+      if (last != null && _sameJson(last, pair)) return pair;
+      final List<ReadModelRow> after = await _read(envelope, wanted);
+      if (_sameJson(before, after)) return pair;
+      before = after; // 행을 읽는 사이 봉투가 바뀌었다 — 새 봉투로 한 번만 더.
+    }
+    throw const ReadModelSourceFailure(ReadModelSourceFailureKind.unsteady);
+  }
 
   Future<List<ReadModelRow>> _read(
     ReadModelQuery q,

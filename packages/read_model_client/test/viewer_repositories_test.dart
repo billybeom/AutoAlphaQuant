@@ -627,15 +627,119 @@ void main() {
       },
     );
 
-    test('행 없음 · 행 둘 · 원천 오류(RLS 거부 · 표 부재) = incompatible', () async {
+    test('행 둘 · 칸이 모자람 · 판정 중 예외 · 원천의 다른 오류 = incompatible', () async {
+      for (final List<ReadModelRow> rows in <List<ReadModelRow>>[
+        <ReadModelRow>[stamp(), stamp()],
+        <ReadModelRow>[stamp()..remove('schema_version')],
+        <ReadModelRow>[stamp()..['hash_format_version'] = null],
+        <ReadModelRow>[stamp(contract: '1.x')],
+        // 판 칸의 수가 정수를 넘는다 — 판정 중에 던져도 날것으로 새지 않는다(앞 값 유지가 ok 로 남는다).
+        <ReadModelRow>[stamp(contract: '1.99999999999999999999.0')],
+        <ReadModelRow>[
+          <String, Object?>{'mode': RunMode.live.wire},
+        ],
+      ]) {
+        src.put(ReadModelTables.configView.name, rows);
+        expect(
+          await m.watchGate().first,
+          ReadModelGate.incompatible,
+          reason: '$rows',
+        );
+      }
+      src.failure = const FormatException('모르는 오류');
       expect(await m.watchGate().first, ReadModelGate.incompatible);
-      src.put(ReadModelTables.configView.name, <ReadModelRow>[
-        stamp(),
-        stamp(),
-      ]);
-      expect(await m.watchGate().first, ReadModelGate.incompatible);
-      src.failure = const FormatException('rls');
-      expect(await m.watchGate().first, ReadModelGate.incompatible);
+    });
+
+    // 🆕 R310(01 §8 미결 286) — 업데이트로 풀리지 않는다: 아직 올리지 않았거나(첫 push 전) 화면 모드가 운영 폰과 다르다.
+    group('그 모드 행 없음 = 부재(게이트 값이 아니다)', () {
+      final Matcher missing = isA<ReadModelRowMissing>()
+          .having(
+            (ReadModelRowMissing e) => e.table,
+            'table',
+            ReadModelTables.configView.name,
+          )
+          .having((ReadModelRowMissing e) => e.key, 'key', <String, Object?>{
+            'mode': RunMode.live.wire,
+          });
+
+      test('표가 비었다 · 다른 모드 행뿐 = 오류 하나 · 값 0(첫 값 전 = 본문을 그릴 근거 0)', () async {
+        for (final List<ReadModelRow> rows in <List<ReadModelRow>>[
+          <ReadModelRow>[],
+          <ReadModelRow>[
+            <String, Object?>{...stamp(), 'mode': RunMode.simBroker.wire},
+            <String, Object?>{
+              ...stamp(schema: schemaVersion + 1),
+              'mode': RunMode.simInternal.wire,
+            },
+          ],
+        ]) {
+          src.put(ReadModelTables.configView.name, rows);
+          final List<Object> got = <Object>[];
+          final StreamSubscription<ReadModelGate> sub = m.watchGate().listen(
+            got.add,
+            onError: got.add,
+          );
+          await pumpEventQueue();
+          await sub.cancel();
+          expect(got.single, missing);
+          for (final ReadModelGate g in ReadModelGate.values) {
+            expect(readModelGateAfter(g, got.single), g);
+          }
+        }
+      });
+
+      test('스트림은 닫히지 않는다 — 행이 오면 그 판정 · 사라지면 다시 부재(앞 값을 바꾸는 값 0)', () async {
+        final List<Object> got = <Object>[];
+        final StreamSubscription<ReadModelGate> sub = m.watchGate().listen(
+          got.add,
+          onError: got.add,
+          onDone: () => got.add('닫힘'),
+        );
+        await pumpEventQueue();
+        for (final List<ReadModelRow> rows in <List<ReadModelRow>>[
+          <ReadModelRow>[stamp()],
+          <ReadModelRow>[],
+          <ReadModelRow>[stamp(schema: schemaVersion + 1)],
+          <ReadModelRow>[],
+          <ReadModelRow>[stamp()],
+        ]) {
+          src.put(ReadModelTables.configView.name, rows);
+          await pumpEventQueue();
+        }
+        await sub.cancel();
+        expect(got, <Object>[
+          missing,
+          ReadModelGate.ok,
+          missing,
+          ReadModelGate.incompatible,
+          missing,
+          ReadModelGate.ok,
+        ]);
+      });
+
+      test('찾은 자리 = 이 묶음의 화면 모드', () async {
+        src.put(ReadModelTables.configView.name, <ReadModelRow>[stamp()]);
+        for (final RunMode mode in RunMode.values) {
+          final Stream<ReadModelGate> gate = ViewerReadModels(
+            source: src,
+            mode: mode,
+          ).watchGate();
+          if (mode == RunMode.live) {
+            expect(await gate.first, ReadModelGate.ok);
+          } else {
+            await expectLater(
+              gate.first,
+              throwsA(
+                isA<ReadModelRowMissing>().having(
+                  (ReadModelRowMissing e) => e.key,
+                  'key',
+                  <String, Object?>{'mode': mode.wire},
+                ),
+              ),
+            );
+          }
+        }
+      });
     });
 
     test(
