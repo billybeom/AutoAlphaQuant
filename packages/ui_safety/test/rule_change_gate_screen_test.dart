@@ -4,6 +4,8 @@
 //    그대로 · 잠김 · 쓰기 주입 null = 동작 0 · 결과 = 엔진 글자 · 제출 실패 = 정적 문장 · 확인 대화 0.
 // 🔴 성공하면 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행) → 시험 대역도 성공 뒤 행을 뺀다 · 결과 문장은 머리 아래에
 //    남는다(설계 13 §8 R283 · 미결 251).
+// 🔴 후보가 빠지면(잠김 아님) 요청 폼은 닫히고 다섯 칸이 빈다 — 다시 선 후보 · 다른 후보에 옛 저널 글을 물려주지 않는다
+//    (설계 13 §8 R303 · 미결 265 ⓓ).
 
 import 'dart:async';
 import 'dart:convert';
@@ -201,6 +203,62 @@ Future<void> _submitRequest(WidgetTester t) async {
   await t.tap(find.byKey(const Key('m59-req-submit')));
   await t.pump();
   await t.pump();
+}
+
+/// 요청 폼 다섯 칸(화면 차례).
+const List<String> _kDraft = <String>[
+  'm59-reason',
+  'm59-rollback',
+  'm59-rationale',
+  'm59-expected',
+  'm59-rule',
+];
+
+/// 빈 다섯 칸.
+const List<String> _blank = <String>['', '', '', '', ''];
+
+/// [_write] 가 적는 다섯 글.
+List<String> _filled(String tag) => <String>[
+  for (int i = 1; i <= 5; i++) '$tag $i',
+];
+
+/// 열린 요청 폼 다섯 칸에 «[tag] 1» ~ «[tag] 5» 를 적는다.
+Future<void> _write(WidgetTester t, String tag) async {
+  for (int i = 0; i < _kDraft.length; i++) {
+    await t.enterText(find.byKey(Key(_kDraft[i])), _filled(tag)[i]);
+  }
+  await t.pump();
+}
+
+/// 열린 요청 폼 다섯 칸의 글.
+List<String> _written(WidgetTester t) => <String>[
+  for (final String k in _kDraft)
+    t.widget<TextField>(find.byKey(Key(k))).controller!.text,
+];
+
+/// 요청 폼이 열려 있나.
+bool _formOpen() =>
+    find.byKey(const Key('m59-req-submit')).evaluate().isNotEmpty;
+
+/// 엔진이 잠근 목록(후보 0 · 큐 행의 승인 · 취소 0 — 행 글자는 그대로).
+RuleChangeGateVm _locked(RuleChangeGateVm vm) => vm.copyWith(
+  lockedLabel: '잠김',
+  candidates: const <RuleChangeCandidateRow>[],
+  rows: <RuleChangeQueueRow>[
+    for (final RuleChangeQueueRow r in vm.rows)
+      r.copyWith(approveLabel: null, cancel: null),
+  ],
+);
+
+/// 이 id 들의 후보(큐 0).
+RuleChangeGateVm _candidates(List<String> ids) {
+  final RuleChangeGateVm vm = _vm('first_candidate');
+  return vm.copyWith(
+    candidates: <RuleChangeCandidateRow>[
+      for (final String id in ids)
+        vm.candidates.single.copyWith(candidateId: id),
+    ],
+  );
 }
 
 /// 이 글자가 그 열쇠 카드 안에 있나.
@@ -848,6 +906,376 @@ void main() {
     await t.pump();
     expect(t.takeException(), isNull);
     expect(find.byType(RuleChangeGateScreen), findsNothing);
+  });
+
+  testWidgets('🔴 요청 → 거두기: 다시 선 후보의 요청 폼은 닫혀 있고 다섯 칸이 비어 있다(옛 저널 글 0)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, cooling);
+    await _cancel(t, cooling.rows.single.requestId);
+    await _show(t, repo, first);
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 위에 겹친 같은 화면에서 거두고 돌아와도 아래 화면의 요청 폼은 닫힌 빈 폼이다', (
+    WidgetTester t,
+  ) async {
+    t.view.physicalSize = const Size(800, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final _Repo repo = _Repo();
+    addTearDown(repo.close);
+    final GlobalKey<NavigatorState> nav = GlobalKey<NavigatorState>();
+    Widget page() => const Scaffold(body: RuleChangeGateScreen());
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          safetyRuleChangeGateRepositoryProvider.overrideWithValue(repo),
+          safetyActionsProvider.overrideWithValue(_Accepts()),
+        ],
+        child: MaterialApp(navigatorKey: nav, home: page()),
+      ),
+    );
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, cooling);
+    unawaited(
+      nav.currentState!.push<void>(
+        MaterialPageRoute<void>(builder: (BuildContext _) => page()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _cancel(t, cooling.rows.single.requestId);
+    await _show(t, repo, first);
+    nav.currentState!.pop();
+    await t.pumpAndSettle();
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 다시 선 후보를 열어 바로 확인하면 빈 글이 간다(지난 저널 근거로 새 요청이 서지 않는다)', (
+    WidgetTester t,
+  ) async {
+    final _Actions actions = _Actions();
+    final _Repo repo = await _pump(t, actions: actions);
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, _vm('cooling'));
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _submitRequest(t);
+    expect(
+      actions.requests.last,
+      RuleChangeRequestSubmission(
+        candidateId: id,
+        reason: '',
+        rollbackMethod: '',
+        rationaleBefore: '',
+        expectedOutcome: '',
+        ruleCited: '',
+      ),
+    );
+  });
+
+  testWidgets('🔴 적기만 하고 내지 않은 글도 — 빠졌다 다시 선 후보는 빈 폼(닫아 둔 폼도 같다)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    for (final bool closed in <bool>[false, true]) {
+      await _show(t, repo, first);
+      await _openRequest(t, id);
+      await _write(t, '옛');
+      if (closed) await _openRequest(t, id);
+      expect(_formOpen(), !closed);
+      await _show(t, repo, _vm('empty'));
+      await _show(t, repo, first);
+      expect(_formOpen(), isFalse, reason: 'closed=$closed');
+      await _openRequest(t, id);
+      expect(_written(t), _blank, reason: 'closed=$closed');
+      await _openRequest(t, id);
+    }
+  });
+
+  testWidgets('거부돼 남은 후보 = 목록이 다시 와도 열린 폼 · 쓰던 글 그대로(고쳐 다시 낸다)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Actions());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    await _show(t, repo, first);
+    await _openRequest(t, first.candidates.single.candidateId);
+    await _write(t, '쓰던');
+    await _submitRequest(t);
+    expect(find.text(_kRejected), findsOneWidget);
+    await _show(
+      t,
+      repo,
+      first.copyWith(asOf: first.asOf.copyWith(label: '기준 2')),
+    );
+    expect(_formOpen(), isTrue);
+    expect(_written(t), _filled('쓰던'));
+  });
+
+  testWidgets('같은 후보의 폼을 닫았다 다시 열면 쓰던 글 그대로', (WidgetTester t) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '쓰던');
+    await _openRequest(t, id);
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _filled('쓰던'));
+  });
+
+  testWidgets('🔴 잠겼다 풀린 것 = 같은 후보다 — 열린 폼 · 쓰던 글 그대로', (WidgetTester t) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    await _show(t, repo, first);
+    await _openRequest(t, first.candidates.single.candidateId);
+    await _write(t, '쓰던');
+    await _show(t, repo, _locked(first));
+    expect(_formOpen(), isFalse);
+    await _show(t, repo, first);
+    expect(_formOpen(), isTrue);
+    expect(_written(t), _filled('쓰던'));
+  });
+
+  testWidgets('🔴 요청이 선 채 잠겼다 풀린 뒤 거둬도 다시 선 후보는 닫힌 빈 폼', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, _locked(cooling));
+    await _show(t, repo, cooling);
+    await _cancel(t, cooling.rows.single.requestId);
+    await _show(t, repo, first);
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 요청이 잠긴 동안 거둬진 채 풀려도 낸 글은 남지 않는다(닫힌 빈 폼)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm cooling = _vm('cooling');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, cooling);
+    await _show(t, repo, _locked(cooling));
+    await _show(t, repo, _locked(first));
+    await _show(t, repo, first);
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 다른 후보(설정 지문이 바뀜)를 열면 빈 폼 — 앞 후보에 적은 글을 물려주지 않는다', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    await _show(t, repo, first);
+    await _openRequest(t, first.candidates.single.candidateId);
+    await _write(t, '옛');
+    await _show(t, repo, _candidates(<String>['cand-b']));
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, 'cand-b');
+    expect(_written(t), _blank);
+    // 낸 뒤 큐에 남은 채 새 후보가 서도 같다.
+    await _write(t, '둘째');
+    await _submitRequest(t);
+    await _show(
+      t,
+      repo,
+      _candidates(<String>['cand-c']).copyWith(rows: _queue(1).rows),
+    );
+    await _openRequest(t, 'cand-c');
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('다른 후보가 새로 서도 · 다른 후보가 빠졌다 다시 서도 쓰던 후보의 열린 폼 · 글은 그대로', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    await _show(t, repo, _candidates(<String>['cand-a']));
+    await _openRequest(t, 'cand-a');
+    await _write(t, '쓰던');
+    for (final List<String> ids in <List<String>>[
+      <String>['cand-a', 'cand-b'],
+      <String>['cand-a'],
+      <String>['cand-a', 'cand-b'],
+    ]) {
+      await _show(t, repo, _candidates(ids));
+      expect(_formOpen(), isTrue, reason: '$ids');
+      expect(_written(t), _filled('쓰던'), reason: '$ids');
+    }
+  });
+
+  testWidgets('승인 폼을 열어 보고 돌아와도 쓰던 요청 글은 그대로(승인 폼 = 다른 칸)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm approvable = _vm('approvable');
+    final String id = first.candidates.single.candidateId;
+    final String rid = approvable.rows.single.requestId;
+    await _show(t, repo, first.copyWith(rows: approvable.rows));
+    await _openRequest(t, id);
+    await _write(t, '쓰던');
+    await t.ensureVisible(find.byKey(Key('m59-approve-open-$rid')));
+    await t.tap(find.byKey(Key('m59-approve-open-$rid')));
+    await t.pump();
+    expect(_formOpen(), isFalse);
+    expect(find.byKey(const Key('m59-approve-submit')), findsOneWidget);
+    await _openRequest(t, id);
+    expect(_written(t), _filled('쓰던'));
+  });
+
+  testWidgets('🔴 승인 폼이 열려 있을 때 후보가 다시 서면 요청 칸만 비운다(열린 승인 폼 · 고름은 그대로)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final RuleChangeGateVm approvable = _vm('approvable');
+    final String id = first.candidates.single.candidateId;
+    final String rid = approvable.rows.single.requestId;
+    final RuleChangeGateVm both = first.copyWith(rows: approvable.rows);
+    await _show(t, repo, both);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await t.ensureVisible(find.byKey(Key('m59-approve-open-$rid')));
+    await t.tap(find.byKey(Key('m59-approve-open-$rid')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('m59-golden-no')));
+    await t.enterText(find.byKey(const Key('m59-approver')), '발주자');
+    await t.tap(find.byKey(const Key('m59-third')));
+    await t.pump();
+    await _show(t, repo, approvable);
+    await _show(t, repo, both);
+    expect(find.byKey(const Key('m59-approve-submit')), findsOneWidget);
+    expect(find.text('발주자'), findsOneWidget);
+    expect(
+      t.widget<ChoiceChip>(find.byKey(const Key('m59-golden-no'))).selected,
+      isTrue,
+    );
+    expect(
+      t.widget<CheckboxListTile>(find.byKey(const Key('m59-third'))).value,
+      isTrue,
+    );
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 내는 중에 후보가 다시 서도 낸 글은 그대로 갔고 · 폼은 닫힌 빈 폼 · 이번 결과는 남는다', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> done = Completer<SafetyActionResult>();
+    final _Repo repo = await _pump(
+      t,
+      actions: _Later(<Future<SafetyActionResult>>[done.future]),
+    );
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, _vm('empty'));
+    await _show(t, repo, first);
+    expect(_formOpen(), isFalse);
+    done.complete(
+      _result(SafetyActionId.ruleChangeRequest, 'RULE_CHANGE_BASE_STALE'),
+    );
+    await t.pump();
+    await t.pump();
+    expect(
+      _in('m59-cand-$id', '$_kRequested (RULE_CHANGE_BASE_STALE)'),
+      findsOneWidget,
+    );
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 목록이 결과보다 먼저 와도 낸 글은 다시 선 후보에 되살아나지 않는다(닫힌 빈 폼)', (
+    WidgetTester t,
+  ) async {
+    final Completer<SafetyActionResult> done = Completer<SafetyActionResult>();
+    final _Repo repo = await _pump(
+      t,
+      actions: _Later(<Future<SafetyActionResult>>[done.future]),
+    );
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _submitRequest(t);
+    await _show(t, repo, _vm('cooling'));
+    done.complete(_result(SafetyActionId.ruleChangeRequest, null));
+    await t.pump();
+    await t.pump();
+    expect(find.text(_kRequested), findsOneWidget);
+    await _show(t, repo, first);
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, id);
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 다시 선 뒤 새로 적은 글은 그대로 간다(비우기는 빠졌을 때뿐)', (WidgetTester t) async {
+    final _Actions actions = _Actions();
+    final _Repo repo = await _pump(t, actions: actions);
+    final RuleChangeGateVm first = _vm('first_candidate');
+    final String id = first.candidates.single.candidateId;
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '옛');
+    await _show(t, repo, _vm('empty'));
+    await _show(t, repo, first);
+    await _openRequest(t, id);
+    await _write(t, '새');
+    await _show(
+      t,
+      repo,
+      first.copyWith(asOf: first.asOf.copyWith(label: '기준 2')),
+    );
+    expect(_written(t), _filled('새'));
+    await _submitRequest(t);
+    expect(actions.requests.single.reason, '새 1');
+    expect(actions.requests.single.ruleCited, '새 5');
   });
 
   testWidgets('🔴 쓰기 주입 null(뷰어) = 요청 · 승인 · 취소 버튼 0', (WidgetTester t) async {
