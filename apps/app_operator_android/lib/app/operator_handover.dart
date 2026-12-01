@@ -417,7 +417,6 @@ class OperatorHandover {
       },
       // 🔴 모의 마감 = CLOSE 행 · 지움(S5 DISCARD)은 모의 파일 연결을 닫은 뒤 = 기동 복구 몫(`deleteClosedSimLedger` · 다음 조각).
       finish: () async {
-        _rt.files.liveForBoot();
         finishSimToAuto(liveDb: live!, simDb: sim, clock: _rt.clock);
       },
     );

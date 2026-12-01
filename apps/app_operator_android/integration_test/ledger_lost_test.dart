@@ -1,7 +1,7 @@
 // 🆕 미결 295(설계 13 §8 R315) 에뮬레이터 확인 — 실제 파일 시스템 · 실제 호스트(Kotlin FGS)에서 있어야 할 원장이 없는 기동:
 //   ① 첫 실행 = 원장을 만든다(옆 이름이 남지 않는다 · 없는 파일의 «크기»가 «없음»으로 읽힌다) ② 실전으로 넘어간 폰의 실전 파일이 사라짐 →
 //   FGS = `DB_OPEN_FAILED` · 빈 화면 한 줄 · 새로 만들지 않는다 ③ 잘린 실전 파일(0바이트) = 거부 · 그대로 ④ 열린 채 파일이 지워짐
-//   (POSIX 는 지워진다) = 거부.
+//   (POSIX 는 지워진다) = 거부 ⑤ 모의를 잃음 = 거부.
 //
 // 🔴 로컬 실측용(CI 밖 — 기기가 있어야 돈다) · 키 · 계좌 0 · 바깥 망 0 · 앱의 실제 원장 폴더를 만지지 않는다(시험 폴더).
 // 실행: `flutter test integration_test/ledger_lost_test.dart -d emulator-5554` · 표지 `IT_R315_*` 마다 6초 멈춘다(바깥에서
@@ -146,11 +146,30 @@ void main() {
     final File live = File('$dir/${LedgerFile.live.fileName}');
     live.renameSync('${live.path}.moved');
     expect(refused(files.liveForBoot, LedgerFile.live), isTrue);
+    // 같은 이름이 돌아와도 이 프로세스의 연결로는 돌지 않는다 · 새로 열면 열린다.
     File('${live.path}.moved').renameSync(live.path);
-    expect(files.liveForBoot(), isNotNull);
-    live.deleteSync();
     expect(refused(files.liveForBoot, LedgerFile.live), isTrue);
+    final LedgerFiles again = LedgerFiles.open(dir, clock: clock);
+    addTearDown(again.close);
+    expect(again.liveForBoot(), isNotNull);
+    live.deleteSync();
+    expect(refused(again.liveForBoot, LedgerFile.live), isTrue);
     File('$dir/${LedgerFile.sim.fileName}').deleteSync();
-    expect(refused(files.liveForBoot, LedgerFile.sim), isTrue);
+    expect(refused(again.liveForBoot, LedgerFile.sim), isTrue);
+  });
+
+  testWidgets('🔴 모의를 잃음(실전 파일은 있다) = 거부 · 새로 만들지 않는다', (
+    WidgetTester tester,
+  ) async {
+    final String dir = await freshDir('r315_it_d');
+    final LedgerFiles files = LedgerFiles.open(dir, clock: clock);
+    mode(files.openLive(), LedgerFile.live);
+    files.close();
+    drop(dir, LedgerFile.sim);
+    expect(
+      refused(() => LedgerFiles.open(dir, clock: clock), LedgerFile.sim),
+      isTrue,
+    );
+    expect(File('$dir/${LedgerFile.sim.fileName}').existsSync(), isFalse);
   });
 }
