@@ -37,6 +37,9 @@ final Map<String, void Function(File f)> _breaks =
         "VALUES (99, '2026-12-01T00:00:00.000Z', 'x')",
       ),
       '판 행 없음': (File f) => _sql(f, 'DELETE FROM schema_version'),
+      // 🆕 R289(#378) — 판 번호는 같은데 표 본문이 다른 파일.
+      '표 본문 다름 · 남는 표': (File f) => _sql(f, 'CREATE TABLE extra_r299 (a TEXT)'),
+      '표 본문 다름 · 없는 표': (File f) => _sql(f, 'DROP TABLE self_report_balance'),
       'SQLite 파일이 아님': (File f) =>
           f.writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true),
     };
