@@ -83,9 +83,10 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
       ),
       openDiffs: open,
       auditLinks: selfAuditLinksOf(
-        flagSetDay: flagAt == null ? null : TradeDate(kstDateText(flagAt)),
+        flagSetAtUtc: flagAt,
         accounts: accounts,
         latestZeroError: zero,
+        zeroErrorFiledAtUtc: src.zeroErrorFiledAt(),
         lastVerified: last,
         openDiffAccounts: selfAuditOpenDiffAccountsOf(open),
         kr: _rt.calendars.kr,

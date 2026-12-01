@@ -10,7 +10,8 @@
 //    🔴 이 패키지는 Decimal 을 쓰지 않는다 — 원천 사실만 읽어 넘긴다(셈 · 판정 = core `selfReportLedgerCashOf`).
 // 🆕 R280(01 §8 미결 226 · 계약 v1.37 §46 K320 · K321 ④) — 0오차 실사 = 그 계좌의 기준일까지 열린 자가 보고 차이 가운데 🔴 R291 그
 //    실사가 대조한 축 전부 RESOLVED(현금을 대조하지 않은 실사는 현금 차이를 닫지 않는다 — core `selfReportAuditClosesAxis`) · 그 뒤
-//    `ADVICE_LEDGER_UNVERIFIED` 가 서 있고 대응 계좌 전부가 발동한 날 이후 기준일 0오차면 같은 트랜잭션에서 내린다(수동 해제 0).
+//    `ADVICE_LEDGER_UNVERIFIED` 가 서 있고 대응 계좌 전부가 발동한 날 이후 기준일 0오차(🔴 R302 발동 뒤에 낸 것만)면 같은
+//    트랜잭션에서 내린다(수동 해제 0).
 //    🔴 같은 달 · 같은 계좌 다시 실사 = 없다(위 «한 번» 그대로) — 결과가 원장 값을 보여 준 뒤 같은 기준일을 다시 받으면 그 숫자를 옮겨
 //    적는 것으로 0오차가 된다(앵커링 · 02 §3-10) → 계약 창 = 01 §8 미결 260.
 // 🆕 R281(01 §8 미결 256 · 계약 v1.42 §51) — 실사 행에 제출 순간의 현금 축 판정(`cash_check` · `cash_tolerance_krw`)을 같이 적고
@@ -327,7 +328,7 @@ class SqliteSelfReportSource {
         payloadDigest: selfReportPayloadDigestOf(wire),
       );
       // 🆕 R280(K321 ④) — 플래그 해제 = 같은 트랜잭션(서 있고 · 대응 계좌 전부가 발동한 날 이후 기준일 0오차 · 🔴 R291 마지막 실사가
-      // 0오차 · 열린 차이 0).
+      // 0오차 · 열린 차이 0 · 🔴 R302 발동 뒤에 낸 실사).
       releaseAdviceLedgerUnverifiedIn(
         _db,
         accounts: accounts,
@@ -384,24 +385,46 @@ class SqliteSelfReportSource {
   );
 }
 
-/// 🆕 R280 — 계좌 → 가장 늦은 0오차 실사 기준일(실사가 있고 그 실사가 남긴 차이 행 0 — 상태 무관 · `zeroErrorAudit` 와 같은 뜻: 나중
-/// 0오차 실사가 닫은 옛 차이도 «0오차 아님» 그대로 · 없음 = 빠짐).
-Map<String, TradeDate> latestZeroErrorByAccountIn(Database db) {
+/// 0오차 실사 하나 — 기준일 · 낸 시각(원장 `reported_at` · UTC · 읽지 못함 = null).
+typedef ZeroErrorAudit = ({TradeDate asOf, DateTime? filedAtUtc});
+
+/// 🆕 R280 — 계좌 → 가장 늦은 0오차 실사 기준일([latestZeroErrorAuditsIn] 의 기준일 · 미처리 갭의 원천).
+Map<String, TradeDate> latestZeroErrorByAccountIn(Database db) =>
+    <String, TradeDate>{
+      for (final MapEntry<String, ZeroErrorAudit> e in latestZeroErrorAuditsIn(
+        db,
+      ).entries)
+        e.key: e.value.asOf,
+    };
+
+DateTime? _earlier(DateTime? a, DateTime? b) =>
+    a == null || b == null ? null : (a.isBefore(b) ? a : b);
+
+/// 계좌 → 가장 늦은(기준일) 0오차 실사(실사가 있고 그 실사가 남긴 차이 행 0 — 상태 무관 · `zeroErrorAudit` 와 같은 뜻: 나중 0오차
+/// 실사가 닫은 옛 차이도 «0오차 아님» 그대로 · 없음 = 빠짐) · 🆕 R302 낸 시각 = 그 실사의 것(가장 늦게 낸 실사의 것이 아니다) · 같은
+/// 기준일 · 계좌 줄이 둘(원장에 직접 든 줄)이면 먼저 낸 시각 · 하나라도 읽지 못하면 모름(닫힌 쪽).
+Map<String, ZeroErrorAudit> latestZeroErrorAuditsIn(Database db) {
   final Set<(String, String)> withDiff = <(String, String)>{
     for (final StoredLedgerDiff d in storedLedgerDiffs(db))
       if (d.pair == LedgerPair.canonSelfReport)
         if (selfReportAccountOfDelta(d.delta) case final String a)
           (d.authoredDate.yyyyMmDd, a),
   };
-  final Map<String, TradeDate> out = <String, TradeDate>{};
+  final Map<String, ZeroErrorAudit> out = <String, ZeroErrorAudit>{};
   for (final Row r in db.select(
-    'SELECT DISTINCT as_of_trade_date AS d, account_alias AS a FROM self_report_balance '
-    'ORDER BY as_of_trade_date DESC, account_alias',
+    'SELECT as_of_trade_date AS d, account_alias AS a, reported_at AS t FROM self_report_balance '
+    'ORDER BY as_of_trade_date DESC, account_alias, report_id',
   )) {
     final String a = r['a'] as String;
     final String d = r['d'] as String;
-    if (out.containsKey(a) || withDiff.contains((d, a))) continue;
-    out[a] = TradeDate(d);
+    if (withDiff.contains((d, a))) continue;
+    final DateTime? t = DateTime.tryParse(r['t'] as String)?.toUtc();
+    final ZeroErrorAudit? p = out[a];
+    if (p == null) {
+      out[a] = (asOf: TradeDate(d), filedAtUtc: t);
+    } else if (p.asOf.yyyyMmDd == d) {
+      out[a] = (asOf: p.asOf, filedAtUtc: _earlier(p.filedAtUtc, t));
+    }
   }
   return out;
 }

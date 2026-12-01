@@ -14,7 +14,8 @@
 //    · 발동 = 신뢰 등급이 `UNVERIFIABLE` 로 내려갈 때(미처리 갭 ≥ 강등 문턱) — 🔴 문턱 = 01 §8 미결 118 ⓐ 발주자 수치 대기 →
 //      값이 없으면 발동 0(엔진 기본값 · 상수 0 — 새 수치를 짓지 않는다).
 //    · 해제 = 발동한 날(한국 날) 이후 기준일의 실사가 대응 계좌 전부에서 0오차 — 실사를 적는 그 트랜잭션에서 내린다(ds `record`) ·
-//      🔴 R291 — 그 계좌의 마지막 실사가 0오차이고 열린 자가 보고 차이가 없을 때만 센다(0오차 뒤의 차이를 무시하지 않는다).
+//      🔴 R291 — 그 계좌의 마지막 실사가 0오차이고 열린 자가 보고 차이가 없을 때만 센다(0오차 뒤의 차이를 무시하지 않는다) ·
+//      🔴 R302 — 그 0오차 실사를 **발동 뒤에** 냈을 때만 센다(같은 날 기준일을 발동 앞에 낸 실사 = 세지 않는다 · 미결 268).
 // 🔴 보관 명령(B18 · K319) 검토 = 일괄 확정 하나 — `review_id` = 지금 보관 묶음 스냅숏(접수 차례 명령 id 의 지문) ·
 //    확정 = 그 묶음의 `HELD_FOR_INTEGRITY` 전부 → `RECEIVED`(상태 기계 무변경) · 그 뒤 = 보통 소비 규칙.
 //    🔴 지금은 막아 둔다 — 묶음 전부를 다시 처리할 수 있을 때만(계약 v1.43 K382 · 원문 = 기기 로컬 내구 큐 ⓐ) · 운영 앱이 큐를 잇고
@@ -326,29 +327,40 @@ Set<String> selfAuditOpenDiffAccountsOf(Iterable<StoredLedgerDiff> diffs) =>
           if (selfReportAccountOfDelta(d.delta) case final String a) a,
     };
 
-/// 🔴 그 계좌가 해제에 세이나(R291 · K321 ④) — 셋 다: 발동한 날 이후 기준일의 0오차 실사가 있다 · 그것이 그 계좌의 **마지막** 실사다
-/// (그 뒤 실사가 차이를 남겼으면 세지 않는다 — 차이 행이 다른 길로 닫혔어도) · 열린 자가 보고 차이가 없다(대조하지 않은 현금 차이 ·
-/// 늦게 낸 옛 달의 차이 포함).
+/// 플래그가 발동한 한국 날(기준일과 견주는 날).
+TradeDate _flagDay(DateTime flagSetAtUtc) =>
+    TradeDate(kstDateText(flagSetAtUtc));
+
+/// 🔴 그 계좌가 해제에 세이나(R291 · R302 · K321 ④) — 넷 다: 발동한 날(한국 날) 이후 기준일의 0오차 실사가 있다 · 🔴 R302 그 실사를 낸
+/// 시각([zeroErrorFiledAtUtc])이 발동 시각**보다 뒤**다(같은 날 기준일을 발동 앞에 · 같은 시각에 냈으면 세지 않는다 · 낸 시각 모름 =
+/// 세지 않는다) · 그것이 그 계좌의 **마지막** 실사다(그 뒤 실사가 차이를 남겼으면 세지 않는다 — 차이 행이 다른 길로 닫혔어도) · 열린 자가
+/// 보고 차이가 없다(대조하지 않은 현금 차이 · 늦게 낸 옛 달의 차이 포함).
 bool _releaseReady(
   String account, {
-  required TradeDate flagSetDay,
+  required DateTime flagSetAtUtc,
   required Map<String, TradeDate> latestZeroError,
+  required Map<String, DateTime> zeroErrorFiledAtUtc,
   required Map<String, TradeDate> lastVerified,
   required Set<String> openDiffAccounts,
 }) {
   final TradeDate? zero = latestZeroError[account];
-  return _covers(zero, flagSetDay) &&
+  final DateTime? filed = zeroErrorFiledAtUtc[account];
+  return _covers(zero, _flagDay(flagSetAtUtc)) &&
+      filed != null &&
+      filed.isAfter(flagSetAtUtc) &&
       zero == lastVerified[account] &&
       !openDiffAccounts.contains(account);
 }
 
-/// 🔴 플래그 해제(K321 ④) — 대응 계좌 전부가 발동한 날([flagSetDay] · 한국 날) 이후 기준일의 0오차 실사를 가졌다 · 대응 계좌 0 =
+/// 🔴 플래그 해제(K321 ④) — 대응 계좌 전부가 발동한 날([flagSetAtUtc] 의 한국 날) 이후 기준일의 0오차 실사를 가졌다 · 대응 계좌 0 =
 /// 풀지 않는다(실사로 풀 길이 없으면 사람 해제도 없다 — 계좌 대응이 먼저) · 🔴 R291 — 마지막 실사([lastVerified])가 0오차가 아니거나
-/// 열린 자가 보고 차이([openDiffAccounts])가 남은 계좌는 세지 않는다.
+/// 열린 자가 보고 차이([openDiffAccounts])가 남은 계좌는 세지 않는다 · 🔴 R302 — 그 0오차 실사를 낸 시각([zeroErrorFiledAtUtc] ·
+/// [latestZeroError] 와 같은 실사)이 발동 시각 뒤가 아니면 세지 않는다.
 bool adviceLedgerUnverifiedReleaseOf({
-  required TradeDate flagSetDay,
+  required DateTime flagSetAtUtc,
   required List<String> accounts,
   required Map<String, TradeDate> latestZeroError,
+  required Map<String, DateTime> zeroErrorFiledAtUtc,
   required Map<String, TradeDate> lastVerified,
   required Set<String> openDiffAccounts,
 }) =>
@@ -356,8 +368,9 @@ bool adviceLedgerUnverifiedReleaseOf({
     accounts.every(
       (String a) => _releaseReady(
         a,
-        flagSetDay: flagSetDay,
+        flagSetAtUtc: flagSetAtUtc,
         latestZeroError: latestZeroError,
+        zeroErrorFiledAtUtc: zeroErrorFiledAtUtc,
         lastVerified: lastVerified,
         openDiffAccounts: openDiffAccounts,
       ),
@@ -382,25 +395,28 @@ String? selfAuditReleaseMonthOf(TradeDate flagSetDay, ExchangeCalendar kr) {
 }
 
 /// 🔴 0오차 실사가 아직 필요한 계좌 링크(K318 `auditLinks`) — 플래그가 서 있을 때만 · 대응 계좌 차례 · 해제에 세이지 않는 계좌
-/// (발동 뒤 기준일 0오차가 없다 · 🔴 R291 마지막 실사가 차이 · 열린 차이가 남음 — 해제 판정과 같은 한 셈) · 목적지 = 해제에 필요한
-/// 달의 그 계좌 `L-3` — 🔴 그 달을 이미 실사했으면([lastVerified]) 그 뒤 첫 달(같은 달 다시 실사 = 없다 — 결과만 열리는 막다른 길로
-/// 보내지 않는다).
+/// (발동 뒤 기준일 0오차가 없다 · 🔴 R291 마지막 실사가 차이 · 열린 차이가 남음 · 🔴 R302 발동 앞에 낸 실사 — 해제 판정과 같은 한 셈) ·
+/// 목적지 = 해제에 필요한 달의 그 계좌 `L-3` — 🔴 그 달을 이미 실사했으면([lastVerified]) 그 뒤 첫 달(같은 달 다시 실사 = 없다 —
+/// 결과만 열리는 막다른 길로 보내지 않는다).
 List<LinkAction> selfAuditLinksOf({
-  required TradeDate? flagSetDay,
+  required DateTime? flagSetAtUtc,
   required List<String> accounts,
   required Map<String, TradeDate> latestZeroError,
+  required Map<String, DateTime> zeroErrorFiledAtUtc,
   required Map<String, TradeDate> lastVerified,
   required Set<String> openDiffAccounts,
   required ExchangeCalendar kr,
 }) {
-  final TradeDate? f = flagSetDay;
-  if (f == null) return const <LinkAction>[];
+  final DateTime? at = flagSetAtUtc;
+  if (at == null) return const <LinkAction>[];
+  final TradeDate f = _flagDay(at);
   final List<LinkAction> out = <LinkAction>[];
   for (final String a in accounts) {
     if (_releaseReady(
       a,
-      flagSetDay: f,
+      flagSetAtUtc: at,
       latestZeroError: latestZeroError,
+      zeroErrorFiledAtUtc: zeroErrorFiledAtUtc,
       lastVerified: lastVerified,
       openDiffAccounts: openDiffAccounts,
     )) {
