@@ -27,6 +27,7 @@ import 'package:core_engine/core_engine.dart'
         LiveObservationConfig,
         Market,
         OperationsConfig,
+        OrderBroker,
         SecretVault,
         TrustedClock,
         frozenExchangeCalendar,
@@ -72,6 +73,8 @@ import '../engine/engine_boot.dart' show BootInputs, registryLiveKeysVerified;
 import '../engine/fgs_status_source.dart'
     show UnknownTrustedClock, fgsNoticeForLedgerRefused;
 import '../engine/job_runners.dart' show JobContext, composeJobRunners;
+import '../engine/kill_cancel.dart'
+    show killBrokersFor, killFollowUpOf, withKillFollowUp;
 import '../engine/kis_sessions.dart';
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
 import '../engine/ledger_files.dart';
@@ -283,10 +286,7 @@ Future<OperatorEngine> _assemble(
       ? runtime.deviceId
       : await deviceIdOrNull(ops);
   final HealthchecksClient watch = HealthchecksClient(net, vault);
-  final JobParts parts = operatorJobParts(
-    KisSessions(vault: vault, http: net),
-    net,
-  );
+  final JobParts parts = _kisParts;
   return OperatorEngine(
     openFiles: () => runtime?.files ?? LedgerFiles.open(dir!, clock: clock),
     calendars: cals,
@@ -307,14 +307,24 @@ Future<OperatorEngine> _assemble(
     ledgerOpened: ledgerOpened,
     fgsClear: fgsClear,
     // 🆕 E11m-a(R274) — 회차 앞 뷰어 명령 소비(실행 묶음의 당김 · ack 포트 · 원격 리스 원천 — 없으면 소비 0).
-    commands: commandConsumeHookOf(
-      reader: runtime?.commandOpen,
-      pusher: runtime?.opsPusher,
-      leaseRemote: runtime?.leaseRemote,
-      deviceId: deviceId,
-      trusted: trusted,
-      clock: clock,
-      calendars: cals,
+    // 🆕 R309(01 §8 미결 239) — 그 뒤 킬스위치 이어서(실계좌 ∧ 켜짐 — 아직 안 부른 취소 · 원장 맞춤).
+    commands: withKillFollowUp(
+      commandConsumeHookOf(
+        reader: runtime?.commandOpen,
+        pusher: runtime?.opsPusher,
+        leaseRemote: runtime?.leaseRemote,
+        deviceId: deviceId,
+        trusted: trusted,
+        clock: clock,
+        calendars: cals,
+        killBrokersOf: _killBrokers,
+      ),
+      killFollowUpOf(
+        brokersOf: _killBrokers,
+        clock: clock,
+        trusted: trusted,
+        calendars: cals,
+      ),
     ),
   );
 }
@@ -416,6 +426,20 @@ Future<String?> deviceIdOrNull(AndroidOps ops) async {
     return null;
   }
 }
+
+/// 🆕 R309 — 🔴 KIS 부품은 프로세스에 하나(유량 문 · 토큰 = 앱키 하나에 하나 — 둘이면 유량을 넘는다): 엔진 회차 · 정정 직전 재대사 · 킬스위치
+/// 취소가 같이 쓴다(처음 쓸 때 만든다 · 키는 쓸 때마다 금고에서 다시 읽는다).
+final JobParts _kisParts = () {
+  final http.Client net = http.Client();
+  return operatorJobParts(
+    KisSessions(vault: AndroidSecretVault(), http: net),
+    net,
+  );
+}();
+
+/// 🆕 R309 — 킬스위치 취소 브로커(부를 때마다 새 묶음 — 앞 실패를 물고 있지 않게).
+Map<String, OrderBroker> _killBrokers(RunMode mode) =>
+    killBrokersFor(mode, _kisParts);
 
 /// 조립 앱의 실물 잡 부품(R97) — 일봉 원천 = 모드 세트의 KIS 클라이언트(하나) · FRED 는 키 없이 CSV ·
 /// 🆕 E11q-c1d(R207 · 실전 개시) 실전 계좌 브로커 = 별칭 → 세트의 KIS 계좌 클라이언트(같은 앱키 = 유량 문 · 토큰 하나).
@@ -574,6 +598,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
         AndroidSecretVault(),
         supabaseAuth,
       ),
+      // 🆕 R309(01 §8 미결 239) — 킬스위치 미체결 취소의 브로커(실계좌만 · 엔진과 같은 KIS 부품).
+      killBrokers: _killBrokers,
       // 🆕 E16j-a(R227 · 미결 217 ⓒ) — 정정 직전 재대사(주문 잡과 같은 브로커 조립 · 쓰기 0 · 못 하면 null).
       freshRecon: (OperatorView v, TradeDate day) => operatorFreshReconIds(
         db: v.db,
@@ -583,10 +609,7 @@ Future<OperatorRuntime?> openOperatorRuntime({
           kr: frozenExchangeCalendar(Market.kr),
           us: frozenExchangeCalendar(Market.us),
         ),
-        parts: operatorJobParts(
-          KisSessions(vault: AndroidSecretVault(), http: http.Client()),
-          http.Client(),
-        ),
+        parts: _kisParts,
         tradeDate: day,
       ),
     );

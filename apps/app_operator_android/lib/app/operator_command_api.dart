@@ -77,6 +77,7 @@ import 'package:data_sync/data_sync.dart'
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, ResultSet;
 
+import '../engine/kill_cancel.dart' show killBrokersOrNone;
 import 'operator_ledger_gate.dart' show operatorLedgerClosed;
 import 'operator_ops_summary.dart' show operatorRebalanceSourceOf;
 import 'operator_runtime.dart';
@@ -196,8 +197,8 @@ class OperatorCommandApi implements CommandApi {
   @override
   Future<CommandReceipt> activateKillSwitch() async {
     // 🆕 E11q-b1a(R178) — 이 폰 로컬 단락(R57 B7): 차단이 먼저(엔진 `activateKillSwitch` — 이미 켜져 있으면 첫 발동 시각 유지) ·
-    //    미체결 취소 = 취소 경로를 넘기지 않는다(모의 가상 취소는 원장에 남지 않는다 → 엔진이 `NO_BROKER` 로 «그대로 남습니다» 보고 ·
-    //    실계좌 취소 경로 = 트랙 C) · 채널 = app · 접수증 글자 = 엔진. 확인 대화 · 인자 0(K149).
+    //    미체결 취소 = 🆕 R309(01 §8 미결 239) 실계좌 = 계좌 브로커(`killBrokers` · 같은 KIS 부품) · 모의 = 빈 묶음(가상 취소는 원장에 남지
+    //    않는다 → 엔진이 `NO_BROKER` 로 «그대로 남습니다» 보고) · 채널 = app · 접수증 글자 = 엔진. 확인 대화 · 인자 0(K149).
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('킬스위치 발동: 화면 상태 없음(온보딩 전)');
     final String? deviceId = _rt.deviceId;
@@ -210,6 +211,10 @@ class OperatorCommandApi implements CommandApi {
     if (closed != null) return closed;
     final ({String commandId, String nonce, String payloadDigest}) c =
         issueKillCommand(payload: const <String, Object?>{}, random: _random);
+    final Map<String, OrderBroker> brokers = killBrokersOrNone(
+      _rt.killBrokers,
+      v.flags.runMode,
+    );
     final KillCommandResult r =
         await SqliteKillSwitchStore(
           v.db,
@@ -218,7 +223,9 @@ class OperatorCommandApi implements CommandApi {
         ).activateLocal(
           commandId: c.commandId,
           payloadDigest: c.payloadDigest,
-          brokers: const <String, OrderBroker>{},
+          brokers: brokers,
+          // 🆕 R309 — 취소(망)가 느려도 FGS BLOCKED 는 차단 직후에 — 끝나면 아래 깨어남이 이어서 원장을 맞춘다.
+          onBlocked: brokers.isEmpty ? null : () => _wakeIf(true),
           channel: 'app', // 원장 채널 규약(`kill_switch_event.channel` — app · viewer · web · messenger · file)
           deviceLabel: KillSwitchScreenTexts.operatorPhone,
         );
@@ -553,13 +560,21 @@ class OperatorCommandApi implements CommandApi {
           submission,
           journalDecisionId: 'KS-CHK-${c.commandId}',
         );
+    final SqliteKillSwitchStore store = SqliteKillSwitchStore(
+      v.db,
+      clock: _rt.clock,
+      trusted: _rt.trusted,
+    );
+    // 🆕 R309(01 §8 미결 239) — 실계좌에 열린 미체결이 남아 있으면 깨어남(이어서 = 체결 동기)을 먼저 — 브로커에서 이미 취소 · 체결된 것을
+    //    원장이 몰라 «어긋남»(거부 + P0)을 내지 않게. 🔴 판정은 그대로 엔진(맞춘 뒤에도 남았으면 그대로 거부 + P0).
+    if (parsed != null &&
+        v.flags.runMode == RunMode.live &&
+        store.openOrderCount() > 0) {
+      await _rt.wakeNow();
+    }
     final KillCommandResult? r = parsed == null
         ? null
-        : SqliteKillSwitchStore(
-            v.db,
-            clock: _rt.clock,
-            trusted: _rt.trusted,
-          ).confirmChecklist(
+        : store.confirmChecklist(
             commandId: c.commandId,
             payloadDigest: c.payloadDigest,
             answers: parsed.$1,
