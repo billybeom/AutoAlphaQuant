@@ -3,7 +3,10 @@
 // 🔴 발동 = 꺼져 있으면 새 발동 · 켜져 있으면 행 그대로(첫 시각 유지) · 누를 때마다 이력 1행 · 시각 = 신뢰 시각(모르면 기기 시계 — 발동은 막지 않는다).
 // 🔴 확인 · 재개 = core 판정 통과 뒤 한 트랜잭션(저널 + 상태 + 이력 + 명령 기록) · 확인 시각 = 신뢰 시각만.
 // 🔴 같은 command_id 재전달 = 처음 결과 그대로(command_inbox 멱등).
+// 🆕 R309(01 §8 미결 239) — 같은 원장의 취소 시도는 한 줄로(화면 발동 ↔ 깨어남 이어서 · 차단 기록은 기다리지 않는다) · 이번 발동에서 이미 부른
+//    취소는 다시 부르지 않는다(마지막 보고로 본다) · 보고 시각은 늘 앞 보고보다 뒤(시계가 뒤로 가도 마지막 보고가 가려지지 않게).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart';
@@ -47,6 +50,56 @@ KillSwitchRecord readKillSwitchRecord(Database db) {
     activatedByDeviceLabel: r['activated_by'] as String?,
   );
 }
+
+/// 지금 발동 뒤의 마지막 취소 보고(꺼짐 · 보고 없음 = null) — 🔴 시각 비교는 글자가 아니라 시각으로(ISO 소수 자리가 다를 수 있다).
+KillCancelReport? lastKillCancelReport(Database db, KillSwitchRecord r) =>
+    _lastCancelReport(db, r)?.report;
+
+({KillCancelReport report, DateTime atUtc})? _lastCancelReport(
+  Database db,
+  KillSwitchRecord r,
+) {
+  final DateTime? at = r.activatedAtUtc;
+  if (at == null || !killSwitchActive(r)) return null;
+  DateTime? best;
+  String? summary;
+  for (final Row row in db.select(
+    "SELECT occurred_at, summary FROM kill_switch_event WHERE kind = 'CANCEL_REPORT'",
+  )) {
+    final DateTime t = DateTime.parse(row['occurred_at'] as String).toUtc();
+    if (t.isBefore(at)) continue;
+    if (best == null || !t.isBefore(best)) {
+      best = t;
+      summary = row['summary'] as String;
+    }
+  }
+  if (best == null || summary == null) return null;
+  final Map<String, Object?> j = jsonDecode(summary) as Map<String, Object?>;
+  return (
+    report: KillCancelReport(<KillCancelItem>[
+      for (final Object? o
+          in (j['items'] as List<Object?>? ?? const <Object?>[]))
+        if (o case {
+          'intent_id': final String intent,
+          'symbol': final String symbol,
+          'outcome': final String outcome,
+        })
+          KillCancelItem(
+            intent,
+            symbol,
+            KillCancelOutcome.values.firstWhere(
+              (KillCancelOutcome x) => x.wire == outcome,
+              orElse: () => throw StateError('모르는 취소 결과: $outcome'),
+            ),
+            code: (o as Map<String, Object?>)['code'] as String?,
+          ),
+    ], candidatesError: j['candidates_error'] as String?),
+    atUtc: best,
+  );
+}
+
+/// 🆕 R309 — 원장 연결마다 취소 차례의 끝(없음 = 비었음) — 화면과 엔진이 같은 연결을 쓴다(프로세스에 하나).
+final Expando<Future<void>> _cancelTail = Expando<Future<void>>();
 
 /// 🆕 미결 243 ⓒ(설계 13 §8 R276 · 계약 v1.39 K348) — 킬스위치 경보의 낸 곳(`alert_event.source` · 묶음 = 한국 날 · 낸 곳 · 코드).
 const String kKillSwitchAlertSource = 'kill_switch';
@@ -162,8 +215,45 @@ class SqliteKillSwitchStore implements KillSwitchStore {
   Future<void> recordCancelReport(
     KillCancelReport report,
     DateTime atUtc,
-  ) async =>
-      _event('CANCEL_REPORT', atUtc.toUtc(), summary: report.summaryJson());
+  ) async {
+    _event(
+      'CANCEL_REPORT',
+      _reportTime(atUtc.toUtc()),
+      summary: report.summaryJson(),
+    );
+  }
+
+  /// 🆕 R309 — 보고 시각 = 발동 · 앞 보고보다 앞서지 않게(신뢰 시각 ↔ 기기 시계가 바뀌어도 이 보고가 «마지막»이 된다 · 이력 id 도 겹치지 않는다).
+  DateTime _reportTime(DateTime at) {
+    final KillSwitchRecord r = readKillSwitchRecord(_db);
+    final DateTime? on = r.activatedAtUtc;
+    if (on == null || !killSwitchActive(r, cfg: _cfg)) return at;
+    DateTime? last;
+    try {
+      last = _lastCancelReport(_db, r)?.atUtc;
+    } on Object {
+      // 앞 보고를 못 읽는다 — 새 보고는 그래도 남긴다.
+    }
+    final DateTime floored = at.isBefore(on) ? on : at;
+    return last == null || floored.isAfter(last)
+        ? floored
+        : last.add(const Duration(microseconds: 1));
+  }
+
+  /// 🆕 R309 — 취소 시도를 한 줄로(같은 원장 연결) — 앞 차례가 던져도 다음은 간다.
+  Future<T> _inTurn<T>(Future<T> Function() body) async {
+    final Future<void>? before = _cancelTail[_db];
+    final Completer<void> done = Completer<void>();
+    final Future<void> mine = done.future;
+    _cancelTail[_db] = mine;
+    try {
+      if (before != null) await before;
+      return await body();
+    } finally {
+      if (identical(_cancelTail[_db], mine)) _cancelTail[_db] = null;
+      done.complete();
+    }
+  }
 
   /// 오늘(한국 날짜)의 취소 후보(R57 B5) — 의도별 가장 최근 브로커 주문의 잔량.
   List<KillCancelCandidate> cancelCandidates() {
@@ -246,12 +336,14 @@ class SqliteKillSwitchStore implements KillSwitchStore {
   ).isNotEmpty;
 
   /// operator 로컬 단락(R57 B7) — 저장 + 취소 즉시. [brokers] = 계좌 별칭 → 브로커.
+  /// 🆕 R309 — [onBlocked] = 차단을 적은 직후(취소 앞) 한 번 — 취소가 느려도 화면 · 알림이 기다리지 않게.
   Future<KillCommandResult> activateLocal({
     required String commandId,
     required String payloadDigest,
     required Map<String, OrderBroker> brokers,
     required String channel,
     String? deviceLabel,
+    void Function()? onBlocked,
   }) async {
     final KillCommandResult? again = _replay(commandId);
     if (again != null) return again;
@@ -262,9 +354,30 @@ class SqliteKillSwitchStore implements KillSwitchStore {
       nowUtc: _now(),
       channel: channel,
       deviceLabel: deviceLabel,
+      previous: () => lastKillCancelReport(_db, readKillSwitchRecord(_db)),
+      inTurn: _inTurn,
+      onBlocked: onBlocked,
     );
     _command(commandId, 'KILL_SWITCH_ACTIVATE', payloadDigest);
     return KillCommandResult(executed: true, activation: r);
+  }
+
+  /// 🆕 R309 — 발동 뒤 이어서(깨어남마다) — 켜져 있을 때만 · 아직 부르지 않은 취소만 처음 부른다(core `continueKillCancels`) ·
+  /// 🔴 다른 취소 시도가 도는 중이면 손대지 않는다(그쪽이 끝나면 깨어남이 다시 온다) · 돌려줌 = 새 보고(꺼짐 · 도는 중 · 그대로 = null).
+  Future<KillCancelReport?> continueCancels({
+    required Map<String, OrderBroker> brokers,
+  }) async {
+    if (_cancelTail[_db] != null) return null;
+    if (!killSwitchActive(readKillSwitchRecord(_db), cfg: _cfg)) return null;
+    return _inTurn(
+      () => continueKillCancels(
+        store: this,
+        brokers: brokers,
+        candidates: cancelCandidates(),
+        previous: lastKillCancelReport(_db, readKillSwitchRecord(_db)),
+        nowUtc: _now(),
+      ),
+    );
   }
 
   /// (가) 발동 뒤 기록 확인(R57 B2).

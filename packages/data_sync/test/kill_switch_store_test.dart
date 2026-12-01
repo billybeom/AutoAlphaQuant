@@ -3,6 +3,7 @@
 // 🔵 잡는 것: ① 발동 저장 멱등(첫 시각 유지 · 누를 때마다 이력) · 꺼진 뒤 새 발동 ② 확인 = 신뢰 시각만 · 한 트랜잭션 ·
 //    다시 확인해도 48h 불변 · 엔진 미체결 대조(P0) ③ 재개 · 48h 전 거부 ④ 명령 재전달 멱등 ⑤ 판정식 교체(손으로 고친 행) ·
 //    🔴 별도 커넥션 ⑥ 취소 후보(오늘 · 잔량 · UNKNOWN 제외) ⑦ operator 로컬 단락.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -86,6 +87,17 @@ OrderIntentDraft _draft(String logical, {String symbol = '133690'}) =>
       decisionId: DecisionIds.forExecution(logical, _exec),
       instrument: InstrumentKind.etf,
     );
+
+/// 취소가 [gate] 를 기다리는 브로커.
+class _GateBroker extends FakeOrderBroker {
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    await gate.future;
+    return super.cancel(brokerOrderNo);
+  }
+}
 
 int _count(Database db, String table, [String where = '1 = 1']) =>
     db.select('SELECT COUNT(*) AS n FROM $table WHERE $where').first['n']
@@ -709,6 +721,255 @@ void main() {
       expect((again.replayed, again.activation), (true, null));
       expect(broker.cancelled, hasLength(1));
       expect(_count(db, 'kill_switch_event', "kind = 'ACTIVATED'"), 1);
+    });
+  });
+
+  group('🆕 R309 취소 한 줄 · 이어서(01 §8 미결 239)', () {
+    Future<KillCommandResult> press(
+      String id,
+      OrderBroker broker, {
+      void Function()? onBlocked,
+    }) => store.activateLocal(
+      commandId: id,
+      payloadDigest: 'd',
+      brokers: <String, OrderBroker>{'pension': broker},
+      channel: 'app',
+      onBlocked: onBlocked,
+    );
+    KillCancelReport? last() =>
+        lastKillCancelReport(db, readKillSwitchRecord(db));
+    List<(String, KillCancelOutcome)> flat() => <(String, KillCancelOutcome)>[
+      for (final KillCancelItem i in last()!.items) (i.intentId, i.outcome),
+    ];
+    int reports() => _count(db, 'kill_switch_event', "kind = 'CANCEL_REPORT'");
+    void badReport(String id, DateTime at, String summary) => db.execute(
+      'INSERT INTO kill_switch_event(event_id, occurred_at, kind, channel, decision_id, summary) '
+      "VALUES (?, ?, 'CANCEL_REPORT', NULL, NULL, ?)",
+      <Object?>[id, at.toIso8601String(), summary],
+    );
+    Future<String> submitting(String logical) async {
+      final IntentRow r = IntentRow.fromDraft(
+        _draft(logical),
+        status: IntentStatus.reserved,
+        configHash: 'cfg',
+        execPolicy: ExecPolicy.execute,
+        operatingMode: OperatingMode.autoTrade,
+      );
+      await ledger.insertIntent(r);
+      await ledger.markSubmitting(r.intentId);
+      return r.intentId;
+    }
+
+    test('🔴 다시 누름(새 명령) = 이미 접수된 취소를 다시 부르지 않는다 · 보고는 남는다', () async {
+      final String a = await submitted('B-1', no: '11');
+      final FakeOrderBroker broker = FakeOrderBroker();
+      await press('k-1', broker);
+      await press('k-2', broker);
+      expect(broker.cancelled, hasLength(1));
+      expect(flat(), <(String, KillCancelOutcome)>[
+        (a, KillCancelOutcome.cancelled),
+      ]);
+      expect(reports(), 2);
+    });
+
+    test('🔴 새 발동(앞 발동이 정상 해제된 뒤) = 앞 발동의 보고를 물려받지 않는다', () async {
+      final String a = await submitted('B-1', no: '11');
+      final FakeOrderBroker broker = FakeOrderBroker();
+      await press('k-1', broker);
+      db.execute(
+        "UPDATE kill_switch_state SET activated_at = '2026-10-01T00:00:00.000Z', "
+        "checklist_confirmed_at = '2026-10-01T00:00:00.000Z', cleared_at = '2026-10-04T00:00:00.000Z', "
+        "decision_id = 'J' WHERE id = 1",
+      );
+      expect(killSwitchActive(readKillSwitchRecord(db)), isFalse);
+      trusted.at = _t0.add(const Duration(minutes: 5));
+      await press('k-2', broker);
+      expect(broker.cancelled, hasLength(2));
+      expect(flat(), <(String, KillCancelOutcome)>[
+        (a, KillCancelOutcome.cancelled),
+      ]);
+    });
+
+    test('이어서 — 꺼짐 = 0 · 발동 때 제출 중이던 주문이 접수되면 그것만 처음 · 그다음 = 기록 0', () async {
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final Map<String, OrderBroker> brokers = <String, OrderBroker>{
+        'pension': broker,
+      };
+      final String a = await submitted('B-1', no: '11');
+      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect((broker.cancelled.length, reports()), (0, 0));
+      final String late = await submitting('B-2');
+      await press('k-1', broker);
+      expect(flat(), <(String, KillCancelOutcome)>[
+        (a, KillCancelOutcome.cancelled),
+        (late, KillCancelOutcome.inFlight),
+      ]);
+      await ledger.markSubmitted(late, '2026-11-04:12');
+      expect(await store.continueCancels(brokers: brokers), isNotNull);
+      expect(broker.cancelled, <String>['2026-11-04:11', '2026-11-04:12']);
+      expect(flat(), <(String, KillCancelOutcome)>[
+        (a, KillCancelOutcome.cancelled),
+        (late, KillCancelOutcome.cancelled),
+      ]);
+      expect(reports(), 2);
+      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect((broker.cancelled.length, reports()), (2, 2));
+    });
+
+    test('🔴 발동 중에 앱이 죽음(차단만 남음 · 보고 0) = 다음 깨어남의 이어서가 취소한다', () async {
+      await submitted('B-1', no: '11');
+      await store.activate(atUtc: _t0, channel: 'app');
+      final FakeOrderBroker broker = FakeOrderBroker();
+      expect(
+        await store.continueCancels(
+          brokers: <String, OrderBroker>{'pension': broker},
+        ),
+        isNotNull,
+      );
+      expect(broker.cancelled, <String>['2026-11-04:11']);
+      expect(reports(), 1);
+    });
+
+    test('🔴 취소가 도는 동안 — 차단은 이미 · 이어서는 손대지 않음(두 번 취소 0) · 다른 발동은 줄을 선다 · 끝나면 다시 된다', () async {
+      final String a = await submitted('B-1', no: '11');
+      final _GateBroker broker = _GateBroker();
+      bool blocked = false;
+      final Future<KillCommandResult> one = press(
+        'k-1',
+        broker,
+        onBlocked: () => blocked = killSwitchActive(readKillSwitchRecord(db)),
+      );
+      await pumpEventQueue();
+      expect((blocked, broker.cancelled.length), (true, 0));
+      final SqliteKillSwitchStore other = SqliteKillSwitchStore(
+        db,
+        clock: clock,
+        trusted: trusted,
+      );
+      expect(
+        await other.continueCancels(
+          brokers: <String, OrderBroker>{'pension': broker},
+        ),
+        isNull,
+      );
+      trusted.at = _t0.add(const Duration(seconds: 1));
+      final Future<KillCommandResult> two = other.activateLocal(
+        commandId: 'k-2',
+        payloadDigest: 'd',
+        brokers: <String, OrderBroker>{'pension': broker},
+        channel: 'viewer',
+      );
+      await pumpEventQueue();
+      expect(reports(), 0);
+      broker.gate.complete();
+      await one;
+      await two;
+      expect(broker.cancelled, <String>['2026-11-04:11']);
+      expect(flat(), <(String, KillCancelOutcome)>[
+        (a, KillCancelOutcome.cancelled),
+      ]);
+      expect(reports(), 2);
+      // 줄이 비었다 — 이어서가 다시 선다.
+      final String b = await submitted('B-2', no: '12');
+      await other.continueCancels(
+        brokers: <String, OrderBroker>{'pension': broker},
+      );
+      expect(flat().toSet(), <(String, KillCancelOutcome)>{
+        (a, KillCancelOutcome.cancelled),
+        (b, KillCancelOutcome.cancelled),
+      });
+    });
+
+    test('🔴 시계가 뒤로 가도(신뢰 시각 → 기기 시계) 새 보고가 마지막 보고다 — 다시 부르는 고리 0', () async {
+      await submitted('B-1', no: '11');
+      final FakeOrderBroker broker = FakeOrderBroker();
+      await press('k-1', broker);
+      await submitted('B-2', no: '12');
+      trusted.at = null;
+      clock.at = _t0.subtract(const Duration(minutes: 3));
+      final Map<String, OrderBroker> brokers = <String, OrderBroker>{
+        'pension': broker,
+      };
+      expect(await store.continueCancels(brokers: brokers), isNotNull);
+      expect(last()!.items, hasLength(2));
+      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect(broker.cancelled, hasLength(2));
+    });
+
+    test('같은 시각의 보고 셋(새 저장소마다) = 이력 id 가 겹치지 않고 마지막이 이긴다', () async {
+      await store.activate(atUtc: _t0, channel: 'app');
+      for (int i = 1; i <= 3; i++) {
+        await SqliteKillSwitchStore(
+          db,
+          clock: clock,
+          trusted: trusted,
+        ).recordCancelReport(
+          KillCancelReport(<KillCancelItem>[
+            KillCancelItem('i$i', 's', KillCancelOutcome.cancelled),
+          ]),
+          _t0,
+        );
+      }
+      expect(reports(), 3);
+      expect(last()!.items.single.intentId, 'i3');
+    });
+
+    test(
+      '보고 시각 — 꺼져 있으면 준 시각 · 발동보다 앞서면 발동 시각 · 앞 보고가 깨져 있어도 새 보고는 남는다',
+      () async {
+        const KillCancelReport empty = KillCancelReport(<KillCancelItem>[]);
+        Set<String> at() => <String>{
+          for (final Row r in db.select(
+            "SELECT occurred_at FROM kill_switch_event WHERE kind = 'CANCEL_REPORT'",
+          ))
+            r['occurred_at'] as String,
+        };
+        final DateTime early = _t0.subtract(const Duration(hours: 1));
+        await store.recordCancelReport(empty, early);
+        expect(at(), <String>{early.toIso8601String()});
+        await store.activate(atUtc: _t0, channel: 'app');
+        await store.recordCancelReport(empty, early);
+        expect(at(), <String>{early.toIso8601String(), _t0.toIso8601String()});
+        badReport('KS-bad', _t0.add(const Duration(minutes: 1)), 'not json');
+        await store.recordCancelReport(
+          empty,
+          _t0.add(const Duration(minutes: 2)),
+        );
+        expect(last()!.items, isEmpty);
+      },
+    );
+
+    test('보고 시각 — 정상 해제 뒤(꺼짐)에는 앞 발동 시각에 묶이지 않는다', () async {
+      db.execute(
+        'INSERT INTO kill_switch_state(id, activated_at, activated_by, checklist_confirmed_at, cleared_at, decision_id) '
+        "VALUES (1, '2026-11-01T00:00:00.000Z', 'app', '2026-11-01T01:00:00.000Z', '2026-11-03T02:00:00.000Z', 'J')",
+      );
+      expect(killSwitchActive(readKillSwitchRecord(db)), isFalse);
+      final DateTime early = DateTime.utc(2026, 10, 31);
+      await store.recordCancelReport(
+        const KillCancelReport(<KillCancelItem>[]),
+        early,
+      );
+      expect(
+        db
+            .select(
+              "SELECT occurred_at FROM kill_switch_event WHERE kind = 'CANCEL_REPORT'",
+            )
+            .single['occurred_at'],
+        early.toIso8601String(),
+      );
+    });
+
+    test('앞 차례가 던져도 다음은 간다', () async {
+      await store.activate(atUtc: _t0, channel: 'app');
+      badReport('KS-bad', _t0, 'not json');
+      const Map<String, OrderBroker> none = <String, OrderBroker>{};
+      await expectLater(
+        store.continueCancels(brokers: none),
+        throwsA(isA<FormatException>()),
+      );
+      db.execute("DELETE FROM kill_switch_event WHERE event_id = 'KS-bad'");
+      expect(await store.continueCancels(brokers: none), isNotNull);
     });
   });
 }
