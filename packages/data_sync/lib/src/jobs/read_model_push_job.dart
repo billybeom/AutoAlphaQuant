@@ -10,12 +10,17 @@
 // 🆕 미결 242(설계 13 §8 R275 · 01 §48 K339) — 차례 열이 있는 표: 직전 소속(로컬 곁 행)에 있었는데 이번 행에 키가 없는 행 =
 //    같은 키 · 이 판 · 차례 null 로 다시 보낸다(삭제 0 · K335 — 시간이 지나 빠지는 원장 차이 30일 · 알림 7일 · 안내 만료 ·
 //    시리즈 기본 구간 밖 옛 점 포함). 판정 밖 = 다른 모드 행([mode]) · 이번에 원천을 못 읽은 범위([ReadModelSnapshot.unread]) —
-//    그대로 소속에 둔다(다음 깨어남에 다시). 소속 = 보냄 성공 = 이번 차례 행(+판정 밖) · 보냄 실패 = 직전 ∪ 이번(앞 묶음이
+//    그대로 소속에 둔다(다음 깨어남에 다시). 소속 = 다 섬 = 이번 차례 행(+판정 밖) · 보냄 실패 = 직전 ∪ 이번(앞 묶음이
 //    들어갔을 수 있다 — 빠진 행은 다음에 다시) · 원천 · 빌더 실패 = 그대로.
 // 🆕 미결 279(설계 13 §8 R293) — 봉투의 기준 시각 · 빈 문장은 «이번 행이 서버에 다 섰다»는 말이다. 행을 다 보내지 못한 표(행을
 //    못 만듦 · 보냄 실패(나눠 보내다 끊김 · 리스) · 건너뛴 행 있음 · 이번에 못 읽은 범위 있음)의 봉투는 이번에 보내지 않는다 —
 //    서버의 옛 봉투가 그대로 남아 뷰어가 낡은 행에 새 기준 시각을 그리지 않는다. 행이 0 인 표 = 보낼 것 없음(OK) → 봉투는 간다.
 //    같은 (모드 · 목록) 봉투를 여러 표가 내면 하나라도 못 보낸 것이 이긴다(보류).
+// 🆕 미결 284(설계 13 §8 R296) — 판과 소속은 보내기 **앞**에 적는다. 서버가 받은 뒤 로컬에 적기 전에 앱이 죽어도 다음 push 는
+//    더 큰 판을 쓴다(같은 판 = 서버가 전부 건너뛰고 성공으로 답한다). 판 = PUSH_LAG 로 예약(받아들여졌는지 모른다 = 다음 깨어남에
+//    다시 · 앞이 PUSH_FAILED 면 그대로 — 사람이 볼 일을 가리지 않는다 · 마지막 성공 글자 · 시각은 남는다 · 봉투 표도 같다) ·
+//    소속 = 직전 ∪ 이번(죽은 push 에서 처음 들어간 행도 다음에 빠짐 판정을 받는다). 건너뛴 행이 있는 push = 상태는 OK
+//    그대로(R263 C3)지만 소속은 «보냄 실패»(직전 ∪ 이번) — 빠진 행의 차례 null 이 닿지 않았을 수 있어 다음에 다시 보낸다.
 
 import 'dart:convert';
 
@@ -258,6 +263,8 @@ class ReadModelPushJob {
         continue;
       }
       final _Membership? m = _membership(t, rv, rows, snap.unread);
+      // 🆕 미결 284 — 소속도 보내기 앞에(직전 ∪ 이번) · 다 선 때에만 이번 것으로 좁힌다.
+      if (m != null) status.recordMembers(t.name, rv, m.afterFail, nowUtc());
       final ReadModelTablePush r = await _send(
         t,
         rv,
@@ -265,18 +272,13 @@ class ReadModelPushJob {
         deviceId,
         epoch,
       );
-      if (m != null) {
-        status.recordMembers(
-          t.name,
-          rv,
-          r.outcome == ReadModelPushOutcome.ok ? m.afterOk : m.afterFail,
-          nowUtc(),
-        );
+      final bool landed =
+          r.outcome == ReadModelPushOutcome.ok && r.skipped == 0;
+      if (m != null && landed) {
+        status.recordMembers(t.name, rv, m.afterOk, nowUtc());
       }
       out.add(r);
-      if (r.outcome == ReadModelPushOutcome.ok &&
-          r.skipped == 0 &&
-          snap.unread.isEmpty) {
+      if (landed && snap.unread.isEmpty) {
         for (final ReadModelEnvelopeDraft e in snap.envelopes) {
           envelopes[_envelopeKey(e)] = e;
         }
@@ -338,6 +340,7 @@ class ReadModelPushJob {
     String deviceId,
     int epoch,
   ) async {
+    _reserve(t.name, rv);
     int accepted = 0;
     int skipped = 0;
     for (int i = 0; i < rows.length; i += chunkSize) {
@@ -382,6 +385,15 @@ class ReadModelPushJob {
       accepted: accepted,
       skipped: skipped,
     );
+  }
+
+  /// 🆕 미결 284(R296) — 보내기 앞에 [rv] 를 «쓴 판»으로 적는다(결과는 보낸 뒤 덮는다 · PUSH_FAILED 는 가리지 않는다).
+  void _reserve(String table, int rv) {
+    if (status.row(table)?.status == ReadModelPushStates.failed) {
+      status.recordFailed(table, rv);
+    } else {
+      status.recordLag(table, rv);
+    }
   }
 
   /// 🆕 미결 242(R275) — 차례 열이 있는 표의 빠진 행 · 다음 소속(차례 열 없는 표 = null).
@@ -470,9 +482,9 @@ class _Membership {
   /// 다시 보낼 빠진 행(같은 키 · 이 판 · 차례 null).
   final List<Map<String, Object?>> dropped;
 
-  /// 보냄 성공 뒤 소속(이번 차례 행 + 판정 밖 직전 행).
+  /// 다 선(보냄 성공 · 건너뛴 행 0) 뒤 소속(이번 차례 행 + 판정 밖 직전 행).
   final List<Map<String, Object?>> afterOk;
 
-  /// 보냄 실패 뒤 소속(직전 ∪ 이번 차례 행).
+  /// 보내기 앞 · 보냄 실패 · 건너뛴 행이 있는 push 의 소속(직전 ∪ 이번 차례 행).
   final List<Map<String, Object?>> afterFail;
 }

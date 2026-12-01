@@ -73,7 +73,9 @@
 | Kotlin 자리 | `android/app/src/main/kotlin/com/billybeom/autoalphaquant/operator/` — `MainActivity`(채널 등록만) · `OperatorChannels` · `security/`(AES-GCM 봉투 · Keystore 키 · DEK 봉함 · 금고) |
 | Dart 어댑터 | `lib/platform/` — `AndroidSecretVault`(core `SecretVault`) · `AndroidSealedBox`(core `SealedBox`) · 채널 이름 · 오류 코드 |
 | 백업 | 🔴 `allowBackup=false` · `fullBackupContent=false` · `dataExtractionRules`(클라우드 · 기기 간 이전 전 도메인 제외) · 비밀 파일 = `noBackupFilesDir`(06 M4-9 ⑤) |
-| 시험 | `test/platform/` = 채널 계약 · Kotlin 글자 대조 · 매니페스트(CI) · `integration_test/` = 실 Keystore(에뮬레이터 · 폰 · 로컬만) |
+| 시험 | `test/platform/` = 채널 계약 · Kotlin 글자 대조 · 매니페스트 · 릴리스 설치 관문(CI) · `integration_test/` = 실 Keystore(에뮬레이터 · 로컬만) |
+| 🆕 앱 id(R288) | release = 위 id 그대로 · debug `….debug` · profile `….profile` · 검증 빌드 `….relcheck` — `flutter run` · `flutter install` · `flutter test integration_test` 가 **기기의 같은 id 앱을 스스로 지우기 때문**에 갈랐습니다 |
+| 🆕 release 서명(R288) | 저장소 밖 서명 파일이 있을 때만 빌드됩니다(없으면 `AAQ_RELEASE_SIGNING` 으로 멈춤 · debug 키로 서명하지 않음). 절차 = [`docs/SETUP.md`](../../docs/SETUP.md) §8 |
 
 - ✅ FGS · 정확 알람 · 부팅 · 알림 채널 2(§3 표의 권한)는 **E11p2**(PR #153)에서 더했습니다.
 - `ios/`·`web/` 폴더는 이 타깃에 **만들지 않습니다**(§2 빌드 제외 규칙).
@@ -87,9 +89,11 @@ melos run analyze               # 경고 0이 병합 조건
 cd apps/app_operator_android
 flutter build apk --debug       # Kotlin 컴파일 확인(CI 는 Gradle 을 돌리지 않는다)
 flutter test                    # 채널 계약 · 글자 대조(CI 와 같은 범위)
-flutter test integration_test/keystore_test.dart -d <기기>   # 실 Keystore(에뮬레이터 · 폰)
+flutter test integration_test/keystore_test.dart -d <기기>   # 실 Keystore(에뮬레이터 — 🔴 운영 폰 금지 · 아래)
 flutter test integration_test/engine_test.dart -d <기기>     # 🆕 E11p3a 조립(원장 폴더 · 기동 판정)
 ```
+
+> 🔴 **운영 폰에는 `adb install -r` 로만 깝니다**(`docs/SETUP.md` §8-4). `flutter install` · `flutter run` · `flutter test integration_test` 를 운영 폰에 쓰지 않습니다 — 앱을 지우면 원장과 키가 사라집니다.
 
 ## 6. 금지
 

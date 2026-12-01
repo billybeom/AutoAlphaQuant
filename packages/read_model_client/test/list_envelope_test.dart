@@ -201,12 +201,8 @@ void main() {
     expect(r.emptyLabel, '아직 기록된 거래가 없습니다');
   });
 
-  test('빈 목록에도 봉투 — 봉투 없음 · 다른 창구 봉투 = FormatException', () {
-    expect(
-      () =>
-          listResultOf<int>(fetched: <int>[], envelope: null, listCode: _code),
-      _fmt,
-    );
+  // 🆕 R297 — 봉투 부재는 여기까지 오지 않는다(봉투 칸 = null 을 받지 않는 형 · 창구가 부재로 던진다 — `viewer_lists_test.dart`).
+  test('빈 목록에도 봉투 — 다른 창구 봉투 = FormatException', () {
     expect(
       () => listResultOf<int>(
         fetched: <int>[],

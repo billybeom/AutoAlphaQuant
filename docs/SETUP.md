@@ -172,8 +172,8 @@ melos run golden:verify
 ## §7. 이 문서를 고쳐야 하는 때
 
 - SDK·melos 버전을 확정했을 때(§4-6)
-- Android 서명 키(`key.properties`·`*.jks`)를 만들었을 때 — 🔴 **파일은 저장소에 넣지 말고**, 「어디에 두었는지」만 여기 적습니다(`.gitignore`가 이미 막고 있습니다)
-- 첫 실기기 배포 절차가 생겼을 때
+- Android 서명 키를 만들었을 때 — 🔴 **파일은 저장소에 넣지 않습니다**(자리 = §8-2 · `.gitignore`가 막고 있습니다)
+- 운영 폰에 설치했을 때 — §8-5 표에 한 줄
 
 ---
 
@@ -190,3 +190,107 @@ melos run golden:verify
 | Git Bash에서 실행할 때 | `melos`는 `melos.bat`뿐이라 PATH에 `%LOCALAPPDATA%\Pub\Cache\bin`을 넣고 `melos.bat run …`으로 부른다(중첩 스크립트 `test`·`analyze`가 내부에서 `melos`를 다시 부르므로 PATH가 없으면 «'melos'은(는) 내부 또는 외부 명령…»으로 실패). PowerShell에서는 `melos run …` 그대로 |
 | PowerShell 주의 | `flutter --version 2>&1`처럼 stderr 리디렉션을 붙이면 «Building flutter tool...» 한 줄이 NativeCommandError로 잡혀 exit 1이 난다 — 리디렉션 없이 실행 |
 | 남은 것(발주자) | Android toolchain(Android Studio + `flutter doctor --android-licenses`) — 폰에 올릴 때 필요. 계약·픽스처 테스트는 순수 Dart라 지금 상태로 검증 가능 |
+
+---
+
+## §8. 운영 폰 설치 — 서명 키 · 릴리스 빌드 · 설치 (R288)
+
+> **먼저 알아 둘 것 둘**
+> 1. **처음 설치한 서명은 바꿀 수 없습니다.** 다른 키로 서명한 앱을 깔려면 먼저 깔린 앱을 지워야 하고, 그러면 폰 안의 원장과 Keystore 키가 사라집니다(백업도 꺼져 있습니다 — `allowBackup=false`).
+> 2. **릴리스 설치본만 운영 앱입니다.** debug · profile · 검증 빌드는 앱 id 가 달라(`….debug` · `….profile` · `….relcheck`) 폰에 따로 깔립니다.
+> 3. 폰에 먼저 깔아 보는 **시험 설치는 debug 앱으로만** 하고, §8-6 의 세 가지를 하지 않습니다. 정식 설치(릴리스)는 그것과 별개입니다.
+
+### 8-1. 🔴 운영 폰에 쓰지 않는 명령
+
+아래 셋은 **기기에 있는 같은 id 의 앱을 묻지 않고 지웁니다**(Flutter 3.47.4 도구 소스로 확인). 앱 id 를 갈라 두어 debug 로는 운영 앱에 닿지 않지만, `--release` 를 붙이면 닿습니다.
+
+| 명령 | 지우는 때 |
+|---|---|
+| `flutter install` | 설치하기 **전에 늘** |
+| `flutter run` | 덮어 깔기가 실패했을 때(서명이 다르거나 더 낮은 판) |
+| `flutter test integration_test/…` | 설치가 실패했을 때, 그리고 시험이 **끝나면 늘** |
+
+`adb uninstall`, 폰의 «앱 삭제» · «저장공간 지우기»도 같습니다. 운영 폰에 까는 길은 §8-4 의 `adb install -r` 하나입니다.
+
+### 8-2. 서명 키 만들기 — 한 번만, 발주자가 직접
+
+🔴 비밀번호를 정하고 넣는 일은 사람이 합니다. 대화창 · 저장소 · 문서에 적지 않습니다.
+
+1. 키를 만듭니다. 비밀번호를 두 번 묻습니다 — 폰 · 다른 서비스에서 쓰지 않는 **영문자와 숫자만**(역슬래시 · 따옴표는 서명 파일에서 다르게 읽힙니다). 이름 · 조직 칸은 비우고 Enter 로 넘긴 뒤 마지막에 `y` 를 넣습니다.
+
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -keystore "$env:USERPROFILE\aaq-secrets\aaq_operator.jks" -storetype PKCS12 -alias aaq_operator -keyalg RSA -keysize 4096 -validity 36500
+   ```
+
+2. 메모장으로 `aaq_operator_signing.properties` 를 **같은 폴더**에 만들고 네 줄을 넣습니다(비밀번호 두 칸은 같은 값).
+
+   ```powershell
+   notepad "$env:USERPROFILE\aaq-secrets\aaq_operator_signing.properties"
+   ```
+
+   ```properties
+   storeFile=aaq_operator.jks
+   storePassword=(직접 넣기)
+   keyAlias=aaq_operator
+   keyPassword=(직접 넣기)
+   ```
+
+3. 🔴 **두 파일을 이 PC 밖 두 곳에 보관합니다**(예: 암호 관리자 + 따로 둔 USB). 잃으면 앱을 고쳐 깔 수 없습니다 — 폰의 앱을 지우거나 새 폰으로 옮겨야 합니다.
+
+### 8-3. 릴리스 빌드와 점검
+
+```powershell
+cd apps/app_operator_android
+```
+
+```powershell
+flutter build apk --release
+```
+
+- `AAQ_RELEASE_SIGNING: …` 으로 멈추면 서명 파일이 없거나 칸이 비었거나 키 파일 이름이 틀린 것입니다. **debug 키로 대신 서명하지 않습니다.**
+- 빌드가 되면 점검합니다(읽기만 합니다). 마지막 줄이 `OK` 가 아니면 깔지 않습니다.
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" tool/check_release_apk.sh
+```
+
+- 처음 설치할 때 나온 `서명 SHA-256` 을 §8-5 표에 적어 둡니다(공개해도 되는 값입니다). 다음부터는 그 값을 함께 넘깁니다 — `tool/check_release_apk.sh build/app/outputs/flutter-apk/app-release.apk <그 값>`.
+- 서명 키가 없는 PC · 자동 작업이 릴리스를 확인만 할 때: `flutter build apk --release --android-project-arg aaq.releaseCheck=true`(앱 id `….relcheck` · 에뮬레이터 확인용).
+
+### 8-4. 설치 · 업데이트
+
+폰을 USB 로 잇고 디버깅을 허용한 뒤, **처음이든 업데이트든 같은 명령**입니다.
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = 서명이 다릅니다. 🔴 **지우고 다시 깔지 말고 멈춥니다** — 다른 키로 빌드한 것이니 §8-3 의 점검부터 다시 봅니다.
+- 밤샘 실측(`tool/measure_survival.sh`)은 debug 앱(`….debug`)으로 잽니다. 운영 앱과 따로 깔리고 따로 깨어나므로, 실측이 끝나면 **debug 앱만** 지웁니다 — 이름이 «AAQ debug» 인 쪽입니다.
+- 첫 **정식 설치** = 로컬 원장 스키마 v1 동결(설계 13 §8 R20 Q0). 그 뒤로는 스키마를 바꿀 때 이주가 필요합니다(설계 01 §8 미결 261 · 13 §8 R289). 정식 설치 시점은 발주자가 정합니다.
+
+### 8-5. 설치한 서명
+
+| 설치한 날 | 앱 커밋 | 서명 SHA-256 |
+|---|---|---|
+| (아직 설치 전) | — | — |
+
+### 8-6. 시험 설치(debug 앱) — 하는 것과 하지 않는 것
+
+정식 설치 전에 폰에서 밤샘 실측 · 화면 확인을 하는 설치입니다. 서명 키가 필요 없고, 나중에 지워도 운영 앱에는 영향이 없습니다.
+
+```powershell
+flutter build apk --debug
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+🔴 **시험 앱에서 하지 않는 것 셋** — 앞의 둘은 앱을 지워도 서버에 남습니다.
+
+| 하지 않는 것 | 까닭 |
+|---|---|
+| **O-04 ⑤ 복구 카드 확인(첫 클레임)** | 서버 리스가 시험 앱의 기기 id 로 섭니다. 기기 id 는 앱과 함께 지워지지만 서버 리스와 기기 행은 남고, `lease_claim` 은 **만료만으로는 넘겨주지 않습니다** → 정식 앱이 `LEASE_HELD_BY_OTHER` 로 막혀 비상 회수(복구 코드)를 거쳐야 합니다 |
+| **o_07 Supabase 연결** | 서버에 시험 앱의 기기 행이 남습니다 |
+| **실전 · ISA 앱키와 토큰 넣기** | 시험 앱은 실측용입니다. 키는 정식 앱에서 한 번만 넣습니다 |

@@ -7,6 +7,8 @@
 // ⑫ 봉투 빈 문장 2 · 차례 열 없는 표 = 소속 0 · 차례 열 = 목록 열 중 bigint 9.
 // 🆕 미결 279(설계 13 §8 R293) 행을 다 보내지 못한 표의 봉투는 이번에 보내지 않는다 — ⑬ 보내기 실패 ⑭ 다 실패 ⑮ 행을 못 만듦 · 원천 오류
 // ⑯ 나눠 보내다 끊김 ⑰ 리스 ⑱ 행 0 · 빠진 행 ⑲ 같은 봉투를 두 표 ⑳ 건너뛴 행 · 못 읽은 범위 ㉑ 서버 봉투의 기준 시각.
+// 🆕 미결 284(설계 13 §8 R296) 서버가 받은 뒤 로컬에 적기 전에 죽어도 같은 판을 다시 쓰지 않는다 — ㉒ 다음 push 의 판 · 빠진 행 ㉓ 죽은
+// push 에서 처음 들어간 행 ㉔ 나눠 보내는 중간 ㉕ 봉투 표 ㉖ 보내기 앞에 적힘 · 상태 뜻 ㉗ 행 0 · ROW: · 원천 · 리스 ㉘ 건너뛴 행 = 소속 «보냄 실패».
 
 import 'dart:io';
 
@@ -40,6 +42,96 @@ class _Pusher implements ReadModelPusher {
           accepted: rows.length,
           skipped: 0,
         );
+  }
+}
+
+/// 🆕 미결 284 — 프로세스가 죽은 꼴(보내다 던진다 — 뒤의 로컬 기록이 하나도 없다).
+class _Died implements Exception {}
+
+/// [table] 의 [call] 번째 호출에서 죽는다([took] = 서버는 받았다).
+class _Die {
+  _Die(this.table, {required this.call, required this.took});
+
+  final String table;
+  final int call;
+  final bool took;
+}
+
+/// 🆕 미결 284 — `rm_push` 흉내: 같은 키는 **큰 판만** 받고 나머지는 건너뛴다(성공으로 답한다).
+class _Server implements ReadModelPusher {
+  /// 표 → 키(알림 = `alert_id` · 봉투 = `list_code` · 그 밖 = 표에 한 행) → 행.
+  final Map<String, Map<Object?, Map<String, Object?>>> rows =
+      <String, Map<Object?, Map<String, Object?>>>{};
+
+  /// 마지막으로 받은 호출의 행.
+  List<Map<String, Object?>> lastRows = const <Map<String, Object?>>[];
+
+  /// 다음 [run] 에서 죽을 자리(한 번 죽으면 지운다).
+  _Die? die;
+  int _calls = 0;
+
+  Object? _key(Map<String, Object?> r) => r['alert_id'] ?? r['list_code'];
+
+  Map<String, Object?>? row(String table, Object? key) => rows[table]?[key];
+
+  /// 서버 목록 — 차례 열이 null 이 아닌 행을 차례대로.
+  List<Object?> listed(String table) {
+    final List<Map<String, Object?>> l =
+        rows[table]!.values
+            .where((Map<String, Object?> r) => r['inbox_rank'] != null)
+            .toList()
+          ..sort(
+            (Map<String, Object?> a, Map<String, Object?> b) =>
+                (a['inbox_rank']! as int).compareTo(b['inbox_rank']! as int),
+          );
+    return <Object?>[for (final Map<String, Object?> r in l) _key(r)];
+  }
+
+  /// 서버가 가진 가장 큰 판.
+  int lastVersion(String table) => rows[table]!.values
+      .map((Map<String, Object?> r) => r['row_version']! as int)
+      .reduce((int a, int b) => a > b ? a : b);
+
+  /// 서버 행의 판을 [n] 만큼 올린다.
+  void bump(String table, int n) {
+    for (final Map<String, Object?> r in rows[table]!.values) {
+      r['row_version'] = (r['row_version']! as int) + n;
+    }
+  }
+
+  @override
+  Future<ReadModelPushResult> push({
+    required String deviceId,
+    required int epoch,
+    required ReadModelTable table,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    final _Die? d = die;
+    final bool dies = d != null && d.table == table.name && _calls++ == d.call;
+    if (dies) {
+      die = null;
+      _calls = 0;
+      if (!d.took) throw _Died();
+    }
+    lastRows = rows;
+    final Map<Object?, Map<String, Object?>> have = this.rows.putIfAbsent(
+      table.name,
+      () => <Object?, Map<String, Object?>>{},
+    );
+    int accepted = 0;
+    for (final Map<String, Object?> r in rows) {
+      final int old = have[_key(r)]?['row_version'] as int? ?? 0;
+      if ((r['row_version']! as int) <= old) continue;
+      have[_key(r)] = <String, Object?>{...r};
+      accepted++;
+    }
+    if (dies) throw _Died();
+    return ReadModelPushResult.answered(
+      code: null,
+      epoch: epoch,
+      accepted: accepted,
+      skipped: rows.length - accepted,
+    );
   }
 }
 
@@ -1078,7 +1170,7 @@ void main() {
   );
 
   test('⑳ 받아들여졌어도(OK) 이번 모습이 다 서지 않은 표 = 봉투 0 — 건너뛴 행 · 이번에 못 읽은 범위', () async {
-    // 건너뜀 = 서버 판이 더 크거나 같다(서버 받음과 로컬 기록 사이에 앱이 죽으면 다음 push 가 같은 판을 쓴다) → 서버 행 = 옛 모습.
+    // 건너뜀 = 서버 판이 더 크거나 같다(전원이 끊겨 마지막 로컬 기록을 잃은 때처럼) → 서버 행 = 옛 모습.
     for (final (int accepted, int skipped) c in <(int, int)>[(0, 1), (1, 1)]) {
       final _Pusher p = only(
         'rm_alert',
@@ -1158,4 +1250,325 @@ void main() {
     await wake('12:00');
     expect((asOf(journalList), asOf(diffList)), ('12:00', '12:00'));
   });
+
+  // ───── 🆕 미결 284(R296) — 서버가 받은 뒤 로컬에 적기 전에 죽어도 같은 판을 다시 쓰지 않는다 ─────
+
+  /// 프로세스가 죽고 다시 뜬 꼴 — 원장을 닫고 같은 폴더를 다시 연다.
+  void reboot() {
+    db.close();
+    db = openLocalLedger(dir.path, RunMode.live, clock: () => _t0);
+    status = SqliteReadModelPushStatus(db);
+  }
+
+  /// [server] 로 한 번 보낸다 — 죽었으면 앱을 다시 띄우고 null.
+  Future<ReadModelPushReport?> wake(
+    _Server server,
+    Map<String, ReadModelSnapshotSource> sources, {
+    int chunk = 200,
+    int epoch = 3,
+  }) async {
+    try {
+      return await ReadModelPushJob(
+        pusher: server,
+        status: status,
+        sources: sources,
+        nowUtc: () => _t0,
+        chunkSize: chunk,
+      ).run(deviceId: 'd', epoch: epoch);
+    } on _Died {
+      reboot();
+      return null;
+    }
+  }
+
+  int tableVersion(String table) => status.row(table)!.rowVersion;
+
+  test('㉒ 서버가 받은 뒤 죽음 = 다음 push 는 더 큰 판 · 건너뜀 0 · 그 push 에서 빠진 행의 차례 null 이 서버에 닿는다', () async {
+    for (final bool took in <bool>[true, false]) {
+      final _Server s = _Server();
+      db.execute('DELETE FROM read_model_push');
+      await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1), _ranked(2, 2)]));
+      final int v1 = s.lastVersion('rm_alert');
+      // 같은 목록을 보내다 죽음 — 서버가 받았거나([took]) 닿지 못했다.
+      s.die = _Die('rm_alert', call: 0, took: took);
+      expect(
+        await wake(
+          s,
+          alerts(<ReadModelRowInput>[_ranked(1, 1), _ranked(2, 2)]),
+        ),
+        isNull,
+      );
+      expect(
+        tableVersion('rm_alert'),
+        v1 + 1,
+        reason: '죽은 push 의 판도 쓴 판이다(보내기 앞에 적는다)',
+      );
+      // 다음 깨어남 — al_2 가 목록을 빠졌다.
+      final ReadModelPushReport rep = (await wake(
+        s,
+        alerts(<ReadModelRowInput>[_ranked(1, 1)]),
+      ))!;
+      expect(rep.tables.single.rowVersion, v1 + 2, reason: 'took=$took');
+      expect(rep.tables.single.skipped, 0, reason: 'took=$took');
+      expect(s.listed('rm_alert'), <Object?>['al_1'], reason: 'took=$took');
+      expect(s.row('rm_alert', 'al_2')!['inbox_rank'], isNull);
+      expect(ids(status.members('rm_alert')), <Object?>['al_1']);
+      // 거듭 죽어도 판은 한 번에 하나씩 오른다.
+      for (int i = 0; i < 2; i++) {
+        s.die = _Die('rm_alert', call: 0, took: took);
+        await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+      }
+      expect(tableVersion('rm_alert'), v1 + 4);
+    }
+  });
+
+  test('㉓ 죽은 push 에서 처음 들어간 행이 그다음에 빠짐 = 그 행도 서버 목록에서 빠진다', () async {
+    final _Server s = _Server();
+    await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+    s.die = _Die('rm_alert', call: 0, took: true);
+    await wake(s, alerts(<ReadModelRowInput>[_ranked(4, 1), _ranked(1, 2)]));
+    expect(s.listed('rm_alert'), <Object?>['al_4', 'al_1'], reason: '서버는 받았다');
+    expect(ids(status.members('rm_alert')).toSet(), <Object?>{
+      'al_1',
+      'al_4',
+    }, reason: '보내기 앞에 소속 = 직전 ∪ 이번');
+    await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+    expect(s.listed('rm_alert'), <Object?>['al_1']);
+    expect(ids(status.members('rm_alert')), <Object?>['al_1']);
+  });
+
+  test(
+    '㉔ 나눠 보내는 중간(첫 · 가운데 · 마지막 묶음)에 죽음 = 다음 push 가 전부 큰 판 · 건너뜀 0 · 빠진 행도 닿는다',
+    () async {
+      List<ReadModelRowInput> list(Iterable<int> who) => <ReadModelRowInput>[
+        for (final (int i, int a) in who.indexed) _ranked(a, i + 1),
+      ];
+      for (int call = 0; call < 3; call++) {
+        for (final bool took in <bool>[true, false]) {
+          final String why = '묶음 $call · 서버 받음 $took';
+          final _Server s = _Server();
+          db.execute('DELETE FROM read_model_push');
+          await wake(s, alerts(list(<int>[0, 1, 2, 3, 4])), chunk: 2);
+          // 둘째 — al_9 가 맨 앞에 들어오고 al_4 가 빠진다(빠진 행 = 마지막 묶음).
+          s.die = _Die('rm_alert', call: call, took: took);
+          expect(
+            await wake(s, alerts(list(<int>[9, 0, 1, 2, 3])), chunk: 2),
+            isNull,
+            reason: why,
+          );
+          // 셋째 — al_9 · al_3 도 빠진다.
+          final ReadModelPushReport rep = (await wake(
+            s,
+            alerts(list(<int>[0, 1, 2])),
+            chunk: 2,
+          ))!;
+          expect(
+            rep.tables.single.outcome,
+            ReadModelPushOutcome.ok,
+            reason: why,
+          );
+          expect(rep.tables.single.skipped, 0, reason: why);
+          expect(s.listed('rm_alert'), <Object?>[
+            'al_0',
+            'al_1',
+            'al_2',
+          ], reason: why);
+          expect(ids(status.members('rm_alert')), <Object?>[
+            'al_0',
+            'al_1',
+            'al_2',
+          ], reason: why);
+        }
+      }
+    },
+  );
+
+  test('㉕ 봉투 표를 보내다 죽음 = 다음 봉투는 더 큰 판 — 새 기준 시각이 서버에 앉는다', () async {
+    for (final bool took in <bool>[true, false]) {
+      final _Server s = _Server();
+      db.execute('DELETE FROM read_model_push');
+      await wake(s, two(label: '09:00'));
+      final int v1 = s.lastVersion('rm_list_envelope');
+      s.die = _Die('rm_list_envelope', call: 0, took: took);
+      expect(await wake(s, two(label: '10:00')), isNull);
+      expect(tableVersion('rm_list_envelope'), v1 + 1);
+      expect(
+        status.row('rm_list_envelope')!.status,
+        ReadModelPushStates.lag,
+        reason: '받아들여졌는지 모른다 = 다음 깨어남에 다시',
+      );
+      final ReadModelPushReport rep = (await wake(s, two(label: '11:00')))!;
+      expect(rep.tables.last.table, 'rm_list_envelope');
+      expect(rep.tables.last.rowVersion, v1 + 2);
+      expect(rep.tables.last.skipped, 0);
+      expect(
+        (s.rows['rm_list_envelope']![journalList]!['as_of']!
+            as Map<String, Object?>)['label'],
+        '11:00',
+        reason: 'took=$took',
+      );
+      expect(status.row('rm_list_envelope')!.status, ReadModelPushStates.ok);
+    }
+  });
+
+  test('㉖ 판은 보내기 앞에 적힌다 — 첫 호출 때 이미 쓴 판 · 마지막 성공 글자 · 시각은 그대로 · 사람이 볼 일(FAILED)은 가리지 않는다', () async {
+    final List<(String, int, String, String, DateTime?)> seen =
+        <(String, int, String, String, DateTime?)>[];
+    ReadModelPushResult look(String t, int i, ReadModelPushResult r) {
+      final ReadModelPushStatusRow row = status.row(t)!;
+      seen.add((
+        t,
+        row.rowVersion,
+        row.status,
+        row.lastPushedKey,
+        row.lastOkAtUtc,
+      ));
+      return r;
+    }
+
+    const ReadModelPushResult blocked = ReadModelPushResult.failed(
+      ReadModelPushFailure.secretBlocked,
+      secretFindings: 1,
+    );
+    final int v = 3 << 40;
+    Future<void> push(ReadModelPushResult alert) => job(
+      _Pusher((String t, int i) => look(t, i, t == 'rm_alert' ? alert : took)),
+      alerts(<ReadModelRowInput>[_ranked(1, 1)]),
+    ).run(deviceId: 'd', epoch: 3);
+
+    await push(took); // 처음
+    await push(took); // OK 뒤
+    await push(down); // OK 뒤 → LAG
+    await push(blocked); // LAG 뒤 → FAILED
+    await push(took); // FAILED 뒤 → OK
+    expect(seen, <(String, int, String, String, DateTime?)>[
+      ('rm_alert', v + 1, ReadModelPushStates.lag, '', null),
+      ('rm_alert', v + 2, ReadModelPushStates.lag, 'snapshot:1', _t0),
+      ('rm_alert', v + 3, ReadModelPushStates.lag, 'snapshot:1', _t0),
+      ('rm_alert', v + 4, ReadModelPushStates.lag, 'snapshot:1', _t0),
+      ('rm_alert', v + 5, ReadModelPushStates.failed, 'snapshot:1', _t0),
+    ]);
+    expect(status.row('rm_alert')!.status, ReadModelPushStates.ok);
+    expect(tableVersion('rm_alert'), v + 5, reason: '시도 하나 = 판 하나');
+    // FAILED 뒤 보내다 죽음 = FAILED 그대로(사람이 볼 일이 «다음에 다시»로 가려지지 않는다).
+    await push(blocked);
+    final _Server s = _Server()..die = _Die('rm_alert', call: 0, took: true);
+    expect(await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)])), isNull);
+    expect(status.row('rm_alert')!.status, ReadModelPushStates.failed);
+    expect(tableVersion('rm_alert'), v + 7);
+    // 다음 성공 = OK.
+    await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+    expect(status.row('rm_alert')!.status, ReadModelPushStates.ok);
+    // OK 뒤 보내다 죽음 = LAG(받아들여졌는지 모른다) · 마지막 성공은 남는다.
+    s.die = _Die('rm_alert', call: 0, took: true);
+    await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+    final ReadModelPushStatusRow dead = status.row('rm_alert')!;
+    expect(
+      (dead.status, dead.lastPushedKey, dead.lastOkAtUtc),
+      (ReadModelPushStates.lag, 'snapshot:1', _t0),
+    );
+  });
+
+  test('㉗ 보낼 것이 없는 표 · 행을 못 만듦 · 원천 오류 · 리스 거부 = 상태 뜻 · 판 쓰임이 전과 같다', () async {
+    final int v = 3 << 40;
+    // 행 0 · 빠진 행 0 = 호출 0 · OK · snapshot:0.
+    final _Pusher none = _Pusher();
+    await job(
+      none,
+      alerts(const <ReadModelRowInput>[]),
+    ).run(deviceId: 'd', epoch: 3);
+    expect(none.calls, isEmpty);
+    final ReadModelPushStatusRow empty = status.row('rm_alert')!;
+    expect(
+      (empty.status, empty.rowVersion, empty.lastPushedKey, empty.lastOkAtUtc),
+      (ReadModelPushStates.ok, v + 1, 'snapshot:0', _t0),
+    );
+    // 행을 못 만듦 = FAILED · 판 하나.
+    await job(
+      none,
+      alerts(<ReadModelRowInput>[_ranked(9, 0)]),
+    ).run(deviceId: 'd', epoch: 3);
+    expect(
+      (status.row('rm_alert')!.status, tableVersion('rm_alert')),
+      (ReadModelPushStates.failed, v + 2),
+    );
+    // 원천 오류 = LAG · 판 하나.
+    await job(none, <String, ReadModelSnapshotSource>{
+      'rm_alert': () async => throw StateError('x'),
+    }).run(deviceId: 'd', epoch: 3);
+    expect(
+      (status.row('rm_alert')!.status, tableVersion('rm_alert')),
+      (ReadModelPushStates.lag, v + 3),
+    );
+    expect(none.calls, isEmpty);
+    expect(status.members('rm_alert'), isEmpty);
+    // 리스 거부 = LAG(FAILED 뒤여도) · 판 하나 · 뒤 표의 판은 그대로.
+    for (final String code in <String>[
+      LeaseRpcResultCodes.lost,
+      LeaseRpcResultCodes.deviceNotEligible,
+    ]) {
+      db.execute('DELETE FROM read_model_push');
+      status.recordFailed('rm_alert', v + 3);
+      await job(
+        only('rm_alert', refused(code)),
+        two(),
+      ).run(deviceId: 'd', epoch: 3);
+      expect(
+        (status.row('rm_alert')!.status, tableVersion('rm_alert')),
+        (ReadModelPushStates.lag, v + 4),
+      );
+      expect(status.row('rm_watchdog'), isNull, reason: '시도하지 않았다');
+      expect(status.row('rm_list_envelope'), isNull);
+    }
+  });
+
+  test(
+    '㉘ 건너뛴 행이 있는 push = 소속을 «보냄 실패»(직전 ∪ 이번)로 — 빠진 행을 다음에 다시 보낸다 · 상태는 OK 그대로',
+    () async {
+      final _Server s = _Server();
+      await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1), _ranked(2, 2)]));
+      // 서버 판이 앞서 있다(옛 원장을 되살린 때처럼 — 까닭과 무관) — 다음 push 는 전부 건너뛴다.
+      s.bump('rm_alert', 1);
+      final ReadModelPushReport rep = (await wake(
+        s,
+        alerts(<ReadModelRowInput>[_ranked(1, 1), _ranked(4, 2)]),
+      ))!;
+      expect(
+        (
+          rep.tables.single.outcome,
+          rep.tables.single.accepted,
+          rep.tables.single.skipped,
+        ),
+        (ReadModelPushOutcome.ok, 1, 2),
+        reason: '새 행만 들어갔다',
+      );
+      final ReadModelPushStatusRow row = status.row('rm_alert')!;
+      expect(
+        (row.status, row.lastPushedKey, row.lastOkAtUtc),
+        (ReadModelPushStates.ok, 'snapshot:3', _t0),
+        reason: '상태 뜻 = 전과 같다(R263 C3)',
+      );
+      expect(ids(status.members('rm_alert')).toSet(), <Object?>{
+        'al_1',
+        'al_2',
+        'al_4',
+      });
+      expect(
+        s.row('rm_alert', 'al_2')!['inbox_rank'],
+        2,
+        reason: 'null 이 닿지 않았다',
+      );
+      // 다음 — 판이 서버를 넘는다 → al_2(앞서 빠짐) · al_4(이번에 빠짐) 둘 다 null.
+      final ReadModelPushReport next = (await wake(
+        s,
+        alerts(<ReadModelRowInput>[_ranked(1, 1)]),
+      ))!;
+      expect(next.tables.single.skipped, 0);
+      expect(s.listed('rm_alert'), <Object?>['al_1']);
+      expect(ids(status.members('rm_alert')), <Object?>['al_1']);
+      // 그다음 = 다시 보내지 않는다.
+      await wake(s, alerts(<ReadModelRowInput>[_ranked(1, 1)]));
+      expect(ids(s.lastRows), <Object?>['al_1']);
+    },
+  );
 }

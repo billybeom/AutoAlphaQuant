@@ -16,7 +16,7 @@ import 'package:integration_test/integration_test.dart';
 
 /// 앱 전용 폴더(시험이 같은 프로세스라 dart:io 로 닿는다).
 const String _noBackup =
-    '/data/user/0/com.billybeom.autoalphaquant.operator/no_backup';
+    '/data/user/0/com.billybeom.autoalphaquant.operator.debug/no_backup';
 
 Uint8List _b(String s) => Uint8List.fromList(utf8.encode(s));
 

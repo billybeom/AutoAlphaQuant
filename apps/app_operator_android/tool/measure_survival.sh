@@ -9,13 +9,16 @@ set -u
 DEV="${1:?adb 기기 id}"
 OUT="${2:-survival_$(date +%Y%m%d_%H%M%S).txt}"
 ADB="${ADB:-adb}"
-PKG=com.billybeom.autoalphaquant.operator
+# 🔴 R288 — debug 앱(…operator.debug)만 잰다. 시험 알람 수신기는 debug 에만 있고, 운영 앱(release)은 건드리지 않는다.
+#    부품 이름은 앱 id 가 아니라 namespace 로 부른다(접미가 붙어도 클래스 이름은 그대로).
+APP=com.billybeom.autoalphaquant.operator
+PKG="$APP.debug"
 say() { echo "$*" | tee -a "$OUT"; }
 fgs() { "$ADB" -s "$DEV" shell dumpsys activity services "$PKG" | tr -d '\r' | grep -c "isForeground=true"; }
 
 say "# E11p 생존 실측 · $(date -Iseconds) · 기기 $DEV · $("$ADB" -s "$DEV" shell getprop ro.product.model | tr -d '\r') · Android $("$ADB" -s "$DEV" shell getprop ro.build.version.release | tr -d '\r')"
 "$ADB" -s "$DEV" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null
-"$ADB" -s "$DEV" shell am start -W -n "$PKG/.MainActivity" >/dev/null
+"$ADB" -s "$DEV" shell am start -W -n "$PKG/$APP.MainActivity" >/dev/null
 sleep 5
 say "① 시작 직후 FGS = $(fgs)"
 
@@ -26,7 +29,7 @@ sleep 300
 say "② 화면 끈 뒤 5분 FGS = $(fgs) (1 = 살아 있음)"
 
 # ③ 정확 알람 + Doze — 시험 알람(70초 뒤)을 걸고 Doze 를 강제한다.
-"$ADB" -s "$DEV" shell am broadcast -n "$PKG/.ops.ProbeReceiver" --el delayMs 70000 >/dev/null
+"$ADB" -s "$DEV" shell am broadcast -n "$PKG/$APP.ops.ProbeReceiver" --el delayMs 70000 >/dev/null
 "$ADB" -s "$DEV" shell dumpsys battery unplug
 "$ADB" -s "$DEV" shell dumpsys deviceidle force-idle | tr -d '\r' | tee -a "$OUT"
 sleep 150
