@@ -1,7 +1,7 @@
 // 운영 채널 `aaq/ops`(E11p2 · 설계 e11p-map P5 · P8 · P10 · P12).
 //
 // Dart → Kotlin: ensureChannels · postFgs · startService · arm · diagnose · ready · idle · takeLaunchLink
-//                🆕 E11p3d-5(R107): setSecure · requestPermission · openUrl
+//                🆕 E11p3d-5(R107): setSecure · requestPermission · openUrl · 🆕 미결 275(R299): clearFgs
 // Kotlin → Dart: onWake(깨어남 한 건) · onLink(알림 탭 딥링크)
 //
 // 🔴 판정 0 — 깨어나면 «깨어났다»만 알린다(무엇을 돌릴지는 Dart). 자가진단은 «사실»만 보낸다(문구는 엔진).
@@ -120,6 +120,15 @@ internal object OpsChannel {
                         .notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, n))
                 } else {
                     EngineService.wake(ctx, Wake(Wake.START, null, null, System.currentTimeMillis()))
+                }
+                r.success(null)
+            }
+            // 🆕 미결 275(R299) — 띄울 상태가 없다(온보딩 미완) → 기억한 알림을 지우고 앱 이름만(지운 것이 있을 때만 다시 띄운다).
+            "clearFgs" -> {
+                if (OpsNotifications.forget(ctx) && EngineService.running) {
+                    OpsNotifications.ensureExisting(ctx)
+                    ctx.getSystemService(NotificationManager::class.java)
+                        .notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, null))
                 }
                 r.success(null)
             }

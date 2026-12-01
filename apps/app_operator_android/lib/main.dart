@@ -11,6 +11,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_shell/ui_shell.dart';
@@ -20,12 +21,18 @@ import 'app/operator_read_model_push.dart';
 import 'app/operator_root.dart';
 import 'app/operator_runtime.dart';
 import 'app/operator_shell.dart';
+import 'app/operator_stub.dart';
 import 'app/trusted_time_keeper.dart';
+import 'engine/ledger_files.dart' show LedgerOpenRefused;
 import 'platform/platform.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final OperatorRuntime? runtime = await openOperatorRuntime();
+  // 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못했다는 것(빈 화면 · 셸 뼈대가 까닭을 말한다 · 다음 깨어남이 열면 걷는다).
+  final LedgerRefusal refusal = LedgerRefusal(null);
+  final OperatorRuntime? runtime = await openOperatorRuntime(
+    onRefused: (LedgerOpenRefused refused) => refusal.value = refused,
+  );
   final ProviderContainer container = ProviderContainer(
     overrides: runtime == null
         ? const <Override>[]
@@ -59,12 +66,16 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: AutoAlphaQuantOperatorApp(shell: runtime != null),
+      child: AutoAlphaQuantOperatorApp(
+        shell: runtime != null,
+        refusal: refusal,
+      ),
     ),
   );
   unawaited(
     startOperatorPlatform(
       runtime: runtime,
+      refusal: refusal,
       onLink: (String link) {
         relay.receive(link);
         retry();
@@ -76,10 +87,17 @@ Future<void> main() async {
 /// operator 앱 루트. 전 기능(엔진·주문·키·안전 화면)을 싣는 유일한 타깃이다.
 class AutoAlphaQuantOperatorApp extends StatelessWidget {
   /// 만든다 — [shell] = 실행 묶음이 섰나(아니면 빈 화면 · 시험 · 다른 타깃).
-  const AutoAlphaQuantOperatorApp({super.key, this.shell = false});
+  const AutoAlphaQuantOperatorApp({
+    super.key,
+    this.shell = false,
+    this.refusal,
+  });
 
   /// 셸을 띄우나.
   final bool shell;
+
+  /// 🆕 미결 275(R299) — 원장을 열지 못했나(없음 = 늘 열렸다고 본다).
+  final ValueListenable<LedgerOpenRefused?>? refusal;
 
   @override
   Widget build(BuildContext context) {
@@ -89,23 +107,12 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
       // ⚠️ 다크 테마·로케일은 ui_shell이 셸을 내놓을 때 함께 정한다.
       builder: shell ? _band : null,
       // 🆕 E11p4b(R125) — 첫 실행 판정: 온보딩 전 = 온보딩 내비게이터 · 뒤 = 셸.
-      home: shell ? const OperatorRoot() : const _ScaffoldStub(),
+      home: shell
+          ? OperatorRoot(refusal: refusal)
+          : OperatorStubOf(refusal: refusal),
     );
   }
 }
 
 Widget _band(BuildContext context, Widget? child) =>
     ShellBandOverlay(child: child ?? const SizedBox.shrink());
-
-/// 실행 묶음이 없을 때의 빈 화면(Android 가 아님 · 폴더를 못 얻음 — 엔진은 깨어날 때 다시 시도한다).
-/// 🔴 사용자에게 보이는 한국어 문구를 여기서 만들지 않는다(금지 2항) — 타깃 식별용 ASCII 뿐.
-class _ScaffoldStub extends StatelessWidget {
-  const _ScaffoldStub();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Text('AutoAlphaQuant / operator')),
-    );
-  }
-}

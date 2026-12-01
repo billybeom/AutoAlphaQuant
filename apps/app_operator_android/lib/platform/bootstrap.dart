@@ -13,6 +13,8 @@
 //    깨어날 때마다 한 번 잰다. 금고에 연결 칸(o_07 ②)이 없으면 망에 가지 않고 늘 «모름»(지금과 같다).
 // 🆕 E11k-e3(설계 13 §8 R229) — 리스 RPC 클라이언트 · O-04 ⑤ 첫 클레임 흐름 · 원격 리스 원천을 실행 묶음에 하나씩 — 엔진은 실행 묶음의
 //    원천을 그대로 쓴다(같은 로그인 세션 · 같은 첫 클레임 기록) · 기기 id 가 없으면 셋 다 없음(⑤ 원천 없음 · 원격 0 = 지금과 같다).
+// 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못한 것([LedgerOpenRefused])을 다른 실패와 가른다: 실행 묶음 = 까닭을 알리고 null ·
+//    깨어남 = FGS BLOCKED + 화면 알림([LedgerRefusal]) 뒤 그대로 던진다 · 🔴 여는 길 · 쓰기 · 사건 기록 0(원장이 없다).
 // 🆕 리뷰 3차 H1(설계 13 §8 R261) — 호스트가 서면 실행 묶음에 깨어남 창구(`host.wakeNow`)를 단다 · FGS 상태 = 이 기기 id 의 표시 hold 포함.
 
 import 'dart:io' show Platform;
@@ -50,6 +52,7 @@ import 'package:data_sync/data_sync.dart'
         SupabaseX1Emergency;
 import 'package:domain_contracts/domain_contracts.dart'
     show Clock, RunMode, TradeDate;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
@@ -64,7 +67,8 @@ import '../app/secure_screen.dart' show SecureScreen;
 import '../engine/command_wiring.dart' show commandConsumeHookOf;
 import '../engine/data_job_runners.dart' show JobParts;
 import '../engine/engine_boot.dart' show BootInputs, registryLiveKeysVerified;
-import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
+import '../engine/fgs_status_source.dart'
+    show UnknownTrustedClock, fgsNoticeForLedgerRefused;
 import '../engine/job_runners.dart' show JobContext, composeJobRunners;
 import '../engine/kis_sessions.dart';
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
@@ -80,14 +84,20 @@ import 'engine_host.dart';
 import 'human_inputs_loader.dart' show loadP0sHumanDecision;
 import 'operator_channels.dart';
 
-/// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃).
+/// 🆕 미결 275(R299) — 화면이 보는 «원장을 열지 못했다»(없음 = null · 다음 깨어남이 열면 걷는다).
+typedef LedgerRefusal = ValueNotifier<LedgerOpenRefused?>;
+
+/// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃) · 🆕 R299 [refusal] = 원장을 열지 못했다는 것을 화면에 알리는 자리 ·
+/// [platform] = 시험용 채널(넣으면 Android 로 본다).
 Future<OperatorEngineHost?> startOperatorPlatform({
   WakeHandler? onWake,
   void Function(String link)? onLink,
   OperatorRuntime? runtime,
+  LedgerRefusal? refusal,
+  AndroidOps? platform,
 }) async {
-  if (!Platform.isAndroid) return null;
-  final AndroidOps ops = AndroidOps();
+  if (platform == null && !Platform.isAndroid) return null;
+  final AndroidOps ops = platform ?? AndroidOps();
   final JobCalendars cals = JobCalendars(
     kr: frozenExchangeCalendar(Market.kr),
     us: frozenExchangeCalendar(Market.us),
@@ -99,19 +109,67 @@ Future<OperatorEngineHost?> startOperatorPlatform({
     channelNames: kOpsChannelNames,
     onWake:
         onWake ??
-        engineWakeHandler(
+        hostWakeHandler(
           ops: ops,
           calendars: cals,
-          fgs: (FgsStatus s) => host.fgs.show(s),
+          fgs: () => host.fgs,
           runtime: runtime,
+          refusal: refusal,
         ),
     onLink: onLink,
   );
   await host.start();
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
   runtime?.attachWake(host.wakeNow);
+  await tellLedgerRefused(fgs: host.fgs, runtime: runtime, refusal: refusal);
   return host;
 }
+
+/// 🆕 미결 275(R299) — 깨어남이 오지 않은 프로세스도 거부를 말한다(잡 0 · 판정 0): 실행 묶음이 못 열렸거나([refusal]) 있는 live 가
+/// 열리지 않으면 FGS BLOCKED · 열렸으면 아무 일 없음 · 던지지 않는다(알리기뿐 — 다음 깨어남이 다시 말한다).
+///
+/// 🔴 서비스 되살림(`START_STICKY` · 빈 인텐트)은 깨어남을 보내지 않는데 Kotlin 은 기억한 «정상» 을 다시 띄운다 — 다음 알람(주말이면
+///    며칠 뒤)까지 거부가 «정상»으로 보이지 않게.
+Future<void> tellLedgerRefused({
+  required FgsPresenter fgs,
+  OperatorRuntime? runtime,
+  LedgerRefusal? refusal,
+}) async {
+  LedgerOpenRefused? refused = refusal?.value;
+  try {
+    runtime?.files.liveIfExists();
+  } on LedgerOpenRefused catch (live) {
+    refused = live;
+    refusal?.value = live;
+  }
+  if (refused == null) return;
+  try {
+    await fgs.showNotice(fgsNoticeForLedgerRefused());
+  } on Object {
+    // 알림을 못 띄운 것뿐이다.
+  }
+}
+
+/// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 셋(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음) — [fgs] = 호스트의 표면
+/// (호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다).
+WakeHandler hostWakeHandler({
+  required AndroidOps ops,
+  required JobCalendars calendars,
+  required FgsPresenter Function() fgs,
+  OperatorRuntime? runtime,
+  LedgerRefusal? refusal,
+  AnchoredTrustedClock? trusted,
+}) => engineWakeHandler(
+  ops: ops,
+  calendars: calendars,
+  fgs: (FgsStatus s) => fgs().show(s),
+  ledgerRefused: (LedgerOpenRefused _) =>
+      fgs().showNotice(fgsNoticeForLedgerRefused()),
+  fgsClear: () => fgs().clear(),
+  runtime: runtime,
+  refusal: refusal,
+  trusted: trusted,
+);
 
 /// 깨어남 → 엔진(처음 깨어날 때 조립 · 실패하면 다음 깨어남에 다시).
 ///
@@ -121,7 +179,10 @@ WakeHandler engineWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
   FgsSink? fgs,
+  LedgerRefusedSink? ledgerRefused,
+  Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
+  LedgerRefusal? refusal,
   AnchoredTrustedClock? trusted,
 }) {
   OperatorEngine? engine;
@@ -143,6 +204,13 @@ WakeHandler engineWakeHandler({
       ops,
       calendars,
       fgs,
+      // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
+      (LedgerOpenRefused refused) async {
+        refusal?.value = refused;
+        await ledgerRefused?.call(refused);
+      },
+      () => refusal?.value = null,
+      fgsClear,
       runtime,
       clock,
     );
@@ -159,6 +227,9 @@ Future<OperatorEngine> _assemble(
   AndroidOps ops,
   JobCalendars cals,
   FgsSink? fgs,
+  LedgerRefusedSink ledgerRefused,
+  void Function() ledgerOpened,
+  Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
   TrustedClock trusted,
 ) async {
@@ -192,6 +263,9 @@ Future<OperatorEngine> _assemble(
     runners: (JobContext c) => composeJobRunners(c, parts: parts),
     seed: () => loadSeedAssets(rootBundle),
     fgs: fgs,
+    ledgerRefused: ledgerRefused,
+    ledgerOpened: ledgerOpened,
+    fgsClear: fgsClear,
     // 🆕 E11m-a(R274) — 회차 앞 뷰어 명령 소비(실행 묶음의 당김 · ack 포트 · 원격 리스 원천 — 없으면 소비 0).
     commands: commandConsumeHookOf(
       reader: runtime?.commandOpen,
@@ -317,11 +391,17 @@ JobParts operatorJobParts(KisSessions kis, http.Client net) => JobParts(
 );
 
 /// 🔴 화면 · 엔진 공용 실행 묶음을 연다 — Android 가 아니거나 폴더를 못 얻으면 null(엔진은 깨어날 때 다시 시도한다).
-Future<OperatorRuntime?> openOperatorRuntime() async {
-  if (!Platform.isAndroid) return null;
+///
+/// 🆕 미결 275(R299) — 원장을 열지 못해 null 이면 그 까닭을 [onRefused] 로 알린다(다른 까닭의 null 과 가른다) · [platform] = 시험용
+/// 채널(넣으면 Android 로 본다).
+Future<OperatorRuntime?> openOperatorRuntime({
+  void Function(LedgerOpenRefused refused)? onRefused,
+  AndroidOps? platform,
+}) async {
+  if (platform == null && !Platform.isAndroid) return null;
   try {
     const SystemClock clock = SystemClock();
-    final AndroidOps ops = AndroidOps();
+    final AndroidOps ops = platform ?? AndroidOps();
     final String dir = (await ops.paths()).engineDir;
     // 🆕 R154 — 발주자가 정한 사람 값(자산 · 못 읽으면 null — 화면은 선다 · 실린 자산 = data_sync 시험이 지킨다).
     P0sHumanDecision? human;
@@ -470,6 +550,9 @@ Future<OperatorRuntime?> openOperatorRuntime() async {
         tradeDate: day,
       ),
     );
+  } on LedgerOpenRefused catch (refused) {
+    onRefused?.call(refused);
+    return null;
   } on Object {
     return null;
   }

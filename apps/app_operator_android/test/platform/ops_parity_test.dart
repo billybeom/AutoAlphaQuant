@@ -66,12 +66,43 @@ void main() {
       'deviceId',
       'appBuild',
       'biometricSign',
+      'clearFgs',
     ]) {
       expect(c, contains('"$m" ->'), reason: m);
     }
     for (final String m in <String>['onWake', 'onLink']) {
       expect(c, contains('invokeMethod("$m"'), reason: m);
     }
+  });
+
+  test('🔴 미결 275(R299) — clearFgs = 기억한 알림 네 칸을 다 지운다(채널 이름은 남긴다) · 지운 것이 있을 때만 앱 이름으로', () {
+    final String n = _read('$_kt/ops/OpsNotifications.kt');
+    final RegExp put = RegExp(r'putString\("(fgs_\w+)"');
+    final RegExp gone = RegExp(r'\.remove\("(\w+)"\)');
+    final Set<String> remembered = <String>{
+      for (final RegExpMatch m in put.allMatches(n)) m.group(1)!,
+    };
+    expect(remembered, hasLength(4));
+    expect(<String>{
+      for (final RegExpMatch m in gone.allMatches(n)) m.group(1)!,
+    }, remembered);
+    final int at = n.indexOf('fun forget(');
+    final String forget = n.substring(at, n.indexOf('\n    }', at));
+    expect(forget, contains('if (last(ctx) == null) return false'));
+    expect(forget, contains('.apply()'));
+    // 🔴 통째로 비우지 않는다 — 같은 칸에 채널 이름 · 시작 거부 횟수 · 알람 수가 산다.
+    expect(forget, isNot(contains('.clear()')));
+    final String c = _read('$_kt/ops/OpsChannel.kt');
+    expect(
+      c,
+      contains('if (OpsNotifications.forget(ctx) && EngineService.running) {'),
+    );
+    expect(
+      c,
+      contains(
+        '.notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, null))',
+      ),
+    );
   });
 
   test('🔴 미결 237 — appBuild 응답 키 = Dart 가 읽는 키(버전 이름 · 코드 · 마지막 설치 시각)', () {

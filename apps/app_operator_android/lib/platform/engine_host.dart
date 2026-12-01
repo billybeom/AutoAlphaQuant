@@ -61,19 +61,44 @@ AlarmPlan alarmPlanFor({
 
 /// FGS 알림 — 🔴 전이 때만 다시 띄운다(앱 04 §5-6 ③).
 class FgsPresenter {
-  /// 만든다.
-  FgsPresenter(this._post);
+  /// 만든다 — [clear] = 플랫폼이 기억한 알림까지 걷기(없음 = 걷기 0).
+  FgsPresenter(this._post, {this._clear});
 
   final Future<void> Function(FgsNotice n) _post;
+  final Future<void> Function()? _clear;
   FgsNotice? _shown;
+  bool _cleared = false;
 
   /// [s] 를 띄운다 — 실제로 다시 띄웠으면 true.
-  Future<bool> show(FgsStatus s) async {
-    final FgsNotice n = buildFgsNotice(s);
+  Future<bool> show(FgsStatus s) => showNotice(buildFgsNotice(s));
+
+  /// 🆕 미결 275(설계 13 §8 R299) — 완성된 알림 [n] 을 띄운다(상태 없이 짓는 알림 = 원장을 열지 못한 기동) — 전이 때만.
+  Future<bool> showNotice(FgsNotice n) async {
     if (!shouldRepostFgs(_shown, n)) return false;
+    _forget();
     await _post(n);
     _shown = n;
     return true;
+  }
+
+  /// 🆕 미결 275(R299) — 띄울 상태가 없다(온보딩 미완) → 플랫폼이 기억한 알림까지 걷고 앱 이름만 남긴다.
+  /// 🔴 앞 프로세스가 띄운 알림은 여기서 모른다(Kotlin 이 기억한다) → 프로세스에서 처음 한 번은 늘 부른다 · 그 뒤로는 다시 띄운
+  ///    것이 있을 때만(전이 때만). 실제로 걷었으면 true · 실패하면 다음에 다시.
+  /// 🔴 시작한 적 있는 원장에서는 부르지 않는다(앞 경보를 지우지 않게 — 부르는 쪽 = `OperatorEngine`).
+  Future<bool> clear() async {
+    final Future<void> Function()? clear = _clear;
+    if (clear == null || _cleared) return false;
+    _forget();
+    await clear();
+    _cleared = true;
+    return true;
+  }
+
+  // 🔴 Kotlin 은 알림을 띄우기 **앞**에 기억(지우기)부터 한다 → 부름이 중간에 실패하면 무엇이 남았는지 모른다. 부르기 앞에 «모름»으로
+  //    두어 다음 부름이 반드시 다시 간다(«이미 떴다» · «이미 걷었다»로 건너뛰지 않게).
+  void _forget() {
+    _shown = null;
+    _cleared = false;
   }
 }
 
@@ -95,7 +120,7 @@ class OperatorEngineHost {
        _handler = onWake,
        _linkSink = onLink,
        _jobSpecs = specs,
-       fgs = FgsPresenter(ops.postFgs);
+       fgs = FgsPresenter(ops.postFgs, clear: ops.clearFgs);
 
   final AndroidOps _ops;
   final JobCalendars _cals;
