@@ -830,6 +830,247 @@ void main() {
     });
   });
 
+  group('🆕 R309 이어서 — 이미 부른 취소는 다시 부르지 않는다(01 §8 미결 239)', () {
+    KillCancelReport rep(List<(String, KillCancelOutcome, String?)> items) =>
+        KillCancelReport(<KillCancelItem>[
+          for (final (String id, KillCancelOutcome o, String? code) in items)
+            KillCancelItem(id, '133690', o, code: code),
+        ]);
+    List<(String, KillCancelOutcome, String?)> flat(
+      KillCancelReport r,
+    ) => <(String, KillCancelOutcome, String?)>[
+      for (final KillCancelItem i in r.items) (i.intentId, i.outcome, i.code),
+    ];
+    const KillCancelOutcome ok = KillCancelOutcome.cancelled;
+    const KillCancelOutcome bad = KillCancelOutcome.failed;
+    const KillCancelOutcome dim = KillCancelOutcome.unknown;
+    const KillCancelOutcome fly = KillCancelOutcome.inFlight;
+    const KillCancelOutcome unk = KillCancelOutcome.notCancelledUnknownIntent;
+
+    final KillCancelReport last = rep(<(String, KillCancelOutcome, String?)>[
+      ('a', ok, null),
+      ('b', dim, null),
+      ('c', bad, '40580000'),
+      ('d', fly, null),
+      ('e', unk, null),
+      ('f', fly, null),
+      ('g', fly, null),
+    ]);
+    // a 접수(아직 열림) · b 불명 · c 실패(열림) · d 제출 중 → 접수 · e 의도 불명 → 접수 · f 아직 제출 중 · g 제출 중 → 거절 · h 보고에 없던 것.
+    final List<KillCancelCandidate> now = <KillCancelCandidate>[
+      _cand('a', IntentStatus.submitted),
+      _cand('b', IntentStatus.submitted),
+      _cand('c', IntentStatus.submitted),
+      _cand('d', IntentStatus.submitted),
+      _cand('e', IntentStatus.partial),
+      _cand('f', IntentStatus.submitting),
+      _cand('g', IntentStatus.rejected),
+      _cand('h', IntentStatus.submitted),
+    ];
+
+    test(
+      '🔴 접수 · 불명 · 실패 = 다시 부름 0 · 그때 제출 중 · 의도 불명 · 보고에 없던 것만 처음 · 끝난 것은 뺀다',
+      () async {
+        final _Broker b = _Broker(<String, Object>{});
+        final KillCancelReport r = await runKillCancels(
+          candidates: now,
+          brokers: <String, OrderBroker>{'main': b},
+          previous: last,
+          retryFailed: false,
+        );
+        expect(b.cancelled, <String>['20261104:d', '20261104:e', '20261104:h']);
+        expect(flat(r), <(String, KillCancelOutcome, String?)>[
+          ('a', ok, null),
+          ('b', dim, null),
+          ('c', bad, '40580000'),
+          ('d', ok, null),
+          ('e', ok, null),
+          ('h', ok, null),
+          ('f', fly, null),
+        ]);
+      },
+    );
+
+    test('🔴 사람이 다시 누름 = 실패만 다시(열려 있을 때) · 접수 · 불명은 그대로', () async {
+      final _Broker b = _Broker(<String, Object>{});
+      final KillCancelReport r = await runKillCancels(
+        candidates: <KillCancelCandidate>[
+          _cand('a', IntentStatus.submitted),
+          _cand('b', IntentStatus.submitted),
+          _cand('c', IntentStatus.submitted),
+        ],
+        brokers: <String, OrderBroker>{'main': b},
+        previous: rep(<(String, KillCancelOutcome, String?)>[
+          ('a', ok, null),
+          ('b', dim, null),
+          ('c', bad, 'X'),
+          ('z', bad, 'Y'),
+        ]),
+        retryFailed: true,
+      );
+      expect(b.cancelled, <String>['20261104:c']);
+      expect(flat(r), <(String, KillCancelOutcome, String?)>[
+        ('a', ok, null),
+        ('b', dim, null),
+        ('z', bad, 'Y'),
+        ('c', ok, null),
+      ]);
+    });
+
+    test('접수로 보고한 의도가 결과 불명이 돼도 한 줄뿐(보고만과 겹치지 않는다)', () async {
+      final KillCancelReport r = await runKillCancels(
+        candidates: <KillCancelCandidate>[_cand('a', IntentStatus.unknown)],
+        brokers: const <String, OrderBroker>{},
+        previous: rep(<(String, KillCancelOutcome, String?)>[('a', ok, null)]),
+        retryFailed: false,
+      );
+      expect(flat(r), <(String, KillCancelOutcome, String?)>[('a', ok, null)]);
+    });
+
+    test(
+      '이어서 — 달라진 것이 없으면 기록 0 · 있으면 한 건 · 앞 보고가 없으면(발동 중에 죽음) 늘 남긴다',
+      () async {
+        final _Store s = _Store();
+        final _Broker b = _Broker(<String, Object>{});
+        Future<KillCancelReport?> go(
+          List<KillCancelCandidate> c,
+          KillCancelReport? prev,
+        ) => continueKillCancels(
+          store: s,
+          brokers: <String, OrderBroker>{'main': b},
+          candidates: c,
+          previous: prev,
+          nowUtc: _act,
+        );
+        final List<KillCancelCandidate> two = <KillCancelCandidate>[
+          _cand('a', IntentStatus.submitted),
+          _cand('f', IntentStatus.submitting),
+        ];
+        final KillCancelReport? first = await go(two, null);
+        expect(flat(first!), <(String, KillCancelOutcome, String?)>[
+          ('a', ok, null),
+          ('f', fly, null),
+        ]);
+        expect((s.reports.length, b.cancelled.length), (1, 1));
+        expect(await go(two, first), isNull);
+        expect((s.reports.length, b.cancelled.length), (1, 1));
+        expect(await go(const <KillCancelCandidate>[], null), isNotNull);
+        expect(s.reports.last.$1.items, isEmpty);
+      },
+    );
+
+    test('🔴 이어서 — 실패한 취소는 깨어남마다 다시 부르지 않는다(재시도 0 — 다시 누름만)', () async {
+      final _Store s = _Store();
+      final _Broker b = _Broker(<String, Object>{
+        '20261104:a': const BrokerRejected(code: 'X', message: 'x'),
+      });
+      KillCancelReport? last;
+      for (int i = 0; i < 3; i++) {
+        last =
+            await continueKillCancels(
+              store: s,
+              brokers: <String, OrderBroker>{'main': b},
+              candidates: <KillCancelCandidate>[
+                _cand('a', IntentStatus.submitted),
+              ],
+              previous: last,
+              nowUtc: _act,
+            ) ??
+            last;
+      }
+      expect((b.cancelled.length, s.reports.length), (1, 1));
+    });
+
+    test('🔴 발동 — 차례를 얻은 뒤의 앞 보고를 본다 · 차단 알림은 차례 앞 · 알림이 던져도 취소는 간다', () async {
+      final _Store s = _Store();
+      final _Broker b = _Broker(<String, Object>{});
+      final List<String> order = <String>[];
+      final KillActivationResult r = await activateKillSwitch(
+        store: s,
+        brokers: <String, OrderBroker>{'main': b},
+        candidates: () async => <KillCancelCandidate>[
+          _cand('a', IntentStatus.submitted),
+          _cand('h', IntentStatus.submitted),
+        ],
+        nowUtc: _act,
+        channel: 'app',
+        previous: () {
+          order.add('previous');
+          return rep(<(String, KillCancelOutcome, String?)>[('a', ok, null)]);
+        },
+        inTurn: (Future<KillCancelPass> Function() pass) {
+          order.add('turn');
+          return pass();
+        },
+        onBlocked: () {
+          order.add('blocked ${s.calls.join(',')}');
+          throw StateError('notice');
+        },
+      );
+      expect(order, <String>['blocked activate', 'turn', 'previous']);
+      expect(b.cancelled, <String>['20261104:h']);
+      expect(flat(r.report), <(String, KillCancelOutcome, String?)>[
+        ('a', ok, null),
+        ('h', ok, null),
+      ]);
+      expect(r.reportRecorded, isTrue);
+    });
+
+    test('🔴 발동 = 사람이 누른 것 — 앞 판에서 실패한 취소만 다시 부른다', () async {
+      final _Broker b = _Broker(<String, Object>{});
+      final KillActivationResult r = await activateKillSwitch(
+        store: _Store(),
+        brokers: <String, OrderBroker>{'main': b},
+        candidates: () async => <KillCancelCandidate>[
+          _cand('a', IntentStatus.submitted),
+          _cand('c', IntentStatus.submitted),
+        ],
+        nowUtc: _act,
+        channel: 'app',
+        previous: () => rep(<(String, KillCancelOutcome, String?)>[
+          ('a', ok, null),
+          ('c', bad, 'X'),
+        ]),
+      );
+      expect(b.cancelled, <String>['20261104:c']);
+      expect(flat(r.report), <(String, KillCancelOutcome, String?)>[
+        ('a', ok, null),
+        ('c', ok, null),
+      ]);
+    });
+
+    test('🔴 후보를 못 읽어도 앞 판에서 부른 취소는 잊지 않는다 · 앞 보고를 못 읽어도 취소는 부른다', () async {
+      final _Broker b = _Broker(<String, Object>{});
+      final KillActivationResult lost = await activateKillSwitch(
+        store: _Store(),
+        brokers: <String, OrderBroker>{'main': b},
+        candidates: () async => throw StateError('db'),
+        nowUtc: _act,
+        channel: 'app',
+        previous: () =>
+            rep(<(String, KillCancelOutcome, String?)>[('a', ok, null)]),
+      );
+      expect(lost.report.candidatesError, 'StateError');
+      expect(flat(lost.report), <(String, KillCancelOutcome, String?)>[
+        ('a', ok, null),
+      ]);
+      final KillActivationResult blind = await activateKillSwitch(
+        store: _Store(),
+        brokers: <String, OrderBroker>{'main': b},
+        candidates: () async => <KillCancelCandidate>[
+          _cand('a', IntentStatus.submitted),
+        ],
+        nowUtc: _act,
+        channel: 'app',
+        previous: () => throw const FormatException('summary'),
+      );
+      expect(flat(blind.report), <(String, KillCancelOutcome, String?)>[
+        ('a', ok, null),
+      ]);
+      expect(b.cancelled, <String>['20261104:a']);
+    });
+  });
+
   test('🔴 정적 검사(SC-2 판) — core lib 에 게이트 없는 해제 이름 0', () {
     final RegExp bad = RegExp(
       r'\b(deactivate\w*|clearKill\w*|releaseKill\w*|unlockKill\w*)\s*\(',

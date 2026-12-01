@@ -18,6 +18,7 @@ import 'package:core_engine/core_engine.dart'
         LiveObservationConfig,
         Market,
         OperationsConfig,
+        OrderBroker,
         SecretVault,
         TrustedClock,
         WatchdogRemote,
@@ -54,6 +55,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         DateRange,
         FeatureFlags,
         LedgerFile,
+        RunMode,
         SleeveCatalogEntry,
         TradeDate;
 import 'package:flutter/foundation.dart';
@@ -109,6 +111,7 @@ class OperatorRuntime {
     this.liveObservation,
     this.operations,
     this.freshRecon,
+    this.killBrokers,
     this.readModelPusher,
     this.opsPusher,
     this.ledgerStampReader,
@@ -209,6 +212,10 @@ class OperatorRuntime {
   /// 없음 = 플랫폼 밖 → 정정 = «잠시 뒤 다시» · 지어내지 않는다).
   final Future<Set<String>?> Function(OperatorView view, TradeDate tradeDate)?
   freshRecon;
+
+  /// 🆕 R309(01 §8 미결 239) — 킬스위치 미체결 취소의 브로커(계좌 별칭 → 브로커 · 실행 모드마다 · 부를 때마다 새로) — 실계좌(live)만 비어 있지
+  /// 않다 · 엔진과 같은 KIS 부품(유량 문 · 토큰 하나) · 없음 = 플랫폼 밖 → 취소 경로 0(엔진이 «그대로 남습니다» 보고).
+  final Map<String, OrderBroker> Function(RunMode mode)? killBrokers;
 
   /// 🆕 E11p4j(R159) — 생체 확인(플랫폼 · `AndroidOps.biometricSign` · 없음 = 할 수 없음) · 🆕 R276 — 부르는 곳이 목적을 넘긴다
   /// (서약 서명 · 실전 전환 시작 · 실제 주문 켜기 · X1 이어받기).
