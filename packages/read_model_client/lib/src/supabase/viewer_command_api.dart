@@ -554,7 +554,12 @@ final class ViewerCommandApi implements CommandApi {
 
   /// 401 · 403 뒤 · 상태 0행 뒤 — 자기 기기 행을 다시 읽어 «ACTIVE 뷰어 아님»이 **보일 때만** 참(읽기 실패 = 거짓).
   Future<bool> _deviceRevoked() async {
-    final String? deviceId = await _deviceId();
+    final String? deviceId;
+    try {
+      deviceId = await _deviceId();
+    } on ViewerCommandFailure {
+      return false;
+    }
     if (deviceId == null) return false;
     final ViewerRestResult r = await _rest.select(
       _kDeviceTable,
@@ -565,12 +570,13 @@ final class ViewerCommandApi implements CommandApi {
         _activeOwner(r.rows) == null;
   }
 
+  /// 이 기기 id — 없음 = null · 🆕 R298 세션이 지금은 못 줌(보관소 · 상한) = network(«페어링 전»이 아니다 — 잠시 뒤 다시).
   Future<String?> _deviceId() async {
     try {
-      final String? id = await _rest.session.deviceId();
+      final String? id = await _rest.session.deviceId().timeout(_rest.timeout);
       return id == null || id.isEmpty ? null : id;
     } on Object {
-      return null;
+      throw const ViewerCommandFailure(ViewerCommandFailureKind.network);
     }
   }
 

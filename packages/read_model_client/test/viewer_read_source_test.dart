@@ -902,22 +902,22 @@ void main() {
       server.put(_diff.name, _diffs(1));
       await expectLater(
         hanging('endpoint').select(q),
-        _fails(ReadModelSourceFailureKind.notPaired),
+        _fails(ReadModelSourceFailureKind.network),
       );
       await expectLater(
         hanging('token').select(q),
-        _fails(ReadModelSourceFailureKind.notSignedIn),
+        _fails(ReadModelSourceFailureKind.network),
       );
       server.hook = (_, _) => FakePostgrest.error(401, 'PGRST301');
       await expectLater(
         hanging('refresh').select(q),
-        _fails(ReadModelSourceFailureKind.notSignedIn),
+        _fails(ReadModelSourceFailureKind.network),
       );
       server.hook = null;
       server.put(_diff.name, _diffs(0));
       await expectLater(
         hanging('device').select(q),
-        _fails(ReadModelSourceFailureKind.notPaired),
+        _fails(ReadModelSourceFailureKind.network),
       );
       // 주기 읽기 — 오류를 내고 · 풀리면 다시 읽는다.
       server.put(_diff.name, _diffs(1));
@@ -1318,22 +1318,20 @@ void main() {
       }
     });
 
-    test(
-      '기기 id 를 모르면(없음 · 빈 글자 · 보관 실패) notPaired — 0행을 «없음»으로 내지 않는다',
-      () async {
-        for (final void Function() f in <void Function()>[
-          () => session.device = null,
-          () => session.device = '',
-          () => session.deviceThrows = true,
-        ]) {
-          f();
-          await expectLater(
-            source.select(q),
-            _fails(ReadModelSourceFailureKind.notPaired),
-          );
-        }
-      },
-    );
+    test('기기 id 를 모르면(없음 · 빈 글자 = notPaired · 🆕 R298 보관 실패 = network) — 0행을 «없음»으로 내지 않는다', () async {
+      for (final (void Function(), ReadModelSourceFailureKind) c
+          in <(void Function(), ReadModelSourceFailureKind)>[
+            (() => session.device = null, ReadModelSourceFailureKind.notPaired),
+            (() => session.device = '', ReadModelSourceFailureKind.notPaired),
+            (
+              () => session.deviceThrows = true,
+              ReadModelSourceFailureKind.network,
+            ),
+          ]) {
+        c.$1();
+        await expectLater(source.select(q), _fails(c.$2));
+      }
+    });
 
     test('나눠 읽는 도중 폐기 — 받은 쪽만으로 내지 않고 revoked', () async {
       server.maxRows = 4;

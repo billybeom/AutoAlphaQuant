@@ -251,11 +251,12 @@ final class ViewerReadSource implements ReadModelSource {
 
   /// 0행 뒤 — 자기 기기 행이 없거나 ACTIVE 뷰어가 아니면 던진다(R277 VC6 과 같은 판정).
   Future<void> _rejectRevoked(bool Function() wanted) async {
-    String? deviceId;
+    final String? deviceId;
     try {
       deviceId = await _rest.session.deviceId().timeout(_rest.timeout);
     } on Object {
-      deviceId = null;
+      // 🆕 R298 세션이 지금은 못 준다(보관소 · 상한) — «페어링 전»이 아니다(잠시 뒤 다시).
+      throw const ReadModelSourceFailure(ReadModelSourceFailureKind.network);
     }
     if (deviceId == null || deviceId.isEmpty) {
       throw const ReadModelSourceFailure(ReadModelSourceFailureKind.notPaired);
