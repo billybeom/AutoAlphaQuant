@@ -173,6 +173,18 @@ void main() {
         expect(vm.statusChip.promotionLabel, '승격 불가 — 무결 거래일이 아직 모자랍니다(0/2)');
         final SettingsHomeVm home = await repo.home();
         expect(home.statusChip, vm.statusChip);
+        // 🆕 R301(미결 290) — 관찰 판정을 못 읽음(시차 없는 시각) = S05 는 오류 그대로 · S01 은 승격 줄만 없고 선다(길이 남는다).
+        live.execute(
+          'INSERT INTO reconciliation_log(recon_id, run_at, matched, action_taken) '
+          "VALUES ('rc-broken', '2026-11-24T10:00:00', 1, 'MATCHED')",
+        );
+        await expectLater(repo.operations(), throwsA(isA<FormatException>()));
+        final SettingsHomeVm without = await repo.home();
+        expect(
+          without.statusChip,
+          vm.statusChip.copyWith(promotionLabel: null),
+        );
+        expect(without.groups, home.groups);
         // 관찰 설정 없음 = 판정 0(칩 줄 · 관찰 칸 없음 — 지어내지 않는다).
         final OperatorRuntime noCfg = runtime(observe: false);
         noCfg.view.value = viewOf(live, run: RunMode.live);

@@ -3,18 +3,13 @@
 // 🔴 왜: 화면 시험은 링크 열기를 직접 부르므로 «등록됐지만 아무도 그 링크를 내지 않는 화면»이 안 드러난다 — M5-9(SAF-405 첫 승인 요청)가
 //    그랬다(본문 · 조립 · 시험이 다 있는데 폰에서 열 길이 0). 여기서는 소스를 훑는다: 등록부의 라우트마다 등록 줄 · 계약 상수 · 주석 말고
 //    `AppRoutes.<이름>` 을 쓰는 줄이 하나는 있다(엔진이 링크를 짓는 곳 · 셸 탭 · 루트).
-// 🔴 [_noEntry] = 지금 길이 없는 것으로 확인된 화면(미결 290) — 길이 생기면 여기서 뺀다(빼지 않으면 빨개진다).
+// 🆕 R301(미결 290) — 예외 0: 길 없는 것으로 확인됐던 셋(런북 목록 · 핸드북 목차 · 기기 점검)도 S01 카드로 길이 났다.
+// 🔴 이 시험은 «링크를 내는 줄이 있다»까지만 본다 — 그 줄이 사는 화면이 뿌리(탭)에서 닿는지는 보지 않는다(긴급 카드 = 런북 목록이 유일한
+//    출처라 목록에 길이 없던 동안 같이 안 열렸다 · 폰 «계획» 탭 = 01 §8 미결 299). 길 자체는 `operator_shell_test.dart` 가 눌러서 본다.
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-
-/// 길이 없는 것으로 확인된 화면(01 §8 미결 290 — 런북 목록 · 핸드북 목차 · 기기 리스크 보드).
-const Set<String> _noEntry = <String>{
-  'opsRunbooks',
-  'handbookIndex',
-  'opsDeviceRisk',
-};
 
 final RegExp _registered = RegExp(r'^\s*AppRoutes\.(\w+):', multiLine: true);
 final RegExp _used = RegExp(r'AppRoutes\.(\w+)\b');
@@ -35,7 +30,7 @@ bool _emits(String path, String line) =>
     !(path == 'lib/app/operator_shell.dart' && _registered.hasMatch(line));
 
 void main() {
-  test('🔴 등록된 본문마다 그 링크를 내는 곳이 있다(없는 것 = 미결 290 셋뿐)', () {
+  test('🔴 등록된 본문마다 그 링크를 내는 곳이 있다(예외 0)', () {
     final Set<String> bodies = _registered
         .allMatches(File('lib/app/operator_shell.dart').readAsStringSync())
         .map((RegExpMatch m) => m.group(1)!)
@@ -63,6 +58,6 @@ void main() {
         .expand(_used.allMatches)
         .map((RegExpMatch m) => m.group(1)!)
         .toSet();
-    expect(bodies.difference(emitted), _noEntry);
+    expect(bodies.difference(emitted), isEmpty);
   });
 }

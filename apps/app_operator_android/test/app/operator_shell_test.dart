@@ -2859,8 +2859,22 @@ void main() {
       expect(inHome('3벌 중 1벌 확인 필요'), findsOneWidget);
       expect(inHome('모의 · 자동 매매'), findsOneWidget);
       expect(inHome('월 10만원'), findsOneWidget);
-      // 시험 원장 = 운영 설정 없음(지문 '') → 전략 카드는 P0S 를 지어내지 않는다.
+      // 시험 원장 = 운영 설정 없음(지문 '') → 전략 카드는 P0S 를 지어내지 않는다(🆕 R301 — 첫 묶음 = 문서 두 줄이라 화면 아래 · 내려서 보고 돌아온다).
+      final Finder scroll = find
+          .descendant(of: home, matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(
+        inHome('운영 설정을 읽지 못했습니다'),
+        200,
+        scrollable: scroll,
+      );
       expect(inHome('운영 설정을 읽지 못했습니다'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        inHome('증권사 키'),
+        -200,
+        scrollable: scroll,
+      );
+      await tester.pump();
       // 🆕 E11q-s05(R252) — 운용 관리 = S05 본문 등록 → 연다(뒤집은 단언 — R134 = 탭 부재) · 닫고 돌아온다.
       await tester.tap(inHome('운용 관리'));
       await tester.pump();
@@ -2945,6 +2959,109 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(RuleChangeGateScreen), findsOneWidget);
       expect(find.byKey(const Key('s01-placeholder')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      disposed = true;
+    },
+  );
+
+  testWidgets(
+    '🔴 R301(미결 290) — 더보기(S01) 카드를 눌러 런북 목록 → 상세 · 긴급 카드 · 핸드북 → 쪽 · 기기 점검이 열린다(사람이 가는 길)',
+    (WidgetTester tester) async {
+      container.dispose();
+      rt = OperatorRuntime(
+        files: files,
+        clock: clock,
+        deviceProbe: () async => DeviceRiskFacts(
+          measuredAtUtc: clock.nowUtc(),
+          storageFreeBytes: 3100000000,
+        ),
+      );
+      container = ProviderContainer(overrides: operatorShellOverrides(rt));
+      await pumpApp(tester);
+      await ready(tester);
+      Future<void> settle() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('s01-placeholder')), findsNothing);
+      }
+
+      Future<void> back(Finder gone) async {
+        container.read(operatorShellNavigatorKeyProvider).currentState!.pop();
+        await settle();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(gone, findsNothing);
+      }
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('s01-tabs')),
+          matching: find.text('더보기'),
+        ),
+      );
+      await settle();
+      final Finder home = find.byType(SettingsHome);
+      expect(home, findsOneWidget);
+
+      Future<void> tapCard(String title) async {
+        final Finder card = find.descendant(
+          of: home,
+          matching: find.text(title),
+        );
+        await tester.scrollUntilVisible(
+          card,
+          200,
+          scrollable: find
+              .descendant(of: home, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.ensureVisible(card);
+        await tester.pump();
+        expect(card, findsOneWidget, reason: title);
+        await tester.tap(card);
+        await settle();
+      }
+
+      // 런북 목록(D-02) → 상세 → 뒤로 → 긴급 카드(D-03 — 이 목록이 유일한 출처).
+      expect(find.byType(RunbookList), findsNothing);
+      await tapCard('런북 목록');
+      expect(find.byType(RunbookList), findsOneWidget);
+      await tester.tap(find.text('운영 폰을 잃어버렸거나 고장 났을 때'));
+      await settle();
+      expect(find.byType(RunbookDetail), findsOneWidget);
+      await back(find.byType(RunbookDetail));
+      await tester.tap(find.text('오래 자리를 비우거나 크게 아플 때'));
+      await settle();
+      expect(find.byType(EmergencyStopCard), findsOneWidget);
+      expect(find.text(EmergencyCardTexts.keepOnPaperNotice), findsOneWidget);
+      await back(find.byType(EmergencyStopCard));
+      await back(find.byType(RunbookList));
+
+      // 핸드북 목차(B-01) → 쪽(B-02).
+      await tapCard('핸드북');
+      expect(find.byType(HandbookContents), findsOneWidget);
+      await tester.tap(find.text('슬리브 B — 해외 지수·금 ETF'));
+      await settle();
+      expect(find.byType(HandbookPageView), findsOneWidget);
+      await back(find.byType(HandbookPageView));
+      await back(find.byType(HandbookContents));
+
+      // 기기 점검(H-03) = 잰 값.
+      await tapCard('기기 점검');
+      final Finder board = find.byType(DeviceRiskBoard);
+      expect(board, findsOneWidget);
+      expect(
+        find.descendant(of: board, matching: find.text('남은 공간 3.1GB')),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       disposed = true;
