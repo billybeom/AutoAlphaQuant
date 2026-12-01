@@ -212,5 +212,27 @@ void main() {
         expect(s8, contains(c), reason: c);
       }
     });
+
+    test('절차서 = 시험 설치는 debug 앱 · 서버에 남는 셋(첫 클레임 · o_07 · 실키)을 하지 않는다', () {
+      final String doc = _read('../../docs/SETUP.md');
+      final int at = doc.indexOf('### 8-6.');
+      expect(at, greaterThan(0));
+      final String s = doc.substring(at);
+      expect(
+        s,
+        contains(
+          'adb.exe" install -r build/app/outputs/flutter-apk/app-debug.apk',
+        ),
+      );
+      expect(s, isNot(contains('app-release.apk')));
+      for (final String row in <String>[
+        '| **O-04 ⑤ 복구 카드 확인(첫 클레임)** |',
+        '| **o_07 Supabase 연결** |',
+        '| **실전 · ISA 앱키와 토큰 넣기** |',
+      ]) {
+        expect(s, contains(row), reason: row);
+      }
+      expect(s, contains('LEASE_HELD_BY_OTHER'));
+    });
   });
 }
