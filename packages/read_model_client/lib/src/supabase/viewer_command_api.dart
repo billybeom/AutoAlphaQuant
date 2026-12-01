@@ -44,6 +44,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         SelfReportSubmission,
         ViewerCommandTtl;
 
+import 'viewer_random.dart';
 import 'viewer_rest.dart';
 
 /// 배치 D 표 이름(계약 `ddl/batch_d_supabase.sql` — 시험이 원문과 대조).
@@ -286,8 +287,8 @@ final class ViewerCommandApi implements CommandApi {
   ) async {
     final Duration ttl = ViewerCommandTtl.of(kind)!; // 뷰어 4종만 여기로 온다.
     final _Context ctx = await _context();
-    final String commandId = _uuidV4(_random);
-    final String nonce = _hex(_random, 16);
+    final String commandId = viewerUuidV4(_random);
+    final String nonce = viewerHex(_random, 16);
     final Map<String, Object?> row = <String, Object?>{
       'command_id': commandId,
       'kind': kind.wire,
@@ -645,20 +646,4 @@ OperatingMode? _operatingModeOf(Object? wire) {
     if (m.wire == wire) return m;
   }
   return null;
-}
-
-/// 무작위 16바이트 16진(운영 폰 nonce 와 같은 꼴).
-String _hex(Random r, int bytes) => <String>[
-  for (int i = 0; i < bytes; i++)
-    r.nextInt(256).toRadixString(16).padLeft(2, '0'),
-].join();
-
-/// uuid v4(무작위 · 판 4 · 변형 RFC).
-String _uuidV4(Random r) {
-  final List<int> b = <int>[for (int i = 0; i < 16; i++) r.nextInt(256)];
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  final String x = b.map((int v) => v.toRadixString(16).padLeft(2, '0')).join();
-  return '${x.substring(0, 8)}-${x.substring(8, 12)}-${x.substring(12, 16)}-'
-      '${x.substring(16, 20)}-${x.substring(20)}';
 }
