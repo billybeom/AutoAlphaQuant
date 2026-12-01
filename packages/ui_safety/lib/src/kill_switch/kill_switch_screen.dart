@@ -9,6 +9,8 @@
 // 🔴 기록이 적히면 엔진이 폼을 비운다 → 접수증을 머리 아래에 남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-9 선례 · 설계 13 §8 R284 · 미결 264) ·
 //    폼이 남아 있으면 폼 안에만 = 한 줄 · 이 화면은 게이트 화면 아래 살아 있다(셸 링크 = 늘 push) → 해제되면(꺼짐) 지난 발동의 접수증을
 //    걷고 · 폼이 다시 서면(새 발동) 빈 폼(옛 접수증 · 옛 칸 · 옛 확인 3 을 물려주지 않는다 · 잠김이 풀린 것 = 같은 발동이라 그대로).
+// 🔴 발동은 차단이 먼저 원장에 서고 실계좌 취소(망)를 기다린다 → 읽기 모델이 접수증보다 먼저 와 버튼이 빠져도 접수증을 넘긴다 · 누르는
+//    순간 앞선 발동 결과를 걷는다(옛 «제출하지 못했습니다»가 «켜짐» 옆에 남지 않게) · 설계 13 §8 R319 · 미결 265 ⓒ.
 
 import 'dart:async';
 
@@ -54,6 +56,7 @@ class KillSwitchActivateButton extends ConsumerStatefulWidget {
   const KillSwitchActivateButton({
     super.key,
     required this.label,
+    this.onStart,
     this.onReceipt,
     this.buttonKey = const Key('m51-activate'),
     this.compact = false,
@@ -62,7 +65,10 @@ class KillSwitchActivateButton extends ConsumerStatefulWidget {
   /// 버튼 글자(엔진 `activateLabel`).
   final String label;
 
-  /// 접수증(또는 접수 실패 = null).
+  /// 누른 순간(접수증 앞 — 받는 쪽이 앞선 결과를 걷는다).
+  final VoidCallback? onStart;
+
+  /// 접수증(또는 접수 실패 = null) — 🔴 이 버튼이 먼저 빠져도 부른다 · 살아 있는지는 받는 쪽이 본다.
   final void Function(CommandReceipt? receipt)? onReceipt;
 
   /// 버튼 Key — 화면 = `m51-activate` · 셸 슬롯 = `ks-slot-activate`(링크 화면 앱바에 둘이 같이 선다).
@@ -79,14 +85,15 @@ class KillSwitchActivateButton extends ConsumerStatefulWidget {
 class _KillSwitchActivateButtonState
     extends ConsumerState<KillSwitchActivateButton> {
   Future<void> _activate(CommandApi api) async {
+    final void Function(CommandReceipt? receipt)? onReceipt = widget.onReceipt;
+    widget.onStart?.call();
     CommandReceipt? r;
     try {
       r = await api.activateKillSwitch();
     } on Object {
       r = null;
     }
-    if (!mounted) return;
-    widget.onReceipt?.call(r);
+    onReceipt?.call(r);
   }
 
   @override
@@ -136,8 +143,8 @@ class KillSwitchSlot extends ConsumerWidget {
             label: activate,
             buttonKey: const Key('ks-slot-activate'),
             compact: true,
-            // 성공 = 원장이 바뀌어 칩으로 바뀐다(버튼이 먼저 내려가면 접수증은 오지 않는다 — 칩이 곧 결과) ·
-            // 거부 · 접수 실패 = 버튼이 남아 접수증 글자를 스낵바로.
+            // 성공 = 원장이 바뀌어 칩으로 바뀐다(버튼이 먼저 내려가도 접수증은 온다 — R319) · 거부 · 접수 실패 = 버튼이 남는다 ·
+            // 어느 쪽이든 접수증 글자를 스낵바로(자리가 화면에서 사라졌으면 그리지 않는다).
             onReceipt: (CommandReceipt? r) {
               if (!context.mounted) return;
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -203,6 +210,9 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
   bool _zero = false;
   CommandReceipt? _activation;
   bool _activationFailed = false;
+
+  /// 이 화면이 본 해제 수 — 누를 때와 다르면 지난 발동의 늦은 접수증이다(«꺼짐» · 새 발동 옆에 그리지 않는다).
+  int _releases = 0;
   CommandReceipt? _record;
   bool _recordFailed = false;
   bool _submitting = false;
@@ -238,6 +248,21 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
   });
 
+  /// 누른 순간 — 앞선 발동 결과를 걷는다.
+  void _onActivateStart() => setState(() {
+    _activation = null;
+    _activationFailed = false;
+  });
+
+  /// 발동 접수증(또는 제출 실패 = null) — 버튼이 빠진 뒤에도 온다 · [releases] = 누를 때의 해제 수.
+  void _onActivateReceipt(CommandReceipt? r, int releases) {
+    if (!mounted || releases != _releases) return;
+    setState(() {
+      _activation = r;
+      _activationFailed = r == null;
+    });
+  }
+
   /// 지난 기록의 접수증을 걷는다.
   void _forgetRecord() {
     _sent = false;
@@ -250,6 +275,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     if (before == null || after == null) return;
     // 해제됐다(꺼짐 = 발동 버튼이 선다) — 지난 발동의 접수증 둘.
     if (before.activateLabel == null && after.activateLabel != null) {
+      _releases++;
       _activation = null;
       _activationFailed = false;
       if (!_submitting) _forgetRecord();
@@ -463,6 +489,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
             );
     }
     final ColorScheme cs = Theme.of(context).colorScheme;
+    final int releases = _releases;
     return ListView(
       key: const Key('m51-root'),
       controller: _scroll,
@@ -483,10 +510,8 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: KillSwitchActivateButton(
               label: vm.activateLabel!,
-              onReceipt: (CommandReceipt? r) => setState(() {
-                _activation = r;
-                _activationFailed = r == null;
-              }),
+              onStart: _onActivateStart,
+              onReceipt: (CommandReceipt? r) => _onActivateReceipt(r, releases),
             ),
           ),
         if (_activation != null)

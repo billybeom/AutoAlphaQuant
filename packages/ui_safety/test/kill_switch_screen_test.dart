@@ -3,6 +3,8 @@
 // 🔴 골든 README 세 검사 중 둘을 위젯 시험으로 지킨다: 발동에 확인 대화가 없다 · 시각 글자는 VM 그대로(화면 계산 0).
 // 🔴 기록이 적히면 엔진이 폼을 비운다 → 시험 대역도 성공 뒤 폼을 뺀다 · 접수증은 머리 아래에 남는다 · 다시 발동하면 폼이 다시 선다
 //    (설계 13 §8 R284 · 미결 264).
+// 🔴 발동은 차단이 먼저 원장에 서고 실계좌 취소(망)를 기다린다 → 읽기 모델이 접수증보다 먼저 와 버튼이 빠져도 접수증은 보인다 ·
+//    누르는 순간 앞선 발동 결과를 걷는다(설계 13 §8 R319 · 미결 265 ⓒ).
 
 import 'dart:async';
 import 'dart:convert';
@@ -84,6 +86,19 @@ class _LaterApi extends _Api {
   }
 }
 
+/// 발동의 접수증을 시험이 차례로 낸다(읽기 모델이 접수증보다 먼저 오는 쪽).
+class _LaterActivate extends _Api {
+  _LaterActivate(this._receipts);
+
+  final List<Future<CommandReceipt>> _receipts;
+
+  @override
+  Future<CommandReceipt> activateKillSwitch() {
+    activations++;
+    return _receipts.removeAt(0);
+  }
+}
+
 /// 발동 제출 자체가 실패한다.
 class _FailApi extends _Api {
   @override
@@ -104,6 +119,27 @@ CommandReceipt _record(String? code) =>
 
 final String _kRecorded = _record(null).stateLabel;
 final String _kMissing = _record('KILL_CHECKLIST_ITEM_MISSING').stateLabel;
+
+final CommandReceipt _activatedReceipt = _receipt(
+  'kill_switch_activate_receipts.json',
+  CommandState.executed,
+);
+
+/// 발동 접수증 글자(엔진 — 실행됨).
+final String _kActivated = _activatedReceipt.stateLabel;
+
+/// 거부된 발동 접수증(글자 = 시험).
+const String _kRefused = '거부됨 — 원장이 닫혀 있습니다';
+final CommandReceipt _refusedReceipt = _activatedReceipt.copyWith(
+  state: CommandState.rejected,
+  stateLabel: _kRefused,
+);
+
+Future<void> _tapActivate(WidgetTester t) async {
+  await t.tap(find.byKey(const Key('m51-activate')));
+  await t.pump();
+  await t.pump();
+}
 
 Future<void> _submitRecord(WidgetTester t) async {
   await t.ensureVisible(find.byKey(const Key('m51-record-submit')));
@@ -701,6 +737,304 @@ void main() {
       await _show(t, repo, open);
       expect(_inForm(_kMissing), findsOneWidget);
       expect(find.text('쓰던 줄'), findsOneWidget);
+    });
+  });
+
+  group('발동 접수증(버튼이 먼저 빠진다)', () {
+    final KillSwitchScreenVm off = _vm('kill_switch_off.json');
+    final KillSwitchScreenVm open = _vm('kill_switch_active_unrecorded.json');
+    final KillSwitchScreenVm waiting = _vm('kill_switch_recorded_waiting.json');
+
+    testWidgets('🔴 읽기 모델이 접수증보다 먼저 와 버튼이 빠져도 접수증은 한 줄로 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[done.future]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(t, repo, open);
+      expect(find.byKey(const Key('m51-activate')), findsNothing);
+      expect(find.byKey(const Key('m51-activate-receipt')), findsNothing);
+      done.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-activate-receipt')), findsOneWidget);
+      _expectUnderHead(t, _kActivated, find.byKey(const Key('m51-cancel')));
+      expect(find.byType(Dialog), findsNothing);
+      // 읽기 모델이 다시 와도(1분 주기) · 기록이 적혀도 남는다.
+      await _show(t, repo, waiting);
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('🔴 버튼이 빠진 뒤 제출 자체 실패 = 정적 문장(지어낸 접수증 0)', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[done.future]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(t, repo, open);
+      done.completeError(StateError('제출 실패'));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-activate-failed')), findsOneWidget);
+      expect(find.byKey(const Key('m51-activate-receipt')), findsNothing);
+      expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+    });
+
+    testWidgets('🔴 실패 뒤 다시 눌러 켜지면 — 옛 «제출하지 못했습니다»가 «켜짐» 옆에 남지 않는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> first = Completer<CommandReceipt>();
+      final Completer<CommandReceipt> second = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[first.future, second.future]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      first.completeError(StateError('제출 실패'));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-activate-failed')), findsOneWidget);
+      await _tapActivate(t);
+      // 누르는 순간 걷는다(버튼이 아직 남아 있어도).
+      expect(find.byKey(const Key('m51-activate')), findsOneWidget);
+      expect(find.byKey(const Key('m51-activate-failed')), findsNothing);
+      await _show(t, repo, open);
+      expect(find.byKey(const Key('m51-activate-failed')), findsNothing);
+      second.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('m51-activate-failed')), findsNothing);
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('🔴 거부 뒤 다시 눌러 켜지면 — 옛 거부 접수증도 누르는 순간 걷는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> second = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_refusedReceipt),
+          second.future,
+        ]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      expect(find.text(_kRefused), findsOneWidget);
+      await _tapActivate(t);
+      expect(find.text(_kRefused), findsNothing);
+      await _show(t, repo, open);
+      expect(find.text(_kRefused), findsNothing);
+      second.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRefused), findsNothing);
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('접수증이 먼저 오던 차례는 그대로 — 거부 = 버튼과 함께 남고 목록이 다시 와도 그대로', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_refusedReceipt),
+        ]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(
+        t,
+        repo,
+        off.copyWith(asOf: off.asOf.copyWith(label: '기준 2')),
+      );
+      expect(find.text(_kRefused), findsOneWidget);
+      expect(find.byKey(const Key('m51-activate')), findsOneWidget);
+    });
+
+    testWidgets('🔴 실패한 다음 성공 · 성공한 다음 실패 — 줄은 늘 마지막 결과 하나뿐', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> second = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[
+          Future<CommandReceipt>.value(_refusedReceipt),
+          second.future,
+          Future<CommandReceipt>.value(_activatedReceipt),
+        ]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      expect(find.text(_kRefused), findsOneWidget);
+      await _tapActivate(t);
+      second.completeError(StateError('제출 실패'));
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRefused), findsNothing);
+      expect(find.byKey(const Key('m51-activate-failed')), findsOneWidget);
+      await _tapActivate(t);
+      expect(find.byKey(const Key('m51-activate-failed')), findsNothing);
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('🔴 두 번 눌러도(버튼이 빠지기 전) 두 접수증 모두 받는다 — 나중 것이 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> first = Completer<CommandReceipt>();
+      final Completer<CommandReceipt> second = Completer<CommandReceipt>();
+      final _LaterActivate api = _LaterActivate(<Future<CommandReceipt>>[
+        first.future,
+        second.future,
+      ]);
+      final (_Repo repo, _) = await _pump(t, api);
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _tapActivate(t);
+      expect(api.activations, 2);
+      await _show(t, repo, open);
+      second.complete(_refusedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRefused), findsOneWidget);
+      first.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRefused), findsNothing);
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('🔴 버튼이 빠진 뒤 온 접수증도 해제되면 걷힌다', (WidgetTester t) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[done.future]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(t, repo, open);
+      done.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kActivated), findsOneWidget);
+      await _show(t, repo, off);
+      expect(find.text(_kActivated), findsNothing);
+    });
+
+    testWidgets('🔴 해제된 뒤 늦게 온 지난 발동의 접수증 · 실패는 «꺼짐» 옆에 그리지 않는다', (
+      WidgetTester t,
+    ) async {
+      for (final bool fail in <bool>[false, true]) {
+        final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+        final (_Repo repo, _) = await _pump(
+          t,
+          _LaterActivate(<Future<CommandReceipt>>[done.future]),
+        );
+        await _show(t, repo, off);
+        await _tapActivate(t);
+        await _show(t, repo, open);
+        await _show(t, repo, off);
+        fail
+            ? done.completeError(StateError('제출 실패'))
+            : done.complete(_activatedReceipt);
+        await t.pump();
+        await t.pump();
+        expect(find.text(_kActivated), findsNothing, reason: 'fail=$fail');
+        expect(
+          find.byKey(const Key('m51-activate-failed')),
+          findsNothing,
+          reason: 'fail=$fail',
+        );
+        await t.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('🔴 해제된 뒤 다시 누름 — 지난 발동의 늦은 접수증은 그리지 않고 이번 접수증만 보인다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> old = Completer<CommandReceipt>();
+      final Completer<CommandReceipt> now = Completer<CommandReceipt>();
+      final (_Repo repo, _) = await _pump(
+        t,
+        _LaterActivate(<Future<CommandReceipt>>[old.future, now.future]),
+      );
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(t, repo, open);
+      await _show(t, repo, off);
+      await _tapActivate(t);
+      await _show(t, repo, open);
+      old.complete(_refusedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kRefused), findsNothing);
+      now.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(find.text(_kActivated), findsOneWidget);
+    });
+
+    testWidgets('🔴 접수증은 누를 때의 받는 쪽에 — 기다리는 사이 버튼을 다시 그려도 바뀌지 않는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final _LaterActivate api = _LaterActivate(<Future<CommandReceipt>>[
+        done.future,
+      ]);
+      final List<String> got = <String>[];
+      Future<void> button(String who) => t.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            safetyKillCommandApiProvider.overrideWithValue(api),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: KillSwitchActivateButton(
+                label: '발동',
+                onStart: () => got.add('$who 시작'),
+                onReceipt: (CommandReceipt? r) =>
+                    got.add('$who ${r?.stateLabel}'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await button('앞');
+      await _tapActivate(t);
+      await button('뒤');
+      done.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(got, <String>['앞 시작', '앞 $_kActivated']);
+    });
+
+    testWidgets('🔴 접수증을 기다리는 동안 화면을 떠나도 오류 0', (WidgetTester t) async {
+      for (final bool fail in <bool>[false, true]) {
+        final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+        final (_Repo repo, _) = await _pump(
+          t,
+          _LaterActivate(<Future<CommandReceipt>>[done.future]),
+        );
+        await _show(t, repo, off);
+        await _tapActivate(t);
+        await t.pumpWidget(const SizedBox.shrink());
+        fail
+            ? done.completeError(StateError('제출 실패'))
+            : done.complete(_activatedReceipt);
+        await t.pump();
+        await t.pump();
+        expect(t.takeException(), isNull, reason: 'fail=$fail');
+        expect(find.byType(KillSwitchScreen), findsNothing);
+      }
     });
   });
 }
