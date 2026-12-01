@@ -39,6 +39,9 @@ export 'src/supabase/viewer_auth_session.dart'
 // 🆕 R277(E11m-b · 설계 13 §8 R277) — 뷰어 `CommandApi`(뷰어 4종 INSERT · `command_status` 읽기 · 큐 없음).
 export 'src/supabase/viewer_command_api.dart'
     show ViewerCommandApi, ViewerCommandFailure, ViewerCommandFailureKind;
+// 🆕 R311(E11m-c 둘째 조각 · 01 §8 미결 247 ⓐ) — 뷰어 페어링 클라이언트(QR 의 티켓 → Edge Function `viewer-pair` → 세션 `adopt`).
+export 'src/supabase/viewer_pairing_client.dart'
+    show ViewerPairingClient, ViewerPairingOutcome, ViewerPairingResult;
 // 🆕 R294(설계 13 §8 R277 VC10) — 뷰어 읽기 원천 실물(PostgREST select · 나눠 읽기 · 주기 watch · Realtime 0).
 export 'src/supabase/viewer_read_source.dart' show ViewerReadSource;
 // 🆕 R277 — 뷰어 PostgREST 얇은 호출기(`http` · 공개 키 + 접근 토큰 · 401/403 = 토큰 새로 한 번).
