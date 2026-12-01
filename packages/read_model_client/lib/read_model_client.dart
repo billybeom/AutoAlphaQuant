@@ -22,22 +22,34 @@ export 'src/read_model_rows.dart'
         readModelBindingColumns,
         readModelBindingJson,
         sleeveCatalogOfRow;
-// 🆕 E11-viewer-223 — 읽기 모델 원천 창구 뼈대(네트워크 0 · 구현 = 뷰어 앱 착수 카드) · 🆕 R290 조건 꼴(비지 않음 · 거래일 범위 · 목록 안).
+// 🆕 E11-viewer-223 — 읽기 모델 원천 창구 뼈대(네트워크 0) · 🆕 R290 조건 꼴(비지 않음 · 거래일 범위 · 목록 안) · 🆕 R294 원천 실패 형.
 export 'src/read_model_source.dart'
     show
         ReadModelDateSpan,
         ReadModelOrder,
         ReadModelQuery,
         ReadModelRowMissing,
-        ReadModelSource;
+        ReadModelSource,
+        ReadModelSourceFailure,
+        ReadModelSourceFailureKind;
+// 🆕 R298(E11m-c 첫 조각 · 01 §8 미결 247 · 288) — 뷰어 세션 구현(새로고침 하나 · 만료 앞 새로고침 · 토큰 회전 보관 포트).
+export 'src/supabase/viewer_auth_session.dart'
+    show ViewerAuthSession, ViewerPairing, ViewerSessionVault;
 // 🆕 R277(E11m-b · 설계 13 §8 R277) — 뷰어 `CommandApi`(뷰어 4종 INSERT · `command_status` 읽기 · 큐 없음).
 export 'src/supabase/viewer_command_api.dart'
     show ViewerCommandApi, ViewerCommandFailure, ViewerCommandFailureKind;
+// 🆕 R294(설계 13 §8 R277 VC10) — 뷰어 읽기 원천 실물(PostgREST select · 나눠 읽기 · 주기 watch · Realtime 0).
+export 'src/supabase/viewer_read_source.dart' show ViewerReadSource;
 // 🆕 R277 — 뷰어 PostgREST 얇은 호출기(`http` · 공개 키 + 접근 토큰 · 401/403 = 토큰 새로 한 번).
 export 'src/supabase/viewer_rest.dart'
     show ViewerRest, ViewerRestFailure, ViewerRestResult;
-// 🆕 R277 — 뷰어 세션 포트(구현 = E11m-c 페어링 · 01 §8 미결 247).
-export 'src/supabase/viewer_session.dart' show ViewerEndpoint, ViewerSession;
+// 🆕 R277 — 뷰어 세션 포트(01 §8 미결 247) · 🆕 R298 «지금은 못 준다» 예외 형.
+export 'src/supabase/viewer_session.dart'
+    show
+        ViewerEndpoint,
+        ViewerSession,
+        ViewerSessionFailure,
+        ViewerSessionFailureKind;
 // 🆕 E11i — 스키마 버전 게이트(M4-8 · D17).
 export 'src/version_gate.dart'
     show

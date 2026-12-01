@@ -10,5 +10,7 @@ GeneratedPluginRegistrant.java
 # Remember to never publicly share your keystore.
 # See https://flutter.dev/to/reference-keystore
 key.properties
+# R288 - release signing file belongs outside the repository (docs/SETUP.md section 8)
+aaq_operator_signing.properties
 **/*.keystore
 **/*.jks

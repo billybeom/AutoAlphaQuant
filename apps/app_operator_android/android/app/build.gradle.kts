@@ -1,8 +1,50 @@
+import java.util.Properties
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// 🆕 R288 — release 서명(설계 13 §8 R288 · 절차 = docs/SETUP.md §8).
+//
+// 🔴 release 는 저장소 밖 서명 파일이 있을 때만 만들어진다. debug 키로 조용히 서명하지 않는다 — 처음 설치한 서명은 바꿀 수 없다
+//    (바꾸려면 앱을 지워야 하고, 그러면 폰의 원장 · Keystore 키가 사라진다).
+// 🔵 자리 = %USERPROFILE%\aaq-secrets\aaq_operator_signing.properties (다른 자리 = -Paaq.signing=<파일>).
+//    칸 넷 = storeFile(그 파일 옆의 이름) · storePassword · keyAlias · keyPassword. 값은 여기 · 로그 어디에도 적지 않는다.
+// 🔵 서명 키 없이 release 를 확인할 때 = -Paaq.releaseCheck=true — debug 키로 서명하되 앱 id 가 …operator.relcheck 라
+//    운영 앱을 덮거나 지우지 못한다.
+val releaseCheck: Boolean = providers.gradleProperty("aaq.releaseCheck").orNull == "true"
+val signingFile: File =
+    File(
+        providers.gradleProperty("aaq.signing").orNull
+            ?: "${System.getProperty("user.home")}/aaq-secrets/aaq_operator_signing.properties",
+    )
+val signingProps: Properties =
+    Properties().apply {
+        if (!releaseCheck && signingFile.isFile) signingFile.inputStream().use { load(it) }
+    }
+
+fun signingValue(key: String): String = signingProps.getProperty(key)?.trim().orEmpty()
+
+val signingStore: File = File(signingFile.absoluteFile.parentFile, signingValue("storeFile"))
+val signingProblem: String? =
+    when {
+        releaseCheck -> null
+        !signingFile.isFile -> "signing file not found: ${signingFile.path}"
+        else -> {
+            val blank =
+                listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+                    .firstOrNull { signingValue(it).isEmpty() }
+            when {
+                blank != null -> "value missing in signing file: $blank"
+                !signingStore.isFile -> "keystore not found next to the signing file: ${signingStore.name}"
+                signingValue("keyAlias").equals("androiddebugkey", ignoreCase = true) -> "debug key must not sign a release build"
+                else -> null
+            }
+        }
+    }
 
 android {
     namespace = "com.billybeom.autoalphaquant.operator"
@@ -15,7 +57,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // 🔴 운영 폰에 깔리는 앱 id — 바꾸지 않는다(P1). 접미가 없는 것은 release 하나뿐이다.
         applicationId = "com.billybeom.autoalphaquant.operator"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -27,13 +69,50 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["aaqLabel"] = "AutoAlphaQuant"
+    }
+
+    signingConfigs {
+        if (!releaseCheck && signingProblem == null) {
+            create("operator") {
+                storeFile = signingStore
+                storePassword = signingValue("storePassword")
+                keyAlias = signingValue("keyAlias")
+                keyPassword = signingValue("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        // 🔴 debug · profile = 다른 앱 id(R288) — `flutter run` · `flutter install` · `flutter test integration_test` 는
+        //    기기에 있는 같은 id 의 앱을 스스로 지운다. id 가 갈리면 운영 앱(원장 · 키)에 닿지 못한다.
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["aaqLabel"] = "AAQ debug"
+        }
+        getByName("profile") {
+            applicationIdSuffix = ".profile"
+            manifestPlaceholders["aaqLabel"] = "AAQ profile"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (releaseCheck) {
+                applicationIdSuffix = ".relcheck"
+                manifestPlaceholders["aaqLabel"] = "AAQ relcheck"
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                signingConfig = signingConfigs.findByName("operator")
+            }
+        }
+    }
+}
+
+// 🔴 서명할 수 없으면 release 를 만들지 않는다(debug · profile · 검증 빌드는 그대로).
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        doFirst {
+            signingProblem?.let {
+                throw GradleException("AAQ_RELEASE_SIGNING: $it (see docs/SETUP.md section 8)")
+            }
         }
     }
 }

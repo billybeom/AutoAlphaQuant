@@ -18,29 +18,37 @@ enum ViewerRestFailure {
   /// 주소 · 공개 키 없음(페어링 전 · 보관 실패).
   notPaired,
 
-  /// 접근 토큰 없음(세션 없음 · 새로고침 실패).
+  /// 접근 토큰 없음(세션 없음 · 끝남 — 다시 페어링).
   notSignedIn,
 
-  /// 망 · 시간 초과.
+  /// 망 · 시간 초과 · 🆕 R298 세션이 지금은 못 준다(던짐 · 상한 — 보관소 · 인증 서버 · 조치가 같다: 잠시 뒤 다시 · «페어링 전» · «세션 없음»은
+  /// 세션이 null 을 준 것만) · 🆕 R298 그 사이 다시 페어링됨(새 토큰을 옛 주소로 보내지 않고 옛 페어링의 읽기 응답을 쓰지 않는다).
   network,
 }
 
 /// 한 번의 호출 결과 — 🔴 본문 = 행 값(기록 금지 · [toString] 에 0).
 final class ViewerRestResult {
   /// 응답을 받았다.
-  const ViewerRestResult.response(int this.statusCode, String this.body)
-    : failure = null;
+  const ViewerRestResult.response(
+    int this.statusCode,
+    String this.body, {
+    this.contentRange,
+  }) : failure = null;
 
   /// 서버에 닿지 못했다.
   const ViewerRestResult.failed(ViewerRestFailure this.failure)
     : statusCode = null,
-      body = null;
+      body = null,
+      contentRange = null;
 
   /// HTTP 상태(응답을 받았을 때).
   final int? statusCode;
 
   /// 본문(응답을 받았을 때).
   final String? body;
+
+  /// 🆕 R294 `Content-Range` 머리(응답에 있을 때 · `0-24/3573` 꼴) — 행 값이 아니다(자리 · 전체 개수).
+  final String? contentRange;
 
   /// 닿지 못한 까닭.
   final ViewerRestFailure? failure;
@@ -88,9 +96,20 @@ final class ViewerRest {
   /// 한 번의 상한.
   final Duration timeout;
 
-  /// `GET /rest/v1/<table>?<query>` — [query] = PostgREST 꼴(`col=eq.값` · `select=a,b`).
-  Future<ViewerRestResult> select(String table, Map<String, String> query) =>
-      _send(<String>['rest', 'v1', table], query: query);
+  /// `GET /rest/v1/<table>?<query>` — [query] = PostgREST 꼴(`col=eq.값` · `select=a,b`) · 🆕 R294 [prefer] = `Prefer` 머리
+  /// (`count=exact` — 전체 개수를 [ViewerRestResult.contentRange] 로 받는다) · [refreshOnForbidden] = 403 에도 토큰을 새로 받아
+  /// 한 번 더(기본) — 주기로 읽는 쪽은 «새로 받아도 403»을 본 뒤 끈다(권한이 없는 표를 읽을 때마다 토큰을 새로 받지 않게).
+  Future<ViewerRestResult> select(
+    String table,
+    Map<String, String> query, {
+    String? prefer,
+    bool refreshOnForbidden = true,
+  }) => _send(
+    <String>['rest', 'v1', table],
+    query: query,
+    prefer: prefer,
+    refreshOnForbidden: refreshOnForbidden,
+  );
 
   /// `POST /rest/v1/<table>` 한 행 넣기 — `Prefer: return=representation`(넣은 행을 돌려받는다 · RLS select 정책이 통과시킬 때).
   Future<ViewerRestResult> insert(String table, Map<String, Object?> row) =>
@@ -109,12 +128,14 @@ final class ViewerRest {
     Map<String, String>? query,
     String? body,
     String? prefer,
+    bool refreshOnForbidden = true,
   }) async {
     final ViewerEndpoint? ep;
     try {
-      ep = await _session.endpoint();
+      // 🆕 R294 세션도 같은 상한 — 보관소 · 새로고침이 끝나지 않으면 주기 읽기가 오류도 없이 영영 멎는다.
+      ep = await _session.endpoint().timeout(timeout);
     } on Object {
-      return const ViewerRestResult.failed(ViewerRestFailure.notPaired);
+      return const ViewerRestResult.failed(ViewerRestFailure.network);
     }
     if (ep == null) {
       return const ViewerRestResult.failed(ViewerRestFailure.notPaired);
@@ -123,19 +144,24 @@ final class ViewerRest {
       pathSegments: path,
       queryParameters: query == null || query.isEmpty ? null : query,
     );
-    String? token = await _token();
-    if (token == null) {
-      return const ViewerRestResult.failed(ViewerRestFailure.notSignedIn);
+    (String?, ViewerRestFailure?) token = await _token(ep);
+    if (token.$1 == null) return ViewerRestResult.failed(token.$2!);
+    http.Response? r = await _once(
+      uri,
+      ep.publishableKey,
+      token.$1!,
+      body,
+      prefer,
+    );
+    if (r != null &&
+        (r.statusCode == 401 || (r.statusCode == 403 && refreshOnForbidden))) {
+      token = await _token(ep, forceRefresh: true);
+      if (token.$1 == null) return ViewerRestResult.failed(token.$2!);
+      r = await _once(uri, ep.publishableKey, token.$1!, body, prefer);
     }
-    http.Response? r = await _once(uri, ep.publishableKey, token, body, prefer);
-    if (r != null && (r.statusCode == 401 || r.statusCode == 403)) {
-      token = await _token(forceRefresh: true);
-      if (token == null) {
-        return const ViewerRestResult.failed(ViewerRestFailure.notSignedIn);
-      }
-      r = await _once(uri, ep.publishableKey, token, body, prefer);
-    }
-    if (r == null) {
+    // 🆕 R298 읽는 사이 다시 페어링됐으면 옛 페어링의 응답이다(옛 기기의 0행을 새 기기의 «없음»으로 읽지 않게) · 넣기(POST)는 이미 닿았으니
+    //    결과를 그대로 준다.
+    if (r == null || (body == null && !await _still(ep))) {
       return const ViewerRestResult.failed(ViewerRestFailure.network);
     }
     // 🔴 JSON = 늘 UTF-8(RFC 8259 §8.1) — `Response.body` 는 머리에 charset 이 없으면 latin1 로 풀어 한글 엔진 글자가 깨진다(시험 실측).
@@ -145,15 +171,37 @@ final class ViewerRest {
     } on FormatException {
       text = ''; // UTF-8 아님 = 꼴 아님(행 null).
     }
-    return ViewerRestResult.response(r.statusCode, text);
+    return ViewerRestResult.response(
+      r.statusCode,
+      text,
+      contentRange: r.headers['content-range'],
+    );
   }
 
-  Future<String?> _token({bool forceRefresh = false}) async {
+  /// 접근 토큰(없으면 까닭).
+  Future<(String?, ViewerRestFailure?)> _token(
+    ViewerEndpoint ep, {
+    bool forceRefresh = false,
+  }) async {
     try {
-      final String? t = await _session.accessToken(forceRefresh: forceRefresh);
-      return t == null || t.isEmpty ? null : t;
+      final String? t = await _session
+          .accessToken(forceRefresh: forceRefresh)
+          .timeout(timeout);
+      if (t == null || t.isEmpty) return (null, ViewerRestFailure.notSignedIn);
+      // 🆕 R298 토큰을 받는 사이 다시 페어링됐으면 [ep] 는 옛 주소다 — 새 토큰을 그리로 보내지 않는다.
+      if (!await _still(ep)) return (null, ViewerRestFailure.network);
+      return (t, null);
     } on Object {
-      return null;
+      return (null, ViewerRestFailure.network);
+    }
+  }
+
+  /// 🆕 R298 아직 같은 페어링인가(포트 — 한 페어링이면 같은 객체).
+  Future<bool> _still(ViewerEndpoint ep) async {
+    try {
+      return identical(await _session.endpoint().timeout(timeout), ep);
+    } on Object {
+      return false;
     }
   }
 
