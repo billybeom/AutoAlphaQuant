@@ -983,6 +983,40 @@ void main() {
       expect(find.text(_kActivated), findsOneWidget);
     });
 
+    testWidgets('🔴 접수증은 누를 때의 받는 쪽에 — 기다리는 사이 버튼을 다시 그려도 바뀌지 않는다', (
+      WidgetTester t,
+    ) async {
+      final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+      final _LaterActivate api = _LaterActivate(<Future<CommandReceipt>>[
+        done.future,
+      ]);
+      final List<String> got = <String>[];
+      Future<void> button(String who) => t.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            safetyKillCommandApiProvider.overrideWithValue(api),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: KillSwitchActivateButton(
+                label: '발동',
+                onStart: () => got.add('$who 시작'),
+                onReceipt: (CommandReceipt? r) =>
+                    got.add('$who ${r?.stateLabel}'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await button('앞');
+      await _tapActivate(t);
+      await button('뒤');
+      done.complete(_activatedReceipt);
+      await t.pump();
+      await t.pump();
+      expect(got, <String>['앞 시작', '앞 $_kActivated']);
+    });
+
     testWidgets('🔴 접수증을 기다리는 동안 화면을 떠나도 오류 0', (WidgetTester t) async {
       for (final bool fail in <bool>[false, true]) {
         final Completer<CommandReceipt> done = Completer<CommandReceipt>();
