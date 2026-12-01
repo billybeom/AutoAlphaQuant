@@ -3,7 +3,7 @@
 //
 // 🔴 플래그 = `trading_block` `ADVICE_LEDGER_UNVERIFIED` — 세우기 = [SqliteSelfAuditResolveSource.raiseUnverified](엔진 판정 ·
 //    문턱 = 01 §8 미결 118 ⓐ 발주자 수치 대기 → 값 없음 = 발동 0) · 내리기 = 실사 기록 트랜잭션 안
-//    ([releaseAdviceLedgerUnverifiedIn] — 대응 계좌 전부 발동 뒤 기준일 0오차) 하나뿐(수동 해제 0).
+//    ([releaseAdviceLedgerUnverifiedIn] — 대응 계좌 전부 발동 뒤 기준일 · 🔴 R302 발동 뒤에 낸 0오차) 하나뿐(수동 해제 0).
 // 🔴 보관 묶음 = `command_inbox` `HELD_FOR_INTEGRITY`(접수 차례) · 일괄 확정 = 한 트랜잭션(판정 · 묶음 전부 → `RECEIVED`) · 버림 0.
 // 🔴 미처리 갭 원천 = 원장 `advice`(만료 = 저장 `EXPIRED` 또는 마감이 지난 `OPEN` · `PARTIAL` — A4 파생 · 회수(`HANDOVER_CLOSED`) ·
 //    `NO_ACTION` 제외) · 셈 = core.
@@ -37,7 +37,8 @@ import 'package:sqlite3/sqlite3.dart' show Database, ResultSet, Row;
 
 import '../market/market_store.dart' show inLedgerTransaction;
 import 'ledger_read_model.dart' show storedLedgerDiffs;
-import 'self_report_source.dart' show latestZeroErrorByAccountIn;
+import 'self_report_source.dart'
+    show ZeroErrorAudit, latestZeroErrorAuditsIn, latestZeroErrorByAccountIn;
 
 /// 해소 게이트 낸 곳(`trading_block.cleared_by` 꼬리).
 const String kSelfAuditResolveCheck = 'self_audit_resolve';
@@ -60,8 +61,15 @@ Map<String, TradeDate> _lastVerifiedByAccountIn(
     r['account_alias'] as String: TradeDate(r['d'] as String),
 };
 
+Map<String, DateTime> _filedAtOf(Map<String, ZeroErrorAudit> audits) =>
+    <String, DateTime>{
+      for (final MapEntry<String, ZeroErrorAudit> e in audits.entries)
+        if (e.value.filedAtUtc case final DateTime t) e.key: t,
+    };
+
 /// 🔴 플래그 해제(K321 ④ · 부르는 쪽 트랜잭션 안 — 실사 기록) — 서 있고 대응 계좌 전부가 발동한 날(한국 날) 이후 기준일의 0오차
-/// 실사를 가졌으면 내린다 · 🔴 R291 — 마지막 실사가 차이를 남겼거나 열린 자가 보고 차이가 남은 대응 계좌가 있으면 풀지 않는다 · 내렸나.
+/// 실사를 가졌으면 내린다 · 🔴 R291 — 마지막 실사가 차이를 남겼거나 열린 자가 보고 차이가 남은 대응 계좌가 있으면 풀지 않는다 · 🔴 R302 —
+/// 그 0오차 실사를 발동 시각 뒤에 내지 않은 대응 계좌가 있으면 풀지 않는다(미결 268) · 내렸나.
 bool releaseAdviceLedgerUnverifiedIn(
   Database db, {
   required List<String> accounts,
@@ -69,10 +77,15 @@ bool releaseAdviceLedgerUnverifiedIn(
 }) {
   final DateTime? at = _unverifiedSetAt(db);
   if (at == null) return false;
+  final Map<String, ZeroErrorAudit> zero = latestZeroErrorAuditsIn(db);
   if (!adviceLedgerUnverifiedReleaseOf(
-    flagSetDay: TradeDate(kstDateText(at)),
+    flagSetAtUtc: at,
     accounts: accounts,
-    latestZeroError: latestZeroErrorByAccountIn(db),
+    latestZeroError: <String, TradeDate>{
+      for (final MapEntry<String, ZeroErrorAudit> e in zero.entries)
+        e.key: e.value.asOf,
+    },
+    zeroErrorFiledAtUtc: _filedAtOf(zero),
     lastVerified: _lastVerifiedByAccountIn(db),
     openDiffAccounts: selfAuditOpenDiffAccountsOf(storedLedgerDiffs(db)),
   )) {
@@ -149,6 +162,10 @@ class SqliteSelfAuditResolveSource {
 
   /// 계좌 → 가장 늦은 0오차 실사 기준일.
   Map<String, TradeDate> latestZeroError() => latestZeroErrorByAccountIn(_db);
+
+  /// 🆕 R302 — 계좌 → 그 [latestZeroError] 실사를 낸 시각(UTC · 읽지 못함 = 빠짐 → 해제에 세지 않는다).
+  Map<String, DateTime> zeroErrorFiledAt() =>
+      _filedAtOf(latestZeroErrorAuditsIn(_db));
 
   /// 계좌 → 마지막 정기 실사 기준일(실사 갭 원천 · R240 과 같은 표).
   Map<String, TradeDate> lastVerifiedByAccount() =>
