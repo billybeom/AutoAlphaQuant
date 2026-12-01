@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 const String _files =
-    '/data/user/0/com.billybeom.autoalphaquant.operator/files';
+    '/data/user/0/com.billybeom.autoalphaquant.operator.debug/files';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
