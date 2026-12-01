@@ -46,6 +46,7 @@ SettingsHomeVm _vm({
   ContributionSetting? contribution,
   bool contributionGiven = true,
   bool config = true,
+  RuleChangeGateVm? ruleChange,
   bool Function(String) hasBody = _onlyS02,
 }) => settingsHomeVmOf(
   SettingsHomeFacts(
@@ -54,9 +55,35 @@ SettingsHomeVm _vm({
     credentials: creds ?? _creds(run: run),
     contribution: contributionGiven ? (contribution ?? _contribution) : null,
     opsConfigReady: config,
+    ruleChange: ruleChange,
     hasBody: hasBody,
   ),
   nowUtc: _now,
+);
+
+/// 규칙 변경 게이트 한 판(엔진 생산자 그대로 · 열린 요청 [open] · 승인된 지문 [approved] · 지금 지문 [current]).
+RuleChangeGateVm _gate({
+  String approved = kNoApprovedConfig,
+  String? current = 'cfg_now',
+  List<RuleChangeGateItem> open = const <RuleChangeGateItem>[],
+  DateTime? trusted,
+}) => ruleChangeGateVmOf(
+  approvedHash: approved,
+  currentHash: current,
+  currentRegistered: current != null,
+  open: open,
+  drawdown: 0,
+  trustedNowUtc: trusted ?? _now,
+  nowUtc: _now,
+  canWrite: true,
+);
+
+RuleChangeGateItem _asked(DateTime at) => RuleChangeGateItem(
+  requestId: 'RC-1',
+  changeType: RuleChangeType.strategyRule,
+  hashBefore: kNoApprovedConfig,
+  hashAfter: 'cfg_now',
+  requestedAtUtc: at,
 );
 
 List<String> _codes(SettingsHomeVm vm) => <String>[
@@ -164,10 +191,10 @@ void main() {
     },
   );
 
-  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로 · 원천 없는 카드 = 상태 줄 없음 INFO', () {
+  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로(+ 🆕 R295 규칙 변경 하나) · 원천 없는 카드 = 상태 줄 없음 INFO', () {
     final SettingsHomeVm vm = _vm(hasBody: _all);
     final SettingsHomeVm fx = SettingsHomeVm.fromJson(_row('settings_home'));
-    expect(_codes(vm), _codes(fx));
+    expect(_codes(vm), <String>[..._codes(fx), SettingsCardCodes.ruleChange]);
     expect(
       vm.groups.map((SettingsGroup g) => g.tier).toList(),
       fx.groups.map((SettingsGroup g) => g.tier).toList(),
@@ -209,6 +236,85 @@ void main() {
           .expand((SettingsGroup g) => g.cards)
           .map((SettingsCard c) => c.route),
       everyElement(isNull),
+    );
+  });
+
+  // ── 🆕 R295(미결 283) — M5-9 규칙 변경 게이트로 가는 길 ─────────────────────
+
+  bool onlyGate(String r) => r == AppRoutes.m5RuleChangeGate;
+
+  SettingsCard gateCard(RuleChangeGateVm? g) => _card(
+    _vm(ruleChange: g, hasBody: onlyGate),
+    SettingsCardCodes.ruleChange,
+  );
+
+  test(
+    '🔴 R295 — 본문이 등록되면 «규칙» 묶음 끝에 «규칙 변경 게이트» 카드(목적지 = M5-9) · 본문 없으면 부재',
+    () {
+      final SettingsHomeVm vm = _vm(ruleChange: _gate(), hasBody: onlyGate);
+      final SettingsGroup rule = vm.groups.singleWhere(
+        (SettingsGroup g) => g.tier == SettingTier.rule,
+      );
+      expect(rule.cards.map((SettingsCard c) => c.code), <String>[
+        SettingsCardCodes.allocation,
+        SettingsCardCodes.ruleChange,
+      ]);
+      expect(
+        rule.cards.last,
+        const SettingsCard(
+          code: 'SET_RULE_CHANGE',
+          title: '규칙 변경 게이트',
+          level: UiLevel.act,
+          statusLabel: RuleChangeGateTexts.headlineFirst,
+          attentionText: '1',
+          route: AppRoutes.m5RuleChangeGate,
+        ),
+      );
+      expect(
+        _codes(_vm(ruleChange: _gate(), hasBody: _none)),
+        isNot(contains(SettingsCardCodes.ruleChange)),
+      );
+    },
+  );
+
+  test(
+    '🔴 R295 — 상태 한 줄 · 색 = 게이트 머리 그대로(한 생산자) · 배지 = 사람이 할 일이 있을 때만(act)',
+    () {
+      for (final (String what, RuleChangeGateVm g, String? badge)
+          in <(String, RuleChangeGateVm, String?)>[
+            ('첫 승인 요청 차례', _gate(), '1'),
+            ('냉각 중', _gate(open: <RuleChangeGateItem>[_asked(_now)]), null),
+            (
+              '냉각 끝 = 승인 차례',
+              _gate(
+                open: <RuleChangeGateItem>[
+                  _asked(_now.subtract(kRuleChangeCooling)),
+                ],
+              ),
+              '1',
+            ),
+            ('등재된 설정 없음(모의 시작 전)', _gate(current: null), null),
+            ('승인된 설정', _gate(approved: 'cfg_now'), null),
+            ('승인된 것과 다름', _gate(approved: 'cfg_old'), null),
+          ]) {
+        final SettingsCard c = gateCard(g);
+        expect((c.statusLabel, c.level), (g.headline, g.level), reason: what);
+        expect(c.attentionText, badge, reason: what);
+        expect(c.route, AppRoutes.m5RuleChangeGate, reason: what);
+      }
+    },
+  );
+
+  test('🔴 R295 — 게이트를 읽지 못함 = WATCH 한 줄이지만 길은 남는다(카드가 사라지지 않는다)', () {
+    expect(
+      gateCard(null),
+      const SettingsCard(
+        code: 'SET_RULE_CHANGE',
+        title: '규칙 변경 게이트',
+        level: UiLevel.watch,
+        statusLabel: '규칙 변경 상태를 읽지 못했습니다',
+        route: AppRoutes.m5RuleChangeGate,
+      ),
     );
   });
 

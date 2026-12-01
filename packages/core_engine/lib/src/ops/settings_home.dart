@@ -8,6 +8,8 @@
 //    실전은 «골든벡터 판정 보류»(WATCH) · 모의는 판정 칸 없이 INFO(표본 그대로) · 승격 줄 = 🆕 R252 실전 관찰 판정(관찰 중일 때만 ·
 //    `S05` 와 같은 값 — 조립 앱이 넘긴다).
 // 🔵 운영 묶음 머리 = «운영»(생체 가드 M5 전 — «들어갈 때 생체 인증»을 약속하지 않는다).
+// 🔴 🆕 R295(미결 283) — «규칙» 묶음 끝 «규칙 변경 게이트» 카드 = `M5-9`(SAF-405 첫 승인 요청 · 승인)로 가는 앱의 하나뿐인 길 —
+//    본문이 등록되면 늘 선다(게이트를 읽지 못해도 길은 남는다) · 상태 줄 · 색 = 게이트 머리 그대로(`ruleChangeGateVmOf` 하나가 짓는다).
 // 🔵 12월 연간 리뷰 카드 = 🆕 E11p4l(R168) 신뢰 시각 12월 · S12 본문 등록 때만(`annualReviewHomeLinkOf` · 시각 모름 = 부재).
 
 import 'package:domain_contracts/domain_contracts.dart'
@@ -20,6 +22,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         CredentialListVm,
         EngineStatusChip,
         OperatingMode,
+        RuleChangeGateVm,
         RunMode,
         SettingTier,
         SettingsCard,
@@ -68,6 +71,9 @@ abstract final class SettingsCardCodes {
 
   /// 전략 · 배분.
   static const String allocation = 'SET_ALLOCATION';
+
+  /// 🆕 R295(미결 283) — 규칙 변경 게이트(`M5-9`).
+  static const String ruleChange = 'SET_RULE_CHANGE';
 }
 
 /// 전략 · 배분 카드 글자(정본 = P0S · SPEC v2.31).
@@ -75,6 +81,12 @@ const String kSettingsAllocationLabel = 'balanced(P0S)';
 
 /// 운영 설정을 못 읽었을 때의 전략 · 배분 카드 글자.
 const String kSettingsAllocationMissingLabel = '운영 설정을 읽지 못했습니다';
+
+/// 🆕 R295 — 규칙 변경 게이트 카드 이름(위저드 · 커밋 거부 글자가 부르는 이름 그대로).
+const String kSettingsRuleChangeTitle = '규칙 변경 게이트';
+
+/// 🆕 R295 — 규칙 변경 게이트를 읽지 못했을 때의 카드 글자.
+const String kSettingsRuleChangeMissingLabel = '규칙 변경 상태를 읽지 못했습니다';
 
 /// 설정 홈 사실.
 class SettingsHomeFacts {
@@ -88,7 +100,11 @@ class SettingsHomeFacts {
     this.contribution,
     this.trustedNowUtc,
     this.promotionLabel,
+    this.ruleChange,
   });
+
+  /// 🆕 R295(미결 283) — 규칙 변경 게이트(`M5-9` 와 같은 VM · 읽지 못함 = null).
+  final RuleChangeGateVm? ruleChange;
 
   /// 🆕 E11q-s05(R252) — 실전 관찰 칩 문구(관찰 중일 때만 · `S05` 와 같은 값 · 없으면 null).
   final String? promotionLabel;
@@ -195,6 +211,22 @@ SettingsCard? settingsCredentialsCardOf(
   );
 }
 
+/// 🆕 R295(미결 283) — 규칙 변경 게이트 카드: 상태 줄 · 색 = 게이트 머리 그대로 · 배지 = 사람이 할 일(요청 · 승인 차례 = act)이 있을 때만 ·
+/// 본문 없음 = 부재 · 읽지 못함([gate] null) = WATCH 한 줄(길은 남는다).
+SettingsCard? settingsRuleChangeCardOf(
+  RuleChangeGateVm? gate, {
+  required String? route,
+}) => route == null
+    ? null
+    : SettingsCard(
+        code: SettingsCardCodes.ruleChange,
+        title: kSettingsRuleChangeTitle,
+        level: gate?.level ?? UiLevel.watch,
+        statusLabel: gate?.headline ?? kSettingsRuleChangeMissingLabel,
+        attentionText: gate?.level == UiLevel.act ? '1' : null,
+        route: route,
+      );
+
 /// 🔴 `S01` 설정 홈.
 SettingsHomeVm settingsHomeVmOf(
   SettingsHomeFacts f, {
@@ -297,6 +329,10 @@ SettingsHomeVm settingsHomeVmOf(
                     ? kSettingsAllocationLabel
                     : kSettingsAllocationMissingLabel,
                 route: link(AppRoutes.settingsAllocation),
+              ),
+              settingsRuleChangeCardOf(
+                f.ruleChange,
+                route: link(AppRoutes.m5RuleChangeGate),
               ),
             ],
           ),
