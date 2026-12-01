@@ -181,36 +181,36 @@ class SqlitePerformanceSource {
   }
 
   /// 귀속 규칙 전 원장 사건([after] 뒤 — 창은 엔진이 거른다).
-  List<ContributionEvent> _contributionEvents(
-    String after,
-  ) => <ContributionEvent>[
-    for (final Row r in _db.select(
-      'SELECT trade_date, kind FROM cash_flow '
-      "WHERE kind IN ('DISTRIBUTION', 'TAX_WITHHELD', 'CASH_IN_LIEU') AND trade_date > ?",
-      <Object?>[after],
-    ))
-      ContributionEvent(r['trade_date'] as String, switch (r['kind']
-          as String) {
-        'DISTRIBUTION' => ContributionEventKind.distribution,
-        'TAX_WITHHELD' => ContributionEventKind.taxWithheld,
-        _ => ContributionEventKind.cashInLieu,
-      }),
-    for (final Row r in _db.select(
-      "SELECT effective_date FROM ledger_event WHERE kind = 'CORPORATE_ACTION' AND effective_date > ?",
-      <Object?>[after],
-    ))
-      ContributionEvent(
-        r['effective_date'] as String,
-        ContributionEventKind.corporateAction,
-      ),
-    for (final Row r in _db.select(
-      "SELECT executed_at FROM executions WHERE fill_origin = 'MANUAL'",
-    ))
-      ContributionEvent(switch (DateTime.tryParse(r['executed_at'] as String)) {
-        final DateTime at => kstDateText(at.toUtc()),
-        null => (r['executed_at'] as String).substring(0, 10),
-      }, ContributionEventKind.manualFill),
-  ];
+  List<ContributionEvent> _contributionEvents(String after) =>
+      <ContributionEvent>[
+        for (final Row r in _db.select(
+          'SELECT trade_date, kind FROM cash_flow '
+          "WHERE kind IN ('DISTRIBUTION', 'TAX_WITHHELD', 'CASH_IN_LIEU') AND trade_date > ?",
+          <Object?>[after],
+        ))
+          ContributionEvent(r['trade_date'] as String, switch (r['kind']
+              as String) {
+            'DISTRIBUTION' => ContributionEventKind.distribution,
+            'TAX_WITHHELD' => ContributionEventKind.taxWithheld,
+            _ => ContributionEventKind.cashInLieu,
+          }),
+        for (final Row r in _db.select(
+          "SELECT effective_date FROM ledger_event WHERE kind = 'CORPORATE_ACTION' AND effective_date > ?",
+          <Object?>[after],
+        ))
+          ContributionEvent(
+            r['effective_date'] as String,
+            ContributionEventKind.corporateAction,
+          ),
+        for (final Row r in _db.select(
+          // 🆕 R316(계약 v1.47 · 01 §55-6) — «그날» = 사람이 적은 거래일(집행 시각이 아니다 · 늦게 적은 체결).
+          "SELECT trade_date FROM executions WHERE fill_origin = 'MANUAL'",
+        ))
+          ContributionEvent(
+            r['trade_date'] as String,
+            ContributionEventKind.manualFill,
+          ),
+      ];
 
   /// `S7-2` 시리즈 — [isSession] = 한국 세션.
   PerformanceSeries series({

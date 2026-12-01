@@ -130,6 +130,36 @@ ALTER TABLE executions ADD COLUMN during_halt      INTEGER NOT NULL DEFAULT 0 CH
                         -- 🆕 B9 — 🔴 **사후 판정 불가**. 킬스위치·HALT 활성 구간에 authored 된 기록에
                         --    엔진이 **접수 시점에** 1을 찍는다. 재개 게이트는 이 행 전량의 저널 완료를 요구한다
 ALTER TABLE executions ADD COLUMN price_range_source_date TEXT;   -- 🆕 B4 — 🔴 가격 검증의 근거일
+-- 🆕 v1.47(01 §55 · 미결 255 · 설계 13 §8 R316) 수기 체결이 스스로 말하는 칸 열 — 의도 없이 선 사실의 계좌 · 거래일 · 종목 · 방향 · 귀속 · 사유.
+-- 🔴 브로커 · 모의 · 복구 체결 = 열 칸 전부 NULL(그 사실은 `order_intents` 에 있다 — 두 벌을 두지 않는다).
+--    `MANUAL` = 앞 일곱 칸 필수 · 빈 글자 금지. 각 CHECK 의 앞 항은 NULL 이면 NULL(거짓 아님)이라 뒤 항의 짝(`MANUAL` ⇔ 값 있음)이 정한다.
+-- 🔴 열 칸 = 원장 해시 모집단 **안**(뒤에 고치면 `LEDGER_INTEGRITY`) · `hash_format_version` = 1 그대로(로컬 v1 동결 전 · R20 Q0 —
+--    얼린 뒤에는 행이 있는 모집단 표의 투영을 바꾸지 못한다 · 미결 277).
+-- 🔴 의도 연결 = `advice_id` → `advice.intent_id`(안내 밖 수기 = 없음) — 칸을 따로 두지 않는다 · 정정 행은 `advice_id` 를 베낀다.
+ALTER TABLE executions ADD COLUMN account_alias TEXT   -- 사람이 적은 계좌 별칭(`cash_flow.account_alias` 와 같은 축 · 🔴 계좌번호 아님)
+                        CHECK (TRIM(account_alias) <> '' AND ((fill_origin = 'MANUAL') = (account_alias IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN trade_date TEXT      -- 사람이 적은 거래일(`order_intents.trade_date` 와 같은 축 — «그날»은 이 칸으로 센다)
+                        CHECK (trade_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                               AND ((fill_origin = 'MANUAL') = (trade_date IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN market TEXT
+                        CHECK (TRIM(market) <> '' AND ((fill_origin = 'MANUAL') = (market IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN symbol TEXT
+                        CHECK (TRIM(symbol) <> '' AND ((fill_origin = 'MANUAL') = (symbol IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN side TEXT
+                        CHECK (side IN ('BUY','SELL') AND ((fill_origin = 'MANUAL') = (side IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN strategy_id TEXT     -- 엔진이 접수 때 정한 귀속(사람은 슬리브를 보내지 않는다 · §10-3)
+                        CHECK (TRIM(strategy_id) <> '' AND ((fill_origin = 'MANUAL') = (strategy_id IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN decision_id TEXT     -- `order_intents.decision_id` 와 같은 축의 글자: 안내 이행 = `advice.decision_id` 그대로 ·
+                                                       -- 안내 밖 · 개시 · 정정 = 그 명령이 낳은 `decision_log` 한 행(두 행이 나눠 갖는다 · C7 · G-04)
+                        CHECK (TRIM(decision_id) <> '' AND ((fill_origin = 'MANUAL') = (decision_id IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN prefilled_fields TEXT   -- A1 「안내 수량 채우기」를 쓴 필드(JSON 배열 · 안 썼으면 NULL) — 🔴 사후 판정 불가
+                        CHECK (prefilled_fields IS NULL OR fill_origin = 'MANUAL');
+ALTER TABLE executions ADD COLUMN estimated_costs TEXT    -- 사람이 적지 않아 엔진이 채운 비용 칸(JSON 배열 `commission` · `tax`) — «없음(0)»과 «모름»
+                                                          -- 을 칸마다 가른다(`cost_source` 는 행 하나) · 수기 추정 행이면 반드시 · 🔴 사후 판정 불가
+                        CHECK (TRIM(estimated_costs) <> ''
+                               AND ((fill_origin = 'MANUAL' AND cost_source = 'ESTIMATED') = (estimated_costs IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN note TEXT               -- 사람이 적은 1줄(`deviationNote` · 없으면 NULL)
+                        CHECK (note IS NULL OR fill_origin = 'MANUAL');
 ALTER TABLE trades     ADD COLUMN fill_origin TEXT NOT NULL DEFAULT 'BROKER';
 ALTER TABLE trades     ADD COLUMN fill_kind   TEXT NOT NULL DEFAULT 'ORIGINAL';
 ALTER TABLE order_intents ADD COLUMN operating_mode TEXT NOT NULL DEFAULT 'AUTO_TRADE'

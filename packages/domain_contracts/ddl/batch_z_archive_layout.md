@@ -34,7 +34,7 @@
 
 - `checkpoint.json` 의 `schema_version`·`hash_format_version` **값**. 전자는 마이그레이션 창
   전체에 하나만 배정되는 번호이고(§6-0 — 아직 배정 전), 후자는 배치 F 의 `executions` 11컬럼
-  추가로 **올려야 하는** 값이다(새 값도 골든도 아직 없다).
+  추가로 **올려야 하는** 값이다(새 값도 골든도 아직 없다 · 🔵 옛 글 — 지금 = 21컬럼 · 값 1 · 골든 있음 = ddl/README 규약 6).
   🔴 `lib/src/contract_version.dart` 가 같은 이유로 두 상수를 두지 않는다.
 - `decision_journal`·`order_intents` 의 authored 축 **실제 컬럼명**(§6-3 말미 ⚠️) —
   `06_시스템설계/02_데이터모델.md` 확인 후 확정한다. 미확정이면 정규 직렬화 골든의 입력이

@@ -131,6 +131,28 @@ void main() {
     });
   });
 
+  group('미결 255 — 수기 체결 칸 열(R316 · 계약 v1.47) 앞에 만든 파일', () {
+    // 앞 판 = `executions` 에 열 칸이 없다.
+    List<String> before(LedgerFile f) => <String>[
+      for (final String s in ledgerSchemaV1Scripts(f))
+        s.replaceAll(
+          RegExp(
+            r'ALTER TABLE executions ADD COLUMN '
+            r'(?:account_alias|trade_date|market|symbol|side|strategy_id|decision_id|prefilled_fields|estimated_costs|note) '
+            r'TEXT[^;]*;',
+          ),
+          '',
+        ),
+    ];
+
+    for (final LedgerFile f in LedgerFile.values) {
+      test('${f.fileName} — 실계좌 · 모의 둘 다 열지 않는다(표 본문이 다르다 · 데이터를 지우고 다시)', () {
+        make(f, before(f));
+        expectRefused(f, '1곳: 다름 table executions');
+      });
+    }
+  });
+
   group('다르면 열지 않는다', () {
     final List<(String, List<String>, String)> cases =
         <(String, List<String>, String)>[
@@ -327,9 +349,9 @@ void main() {
     //    · 첫 실기기 설치 **뒤** — 🔴 이 값을 고치지 않는다. v1 스크립트를 되돌리고 `kLedgerMigrationSteps` 에 v2 걸음을 더한다.
     const Map<String, String> frozen = <String, String>{
       'ledger.sqlite':
-          '9fb606076c72af84a7abd9e54e6ff282f6cbf7380696e545cd5f03a9e7817208',
+          '60f0837ca94d05cdb5438e9a956d192b345dc40e7e1f5c5d6bf85169ee216229',
       'ledger_sim.sqlite':
-          'd980e8dc1693f1d7ad42f9c34de6fe32ceef4c4c1a59775dd279e7cdd82f2dd9',
+          '0b59a9037c93bb49493dd2041f3feb77afa544f4ac3987b94f7ed10eb10e1aea',
     };
     for (final LedgerFile f in LedgerFile.values) {
       test('${f.fileName} 지문', () {
