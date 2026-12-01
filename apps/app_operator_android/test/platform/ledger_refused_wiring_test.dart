@@ -375,6 +375,26 @@ void main() {
       expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
     });
 
+    test('받은 채널을 쓴다(플랫폼 기본 채널이 아니다)', () async {
+      const MethodChannel other = MethodChannel('aaq/ops_other');
+      final List<String> asked = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(other, (MethodCall c) async {
+            asked.add(c.method);
+            throw PlatformException(code: 'io');
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(other, null),
+      );
+      expect(
+        await openOperatorRuntime(platform: AndroidOps(channel: other)),
+        isNull,
+      );
+      expect(asked, <String>['paths']);
+      expect(native.log, isEmpty);
+    });
+
     test('Android 가 아니면 null(채널을 부르지 않는다)', () async {
       expect(await openOperatorRuntime(onRefused: refused.add), isNull);
       expect(native.log, isEmpty);
