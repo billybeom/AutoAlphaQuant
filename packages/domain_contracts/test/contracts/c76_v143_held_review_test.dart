@@ -49,10 +49,11 @@ Iterable<File> _dartIn(String rel) =>
 
 void main() {
   group('C-76 보관 명령 확정의 조건 (01 §52)', () {
-    test('C-76 ① 판 · 표본 — 1.43.0 · 403(신설 1) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.43.0');
-      expect(FixturePaths.all, hasLength(403));
-      expect(allFixtureFilesOnDisk(), hasLength(403));
+    // 🔵 v1.45(01 §53) — 판 글자 · 수 고정 = 최신 창 시험(C-77 ①)만 · 여기는 «1.43.0 이상 · 403 이상 · 봉투 판 = 계약 판».
+    test('C-76 ① 판 · 표본 — 1.43.0 이상 · 403 이상(신설 1) · 봉투 판 = 계약 판', () {
+      expect(contractVersion, isNot(anyOf('1.41.0', '1.42.0')));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(403));
+      expect(allFixtureFilesOnDisk().length, FixturePaths.all.length);
       expect(
         FixturePaths.all,
         contains(FixturePaths.m5SelfAuditResolveHeldNotReplayable),

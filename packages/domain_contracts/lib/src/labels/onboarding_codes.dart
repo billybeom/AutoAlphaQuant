@@ -25,6 +25,25 @@ abstract final class OnboardingResultCodes {
   };
 }
 
+/// 🆕 v1.45(01 §53 · K395 · 01 §8 미결 291) — 페어링 QR 글자를 읽지 · 짓지 못한 까닭(도메인 `pairing_qr_result` · `pairing_qr_payload.dart`).
+/// 🔴 망에 가기 전 판정(서버가 준 거부 = `PairingRpcResultCodes`). 주소 · 키 축 = `SupabaseInputResultCodes` 한 벌 — 다시 적지 않는다.
+abstract final class PairingQrResultCodes {
+  /// 이 앱의 페어링 QR 이 아니다(머리 글자가 다르다).
+  static const String notRecognized = 'PAIRING_QR_NOT_RECOGNIZED';
+
+  /// 이 앱이 모르는 판이다(두 기기의 앱 판이 다르다).
+  static const String versionUnsupported = 'PAIRING_QR_VERSION_UNSUPPORTED';
+
+  /// 머리는 맞는데 꼴이 아니다(칸 수 · 판 글자 · 논스).
+  static const String invalid = 'PAIRING_QR_INVALID';
+
+  static const Set<String> values = <String>{
+    notRecognized,
+    versionUnsupported,
+    invalid,
+  };
+}
+
 /// 브로커 원문 코드(도메인 `broker_raw`) — 엔진이 받은 그대로 `reasonCode` 에 싣는 외부 코드 중 **계약 표본이 쓰는 것**.
 /// 🔴 전수 목록이 아니다 — 실 응답 등재는 엔진 레인이 늘린다(SPEC 02 §5-1 에러표 · 13 §8 R33 D15 · 01 §8 미결 157).
 abstract final class BrokerRawCodes {
