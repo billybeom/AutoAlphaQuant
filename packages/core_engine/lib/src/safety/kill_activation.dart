@@ -3,6 +3,8 @@
 // 🔴 순서 = ① 차단 기록 먼저 ② 미체결 취소 시도 ③ 건별 보고 — ②③ 이 실패해도 ① 은 그대로다(fail-closed).
 // 🔴 취소 = 오늘의 `SUBMITTED` · `PARTIAL` 중 잔량 > 0 ∧ 주문번호 있음 · `UNKNOWN` 은 취소하지 않는다(결과 불명에 새 호출 금지 — NR-2).
 // 🔴 재시도 0 · 결과 불명 = «불명»으로 보고 · 보고에 금액을 싣지 않는다.
+// 🆕 R309(01 §8 미결 239) — 같은 발동 안에서 이미 부른 취소는 다시 부르지 않는다(접수 · 불명 = 늘 · 실패 = 사람이 다시 누를 때만 다시) ·
+//    그때 «제출 중» · 결과 불명이던 주문이 뒤에 접수되면 그것만 처음 취소한다([continueKillCancels] · 깨어남이 부른다).
 
 import 'dart:convert';
 
@@ -10,7 +12,6 @@ import '../orders/order_ports.dart'
     show
         BrokerAccepted,
         BrokerRejected,
-        BrokerSubmitResult,
         IntentStatus,
         OrderBroker,
         OrderOutcomeUnknown;
@@ -189,7 +190,94 @@ class KillActivationResult {
   final bool reportRecorded;
 }
 
+/// 🆕 R309 — 취소 시도 한 판의 결과 — 보고 · 저장했나(못 했어도 차단은 유지).
+typedef KillCancelPass = ({KillCancelReport report, bool recorded});
+
+/// 🆕 R309 — 취소 시도의 차례(구현 = data_sync — 같은 원장의 취소 시도가 겹치지 않게 한 줄로). 🔴 차단 기록은 차례를 기다리지 않는다.
+typedef KillCancelTurn = Future<KillCancelPass> Function(
+  Future<KillCancelPass> Function() pass,
+);
+
+/// 🆕 R309 — 취소 한 판 — [previous] = 이번 발동의 마지막 보고(없으면 null).
+///
+/// 🔴 접수 · 불명으로 보고한 의도는 다시 부르지 않고 그 결과를 그대로 싣는다(결과 불명에 새 호출 금지 — NR-2) · 실패로 보고한 의도는
+/// [retryFailed](사람이 다시 누름)일 때만, 아직 열려 있으면 다시 부른다 · 그 밖(그때 제출 중 · 의도 불명 · 보고에 없던 것) = 처음 시도.
+Future<KillCancelReport> runKillCancels({
+  required List<KillCancelCandidate> candidates,
+  required Map<String, OrderBroker> brokers,
+  required KillCancelReport? previous,
+  required bool retryFailed,
+}) async {
+  final (List<KillCancelCandidate> toCancel, List<KillCancelItem> reportOnly) =
+      planKillCancels(candidates);
+  final Set<String> open = <String>{
+    for (final KillCancelCandidate c in toCancel) c.intentId,
+  };
+  final Map<String, KillCancelItem> kept = <String, KillCancelItem>{
+    for (final KillCancelItem i in previous?.items ?? const <KillCancelItem>[])
+      if (switch (i.outcome) {
+        KillCancelOutcome.cancelled || KillCancelOutcome.unknown => true,
+        KillCancelOutcome.failed => !retryFailed || !open.contains(i.intentId),
+        KillCancelOutcome.notCancelledUnknownIntent ||
+        KillCancelOutcome.inFlight => false,
+      })
+        i.intentId: i,
+  };
+  final List<KillCancelItem> tried = <KillCancelItem>[
+    for (final KillCancelCandidate c in toCancel)
+      if (!kept.containsKey(c.intentId)) await _cancelOne(c, brokers),
+  ];
+  return KillCancelReport(<KillCancelItem>[
+    ...kept.values,
+    ...tried,
+    for (final KillCancelItem i in reportOnly)
+      if (!kept.containsKey(i.intentId)) i,
+  ]);
+}
+
+Future<KillCancelItem> _cancelOne(
+  KillCancelCandidate c,
+  Map<String, OrderBroker> brokers,
+) async {
+  final OrderBroker? b = brokers[c.account];
+  if (b == null) {
+    return KillCancelItem(
+      c.intentId,
+      c.symbol,
+      KillCancelOutcome.failed,
+      code: 'NO_BROKER',
+    );
+  }
+  try {
+    return switch (await b.cancel(c.brokerOrderNo!)) {
+      BrokerAccepted() => KillCancelItem(
+        c.intentId,
+        c.symbol,
+        KillCancelOutcome.cancelled,
+      ),
+      BrokerRejected(:final String code) => KillCancelItem(
+        c.intentId,
+        c.symbol,
+        KillCancelOutcome.failed,
+        code: code,
+      ),
+    };
+  } on OrderOutcomeUnknown {
+    return KillCancelItem(c.intentId, c.symbol, KillCancelOutcome.unknown);
+  } on Object catch (e) {
+    return KillCancelItem(
+      c.intentId,
+      c.symbol,
+      KillCancelOutcome.failed,
+      code: e.runtimeType.toString(),
+    );
+  }
+}
+
 /// 발동(K6) — ① 차단 기록 ② 취소 시도 ③ 보고. [brokers] = 계좌 별칭 → 브로커.
+///
+/// 🆕 R309 — [onBlocked] = 차단 기록 직후(취소 앞) 한 번 · [inTurn] = ②③ 의 차례(없으면 바로) · [previous] = 이번 발동의 마지막 보고
+/// (차례를 얻은 뒤에 읽는다 — 다시 누름 · 다른 경로가 이미 취소한 것을 다시 부르지 않게).
 Future<KillActivationResult> activateKillSwitch({
   required KillSwitchStore store,
   required Map<String, OrderBroker> brokers,
@@ -197,6 +285,9 @@ Future<KillActivationResult> activateKillSwitch({
   required DateTime nowUtc,
   required String channel,
   String? deviceLabel,
+  KillCancelReport? Function()? previous,
+  KillCancelTurn? inTurn,
+  void Function()? onBlocked,
 }) async {
   // ① 🔴 차단이 먼저 — 여기서 실패하면 발동이 안 된 것이니 던진다(부르는 쪽이 다시 누른다).
   final KillSwitchRecord record = await store.activate(
@@ -204,77 +295,65 @@ Future<KillActivationResult> activateKillSwitch({
     channel: channel,
     deviceLabel: deviceLabel,
   );
-  // ② 취소 시도 — 실패는 보고로만.
-  List<KillCancelCandidate> all;
   try {
-    all = await candidates();
-  } on Object catch (e) {
-    final KillCancelReport r = KillCancelReport(
-      const <KillCancelItem>[],
-      candidatesError: e.runtimeType.toString(),
-    );
-    return KillActivationResult(
-      record: record,
-      report: r,
-      reportRecorded: await _record(store, r, nowUtc),
-    );
+    onBlocked?.call();
+  } on Object {
+    // 알림 쪽 실패는 취소를 막지 않는다.
   }
-  final (List<KillCancelCandidate> toCancel, List<KillCancelItem> reportOnly) =
-      planKillCancels(all);
-  final List<KillCancelItem> items = <KillCancelItem>[];
-  for (final KillCancelCandidate c in toCancel) {
-    final OrderBroker? b = brokers[c.account];
-    if (b == null) {
-      items.add(
-        KillCancelItem(
-          c.intentId,
-          c.symbol,
-          KillCancelOutcome.failed,
-          code: 'NO_BROKER',
-        ),
-      );
-      continue;
-    }
+  // ②③ 취소 시도 · 보고 — 실패는 보고로만.
+  Future<KillCancelPass> pass() async {
+    KillCancelReport? last;
     try {
-      final BrokerSubmitResult res = await b.cancel(c.brokerOrderNo!);
-      items.add(switch (res) {
-        BrokerAccepted() => KillCancelItem(
-          c.intentId,
-          c.symbol,
-          KillCancelOutcome.cancelled,
-        ),
-        BrokerRejected(:final String code) => KillCancelItem(
-          c.intentId,
-          c.symbol,
-          KillCancelOutcome.failed,
-          code: code,
-        ),
-      });
-    } on OrderOutcomeUnknown {
-      items.add(
-        KillCancelItem(c.intentId, c.symbol, KillCancelOutcome.unknown),
+      last = previous?.call();
+    } on Object {
+      // 앞 보고를 못 읽음 = 없던 것으로 본다 — 🔴 취소 시도를 막지 않는다(이미 취소된 주문을 또 부르면 브로커가 거절할 뿐이다).
+    }
+    KillCancelReport report;
+    try {
+      report = await runKillCancels(
+        candidates: await candidates(),
+        brokers: brokers,
+        previous: last,
+        retryFailed: true,
       );
     } on Object catch (e) {
-      items.add(
-        KillCancelItem(
-          c.intentId,
-          c.symbol,
-          KillCancelOutcome.failed,
-          code: e.runtimeType.toString(),
-        ),
+      // 🔴 후보를 못 읽어도 앞 판에서 이미 부른 취소는 잊지 않는다(다음 판이 다시 부르지 않게).
+      report = KillCancelReport(
+        last?.items ?? const <KillCancelItem>[],
+        candidatesError: e.runtimeType.toString(),
       );
     }
+    return (report: report, recorded: await _record(store, report, nowUtc));
   }
-  // ③ 보고.
-  final KillCancelReport report = KillCancelReport(<KillCancelItem>[
-    ...items,
-    ...reportOnly,
-  ]);
+
+  final KillCancelPass p = await (inTurn == null ? pass() : inTurn(pass));
   return KillActivationResult(
     record: record,
-    report: report,
-    reportRecorded: await _record(store, report, nowUtc),
+    report: p.report,
+    reportRecorded: p.recorded,
   );
+}
+
+/// 🆕 R309 — 발동 뒤 이어서(깨어남마다 · 켜져 있는 동안) — 아직 부르지 않은 취소만 처음 부른다(그때 제출 중 · 결과 불명이던 주문 ·
+/// 발동 중에 앱이 죽어 취소까지 못 간 주문) · 🔴 다시 부름 0(실패도) · 달라진 것이 없으면 기록 0 · 돌려줌 = 새 보고(없으면 null).
+Future<KillCancelReport?> continueKillCancels({
+  required KillSwitchStore store,
+  required Map<String, OrderBroker> brokers,
+  required List<KillCancelCandidate> candidates,
+  required KillCancelReport? previous,
+  required DateTime nowUtc,
+}) async {
+  final KillCancelReport r = await runKillCancels(
+    candidates: candidates,
+    brokers: brokers,
+    previous: previous,
+    retryFailed: false,
+  );
+  if (previous != null && previous.summaryJson() == r.summaryJson()) {
+    return null;
+  }
+  await store.recordCancelReport(r, nowUtc);
+  return r;
 }
 
 Future<bool> _record(KillSwitchStore s, KillCancelReport r, DateTime at) async {

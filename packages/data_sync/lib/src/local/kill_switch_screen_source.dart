@@ -9,9 +9,6 @@ import 'dart:convert';
 import 'package:core_engine/core_engine.dart'
     show
         KillActivationReplay,
-        KillCancelItem,
-        KillCancelOutcome,
-        KillCancelReport,
         KillReasonKind,
         KillScope,
         KillSwitchRecord,
@@ -24,7 +21,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, DecisionJournalKinds, KillResumeGateVm, KillSwitchScreenVm;
 import 'package:sqlite3/sqlite3.dart';
 
-import 'kill_switch_store.dart' show readKillSwitchRecord;
+import 'kill_switch_store.dart' show lastKillCancelReport, readKillSwitchRecord;
 
 /// M5-1 한 화면 읽기(동기 — 화면 흐름이 원장 변경 · 주기마다 다시 부른다).
 class SqliteKillSwitchScreenSource {
@@ -111,41 +108,4 @@ KillActivationReplay? lastKillActivationReplay(
     resumeCondition: j['resume_condition']! as String,
     scope: KillScope.values.byName(j['scope']! as String),
   );
-}
-
-/// 지금 발동 뒤의 마지막 취소 보고(꺼짐 · 보고 없음 = null) — 🔴 시각 비교는 글자가 아니라 시각으로(ISO 소수 자리가 다를 수 있다).
-KillCancelReport? lastKillCancelReport(Database db, KillSwitchRecord r) {
-  final DateTime? at = r.activatedAtUtc;
-  if (at == null || !killSwitchActive(r)) return null;
-  DateTime? best;
-  String? summary;
-  for (final Row row in db.select(
-    "SELECT occurred_at, summary FROM kill_switch_event WHERE kind = 'CANCEL_REPORT'",
-  )) {
-    final DateTime t = DateTime.parse(row['occurred_at'] as String).toUtc();
-    if (t.isBefore(at)) continue;
-    if (best == null || !t.isBefore(best)) {
-      best = t;
-      summary = row['summary'] as String;
-    }
-  }
-  if (summary == null) return null;
-  final Map<String, Object?> j = jsonDecode(summary) as Map<String, Object?>;
-  return KillCancelReport(<KillCancelItem>[
-    for (final Object? o in (j['items'] as List<Object?>? ?? const <Object?>[]))
-      if (o case {
-        'intent_id': final String intent,
-        'symbol': final String symbol,
-        'outcome': final String outcome,
-      })
-        KillCancelItem(
-          intent,
-          symbol,
-          KillCancelOutcome.values.firstWhere(
-            (KillCancelOutcome x) => x.wire == outcome,
-            orElse: () => throw StateError('모르는 취소 결과: $outcome'),
-          ),
-          code: (o as Map<String, Object?>)['code'] as String?,
-        ),
-  ], candidatesError: j['candidates_error'] as String?);
 }
