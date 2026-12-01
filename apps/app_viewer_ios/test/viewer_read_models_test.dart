@@ -19,6 +19,12 @@ final class _NoSource implements ReadModelSource {
   @override
   Stream<List<ReadModelRow>> watch(ReadModelQuery query) =>
       throw UnimplementedError('watch');
+
+  @override
+  Stream<ReadModelPair> watchPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) => throw UnimplementedError('watchPair');
 }
 
 void main() {

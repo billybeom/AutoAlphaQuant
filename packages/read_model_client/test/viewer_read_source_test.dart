@@ -15,6 +15,7 @@ import 'package:test/test.dart';
 import 'support/contract_samples.dart';
 import 'support/fake_postgrest.dart';
 import 'support/memory_source.dart';
+import 'support/poll_clock.dart';
 
 const ReadModelTable _journal = ReadModelTables.journal;
 const ReadModelTable _diff = ReadModelTables.ledgerDiff;
@@ -1802,7 +1803,7 @@ void main() {
       expect(server.requests, isEmpty);
     });
 
-    test('창구 둘을 묶은 목록(_latest2)도 취소가 곧바로 끝난다(응답 대기 중)', () async {
+    test('행과 봉투를 짝으로 읽는 목록도 취소가 곧바로 끝난다(응답 대기 중)', () async {
       final Completer<void> gate = Completer<void>();
       server.put(_diff.name, _diffs(1));
       server.put('rm_list_envelope', <ReadModelRow>[]);
@@ -1814,7 +1815,7 @@ void main() {
         source: source,
         mode: RunMode.live,
       ).ledger.watchOpenDiffs().listen((_) {});
-      await until(() => server.requests.length == 2);
+      await until(() => server.requests.length == 1);
       bool done = false;
       unawaited(sub.cancel().then((_) => done = true));
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -1944,18 +1945,42 @@ void main() {
     );
 
     test(
-      'ACTIVE 뷰어의 0행 — 게이트 = incompatible(그대로) · 한 행 창구 = 부재 · 알림 = 빈 목록',
+      'ACTIVE 뷰어의 0행 — 🆕 R310 게이트 = 부재(업데이트 안내 0) · 한 행 창구 = 부재 · 알림 = 빈 목록',
       () async {
         server.put('rm_config_view', <ReadModelRow>[]);
         server.put('rm_alert', <ReadModelRow>[]);
-        expect(await m.watchGate().first, ReadModelGate.incompatible);
-        await expectLater(
-          m.config.watchFlags().first,
-          throwsA(isA<ReadModelRowMissing>()),
-        );
+        for (final Stream<Object> s in <Stream<Object>>[
+          m.watchGate(),
+          m.config.watchFlags(),
+        ]) {
+          await expectLater(
+            s.first,
+            throwsA(
+              isA<ReadModelRowMissing>().having(
+                (ReadModelRowMissing e) => e.table,
+                'table',
+                'rm_config_view',
+              ),
+            ),
+          );
+        }
         expect(await m.alerts.watchInbox().first, isEmpty);
       },
     );
+
+    test('🆕 R310 첫 push 가 오면 다음 주기에 게이트가 선다 · 그 앞에 게이트 값 0', () async {
+      server.put('rm_config_view', <ReadModelRow>[]);
+      final List<Object> events = <Object>[];
+      final StreamSubscription<ReadModelGate> sub = m.watchGate().listen(
+        events.add,
+        onError: events.add,
+      );
+      await until(() => events.isNotEmpty);
+      server.put('rm_config_view', <ReadModelRow>[config]);
+      await until(() => events.length > 1);
+      await sub.cancel();
+      expect(events, <Object>[isA<ReadModelRowMissing>(), ReadModelGate.ok]);
+    });
 
     test('🆕 R297 ACTIVE 뷰어의 봉투 0행 = 부재(FormatException 아님 · 게이트 ok 그대로) · 봉투가 오면 다음 주기에 낸다', () async {
       server.put(_diff.name, <ReadModelRow>[
@@ -2037,59 +2062,6 @@ void main() {
       }
     });
   });
-}
-
-/// [ViewerReadSource.watch] 의 주기 예약만 손으로 울린다(실시간 · 기계 속도와 무관) — 그 밖 타이머 = 진짜.
-final class PollClock {
-  final Duration interval = const Duration(seconds: 15);
-  final List<PollTimer> _all = <PollTimer>[];
-
-  /// 살아 있는 예약.
-  List<PollTimer> get active => <PollTimer>[
-    for (final PollTimer t in _all)
-      if (t.isActive) t,
-  ];
-
-  Future<void> run(Future<void> Function() body) => runZoned(
-    body,
-    zoneSpecification: ZoneSpecification(
-      createTimer:
-          (
-            Zone self,
-            ZoneDelegate parent,
-            Zone zone,
-            Duration d,
-            void Function() f,
-          ) {
-            if (d != interval) return parent.createTimer(zone, d, f);
-            final PollTimer t = PollTimer(f);
-            _all.add(t);
-            return t;
-          },
-    ),
-  );
-}
-
-/// 손으로 울리는 예약.
-final class PollTimer implements Timer {
-  PollTimer(this._f);
-
-  final void Function() _f;
-
-  @override
-  bool isActive = true;
-
-  @override
-  int get tick => 0;
-
-  @override
-  void cancel() => isActive = false;
-
-  void fire() {
-    expect(isActive, isTrue);
-    isActive = false;
-    _f();
-  }
 }
 
 Map<String, Object?> _device({

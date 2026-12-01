@@ -160,7 +160,8 @@ enum ReadModelSourceFailureKind {
   /// 서버 오류(5xx).
   server,
 
-  /// 나눠 읽는 사이 행이 바뀌었다(한 번 더 읽어도) — 섞인 목록을 내지 않는다.
+  /// 나눠 읽는 사이 행이 바뀌었다(한 번 더 읽어도) · 🆕 R310 행을 읽는 앞뒤로 봉투가 바뀌었다(한 번 더 읽어도) — 섞인 목록을 내지
+  /// 않는다.
   unsteady,
 
   /// 서버가 이 물음을 받아들이지 않았다 — 표 · 열 · 형 · 스키마가 이 빌드와 다르다(서버가 부르는 오류 코드로만).
@@ -195,6 +196,12 @@ final class ReadModelSourceFailure implements Exception {
       '${statusCode == null ? '' : ' · $statusCode'})';
 }
 
+/// 🆕 R310 한 시점의 짝 — 목록 행 · 그 목록의 봉투 행([ReadModelSource.watchPair]).
+typedef ReadModelPair = ({
+  List<ReadModelRow> rows,
+  List<ReadModelRow> envelope,
+});
+
 /// 읽기 모델 원천 — 실물 = `ViewerReadSource`(🆕 R294 · Supabase) · 시험 = 메모리 가짜.
 ///
 /// 🆕 R294 — 읽지 못하면 [ReadModelSourceFailure] 를 낸다(망 · 세션 · 서버를 [FormatException] · 빈 목록으로 바꾸지 않는다).
@@ -206,4 +213,10 @@ abstract interface class ReadModelSource {
 
   /// 구독한다(`Stream` 창구 — 행이 바뀌면 다시 낸다).
   Stream<List<ReadModelRow>> watch(ReadModelQuery query);
+
+  /// 🆕 R310(01 §8 미결 287) 목록 행과 봉투를 **한 시점의 짝**으로 구독한다(어느 쪽이 바뀌어도 짝으로 다시 낸다).
+  ///
+  /// 🔴 짝 = 원천이 그 시점에 쥐고 있던 [rows] 와 [envelope] — 따로 읽은 둘을 맞추지 않는다(한쪽만 새것이면 0행 옆의 옛 봉투 · 낡은 행 옆의
+  ///    새 기준 시각이 된다). 어느 쪽이든 못 읽으면 짝도 없다(오류 하나 · [watch] 와 같은 문).
+  Stream<ReadModelPair> watchPair(ReadModelQuery rows, ReadModelQuery envelope);
 }

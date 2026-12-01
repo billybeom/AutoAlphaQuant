@@ -27,6 +27,7 @@ export 'src/read_model_source.dart'
     show
         ReadModelDateSpan,
         ReadModelOrder,
+        ReadModelPair,
         ReadModelQuery,
         ReadModelRowMissing,
         ReadModelSource,
