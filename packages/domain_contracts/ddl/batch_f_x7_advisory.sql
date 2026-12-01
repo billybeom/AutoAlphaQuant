@@ -106,7 +106,7 @@ CREATE INDEX IF NOT EXISTS ix_advice_transition ON advice_transition(advice_id, 
 
 -- ── 수기 체결 = 기존 원장에 provenance 만 붙인다 (🔴 별도 표를 만들지 않는다 · §10-3) ──
 ALTER TABLE executions ADD COLUMN fill_origin TEXT NOT NULL DEFAULT 'BROKER'
-                        CHECK (fill_origin IN ('BROKER','MANUAL','SIMULATED','BROKER_RECOVERED')
+                        CHECK (fill_origin IN ('BROKER','MANUAL','BROKER_RECOVERED')   -- @sim fill-origin
                                AND ((fill_origin = 'MANUAL') = (broker_order_no IS NULL)));
 -- ✅ 설계 13 §8 R20 Q2 — **수기 체결만 브로커 주문이 없다.** 02 §2-4 `executions.broker_order_no` 는
 --    v1 에서 **NULL 허용**이다(02 기본 표의 예외 1 · 새 설치라 재생성 비용 0 · 02 개정 = E9b).

@@ -83,6 +83,18 @@ internal object OpsNotifications {
             .apply()
     }
 
+    /** 🆕 미결 275(R299) — 기억한 알림을 지운다(채널 이름은 남긴다) — 지운 것이 있으면 true. */
+    fun forget(ctx: Context): Boolean {
+        if (last(ctx) == null) return false
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("fgs_channel")
+            .remove("fgs_text")
+            .remove("fgs_level")
+            .remove("fgs_link")
+            .apply()
+        return true
+    }
+
     /** 마지막으로 받은 알림(없으면 null). */
     fun last(ctx: Context): Notice? {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

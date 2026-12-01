@@ -7,6 +7,8 @@ import 'package:app_operator_android/app/operator_pledge.dart'
     show OperatorSafetyActions;
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_settings_repository.dart';
+import 'package:app_operator_android/app/operator_shell.dart'
+    show kOperatorRouteBodies;
 import 'package:app_operator_android/app/operator_view.dart';
 import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
@@ -299,7 +301,7 @@ void main() {
     );
   });
 
-  test('🆕 H1-5 = H2-01(미결 233 ⓒ) — 금고를 못 열면 = 키 목록 · 설정 홈 스트림 오류(«미등록»으로 지어내지 않는다 · K206) · 다음 계기에 다시 읽는다', () async {
+  test('🆕 H1-5 = H2-01(미결 233 ⓒ) — 금고를 못 열면 = 키 목록 스트림 오류(«미등록»으로 지어내지 않는다 · K206) · 🆕 R301 설정 홈 = 키 카드만 «읽지 못했습니다» · 다음 계기에 다시 읽는다', () async {
     rt.view.value = viewOf(files.sim);
     vault.failReadsOf.add('kis.live.app_key');
     final List<CredentialListVm> got = <CredentialListVm>[];
@@ -312,18 +314,52 @@ void main() {
     expect(got, isEmpty);
     expect(errors.single, isA<SecretVaultError>());
     expect('${errors.single}', contains('kis.live.app_key'));
+    // 🆕 R301(미결 290) — 설정 홈은 서고(런북 · 백업 · 기기로 가는 길이 남는다) 키 카드만 «읽지 못했습니다»(«미등록» · 배지 0).
+    final List<SettingsHomeVm> homes = <SettingsHomeVm>[];
     final List<Object> homeErrors = <Object>[];
-    final StreamSubscription<SettingsHomeVm> h = OperatorSettingsRepository(rt)
-        .watchHome()
-        .listen((_) {}, onError: homeErrors.add);
+    final StreamSubscription<SettingsHomeVm> h = OperatorSettingsRepository(
+      rt,
+      hasBody: (String _) => true,
+    ).watchHome().listen(homes.add, onError: homeErrors.add);
     addTearDown(h.cancel);
-    await until(() => homeErrors.isNotEmpty);
-    expect(homeErrors.first, isA<SecretVaultError>());
+    await until(() => homes.isNotEmpty || homeErrors.isNotEmpty);
+    expect(homeErrors, isEmpty);
+    expect(
+      cardOf(homes.last, 'SET_CREDENTIALS'),
+      const SettingsCard(
+        code: 'SET_CREDENTIALS',
+        title: '증권사 키',
+        level: UiLevel.watch,
+        statusLabel: '증권사 키 상태를 읽지 못했습니다',
+        route: AppRoutes.settingsCredentials,
+      ),
+    );
+    expect(
+      codes(homes.last),
+      containsAll(<String>[
+        'SET_RUNBOOKS',
+        'SET_HANDBOOK',
+        'SET_BACKUP',
+        'SET_DEVICES',
+        'SET_DEVICE_RISK',
+      ]),
+    );
     // 금고가 다시 열리면 = 다음 계기(진척 표 갱신)에 정상 카드.
     vault.failReadsOf.clear();
     progress().record('o_02', StepState.inProgress);
     await until(() => got.isNotEmpty);
     expect(got.last.cards.first.healthCode, 'NOT_REGISTERED');
+    await until(
+      () => cardOf(homes.last, 'SET_CREDENTIALS')?.level == UiLevel.act,
+    );
+    expect(
+      (
+        cardOf(homes.last, 'SET_CREDENTIALS')?.statusLabel,
+        cardOf(homes.last, 'SET_CREDENTIALS')?.attentionText,
+      ),
+      ('3벌 중 1벌 확인 필요', '1'),
+    );
+    expect(homeErrors, isEmpty);
   });
 
   test(
@@ -539,6 +575,47 @@ void main() {
       ),
       isNull,
     );
+  });
+
+  // ── 🆕 R301(미결 290) — 런북 목록 · 핸드북 · 기기 점검으로 가는 길 ─────────────
+
+  test('🔴 R301 — 조립 레지스트리의 본문 = 세 카드가 선다(길) · 본문이 없는 조립 = 부재', () async {
+    rt.view.value = viewOf(files.sim);
+    final SettingsHomeVm vm = await OperatorSettingsRepository(
+      rt,
+      hasBody: kOperatorRouteBodies.byPattern.containsKey,
+    ).home();
+    for (final (String code, String title, String route)
+        in <(String, String, String)>[
+          ('SET_RUNBOOKS', '런북 목록', AppRoutes.opsRunbooks),
+          ('SET_HANDBOOK', '핸드북', AppRoutes.handbookIndex),
+          ('SET_DEVICE_RISK', '기기 점검', AppRoutes.opsDeviceRisk),
+        ]) {
+      expect(
+        cardOf(vm, code),
+        SettingsCard(
+          code: code,
+          title: title,
+          level: UiLevel.info,
+          route: route,
+        ),
+        reason: code,
+      );
+      expect(
+        cardOf(
+          await OperatorSettingsRepository(rt, hasBody: onlyS02).home(),
+          code,
+        ),
+        isNull,
+        reason: code,
+      );
+    }
+    // 장애 때 = 더보기 맨 위(일반 설정 본문이 아직 없다 → 문서 두 줄이 첫 묶음).
+    expect(vm.groups.first.label, '일반');
+    expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
+      '런북 목록',
+      '핸드북',
+    ]);
   });
 
   test(

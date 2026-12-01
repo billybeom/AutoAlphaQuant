@@ -314,6 +314,9 @@ class AndroidOps {
         'link': n.link,
       });
 
+  /// 🆕 미결 275(설계 13 §8 R299) — 기억한 FGS 알림을 지우고 앱 이름만 남긴다(기억한 것이 없으면 아무 일 없음).
+  Future<void> clearFgs() => _ch.invokeMethod<void>('clearFgs');
+
   /// FGS 를 띄운다(이미 돌면 아무 일 없음).
   Future<void> startService() => _ch.invokeMethod<void>('startService');
 

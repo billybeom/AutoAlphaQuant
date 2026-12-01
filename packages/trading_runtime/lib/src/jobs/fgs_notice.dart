@@ -148,5 +148,23 @@ FgsNotice buildFgsNotice(FgsStatus s) {
   );
 }
 
+/// 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못한 기동의 알림([headline] = 엔진 거부 글자 그대로 · 빈 글자 = ArgumentError).
+///
+/// 🔴 원장이 없으니 실행 모드 · 운영 방식 · 마지막 대사를 **모른다** — 모드 표지도 «대사 전» 도 붙이지 않는다(지어내지 않는다).
+/// 🔴 채널 = `ops_status` — P0 채널은 알림 행이 있을 때만이고, 여기서 쓰면 프로세스가 뜰 때마다 다시 울린다(경보 피로) ·
+///    탭 = 알림 수신함(기동 거부 알림과 같다).
+FgsNotice buildFgsLedgerRefusedNotice(String headline) {
+  final String text = headline.trim();
+  if (text.isEmpty) {
+    throw ArgumentError.value(headline, 'headline', '엔진 거부 글자가 있어야 한다');
+  }
+  return FgsNotice(
+    channel: FgsChannel.opsStatus,
+    text: text,
+    level: UiLevel.blocked,
+    link: AppRoutes.alertsInbox,
+  );
+}
+
 /// 다시 띄울까 — 전이 때만(첫 알림 포함).
 bool shouldRepostFgs(FgsNotice? shown, FgsNotice next) => shown != next;

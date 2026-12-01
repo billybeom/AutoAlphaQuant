@@ -414,6 +414,163 @@ void main() {
     });
   });
 
+  group('🔴 R302 발동 앞에 낸 실사는 세지 않는다(01 §8 미결 268 · #364 안전 검토 F13)', () {
+    const String sep = '2026-09-30';
+    // 9월 기준일 = 09-30 · `L-3` 는 그날 18:00 KST 부터 열린다 · 발동 = 18:30 KST(엔진 일정 `daily_data`) · 앞 = 18:10 · 뒤 = 21:00.
+    const String raised = '2026-09-30T09:30:00.000Z';
+    final DateTime before = DateTime.utc(2026, 9, 30, 9, 10);
+    final DateTime after = DateTime.utc(2026, 9, 30, 12);
+    void up([String at = raised]) => flag(FlagIds.adviceLedgerUnverified, at);
+    bool standing() => gate().unverifiedSetAt() != null;
+
+    test('같은 날 기준일이라도 발동 앞에 낸 0오차는 풀지 못한다 · 그 계좌의 다음 달 0오차에서 내린다', () {
+      record('일반', sep, at: before);
+      up();
+      record('연금저축', sep, at: after);
+      expect(standing(), isTrue, reason: '일반 = 발동 앞에 낸 실사');
+      expect(gate().latestZeroError(), <String, TradeDate>{
+        '연금저축': const TradeDate(sep),
+        '일반': const TradeDate(sep),
+      }, reason: '미처리 갭의 원천은 그대로');
+      expect(gate().zeroErrorFiledAt(), <String, DateTime>{
+        '연금저축': after,
+        '일반': before,
+      });
+      record('일반', '2026-10-30', at: DateTime.utc(2026, 11, 2, 3));
+      expect(standing(), isFalse);
+    });
+
+    test('대응 계좌의 뒤쪽 차례여도 같다 · 전부 발동 앞이면 풀지 않는다', () {
+      record('연금저축', sep, at: before);
+      record('일반', sep, at: before);
+      up();
+      expect(
+        releaseAdviceLedgerUnverifiedIn(db, accounts: _accounts, nowUtc: after),
+        isFalse,
+      );
+      record('일반', '2026-10-30', at: DateTime.utc(2026, 11, 2, 3));
+      expect(standing(), isTrue, reason: '연금저축 = 발동 앞에 낸 실사');
+      record('연금저축', '2026-10-30', at: DateTime.utc(2026, 11, 2, 4));
+      expect(standing(), isFalse);
+    });
+
+    for (final (int, bool) c in <(int, bool)>[
+      (-1, true),
+      (0, true),
+      (1, false),
+    ]) {
+      test('경계 — 낸 시각 = 발동 시각 ${c.$1}µs → 플래그 ${c.$2 ? '그대로' : '내림'}', () {
+        const String at = '2026-09-30T11:30:00.500Z';
+        up(at);
+        record(
+          '일반',
+          sep,
+          accounts: const <String>['일반'],
+          at: DateTime.parse(at).add(Duration(microseconds: c.$1)),
+        );
+        expect(standing(), c.$2);
+      });
+    }
+
+    test('발동 뒤에 낸 옛 달 0오차가 발동 앞에 낸 이번 달 실사를 대신하지 못한다', () {
+      record('일반', sep, at: before);
+      up();
+      record('일반', '2026-08-31', at: after);
+      record('연금저축', sep, at: after);
+      expect(standing(), isTrue);
+    });
+
+    test('발동 앞에 낸 옛 달 0오차는 발동 뒤에 낸 이번 달 실사를 막지 않는다', () {
+      record('일반', '2026-08-31', at: before);
+      up();
+      record('일반', sep, at: after);
+      record('연금저축', sep, at: after);
+      expect(standing(), isFalse);
+    });
+
+    test('내린 뒤 같은 날 다시 서면 먼저 낸 실사를 다시 쓰지 못한다', () {
+      up();
+      record('일반', sep, at: after);
+      record('연금저축', sep, at: after);
+      expect(standing(), isFalse);
+      expect(
+        gate().raiseUnverified(
+          raise: true,
+          nowUtc: DateTime.utc(2026, 9, 30, 13),
+          reason: 'test',
+        ),
+        isTrue,
+      );
+      expect(
+        releaseAdviceLedgerUnverifiedIn(
+          db,
+          accounts: _accounts,
+          nowUtc: DateTime.utc(2026, 9, 30, 14),
+        ),
+        isFalse,
+      );
+      expect(standing(), isTrue);
+    });
+
+    test('발동한 날 = 한국 날 — UTC 로는 같은 날이라도 기준일이 발동일 앞이면 낸 시각이 뒤여도 세지 않는다', () {
+      // 2026-09-30T15:30Z = 10-01 00:30 KST.
+      up('2026-09-30T15:30:00.000Z');
+      record(
+        '일반',
+        sep,
+        accounts: const <String>['일반'],
+        at: DateTime.utc(2026, 9, 30, 16),
+      );
+      expect(standing(), isTrue);
+    });
+
+    test(
+      '같은 기준일 · 계좌 줄이 둘이면(원장에 직접 든 줄) 먼저 낸 시각으로 본다 · 시각을 읽지 못하는 줄 = 세지 않는다',
+      () {
+        void raw(String id, String alias, String at) => db.execute(
+          'INSERT INTO self_report_balance (report_id, as_of_trade_date, account_alias, session_started_at, '
+          'cash_krw, declared_complete, device_id, command_id, reported_at, cash_check) '
+          "VALUES (?, ?, ?, '2026-09-30T06:40:00.000Z', 0, 1, 'dev-1', ?, ?, 'NO_TOLERANCE')",
+          <Object?>[id, sep, alias, id, at],
+        );
+        bool release(String alias) => releaseAdviceLedgerUnverifiedIn(
+          db,
+          accounts: <String>[alias],
+          nowUtc: after,
+        );
+        up();
+        const String bad = '어제 밤';
+        final String b = before.toIso8601String();
+        final String a = after.toIso8601String();
+        raw('a1', '먼저', b);
+        raw('a2', '먼저', a);
+        raw('b1', '나중', a);
+        raw('b2', '나중', b);
+        raw('c1', '못읽음', bad);
+        raw('d1', '섞임', a);
+        raw('d2', '섞임', bad);
+        raw('e1', '섞임2', bad);
+        raw('e2', '섞임2', a);
+        raw('f1', '둘 다 뒤', a);
+        raw('f2', '둘 다 뒤', DateTime.utc(2026, 9, 30, 13).toIso8601String());
+        for (final String x in <String>['먼저', '나중', '못읽음', '섞임', '섞임2']) {
+          expect(release(x), isFalse, reason: x);
+        }
+        // 읽지 못하는 줄이 있어도 새 실사 기록은 막히지 않는다(미처리 갭의 원천 = 기준일만 · 그대로).
+        record('연금저축', '2026-10-30', at: DateTime.utc(2026, 11, 2, 3));
+        expect(gate().latestZeroError()['못읽음'], const TradeDate(sep));
+        expect(gate().zeroErrorFiledAt(), <String, DateTime>{
+          '먼저': before,
+          '나중': before,
+          '둘 다 뒤': after,
+          '연금저축': DateTime.utc(2026, 11, 2, 3),
+        });
+        expect(standing(), isTrue);
+        expect(release('둘 다 뒤'), isTrue);
+      },
+    );
+  });
+
   group('보관 일괄 확정(K319)', () {
     void held(String id, String at, {String kind = 'SELF_REPORT_BALANCE'}) =>
         db.execute(

@@ -1,6 +1,7 @@
 // 시험 도우미 — 메모리 읽기 모델 원천(조건(같음 · 🆕 R290 비지 않음 · 거래일 범위 · 목록 안) · 차례 · 개수 · 바뀌면 다시 냄).
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:read_model_client/read_model_client.dart';
 
@@ -73,22 +74,47 @@ final class MemorySource implements ReadModelSource {
   Future<List<ReadModelRow>> select(ReadModelQuery query) async => _run(query);
 
   @override
-  Stream<List<ReadModelRow>> watch(ReadModelQuery query) {
-    late final StreamController<List<ReadModelRow>> out;
+  Stream<List<ReadModelRow>> watch(ReadModelQuery query) =>
+      _watch(<String>{query.table.name}, () => _run(query));
+
+  static String _textOf(Object? value) => jsonEncode(
+    value is ReadModelPair ? <Object?>[value.rows, value.envelope] : value,
+  );
+
+  /// 🆕 R310 한 시점의 짝 — 두 표 가운데 하나가 바뀌면 그때의 둘을 함께 낸다(어느 한쪽의 옛 값을 들고 있지 않는다).
+  @override
+  Stream<ReadModelPair> watchPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) => _watch(<String>{
+    rows.table.name,
+    envelope.table.name,
+  }, () => (rows: _run(rows), envelope: _run(envelope)));
+
+  /// 🆕 R310 값이 그대로면 다시 내지 않는다 · 오류 뒤에는 같은 값도 낸다(실물 원천처럼 — 시험 원천이 더 시끄러우면 «다시 내지 않는다»는
+  /// 결함을 가린다).
+  Stream<T> _watch<T>(Set<String> tables, T Function() read) {
+    late final StreamController<T> out;
     StreamSubscription<String>? changes;
+    String? last;
     void push() {
       try {
-        out.add(_run(query));
+        final T now = read();
+        final String text = _textOf(now);
+        if (text == last) return;
+        last = text;
+        out.add(now);
       } on Exception catch (e, st) {
+        last = null;
         out.addError(e, st);
       }
     }
 
-    out = StreamController<List<ReadModelRow>>(
+    out = StreamController<T>(
       onListen: () {
         push();
         changes = _changes.stream
-            .where((String t) => t == query.table.name)
+            .where(tables.contains)
             .listen((String _) => push());
       },
       onCancel: () async {

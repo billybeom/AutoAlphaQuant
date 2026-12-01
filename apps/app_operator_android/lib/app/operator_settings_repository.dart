@@ -15,6 +15,8 @@
 // 🔴 🆕 R295(미결 283) — S01 «규칙 변경 게이트» 카드 = `M5-9` 와 같은 원천(`operatorRuleChangeGateSourceOf`) · 읽지 못해도 홈 전체를
 //    막지 않고 길도 남는다 · 다시 낸다 = 게이트 표(요청 · 결정 · 설정 판 · 평가)가 바뀔 때도.
 //    S01 상태 칩 승격 줄 = 같은 관찰 판정(v1.18 K-o). 다시 낸다 = 화면 상태 원장의 잡 · 모드 · 램프 · 대사 표 · 주기 · 화면 상태 변경.
+// 🔴 🆕 R301(미결 290) — S01 = 장애 때 런북 · 긴급 카드로 가는 길이기도 하다: 금고를 못 열거나(키 카드 WATCH 한 줄) 관찰 판정을 못 읽어도
+//    (승격 줄 없음) 홈 전체를 막지 않는다 · 🔴 S02 · S03 은 그대로 오류(R262 — «미등록» · «계좌 없음»으로 지어내지 않는다).
 
 import 'dart:async';
 
@@ -295,13 +297,31 @@ class OperatorSettingsRepository implements SettingsRepository {
     }
   }
 
+  /// 🆕 R301 — 설정 홈의 키 목록(금고 · 기록을 못 읽으면 null → 키 카드 WATCH 한 줄 · 홈 전체를 막지 않는다).
+  Future<CredentialListVm?> _homeCredentials() async {
+    try {
+      return await credentials();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// 🆕 R301 — 상태 칩 승격 줄(관찰 판정을 못 읽으면 줄 없음 — S05 가 그 오류를 그대로 보인다).
+  String? _promotionOf(OperatorView v) {
+    try {
+      return _observation(v)?.promotionLabel;
+    } on Object {
+      return null;
+    }
+  }
+
   /// 🆕 R134 — 지금 설정 홈(화면 상태 없음 = 오류).
   Future<SettingsHomeVm> home() async {
     final OperatorView? v = _rt.view.value;
     if (v == null) {
       throw StateError('설정 홈: 화면 상태 없음(온보딩 전)');
     }
-    final CredentialListVm creds = await credentials();
+    final CredentialListVm? creds = await _homeCredentials();
     final DateTime now = _rt.clock.nowUtc();
     return settingsHomeVmOf(
       SettingsHomeFacts(
@@ -314,7 +334,7 @@ class OperatorSettingsRepository implements SettingsRepository {
         // 🆕 R168 — 12월 연간 리뷰 카드(신뢰 시각 · 모름 = 카드 부재).
         trustedNowUtc: _rt.trusted.trustedNowUtc(),
         // 🆕 R252 — 상태 칩 승격 줄(S05 와 같은 관찰 판정 · 관찰 중일 때만).
-        promotionLabel: _observation(v)?.promotionLabel,
+        promotionLabel: _promotionOf(v),
         // 🆕 R295(미결 283) — «규칙» 묶음의 규칙 변경 게이트 카드(M5-9 로 가는 길).
         ruleChange: _ruleChangeOf(v),
       ),

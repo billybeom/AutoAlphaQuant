@@ -21,6 +21,12 @@ List<Map<String, dynamic>> _rows(String rel) => <Map<String, dynamic>>[
 
 final ExchangeCalendar _kr = frozenCalendar(Market.kr);
 
+/// 플래그 발동 시각(2026-09-01 00:00 KST) · 대응 계좌 둘 다 그 뒤에 냈다(낸 시각을 보지 않는 시험의 기본값).
+final DateTime _flagAt = DateTime.utc(2026, 8, 31, 15);
+final Map<String, DateTime> _filedAfter = <String, DateTime>{
+  for (final String a in _accounts) a: DateTime.utc(2026, 12),
+};
+
 const List<String> _accounts = <String>['일반', '연금저축'];
 
 String _strip(String s) => s.replaceFirst('(합성) ', '');
@@ -406,9 +412,10 @@ void main() {
     test('해제 = 대응 계좌 전부 발동한 날 이후 기준일 0오차 · 계좌 0 = 풀지 않음', () {
       bool rel(Map<String, TradeDate> z, {List<String> accounts = _accounts}) =>
           adviceLedgerUnverifiedReleaseOf(
-            flagSetDay: const TradeDate('2026-09-01'),
+            flagSetAtUtc: _flagAt,
             accounts: accounts,
             latestZeroError: z,
+            zeroErrorFiledAtUtc: _filedAfter,
             lastVerified: z,
             openDiffAccounts: const <String>{},
           );
@@ -450,9 +457,10 @@ void main() {
         Set<String> open = const <String>{},
         List<String> accounts = _accounts,
       }) => adviceLedgerUnverifiedReleaseOf(
-        flagSetDay: const TradeDate('2026-09-01'),
+        flagSetAtUtc: _flagAt,
         accounts: accounts,
         latestZeroError: zero,
+        zeroErrorFiledAtUtc: _filedAfter,
         lastVerified: last,
         openDiffAccounts: open,
       );
@@ -483,6 +491,133 @@ void main() {
           open: const <String>{'옛계좌'},
         ),
         isTrue,
+      );
+    });
+
+    test('🔴 R302 해제 — 0오차 실사를 낸 시각이 발동 시각 뒤일 때만 센다(같은 시각 · 모름 = 세지 않음) · 발동한 날 = 한국 날', () {
+      // 발동 = 2026-09-30 20:30 KST(9월 기준일과 같은 날).
+      final DateTime raised = DateTime.utc(2026, 9, 30, 11, 30);
+      bool rel({
+        Map<String, DateTime>? filed,
+        DateTime? at,
+        String asOf = '2026-09-30',
+        List<String> accounts = _accounts,
+      }) {
+        final Map<String, TradeDate> z = <String, TradeDate>{
+          for (final String a in _accounts) a: TradeDate(asOf),
+        };
+        return adviceLedgerUnverifiedReleaseOf(
+          flagSetAtUtc: at ?? raised,
+          accounts: accounts,
+          latestZeroError: z,
+          zeroErrorFiledAtUtc: filed ?? _filedAfter,
+          lastVerified: z,
+          openDiffAccounts: const <String>{},
+        );
+      }
+
+      expect(rel(), isTrue);
+      for (final String a in _accounts) {
+        for (final (int, bool) c in <(int, bool)>[
+          (-1, false),
+          (0, false),
+          (1, true),
+        ]) {
+          expect(
+            rel(
+              filed: <String, DateTime>{
+                ..._filedAfter,
+                a: raised.add(Duration(microseconds: c.$1)),
+              },
+            ),
+            c.$2,
+            reason: '$a ${c.$1}µs',
+          );
+        }
+        expect(
+          rel(filed: <String, DateTime>{..._filedAfter}..remove(a)),
+          isFalse,
+          reason: '$a 낸 시각 모름 = 닫힌 쪽',
+        );
+      }
+      // 현지 시각으로 와도 같은 순간으로 견준다(낸 시각 쪽 · 발동 시각 쪽 · 앞뒤 둘 다).
+      for (final (int, bool) c in <(int, bool)>[(-1, false), (1, true)]) {
+        final DateTime t = raised.add(Duration(seconds: c.$1));
+        Map<String, DateTime> all(DateTime x) => <String, DateTime>{
+          for (final String a in _accounts) a: x,
+        };
+        expect(rel(filed: all(t.toLocal())), c.$2, reason: '낸 시각 ${c.$1}s');
+        expect(
+          rel(filed: all(t), at: raised.toLocal()),
+          c.$2,
+          reason: '발동 시각 ${c.$1}s',
+        );
+      }
+      // 낸 시각만 뒤여도 기준일이 발동일 앞이면 세지 않는다 · 한국 날 = 15:00Z 부터 다음 날.
+      expect(rel(asOf: '2026-09-29'), isFalse);
+      expect(rel(at: DateTime.utc(2026, 9, 30, 14, 59)), isTrue);
+      expect(rel(at: DateTime.utc(2026, 9, 30, 15)), isFalse);
+      expect(
+        rel(at: DateTime.utc(2026, 9, 29, 15), asOf: '2026-09-30'),
+        isTrue,
+      );
+      // 대응 밖 계좌의 낸 시각은 보지 않는다.
+      expect(
+        rel(
+          filed: <String, DateTime>{
+            ..._filedAfter,
+            '옛계좌': raised.subtract(const Duration(days: 1)),
+          },
+        ),
+        isTrue,
+      );
+    });
+
+    test('🔴 R302 실사 링크 — 발동 앞에 낸 같은 날 실사 = 그 계좌의 다음 달(해제와 같은 한 셈) · 발동 뒤에 냈으면 링크 없음', () {
+      final DateTime raised = DateTime.utc(2026, 9, 30, 11, 30);
+      const Map<String, TradeDate> z = <String, TradeDate>{
+        '일반': TradeDate('2026-09-30'),
+        '연금저축': TradeDate('2026-09-30'),
+      };
+      List<String> links(
+        Map<String, DateTime> filed, {
+        Map<String, TradeDate> zero = z,
+      }) => <String>[
+        for (final LinkAction l in selfAuditLinksOf(
+          flagSetAtUtc: raised,
+          accounts: _accounts,
+          latestZeroError: zero,
+          zeroErrorFiledAtUtc: filed,
+          lastVerified: zero,
+          openDiffAccounts: const <String>{},
+          kr: _kr,
+        ))
+          l.deepLink,
+      ];
+      expect(links(_filedAfter), isEmpty);
+      for (final String a in _accounts) {
+        for (final DateTime t in <DateTime>[
+          raised,
+          raised.subtract(const Duration(hours: 4)),
+        ]) {
+          expect(links(<String, DateTime>{..._filedAfter, a: t}), <String>[
+            'aaq://ledger/self-report/2026-10/$a',
+          ], reason: '$a $t');
+        }
+      }
+      expect(links(const <String, DateTime>{}), <String>[
+        for (final String a in _accounts) 'aaq://ledger/self-report/2026-10/$a',
+      ]);
+      // 아직 그 달을 실사하지 않은 계좌 = 그 달(발동 뒤에 내면 세인다).
+      expect(
+        links(
+          const <String, DateTime>{},
+          zero: const <String, TradeDate>{'일반': TradeDate('2026-09-30')},
+        ),
+        <String>[
+          'aaq://ledger/self-report/2026-10/일반',
+          'aaq://ledger/self-report/2026-09/연금저축',
+        ],
       );
     });
 
@@ -573,13 +708,14 @@ void main() {
         List<String> links(
           Map<String, TradeDate> zero,
           Map<String, TradeDate> last, {
-          TradeDate? flag = const TradeDate('2026-09-01'),
+          bool flag = true,
           Set<String> open = const <String>{},
         }) => <String>[
           for (final LinkAction l in selfAuditLinksOf(
-            flagSetDay: flag,
+            flagSetAtUtc: flag ? _flagAt : null,
             accounts: _accounts,
             latestZeroError: zero,
+            zeroErrorFiledAtUtc: _filedAfter,
             lastVerified: last,
             openDiffAccounts: open,
             kr: _kr,
@@ -622,7 +758,7 @@ void main() {
           links(
             const <String, TradeDate>{},
             const <String, TradeDate>{},
-            flag: null,
+            flag: false,
           ),
           isEmpty,
         );
@@ -878,9 +1014,10 @@ void main() {
       expect(counters, want.counterLines);
       expect(
         selfAuditLinksOf(
-          flagSetDay: const TradeDate('2026-09-01'),
+          flagSetAtUtc: _flagAt,
           accounts: _accounts,
           latestZeroError: const <String, TradeDate>{},
+          zeroErrorFiledAtUtc: const <String, DateTime>{},
           lastVerified: const <String, TradeDate>{
             '연금저축': TradeDate('2026-08-31'),
           },

@@ -43,6 +43,7 @@ SettingsHomeVm _vm({
   RunMode run = RunMode.simInternal,
   OperatingMode op = OperatingMode.autoTrade,
   CredentialListVm? creds,
+  bool credsGiven = true,
   ContributionSetting? contribution,
   bool contributionGiven = true,
   bool config = true,
@@ -52,7 +53,7 @@ SettingsHomeVm _vm({
   SettingsHomeFacts(
     runMode: run,
     operatingMode: op,
-    credentials: creds ?? _creds(run: run),
+    credentials: credsGiven ? (creds ?? _creds(run: run)) : null,
     contribution: contributionGiven ? (contribution ?? _contribution) : null,
     opsConfigReady: config,
     ruleChange: ruleChange,
@@ -191,10 +192,31 @@ void main() {
     },
   );
 
-  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로(+ 🆕 R295 규칙 변경 하나) · 원천 없는 카드 = 상태 줄 없음 INFO', () {
+  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로(+ 묶음 끝: 🆕 R295 규칙 변경 · 🆕 R301 런북 목록 · 핸드북 · 기기 점검) · 원천 없는 카드 = 상태 줄 없음 INFO', () {
     final SettingsHomeVm vm = _vm(hasBody: _all);
     final SettingsHomeVm fx = SettingsHomeVm.fromJson(_row('settings_home'));
-    expect(_codes(vm), <String>[..._codes(fx), SettingsCardCodes.ruleChange]);
+    expect(
+      <List<String>>[
+        for (final SettingsGroup g in vm.groups)
+          <String>[for (final SettingsCard c in g.cards) c.code],
+      ],
+      <List<String>>[
+        for (final (SettingsGroup g, List<String> more)
+            in <(SettingsGroup, List<String>)>[
+              (
+                fx.groups[0],
+                <String>[
+                  SettingsCardCodes.runbooks,
+                  SettingsCardCodes.handbook,
+                ],
+              ),
+              (fx.groups[1], <String>[SettingsCardCodes.deviceRisk]),
+              (fx.groups[2], <String>[SettingsCardCodes.ruleChange]),
+            ])
+          <String>[for (final SettingsCard c in g.cards) c.code, ...more],
+      ],
+    );
+    expect(fx.groups.length, 3);
     expect(
       vm.groups.map((SettingsGroup g) => g.tier).toList(),
       fx.groups.map((SettingsGroup g) => g.tier).toList(),
@@ -214,6 +236,9 @@ void main() {
       SettingsCardCodes.calendar,
       SettingsCardCodes.backup,
       SettingsCardCodes.diagnostics,
+      SettingsCardCodes.runbooks,
+      SettingsCardCodes.handbook,
+      SettingsCardCodes.deviceRisk,
     ]) {
       final SettingsCard c = _card(vm, bare);
       expect(c.statusLabel, isNull, reason: bare);
@@ -314,6 +339,109 @@ void main() {
         level: UiLevel.watch,
         statusLabel: '규칙 변경 상태를 읽지 못했습니다',
         route: AppRoutes.m5RuleChangeGate,
+      ),
+    );
+  });
+
+  // ── 🆕 R301(미결 290) — 문서 · 점검으로 가는 길 셋 ─────────────────────────
+
+  test('🔴 R301 — 본문이 등록된 것만 하나씩 선다: 런북 목록 · 핸드북 = «일반»(자물쇠 없음) · 기기 점검 = «운영» · 카드 꼴 그대로', () {
+    for (final (String route, SettingTier tier, String label, SettingsCard want)
+        in <(String, SettingTier, String, SettingsCard)>[
+          (
+            AppRoutes.opsRunbooks,
+            SettingTier.general,
+            '일반',
+            const SettingsCard(
+              code: 'SET_RUNBOOKS',
+              title: '런북 목록',
+              level: UiLevel.info,
+              route: AppRoutes.opsRunbooks,
+            ),
+          ),
+          (
+            AppRoutes.handbookIndex,
+            SettingTier.general,
+            '일반',
+            const SettingsCard(
+              code: 'SET_HANDBOOK',
+              title: '핸드북',
+              level: UiLevel.info,
+              route: AppRoutes.handbookIndex,
+            ),
+          ),
+          (
+            AppRoutes.opsDeviceRisk,
+            SettingTier.operational,
+            '운영',
+            const SettingsCard(
+              code: 'SET_DEVICE_RISK',
+              title: '기기 점검',
+              level: UiLevel.info,
+              route: AppRoutes.opsDeviceRisk,
+            ),
+          ),
+        ]) {
+      final SettingsHomeVm vm = _vm(hasBody: (String r) => r == route);
+      final SettingsGroup g = vm.groups.singleWhere(
+        (SettingsGroup g) => g.tier == tier,
+      );
+      expect(g.label, label, reason: route);
+      expect(g.cards.last, want, reason: route);
+      // 나머지 둘은 없다(등록된 본문만).
+      expect(
+        _codes(vm).where(
+          <String>{
+            SettingsCardCodes.runbooks,
+            SettingsCardCodes.handbook,
+            SettingsCardCodes.deviceRisk,
+          }.contains,
+        ),
+        <String>[want.code],
+        reason: route,
+      );
+    }
+  });
+
+  test('🔴 R301 — 문서 길은 첫 묶음이다(장애 때 더보기를 열면 맨 위 · 잠금 묶음 아래로 밀리지 않는다)', () {
+    final SettingsHomeVm vm = _vm(
+      hasBody: (String r) =>
+          r == AppRoutes.opsRunbooks || r == AppRoutes.handbookIndex,
+    );
+    expect(vm.groups.first.tier, SettingTier.general);
+    expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
+      '런북 목록',
+      '핸드북',
+    ]);
+  });
+
+  test('🔴 R301 — 키 목록을 읽지 못함 = 키 카드 한 줄만 WATCH(«미등록» 0 · 배지 0 · 길은 남는다) · 나머지 카드는 그대로', () {
+    final SettingsHomeVm broken = _vm(credsGiven: false, hasBody: _all);
+    expect(
+      _card(broken, SettingsCardCodes.credentials),
+      const SettingsCard(
+        code: 'SET_CREDENTIALS',
+        title: '증권사 키',
+        level: UiLevel.watch,
+        statusLabel: '증권사 키 상태를 읽지 못했습니다',
+        route: AppRoutes.settingsCredentials,
+      ),
+    );
+    final SettingsHomeVm fine = _vm(hasBody: _all);
+    expect(_codes(broken), _codes(fine));
+    for (final String code in _codes(
+      fine,
+    ).where((String c) => c != SettingsCardCodes.credentials)) {
+      expect(_card(broken, code), _card(fine, code), reason: code);
+    }
+    // 본문이 없어도 읽지 못했다는 줄은 남는다(링크만 없다).
+    expect(
+      settingsCredentialsCardOf(null, route: null),
+      const SettingsCard(
+        code: 'SET_CREDENTIALS',
+        title: '증권사 키',
+        level: UiLevel.watch,
+        statusLabel: '증권사 키 상태를 읽지 못했습니다',
       ),
     );
   });

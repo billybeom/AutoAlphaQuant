@@ -53,6 +53,40 @@ const Set<String> _kEnded = <String>{
 /// 옛 판 GoTrue 의 같은 뜻(`error`).
 const String _kEndedLegacy = 'invalid_grant';
 
+/// 🆕 R311 주소 · 공개 키 → 한 쌍 · 꼴이 아니면 null(주소 = `https://<ref>.supabase.co` · 키 = publishable · 옛 anon JWT 만 — 비밀 키 ·
+/// service_role 거절) — 페어링 한 벌과 페어링 클라이언트가 같은 꼴을 쓴다.
+ViewerEndpoint? viewerEndpointOf(String projectUrl, String publishableKey) {
+  if (!_projectUrl.hasMatch(projectUrl) || !_publicKey(publishableKey)) {
+    return null;
+  }
+  return ViewerEndpoint(
+    Uri.parse(
+      projectUrl.endsWith('/')
+          ? projectUrl.substring(0, projectUrl.length - 1)
+          : projectUrl,
+    ),
+    publishableKey,
+  );
+}
+
+bool _publicKey(String key) =>
+    _publishable.hasMatch(key) ||
+    (_bearer.hasMatch(key) && _jwtRole(key) == 'anon');
+
+String? _jwtRole(String jwt) {
+  final List<String> parts = jwt.split('.');
+  if (parts.length != 3 || !jwt.startsWith('eyJ')) return null;
+  try {
+    final Object? body = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    final Object? role = body is Map<String, Object?> ? body['role'] : null;
+    return role is String ? role : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Supabase 접근 토큰 수명의 상한(1주) — 더 큰 수가 와도 이만큼으로 본다(시각 넘침 0).
 const int _kMaxLifetimeSeconds = 604800;
 
@@ -81,40 +115,16 @@ final class ViewerPairing {
     required String deviceId,
     required String refreshToken,
   }) {
-    if (!_projectUrl.hasMatch(projectUrl) ||
-        !_publicKey(publishableKey) ||
+    final ViewerEndpoint? endpoint = viewerEndpointOf(
+      projectUrl,
+      publishableKey,
+    );
+    if (endpoint == null ||
         !_word.hasMatch(deviceId) ||
         !_word.hasMatch(refreshToken)) {
       return null;
     }
-    final Uri base = Uri.parse(
-      projectUrl.endsWith('/')
-          ? projectUrl.substring(0, projectUrl.length - 1)
-          : projectUrl,
-    );
-    return ViewerPairing._(
-      ViewerEndpoint(base, publishableKey),
-      deviceId,
-      refreshToken,
-    );
-  }
-
-  static bool _publicKey(String key) =>
-      _publishable.hasMatch(key) ||
-      (_bearer.hasMatch(key) && _jwtRole(key) == 'anon');
-
-  static String? _jwtRole(String jwt) {
-    final List<String> parts = jwt.split('.');
-    if (parts.length != 3 || !jwt.startsWith('eyJ')) return null;
-    try {
-      final Object? body = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-      );
-      final Object? role = body is Map<String, Object?> ? body['role'] : null;
-      return role is String ? role : null;
-    } on FormatException {
-      return null;
-    }
+    return ViewerPairing._(endpoint, deviceId, refreshToken);
   }
 
   /// 주소 객체는 그대로 — 호출기가 `identical` 로 «다시 페어링됐나»를 안다.

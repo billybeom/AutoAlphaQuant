@@ -18,7 +18,7 @@ BEGIN TRANSACTION;
 CREATE TABLE IF NOT EXISTS planned_work (
     work_id         TEXT    NOT NULL PRIMARY KEY,
     idempotency_key TEXT    NOT NULL UNIQUE,             -- 🔴 UNIQ
-    kind            TEXT    NOT NULL,                    -- SEASONAL_WINDOW|DEFER_COUNT|SPLIT_LEG
+    kind            TEXT    NOT NULL,                    -- SEASONAL_WINDOW|DEFER_COUNT|SPLIT_LEG · 🆕 v2.42 P0S 판 = MONTHLY_PLAN|SEASONAL_WINDOW|CARRY_OVER(DEFER_COUNT · SPLIT_LEG 는 원장 파생이라 쓰지 않음 · 등록 = 계획을 저장하는 그 트랜잭션 · 열거 정본 = 앱 계약)
     created_at      TEXT    NOT NULL,
     due_by          TEXT    NOT NULL,                    -- 🔴 초과 행은 코드 경로상 DONE 불가
     state           TEXT    NOT NULL CHECK (state IN
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS resume_run (
 
 CREATE TABLE IF NOT EXISTS data_gap (
     gap_id          TEXT    NOT NULL PRIMARY KEY,
-    dataset         TEXT    NOT NULL,                    -- equity_snapshot|dart|etf_universe|prices|fx · 🆕 v1.14 macro|regime|calendar
+    dataset         TEXT    NOT NULL,                    -- equity_snapshot|dart|etf_universe|prices|fx · 🆕 v1.14 macro|regime|calendar · 🆕 v1.22 sim_fill_bar(모의 가상 체결의 당일 봉 없음)
     from_date       TEXT    NOT NULL,
     to_date         TEXT    NOT NULL,
     recoverable     INTEGER NOT NULL CHECK (recoverable IN (0,1)),

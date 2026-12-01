@@ -434,7 +434,11 @@ void main() {
       expect(accepts(db, fill, <Object?>['x1', null, 'MANUAL']), isTrue);
       expect(accepts(db, fill, <Object?>['x2', null, 'BROKER']), isFalse);
       expect(
-        accepts(db, fill, <Object?>['x3', null, 'SIMULATED']),
+        accepts(open(RunMode.simInternal), fill, <Object?>[
+          'x3',
+          null,
+          'SIMULATED',
+        ]),
         isFalse,
         reason: '모의는 모의 브로커 주문이 있다',
       );
@@ -445,6 +449,90 @@ void main() {
         0,
       );
     });
+
+    // 🔴 미결 189(01 §31 K61 · 설계 13 §8 R300) — 배치 F `-- @sim fill-origin`: 실계좌 파일은 엔진 내부 가상 체결을 받지 않는다.
+    const Set<String> simOrigins = <String>{
+      'BROKER',
+      'MANUAL',
+      'SIMULATED',
+      'BROKER_RECOVERED',
+    };
+    for (final (RunMode mode, Set<String> allowed) in <(RunMode, Set<String>)>[
+      (RunMode.live, <String>{'BROKER', 'MANUAL', 'BROKER_RECOVERED'}),
+      (RunMode.simInternal, simOrigins),
+      (RunMode.simBroker, simOrigins),
+    ]) {
+      test(
+        '체결 출처 — ${mode.wire}(${LedgerFile.of(mode).fileName}) = ${allowed.length}값만(넣기 · 고치기 · 짝)',
+        () {
+          final Database db = open(mode);
+          db.execute(
+            'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, '
+            'strategy_id, decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, '
+            "updated_at, mode) VALUES ('i1', 'k1', 't', '2026-11-02', 'KR', 'pension', 'P0S_B', 'd1', '133690', "
+            "'BUY', 'LIMIT', 1, 100, 'FILLED', 'cfg', 't', ?)",
+            <Object?>[mode.wire],
+          );
+          db.execute(
+            'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+            "VALUES ('b1', 'i1', 't', 'FILLED')",
+          );
+          const String insert =
+              'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin) '
+              "VALUES (?, ?, 't', 1, 100, ?)";
+          const String update =
+              'UPDATE executions SET fill_origin = ?, broker_order_no = ? WHERE execution_id = ?';
+          const int check = 275; // SQLITE_CONSTRAINT_CHECK
+          // 받음 = null · 거부 = SQLite 확장 결과 코드(🔴 CHECK 의 거부를 외래 키 · NOT NULL 의 거부와 가른다).
+          int? refusal(String sql, List<Object?> args) {
+            try {
+              db.execute(sql, args);
+              return null;
+            } on SqliteException catch (e) {
+              return e.extendedResultCode;
+            }
+          }
+
+          db.execute(insert, <Object?>['base', 'b1', 'BROKER']);
+          final List<String> wires = <String>[
+            for (final FillOrigin o in FillOrigin.values) o.wire,
+            'simulated',
+            'SIM_INTERNAL',
+            '',
+          ];
+          expect(wires, containsAll(allowed));
+          for (final String w in wires) {
+            final String? order = w == 'MANUAL' ? null : 'b1';
+            final String? wrong = w == 'MANUAL' ? 'b1' : null;
+            final int? expected = allowed.contains(w) ? null : check;
+            expect(
+              refusal(insert, <Object?>['x-$w', order, w]),
+              expected,
+              reason: '넣기 $w',
+            );
+            expect(
+              refusal(update, <Object?>[w, order, 'base']),
+              expected,
+              reason: '고치기 $w',
+            );
+            expect(
+              refusal(insert, <Object?>['y-$w', wrong, w]),
+              check,
+              reason: '짝 $w — MANUAL ⇔ 브로커 주문 없음',
+            );
+          }
+          expect(
+            db
+                .select(
+                  "SELECT fill_origin FROM executions WHERE execution_id LIKE 'x-%'",
+                )
+                .map((Row r) => r['fill_origin'])
+                .toSet(),
+            allowed,
+          );
+        },
+      );
+    }
   });
 
   group('자산', () {

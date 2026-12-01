@@ -400,6 +400,44 @@ void main() {
     expect(links(), <String>['aaq://ledger/self-report/2026-09/일반']);
   });
 
+  test('🔴 R302 F13 — 발동 앞에 낸 같은 날 기준일 실사는 세지 않는다 · 실사 링크 = 그 계좌의 다음 달 · 그 달 0오차에서 내린다', () {
+    SelfAuditResolveVm v() => repo.resolveOf(rt.view.value!);
+    List<String> links() =>
+        v().auditLinks.map((LinkAction l) => l.deepLink).toList();
+    int seed = 40;
+    void audit(String alias, String m, String b, DateTime at) {
+      clock.now = at;
+      trusted.at = at;
+      sr.start('f$seed', args(alias, m));
+      expect(
+        sr
+            .submit(
+              _sub(alias, b: b, m: m),
+              random: Random(seed++),
+            )
+            .state,
+        CommandState.executed,
+      );
+    }
+
+    // 08-31(월) 18:10 일반 0오차(L-3 는 기준일 18시부터 열린다) → 18:30 엔진 일정(`daily_data`)이 플래그를 세운다.
+    audit('일반', '2026-08', '0', kst(2026, 8, 31, 18, 10));
+    flag(FlagIds.adviceLedgerUnverified, '2026-08-31T09:30:00.000Z');
+    expect(v().headline, SelfAuditResolveTexts.headlineFlag);
+    expect(links(), <String>[
+      'aaq://ledger/self-report/2026-09/일반',
+      'aaq://ledger/self-report/2026-08/연금저축',
+    ]);
+    audit('연금저축', '2026-08', '245', kst(2026, 8, 31, 21, 0));
+    expect(unverified(), isNotNull, reason: '일반 8월 실사 = 발동 앞에 냄');
+    expect(links(), <String>['aaq://ledger/self-report/2026-09/일반']);
+    audit('일반', '2026-09', '0', kst(2026, 10, 1, 10, 0));
+    expect(unverified(), isNull);
+    expect(v().flagLine, SelfAuditResolveTexts.flagNone);
+    expect(links(), isEmpty);
+    expect(v().level, UiLevel.ok);
+  });
+
   test('🔴 레지스트리 = M5-13 본문(뒤집은 단언 R234 · R237 Q1) · 화면 상태 없음 = 오류', () async {
     expect(
       kOperatorRouteBodies.byPattern.containsKey(AppRoutes.m5SelfAuditResolve),

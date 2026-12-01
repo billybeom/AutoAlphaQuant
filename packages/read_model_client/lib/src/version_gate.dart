@@ -2,8 +2,10 @@
 //
 // 🔴 입력 = `rm_config_view` 행의 3필드(`schema_version` · `hash_format_version` · `contract_version`) ·
 //    비교 기준 = 이 빌드에 컴파일된 계약 상수.
-// 🔴 행을 못 읽으면(표 부재 · RLS 거부 · 칸 빠짐 · 형식 틀림) `ok` 가 아니라 `incompatible` 이다 —
+// 🔴 행을 못 읽으면(표 부재 · 칸 빠짐 · 형식 틀림) `ok` 가 아니라 `incompatible` 이다 —
 //    잘못 그리는 것보다 안 그리는 것이 안전하다.
+// 🆕 R310 행이 **없다**(첫 push 전 · 화면 모드가 다름) · RLS 로 보이지 않는다(폐기) · 읽지 못했다(망) = 값이 아니라 창구
+//    (`ViewerReadModels.watchGate`)의 오류 — 업데이트로 풀리지 않는다. 그때도 `ok` 가 아니다.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show contractVersion, hashFormatVersion, schemaVersion;

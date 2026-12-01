@@ -4,13 +4,17 @@
 //    마지막 브로커 대사 · 다음 리밸런싱) → `fgsStatusOf`(R94).
 // 🔴 기동 거부 = BLOCKED · 문구 = 엔진 거부 코드 그대로(`SAF-405` 등) — 앞 깨어남의 «정상»이 남지 않게. 사람이 읽는 거부
 //    문장은 엔진 몫(코어 글자 표 · 여기서 짓지 않는다).
+// 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못함 = BLOCKED · 문구 = 엔진 경계 판정의 코드 `DB_OPEN_FAILED`(계약 기동 거부 전집 안) —
+//    앞 깨어남(또는 앞 프로세스가 Kotlin 에 남긴) «정상»이 남지 않게. 🔴 빌리는 것은 코드뿐 — 그 판정의 X1 안내 문장 · 링크는
+//    쓰지 않는다(판이 다른 파일까지 «비상 복원» 으로 보내지 않게 · 거부 종류별 글자 = 계약 창).
 // 🔴 온보딩 미완 = 띄우지 않는다(아직 아무것도 돌지 않았다 · Kotlin 이 앱 이름만 띄운다 · E11p2).
 // 🔵 신뢰 시각 = 🆕 E11k-a(R197) 엔진과 같은 것(`BootInputs.trusted`) — 연결 전 · 못 잼 = 모름(해제 진행 게이지가 «모름» ·
 //    지어내지 않는다).
 // 🆕 리뷰 3차 H1-4(설계 13 §8 R261) — 안전 상태 = 화면(`OperatorSafetyRepository`)과 같은 재료: 기동 hold(`EngineReady.holds` ·
 //    `LIVE_AWAITING_KEYS`) + 이 기기 id 의 표시 hold(`MIGRATION_IN_PROGRESS`) → FGS 도 hold 를 본다(H-01 배너와 엇갈리지 않게).
 
-import 'package:core_engine/core_engine.dart' show TrustedClock, alertInboxOf;
+import 'package:core_engine/core_engine.dart'
+    show TrustedClock, alertInboxOf, ledgerBoundaryOf;
 import 'package:data_sync/data_sync.dart'
     show SqliteSafetyRepository, lastBrokerReconUtc, storedAlerts;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -18,8 +22,10 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:trading_runtime/trading_runtime.dart'
     show
         FgsFacts,
+        FgsNotice,
         FgsStatus,
         JobCalendars,
+        buildFgsLedgerRefusedNotice,
         fgsStatusOf,
         kstDateOf,
         sessionsUntilNextRebalance;
@@ -97,3 +103,12 @@ FgsStatus fgsStatusForRejected(EngineRejected rejected) => FgsStatus(
   operatingMode: rejected.operatingMode,
   headline: rejected.triggered.join(' · '),
 );
+
+/// 🆕 미결 275(R299) — 원장을 열지 못한 기동 거부 글자 = 엔진 경계 판정의 코드 그대로(FGS · 빈 화면이 같은 것을 쓴다).
+final List<String> kLedgerRefusedCodes = List<String>.unmodifiable(<String>[
+  ledgerBoundaryOf(dbOpened: false).reason.wire,
+]);
+
+/// 🔴 원장을 열지 못한 기동의 FGS 알림 — BLOCKED · 모드 표지 · 대사 칸 0(원장이 없어 모른다).
+FgsNotice fgsNoticeForLedgerRefused() =>
+    buildFgsLedgerRefusedNotice(kLedgerRefusedCodes.join(' · '));
