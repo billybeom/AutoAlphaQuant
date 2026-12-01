@@ -1,0 +1,527 @@
+// 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못한 기동의 배선 — 처리기 → FGS 표면 · 화면 알림 · 실행 묶음(채널은 흉내 · 원장은 실 SQLite).
+
+import 'dart:io';
+
+import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/engine/ledger_files.dart';
+import 'package:app_operator_android/platform/platform.dart';
+import 'package:core_engine/core_engine.dart'
+    show AnchoredTrustedClock, Market, frozenExchangeCalendar;
+import 'package:core_engine/testing.dart' show MemorySecretVault;
+import 'package:domain_contracts/domain_contracts.dart'
+    show AppRoutes, LedgerFile, OperatingMode, RunMode, UiLevel;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:trading_runtime/trading_runtime.dart';
+
+import '../engine/support.dart';
+
+const MethodChannel _ch = MethodChannel(OperatorChannelNames.ops);
+
+void _sql(File f, String sql) {
+  final Database db = sqlite3.open(f.path);
+  try {
+    db.execute(sql);
+  } finally {
+    db.close();
+  }
+}
+
+/// Kotlin 흉내 — FGS 로 간 것만 적는다.
+class _Native {
+  _Native(this.root);
+
+  final Directory root;
+  final List<String> log = <String>[];
+  final List<Map<Object?, Object?>> posted = <Map<Object?, Object?>>[];
+  bool pathsFail = false;
+  bool fgsFail = false;
+
+  Future<Object?> handle(MethodCall c) async {
+    log.add(c.method);
+    switch (c.method) {
+      case 'paths':
+        if (pathsFail) throw PlatformException(code: 'io');
+        return <String, Object?>{
+          'files': '${root.path}/files',
+          'noBackup': '${root.path}/no_backup',
+        };
+      case 'postFgs':
+        if (fgsFail) throw PlatformException(code: 'fgs');
+        posted.add(c.arguments as Map<Object?, Object?>);
+      case 'arm':
+        return true;
+    }
+    return null;
+  }
+}
+
+WakeEvent _start() => WakeEvent(
+  reason: WakeReason.start,
+  firedAtUtc: DateTime.fromMillisecondsSinceEpoch(1, isUtc: true),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  tearDownAll(deleteTempDirs);
+
+  late Directory root;
+  late Directory engineDir;
+  late FakeClock clock;
+  late _Native native;
+  late LedgerRefusal refusal;
+
+  void install(Future<Object?> Function(MethodCall)? h) =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_ch, h);
+
+  setUp(() {
+    root = tempLedgerDir();
+    engineDir = Directory('${root.path}/no_backup/engine')
+      ..createSync(recursive: true);
+    clock = FakeClock(DateTime.now().toUtc());
+    native = _Native(root);
+    install(native.handle);
+    refusal = LedgerRefusal(null);
+    addTearDown(refusal.dispose);
+  });
+  tearDown(() => install(null));
+
+  File file(LedgerFile f) => File('${engineDir.path}/${f.fileName}');
+
+  void seed({bool committed = true, bool live = false}) {
+    final LedgerFiles f = openFiles(engineDir, clock);
+    if (committed) {
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+    }
+    f.close();
+    if (live) writeLiveMode(engineDir, clock).close();
+  }
+
+  void spoil(LedgerFile f) => _sql(file(f), 'PRAGMA application_id = 1');
+  void heal(LedgerFile f) =>
+      _sql(file(f), 'PRAGMA application_id = ${f.applicationId}');
+
+  final Map<Object?, Object?> refusedNotice = <Object?, Object?>{
+    'channel': 'ops_status',
+    'text': 'DB_OPEN_FAILED',
+    'level': UiLevel.blocked.wire,
+    'link': AppRoutes.alertsInbox,
+  };
+
+  // 망에 가지 않는 신뢰 시각(연결 칸 없음).
+  AnchoredTrustedClock offline() => operatorTrustedClock(
+    http: MockClient((_) async => http.Response('', 500)),
+    vault: MemorySecretVault(),
+  );
+
+  final JobCalendars cals = JobCalendars(
+    kr: frozenExchangeCalendar(Market.kr),
+    us: frozenExchangeCalendar(Market.us),
+  );
+
+  WakeHandler handler({OperatorRuntime? runtime, FgsPresenter? fgs}) {
+    final FgsPresenter f =
+        fgs ?? FgsPresenter(AndroidOps().postFgs, clear: AndroidOps().clearFgs);
+    return hostWakeHandler(
+      ops: AndroidOps(),
+      calendars: cals,
+      fgs: () => f,
+      runtime: runtime,
+      refusal: refusal,
+      trusted: offline(),
+    );
+  }
+
+  Future<void> refusedBy(WakeHandler h) =>
+      expectLater(h(_start()), throwsA(isA<LedgerOpenRefused>()));
+
+  group('깨어남 → FGS · 화면 알림', () {
+    test(
+      '🔴 실행 묶음 없음(sim 거부) — FGS = BLOCKED · 화면 = 거부 · 전이 때만 → 열리면 둘 다 걷는다',
+      () async {
+        seed();
+        spoil(LedgerFile.sim);
+        final WakeHandler h = handler();
+        await refusedBy(h);
+        await refusedBy(h);
+        expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+        expect(refusal.value?.file, LedgerFile.sim);
+        heal(LedgerFile.sim);
+        await h(_start());
+        expect(refusal.value, isNull);
+        expect(native.posted, hasLength(2));
+        expect(native.posted.last['text'], isNot(contains('DB_OPEN_FAILED')));
+        expect(native.log, isNot(contains('clearFgs')));
+      },
+    );
+
+    test('🔴 실행 묶음 있음(live 거부) — 화면 상태를 모의로 세우지 않는다', () async {
+      seed(live: true);
+      spoil(LedgerFile.live);
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      final WakeHandler h = handler(runtime: rt);
+      await refusedBy(h);
+      expect(refusal.value?.file, LedgerFile.live);
+      expect(rt.view.value, isNull);
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      heal(LedgerFile.live);
+      final List<bool> order = <bool>[];
+      rt.view.addListener(() => order.add(refusal.value == null));
+      await h(_start());
+      expect(rt.view.value?.flags.runMode, RunMode.live);
+      expect(refusal.value, isNull);
+      expect(order, <bool>[true], reason: '거부를 먼저 걷고 화면 상태를 바꾼다');
+    });
+
+    test('🔴 온보딩 미완으로 열리면 기억한 거부를 걷는다(Kotlin) — 걷는 것은 전이 때만', () async {
+      seed(committed: false);
+      spoil(LedgerFile.sim);
+      final WakeHandler h = handler();
+      await refusedBy(h);
+      heal(LedgerFile.sim);
+      await h(_start());
+      await h(_start());
+      expect(native.log.where((String m) => m == 'clearFgs'), hasLength(1));
+      expect(refusal.value, isNull);
+    });
+
+    test('🔴 FGS 를 못 띄워도 거부는 거부 · 화면에는 알린다 · 다음 깨어남에 다시 띄운다', () async {
+      seed();
+      spoil(LedgerFile.sim);
+      native.fgsFail = true;
+      final WakeHandler h = handler();
+      await refusedBy(h);
+      expect(refusal.value, isNotNull);
+      expect(native.posted, isEmpty);
+      native.fgsFail = false;
+      await refusedBy(h);
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+    });
+
+    test('🔴 원장이 아닌 실패(폴더 경로)는 화면 · FGS 에 «열지 못했다»로 나오지 않는다', () async {
+      seed();
+      native.pathsFail = true;
+      await expectLater(handler()(_start()), throwsA(isA<PlatformException>()));
+      expect(refusal.value, isNull);
+      expect(native.posted, isEmpty);
+    });
+
+    test('호스트의 줄 — 거부해도 알람을 다시 걸고 CPU 를 놓는다(다음 회차를 잃지 않는다)', () async {
+      seed();
+      spoil(LedgerFile.sim);
+      late final OperatorEngineHost host;
+      host = OperatorEngineHost(
+        ops: AndroidOps(),
+        calendars: cals,
+        channelNames: kOpsChannelNames,
+        onWake: hostWakeHandler(
+          ops: AndroidOps(),
+          calendars: cals,
+          fgs: () => host.fgs,
+          refusal: refusal,
+          trusted: offline(),
+        ),
+      );
+      await host.handleWake(_start());
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      expect(native.log.sublist(native.log.length - 2), <String>[
+        'arm',
+        'idle',
+      ]);
+      // 🔴 호스트의 표면은 걷기까지 단다.
+      expect(await host.fgs.clear(), isTrue);
+      expect(native.log.last, 'clearFgs');
+    });
+  });
+
+  group('FgsPresenter', () {
+    late List<FgsNotice> sent;
+    late int cleared;
+    bool fail = false;
+
+    FgsPresenter presenter() => FgsPresenter(
+      (FgsNotice n) async => sent.add(n),
+      clear: () async {
+        if (fail) throw StateError('채널');
+        cleared++;
+      },
+    );
+
+    setUp(() {
+      sent = <FgsNotice>[];
+      cleared = 0;
+      fail = false;
+    });
+
+    const FgsStatus ok = FgsStatus(
+      level: UiLevel.ok,
+      runMode: RunMode.live,
+      operatingMode: OperatingMode.autoTrade,
+    );
+
+    test('완성된 알림도 전이 때만 — 상태 알림과 한 줄로 센다', () async {
+      final FgsPresenter f = presenter();
+      final FgsNotice n = buildFgsLedgerRefusedNotice('X');
+      expect(await f.showNotice(n), isTrue);
+      expect(await f.showNotice(n), isFalse);
+      expect(await f.show(ok), isTrue);
+      expect(await f.showNotice(n), isTrue);
+      expect(sent, <FgsNotice>[n, buildFgsNotice(ok), n]);
+    });
+
+    test(
+      '🔴 걷기 — 프로세스에서 처음 한 번은 늘(앞 프로세스의 알림) · 그 뒤로는 다시 띄운 것이 있을 때만',
+      () async {
+        final FgsPresenter f = presenter();
+        expect(await f.clear(), isTrue);
+        expect(await f.clear(), isFalse);
+        expect(cleared, 1);
+        expect(await f.show(ok), isTrue);
+        expect(await f.clear(), isTrue);
+        expect(cleared, 2);
+      },
+    );
+
+    test('🔴 걷은 뒤 같은 알림 = 다시 띄운다(«이미 떴다»로 보지 않는다)', () async {
+      final FgsPresenter f = presenter();
+      await f.show(ok);
+      await f.clear();
+      expect(await f.show(ok), isTrue);
+      expect(sent, hasLength(2));
+    });
+
+    test('🔴 걷기가 실패하면 «걷었다»로 적지 않는다(다음에 다시)', () async {
+      final FgsPresenter f = presenter();
+      await f.show(ok);
+      fail = true;
+      await expectLater(f.clear(), throwsStateError);
+      // 🔴 Kotlin 은 기억부터 지운다 → 무엇이 남았는지 모른다 → 같은 알림도 다시 띄운다.
+      expect(await f.show(ok), isTrue);
+      fail = false;
+      expect(await f.clear(), isTrue);
+    });
+
+    test('🔴 실패한 걷기는 사이에 띄운 것이 없어도 다시 걷는다', () async {
+      final FgsPresenter f = presenter();
+      fail = true;
+      await expectLater(f.clear(), throwsStateError);
+      fail = false;
+      expect(await f.clear(), isTrue);
+      expect(cleared, 1);
+    });
+
+    test('🔴 띄우기가 반쯤 실패해도(Kotlin 은 기억했다) 앞 알림을 «이미 떴다»로 보지 않는다', () async {
+      bool postFails = false;
+      final FgsPresenter f = FgsPresenter((FgsNotice n) async {
+        sent.add(n);
+        if (postFails) throw StateError('채널');
+      }, clear: () async => cleared++);
+      final FgsNotice refused = buildFgsLedgerRefusedNotice('X');
+      await f.show(ok);
+      postFails = true;
+      await expectLater(f.showNotice(refused), throwsStateError);
+      postFails = false;
+      expect(await f.show(ok), isTrue, reason: '다음 «정상»이 거부를 덮는다');
+      // 걷은 뒤 반쯤 실패한 띄우기 — «이미 걷었다»로 보지 않는다.
+      await f.clear();
+      postFails = true;
+      await expectLater(f.showNotice(refused), throwsStateError);
+      expect(await f.clear(), isTrue);
+      expect(cleared, 2);
+    });
+
+    test('걷을 자리가 없으면 아무 일 없음', () async {
+      final FgsPresenter f = FgsPresenter((FgsNotice n) async => sent.add(n));
+      expect(await f.clear(), isFalse);
+      await f.show(ok);
+      expect(await f.clear(), isFalse);
+      expect(await f.show(ok), isFalse);
+    });
+  });
+
+  group('실행 묶음(openOperatorRuntime)', () {
+    late List<LedgerOpenRefused> refused;
+    setUp(() => refused = <LedgerOpenRefused>[]);
+
+    Future<OperatorRuntime?> open() =>
+        openOperatorRuntime(onRefused: refused.add, platform: AndroidOps());
+
+    test('🔴 원장 거부 = null + 까닭', () async {
+      seed();
+      spoil(LedgerFile.sim);
+      expect(await open(), isNull);
+      expect(refused.single.file, LedgerFile.sim);
+    });
+
+    test('🔴 원장이 아닌 실패 = null · 까닭 0(다른 실패를 «원장»이라 하지 않는다)', () async {
+      native.pathsFail = true;
+      expect(await open(), isNull);
+      expect(refused, isEmpty);
+    });
+
+    test('열리면 실행 묶음 · 까닭 0 · 받는 쪽이 없어도 선다', () async {
+      seed();
+      final OperatorRuntime? rt = await open();
+      expect(rt, isNotNull);
+      rt!.files.close();
+      expect(refused, isEmpty);
+      spoil(LedgerFile.sim);
+      expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
+    });
+
+    test('받은 채널을 쓴다(플랫폼 기본 채널이 아니다)', () async {
+      const MethodChannel other = MethodChannel('aaq/ops_other');
+      final List<String> asked = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(other, (MethodCall c) async {
+            asked.add(c.method);
+            throw PlatformException(code: 'io');
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(other, null),
+      );
+      expect(
+        await openOperatorRuntime(platform: AndroidOps(channel: other)),
+        isNull,
+      );
+      expect(asked, <String>['paths']);
+      expect(native.log, isEmpty);
+    });
+
+    test('Android 가 아니면 null(채널을 부르지 않는다)', () async {
+      expect(await openOperatorRuntime(onRefused: refused.add), isNull);
+      expect(native.log, isEmpty);
+      expect(refused, isEmpty);
+    });
+  });
+
+  group('🔴 깨어남이 오지 않은 프로세스(서비스 되살림)', () {
+    FgsPresenter fgs() =>
+        FgsPresenter(AndroidOps().postFgs, clear: AndroidOps().clearFgs);
+
+    test('실행 묶음이 못 열렸으면 FGS BLOCKED', () async {
+      refusal.value = LedgerOpenRefused(LedgerFile.sim, StateError('x'));
+      await tellLedgerRefused(fgs: fgs(), refusal: refusal);
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+    });
+
+    test('live 가 열리지 않으면 FGS BLOCKED · 화면에도 · 잡 0', () async {
+      seed(live: true);
+      spoil(LedgerFile.live);
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      expect(refusal.value?.file, LedgerFile.live);
+      expect(
+        files.sim.select('SELECT COUNT(*) AS n FROM job_run').single['n'],
+        0,
+      );
+    });
+
+    test('받는 화면이 없어도 FGS 는 말한다', () async {
+      seed(live: true);
+      spoil(LedgerFile.live);
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      await tellLedgerRefused(
+        fgs: fgs(),
+        runtime: OperatorRuntime(files: files, clock: clock),
+      );
+      expect(native.posted, hasLength(1));
+    });
+
+    test('열렸으면 아무 일 없음(live 없음 · 있음) — 떠 있는 알림을 바꾸지 않는다', () async {
+      seed();
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+      expect(files.liveIfExists(), isNull);
+      writeLiveMode(engineDir, clock).close();
+      await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+      expect(refusal.value, isNull);
+      expect(native.log, isEmpty);
+    });
+
+    test('알림을 못 띄워도 던지지 않는다', () async {
+      native.fgsFail = true;
+      refusal.value = LedgerOpenRefused(LedgerFile.sim, StateError('x'));
+      await tellLedgerRefused(fgs: fgs(), refusal: refusal);
+      expect(native.posted, isEmpty);
+    });
+  });
+
+  group('startOperatorPlatform', () {
+    test('🔴 깨어남 0 이어도 거부를 띄운다 · 🔴 깨어남의 거부는 화면에 온다', () async {
+      seed(live: true);
+      spoil(LedgerFile.live);
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      final OperatorEngineHost? host = await startOperatorPlatform(
+        runtime: rt,
+        refusal: refusal,
+        platform: AndroidOps(),
+      );
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      expect(refusal.value?.file, LedgerFile.live);
+      heal(LedgerFile.live);
+      await rt.wakeNow();
+      expect(refusal.value, isNull, reason: '처리기가 같은 자리를 쓴다');
+      expect(rt.view.value?.flags.runMode, RunMode.live);
+      expect(host, isNotNull);
+      expect(native.posted.last, isNot(refusedNotice));
+    });
+
+    test('Android 가 아니면 null(채널을 부르지 않는다)', () async {
+      expect(await startOperatorPlatform(refusal: refusal), isNull);
+      expect(native.log, isEmpty);
+    });
+  });
+
+  test('🔴 열린 뒤 다른 단계가 던져도 화면은 «열지 못했다»로 남지 않는다', () async {
+    seed(live: true);
+    spoil(LedgerFile.live);
+    final LedgerFiles files = openFiles(engineDir, clock);
+    addTearDown(files.close);
+    final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+    final WakeHandler h = handler(runtime: rt);
+    await refusedBy(h);
+    heal(LedgerFile.live);
+    // 열린 뒤 «띄우기»에서 던진다(기동 거부 알림).
+    native.fgsFail = true;
+    await expectLater(h(_start()), throwsA(isA<PlatformException>()));
+    expect(refusal.value, isNull);
+  });
+
+  test(
+    '🔴 main() — 실행 묶음의 까닭 · 화면 · 플랫폼이 같은 자리를 쓴다(글자 대조 — main 은 시험에서 돌지 않는다)',
+    () {
+      final String m = File('lib/main.dart').readAsStringSync();
+      expect(m, contains('final LedgerRefusal refusal = LedgerRefusal(null);'));
+      expect(
+        m,
+        contains(
+          'onRefused: (LedgerOpenRefused refused) => refusal.value = refused,',
+        ),
+      );
+      expect('refusal: refusal,'.allMatches(m), hasLength(2));
+      expect(m, contains('? OperatorRoot(refusal: refusal)'));
+      expect(m, contains(': OperatorStubOf(refusal: refusal),'));
+    },
+  );
+
+  test('채널 — clearFgs = 인자 없는 부름', () async {
+    await AndroidOps().clearFgs();
+    expect(native.log, <String>['clearFgs']);
+  });
+}

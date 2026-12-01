@@ -14,7 +14,7 @@ import 'package:core_engine/testing.dart' show FakeWatchdogRemote;
 import 'package:data_sync/data_sync.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 
 import 'support.dart';
 
@@ -102,6 +102,28 @@ void main() {
     expect(store().openWindowId(), isNull);
     expect(remote.store['live-auto-kr_order']!.status, RemoteCheckStatus.fresh);
   });
+
+  test(
+    '🔴 재개 실패 기록 = 이 깨어남의 부팅 id(부팅당 1건) — R299 로 깨어남을 감싼 뒤에도 그대로 넘긴다',
+    () async {
+      final String id = await openWindow();
+      remote.failOn[('resume', '*')] = const FormatException('x');
+      final EngineWakeReport r = await engine().wake(
+        booting: true,
+        bootId: 'b1',
+      );
+      expect(r.windowError, isNull);
+      expect(r.window!.resumeFailedRecorded, isTrue);
+      expect(
+        live
+            .select(
+              "SELECT event_id FROM maintenance_window WHERE event = 'RESUME_FAILED'",
+            )
+            .map((Row x) => x['event_id']),
+        <String>['$id:RESUME_FAILED:b1'],
+      );
+    },
+  );
 
   test('부팅 아님 = 재개 0 · 창 열린 채', () async {
     final String id = await openWindow();
