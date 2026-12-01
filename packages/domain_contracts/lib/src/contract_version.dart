@@ -347,12 +347,17 @@
 //    `command_inbox` = 지문만 그대로) · 자가 보고 차이 = «다음 실사로 해소» · 행 조치 «실사 결과 보기»(미결 260 발주자 결정) · 🆕 C-76 · 픽스처
 //    402 → 403(신설 1 · 개정 4) — 🆕 tool/gen_v143_held_review_fixtures.py. 🔴 여는 것 0 — 확정은 조립 카드(미결 267) 전까지 막혀 있다 · DDL · DTO 칸 ·
 //    라우트 · 수치 0.
+// 🆕 '1.45.0'(뷰어 페어링 글자 · 01 §53 · 13 §8 R312 · 발주자 위임 2026-11-14 — 권고대로 · K391~) — 미결 291 작은 창(1.44.0 = R304 자리 · 비어 있음):
+//    🆕 `pairing_qr_payload.dart` `PairingQrPayload`(`of` · `encode` · `read` · 판 1) · `PairingQrOutcome` · 🆕 `PairingQrResultCodes` 3
+//    (`pairing_qr_result`) · 🆕 `viewer_pairing_text.dart` `ViewerPairingText`(V-01 글자 · 등급 카탈로그 — 모르는 코드도 문장) · 🆕 C-77 · 픽스처
+//    403(버전 줄만) — 🆕 tool/gen_v145_pairing_texts_fixtures.py. 🔴 조립(S06 슬롯 · V-01 스캔 · 페어링 클라이언트) 0 · DTO 칸 · 라우트 · SQL ·
+//    DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.43.0';
+const String contractVersion = '1.45.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
