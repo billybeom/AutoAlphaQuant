@@ -1051,9 +1051,10 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
   AppRoutes.settingsContribution: _settingsContribution,
   // 🆕 E11p3d-2b(R133) — H-02 운영 리듬(홈 블록 8 탭).
   AppRoutes.opsRhythm: _opsRhythm,
-  // 🆕 E11p3d-2c(R136) — H-03 물리 리스크 점검(Android 전용 · 진입 = 딥링크 · 홈 블록 9 = 화면 레인 다음 홈 카드).
+  // 🆕 E11p3d-2c(R136) — H-03 물리 리스크 점검(Android 전용 · 🆕 R301 진입 = S01 «기기 점검» 카드 · 홈 블록 9 = 화면 레인 다음 홈 카드).
   AppRoutes.opsDeviceRisk: _deviceRisk,
-  // 🆕 E11q-d1 — M8 D-02 런북 목록 · 상세 · D-03 긴급 카드 · B-01 핸드북 목차(원고 번들 · `handbook://` 쪽 = 셸 라우터가 직접).
+  // 🆕 E11q-d1 — M8 D-02 런북 목록 · 상세 · D-03 긴급 카드 · B-01 핸드북 목차(원고 번들 · `handbook://` 쪽 = 셸 라우터가 직접 ·
+  //    🆕 R301 진입 = S01 «런북 목록» · «핸드북» 카드 — 긴급 카드는 런북 목록의 행이 유일한 출처).
   AppRoutes.opsRunbooks: _runbooks,
   AppRoutes.opsRunbook: _runbook,
   AppRoutes.opsEmergencyCard: _emergencyCard,

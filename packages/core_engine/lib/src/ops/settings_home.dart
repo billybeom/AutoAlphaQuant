@@ -10,6 +10,9 @@
 // 🔵 운영 묶음 머리 = «운영»(생체 가드 M5 전 — «들어갈 때 생체 인증»을 약속하지 않는다).
 // 🔴 🆕 R295(미결 283) — «규칙» 묶음 끝 «규칙 변경 게이트» 카드 = `M5-9`(SAF-405 첫 승인 요청 · 승인)로 가는 앱의 하나뿐인 길 —
 //    본문이 등록되면 늘 선다(게이트를 읽지 못해도 길은 남는다) · 상태 줄 · 색 = 게이트 머리 그대로(`ruleChangeGateVmOf` 하나가 짓는다).
+// 🔴 🆕 R301(미결 290) — 문서 · 점검으로 가는 길 셋: «일반» 묶음(자물쇠 없음) «런북 목록»(`D-02` — 긴급 카드 `D-03` 도 이 목록의 행) ·
+//    «핸드북»(`B-01`) · «운영» 묶음 끝 «기기 점검»(`H-03`) — 본문이 등록되면 늘 서는 줄(상태 줄 없음 · INFO).
+//    키 목록을 읽지 못해도([SettingsHomeFacts.credentials] null) 키 카드 한 줄만 WATCH — 홈 전체(= 장애 때 런북으로 가는 길)를 막지 않는다.
 // 🔵 12월 연간 리뷰 카드 = 🆕 E11p4l(R168) 신뢰 시각 12월 · S12 본문 등록 때만(`annualReviewHomeLinkOf` · 시각 모름 = 부재).
 
 import 'package:domain_contracts/domain_contracts.dart'
@@ -72,6 +75,15 @@ abstract final class SettingsCardCodes {
   /// 전략 · 배분.
   static const String allocation = 'SET_ALLOCATION';
 
+  /// 🆕 R301(미결 290) — 런북 목록(`D-02`).
+  static const String runbooks = 'SET_RUNBOOKS';
+
+  /// 🆕 R301 — 핸드북 목차(`B-01`).
+  static const String handbook = 'SET_HANDBOOK';
+
+  /// 🆕 R301 — 기기 점검(`H-03`).
+  static const String deviceRisk = 'SET_DEVICE_RISK';
+
   /// 🆕 R295(미결 283) — 규칙 변경 게이트(`M5-9`).
   static const String ruleChange = 'SET_RULE_CHANGE';
 }
@@ -81,6 +93,18 @@ const String kSettingsAllocationLabel = 'balanced(P0S)';
 
 /// 운영 설정을 못 읽었을 때의 전략 · 배분 카드 글자.
 const String kSettingsAllocationMissingLabel = '운영 설정을 읽지 못했습니다';
+
+/// 🆕 R301 — 키 목록을 읽지 못했을 때의 키 카드 글자(«미등록»으로 지어내지 않는다 · K206).
+const String kSettingsCredentialsMissingLabel = '증권사 키 상태를 읽지 못했습니다';
+
+/// 🆕 R301 — 런북 목록 카드 이름(런북 상세 «런북 목록에서 다시 고르십시오»가 부르는 이름 그대로).
+const String kSettingsRunbooksTitle = '런북 목록';
+
+/// 🆕 R301 — 핸드북 카드 이름(웹 사이드바와 같은 이름).
+const String kSettingsHandbookTitle = '핸드북';
+
+/// 🆕 R301 — 기기 점검 카드 이름(`H-03` «기기 점검 기준 …»과 같은 이름).
+const String kSettingsDeviceRiskTitle = '기기 점검';
 
 /// 🆕 R295 — 규칙 변경 게이트 카드 이름(위저드 · 커밋 거부 글자가 부르는 이름 그대로).
 const String kSettingsRuleChangeTitle = '규칙 변경 게이트';
@@ -118,8 +142,8 @@ class SettingsHomeFacts {
   /// 지금 운영 방식.
   final OperatingMode operatingMode;
 
-  /// 키 목록(S02 와 같은 VM — 카드 한 줄은 이것을 줄인다).
-  final CredentialListVm credentials;
+  /// 키 목록(S02 와 같은 VM — 카드 한 줄은 이것을 줄인다 · 🆕 R301 읽지 못함 = null → 키 카드 WATCH 한 줄).
+  final CredentialListVm? credentials;
 
   /// 월 납입 운영값(없으면 카드 상태 줄 없음).
   final ContributionSetting? contribution;
@@ -176,11 +200,21 @@ int _rank(UiLevel l) => switch (l) {
 bool _needsAttention(CredentialCardVm c) =>
     c.level == UiLevel.act || c.level == UiLevel.blocked;
 
-/// 증권사 키 카드 — 한 벌이면 «종류 상태» · 여러 벌이면 확인 필요 수 · 색 = 가장 나쁜 카드 · 배지 = 확인 필요 수.
+/// 증권사 키 카드 — 한 벌이면 «종류 상태» · 여러 벌이면 확인 필요 수 · 색 = 가장 나쁜 카드 · 배지 = 확인 필요 수 ·
+/// 🆕 R301 읽지 못함([list] null) = WATCH 한 줄(«미등록»으로 지어내지 않는다 · 배지 0 · 길은 남는다).
 SettingsCard? settingsCredentialsCardOf(
-  CredentialListVm list, {
+  CredentialListVm? list, {
   required String? route,
 }) {
+  if (list == null) {
+    return SettingsCard(
+      code: SettingsCardCodes.credentials,
+      title: '증권사 키',
+      level: UiLevel.watch,
+      statusLabel: kSettingsCredentialsMissingLabel,
+      route: route,
+    );
+  }
   final List<CredentialCardVm> cards = list.cards;
   if (cards.isEmpty && route == null) return null;
   final int attention = cards.where(_needsAttention).length;
@@ -255,6 +289,16 @@ SettingsHomeVm settingsHomeVmOf(
                 '알림·방해금지·화면',
                 AppRoutes.settingsGeneral,
               ),
+              bare(
+                SettingsCardCodes.runbooks,
+                kSettingsRunbooksTitle,
+                AppRoutes.opsRunbooks,
+              ),
+              bare(
+                SettingsCardCodes.handbook,
+                kSettingsHandbookTitle,
+                AppRoutes.handbookIndex,
+              ),
             ],
           ),
           (
@@ -314,6 +358,11 @@ SettingsHomeVm settingsHomeVmOf(
                 SettingsCardCodes.diagnostics,
                 '진단',
                 AppRoutes.settingsDiagnostics,
+              ),
+              bare(
+                SettingsCardCodes.deviceRisk,
+                kSettingsDeviceRiskTitle,
+                AppRoutes.opsDeviceRisk,
               ),
             ],
           ),
