@@ -107,6 +107,30 @@ void main() {
     }
   });
 
+  group('미결 189 — `@sim fill-origin` 태그(R300) 앞에 만든 파일', () {
+    // 앞 판 = 두 파일이 같은 4값 CHECK.
+    List<String> before(LedgerFile f) => <String>[
+      for (final String s in ledgerSchemaV1Scripts(f))
+        s.replaceFirst(
+          "fill_origin IN ('BROKER','MANUAL','BROKER_RECOVERED')",
+          "fill_origin IN ('BROKER','MANUAL','SIMULATED','BROKER_RECOVERED')",
+        ),
+    ];
+
+    test('ledger.sqlite = 열지 않는다(표 본문이 다르다)', () {
+      make(LedgerFile.live, before(LedgerFile.live));
+      expectRefused(LedgerFile.live, '1곳: 다름 table executions');
+    });
+
+    test('ledger_sim.sqlite = 그대로 연다(모의 판은 4값 그대로 = 본문이 안 바뀌었다)', () {
+      make(LedgerFile.sim, before(LedgerFile.sim));
+      expect(
+        LedgerBody.read(open(LedgerFile.sim)).objects['table executions'],
+        contains("'SIMULATED'"),
+      );
+    });
+  });
+
   group('다르면 열지 않는다', () {
     final List<(String, List<String>, String)> cases =
         <(String, List<String>, String)>[
@@ -303,7 +327,7 @@ void main() {
     //    · 첫 실기기 설치 **뒤** — 🔴 이 값을 고치지 않는다. v1 스크립트를 되돌리고 `kLedgerMigrationSteps` 에 v2 걸음을 더한다.
     const Map<String, String> frozen = <String, String>{
       'ledger.sqlite':
-          '9d48b8ca84e94388d13227a6d69abd5f5e4782539c91255402fb34ca7610e18b',
+          '9fb606076c72af84a7abd9e54e6ff282f6cbf7380696e545cd5f03a9e7817208',
       'ledger_sim.sqlite':
           'd980e8dc1693f1d7ad42f9c34de6fe32ceef4c4c1a59775dd279e7cdd82f2dd9',
     };

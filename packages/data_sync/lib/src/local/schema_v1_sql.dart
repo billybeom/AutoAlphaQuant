@@ -1,13 +1,13 @@
 // 🔴 생성 파일 — 손으로 고치지 않는다. `python -I tool/make_local_schema.py <02 경로>` 로 다시 만든다.
 //
 // 로컬 원장 스키마 v1 자산(설계 13 §8 R19 E9-10 · R20 Q0·Q2 · E9c).
-// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `41fde0844ee2597927cd538d4a68b0e6e6d546941f17f9b596f49a166b27ed1f`
+// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `21ed055c4f24a2a973581eb743fa56035eb5d234a180e616bdd9c40207ac8b49`
 //    ```sql 블록 2~9(1번 PRAGMA 블록 제외 — 연결 설정은 `openLedgerDatabase` · §2-7 이후 배치 블록 제외) · 정정 0(02 v2.33 본문이 `executions.broker_order_no` NULL 허용 — R20 Q2)
 // ② 배치 — `packages/domain_contracts/ddl/` LIVE 판 원문(SIM 판은 `ledgerDdlFor`):
 //    batch_a_decision_mode.sql sha256 `8ffb88f7957cc9baf835935f3c253b5c297990a25e99226ce37a91d48d1e5004`
 //    batch_b_plan_command.sql sha256 `f05a26c489df40de92c693b221696fb7fa7ce4c5657659e11bbc38a121009df3`
-//    batch_c_x2_x5_local.sql sha256 `4d60e20b8246304359fadab187e484dfe2d2e151b088bb1e0e65bb10e05afa14`
-//    batch_f_x7_advisory.sql sha256 `84c4532514ea2d2fe28a8747682697cccb2b7c1ba29718472e35c0e741c6a290`
+//    batch_c_x2_x5_local.sql sha256 `4b1a9869a354d44bf5360d8abfeca36849c11575dbddb61fbc854181604b1dd2`
+//    batch_f_x7_advisory.sql sha256 `00b49f693d6c33f8368fe4e9bdd782d3de04c5586c1b1460a0be10576f508be1`
 //    batch_g_market_data.sql sha256 `0a7844b0398e722184b61629d80db18e20cbec4f56952e22f27e363a6210b90e`
 // 🔴 배치 사본은 data_sync 시험이 `domain_contracts/ddl` 과 바이트 대조한다.
 
@@ -878,7 +878,7 @@ BEGIN TRANSACTION;
 CREATE TABLE IF NOT EXISTS planned_work (
     work_id         TEXT    NOT NULL PRIMARY KEY,
     idempotency_key TEXT    NOT NULL UNIQUE,             -- 🔴 UNIQ
-    kind            TEXT    NOT NULL,                    -- SEASONAL_WINDOW|DEFER_COUNT|SPLIT_LEG
+    kind            TEXT    NOT NULL,                    -- SEASONAL_WINDOW|DEFER_COUNT|SPLIT_LEG · 🆕 v2.42 P0S 판 = MONTHLY_PLAN|SEASONAL_WINDOW|CARRY_OVER(DEFER_COUNT · SPLIT_LEG 는 원장 파생이라 쓰지 않음 · 등록 = 계획을 저장하는 그 트랜잭션 · 열거 정본 = 앱 계약)
     created_at      TEXT    NOT NULL,
     due_by          TEXT    NOT NULL,                    -- 🔴 초과 행은 코드 경로상 DONE 불가
     state           TEXT    NOT NULL CHECK (state IN
@@ -921,7 +921,7 @@ CREATE TABLE IF NOT EXISTS resume_run (
 
 CREATE TABLE IF NOT EXISTS data_gap (
     gap_id          TEXT    NOT NULL PRIMARY KEY,
-    dataset         TEXT    NOT NULL,                    -- equity_snapshot|dart|etf_universe|prices|fx · 🆕 v1.14 macro|regime|calendar
+    dataset         TEXT    NOT NULL,                    -- equity_snapshot|dart|etf_universe|prices|fx · 🆕 v1.14 macro|regime|calendar · 🆕 v1.22 sim_fill_bar(모의 가상 체결의 당일 봉 없음)
     from_date       TEXT    NOT NULL,
     to_date         TEXT    NOT NULL,
     recoverable     INTEGER NOT NULL CHECK (recoverable IN (0,1)),
@@ -1186,7 +1186,7 @@ CREATE INDEX IF NOT EXISTS ix_advice_transition ON advice_transition(advice_id, 
 
 -- ── 수기 체결 = 기존 원장에 provenance 만 붙인다 (🔴 별도 표를 만들지 않는다 · §10-3) ──
 ALTER TABLE executions ADD COLUMN fill_origin TEXT NOT NULL DEFAULT 'BROKER'
-                        CHECK (fill_origin IN ('BROKER','MANUAL','SIMULATED','BROKER_RECOVERED')
+                        CHECK (fill_origin IN ('BROKER','MANUAL','BROKER_RECOVERED')   -- @sim fill-origin
                                AND ((fill_origin = 'MANUAL') = (broker_order_no IS NULL)));
 -- ✅ 설계 13 §8 R20 Q2 — **수기 체결만 브로커 주문이 없다.** 02 §2-4 `executions.broker_order_no` 는
 --    v1 에서 **NULL 허용**이다(02 기본 표의 예외 1 · 새 설치라 재생성 비용 0 · 02 개정 = E9b).
