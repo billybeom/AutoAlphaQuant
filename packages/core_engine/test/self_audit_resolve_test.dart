@@ -540,16 +540,19 @@ void main() {
           reason: '$a 낸 시각 모름 = 닫힌 쪽',
         );
       }
-      // 낸 시각은 다른 시간대로 와도 같은 순간으로 견준다.
-      expect(
-        rel(
-          filed: <String, DateTime>{
-            for (final String a in _accounts)
-              a: raised.add(const Duration(seconds: 1)).toLocal(),
-          },
-        ),
-        isTrue,
-      );
+      // 현지 시각으로 와도 같은 순간으로 견준다(낸 시각 쪽 · 발동 시각 쪽 · 앞뒤 둘 다).
+      for (final (int, bool) c in <(int, bool)>[(-1, false), (1, true)]) {
+        final DateTime t = raised.add(Duration(seconds: c.$1));
+        Map<String, DateTime> all(DateTime x) => <String, DateTime>{
+          for (final String a in _accounts) a: x,
+        };
+        expect(rel(filed: all(t.toLocal())), c.$2, reason: '낸 시각 ${c.$1}s');
+        expect(
+          rel(filed: all(t), at: raised.toLocal()),
+          c.$2,
+          reason: '발동 시각 ${c.$1}s',
+        );
+      }
       // 낸 시각만 뒤여도 기준일이 발동일 앞이면 세지 않는다 · 한국 날 = 15:00Z 부터 다음 날.
       expect(rel(asOf: '2026-09-29'), isFalse);
       expect(rel(at: DateTime.utc(2026, 9, 30, 14, 59)), isTrue);
