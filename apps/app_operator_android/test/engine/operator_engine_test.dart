@@ -228,6 +228,11 @@ void main() {
     expect(seedBundleImported(e.files!.sim), true);
     await e.wake();
     expect(loads, 1);
+    // 🆕 R299 — 있는 live 원장에도 싣는다(모의 것이 이미 실렸어도).
+    writeLiveMode(dir, clock).close();
+    await e.wake();
+    expect(loads, 2);
+    expect(seedBundleImported(e.files!.liveIfExists()!), true);
   });
 
   test('🔴 시드 자산을 못 읽으면 그 깨어남 실패(지어내지 않는다) · 다음에 다시', () async {

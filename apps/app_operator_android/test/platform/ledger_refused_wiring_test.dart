@@ -307,6 +307,15 @@ void main() {
       expect(await f.clear(), isTrue);
     });
 
+    test('🔴 실패한 걷기는 사이에 띄운 것이 없어도 다시 걷는다', () async {
+      final FgsPresenter f = presenter();
+      fail = true;
+      await expectLater(f.clear(), throwsStateError);
+      fail = false;
+      expect(await f.clear(), isTrue);
+      expect(cleared, 1);
+    });
+
     test('🔴 띄우기가 반쯤 실패해도(Kotlin 은 기억했다) 앞 알림을 «이미 떴다»로 보지 않는다', () async {
       bool postFails = false;
       final FgsPresenter f = FgsPresenter((FgsNotice n) async {

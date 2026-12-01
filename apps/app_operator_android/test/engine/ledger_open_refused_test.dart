@@ -310,6 +310,15 @@ void main() {
       expect(cleared, 0);
     });
 
+    test('🔴 실전 파일은 있는데 모드 행이 없다(모의를 버린 폰) — 걷지 않는다', () async {
+      final LedgerFiles f = openFiles(dir, clock);
+      f.openLive();
+      f.close();
+      final OperatorEngine e = engine();
+      expect((await e.wake()).boot, isA<EngineOnboardingIncomplete>());
+      expect(cleared, 0);
+    });
+
     test('🔴 모의 모드 행이 있는데 운영 방식이 없는 원장도 걷지 않는다', () async {
       final LedgerFiles f = openFiles(dir, clock);
       writeSimMode(f.sim, clock);

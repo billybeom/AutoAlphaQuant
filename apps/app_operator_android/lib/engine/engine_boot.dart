@@ -153,18 +153,13 @@ final class EngineReady extends EngineBoot {
   final bool repaired;
 }
 
-/// 🆕 미결 275(설계 13 §8 R299) — 한 번도 시작하지 않은 원장인가(모의 모드 행 0 · 닫힌 적 없음).
+/// 🆕 미결 275(설계 13 §8 R299) — 한 번도 시작하지 않은 원장인가(실전 파일 없음 · 모의 모드 행 0).
 ///
-/// 🔴 «온보딩 미완»([EngineOnboardingIncomplete])은 첫 실행만이 아니다 — 실전으로 넘어간 뒤(모의 = CLOSE) 실전 파일이 사라지거나 모드
-/// 행이 없어져도 같은 판정이다. 그때 FGS 의 앞 경보를 걷지 않으려고 가른다.
-bool neverStarted(LedgerFiles files, {required Clock clock}) {
-  final SqliteModeStore sim = SqliteModeStore(
-    files.sim,
-    LedgerFile.sim,
-    clock: clock,
-  );
-  return sim.current() == null && !sim.closed();
-}
+/// 🔴 «온보딩 미완»([EngineOnboardingIncomplete])은 첫 실행만이 아니다 — 실전으로 넘어간 뒤(모의 = CLOSE) 실전 파일이 사라지거나, 실전
+/// 파일은 있는데 모드 행이 없어져도(모의를 버린 폰 포함) 같은 판정이다. 그때 FGS 의 앞 경보를 걷지 않으려고 가른다.
+bool neverStarted(LedgerFiles files, {required Clock clock}) =>
+    files.liveIfExists() == null &&
+    SqliteModeStore(files.sim, LedgerFile.sim, clock: clock).current() == null;
 
 /// 🔴 기동 판정 — 깨어날 때마다 부른다(설계 Q4 · 모드 전환 뒤 낡은 모드로 돌지 않게).
 Future<EngineBoot> bootEngine(
