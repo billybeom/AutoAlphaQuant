@@ -354,6 +354,32 @@ void main() {
       expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
     });
 
+    test('🔴 열린 모의 원장의 파일이 사라짐 — 같은 이름이 돌아와도 이 프로세스에서는 다시 쓰지 않는다 · 사라진 것은 모의뿐(실전 화면은 그대로)', () {
+      writeLiveMode(dir, clock).close();
+      final File place = _file(dir, LedgerFile.sim)..writeAsStringSync('x');
+      final Directory other = tempLedgerDir();
+      final LedgerFiles f = LedgerFiles.open(
+        dir.path,
+        clock: clock,
+        opener: (String d, RunMode m) => openLocalLedger(
+          m == RunMode.live ? d : other.path,
+          m,
+          clock: clock.nowUtc,
+        ),
+      );
+      addTearDown(f.close);
+      final Database live = f.liveForBoot()!;
+      expect(f.lost(f.sim), isFalse);
+      place.deleteSync();
+      expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
+      expect(f.lost(f.sim), isTrue);
+      expect(f.lost(live), isFalse);
+      expect(f.lost(null), isFalse);
+      place.writeAsStringSync('돌아온 다른 파일');
+      expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
+      expect(f.sim.select('SELECT 1 AS x').single['x'], 1);
+    });
+
     /// 자리(`ledger.sqlite`)와 실제 연결이 따로인 실전 원장 — Windows 에서도 «열린 채 사라짐»을 흉내 낸다.
     (LedgerFiles, File) ghost() {
       seed();
