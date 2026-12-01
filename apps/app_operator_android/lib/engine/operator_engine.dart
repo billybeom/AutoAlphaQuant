@@ -167,7 +167,8 @@ class OperatorEngine {
     required String? bootId,
   }) async {
     final LedgerFiles files = _files ??= _openFiles();
-    final Database? live = files.liveIfExists();
+    // 🆕 미결 295(R315) — 있어야 할 원장이 없으면 여기서 거부(«열렸다» 앞 · 시드도 싣지 않는다).
+    final Database? live = files.liveForBoot();
     _ledgerOpened?.call();
     await _ensureSeed(<Database?>[files.sim, live]);
     final EngineBoot boot = await bootEngine(
@@ -178,7 +179,7 @@ class OperatorEngine {
     final EngineReady ready;
     switch (boot) {
       case EngineOnboardingIncomplete():
-        // 🔴 시작한 적 있는 원장이 «미완»으로 읽히면(실전 파일 사라짐 등) 앞 경보를 걷지 않는다.
+        // 🔴 시작한 적 있는 원장이 «미완»으로 읽히면(모드 행 사라짐 등) 앞 경보를 걷지 않는다.
         if (neverStarted(files, clock: _clock)) {
           await _quietly(() async => _fgsClear?.call());
         }

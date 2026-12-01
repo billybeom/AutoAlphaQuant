@@ -129,7 +129,8 @@ Future<OperatorEngineHost?> startOperatorPlatform({
 }
 
 /// 🆕 미결 275(R299) — 깨어남이 오지 않은 프로세스도 거부를 말한다(잡 0 · 판정 0): 실행 묶음이 못 열렸거나([refusal]) 있는 live 가
-/// 열리지 않으면 FGS BLOCKED · 열렸으면 아무 일 없음 · 던지지 않는다(알리기뿐 — 다음 깨어남이 다시 말한다).
+/// 열리지 않으면(🆕 R315 있어야 할 원장이 없어도) FGS BLOCKED · 열렸으면 아무 일 없음 · 던지지 않는다(알리기뿐 — 다음 깨어남이 다시
+/// 말한다).
 ///
 /// 🔴 서비스 되살림(`START_STICKY` · 빈 인텐트)은 깨어남을 보내지 않는데 Kotlin 은 기억한 «정상» 을 다시 띄운다 — 다음 알람(주말이면
 ///    며칠 뒤)까지 거부가 «정상»으로 보이지 않게.
@@ -140,7 +141,7 @@ Future<void> tellLedgerRefused({
 }) async {
   LedgerOpenRefused? refused = refusal?.value;
   try {
-    runtime?.files.liveIfExists();
+    runtime?.files.liveForBoot();
   } on LedgerOpenRefused catch (live) {
     refused = live;
     refusal?.value = live;
@@ -210,6 +211,7 @@ WakeHandler engineWakeHandler({
       // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
       (LedgerOpenRefused refused) async {
         refusal?.value = refused;
+        runtime?.onLedgerRefused();
         await ledgerRefused?.call(refused);
       },
       () => refusal?.value = null,

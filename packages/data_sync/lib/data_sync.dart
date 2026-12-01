@@ -68,6 +68,8 @@ export 'src/local/ledger_database.dart';
 export 'src/local/ledger_fix.dart';
 export 'src/local/ledger_hash_stamper.dart';
 export 'src/local/ledger_integrity_check.dart';
+// 🆕 R315 — 원장 파일 자리의 사실(열기 앞에 본다 · 설계 13 §8 R315 · 01 §8 미결 295).
+export 'src/local/ledger_presence.dart';
 export 'src/local/ledger_read_model.dart';
 // 🆕 E16f1 — X5 새 기준점 · 아무것도 안 하기(설계 13 §8 R126).
 export 'src/local/ledger_repair_store.dart';

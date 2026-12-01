@@ -59,6 +59,7 @@ import 'package:core_engine/core_engine.dart'
         WatchdogRemote,
         kHandoverCancelledHeadline,
         kNoApprovedConfig,
+        kSimToAutoCommitUnknown,
         kSimToAutoWatchdogPrepareFailed,
         kSimToAutoWatchdogPrepareFailedHeadline,
         judgeLiveObservation,
@@ -79,7 +80,8 @@ import 'package:data_sync/data_sync.dart'
         SqliteLiveObservationFacts,
         SqliteOnboardingStore,
         SqliteRuleChangeStore,
-        currentP0sOpsConfig;
+        currentP0sOpsConfig,
+        openLocalLedger;
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1108,6 +1110,81 @@ void main() {
         throwsA(isA<StateError>()),
       );
       expect(killRows(files.sim), 0);
+    });
+
+    group('🔴 🆕 R315(미결 295) — 실전 원장의 파일이 사라진 폰', () {
+      late File place;
+
+      // 실전 자리(`ledger.sqlite`)와 실제 연결을 따로 둔다 — Windows 에서도 «열린 채 사라짐»을 흉내 낸다.
+      setUp(() {
+        files.close();
+        final Directory dir = tempLedgerDir();
+        final Directory other = tempLedgerDir();
+        place = File('${dir.path}/${LedgerFile.live.fileName}');
+        files = LedgerFiles.open(
+          dir.path,
+          clock: clock,
+          opener: (String d, RunMode m) {
+            if (m == RunMode.live) place.writeAsStringSync('x');
+            return openLocalLedger(
+              m == RunMode.live ? other.path : d,
+              m,
+              clock: clock.nowUtc,
+            );
+          },
+        );
+        hash = SqliteConfigVersionStore(
+          files.sim,
+          clock: clock,
+        ).register(P0sOpsConfig.of(_inputs).content());
+      });
+
+      int rows(Database db, String where) =>
+          db
+                  .select(
+                    'SELECT COUNT(*) AS n FROM mode_transition WHERE $where',
+                  )
+                  .first['n']!
+              as int;
+
+      test('확정 = 원장 거부 · 조회 · 감시 0 · 실전 모드 행 0 · 모의 CLOSE 0', () async {
+        final (_, OperatorHandover h, String sid) = await openedRt();
+        final Database live = files.liveIfExists()!;
+        final int before = reqs.length;
+        place.deleteSync();
+        await expectLater(
+          h.run(SettingsActionId.handoverCommit, <String, String>{
+            'handover_session_id': sid,
+          }),
+          throwsA(isA<LedgerOpenRefused>()),
+        );
+        expect(reqs, hasLength(before));
+        expect(remote.calls, isEmpty);
+        expect(rows(live, "axis = 'RUN_MODE'"), 0);
+        expect(rows(files.sim, "axis = 'CLOSE'"), 0);
+      });
+
+      test('확정 도중(조회를 기다린 사이) 사라져도 커밋 0 · 모의 CLOSE 0', () async {
+        final (OperatorRuntime r, _, String sid) = await openedRt();
+        final Database live = files.liveIfExists()!;
+        final OperatorHandover h = OperatorHandover(
+          r,
+          goldenPassed: () => true,
+          liveKeysVerified: () => true,
+          clientOf: (KisCredentials c, KisTokenStore t) {
+            if (place.existsSync()) place.deleteSync();
+            return client(c, t);
+          },
+        );
+        final ActionResult c = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(place.existsSync(), isFalse, reason: '도중에 사라졌다');
+        expect(c.reasonCode, kSimToAutoCommitUnknown);
+        expect(rows(live, "axis = 'RUN_MODE'"), 0);
+        expect(rows(files.sim, "axis = 'CLOSE'"), 0);
+      });
     });
 
     test('🆕 R261 — 커밋 거부 = 깨어남 0 · 화면 상태 그대로(모의 원장 · 닫히지 않음)', () async {
