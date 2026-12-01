@@ -421,21 +421,114 @@ void main() {
       expect(r.asOf.tradeDate.yyyyMmDd, '2026-11-21');
     });
 
-    test('봉투 없음 = FormatException · 봉투가 오면 다시 낸다', () async {
+    // 🆕 R297(01 §8 미결 285) — 목록 열이 없는 봉투 창구도 행 표 목록 창구와 같은 길이다.
+    test('봉투 행 없음 = 부재(게이트 무변경) · 봉투가 오면 다시 낸다 · 사라지면 다시 부재', () async {
       src.put(ReadModelTables.opsSummary.name, <ReadModelRow>[
         _row(ReadModelTables.opsSummary),
       ]);
+      // 다른 모드 · 다른 창구의 봉투로 메우지 않는다.
+      final List<ReadModelRow> others = <ReadModelRow>[
+        <String, Object?>{...env(), 'mode': RunMode.simBroker.wire},
+        <String, Object?>{
+          ...env(),
+          'list_code': ReadModelListCodes.journalWatchTimeline,
+        },
+      ];
+      void putEnv(List<ReadModelRow> rows) =>
+          src.put(ReadModelTables.listEnvelope.name, rows);
+      putEnv(others);
       final List<Object> got = <Object>[];
       final StreamSubscription<ListResult<OpsRhythmRow>> sub = m.opsSummary
           .watchRhythm()
           .listen(got.add, onError: got.add);
       await pumpEventQueue();
-      src.put(ReadModelTables.listEnvelope.name, <ReadModelRow>[env()]);
+      final Object before = got.last;
+      putEnv(<ReadModelRow>[...others, env()]);
+      await pumpEventQueue();
+      final Object came = got.last;
+      putEnv(others);
+      await pumpEventQueue();
+      final Object gone = got.last;
+      await sub.cancel();
+      expect(came, isA<ListResult<OpsRhythmRow>>());
+      for (final Object e in <Object>[before, gone]) {
+        expect(
+          e,
+          isA<ReadModelRowMissing>()
+              .having(
+                (ReadModelRowMissing x) => x.table,
+                'table',
+                ReadModelTables.listEnvelope.name,
+              )
+              .having(
+                (ReadModelRowMissing x) => x.key,
+                'key',
+                <String, Object?>{
+                  'mode': RunMode.live.wire,
+                  'list_code': ReadModelListCodes.opsSummaryWatchRhythm,
+                },
+              ),
+        );
+        for (final ReadModelGate g in ReadModelGate.values) {
+          expect(readModelGateAfter(g, e), g);
+        }
+      }
+    });
+
+    test('행도 봉투도 없음(첫 push 전) = 부재 하나(행 표)', () async {
+      final List<Object> got = <Object>[];
+      final StreamSubscription<ListResult<OpsRhythmRow>> sub = m.opsSummary
+          .watchRhythm()
+          .listen(got.add, onError: got.add);
       await pumpEventQueue();
       await sub.cancel();
-      expect(got.first, isA<FormatException>());
-      expect(got.last, isA<ListResult<OpsRhythmRow>>());
+      expect(
+        got.single,
+        isA<ReadModelRowMissing>().having(
+          (ReadModelRowMissing x) => x.table,
+          'table',
+          ReadModelTables.opsSummary.name,
+        ),
+      );
     });
+
+    test(
+      '🔴 봉투 행이 있는데 꼴 틀림 · 둘 · 다른 list_code · 못 읽는 리듬 = FormatException 그대로',
+      () async {
+        src.put(ReadModelTables.opsSummary.name, <ReadModelRow>[
+          _row(ReadModelTables.opsSummary),
+        ]);
+        for (final (String what, List<ReadModelRow> rows)
+            in <(String, List<ReadModelRow>)>[
+              ('열 없음', <ReadModelRow>[env()..remove('empty_label')]),
+              ('칸 0', <ReadModelRow>[<String, Object?>{}]),
+              ('갈래 모름', <ReadModelRow>[env()..['empty_kind'] = 'X']),
+              ('as_of 글자', <ReadModelRow>[env()..['as_of'] = 'x']),
+              ('list_code 다름', <ReadModelRow>[env()..['list_code'] = 'Nope']),
+              ('둘', <ReadModelRow>[env(), env()]),
+            ]) {
+          src.tamper = (ReadModelQuery q, List<ReadModelRow> out) =>
+              q.table.name == ReadModelTables.listEnvelope.name ? rows : out;
+          await expectLater(
+            m.opsSummary.watchRhythm().first,
+            throwsA(isA<FormatException>()),
+            reason: what,
+          );
+        }
+        src.tamper = null;
+        // 못 읽는 리듬 + 봉투 없음 — 부재가 «못 읽음»을 가리지 않는다.
+        src.put(ReadModelTables.opsSummary.name, <ReadModelRow>[
+          _row(
+            ReadModelTables.opsSummary,
+            over: <String, Object?>{'rhythm': null},
+          ),
+        ]);
+        await expectLater(
+          m.opsSummary.watchRhythm().first,
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 
   group('서지 않는 창구 = UnsupportedError(빈 값 · 지어낸 차례 0)', () {

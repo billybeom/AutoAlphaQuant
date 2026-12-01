@@ -1,7 +1,7 @@
 // 🆕 R290(설계 13 §8 R290 · R277 VC9 · 01 §8 미결 242 ⓕ · 계약 v1.39 §48 K339~K342) — 행 표 목록 창구 V3(메모리 원천).
 //
 // 🔴 소속 = 그 창구 차례 열이 비지 않은 행 · 차례 = 그 열 오름차순(뷰어 재정렬 0) · 인자 = 열 같음 · 거래일 양끝 · 알림 min.
-// 🔴 빈 문장 = 엔진 글자 차례(회차 → 전체 빔 → 필터) · 봉투 없음 = 던짐 · 무필터 0행 + 빈 문장 없음 = 부재.
+// 🔴 빈 문장 = 엔진 글자 차례(회차 → 전체 빔 → 필터) · 🆕 R297 봉투 행 없음 = 부재 · 무필터 0행 + 빈 문장 없음 = 부재.
 // 🔴 원천이 조건 · 차례를 어기면 던진다(목록 밖 행을 섞지 않는다).
 
 import 'dart:async';
@@ -64,6 +64,40 @@ DateRange _days(String from, String to) =>
 
 Matcher _throws<T>() => throwsA(isA<T>());
 
+/// 🆕 R297 봉투 행 부재 — 그 모드 · 그 창구의 봉투 행을 찾았는데 없다.
+Matcher _noEnvelope(String code, {RunMode mode = RunMode.live}) =>
+    isA<ReadModelRowMissing>()
+        .having(
+          (ReadModelRowMissing e) => e.table,
+          'table',
+          ReadModelTables.listEnvelope.name,
+        )
+        .having((ReadModelRowMissing e) => e.key, 'key', <String, Object?>{
+          'mode': mode.wire,
+          'list_code': code,
+        });
+
+/// 스트림이 처음 낸 것(값 또는 오류 — 값이면 그 값이 그대로 단언에 걸린다).
+Future<Object> _firstOf(Stream<Object> s) async {
+  try {
+    return await s.first;
+  } on Object catch (e) {
+    return e;
+  }
+}
+
+/// 게이트 무변경(어느 상태에서든).
+void _expectGateKept(Object error, String reason) {
+  expect(
+    <ReadModelGate>[
+      for (final ReadModelGate g in ReadModelGate.values)
+        readModelGateAfter(g, error),
+    ],
+    ReadModelGate.values,
+    reason: reason,
+  );
+}
+
 /// 무필터 창구 하나 — 표 · 차례 열 · 봉투 · 키 열 · 부르기 · 읽개.
 final class _Window {
   const _Window(
@@ -81,6 +115,17 @@ final class _Window {
   final String keyColumn;
   final Stream<ListResult<Object>> Function(ViewerReadModels) read;
   final Object Function(ReadModelRow) decode;
+}
+
+/// 🆕 R297 봉투가 있는 행 표 목록 창구 하나 — 이름 · 봉투 · 표 · 그 창구에 드는 행의 칸 · 부르기.
+final class _Listing {
+  const _Listing(this.what, this.code, this.table, this.over, this.read);
+
+  final String what;
+  final String code;
+  final ReadModelTable table;
+  final Map<String, Object?> over;
+  final Stream<ListResult<Object>> Function(ViewerReadModels) read;
 }
 
 final List<_Window> _windows = <_Window>[
@@ -192,36 +237,24 @@ void main() {
       }
     });
 
-    test(
-      '봉투 없음 = FormatException(행이 있어도) · 못 읽는 행 하나 = FormatException',
-      () async {
-        for (final _Window w in _windows) {
-          src.put(w.table.name, <ReadModelRow>[
-            _row(w.table, over: <String, Object?>{w.rank: 1}),
-          ]);
-          await expectLater(
-            w.read(m).first,
-            _throws<FormatException>(),
-            reason: w.code,
-          );
-          putEnv(<ReadModelRow>[_env(w.code)]);
-          expect((await w.read(m).first).rows, hasLength(1));
-          src.put(w.table.name, <ReadModelRow>[
-            _row(w.table, over: <String, Object?>{w.rank: 1}),
-            _row(
-              w.table,
-              over: <String, Object?>{w.rank: 2, w.keyColumn: null},
-            ),
-          ]);
-          await expectLater(
-            w.read(m).first,
-            _throws<FormatException>(),
-            reason: w.code,
-          );
-          putEnv(<ReadModelRow>[]);
-        }
-      },
-    );
+    test('못 읽는 행 하나 = FormatException', () async {
+      for (final _Window w in _windows) {
+        putEnv(<ReadModelRow>[_env(w.code)]);
+        src.put(w.table.name, <ReadModelRow>[
+          _row(w.table, over: <String, Object?>{w.rank: 1}),
+        ]);
+        expect((await w.read(m).first).rows, hasLength(1), reason: w.code);
+        src.put(w.table.name, <ReadModelRow>[
+          _row(w.table, over: <String, Object?>{w.rank: 1}),
+          _row(w.table, over: <String, Object?>{w.rank: 2, w.keyColumn: null}),
+        ]);
+        await expectLater(
+          w.read(m).first,
+          _throws<FormatException>(),
+          reason: w.code,
+        );
+      }
+    });
 
     test(
       '0행 + 봉투 빈 문장 null = 덜 왔다 → ReadModelRowMissing · 행이 오면 다시 낸다',
@@ -283,6 +316,199 @@ void main() {
             .listen((_) {});
         await pumpEventQueue();
         await sub.cancel().timeout(const Duration(seconds: 2));
+      }
+    });
+  });
+
+  // 🆕 R297(01 §8 미결 285 · 13 §8 R293 ⑥) — 행을 다 보내지 못한 표의 봉투는 보내지 않는다(R293) → 첫 push 부터 그 표만 막히면
+  // 봉투 행이 서버에 아예 없다. 업데이트로 풀리지 않는다 = 부재.
+  group('봉투 행 없음 = 부재 — 행 표 목록 창구 전부', () {
+    const String journalCode = ReadModelListCodes.journalWatchTimeline;
+    // 창구(일지 = 인자 꼴마다 하나).
+    final List<_Listing> lists = <_Listing>[
+      for (final _Window w in _windows)
+        _Listing(w.code, w.code, w.table, <String, Object?>{w.rank: 1}, w.read),
+      for (final (
+            String what,
+            Stream<ListResult<Object>> Function(ViewerReadModels) read,
+          )
+          in <(String, Stream<ListResult<Object>> Function(ViewerReadModels))>[
+            (
+              '일지(구간만)',
+              (ViewerReadModels x) => x.journal.watchTimeline(range: _all),
+            ),
+            (
+              '일지(슬리브)',
+              (ViewerReadModels x) =>
+                  x.journal.watchTimeline(range: _all, sleeve: SleeveId.a),
+            ),
+            (
+              '일지(회차)',
+              (ViewerReadModels x) =>
+                  x.journal.watchTimeline(range: _all, rebalanceEventId: 'ev'),
+            ),
+          ])
+        _Listing(what, journalCode, ReadModelTables.journal, <String, Object?>{
+          'timeline_rank': 1,
+          'trade_date': '2026-11-10',
+          'sleeve': SleeveId.a.wire,
+          'rebalance_event_id': 'ev',
+        }, read),
+    ];
+
+    test('행이 있어도 · 없어도 부재 · 게이트 무변경 — 다른 모드 · 다른 창구의 봉투로 메우지 않는다', () async {
+      for (final _Listing l in lists) {
+        for (final List<ReadModelRow> others in <List<ReadModelRow>>[
+          <ReadModelRow>[],
+          <ReadModelRow>[
+            _env(l.code, mode: RunMode.simBroker, label: '다른 모드'),
+            _env(l.code, mode: RunMode.simInternal, label: '다른 모드'),
+            for (final String c in ReadModelListCodes.all)
+              if (c != l.code) _env(c, label: '다른 창구'),
+          ],
+        ]) {
+          putEnv(others);
+          for (final List<ReadModelRow> rows in <List<ReadModelRow>>[
+            <ReadModelRow>[],
+            <ReadModelRow>[_row(l.table, over: l.over)],
+          ]) {
+            src.put(l.table.name, rows);
+            final String reason = '${l.what} 행 ${rows.length}';
+            final Object e = await _firstOf(l.read(m));
+            expect(e, _noEnvelope(l.code), reason: reason);
+            _expectGateKept(e, reason);
+          }
+        }
+        src.put(l.table.name, <ReadModelRow>[]);
+      }
+      expect(lists, hasLength(6));
+    });
+
+    test('찾은 자리 = 읽은 모드(모의 인자 · 모의 화면)', () async {
+      const String queue = ReadModelListCodes.journalWatchBlindReviewQueue;
+      const String diffs = ReadModelListCodes.ledgerWatchOpenDiffs;
+      const RunMode sim = RunMode.simBroker;
+      putEnv(<ReadModelRow>[
+        for (final String c in <String>[journalCode, queue, diffs])
+          _env(c, label: 'LIVE 봉투'),
+      ]);
+      final ViewerReadModels x = ViewerReadModels(source: src, mode: sim);
+      for (final (String code, Stream<Object> s) in <(String, Stream<Object>)>[
+        (journalCode, m.journal.watchTimeline(range: _all, mode: sim)),
+        (queue, m.journal.watchBlindReviewQueue(mode: sim)),
+        (journalCode, x.journal.watchTimeline(range: _all)),
+        (queue, x.journal.watchBlindReviewQueue()),
+        (diffs, x.ledger.watchOpenDiffs()),
+      ]) {
+        expect(await _firstOf(s), _noEnvelope(code, mode: sim), reason: code);
+      }
+    });
+
+    test('봉투가 오면 다시 낸다 · 사라지면 다시 부재(빈 목록을 지어내지 않는다)', () async {
+      for (final _Listing l in lists) {
+        putEnv(<ReadModelRow>[]);
+        src.put(l.table.name, <ReadModelRow>[_row(l.table, over: l.over)]);
+        final List<Object> got = <Object>[];
+        final StreamSubscription<ListResult<Object>> sub = l
+            .read(m)
+            .listen(got.add, onError: got.add);
+        await pumpEventQueue();
+        expect(got.last, _noEnvelope(l.code), reason: l.what);
+        putEnv(<ReadModelRow>[_env(l.code)]);
+        await pumpEventQueue();
+        expect(
+          (got.last as ListResult<Object>).rows,
+          hasLength(1),
+          reason: l.what,
+        );
+        putEnv(<ReadModelRow>[]);
+        await pumpEventQueue();
+        expect(got.last, _noEnvelope(l.code), reason: l.what);
+        src.put(l.table.name, <ReadModelRow>[]);
+        await pumpEventQueue();
+        expect(got.last, _noEnvelope(l.code), reason: l.what);
+        putEnv(<ReadModelRow>[_env(l.code, label: '엔진 빈 문장', scope: '회차 글자')]);
+        await pumpEventQueue();
+        final ListResult<Object> empty = got.last as ListResult<Object>;
+        expect(empty.rows, isEmpty, reason: l.what);
+        expect(
+          empty.emptyLabel,
+          l.what == '일지(회차)' ? '회차 글자' : '엔진 빈 문장',
+          reason: l.what,
+        );
+        await sub.cancel();
+      }
+    });
+
+    test('🔴 봉투 행이 있는데 열 없음 · 꼴 틀림 · 다른 list_code · 둘 = FormatException(incompatible) 그대로', () async {
+      for (final _Listing l in lists) {
+        ReadModelRow bad(String col, Object? value) =>
+            _env(l.code)..[col] = value;
+        for (final (String what, List<ReadModelRow> env)
+            in <(String, List<ReadModelRow>)>[
+              for (final String col in <String>[
+                'list_code',
+                'as_of',
+                'empty_kind',
+                'empty_label',
+                'filtered_empty_label',
+                'scope_empty_label',
+              ])
+                ('열 없음 $col', <ReadModelRow>[_env(l.code)..remove(col)]),
+              ('칸 0', <ReadModelRow>[<String, Object?>{}]),
+              ('list_code null', <ReadModelRow>[bad('list_code', null)]),
+              ('list_code 다름', <ReadModelRow>[bad('list_code', 'Nope.x')]),
+              ('as_of null', <ReadModelRow>[bad('as_of', null)]),
+              (
+                'as_of 칸 모자람',
+                <ReadModelRow>[
+                  bad('as_of', <String, Object?>{'label': 'x'}),
+                ],
+              ),
+              ('empty_kind 모름', <ReadModelRow>[bad('empty_kind', 'X')]),
+              ('empty_kind null', <ReadModelRow>[bad('empty_kind', null)]),
+              ('empty_label 수', <ReadModelRow>[bad('empty_label', 3)]),
+              ('둘', <ReadModelRow>[_env(l.code), _env(l.code)]),
+            ]) {
+          src.tamper = (ReadModelQuery q, List<ReadModelRow> out) =>
+              q.table.name == ReadModelTables.listEnvelope.name ? env : out;
+          for (final List<ReadModelRow> rows in <List<ReadModelRow>>[
+            <ReadModelRow>[],
+            <ReadModelRow>[_row(l.table, over: l.over)],
+          ]) {
+            src.put(l.table.name, rows);
+            final String reason = '${l.what} $what 행 ${rows.length}';
+            final Object e = await _firstOf(l.read(m));
+            expect(e, isA<FormatException>(), reason: reason);
+            expect(
+              readModelGateAfter(ReadModelGate.ok, e),
+              ReadModelGate.incompatible,
+              reason: reason,
+            );
+          }
+        }
+        src.tamper = null;
+        src.put(l.table.name, <ReadModelRow>[]);
+      }
+    });
+
+    test('못 읽는 행 + 봉투 없음 = FormatException — 부재가 «못 읽음»을 가리지 않는다', () async {
+      for (final _Listing l in lists) {
+        src.put(l.table.name, <ReadModelRow>[_row(l.table, over: l.over)]);
+        src.tamper = (ReadModelQuery q, List<ReadModelRow> out) =>
+            q.table.name == l.table.name
+            ? <ReadModelRow>[
+                for (final ReadModelRow r in out)
+                  <String, Object?>{...r, q.orderBy.single.column: 0},
+              ]
+            : out;
+        expect(
+          await _firstOf(l.read(m)),
+          isA<FormatException>(),
+          reason: l.what,
+        );
+        src.tamper = null;
+        src.put(l.table.name, <ReadModelRow>[]);
       }
     });
   });
@@ -717,7 +943,7 @@ void main() {
     });
 
     test(
-      '모의 기간 · 화면이 인자를 넘기지 않음 — LIVE 봉투가 없어도 큐 = 해당 없음 빈 문장(봉투 없음 오류 아님)',
+      '모의 기간 · 화면이 인자를 넘기지 않음 — LIVE 봉투가 없어도 큐 = 해당 없음 빈 문장(봉투 부재 아님)',
       () async {
         src.put(ReadModelTables.blindReview.name, <ReadModelRow>[]);
         putEnv(<ReadModelRow>[

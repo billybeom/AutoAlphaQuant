@@ -129,7 +129,7 @@ import 'read_model_source.dart'
 import 'version_gate.dart' show ReadModelGate, readModelGateOfRow;
 
 /// 🆕 R290 차례 열은 있으나 엔진이 그 표를 보내지 않는다(보유 행 · 안내 수신함 · 이력 — 13 R275 L9).
-/// 🔴 이어 두지 않는 까닭 — 봉투도 오지 않아 [FormatException](= 게이트 incompatible «앱을 업데이트하세요»)이 되고 만다.
+/// 🔴 이어 두지 않는 까닭 — 봉투도 오지 않아 줄곧 부재([ReadModelRowMissing] «아직 없다»)가 된다 — «아직»이 아니라 «보내지 않는다»다.
 const String _noEngine = '뷰어 원천 없음(엔진이 이 목록을 보내지 않는다 — 설계 13 R275 L9)';
 
 /// 🆕 R290 조각 조회 셋 — 엔진 · 운영 원천 0(차례 열도 없다 · 01 §48 K339).
@@ -245,7 +245,7 @@ final class ViewerReadModels {
   ///
   /// 🔴 계약 기본값 = LIVE 라 «넘기지 않음»과 구별되지 않고, J-1 · J-4 화면은 넘기지 않는다(01 §8 미결 89) — 운영 폰은
   ///    그래서 원장 축을 따른다(`OperatorJournalRepository`). 뷰어도 같다: LIVE = 이 묶음의 화면 모드(= 원장 축) ·
-  ///    모의 모드를 적어 부르면 그 모드 행. LIVE 를 그대로 걸면 모의 기간의 일지 · 큐가 봉투 없음(= 업데이트 안내)이 된다.
+  ///    모의 모드를 적어 부르면 그 모드 행. LIVE 를 그대로 걸면 모의 기간의 일지 · 큐가 줄곧 부재(봉투 없음)가 된다.
   RunMode _modeOf(RunMode arg) => arg == RunMode.live ? mode : arg;
 
   /// 🆕 R290 목록 조회(K339) — 그 창구 차례 열이 비지 않은 행 · 차례 열 오름차순(1부터 · 엔진 차례).
@@ -273,8 +273,12 @@ final class ViewerReadModels {
 
   /// 🆕 R290 행 표 목록 창구 — 행 조회 + 그 `list_code` 봉투(둘 중 하나가 바뀌면 다시 낸다).
   ///
-  /// 🔴 무필터 창구가 0행인데 봉투 빈 문장이 null = 엔진은 «비지 않았다»고 했다(일곱 목록이 모두 «행 0 일 때만 글자») → 행이 덜
-  ///    왔다(행 push 가 실패해도 봉투는 나간다 — 13 R290) → [ReadModelRowMissing](빈 목록으로 그리지 않는다 · 게이트 무변경).
+  /// 🔴 🆕 R297(01 §8 미결 285) 봉투 행 없음 = [ReadModelRowMissing] — push 전이거나 그 표의 행이 아직 다 가지 않았다(운영 폰은 행을
+  ///    다 보낸 표의 봉투만 보낸다 — 13 R293). 행이 있어도 목록을 내지 않는다 · 게이트 무변경 · 봉투가 오면 다시 낸다. 못 읽는 행은
+  ///    그보다 먼저다([FormatException] — 부재가 «못 읽음»을 가리지 않는다).
+  /// 🔴 무필터 창구가 0행인데 봉투 빈 문장이 null = 그 봉투를 만든 때 엔진은 «비지 않았다»고 했다(일곱 목록이 모두 «행 0 일 때만
+  ///    글자») → 행과 봉투의 때가 다르다(덜 간 push 뒤에 남은 옛 봉투 — 13 R293 · 둘을 따로 읽는 사이 — 01 §8 미결 287) →
+  ///    [ReadModelRowMissing](빈 목록으로 그리지 않는다 · 게이트 무변경).
   Stream<ListResult<T>> _watchList<T extends Object>(
     ReadModelReader<T> reader,
     String listCode, {
@@ -361,12 +365,12 @@ String _listColumnOf(ReadModelTable table, String window) {
   throw StateError('${table.name}: $window 목록 열 없음(계약 새 판)');
 }
 
-/// 🆕 R290 봉투 조회 결과 → 봉투(행 없음 = null — `listResultOf` 가 던진다).
-ReadModelListEnvelope? _envelopeOf(
+/// 🆕 R290 봉투 조회 결과 → 봉투. 🆕 R297 행 없음 = 부재 · 둘 = 못 읽음 — 한 행 창구와 같은 문([_one]).
+ReadModelListEnvelope _envelopeOf(
   ReadModelQuery q,
   List<ReadModelRow> rows,
   String listCode,
-) => rows.isEmpty ? null : listEnvelopeOfRow(_one(q, rows), listCode: listCode);
+) => listEnvelopeOfRow(_one(q, rows), listCode: listCode);
 
 /// 🆕 R290 목록 행 → DTO — **받은 차례 그대로**(다시 정렬 0).
 ///
@@ -966,7 +970,8 @@ final class _ViewerOpsSummary implements OpsSummaryRepository {
   Stream<OpsDailySummary> watchToday() =>
       _m._watchOne(ReadModelReaders.opsDailySummary);
 
-  /// 행 = `rm_ops_summary.rhythm`(받은 순서 · 전부) · 봉투 = `rm_list_envelope` 그 목록 창구 행(K310).
+  /// 행 = `rm_ops_summary.rhythm`(받은 순서 · 전부) · 봉투 = `rm_list_envelope` 그 목록 창구 행(K310) · 🆕 R297 봉투 행 없음 =
+  /// 부재(행 표 목록 창구와 같은 길 — 봉투는 그 표의 행이 다 간 push 에서만 온다 · 13 R293).
   @override
   Stream<ListResult<OpsRhythmRow>> watchRhythm() {
     const String code = ReadModelListCodes.opsSummaryWatchRhythm;

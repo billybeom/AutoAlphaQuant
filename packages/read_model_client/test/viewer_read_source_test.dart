@@ -1959,6 +1959,41 @@ void main() {
       },
     );
 
+    test('🆕 R297 ACTIVE 뷰어의 봉투 0행 = 부재(FormatException 아님 · 게이트 ok 그대로) · 봉투가 오면 다음 주기에 낸다', () async {
+      server.put(_diff.name, <ReadModelRow>[
+        <String, Object?>{...rowOf(_diff), 'open_diffs_rank': 1},
+      ]);
+      server.put('rm_list_envelope', <ReadModelRow>[]);
+      server.put('rm_ops_summary', <ReadModelRow>[
+        rowOf(ReadModelTables.opsSummary),
+      ]);
+      await expectLater(
+        m.opsSummary.watchRhythm().first,
+        throwsA(isA<ReadModelRowMissing>()),
+      );
+      final List<Object> got = <Object>[];
+      final StreamSubscription<ListResult<LedgerDiffRow>> sub = m.ledger
+          .watchOpenDiffs()
+          .listen(got.add, onError: got.add);
+      await until(() => got.isNotEmpty);
+      server.put('rm_list_envelope', <ReadModelRow>[
+        _envelope(ReadModelListCodes.ledgerWatchOpenDiffs),
+      ]);
+      await until(() => got.last is ListResult<LedgerDiffRow>);
+      await sub.cancel();
+      expect(
+        got.first,
+        isA<ReadModelRowMissing>().having(
+          (ReadModelRowMissing e) => e.table,
+          'table',
+          'rm_list_envelope',
+        ),
+      );
+      expect(readModelGateAfter(ReadModelGate.ok, got.first), ReadModelGate.ok);
+      expect((got.last as ListResult<LedgerDiffRow>).rows, hasLength(1));
+      expect(got.whereType<FormatException>(), isEmpty);
+    });
+
     test('판이 다르면 실물 원천에서도 게이트가 그대로 선다', () async {
       server.put('rm_config_view', <ReadModelRow>[
         <String, Object?>{...config, 'schema_version': schemaVersion + 1},
