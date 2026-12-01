@@ -1,4 +1,4 @@
--- AutoAlphaQuant Supabase 부트스트랩 SQL — 판 81f550930fbd
+-- AutoAlphaQuant Supabase 부트스트랩 SQL — 판 82c86beaf12a
 -- Supabase 대시보드 → SQL Editor 에 이 전문을 그대로 붙여 넣고 Run 을 한 번 누릅니다.
 -- 한 트랜잭션입니다 — 중간에 실패하면 아무것도 바뀌지 않습니다. 이미 적용된 프로젝트에서는 첫 문장에서 멈춥니다.
 begin;
@@ -1818,70 +1818,72 @@ grant execute on function public.pairing_revoke(text, bigint, text) to authentic
 grant execute on function public.command_open(int) to authenticated;
 grant execute on function public.command_status(uuid[]) to authenticated;
 
--- ════ 7/7 표 권한(앞 조각의 정책에서 뽑음) ════
+-- ════ 7/7 표 권한(앞 조각의 정책에서 뽑음 · 그 밖은 맨 끝 한 줄뿐) ════
 -- 새 표에는 자동 권한이 없다(Supabase 2026-05-30 · 2026-10-30) — 정책이 있는 (표 · 명령)만 authenticated 에 준다 · anon 0.
 -- 정책이 없는 표(권한 0) = RPC 안에서만 읽고 쓴다.
-revoke all on table public.app_device from public, anon, authenticated;
+revoke all on table public.app_device from public, anon, authenticated, service_role;
 grant select, insert on table public.app_device to authenticated;
-revoke all on table public.operator_lease from public, anon, authenticated;
+revoke all on table public.operator_lease from public, anon, authenticated, service_role;
 grant select on table public.operator_lease to authenticated;
-revoke all on table public.recovery_secret from public, anon, authenticated;
-revoke all on table public.pairing_ticket from public, anon, authenticated;
-revoke all on table public.command_queue from public, anon, authenticated;
+revoke all on table public.recovery_secret from public, anon, authenticated, service_role;
+revoke all on table public.pairing_ticket from public, anon, authenticated, service_role;
+revoke all on table public.command_queue from public, anon, authenticated, service_role;
 grant select, insert on table public.command_queue to authenticated;
-revoke all on table public.command_ack from public, anon, authenticated;
+revoke all on table public.command_ack from public, anon, authenticated, service_role;
 grant select on table public.command_ack to authenticated;
-revoke all on table public.planned_work_mirror from public, anon, authenticated;
+revoke all on table public.planned_work_mirror from public, anon, authenticated, service_role;
 grant select on table public.planned_work_mirror to authenticated;
-revoke all on table public.resume_run_mirror from public, anon, authenticated;
+revoke all on table public.resume_run_mirror from public, anon, authenticated, service_role;
 grant select on table public.resume_run_mirror to authenticated;
-revoke all on table public.ledger_stamp from public, anon, authenticated;
+revoke all on table public.ledger_stamp from public, anon, authenticated, service_role;
 grant select on table public.ledger_stamp to authenticated;
-revoke all on table public.calendar_sync_status from public, anon, authenticated;
+revoke all on table public.calendar_sync_status from public, anon, authenticated, service_role;
 grant select on table public.calendar_sync_status to authenticated;
-revoke all on table public.rm_journal from public, anon, authenticated;
+revoke all on table public.rm_journal from public, anon, authenticated, service_role;
 grant select on table public.rm_journal to authenticated;
-revoke all on table public.rm_holding from public, anon, authenticated;
+revoke all on table public.rm_holding from public, anon, authenticated, service_role;
 grant select on table public.rm_holding to authenticated;
-revoke all on table public.rm_performance_point from public, anon, authenticated;
+revoke all on table public.rm_performance_point from public, anon, authenticated, service_role;
 grant select on table public.rm_performance_point to authenticated;
-revoke all on table public.rm_performance_series from public, anon, authenticated;
+revoke all on table public.rm_performance_series from public, anon, authenticated, service_role;
 grant select on table public.rm_performance_series to authenticated;
-revoke all on table public.rm_rebalance_event from public, anon, authenticated;
+revoke all on table public.rm_rebalance_event from public, anon, authenticated, service_role;
 grant select on table public.rm_rebalance_event to authenticated;
-revoke all on table public.rm_alert from public, anon, authenticated;
+revoke all on table public.rm_alert from public, anon, authenticated, service_role;
 grant select on table public.rm_alert to authenticated;
-revoke all on table public.rm_safety_state from public, anon, authenticated;
+revoke all on table public.rm_safety_state from public, anon, authenticated, service_role;
 grant select on table public.rm_safety_state to authenticated;
-revoke all on table public.rm_config_view from public, anon, authenticated;
+revoke all on table public.rm_config_view from public, anon, authenticated, service_role;
 grant select on table public.rm_config_view to authenticated;
-revoke all on table public.rm_advice from public, anon, authenticated;
+revoke all on table public.rm_advice from public, anon, authenticated, service_role;
 grant select on table public.rm_advice to authenticated;
-revoke all on table public.rm_advice_summary from public, anon, authenticated;
+revoke all on table public.rm_advice_summary from public, anon, authenticated, service_role;
 grant select on table public.rm_advice_summary to authenticated;
-revoke all on table public.rm_monthly_report from public, anon, authenticated;
+revoke all on table public.rm_monthly_report from public, anon, authenticated, service_role;
 grant select on table public.rm_monthly_report to authenticated;
-revoke all on table public.rm_report_archive from public, anon, authenticated;
+revoke all on table public.rm_report_archive from public, anon, authenticated, service_role;
 grant select on table public.rm_report_archive to authenticated;
-revoke all on table public.rm_ledger_diff from public, anon, authenticated;
+revoke all on table public.rm_ledger_diff from public, anon, authenticated, service_role;
 grant select on table public.rm_ledger_diff to authenticated;
-revoke all on table public.rm_sleeve_allocation from public, anon, authenticated;
+revoke all on table public.rm_sleeve_allocation from public, anon, authenticated, service_role;
 grant select on table public.rm_sleeve_allocation to authenticated;
-revoke all on table public.rm_perf_context from public, anon, authenticated;
+revoke all on table public.rm_perf_context from public, anon, authenticated, service_role;
 grant select on table public.rm_perf_context to authenticated;
-revoke all on table public.rm_disclosure_view from public, anon, authenticated;
+revoke all on table public.rm_disclosure_view from public, anon, authenticated, service_role;
 grant select on table public.rm_disclosure_view to authenticated;
-revoke all on table public.rm_ops_summary from public, anon, authenticated;
+revoke all on table public.rm_ops_summary from public, anon, authenticated, service_role;
 grant select on table public.rm_ops_summary to authenticated;
-revoke all on table public.rm_ledger_trust from public, anon, authenticated;
+revoke all on table public.rm_ledger_trust from public, anon, authenticated, service_role;
 grant select on table public.rm_ledger_trust to authenticated;
-revoke all on table public.rm_execution_gap from public, anon, authenticated;
+revoke all on table public.rm_execution_gap from public, anon, authenticated, service_role;
 grant select on table public.rm_execution_gap to authenticated;
-revoke all on table public.rm_blind_review from public, anon, authenticated;
+revoke all on table public.rm_blind_review from public, anon, authenticated, service_role;
 grant select on table public.rm_blind_review to authenticated;
-revoke all on table public.rm_watchdog from public, anon, authenticated;
+revoke all on table public.rm_watchdog from public, anon, authenticated, service_role;
 grant select on table public.rm_watchdog to authenticated;
-revoke all on table public.rm_list_envelope from public, anon, authenticated;
+revoke all on table public.rm_list_envelope from public, anon, authenticated, service_role;
 grant select on table public.rm_list_envelope to authenticated;
+-- service_role 에 주는 것은 다음 한 줄뿐이다(정책에서 뽑지 않은 유일한 주기) — Edge Function viewer-pair 가 사용자를 만들기 전에 티켓을 확인한다.
+grant select (ticket_hash, expires_at) on table public.pairing_ticket to service_role;
 
 commit;
