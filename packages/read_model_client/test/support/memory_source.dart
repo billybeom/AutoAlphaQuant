@@ -8,7 +8,10 @@ import 'package:read_model_client/read_model_client.dart';
 final class MemorySource implements ReadModelSource {
   final Map<String, List<ReadModelRow>> _tables =
       <String, List<ReadModelRow>>{};
-  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// 바뀐 표 이름 — 🆕 R297 그 표의 구독만 다시 낸다(실물 원천처럼 — 한 표가 바뀌었다고 다른 조회가 깨어나지 않는다).
+  final StreamController<String> _changes =
+      StreamController<String>.broadcast();
 
   /// 받은 조회(차례대로).
   final List<ReadModelQuery> queries = <ReadModelQuery>[];
@@ -22,7 +25,7 @@ final class MemorySource implements ReadModelSource {
   /// 표 행을 통째로 바꾼다.
   void put(String table, List<ReadModelRow> rows) {
     _tables[table] = rows;
-    _changes.add(null);
+    _changes.add(table);
   }
 
   /// 닫는다.
@@ -72,7 +75,7 @@ final class MemorySource implements ReadModelSource {
   @override
   Stream<List<ReadModelRow>> watch(ReadModelQuery query) {
     late final StreamController<List<ReadModelRow>> out;
-    StreamSubscription<void>? changes;
+    StreamSubscription<String>? changes;
     void push() {
       try {
         out.add(_run(query));
@@ -84,7 +87,9 @@ final class MemorySource implements ReadModelSource {
     out = StreamController<List<ReadModelRow>>(
       onListen: () {
         push();
-        changes = _changes.stream.listen((void _) => push());
+        changes = _changes.stream
+            .where((String t) => t == query.table.name)
+            .listen((String _) => push());
       },
       onCancel: () async {
         await changes?.cancel();
