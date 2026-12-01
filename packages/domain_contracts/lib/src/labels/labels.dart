@@ -337,6 +337,8 @@ abstract final class ContractCodes {
     // 🆕 v1.41(01 §50 · 미결 246 · 13 R272) — 뷰어 페어링 RPC 고유 거부 3(리스 거부 = `lease_rpc_result` 한 벌) · 명령 runMode 불일치 거부
     'pairing_rpc_result': PairingRpcResultCodes.values,
     'command_context_reject': CommandContextRejectCodes.values,
+    // 🆕 v1.45(01 §53 · 미결 291 ⓐ) — 페어링 QR 글자 거절 3(주소 · 키 축 = `supabase_input_result` 한 벌).
+    'pairing_qr_result': PairingQrResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
