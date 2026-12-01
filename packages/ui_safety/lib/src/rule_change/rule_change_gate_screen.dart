@@ -9,7 +9,7 @@
 //    남기고 빠진 순간 한 번 맨 위로 옮긴다(M5-4 선례 · 설계 13 §8 R283 · 미결 251) · 행이 남아 있으면 행 안에만 = 한 줄 · 🔴 같은
 //    열쇠의 후보 · 행이 다시 서면 옛 결과를 걷는다(거두면 같은 후보 id 로 후보가 다시 선다 — 위에 겹친 같은 화면에서 거둬도 옛 «요청»
 //    결과가 되살아나지 않게 · 설계 13 §8 R292 · 미결 265 ⓑ).
-// 🔴 요청 폼의 글은 그 후보 것이다 — 후보가 빠지면(잠긴 것은 빠진 것이 아니다 — 풀리면 쓰던 폼 그대로) 폼을 닫고 다섯 칸을 비우고,
+// 🔴 요청 폼의 글은 그 후보 것이다 — 후보가 빠지면(잠긴 것은 빠진 것이 아니다 — 풀리면 쓰던 폼 그대로) 폼을 닫고, 다시 선 후보 ·
 //    다른 후보를 열면 빈 칸에서 시작한다(지난 저널 글로 새 30일 냉각 요청이 서지 않게 — M5-1 선례 · 설계 13 §8 R303 · 미결 265 ⓓ).
 
 import 'package:domain_contracts/domain_contracts.dart';
@@ -48,7 +48,7 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
   /// 열린 폼(후보 id 또는 요청 id · 한 번에 하나).
   String? _open;
 
-  /// 요청 폼 다섯 칸의 글이 어느 후보 것인가(칸은 하나뿐이다 · 연 적 없음 · 비운 뒤 = null).
+  /// 요청 폼 다섯 칸의 글이 어느 후보 것인가(칸은 한 벌뿐이다 · 연 적 없음 · 그 후보가 빠짐 = null).
   String? _drafted;
 
   /// 결과(키 = 후보 id 또는 요청 id) · 제출 자체 실패 = null 값.
@@ -113,10 +113,10 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
       _results.remove(k);
       if (!_busy && k == _last) _last = null;
     }
-    // 쓰던 후보가 빠졌다(잠김 = 엔진이 후보를 비워 준 것 — 빠진 것이 아니다) — 폼을 닫고 다섯 칸을 비운다.
-    if (_drafted != null && after.lockedLabel == null && !_drafting(after)) {
+    // 쓰던 후보가 빠졌다(잠김 = 엔진이 후보를 비워 준 것 — 빠진 것이 아니다) — 폼을 닫고 글을 놓는다(다음에 열면 빈 칸).
+    if (after.lockedLabel == null && !_drafting(after)) {
       if (_open == _drafted) _open = null;
-      _blank();
+      _drafted = null;
     }
     if (!_gone(before) && _gone(after)) _top();
   }
@@ -125,14 +125,6 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
   bool _drafting(RuleChangeGateVm vm) => vm.candidates.any(
     (RuleChangeCandidateRow c) => c.candidateId == _drafted,
   );
-
-  /// 다섯 칸을 비운다(글 주인 없음).
-  void _blank() {
-    _drafted = null;
-    for (final TextEditingController c in _draft) {
-      c.clear();
-    }
-  }
 
   Future<void> _submit(
     String key,
@@ -163,9 +155,13 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
     _third = false;
   });
 
-  /// 요청 폼을 여닫는다 — 다른 후보의 글이 적혀 있으면 빈 칸에서 시작한다.
+  /// 요청 폼을 여닫는다 — 이 후보의 글이 아니면(다른 후보 · 빠졌다 다시 선 후보) 빈 칸에서 시작한다.
   void _toggleRequest(String candidateId) {
-    if (_drafted != candidateId) _blank();
+    if (_drafted != candidateId) {
+      for (final TextEditingController c in _draft) {
+        c.clear();
+      }
+    }
     _drafted = candidateId;
     _toggle(candidateId);
   }

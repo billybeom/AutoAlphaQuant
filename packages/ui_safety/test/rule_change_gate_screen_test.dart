@@ -4,7 +4,7 @@
 //    그대로 · 잠김 · 쓰기 주입 null = 동작 0 · 결과 = 엔진 글자 · 제출 실패 = 정적 문장 · 확인 대화 0.
 // 🔴 성공하면 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행) → 시험 대역도 성공 뒤 행을 뺀다 · 결과 문장은 머리 아래에
 //    남는다(설계 13 §8 R283 · 미결 251).
-// 🔴 후보가 빠지면(잠김 아님) 요청 폼은 닫히고 다섯 칸이 빈다 — 다시 선 후보 · 다른 후보에 옛 저널 글을 물려주지 않는다
+// 🔴 후보가 빠지면(잠김 아님) 요청 폼은 닫히고 다음에 열면 빈 칸이다 — 다시 선 후보 · 다른 후보에 옛 저널 글을 물려주지 않는다
 //    (설계 13 §8 R303 · 미결 265 ⓓ).
 
 import 'dart:async';
@@ -1127,6 +1127,34 @@ void main() {
     expect(_written(t), _blank);
   });
 
+  testWidgets('🔴 다른 후보로 바뀌었다(설정 지문) 돌아와도 처음 후보의 폼은 닫힌 빈 폼', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    await _show(t, repo, _candidates(<String>['cand-a']));
+    await _openRequest(t, 'cand-a');
+    await _write(t, '옛');
+    await _show(t, repo, _candidates(<String>['cand-b']));
+    await _show(t, repo, _candidates(<String>['cand-a']));
+    expect(_formOpen(), isFalse);
+    await _openRequest(t, 'cand-a');
+    expect(_written(t), _blank);
+  });
+
+  testWidgets('🔴 후보가 둘이면 — 열 때마다 그 후보의 글만(다른 후보의 글이 서지 않는다)', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Accepts());
+    await _show(t, repo, _candidates(<String>['cand-a', 'cand-b']));
+    await _openRequest(t, 'cand-a');
+    await _write(t, '가');
+    await _openRequest(t, 'cand-b');
+    expect(_written(t), _blank);
+    await _write(t, '나');
+    await _openRequest(t, 'cand-a');
+    expect(_written(t), _blank);
+  });
+
   testWidgets('다른 후보가 새로 서도 · 다른 후보가 빠졌다 다시 서도 쓰던 후보의 열린 폼 · 글은 그대로', (
     WidgetTester t,
   ) async {
@@ -1137,7 +1165,7 @@ void main() {
     for (final List<String> ids in <List<String>>[
       <String>['cand-a', 'cand-b'],
       <String>['cand-a'],
-      <String>['cand-a', 'cand-b'],
+      <String>['cand-b', 'cand-a'],
     ]) {
       await _show(t, repo, _candidates(ids));
       expect(_formOpen(), isTrue, reason: '$ids');
@@ -1198,6 +1226,10 @@ void main() {
     );
     await _openRequest(t, id);
     expect(_written(t), _blank);
+    // 요청 폼을 빈 칸으로 열어도 승인 폼의 승인자는 그대로다.
+    await t.tap(find.byKey(Key('m59-approve-open-$rid')));
+    await t.pump();
+    expect(find.text('발주자'), findsOneWidget);
   });
 
   testWidgets('🔴 내는 중에 후보가 다시 서도 낸 글은 그대로 갔고 · 폼은 닫힌 빈 폼 · 이번 결과는 남는다', (
