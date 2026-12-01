@@ -438,6 +438,203 @@ void main() {
     );
   });
 
+  group('🔴 R317 더 늦은 달을 낼 수 있으면 지난 달은 열지 않는다(01 §8 미결 280 · 발주자 ⓒ)', () {
+    Map<String, String> args(String m, [String alias = '연금저축']) =>
+        <String, String>{'yyyy_mm': m, 'account_alias': alias};
+    void at(DateTime t) {
+      clock.now = t;
+      trusted.at = t;
+    }
+
+    SelfReportSession vm(String m, [String alias = '연금저축']) =>
+        sr.sessionOf(rt.view.value!, m, alias);
+    int audits() => count('SELECT COUNT(*) FROM self_report_balance');
+    int seed = 70;
+    CommandReceipt submit(
+      String m, {
+      String alias = '연금저축',
+      String b = '245',
+    }) => sr.submit(
+      _sub(m: m, alias: alias, b: b),
+      random: Random(seed++),
+    );
+
+    test(
+      '#364 F2 되풀이 — 10-02 에 8월을 일부러 틀리게 내 원장 수량을 보고 9월을 베끼는 길이 열리지 않는다',
+      () {
+        at(kst(2026, 10, 2, 10, 0));
+        final ActionResult r = sr.start('a1', args('2026-08'));
+        expect(r.level, UiLevel.blocked);
+        expect(
+          r.headline,
+          '2026-09 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오',
+        );
+        expect(vm('2026-08').sessionClosedText, r.headline);
+        expect(vm('2026-08').result, isNull, reason: '원장 수량을 보여 주지 않는다');
+        expect(sr.sessions.anyOpen(), isFalse);
+        expect(
+          submit('2026-08', b: '242').rejectReasonCode,
+          'SELF_REPORT_OUTSIDE_SESSION',
+        );
+        expect(audits(), 0);
+        expect(count('SELECT COUNT(*) FROM ledger_diff'), 0);
+        expect(sr.start('a2', args('2026-09')).level, UiLevel.ok);
+        expect(submit('2026-09').state, CommandState.executed);
+        expect(audits(), 1);
+      },
+    );
+
+    for (final (String, String) c in <(String, String)>[
+      ('2026-08', '2026-09'),
+      ('2026-07', '2026-08'),
+    ]) {
+      test('경계 — ${c.$2} 기준일 18:00 앞 = ${c.$1} 을 연다 · 18:00 부터 = 닫는다', () {
+        final DateTime t = c.$2 == '2026-09'
+            ? kst(2026, 9, 30, 18, 0)
+            : kst(2026, 8, 31, 18, 0);
+        at(t.subtract(const Duration(minutes: 1)));
+        expect(sr.start('b1', args(c.$1)).level, UiLevel.ok);
+        expect(sr.start('b2', args(c.$2)).level, UiLevel.blocked);
+        sr.stop('b3', args(c.$1));
+        at(t);
+        expect(sr.start('b4', args(c.$1)).level, UiLevel.blocked);
+        expect(sr.start('b5', args(c.$2)).level, UiLevel.ok);
+      });
+    }
+
+    test(
+      '세션을 연 뒤 더 늦은 달이 열리면 제출을 받지 않는다 — 세션 밖 · 쓰기 0 · 세션이 닫히고 까닭이 보인다(가림도 걷힘)',
+      () {
+        at(kst(2026, 9, 30, 17, 50));
+        expect(sr.start('c1', args('2026-08')).level, UiLevel.ok);
+        expect(sr.sessions.anyOpen(), isTrue);
+        at(kst(2026, 9, 30, 18, 5));
+        final CommandReceipt r = submit('2026-08', b: '242');
+        expect(r.state, CommandState.rejected);
+        expect(r.rejectReasonCode, 'SELF_REPORT_OUTSIDE_SESSION');
+        expect(audits(), 0);
+        expect(count('SELECT COUNT(*) FROM command_inbox'), 0);
+        expect(sr.sessions.anyOpen(), isFalse);
+        expect(
+          vm('2026-08').sessionClosedText,
+          startsWith('2026-09 실사를 낼 수 있어'),
+        );
+        expect(vm('2026-08').result, isNull);
+      },
+    );
+
+    test('무결성 점검 중이어도 같다 — 지난 달은 보관하지 않는다', () {
+      at(kst(2026, 9, 30, 17, 50));
+      sr.start('d1', args('2026-08'));
+      files.sim.execute(
+        "INSERT INTO trading_block (flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', "
+        "'2026-09-30T00:00:00Z', 'x')",
+      );
+      at(kst(2026, 9, 30, 18, 5));
+      expect(submit('2026-08').rejectReasonCode, 'SELF_REPORT_OUTSIDE_SESSION');
+      expect(count('SELECT COUNT(*) FROM command_inbox'), 0);
+    });
+
+    test(
+      '18:00 앞에 연 세션을 18:00 앞에 내면 그대로 받는다 · 신뢰 시각 모름 = 전과 같은 거부(세션 그대로)',
+      () {
+        at(kst(2026, 9, 30, 17, 50));
+        sr.start('e1', args('2026-08'));
+        trusted.at = null;
+        expect(submit('2026-08').rejectReasonCode, 'TRUSTED_TIME_UNKNOWN');
+        expect(sr.sessions.anyOpen(), isTrue);
+        at(kst(2026, 9, 30, 17, 59));
+        expect(submit('2026-08').state, CommandState.executed);
+      },
+    );
+
+    /// 서 있는 실사 표식(이름 → 목적지).
+    Map<String, String> flags() => <String, String>{
+      for (final Row r in files.sim.select(
+        "SELECT flag_id, reason FROM trading_block WHERE cleared_at IS NULL AND flag_id LIKE 'SELF_AUDIT%' "
+        'ORDER BY flag_id',
+      ))
+        r['flag_id'] as String: r['reason'] as String,
+    };
+    int alerts() =>
+        count("SELECT COUNT(*) FROM alert_event WHERE code = 'SELF_AUDIT_DUE'");
+
+    /// 7월 실사만 마친 연금저축 → 9월 2일 일정이 8월을 가리키는 표식을 세웠다.
+    void dueForAugust() {
+      at(kst(2026, 8, 10, 10, 0));
+      sr.start('s0', args('2026-07'));
+      expect(submit('2026-07').state, CommandState.executed);
+      at(kst(2026, 9, 2, 18, 30));
+      sr.refreshSelfAudit(rt.view.value!, trusted.at!);
+      expect(flags(), <String, String>{
+        'SELF_AUDIT_DUE': 'aaq://ledger/self-report/2026-08/연금저축',
+      });
+      expect(alerts(), 1);
+    }
+
+    const Map<String, String> now = <String, String>{
+      'SELF_AUDIT_OVERDUE': 'aaq://ledger/self-report/2026-09/연금저축',
+    };
+
+    test('거절하면 저장된 실사 표식의 목적지를 바로 맞춘다 — 알림 · 블록 보드가 닫힌 달로 되돌려 보내지 않는다(엔진 일정과 같은 판정)', () {
+      dueForAugust();
+      at(kst(2026, 9, 30, 18, 5));
+      expect(sr.start('s1', args('2026-08')).level, UiLevel.blocked);
+      expect(flags(), now);
+      expect(alerts(), 1, reason: '반복 알림 금지(기한 초과 = 표식만)');
+      expect(sr.start('s2', args('2026-09')).level, UiLevel.ok);
+    });
+
+    test('제출을 받지 않을 때도 맞춘다', () {
+      dueForAugust();
+      at(kst(2026, 9, 30, 17, 50));
+      sr.start('t1', args('2026-08'));
+      at(kst(2026, 9, 30, 18, 5));
+      expect(submit('2026-08').rejectReasonCode, 'SELF_REPORT_OUTSIDE_SESSION');
+      expect(flags(), now);
+    });
+
+    test('열리거나 다른 까닭(아직 확정 전 · 신뢰 시각 모름)으로 닫히면 표식을 손대지 않는다', () {
+      dueForAugust();
+      final Map<String, String> before = flags();
+      at(kst(2026, 9, 30, 17, 59));
+      sr.start('u1', args('2026-08'));
+      sr.stop('u2', args('2026-08'));
+      sr.start('u3', args('2026-09'));
+      expect(flags(), before);
+      at(kst(2026, 9, 30, 18, 5));
+      trusted.at = null;
+      sr.start('u4', args('2026-08'));
+      expect(flags(), before);
+    });
+
+    test(
+      '지난 달 결과 — 이미 낸 것은 계속 보인다 · «다음 계좌» 링크는 그 달을 아직 낼 수 있을 때만(막다른 길 0)',
+      () {
+        at(kst(2026, 9, 2, 10, 0));
+        sr.start('f1', args('2026-08'));
+        expect(submit('2026-08').state, CommandState.executed);
+        const LinkAction next = LinkAction(
+          label: '다음 계좌 실사 — 일반 계좌',
+          deepLink: 'aaq://ledger/self-report/2026-08/일반',
+        );
+        expect(vm('2026-08').result?.nextAccountLink, next);
+        at(kst(2026, 9, 30, 17, 59));
+        expect(vm('2026-08').result?.nextAccountLink, next);
+        at(kst(2026, 9, 30, 18, 0));
+        expect(vm('2026-08').result, isNotNull);
+        expect(vm('2026-08').sessionClosedText, isNull);
+        expect(vm('2026-08').result?.nextAccountLink, isNull);
+        trusted.at = null;
+        expect(
+          vm('2026-08').result?.nextAccountLink,
+          next,
+          reason: '신뢰 시각 모름 = 짓지 않는다(전과 같음)',
+        );
+      },
+    );
+  });
+
   group('🆕 R278 현금 축(01 §8 미결 227 · §46 K323)', () {
     const TradeDate asOf = TradeDate('2026-08-31');
     const Map<String, String> general = <String, String>{

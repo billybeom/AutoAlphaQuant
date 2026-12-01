@@ -1152,6 +1152,7 @@ export 'src/ops/self_report.dart'
         selfReportDiffIdOf,
         selfReportDiffRowsOf,
         selfReportLedgerCashOf,
+        selfReportLaterMonthOf,
         selfReportLinkOf,
         selfReportMonthOf,
         selfReportNextAccountOf,

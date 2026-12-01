@@ -89,6 +89,7 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
         zeroErrorFiledAtUtc: src.zeroErrorFiledAt(),
         lastVerified: last,
         openDiffAccounts: selfAuditOpenDiffAccountsOf(open),
+        trustedNowUtc: trusted,
         kr: _rt.calendars.kr,
       ),
       held: src.heldCommands(),
