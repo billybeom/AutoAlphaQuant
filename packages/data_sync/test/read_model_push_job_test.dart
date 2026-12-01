@@ -5,6 +5,8 @@
 // 🆕 미결 242(설계 13 §8 R275 · 01 §48 K339 · K340) ⑨ 목록에서 빠진 행 = 같은 키 · 큰 판 · 차례 null 로 한 번 다시 보냄(직전 소속 = 곁 행)
 // ⑩ 판정 밖(다른 모드 · 못 읽은 범위) = 다시 보내지 않고 소속에 둠 ⑪ 보냄 실패 = 직전 ∪ 이번 · 원천 · 빌더 실패 = 그대로
 // ⑫ 봉투 빈 문장 2 · 차례 열 없는 표 = 소속 0 · 차례 열 = 목록 열 중 bigint 9.
+// 🆕 미결 279(설계 13 §8 R293) 행을 다 보내지 못한 표의 봉투는 이번에 보내지 않는다 — ⑬ 보내기 실패 ⑭ 다 실패 ⑮ 행을 못 만듦 · 원천 오류
+// ⑯ 나눠 보내다 끊김 ⑰ 리스 ⑱ 행 0 · 빠진 행 ⑲ 같은 봉투를 두 표 ⑳ 건너뛴 행 · 못 읽은 범위 ㉑ 서버 봉투의 기준 시각.
 
 import 'dart:io';
 
@@ -732,4 +734,428 @@ void main() {
       );
     },
   );
+
+  // ───── 🆕 미결 279(R293) — 행을 다 보내지 못한 표의 봉투는 이번에 보내지 않는다 ─────
+
+  const String journalList = ReadModelListCodes.journalWatchTimeline;
+  const String diffList = ReadModelListCodes.ledgerWatchOpenDiffs;
+
+  /// 서버가 받았다.
+  const ReadModelPushResult took = ReadModelPushResult.answered(
+    code: null,
+    epoch: 3,
+    accepted: 1,
+    skipped: 0,
+  );
+  const ReadModelPushResult down = ReadModelPushResult.failed(
+    ReadModelPushFailure.network,
+  );
+  ReadModelPushResult refused(String code) => ReadModelPushResult.answered(
+    code: code,
+    epoch: 4,
+    accepted: 0,
+    skipped: 0,
+  );
+
+  /// 봉투 하나([label] = 기준 시각 글자 — 어느 push · 어느 표의 봉투인지 가린다).
+  ReadModelEnvelopeDraft envelope(
+    String code, {
+    RunMode mode = RunMode.live,
+    String label = 'x',
+  }) => ReadModelEnvelopeDraft(
+    mode: mode,
+    listCode: code,
+    asOf: <String, Object?>{'label': label},
+    emptyKind: EmptyKind.noData,
+  );
+
+  /// 나간 봉투 (모드, 목록, 기준 시각 글자) — 나간 차례.
+  List<(Object?, Object?, Object?)> envelopesSent(
+    _Pusher p,
+  ) => <(Object?, Object?, Object?)>[
+    for (final (String t, int _, List<Map<String, Object?>> rows) in p.calls)
+      if (t == 'rm_list_envelope')
+        for (final Map<String, Object?> r in rows)
+          (
+            r['mode'],
+            r['list_code'],
+            (r['as_of']! as Map<String, Object?>)['label'],
+          ),
+  ];
+
+  List<String> called(_Pusher p) => <String>[
+    for (final (String t, int _, List<Map<String, Object?>> _) in p.calls) t,
+  ];
+
+  /// 알림 표(봉투 = 일지 목록) · 워치독 표(봉투 = 원장 차이 목록) — 알림이 먼저 간다(계약 차례).
+  Map<String, ReadModelSnapshotSource> two({
+    List<ReadModelRowInput>? rows,
+    List<Map<String, Object?>> unread = const <Map<String, Object?>>[],
+    String label = 'x',
+  }) => <String, ReadModelSnapshotSource>{
+    'rm_alert': src(
+      ReadModelSnapshot(
+        rows: rows ?? <ReadModelRowInput>[_ranked(1, 1)],
+        envelopes: <ReadModelEnvelopeDraft>[
+          envelope(journalList, label: label),
+        ],
+        unread: unread,
+      ),
+    ),
+    'rm_watchdog': src(
+      ReadModelSnapshot(
+        rows: <ReadModelRowInput>[_watchdog(RunMode.live)],
+        envelopes: <ReadModelEnvelopeDraft>[envelope(diffList, label: label)],
+      ),
+    ),
+  };
+
+  /// [table] 의 호출에만 [r] 로 답한다.
+  _Pusher only(String table, ReadModelPushResult r) =>
+      _Pusher((String t, int i) => t == table ? r : took);
+
+  Map<String, ReadModelPushOutcome> outcomes(ReadModelPushReport rep) =>
+      <String, ReadModelPushOutcome>{
+        for (final ReadModelTablePush t in rep.tables) t.table: t.outcome,
+      };
+
+  test(
+    '⑬ 행 보내기 실패(시크릿 차단 · 망 · 서버 · 로그인 · 연결 · 응답 꼴 · 거부) = 그 표의 봉투만 빠진다',
+    () async {
+      for (final (ReadModelPushResult r, ReadModelPushOutcome want) c
+          in <(ReadModelPushResult, ReadModelPushOutcome)>[
+            (
+              const ReadModelPushResult.failed(
+                ReadModelPushFailure.secretBlocked,
+                secretFindings: 1,
+              ),
+              ReadModelPushOutcome.failed,
+            ),
+            (down, ReadModelPushOutcome.lag),
+            for (final ReadModelPushFailure f in <ReadModelPushFailure>[
+              ReadModelPushFailure.server,
+              ReadModelPushFailure.notSignedIn,
+              ReadModelPushFailure.unauthorized,
+              ReadModelPushFailure.config,
+            ])
+              (ReadModelPushResult.failed(f), ReadModelPushOutcome.lag),
+            (
+              const ReadModelPushResult.failed(
+                ReadModelPushFailure.badResponse,
+              ),
+              ReadModelPushOutcome.failed,
+            ),
+            for (final String code in ReadModelPushResultCodes.values)
+              (refused(code), ReadModelPushOutcome.failed),
+          ]) {
+        // 앞 표(알림)가 실패 — 뒤 표의 봉투만 간다.
+        final _Pusher p = only('rm_alert', c.$1);
+        final ReadModelPushReport rep = await job(
+          p,
+          two(),
+        ).run(deviceId: 'd', epoch: 3);
+        expect(outcomes(rep), <String, ReadModelPushOutcome>{
+          'rm_alert': c.$2,
+          'rm_watchdog': ReadModelPushOutcome.ok,
+          'rm_list_envelope': ReadModelPushOutcome.ok,
+        }, reason: '${c.$1}');
+        expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+          ('LIVE', diffList, 'x'),
+        ], reason: '${c.$1}');
+        // 뒤 표(워치독)가 실패 — 먼저 다 간 앞 표의 봉투는 간다.
+        final _Pusher q = only('rm_watchdog', c.$1);
+        await job(q, two()).run(deviceId: 'd', epoch: 3);
+        expect(envelopesSent(q), <(Object?, Object?, Object?)>[
+          ('LIVE', journalList, 'x'),
+        ], reason: '${c.$1}');
+      }
+    },
+  );
+
+  test(
+    '⑭ 봉투를 낸 표가 다 실패 = 봉투 표 호출 0 · 판 0 · 상태 0 · 보고 0(서버의 옛 봉투 그대로)',
+    () async {
+      final _Pusher p = _Pusher((String t, int i) => down);
+      final ReadModelPushReport rep = await job(
+        p,
+        two(),
+      ).run(deviceId: 'd', epoch: 3);
+      expect(called(p), <String>['rm_alert', 'rm_watchdog']);
+      expect(outcomes(rep).keys, <String>['rm_alert', 'rm_watchdog']);
+      expect(status.row('rm_list_envelope'), isNull);
+      // 봉투 판을 쓰지 않았다 — 다음 성공이 그 epoch 의 첫 판.
+      final _Pusher up = _Pusher();
+      await job(up, two()).run(deviceId: 'd', epoch: 3);
+      expect(up.calls.last.$1, 'rm_list_envelope');
+      expect(up.calls.last.$3.first['row_version'], (3 << 40) + 1);
+    },
+  );
+
+  test('⑮ 행을 못 만듦(ROW:) · 원천 오류 = 그 표의 봉투 0 · 다른 표의 봉투는 간다', () async {
+    final _Pusher p = _Pusher();
+    final ReadModelPushReport rep = await job(
+      p,
+      <String, ReadModelSnapshotSource>{
+        // 첫 행은 서고 둘째 행(차례 0)에서 못 만든다 — 그 표는 한 행도 안 보낸다.
+        ...two(rows: <ReadModelRowInput>[_ranked(1, 1), _ranked(2, 0)]),
+        'rm_safety_state': () async => throw StateError('뷰 아직'),
+      },
+    ).run(deviceId: 'd', epoch: 3);
+    expect(outcomes(rep), <String, ReadModelPushOutcome>{
+      'rm_alert': ReadModelPushOutcome.failed,
+      'rm_safety_state': ReadModelPushOutcome.lag,
+      'rm_watchdog': ReadModelPushOutcome.ok,
+      'rm_list_envelope': ReadModelPushOutcome.ok,
+    });
+    expect(called(p), <String>['rm_watchdog', 'rm_list_envelope']);
+    expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+      ('LIVE', diffList, 'x'),
+    ]);
+  });
+
+  test('⑯ 나눠 보내다 끊김(첫 · 가운데 · 마지막 묶음) = 봉투 0 · 다 갔으면 간다', () async {
+    final List<ReadModelRowInput> five = <ReadModelRowInput>[
+      for (int i = 0; i < 5; i++) _ranked(i, i + 1),
+    ];
+    for (int broken = 0; broken < 3; broken++) {
+      final _Pusher p = _Pusher((String t, int i) => i == broken ? down : took);
+      final ReadModelPushReport rep = await job(
+        p,
+        two(rows: five),
+        chunk: 2,
+      ).run(deviceId: 'd', epoch: 3);
+      expect(outcomes(rep)['rm_alert'], ReadModelPushOutcome.lag);
+      expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+        ('LIVE', diffList, 'x'),
+      ], reason: '묶음 $broken');
+    }
+    final _Pusher p = _Pusher();
+    await job(p, two(rows: five), chunk: 2).run(deviceId: 'd', epoch: 3);
+    expect(called(p), <String>[
+      'rm_alert',
+      'rm_alert',
+      'rm_alert',
+      'rm_watchdog',
+      'rm_list_envelope',
+    ]);
+    expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+      ('LIVE', journalList, 'x'),
+      ('LIVE', diffList, 'x'),
+    ]);
+  });
+
+  test(
+    '⑰ 리스를 잃음 = 먼저 다 간 표의 봉투도 이번에는 0 · 보고 = notTried(봉투를 낸 표가 있었으면)',
+    () async {
+      for (final String code in <String>[
+        LeaseRpcResultCodes.lost,
+        LeaseRpcResultCodes.deviceNotEligible,
+      ]) {
+        // 뒤 표에서 잃음 = 앞 표의 봉투는 모았지만 리스가 없다.
+        final _Pusher late = only('rm_watchdog', refused(code));
+        final ReadModelPushReport r1 = await job(
+          late,
+          two(),
+        ).run(deviceId: 'd', epoch: 3);
+        expect(outcomes(r1), <String, ReadModelPushOutcome>{
+          'rm_alert': ReadModelPushOutcome.ok,
+          'rm_watchdog': ReadModelPushOutcome.lag,
+          'rm_list_envelope': ReadModelPushOutcome.notTried,
+        });
+        expect(envelopesSent(late), isEmpty);
+        // 나눠 보내는 중간(둘째 묶음)에 잃음.
+        final _Pusher mid = _Pusher(
+          (String t, int i) => i == 1 ? refused(code) : took,
+        );
+        final ReadModelPushReport r2 = await job(
+          mid,
+          two(rows: <ReadModelRowInput>[_ranked(1, 1), _ranked(2, 2)]),
+          chunk: 1,
+        ).run(deviceId: 'd', epoch: 3);
+        expect(outcomes(r2), <String, ReadModelPushOutcome>{
+          'rm_alert': ReadModelPushOutcome.lag,
+          'rm_watchdog': ReadModelPushOutcome.notTried,
+          'rm_list_envelope': ReadModelPushOutcome.notTried,
+        });
+        expect(called(mid), <String>['rm_alert', 'rm_alert']);
+        expect(status.row('rm_list_envelope'), isNull);
+        // 봉투를 낸 표가 없었으면 보고에도 없다.
+        final ReadModelPushReport r3 = await job(
+          only('rm_alert', refused(code)),
+          alerts(<ReadModelRowInput>[_ranked(1, 1)]),
+        ).run(deviceId: 'd', epoch: 3);
+        expect(outcomes(r3).keys, <String>['rm_alert']);
+      }
+    },
+  );
+
+  test('⑱ 행이 0 인 표 = 보낼 것 없음(OK) → 봉투는 간다 · 빠진 행(차례 null)을 못 보냈으면 0', () async {
+    const List<ReadModelRowInput> none = <ReadModelRowInput>[];
+    final _Pusher p = _Pusher();
+    await job(p, two(rows: none)).run(deviceId: 'd', epoch: 3);
+    expect(called(p), <String>['rm_watchdog', 'rm_list_envelope']);
+    expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+      ('LIVE', journalList, 'x'),
+      ('LIVE', diffList, 'x'),
+    ]);
+    // 목록이 비었는데 빠진 행을 못 보냄 = 서버 목록에는 아직 그 행이 있다 — «비었다»는 봉투가 먼저 가면 안 된다.
+    await job(_Pusher(), two()).run(deviceId: 'd', epoch: 3);
+    final _Pusher q = only('rm_alert', down);
+    await job(q, two(rows: none)).run(deviceId: 'd', epoch: 3);
+    expect(ids(sent(q)), <Object?>['al_1']);
+    expect(envelopesSent(q), <(Object?, Object?, Object?)>[
+      ('LIVE', diffList, 'x'),
+    ]);
+  });
+
+  test(
+    '⑲ 같은 봉투(모드 · 목록)를 두 표가 냄 = 하나라도 다 못 보냈으면 0(까닭 · 차례 무관) · 다른 모드는 따로',
+    () async {
+      Map<String, ReadModelSnapshotSource> both({
+        int alertRank = 1,
+        List<Map<String, Object?>> unread = const <Map<String, Object?>>[],
+      }) => <String, ReadModelSnapshotSource>{
+        'rm_alert': src(
+          ReadModelSnapshot(
+            rows: <ReadModelRowInput>[_ranked(1, alertRank)],
+            envelopes: <ReadModelEnvelopeDraft>[
+              envelope(journalList, label: '알림'),
+              envelope(journalList, mode: RunMode.simBroker, label: '알림'),
+            ],
+            unread: unread,
+          ),
+        ),
+        'rm_watchdog': src(
+          ReadModelSnapshot(
+            rows: <ReadModelRowInput>[_watchdog(RunMode.live)],
+            envelopes: <ReadModelEnvelopeDraft>[
+              envelope(journalList, label: '워치독'),
+            ],
+          ),
+        ),
+      };
+      const ReadModelPushResult blocked = ReadModelPushResult.failed(
+        ReadModelPushFailure.secretBlocked,
+        secretFindings: 1,
+      );
+      const ReadModelPushResult stale = ReadModelPushResult.answered(
+        code: null,
+        epoch: 3,
+        accepted: 0,
+        skipped: 1,
+      );
+      for (final ReadModelPushResult r in <ReadModelPushResult>[
+        down,
+        blocked,
+        refused(ReadModelPushResultCodes.rowsInvalid),
+        stale,
+      ]) {
+        final _Pusher a = only('rm_alert', r);
+        await job(a, both()).run(deviceId: 'd', epoch: 3);
+        expect(envelopesSent(a), isEmpty, reason: '앞 표 $r');
+        final _Pusher w = only('rm_watchdog', r);
+        await job(w, both()).run(deviceId: 'd', epoch: 3);
+        expect(envelopesSent(w), <(Object?, Object?, Object?)>[
+          ('SIM_BROKER', journalList, '알림'),
+        ], reason: '뒤 표 $r — 그 표가 낸 (모드 · 목록)만');
+      }
+      final _Pusher noRow = _Pusher();
+      await job(noRow, both(alertRank: 0)).run(deviceId: 'd', epoch: 3);
+      expect(called(noRow), <String>['rm_watchdog'], reason: '앞 표 ROW:');
+      final _Pusher partly = _Pusher();
+      await job(
+        partly,
+        both(unread: <Map<String, Object?>>[<String, Object?>{}]),
+      ).run(deviceId: 'd', epoch: 3);
+      expect(envelopesSent(partly), isEmpty, reason: '앞 표 못 읽은 범위');
+      final _Pusher ok = _Pusher();
+      await job(ok, both()).run(deviceId: 'd', epoch: 3);
+      expect(envelopesSent(ok), <(Object?, Object?, Object?)>[
+        ('LIVE', journalList, '워치독'),
+        ('SIM_BROKER', journalList, '알림'),
+      ], reason: '둘 다 감 = 뒤 것 하나(전과 같다)');
+    },
+  );
+
+  test('⑳ 받아들여졌어도(OK) 이번 모습이 다 서지 않은 표 = 봉투 0 — 건너뛴 행 · 이번에 못 읽은 범위', () async {
+    // 건너뜀 = 서버 판이 더 크거나 같다(서버 받음과 로컬 기록 사이에 앱이 죽으면 다음 push 가 같은 판을 쓴다) → 서버 행 = 옛 모습.
+    for (final (int accepted, int skipped) c in <(int, int)>[(0, 1), (1, 1)]) {
+      final _Pusher p = only(
+        'rm_alert',
+        ReadModelPushResult.answered(
+          code: null,
+          epoch: 3,
+          accepted: c.$1,
+          skipped: c.$2,
+        ),
+      );
+      final ReadModelPushReport rep = await job(
+        p,
+        two(),
+      ).run(deviceId: 'd', epoch: 3);
+      expect(outcomes(rep)['rm_alert'], ReadModelPushOutcome.ok, reason: '$c');
+      expect(
+        status.row('rm_alert')!.status,
+        ReadModelPushStates.ok,
+        reason: '표 결과 · 상태 = 전과 같다(R263 C3)',
+      );
+      expect(envelopesSent(p), <(Object?, Object?, Object?)>[
+        ('LIVE', diffList, 'x'),
+      ], reason: '$c');
+    }
+    final _Pusher q = _Pusher();
+    final ReadModelPushReport rep = await job(
+      q,
+      two(
+        unread: <Map<String, Object?>>[
+          <String, Object?>{'alert_id': 'al_9'},
+        ],
+      ),
+    ).run(deviceId: 'd', epoch: 3);
+    expect(outcomes(rep)['rm_alert'], ReadModelPushOutcome.ok);
+    expect(envelopesSent(q), <(Object?, Object?, Object?)>[
+      ('LIVE', diffList, 'x'),
+    ], reason: '그 범위의 행은 보내지 않았다');
+  });
+
+  test('㉑ 서버 봉투의 기준 시각 = 행이 다 간 push 의 것 — 막힌 동안 옛것 · 풀리면 큰 판으로 새것', () async {
+    // 서버 흉내 — 봉투 = 목록마다 하나 · 큰 판만 받는다.
+    final Map<Object?, Map<String, Object?>> server =
+        <Object?, Map<String, Object?>>{};
+    Future<void> wake(String label, {ReadModelPushResult? alert}) async {
+      final _Pusher p = only('rm_alert', alert ?? took);
+      await job(p, two(label: label)).run(deviceId: 'd', epoch: 3);
+      for (final (String t, int _, List<Map<String, Object?>> rows)
+          in p.calls) {
+        if (t != 'rm_list_envelope') continue;
+        for (final Map<String, Object?> r in rows) {
+          final int have = server[r['list_code']]?['row_version'] as int? ?? 0;
+          expect(r['row_version'], greaterThan(have), reason: label);
+          server[r['list_code']] = r;
+        }
+      }
+    }
+
+    Object? asOf(String code) =>
+        (server[code]?['as_of'] as Map<String, Object?>?)?['label'];
+
+    await wake('09:00');
+    expect((asOf(journalList), asOf(diffList)), ('09:00', '09:00'));
+    await wake(
+      '10:00',
+      alert: const ReadModelPushResult.failed(
+        ReadModelPushFailure.secretBlocked,
+        secretFindings: 1,
+      ),
+    );
+    expect(
+      (asOf(journalList), asOf(diffList)),
+      ('09:00', '10:00'),
+      reason: '막힌 표의 봉투 = 옛 기준 시각(신선도 배너가 뜬다)',
+    );
+    await wake('11:00', alert: down);
+    expect((asOf(journalList), asOf(diffList)), ('09:00', '11:00'));
+    await wake('12:00');
+    expect((asOf(journalList), asOf(diffList)), ('12:00', '12:00'));
+  });
 }
