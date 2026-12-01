@@ -83,16 +83,24 @@ class _LoggedFile extends Fake implements File {
   final File real;
   final List<String> log;
 
+  // 🔵 곁 파일은 «있다»고 답한다 — SQLite 가 닫으며 먼저 지우므로, 실제 유무에 맡기면 차례가 어떻든 본체 하나만 지워진다.
   @override
-  bool existsSync() => real.existsSync();
+  bool existsSync() =>
+      real.path.endsWith('-wal') ||
+      real.path.endsWith('-shm') ||
+      real.existsSync();
 
   @override
   int lengthSync() => real.lengthSync();
 
   @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) =>
+      real.openSync(mode: mode);
+
+  @override
   void deleteSync({bool recursive = false}) {
     log.add(real.uri.pathSegments.last);
-    real.deleteSync();
+    if (real.existsSync()) real.deleteSync();
   }
 }
 
@@ -231,6 +239,113 @@ void main() {
     });
   });
 
+  group('머리가 깨진 본체 — 열기 앞에 거부(열고 닫는 것만으로 원장이 바뀐다)', () {
+    /// 살아 있는 -wal 이 있는 원장(프로세스가 죽은 꼴)의 바이트.
+    (Uint8List, Uint8List) crashed(LedgerFile f) {
+      final Directory a = Directory('${dir.path}/a')..createSync();
+      final Database db = openLocalLedger(a.path, _modeOf(f), clock: _clock);
+      db.execute(
+        "INSERT INTO schema_version (version, applied_at, description) VALUES (0, 't', 'x')",
+      );
+      final (Uint8List, Uint8List) out = (
+        File('${a.path}/${f.fileName}').readAsBytesSync(),
+        File('${a.path}/${f.fileName}-wal').readAsBytesSync(),
+      );
+      db.close();
+      return out;
+    }
+
+    final Map<String, Uint8List Function(Uint8List)> spoil =
+        <String, Uint8List Function(Uint8List)>{
+          '0 으로 채워짐': (Uint8List b) => Uint8List(b.length),
+          '머리 한 글자': (Uint8List b) => Uint8List.fromList(b)..[0] = 0x73,
+          '머리 끝 글자': (Uint8List b) => Uint8List.fromList(b)..[15] = 0x20,
+          '머리보다 짧음': (Uint8List b) => Uint8List.sublistView(b, 0, 15),
+        };
+
+    test('🔵 까닭(SQLite 의 사실) — 0 으로 채워진 본체를 그냥 열고 닫으면 본체가 바뀌고 -wal 이 사라진다', () {
+      final (Uint8List body, Uint8List wal) = crashed(LedgerFile.live);
+      at('x.sqlite').writeAsBytesSync(Uint8List(body.length));
+      at('x.sqlite-wal').writeAsBytesSync(wal);
+      expect(
+        () => openLedgerDatabase(at('x.sqlite').path),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(at('x.sqlite').readAsBytesSync(), isNot(Uint8List(body.length)));
+      expect(at('x.sqlite-wal').existsSync(), isFalse);
+    });
+
+    for (final LedgerFile f in LedgerFile.values) {
+      spoil.forEach((String name, Uint8List Function(Uint8List) break_) {
+        test('🔴 ${f.fileName} · $name + 살아 있는 -wal = 거부 · 둘 다 그대로', () {
+          final (Uint8List body, Uint8List wal) = crashed(f);
+          final Uint8List bad = break_(body);
+          at(f.fileName).writeAsBytesSync(bad);
+          at('${f.fileName}-wal').writeAsBytesSync(wal);
+          expect(() => open(f), _refuses('머리'));
+          expect(at(f.fileName).readAsBytesSync(), bad);
+          expect(at('${f.fileName}-wal').readAsBytesSync(), wal);
+        });
+      });
+
+      test('🔴 ${f.fileName} · 죽은 프로세스의 원장(멀쩡한 본체 + -wal)은 열린다 — 행이 그대로다', () {
+        final (Uint8List body, Uint8List wal) = crashed(f);
+        at(f.fileName).writeAsBytesSync(body);
+        at('${f.fileName}-wal').writeAsBytesSync(wal);
+        final Database db = open(f);
+        addTearDown(db.close);
+        expect(
+          db.select('SELECT version FROM schema_version ORDER BY version'),
+          hasLength(2),
+        );
+      });
+    }
+
+    test('파일을 열어 둔 채로 남기지 않는다(본 뒤 지울 수 있다)', () {
+      at('ledger.sqlite').writeAsStringSync('x');
+      expect(
+        () => requireLedgerHeader(dir.path, LedgerFile.live),
+        _refuses('머리'),
+      );
+      at('ledger.sqlite').deleteSync();
+      open(LedgerFile.live).close();
+      requireLedgerHeader(dir.path, LedgerFile.live);
+      at('ledger.sqlite').deleteSync();
+    });
+  });
+
+  group('settleLedger — 커밋을 본 파일까지', () {
+    test('내려간다 = true · 본체 하나만으로 행이 보인다', () {
+      final Database db = open(LedgerFile.live);
+      addTearDown(db.close);
+      db.execute(
+        "INSERT INTO schema_version (version, applied_at, description) VALUES (0, 't', 'x')",
+      );
+      expect(settleLedger(db), isTrue);
+      final Directory copy = Directory('${dir.path}/copy')..createSync();
+      at('ledger.sqlite').copySync('${copy.path}/ledger.sqlite');
+      final Database again = sqlite3.open('${copy.path}/ledger.sqlite');
+      addTearDown(again.close);
+      expect(again.select('SELECT * FROM schema_version'), hasLength(2));
+    });
+
+    test('🔴 다른 연결이 앞 시점을 읽는 중이면 false(다 내려가지 않았다)', () {
+      final Database db = open(LedgerFile.live);
+      addTearDown(db.close);
+      db.execute('PRAGMA busy_timeout = 1');
+      final Database reader = sqlite3.open(at('ledger.sqlite').path)
+        ..execute('BEGIN')
+        ..select('SELECT count(*) FROM schema_version');
+      addTearDown(reader.close);
+      db.execute(
+        "INSERT INTO schema_version (version, applied_at, description) VALUES (0, 't', 'x')",
+      );
+      expect(settleLedger(db), isFalse);
+      reader.execute('COMMIT');
+      expect(settleLedger(db), isTrue);
+    });
+  });
+
   group('openLocalLedger — 새 원장은 다 만든 뒤에야 제 이름을 얻는다', () {
     for (final LedgerFile f in LedgerFile.values) {
       test('🔴 ${f.fileName} — 본체 하나만으로 온전하다(곁 파일 없이 열린다) · 옆 이름이 남지 않는다', () {
@@ -334,15 +449,17 @@ void main() {
       "VALUES ('D1', '2026-12-01T00:00:00.000Z', '2026-12-01', 'SIM_INTERNAL', 'MANUAL', 'P0S', 'x', 'SIM_LEDGER_DISCARD', 'h')",
     );
     sim.close();
-    // 🔵 닫은 뒤에도 남은 되돌림 저널 자리는 SQLite 가 쓰지 않는다(WAL) — 곁 파일 하나를 남겨 차례를 본다.
-    at('ledger_sim.sqlite-shm').createSync();
     final _DeleteLog log = _DeleteLog();
     final SimLedgerDeleteResult r = IOOverrides.runWithIOOverrides(
       () => deleteClosedSimLedger(dir.path, clock: const _Clock()),
       log,
     );
     expect(r, SimLedgerDeleteResult.deleted);
-    expect(log.deleted.last, 'ledger_sim.sqlite');
+    expect(log.deleted, <String>[
+      'ledger_sim.sqlite-wal',
+      'ledger_sim.sqlite-shm',
+      'ledger_sim.sqlite',
+    ]);
     expect(names(), isEmpty);
   });
 }

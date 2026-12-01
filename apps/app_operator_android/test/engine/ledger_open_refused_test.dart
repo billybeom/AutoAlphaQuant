@@ -3,7 +3,7 @@
 // 🔴 잡는 것: 어떤 까닭이든 [LedgerOpenRefused](파일 축) · 그대로 던진다(열림 0 · 쓰기 0) · 기억하지 않는다(다음 깨어남에 다시) ·
 //    알림이 앞선다(FGS) · 알리기의 실패가 판정을 바꾸지 않는다 · 온보딩 미완 = 앞 거부를 걷는다.
 // 🆕 미결 295(설계 13 §8 R315) — 있어야 할 원장이 없는 것도 같은 거부(빈 파일 · 곁 파일만 · 볼 수 없음 · 모의 CLOSE 인데 실전 원장 없음 ·
-//    열린 원장의 파일이 사라짐) · 새로 만들지 않는다.
+//    열린 원장의 파일이 사라짐 · 거꾸로 모의를 잃음) · 새로 만들지 않는다.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -354,7 +354,8 @@ void main() {
       expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
     });
 
-    test('🔴 열린 실전 원장의 파일이 사라짐 = 거부(live) · 화면 읽기(liveIfExists)는 그대로', () {
+    /// 자리(`ledger.sqlite`)와 실제 연결이 따로인 실전 원장 — Windows 에서도 «열린 채 사라짐»을 흉내 낸다.
+    (LedgerFiles, File) ghost() {
       seed();
       final File place = _file(dir, LedgerFile.live)..writeAsStringSync('x');
       final Directory other = tempLedgerDir();
@@ -368,15 +369,128 @@ void main() {
         ),
       );
       addTearDown(f.close);
-      final Database? live = f.liveForBoot();
-      expect(live, isNotNull);
-      place.deleteSync();
+      return (f, place);
+    }
+
+    test(
+      '🔴 열린 실전 원장의 파일이 사라짐 = 거부(live) — 같은 이름이 돌아와도 이 프로세스에서는 다시 쓰지 않는다',
+      () {
+        final (LedgerFiles f, File place) = ghost();
+        final Database live = f.liveForBoot()!;
+        expect(f.lost(live), isFalse);
+        place.deleteSync();
+        expect(identical(f.liveIfExists(), live), isTrue, reason: '아직 보지 않았다');
+        expect(refusedBy(f.liveForBoot).file, LedgerFile.live);
+        expect(f.lost(live), isTrue);
+        expect(f.lost(f.sim), isFalse);
+        expect(f.lost(null), isFalse);
+        place.writeAsStringSync('돌아온 다른 파일');
+        for (final Object? Function() open in <Object? Function()>[
+          f.liveForBoot,
+          f.liveIfExists,
+          f.openLive,
+        ]) {
+          expect(refusedBy(open).file, LedgerFile.live);
+        }
+        // 🔴 쥔 연결을 닫지 않는다(닫으면 SQLite 가 이름으로 -wal 을 지운다).
+        expect(live.select('SELECT 1 AS x').single['x'], 1);
+      },
+    );
+
+    test('🔴 열린 실전 원장이 0바이트로 잘림 = 거부(live) · 기억한다', () {
+      final (LedgerFiles f, File place) = ghost();
+      final Database live = f.liveForBoot()!;
+      place.writeAsBytesSync(const <int>[], flush: true);
       expect(refusedBy(f.liveForBoot).file, LedgerFile.live);
-      expect(identical(f.liveIfExists(), live), isTrue);
-      // 잘려도(0바이트) 같다.
-      place.createSync();
-      expect(refusedBy(f.liveForBoot).file, LedgerFile.live);
+      expect(f.lost(live), isTrue);
     });
+
+    test('🔴 열린 실전 원장을 볼 수 없음(입출력) = 이번만 거부 — 사라졌다고 기억하지 않는다', () {
+      final (LedgerFiles f, File _) = ghost();
+      final Database live = f.liveForBoot()!;
+      IOOverrides.runWithIOOverrides(() {
+        final LedgerOpenRefused r = refusedBy(f.liveForBoot);
+        expect(r.file, LedgerFile.live);
+        expect(r.cause, isA<FileSystemException>());
+      }, _Unreadable(LedgerFile.live.fileName));
+      expect(f.lost(live), isFalse);
+      expect(identical(f.liveForBoot(), live), isTrue);
+    });
+
+    test('🔴 모의를 잃음(실전 파일은 있다) = 거부(sim) · 새로 만들지 않는다 — 커밋 전 · 커밋 뒤', () async {
+      (await moved()).close();
+      final File sim = _file(dir, LedgerFile.sim);
+      sim.deleteSync();
+      final LedgerOpenRefused r = refusedBy(() => openFiles(dir, clock));
+      expect(r.file, LedgerFile.sim);
+      expect(r.cause, isA<StateError>());
+      expect(sim.existsSync(), isFalse);
+      // 커밋 전(전환 세션이 만든 빈 실전)도 같다.
+      _file(dir, LedgerFile.live).deleteSync();
+      final LedgerFiles f = openFiles(dir, clock);
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+      f
+        ..openLive()
+        ..close();
+      sim.deleteSync();
+      expect(refusedBy(() => openFiles(dir, clock)).file, LedgerFile.sim);
+      expect(sim.existsSync(), isFalse);
+    });
+
+    test('🔴 모의도 없고 실전 자리가 잘렸으면 거부(live) · 둘 다 만들지 않는다', () {
+      _file(dir, LedgerFile.live).createSync();
+      final LedgerOpenRefused r = refusedBy(() => openFiles(dir, clock));
+      expect(r.file, LedgerFile.live);
+      expect(r.cause, isNot(isA<LedgerOpenRefused>()));
+      expect(_file(dir, LedgerFile.sim).existsSync(), isFalse);
+      expect(_file(dir, LedgerFile.live).lengthSync(), 0);
+    });
+
+    test('🔴 실전 파일은 있는데 두 원장 다 모드 행이 없음 = 거부(sim) — 실전 파일은 모의 운영 중에만 생긴다', () {
+      final LedgerFiles f = openFiles(dir, clock);
+      addTearDown(f.close);
+      expect(f.openLive(), isNotNull);
+      expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+      expect(f.liveForBoot(), isNotNull);
+    });
+
+    test('🔴 모의 모드 행을 읽지 못함 = 거부(sim) — 실전 파일이 있는 커밋 전 폰', () {
+      seed();
+      final LedgerFiles f = openFiles(dir, clock);
+      addTearDown(f.close);
+      f.openLive();
+      f.sim
+        ..execute('PRAGMA foreign_keys = OFF')
+        ..execute('DROP TABLE mode_transition');
+      expect(refusedBy(f.liveForBoot).file, LedgerFile.sim);
+    });
+
+    test(
+      '🔴 반쯤 끝난 커밋 — 실전이 본 파일까지 내려가지 않았으면 모의를 닫지 않는다 → 다음 깨어남이 닫는다',
+      () async {
+        seed();
+        final LedgerFiles f = openFiles(dir, clock);
+        addTearDown(f.close);
+        bool closed() =>
+            SqliteModeStore(f.sim, LedgerFile.sim, clock: clock).closed();
+        final Database live = f.openLive()..execute('PRAGMA busy_timeout = 1');
+        final Database reader = sqlite3.open(_file(dir, LedgerFile.live).path);
+        addTearDown(reader.close);
+        reader
+          ..execute('BEGIN')
+          ..select('SELECT count(*) FROM mode_transition');
+        writeLiveMode(dir, clock).close();
+        live.select('SELECT count(*) FROM mode_transition');
+        final EngineBoot held = await bootEngine(f, clock: clock);
+        expect((held as EngineRejected).repaired, isFalse);
+        expect(closed(), isFalse);
+        reader.execute('COMMIT');
+        final EngineBoot done = await bootEngine(f, clock: clock);
+        expect((done as EngineRejected).repaired, isTrue);
+        expect(closed(), isTrue);
+      },
+    );
 
     test('🔴 열린 채 실제로 지워진 파일 = 거부(실전 · 모의) — 지워진 파일에 쓰며 돌지 않는다', () {
       seed(live: true);
@@ -595,13 +709,14 @@ void main() {
       expect(shown.single.headline, kSaf405);
     });
 
-    test('🔴 실전 파일은 있는데 모드 행이 없다(모의를 버린 폰) — 걷지 않는다', () async {
+    test('🔴 실전 파일은 있는데 두 원장 다 모드 행이 없다(모의를 잃은 폰) = 거부 · 걷지 않는다', () async {
       final LedgerFiles f = openFiles(dir, clock);
       f.openLive();
       f.close();
-      final OperatorEngine e = engine();
-      expect((await e.wake()).boot, isA<EngineOnboardingIncomplete>());
+      await refusedWake(engine());
+      expect(refused.single.file, LedgerFile.sim);
       expect(cleared, 0);
+      expect(opened, 0);
     });
 
     test('🔴 모의 모드 행이 있는데 운영 방식이 없는 원장도 걷지 않는다', () async {

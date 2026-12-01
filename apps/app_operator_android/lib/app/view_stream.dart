@@ -47,7 +47,15 @@ Stream<T> followView<T>({
       fail(noView(), StackTrace.current);
       return;
     }
-    sub = changes(v).listen(put, onError: fail);
+    // 🆕 R315 — 흐름을 만들다 던져도(원장 거부 등) 오류로 낸다(다음 주기까지 «불러오는 중»으로 굳지 않게).
+    final Stream<T> source;
+    try {
+      source = changes(v);
+    } on Object catch (e, st) {
+      fail(e, st);
+      return;
+    }
+    sub = source.listen(put, onError: fail);
   }
 
   void onTick() {

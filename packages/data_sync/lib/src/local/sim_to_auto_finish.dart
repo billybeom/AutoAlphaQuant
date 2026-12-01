@@ -20,6 +20,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, LedgerFile, RunMode;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'ledger_presence.dart' show settleLedger;
 import 'ledger_schema.dart' show openLocalLedger;
 import 'mode_store.dart' show SqliteModeStore;
 import 'sim_ledger_fate_store.dart' show SqliteSimLedgerFateStore;
@@ -72,6 +73,13 @@ SimToAutoFinishResult finishSimToAuto({
     simClosed: closed,
     fate: SqliteSimLedgerFateStore(simDb, clock: clock).current(),
   );
+  // 🆕 R315 — 실전 커밋이 본 파일까지 내려가지 않았으면 모의를 닫지 않는다(CLOSE = «실전 커밋이 파일에 있다»는 표식 · 다음 기동이 마저).
+  if (plan.closeSim && !settleLedger(liveDb)) {
+    return const SimToAutoFinishResult(
+      closeWritten: false,
+      finish: SimLedgerFinish.none,
+    );
+  }
   if (plan.closeSim) sim.close(decisionId: live!.decisionId);
   return SimToAutoFinishResult(
     closeWritten: plan.closeSim,

@@ -208,6 +208,7 @@ WakeHandler engineWakeHandler({
       // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
       (LedgerOpenRefused refused) async {
         refusal?.value = refused;
+        runtime?.onLedgerRefused();
         await ledgerRefused?.call(refused);
       },
       () => refusal?.value = null,

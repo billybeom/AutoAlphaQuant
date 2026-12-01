@@ -8,8 +8,8 @@
 // 🆕 미결 275(설계 13 §8 R299) — 열지 못하면 늘 [LedgerOpenRefused](어느 파일인가) — 화면 · FGS 가 «원장을 열지 못했다»를 다른 실패와
 //    가른다. 🔴 거부는 거부 그대로다(다시 던진다 · 여는 길 · 쓰기를 더하지 않는다) — 못 연 파일은 기억하지 않는다(다음 깨어남에 다시).
 // 🆕 미결 295(설계 13 §8 R315) — 있어야 할 원장이 없는 것도 같은 거부다(«온보딩 미완»이 아니다): 빈 파일 · 본체 없이 곁 파일만 · 볼 수
-//    없음(data_sync `ledgerFileExists`) · 실전 커밋을 끝냈는데(모의 = CLOSE) 실전 원장이 없거나 모드 행이 없음 · 열린 원장의 파일이 사라짐
-//    ([LedgerFiles.liveForBoot]). 🔴 지우지도 다시 만들지도 않는다.
+//    없음(data_sync `ledgerFileExists`) · 두 파일이 서로의 표식([LedgerFiles.open] · [LedgerFiles.liveForBoot]) · 열린 원장의 파일이
+//    사라짐. 🔴 지우지도 다시 만들지도 않는다.
 
 import 'dart:io' show Directory;
 
@@ -54,6 +54,9 @@ class LedgerFiles {
   LedgerFiles._(this.directory, this.sim, this._opener, this._clock);
 
   /// [directory] 를 만들고(없으면) sim 파일을 연다 — 🔴 못 하면 [LedgerOpenRefused](폴더를 못 만든 것도 · 원장이 열리지 않았다).
+  ///
+  /// 🔴 🆕 R315 — 실전 파일이 있는데 모의 파일이 없으면 만들지 않는다(실전 파일은 모의를 운영하던 폰에만 생긴다 → 모의를 잃은 것이다 ·
+  /// 새로 만들면 CLOSE 표식도 온보딩 기록도 사라진다 · 🔵 모의를 지우는 길(DISCARD)은 아직 조립되지 않았다 — 그때 여기도 같이 정한다).
   factory LedgerFiles.open(
     String directory, {
     required Clock clock,
@@ -63,7 +66,11 @@ class LedgerFiles {
         opener ??
         (String d, RunMode m) =>
             openLocalLedger(d, m, clock: () => clock.nowUtc());
-    final Database sim = _opened(RunMode.simInternal, () {
+    if (!_exists(directory, RunMode.simInternal) &&
+        _exists(directory, RunMode.live)) {
+      _lost(RunMode.simInternal);
+    }
+    final Database sim = _opened<Database>(RunMode.simInternal, () {
       Directory(directory).createSync(recursive: true);
       return o(directory, RunMode.simInternal);
     });
@@ -80,34 +87,51 @@ class LedgerFiles {
   final Clock _clock;
   Database? _live;
 
+  // 🔴 열어 쓰던 중에 파일이 사라진 원장 — 이 프로세스에서는 다시 쓰지 않는다(같은 이름의 새 파일이 생겨도 우리 연결은 지워진 파일이다 ·
+  //    닫지도 않는다: 닫으면 SQLite 가 «이름으로» `-wal` 을 지워 새 파일의 것을 건드린다).
+  final Set<LedgerFile> _gone = <LedgerFile>{};
+
+  static bool _exists(String directory, RunMode mode) =>
+      _opened(mode, () => ledgerFileExists(directory, LedgerFile.of(mode)));
+
   Database _openLive() => _live ??= _opened<Database>(
     RunMode.live,
     () => _opener(directory, RunMode.live),
   );
 
-  bool _exists(RunMode mode) =>
-      _opened(mode, () => ledgerFileExists(directory, LedgerFile.of(mode)));
-
   /// live 원장 — 파일이 아직 없으면 null(만들지 않는다) · 🔴 있는데 열지 못하면 · 있던 자리가 비었으면(0바이트 · 곁 파일만) ·
-  /// 볼 수 없으면 [LedgerOpenRefused].
+  /// 볼 수 없으면 · 🆕 R315 열어 쓰던 파일이 사라졌으면([liveForBoot] 가 본 뒤) [LedgerOpenRefused].
   Database? liveIfExists() {
+    if (_gone.contains(LedgerFile.live)) _lost(RunMode.live);
     final Database? open = _live;
     if (open != null) return open;
-    return _exists(RunMode.live) ? _openLive() : null;
+    return _exists(directory, RunMode.live) ? _openLive() : null;
   }
 
-  /// 🆕 미결 295(설계 13 §8 R315) — 기동이 쓸 live 원장(아직 만든 적 없으면 null) · 🔴 있어야 할 원장이 없으면 [LedgerOpenRefused].
+  /// 🆕 미결 295(설계 13 §8 R315) — 기동 · 실전 전환이 쓸 live 원장(아직 만든 적 없으면 null) · 🔴 있어야 할 원장이 없으면
+  /// [LedgerOpenRefused].
   ///
-  /// 🔴 모의 CLOSE 행이 표식이다 — CLOSE 는 실전 커밋이 파일에 내려간 **뒤**에만 쓰인다(`finishSimToAuto` · `repairHalfCommit`) →
-  ///    닫힌 모의 옆에 실전 원장이 없거나 실전 모드 행이 없으면 «온보딩 전»이 아니라 잃은 것이다.
+  /// 🔴 모의 CLOSE 행이 표식이다 — CLOSE 는 실전 커밋이 본 파일에 내려간 **뒤**에만 쓰인다(`settleLedger` → `finishSimToAuto` ·
+  ///    기동 복구) → 닫힌 모의 옆에 실전 원장이 없거나 실전 모드 행이 없으면 «온보딩 전»이 아니라 잃은 것이다.
+  /// 🔴 거꾸로 실전 파일이 있는데 두 원장 다 모드 행이 없으면 모의를 잃은 것이다(실전 파일은 모의 운영 중에만 생긴다).
   /// 🔴 열린 원장의 파일이 사라졌으면 그 연결에 쓰는 것은 프로세스와 함께 사라진다 — 그 원장으로 돌지 않는다(모의 · 실전 모두).
   Database? liveForBoot() {
     _stillThere(RunMode.simInternal);
     if (_live != null) _stillThere(RunMode.live);
     final Database? live = liveIfExists();
-    if (_simClosed && (live == null || !_hasMode(live))) _lost(RunMode.live);
+    final bool liveMode = live != null && _hasMode(live, RunMode.live);
+    if (liveMode) return live;
+    if (_simClosed) _lost(RunMode.live);
+    if (live != null && !_hasMode(sim, RunMode.simInternal)) {
+      _lost(RunMode.simInternal);
+    }
     return live;
   }
+
+  /// 🆕 R315 — [db] 가 이 묶음의 원장인데 그 파일이 사라졌나([liveForBoot] 가 본 뒤 — 화면 상태를 비우는 자리).
+  bool lost(Database? db) =>
+      (identical(db, sim) && _gone.contains(LedgerFile.sim)) ||
+      (db != null && identical(db, _live) && _gone.contains(LedgerFile.live));
 
   // 🔴 읽지 못한 것도 거부다 — «닫히지 않았다» · «모드 행이 없다»로 읽지 않는다.
   bool get _simClosed => _opened(
@@ -115,27 +139,36 @@ class LedgerFiles {
     () => SqliteModeStore(sim, LedgerFile.sim, clock: _clock).closed(),
   );
 
-  bool _hasMode(Database live) => _opened(
-    RunMode.live,
+  bool _hasMode(Database db, RunMode mode) => _opened(
+    mode,
     () =>
-        SqliteModeStore(live, LedgerFile.live, clock: _clock).current() != null,
+        SqliteModeStore(db, LedgerFile.of(mode), clock: _clock).current() !=
+        null,
   );
 
   void _stillThere(RunMode mode) {
-    if (!_exists(mode)) _lost(mode);
+    final LedgerFile file = LedgerFile.of(mode);
+    if (_gone.contains(file)) _lost(mode);
+    bool there;
+    try {
+      there = ledgerFileExists(directory, file);
+    } on StateError {
+      there = false; // 0바이트로 잘림 · 본체 없이 곁 파일만.
+    } on Object catch (e, at) {
+      // 볼 수 없음 — 이번만 거부(사라졌다고 기억하지 않는다).
+      Error.throwWithStackTrace(LedgerOpenRefused(file, e), at);
+    }
+    if (there) return;
+    _gone.add(file);
+    _lost(mode);
   }
 
-  Never _lost(RunMode mode) =>
+  static Never _lost(RunMode mode) =>
       _opened(mode, () => throw StateError('있어야 할 원장이 없다'));
 
   /// 🆕 E11q-c1(R191 · 미결 207 ⓒ) — live 원장을 연다(없으면 만든다) — 🔴 simToAuto 세션 시작(엔진 사전 판정 통과 뒤)만 부른다 ·
-  /// 🔴 🆕 R315 닫힌 모의(실전 커밋을 끝낸 폰) 옆에서는 만들지 않는다.
-  Database openLive() {
-    if (_live == null && !_exists(RunMode.live) && _simClosed) {
-      _lost(RunMode.live);
-    }
-    return _openLive();
-  }
+  /// 🔴 🆕 R315 있어야 할 원장이 없는 폰(닫힌 모의 · 사라진 파일)에서는 만들지 않는다([liveForBoot]).
+  Database openLive() => liveForBoot() ?? _openLive();
 
   /// 닫는다(시험).
   void close() {
