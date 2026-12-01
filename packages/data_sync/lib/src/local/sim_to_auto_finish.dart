@@ -105,7 +105,8 @@ SimLedgerDeleteResult deleteClosedSimLedger(
   }
   if (refuse != null) return refuse;
   try {
-    for (final String suffix in const <String>['', '-wal', '-shm']) {
+    // 🆕 R315 — 본체가 마지막: 곁 파일만 남으면 다음 열기가 «원장이 사라졌다»로 거부한다(중간에 죽으면 다시 부른다).
+    for (final String suffix in const <String>['-wal', '-shm', '']) {
       final File f = File('$path$suffix');
       if (f.existsSync()) f.deleteSync();
     }

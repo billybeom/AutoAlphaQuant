@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/engine/engine_boot.dart' show bootEngine;
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
 import 'package:core_engine/core_engine.dart'
@@ -437,6 +438,38 @@ void main() {
         runtime: OperatorRuntime(files: files, clock: clock),
       );
       expect(native.posted, hasLength(1));
+    });
+
+    test(
+      '🔴 🆕 295 — 실전으로 넘어간 폰의 실전 파일이 사라졌으면 FGS BLOCKED · 화면에도 · 쓰기 0',
+      () async {
+        seed(live: true);
+        final LedgerFiles moved = openFiles(engineDir, clock);
+        await bootEngine(moved, clock: clock);
+        moved.close();
+        file(LedgerFile.live).deleteSync();
+        final LedgerFiles files = openFiles(engineDir, clock);
+        addTearDown(files.close);
+        final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+        await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+        expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+        expect(refusal.value?.file, LedgerFile.live);
+        expect(files.sim.select('SELECT total_changes() AS n').single['n'], 0);
+        expect(file(LedgerFile.live).existsSync(), isFalse);
+      },
+    );
+
+    test('🔴 🆕 295 — 원장을 읽지 못해도 던지지 않는다(거부로 말한다)', () async {
+      seed();
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      files.sim
+        ..execute('PRAGMA foreign_keys = OFF')
+        ..execute('DROP TABLE mode_transition');
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      expect(refusal.value?.file, LedgerFile.sim);
     });
 
     test('열렸으면 아무 일 없음(live 없음 · 있음) — 떠 있는 알림을 바꾸지 않는다', () async {
