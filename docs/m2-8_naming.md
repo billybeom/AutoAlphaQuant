@@ -956,3 +956,14 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | AV-2 | 🆕 `BiometricPromptText.heldCommandsConfirm` | `biometric_prompt_text.dart` · 제목 «보관된 명령 확정» |
 | AV-3 | 🆕 `HeldReviewResultCodes.notReplayable`(`HELD_REVIEW_NOT_REPLAYABLE`) | `labels/safety_codes.dart` · 묶음에 다시 처리할 수 있는지 확인되지 않은 명령이 있다 |
 | AV-4 | 🆕 `AdviceRejectCodes.selfReportAlreadyAudited`(`SELF_REPORT_ALREADY_AUDITED`) | `labels/advice_codes.dart` · 다시 건넨 실사의 기준일 · 계좌에 이미 기록된 실사가 있다 |
+
+## AW. 🆕 계약 v1.45 (2026-12-01 · 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그)) — Dart 이름 4 · 와이어 글자 3
+
+`contractVersion` = **`1.45.0`**(1.44.0 = R304 자리 · 비어 있음). 상태 = ⬜ PR 대기. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §53 · 13 §8 R312 · 01 §8 미결 291).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AW-1 | 🆕 `PairingQrPayload`(`of` · `encode` · `read`) | `pairing_qr_payload.dart` · QR 한 글자(판 1) 쓰기 · 읽기 — 쓰는 쪽 = 운영 앱 S06 · 읽는 쪽 = 뷰어 V-01 |
+| AW-2 | 🆕 `PairingQrOutcome` | 같은 파일 · 페이로드와 거절 코드 가운데 정확히 하나(던지지 않음 · 값은 문자열에 0) |
+| AW-3 | 🆕 `PairingQrResultCodes` 3(`PAIRING_QR_NOT_RECOGNIZED` · `PAIRING_QR_VERSION_UNSUPPORTED` · `PAIRING_QR_INVALID`) | `labels/onboarding_codes.dart` · 도메인 `pairing_qr_result` · 망에 가기 전 판정 |
+| AW-4 | 🆕 `ViewerPairingText`(`ok` · `failed` · `waiting` · `title`) | `viewer_pairing_text.dart` · `V-01` 글자 · 등급 카탈로그(사전 아님) · 모르는 코드도 문장 |

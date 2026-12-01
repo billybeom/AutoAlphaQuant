@@ -191,18 +191,25 @@ void main() {
         expect(v.$1.payload, isNull, reason: name);
         expect(v.$1.reasonCode, v.$2, reason: name);
       });
-      // QR 한 장에 담기지 않는 글자는 짓지 않는다 — 딱 맞는 길이는 된다.
-      String anon(int pad) =>
-          _jwt(<String, Object?>{'role': 'anon', 'pad': 'p' * pad});
-      int pad = 0;
-      while (_line(key: anon(pad + 1)).length <= PairingQrPayload.maxLength) {
-        pad += 1;
+      // QR 한 장에 담기지 않는 글자는 짓지 않는다 — 딱 맞는 길이는 된다(쓰기 · 읽기 둘 다).
+      String keyFor(int total) {
+        final String k = 'sb_${'publishable'}_';
+        return k + 'k' * (total - _line(key: k).length);
       }
-      expect(_of(key: anon(pad)).payload, isNotNull);
-      expect(_of(key: anon(pad + 1)).payload, isNull);
-      expect(_of(key: anon(pad + 1)).reasonCode, PairingQrResultCodes.invalid);
+
+      for (final int total in <int>[2952, 2953]) {
+        expect(_line(key: keyFor(total)), hasLength(total));
+        expect(_of(key: keyFor(total)).payload, isNotNull, reason: '$total');
+        expect(
+          PairingQrPayload.read(_line(key: keyFor(total))).payload,
+          isNotNull,
+          reason: '$total',
+        );
+      }
+      expect(_of(key: keyFor(2954)).payload, isNull);
+      expect(_of(key: keyFor(2954)).reasonCode, PairingQrResultCodes.invalid);
       expect(
-        PairingQrPayload.read(_line(key: anon(pad + 1))).reasonCode,
+        PairingQrPayload.read(_line(key: keyFor(2954))).reasonCode,
         PairingQrResultCodes.notRecognized,
       );
     });
@@ -239,6 +246,10 @@ void main() {
         _line(ref: 'evil.test#aaaaaaaaaaaaaaaa'):
             SupabaseInputResultCodes.notProjectUrl,
         _line(key: ''): SupabaseInputResultCodes.notPublishableKey,
+        _line(key: ' $_pub'): SupabaseInputResultCodes.notPublishableKey,
+        _line(key: '$_pub '): SupabaseInputResultCodes.notPublishableKey,
+        _line(ref: ' $_ref'): SupabaseInputResultCodes.notProjectUrl,
+        _line(ref: '$_ref '): SupabaseInputResultCodes.notProjectUrl,
         _line(key: 'abc'): SupabaseInputResultCodes.notPublishableKey,
       };
       bad.forEach((String text, String code) {
