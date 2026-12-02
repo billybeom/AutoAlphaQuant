@@ -148,19 +148,29 @@ FgsNotice buildFgsNotice(FgsStatus s) {
   );
 }
 
-/// 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못한 기동의 알림([headline] = 엔진 거부 글자 그대로 · 빈 글자 = ArgumentError).
+/// 🆕 미결 275(설계 13 §8 R299 · 🆕 R314 종류별 글자) — 원장을 열지 못한 기동의 알림([guide] = 계약 글자 한 벌 · [code] = 까닭 코드 ·
+/// 빈 코드 = ArgumentError).
 ///
-/// 🔴 원장이 없으니 실행 모드 · 운영 방식 · 마지막 대사를 **모른다** — 모드 표지도 «대사 전» 도 붙이지 않는다(지어내지 않는다).
+/// 🔴 원장이 없으니 실행 모드 · 운영 방식 · 마지막 대사를 **모른다** — 모드 자리에 «모드 모름»(표지 0 = 실전 × 자동 매매로 읽히지 않게) ·
+///    «대사 전» 은 붙이지 않는다(지어내지 않는다).
+/// 🔴 «앱 데이터를 지우지 마세요»가 늘 함께 — 셸이 선 폰에서는 이 알림이 까닭을 말하는 유일한 자리다.
 /// 🔴 채널 = `ops_status` — P0 채널은 알림 행이 있을 때만이고, 여기서 쓰면 프로세스가 뜰 때마다 다시 울린다(경보 피로) ·
 ///    탭 = 알림 수신함(기동 거부 알림과 같다).
-FgsNotice buildFgsLedgerRefusedNotice(String headline) {
-  final String text = headline.trim();
-  if (text.isEmpty) {
-    throw ArgumentError.value(headline, 'headline', '엔진 거부 글자가 있어야 한다');
+FgsNotice buildFgsLedgerRefusedNotice({
+  required LedgerOpenGuide guide,
+  required String code,
+}) {
+  if (code.trim().isEmpty) {
+    throw ArgumentError.value(code, 'code', '까닭 코드가 있어야 한다');
   }
   return FgsNotice(
     channel: FgsChannel.opsStatus,
-    text: text,
+    text: <String>[
+      ModeMarkerText.unknown,
+      guide.headline,
+      LedgerOpenRefusalText.keepData,
+      code.trim(),
+    ].join(' · '),
     level: UiLevel.blocked,
     link: AppRoutes.alertsInbox,
   );

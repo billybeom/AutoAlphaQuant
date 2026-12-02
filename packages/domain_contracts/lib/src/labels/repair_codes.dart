@@ -88,7 +88,7 @@ abstract final class RepairInputResultCodes {
 /// 🔴 X1 길 다섯([dbOpenFailed] · [sqliteIntegrity] · [stampChainBroken] · [restoreRollback] · [archiveDiverged])은 기동 거부 글자로도
 ///    나간다(data_sync `migration/x1_startup.dart:39-41` → FGS 머리말) · X5 길 = [contentMismatch] · [formatVersion] · 할 일 없음 = [clean].
 abstract final class LedgerBoundaryReasonCodes {
-  /// 원장 파일이 열리지 않았다.
+  /// 원장 파일이 열리지 않았다 — 🆕 v1.46(01 §54) 입출력 · 손상 하나(판 · 이주 · 본문 · 계열이 다른 파일 = `LedgerOpenRefusalCodes` · X1 아님).
   static const String dbOpenFailed = 'DB_OPEN_FAILED';
 
   /// `PRAGMA integrity_check` 가 ok 가 아니다.

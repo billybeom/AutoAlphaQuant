@@ -129,7 +129,13 @@ void main() {
           ...scripts.skip(4),
         ],
       ),
-      throwsA(isA<SqliteException>()),
+      throwsA(
+        isA<LedgerOpenRefusal>().having(
+          (LedgerOpenRefusal e) => e.cause,
+          'cause',
+          isA<SqliteException>(),
+        ),
+      ),
     );
     expect(_tableCount(db), 0);
     expect(_pragma(db, 'application_id'), 0);

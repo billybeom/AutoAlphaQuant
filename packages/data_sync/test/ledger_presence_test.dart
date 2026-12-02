@@ -269,7 +269,13 @@ void main() {
       at('x.sqlite-wal').writeAsBytesSync(wal);
       expect(
         () => openLedgerDatabase(at('x.sqlite').path),
-        throwsA(isA<SqliteException>()),
+        throwsA(
+          isA<LedgerOpenRefusal>().having(
+            (LedgerOpenRefusal e) => e.cause,
+            'cause',
+            isA<SqliteException>(),
+          ),
+        ),
       );
       expect(at('x.sqlite').readAsBytesSync(), isNot(Uint8List(body.length)));
       expect(at('x.sqlite-wal').existsSync(), isFalse);
@@ -431,7 +437,13 @@ void main() {
     test('원장 폴더가 없으면 실패 그대로(폴더를 만들지 않는다)', () {
       expect(
         () => openLocalLedger('${dir.path}/없는폴더', RunMode.live),
-        throwsA(isA<SqliteException>()),
+        throwsA(
+          isA<LedgerOpenRefusal>().having(
+            (LedgerOpenRefusal e) => e.cause,
+            'cause',
+            isA<SqliteException>(),
+          ),
+        ),
       );
       expect(Directory('${dir.path}/없는폴더').existsSync(), isFalse);
     });

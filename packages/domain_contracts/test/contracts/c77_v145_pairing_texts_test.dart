@@ -90,10 +90,14 @@ const Set<String> _unsure = <String>{
 
 void main() {
   group('C-77 뷰어 페어링 글자 (01 §53)', () {
-    test('C-77 ① 판 · 표본 — 1.45.0 · 403(버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.45.0');
-      expect(FixturePaths.all, hasLength(403));
-      expect(allFixtureFilesOnDisk(), hasLength(403));
+    // 🔵 v1.46(01 §54) — 판 글자 · 수 고정 = 최신 창 시험(C-78 ①)만 · 여기는 «1.45.0 이상 · 403 이상 · 봉투 판 = 계약 판».
+    test('C-77 ① 판 · 표본 — 1.45.0 이상 · 403 이상 · 봉투 판 = 계약 판', () {
+      expect(
+        int.parse(contractVersion.split('.')[1]),
+        greaterThanOrEqualTo(45),
+      );
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(403));
+      expect(allFixtureFilesOnDisk().length, FixturePaths.all.length);
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

@@ -12,7 +12,14 @@ import 'package:core_engine/core_engine.dart'
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart' show openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
-    show AppRoutes, FeatureFlags, LedgerFile, OperatingMode, RunMode, UiLevel;
+    show
+        AppRoutes,
+        FeatureFlags,
+        LedgerFile,
+        LedgerOpenRefusalText,
+        OperatingMode,
+        RunMode,
+        UiLevel;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -62,6 +69,11 @@ class _Native {
   }
 }
 
+FgsNotice _anyNotice() => buildFgsLedgerRefusedNotice(
+  guide: LedgerOpenRefusalText.askSupport,
+  code: 'X',
+);
+
 WakeEvent _start() => WakeEvent(
   reason: WakeReason.start,
   firedAtUtc: DateTime.fromMillisecondsSinceEpoch(1, isUtc: true),
@@ -108,12 +120,24 @@ void main() {
   void heal(LedgerFile f) =>
       _sql(file(f), 'PRAGMA application_id = ${f.applicationId}');
 
-  final Map<Object?, Object?> refusedNotice = <Object?, Object?>{
+  Map<Object?, Object?> noticeOf(String text) => <Object?, Object?>{
     'channel': 'ops_status',
-    'text': 'DB_OPEN_FAILED',
+    'text': text,
     'level': UiLevel.blocked.wire,
     'link': AppRoutes.alertsInbox,
   };
+
+  // [spoil] = 다른 계열 → 종류 «이 앱의 원장이 아님».
+  final Map<Object?, Object?> refusedNotice = noticeOf(
+    '모드 모름 · 장부를 열지 못해 멈춤 — 지원을 요청해 주세요 · '
+    '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_NOT_OURS',
+  );
+
+  // data_sync 의 거부가 아닌 것(형이 없는 던짐) = «열리지 않았다».
+  final Map<Object?, Object?> unknownNotice = noticeOf(
+    '모드 모름 · 장부를 열지 못해 멈춤 — 저장 공간을 확인하고 다시 켜 주세요 · '
+    '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · DB_OPEN_FAILED',
+  );
 
   // 망에 가지 않는 신뢰 시각(연결 칸 없음).
   AnchoredTrustedClock offline() => operatorTrustedClock(
@@ -157,10 +181,61 @@ void main() {
         await h(_start());
         expect(refusal.value, isNull);
         expect(native.posted, hasLength(2));
-        expect(native.posted.last['text'], isNot(contains('DB_OPEN_FAILED')));
+        expect(
+          native.posted.last['text'],
+          isNot(contains(LedgerOpenRefusalText.keepData)),
+        );
         expect(native.log, isNot(contains('clearFgs')));
       },
     );
+
+    test('🔴 까닭이 바뀌면 알림도 바뀐다 — 종류는 깨어날 때마다 다시 본다', () async {
+      seed();
+      spoil(LedgerFile.sim);
+      final WakeHandler h = handler();
+      await refusedBy(h);
+      heal(LedgerFile.sim);
+      _sql(
+        file(LedgerFile.sim),
+        "INSERT INTO schema_version VALUES (99, 't', 'x')",
+      );
+      await refusedBy(h);
+      await refusedBy(h);
+      _sql(
+        file(LedgerFile.sim),
+        'DELETE FROM schema_version WHERE version = 99',
+      );
+      _sql(file(LedgerFile.sim), 'CREATE TABLE stray (x INTEGER)');
+      await refusedBy(h);
+      expect(native.posted, <Map<Object?, Object?>>[
+        refusedNotice,
+        noticeOf(
+          '모드 모름 · 장부를 열지 못해 멈춤 — 앱을 올려 주세요 · '
+          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_NEWER_THAN_APP',
+        ),
+        noticeOf(
+          '모드 모름 · 장부를 열지 못해 멈춤 — 지원을 요청해 주세요 · '
+          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_BODY_MISMATCH',
+        ),
+      ]);
+    });
+
+    test('🔴 «백업 복원»은 손상된 live 하나 — 손상된 모의는 저장 공간 확인', () async {
+      Future<String> textOf(LedgerFile f) async {
+        native.posted.clear();
+        file(f).writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true);
+        await refusedBy(handler());
+        return native.posted.single['text']! as String;
+      }
+
+      seed(live: true);
+      expect(
+        await textOf(LedgerFile.live),
+        '모드 모름 · 장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다 · '
+        '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · DB_OPEN_FAILED',
+      );
+      expect(await textOf(LedgerFile.sim), unknownNotice['text']);
+    });
 
     test('🔴 실행 묶음 있음(live 거부) — 화면 상태를 모의로 세우지 않는다', () async {
       seed(live: true);
@@ -270,7 +345,7 @@ void main() {
 
     test('완성된 알림도 전이 때만 — 상태 알림과 한 줄로 센다', () async {
       final FgsPresenter f = presenter();
-      final FgsNotice n = buildFgsLedgerRefusedNotice('X');
+      final FgsNotice n = _anyNotice();
       expect(await f.showNotice(n), isTrue);
       expect(await f.showNotice(n), isFalse);
       expect(await f.show(ok), isTrue);
@@ -325,7 +400,7 @@ void main() {
         sent.add(n);
         if (postFails) throw StateError('채널');
       }, clear: () async => cleared++);
-      final FgsNotice refused = buildFgsLedgerRefusedNotice('X');
+      final FgsNotice refused = _anyNotice();
       await f.show(ok);
       postFails = true;
       await expectLater(f.showNotice(refused), throwsStateError);
@@ -412,6 +487,20 @@ void main() {
     test('실행 묶음이 못 열렸으면 FGS BLOCKED', () async {
       refusal.value = LedgerOpenRefused(LedgerFile.sim, StateError('x'));
       await tellLedgerRefused(fgs: fgs(), refusal: refusal);
+      expect(native.posted, <Map<Object?, Object?>>[unknownNotice]);
+    });
+
+    test('🔴 실행 묶음의 까닭보다 지금의 live 거부가 앞선다(글자도 그 까닭)', () async {
+      seed(live: true);
+      spoil(LedgerFile.live);
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      refusal.value = LedgerOpenRefused(LedgerFile.sim, StateError('x'));
+      await tellLedgerRefused(
+        fgs: fgs(),
+        runtime: OperatorRuntime(files: files, clock: clock),
+        refusal: refusal,
+      );
       expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
     });
 
@@ -454,7 +543,7 @@ void main() {
         addTearDown(files.close);
         final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
         await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
-        expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+        expect(native.posted, <Map<Object?, Object?>>[unknownNotice]);
         expect(refusal.value?.file, LedgerFile.live);
         expect(files.sim.select('SELECT total_changes() AS n').single['n'], 0);
         expect(file(LedgerFile.live).existsSync(), isFalse);
@@ -503,7 +592,7 @@ void main() {
         rt.view.value = viewOf(live);
         await expectLater(wake(_start()), throwsA(isA<LedgerOpenRefused>()));
         expect(rt.view.value, isNull, reason: '사라진 파일에 쓰지 않게');
-        expect(native.posted.last, refusedNotice);
+        expect(native.posted.last, unknownNotice);
       },
     );
 
@@ -516,7 +605,7 @@ void main() {
         ..execute('DROP TABLE mode_transition');
       final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
       await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
-      expect(native.posted, <Map<Object?, Object?>>[refusedNotice]);
+      expect(native.posted, <Map<Object?, Object?>>[unknownNotice]);
       expect(refusal.value?.file, LedgerFile.sim);
     });
 

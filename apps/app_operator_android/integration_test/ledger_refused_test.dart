@@ -1,5 +1,5 @@
 // 🆕 미결 275(설계 13 §8 R299) 에뮬레이터 확인 — 실제 호스트(Kotlin FGS · 기억한 알림)에서 원장을 열지 못한 기동:
-//   ① 모의 운영 원장 → FGS «정상» ② live 파일이 다른 계열 → FGS = `DB_OPEN_FAILED`(BLOCKED · 앞 «정상»이 남지 않는다) · 빈 화면 한 줄
+//   ① 모의 운영 원장 → FGS «정상» ② live 파일이 다른 계열 → FGS = 종류별 글자(🆕 R314 · BLOCKED · 앞 «정상»이 남지 않는다) · 빈 화면
 //   ③ 온보딩 전 원장 + 다른 계열 live → 거부 → live 를 치움 → FGS = 앱 이름만(기억한 거부를 걷는다).
 //
 // 🔴 로컬 실측용(CI 밖 — 기기가 있어야 돈다) · 키 · 계좌 0 · 바깥 망 0 · 앱의 실제 원장 폴더를 만지지 않는다(시험 폴더 둘).
@@ -13,11 +13,10 @@ import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/system_clock.dart';
 import 'package:app_operator_android/main.dart';
 import 'package:app_operator_android/platform/platform.dart';
-import 'package:core_engine/core_engine.dart' show OperationsTexts;
 import 'package:data_sync/data_sync.dart'
     show ModeAxis, SqliteModeStore, openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
-    show ExecPolicy, LedgerFile, OperatingMode, RunMode;
+    show ExecPolicy, LedgerFile, LedgerOpenRefusalText, OperatingMode, RunMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,9 +47,7 @@ void main() {
     db.close();
   }
 
-  testWidgets('🔴 live 거부 → FGS = DB_OPEN_FAILED · 빈 화면 한 줄', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('🔴 live 거부 → FGS = 종류별 글자 · 빈 화면', (WidgetTester tester) async {
     final String dir = await freshDir('r299_it_a');
     final LedgerFiles files = LedgerFiles.open(dir, clock: clock);
     addTearDown(files.close);
@@ -88,10 +85,14 @@ void main() {
       ProviderScope(child: AutoAlphaQuantOperatorApp(refusal: refusal)),
     );
     await tester.pump();
-    expect(
-      find.text(OperationsTexts.rejected(const <String>['DB_OPEN_FAILED'])),
-      findsOneWidget,
-    );
+    for (final String line in <String>[
+      LedgerOpenRefusalText.title,
+      LedgerOpenRefusalText.keepData,
+      LedgerOpenRefusalText.askSupport.todo,
+      'LEDGER_NOT_OURS',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
     await _pause('IT_R299_REFUSED');
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -119,7 +119,10 @@ void main() {
       final X1Startup a = x1StartupOf(
         db,
         journal(),
-        boundary: ledgerBoundaryOf(dbOpened: false),
+        boundary: ledgerBoundaryOf(
+          dbOpened: false,
+          refusal: LedgerOpenKind.openFailed,
+        ),
       );
       expect(a.refusals, <String>['DB_OPEN_FAILED']);
       expect(a.mayStart, isFalse);
@@ -158,7 +161,10 @@ void main() {
         x1StartupOf(
           db,
           journal(),
-          boundary: ledgerBoundaryOf(dbOpened: false),
+          boundary: ledgerBoundaryOf(
+            dbOpened: false,
+            refusal: LedgerOpenKind.openFailed,
+          ),
         ).refusals,
         <String>['DB_OPEN_FAILED', 'X1_DEMOTED'],
       );

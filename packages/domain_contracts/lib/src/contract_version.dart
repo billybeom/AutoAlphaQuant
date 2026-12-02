@@ -352,12 +352,17 @@
 //    (`pairing_qr_result`) · 🆕 `viewer_pairing_text.dart` `ViewerPairingText`(V-01 글자 · 등급 카탈로그 — 모르는 코드도 문장) · 🆕 C-77 · 픽스처
 //    403(버전 줄만) — 🆕 tool/gen_v145_pairing_texts_fixtures.py. 🔴 조립(S06 슬롯 · V-01 스캔 · 페어링 클라이언트) 0 · DTO 칸 · 라우트 · SQL ·
 //    DDL · `ui_*` · 수치 0.
+// 🆕 '1.46.0'(원장을 열지 못한 까닭의 종류별 글자 · 01 §54 · 13 §8 R314 · 발주자 위임 2026-11-14 — 권고대로) — 미결 275 ⓐ · 294 ⓐ 글자:
+//    🆕 `labels/ledger_open_codes.dart` `LedgerOpenRefusalCodes` 5(`ledger_open_refusal` · 여섯째 = `DB_OPEN_FAILED` 한 벌) · 🆕
+//    `ledger_open_refusal_text.dart` `LedgerOpenRefusalText` · `LedgerOpenGuide`(FGS 머리 넷 · 할 일 넷 · 제목 · «앱을 지우거나 앱 데이터를 지우지 마세요») ·
+//    `EngineWakeText` · `ModeMarkerText.unknown` · 🆕 C-78 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v146_ledger_open_fixtures.py. 🔴 «복원»을
+//    말하는 글자 = 실계좌 장부 ∧ 손상 하나(시키지 않는다) · 새 DTO · 칸 · 창구 · 라우트 · 동작 · DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.45.0';
+const String contractVersion = '1.46.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

@@ -1,6 +1,6 @@
 // 🆕 미결 295(설계 13 §8 R315) 에뮬레이터 확인 — 실제 파일 시스템 · 실제 호스트(Kotlin FGS)에서 있어야 할 원장이 없는 기동:
 //   ① 첫 실행 = 원장을 만든다(옆 이름이 남지 않는다 · 없는 파일의 «크기»가 «없음»으로 읽힌다) ② 실전으로 넘어간 폰의 실전 파일이 사라짐 →
-//   FGS = `DB_OPEN_FAILED` · 빈 화면 한 줄 · 새로 만들지 않는다 ③ 잘린 실전 파일(0바이트) = 거부 · 그대로 ④ 열린 채 파일이 지워짐
+//   FGS = «열리지 않음» 글자(`DB_OPEN_FAILED` · 🆕 R314) · 빈 화면 · 새로 만들지 않는다 ③ 잘린 실전 파일(0바이트) = 거부 · 그대로 ④ 열린 채 파일이 지워짐
 //   (POSIX 는 지워진다) = 거부 ⑤ 모의를 잃음 = 거부.
 //
 // 🔴 로컬 실측용(CI 밖 — 기기가 있어야 돈다) · 키 · 계좌 0 · 바깥 망 0 · 앱의 실제 원장 폴더를 만지지 않는다(시험 폴더).
@@ -14,10 +14,9 @@ import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/system_clock.dart';
 import 'package:app_operator_android/main.dart';
 import 'package:app_operator_android/platform/platform.dart';
-import 'package:core_engine/core_engine.dart' show OperationsTexts;
 import 'package:data_sync/data_sync.dart' show ModeAxis, SqliteModeStore;
 import 'package:domain_contracts/domain_contracts.dart'
-    show ExecPolicy, LedgerFile, OperatingMode, RunMode;
+    show ExecPolicy, LedgerFile, LedgerOpenRefusalText, OperatingMode, RunMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,10 +114,15 @@ void main() {
       ProviderScope(child: AutoAlphaQuantOperatorApp(refusal: refusal)),
     );
     await tester.pump();
-    expect(
-      find.text(OperationsTexts.rejected(const <String>['DB_OPEN_FAILED'])),
-      findsOneWidget,
-    );
+    // 🆕 R314 — 종류별 글자(사라짐 = «열리지 않음»).
+    for (final String line in <String>[
+      LedgerOpenRefusalText.title,
+      LedgerOpenRefusalText.keepData,
+      LedgerOpenRefusalText.checkStorage.todo,
+      'DB_OPEN_FAILED',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
     await _pause('IT_R315_LOST');
     await tester.pumpWidget(const SizedBox.shrink());
   });

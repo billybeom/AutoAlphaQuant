@@ -1,45 +1,53 @@
-// 셸이 없을 때의 빈 화면(E11p3d-1 · R104) — 🆕 미결 275(설계 13 §8 R299) 원장을 열지 못했으면 그 까닭을 한 줄로 말한다.
+// 셸이 없을 때의 빈 화면(E11p3d-1 · R104) — 🆕 미결 275(설계 13 §8 R299) 원장을 열지 못했으면 그 까닭을 말한다.
 //
-// 🔴 사용자에게 보이는 한국어 문구를 여기서 만들지 않는다(금지 2항) — 타깃 식별용 ASCII + 엔진 글자(`OperationsTexts.rejected` —
-//    `S05` 엔진 제어 줄과 같은 문장) + 엔진 거부 코드(FGS 알림과 같은 것)뿐.
-// 🔴 경로 · SQL · 값 0 — 거부의 본문([LedgerOpenRefused.cause])을 읽지 않는다. 버튼 · 링크 0 — 여는 길 · 지우는 길을 만들지 않는다.
+// 🔴 사용자에게 보이는 한국어 문구를 여기서 만들지 않는다(금지 2항) — 타깃 식별용 ASCII + 🆕 R314 계약 글자(`LedgerOpenRefusalText` —
+//    제목 · «앱 데이터를 지우지 마세요» · 종류별 할 일 · 까닭 코드)뿐.
+// 🔴 경로 · SQL · 값 0 — 거부의 본문([LedgerOpenRefused.cause])의 글을 읽지 않는다. 버튼 · 링크 0 — 여는 길 · 지우는 길을 만들지 않는다.
+// 🔴 «앱 데이터를 지우지 마세요»가 할 일보다 앞이다 — 장부가 정본이라 지우면 돌이킬 수 없다(R299 LR1).
 
-import 'package:core_engine/core_engine.dart' show OperationsTexts;
+import 'package:domain_contracts/domain_contracts.dart'
+    show LedgerOpenRefusalText;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import '../engine/fgs_status_source.dart' show kLedgerRefusedCodes;
 import '../engine/ledger_files.dart' show LedgerOpenRefused;
 
 /// 빈 화면.
 class OperatorStub extends StatelessWidget {
   /// 만든다.
-  const OperatorStub({super.key, this.ledgerRefused = false});
+  const OperatorStub({super.key, this.refused});
 
-  /// 원장을 열지 못했나.
-  final bool ledgerRefused;
+  /// 원장을 열지 못한 까닭(열렸으면 null).
+  final LedgerOpenRefused? refused;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Text('AutoAlphaQuant / operator'),
-            if (ledgerRefused) ...<Widget>[
-              const SizedBox(height: 16),
-              Text(
-                OperationsTexts.rejected(kLedgerRefusedCodes),
-                textAlign: TextAlign.center,
-              ),
+  Widget build(BuildContext context) {
+    final LedgerOpenRefused? refused = this.refused;
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Text('AutoAlphaQuant / operator'),
+              if (refused != null)
+                for (final String line in <String>[
+                  LedgerOpenRefusalText.title,
+                  LedgerOpenRefusalText.keepData,
+                  refused.guide.todo,
+                  refused.code,
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(line, textAlign: TextAlign.center),
+                  ),
             ],
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 실행 묶음이 없을 때의 빈 화면(Android 가 아님 · 폴더를 못 얻음 · 원장을 열지 못함 — 엔진은 깨어날 때 다시 시도한다) —
@@ -58,7 +66,7 @@ class OperatorStubOf extends StatelessWidget {
     return ValueListenableBuilder<LedgerOpenRefused?>(
       valueListenable: refusal,
       builder: (BuildContext _, LedgerOpenRefused? refused, Widget? _) =>
-          OperatorStub(ledgerRefused: refused != null),
+          OperatorStub(refused: refused),
     );
   }
 }
