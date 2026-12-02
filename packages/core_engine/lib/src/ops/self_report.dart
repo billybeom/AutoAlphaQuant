@@ -683,8 +683,8 @@ class SelfReportCashFacts {
   /// 그 계좌(`order_intents.account`) KR 브로커 체결(집행일 ≤ 기준일 · `REVERSAL` = 수량 · 비용 음수).
   final List<SimExecution> executions;
 
-  /// 기준일까지 계좌를 모르는 현금 · 체결이 있다(별칭 빈 `cash_flow` 행 · 계좌 빈 의도의 체결 · 살아 있는 수기 체결 — 수기 체결
-  /// 행에는 계좌 칸이 없다) → 그 계좌 원장 현금 = 모름.
+  /// 기준일까지 계좌를 모르는 현금 · 체결이 있다(별칭 빈 `cash_flow` 행 · 계좌 빈 의도의 체결 · 살아 있는 수기 체결 — 그 대금은 아직
+  /// 세지 않는다(01 §8 미결 255 ⓒ · 327)) → 그 계좌 원장 현금 = 모름.
   final bool unattributed;
 }
 

@@ -280,6 +280,25 @@ void main() {
           expect(t.columns, contains(t.axis), reason: t.table);
         }
       }
+      // 🔴 수기 체결 칸 열 = 해시 안(계약 v1.47 · 01 §55 · 미결 255) — `executions` 는 투영 밖 칸이 없다.
+      expect(m['executions']!.$2, isEmpty);
+      expect(
+        _table('executions').columns.sublist(
+          _table('executions').columns.indexOf('price_range_source_date') + 1,
+        ),
+        <String>[
+          'account_alias',
+          'trade_date',
+          'market',
+          'symbol',
+          'side',
+          'strategy_id',
+          'decision_id',
+          'prefilled_fields',
+          'estimated_costs',
+          'note',
+        ],
+      );
       // 🔴 판정 사전 필드는 해시 안(사후 수정 = 변조).
       expect(
         _table('decision_journal').columns,
@@ -288,6 +307,40 @@ void main() {
           'expected_outcome',
           'rule_cited',
         ]),
+      );
+    });
+
+    // 🔵 미결 277(R316 실측) — day_hash 만 보면 해시 판을 올려야 하는 것은 «행이 있는 표의 투영을 바꿀 때»뿐이다(빈 표 = 0 바이트).
+    // 🔴 그래도 이주는 안 된다 — 행 지키개가 이주 앞 파일에서 새 투영을 읽는다(data_sync `LedgerRowGuard` · 277 ⓓ).
+    test('빈 표를 모집단에 더해도 옛 날 day_hash 는 그대로 · 행이 있는 표에 칸을 더하면 바뀐다', () {
+      const LedgerHashTable added = LedgerHashTable(
+        'later_table',
+        axis: 'at',
+        columns: <String>['id', 'at'],
+      );
+      final Map<String, List<String>> day = <String, List<String>>{
+        'executions': <String>[
+          canonicalRow(const <String, Object?>{'a': 1}, const <String>['a']),
+        ],
+      };
+      final String before = dayHashOf(day);
+      for (final List<LedgerHashTable> population in <List<LedgerHashTable>>[
+        <LedgerHashTable>[...kLedgerHashPopulationV1, added],
+        <LedgerHashTable>[added, ...kLedgerHashPopulationV1],
+      ]) {
+        expect(dayHashOf(day, population: population), before);
+      }
+      expect(
+        dayHashOf(<String, List<String>>{
+          'executions': <String>[
+            canonicalRow(
+              const <String, Object?>{'a': 1, 'b': null},
+              const <String>['a', 'b'],
+            ),
+          ],
+        }),
+        isNot(before),
+        reason: 'NULL 이어도 칸 이름이 정규 행에 든다 — 설치 뒤에는 칸을 더할 수 없다',
       );
     });
   });

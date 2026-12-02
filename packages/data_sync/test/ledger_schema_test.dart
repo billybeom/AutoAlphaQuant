@@ -13,6 +13,8 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/manual_fill_row.dart';
+
 DateTime _clock() => DateTime.utc(2026, 10, 21, 9);
 
 int _tableCount(Database db) =>
@@ -437,7 +439,15 @@ void main() {
       const String fill =
           'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin) '
           "VALUES (?, ?, 't', 1, 100, ?)";
-      expect(accepts(db, fill, <Object?>['x1', null, 'MANUAL']), isTrue);
+      expect(
+        accepts(
+          db,
+          'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin, '
+          "$kManualFillColumnsSql) VALUES (?, ?, 't', 1, 100, ?, ${manualFillValuesSql()})",
+          <Object?>['x1', null, 'MANUAL'],
+        ),
+        isTrue,
+      );
       expect(accepts(db, fill, <Object?>['x2', null, 'BROKER']), isFalse);
       expect(
         accepts(open(RunMode.simInternal), fill, <Object?>[
@@ -483,11 +493,15 @@ void main() {
             'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
             "VALUES ('b1', 'i1', 't', 'FILLED')",
           );
-          const String insert =
-              'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin) '
-              "VALUES (?, ?, 't', 1, 100, ?)";
-          const String update =
-              'UPDATE executions SET fill_origin = ?, broker_order_no = ? WHERE execution_id = ?';
+          // 🆕 v1.47 — 수기 행만 칸 일곱이 필수라 출처마다 글자가 다르다(짝만 보려면 나머지 조건은 맞춰 둔다).
+          String insertOf(String w) =>
+              'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin'
+              "${w == 'MANUAL' ? ', $kManualFillColumnsSql' : ''}) VALUES (?, ?, 't', 1, 100, ?"
+              "${w == 'MANUAL' ? ', ${manualFillValuesSql()}' : ''})";
+          String updateOf(String w) =>
+              'UPDATE executions SET fill_origin = ?, broker_order_no = ?, ($kManualFillColumnsSql) = '
+              "(${w == 'MANUAL' ? manualFillValuesSql() : List<String>.filled(7, 'NULL').join(', ')}) "
+              'WHERE execution_id = ?';
           const int check = 275; // SQLITE_CONSTRAINT_CHECK
           // 받음 = null · 거부 = SQLite 확장 결과 코드(🔴 CHECK 의 거부를 외래 키 · NOT NULL 의 거부와 가른다).
           int? refusal(String sql, List<Object?> args) {
@@ -499,7 +513,7 @@ void main() {
             }
           }
 
-          db.execute(insert, <Object?>['base', 'b1', 'BROKER']);
+          db.execute(insertOf('BROKER'), <Object?>['base', 'b1', 'BROKER']);
           final List<String> wires = <String>[
             for (final FillOrigin o in FillOrigin.values) o.wire,
             'simulated',
@@ -512,17 +526,17 @@ void main() {
             final String? wrong = w == 'MANUAL' ? 'b1' : null;
             final int? expected = allowed.contains(w) ? null : check;
             expect(
-              refusal(insert, <Object?>['x-$w', order, w]),
+              refusal(insertOf(w), <Object?>['x-$w', order, w]),
               expected,
               reason: '넣기 $w',
             );
             expect(
-              refusal(update, <Object?>[w, order, 'base']),
+              refusal(updateOf(w), <Object?>[w, order, 'base']),
               expected,
               reason: '고치기 $w',
             );
             expect(
-              refusal(insert, <Object?>['y-$w', wrong, w]),
+              refusal(insertOf(w), <Object?>['y-$w', wrong, w]),
               check,
               reason: '짝 $w — MANUAL ⇔ 브로커 주문 없음',
             );
@@ -538,6 +552,242 @@ void main() {
           );
         },
       );
+    }
+  });
+
+  // 🔴 미결 255(계약 v1.47 · 01 §55 · 설계 13 §8 R316) — 수기 체결만 의도 없이 선다 → 계좌 · 거래일 · 종목 · 방향 · 귀속 · 사유를 제 행이 말한다.
+  group('수기 체결 칸 열 — 실제 SQLite', () {
+    const int check = 275; // SQLITE_CONSTRAINT_CHECK
+    const Map<String, Object?> facts = <String, Object?>{
+      'account_alias': '연금저축',
+      'trade_date': '2026-11-02',
+      'market': 'KR',
+      'symbol': '133690',
+      'side': 'BUY',
+      'strategy_id': 'P0S_B',
+      'decision_id': 'D-1',
+    };
+
+    for (final RunMode mode in RunMode.values) {
+      group(mode.wire, () {
+        late Database db;
+        setUp(() {
+          db = open(mode);
+          db.execute(
+            'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, '
+            'strategy_id, decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, '
+            "updated_at, mode) VALUES ('i1', 'k1', 't', '2026-11-02', 'KR', 'pension', 'P0S_B', 'd1', '133690', "
+            "'BUY', 'LIMIT', 1, 100, 'FILLED', 'cfg', 't', ?)",
+            <Object?>[mode.wire],
+          );
+          db.execute(
+            'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+            "VALUES ('b1', 'i1', 't', 'FILLED')",
+          );
+        });
+
+        int n = 0;
+        // 받음 = null · 거부 = SQLite 확장 결과 코드(CHECK 만 세려고 외래 키 · NOT NULL 과 가른다).
+        int? run(String sql, List<Object?> args) {
+          try {
+            db.execute(sql, args);
+            return null;
+          } on SqliteException catch (e) {
+            return e.extendedResultCode;
+          }
+        }
+
+        int? put(
+          String origin,
+          Map<String, Object?> extra, {
+          String kind = 'ORIGINAL',
+        }) {
+          final Map<String, Object?> row = <String, Object?>{
+            'execution_id': 'x${n++}',
+            'broker_order_no': origin == 'MANUAL' ? null : 'b1',
+            'executed_at': 't',
+            'quantity': 1,
+            'price': 100,
+            'fill_origin': origin,
+            'fill_kind': kind,
+            ...extra,
+          };
+          return run(
+            'INSERT INTO executions (${row.keys.join(', ')}) '
+            'VALUES (${List<String>.filled(row.length, '?').join(', ')})',
+            row.values.toList(),
+          );
+        }
+
+        const List<String> kinds = <String>[
+          'ORIGINAL',
+          'REVERSAL',
+          'RESTATEMENT',
+        ];
+        final List<String> others = <String>[
+          'BROKER',
+          'BROKER_RECOVERED',
+          if (mode != RunMode.live) 'SIMULATED',
+        ];
+
+        test('칸 이름 · 차례 — price_range_source_date 바로 뒤 · 기본값 0 · NOT NULL 0(브로커 행 = NULL)', () {
+          final List<Row> info = db
+              .select('PRAGMA table_info(executions)')
+              .toList();
+          final int at = info.indexWhere(
+            (Row r) => r['name'] == 'price_range_source_date',
+          );
+          expect(<String>[
+            for (final Row r in info.sublist(at + 1)) r['name'] as String,
+          ], kManualFillAllColumns);
+          for (final Row r in info.sublist(at + 1)) {
+            expect(
+              (r['type'], r['notnull'], r['dflt_value']),
+              ('TEXT', 0, null),
+              reason: r['name'] as String,
+            );
+          }
+        });
+
+        test('일곱 칸이 다 있으면 받는다 — 원 기록 · 상쇄 · 다시 적음', () {
+          for (final String kind in kinds) {
+            expect(put('MANUAL', facts, kind: kind), isNull, reason: kind);
+          }
+        });
+
+        for (final String c in kManualFillColumns) {
+          test('$c — 수기 행에 없음 · 빈 글자 · 공백 = 거부(상쇄 · 다시 적음도)', () {
+            for (final String kind in kinds) {
+              for (final Object? v in <Object?>[null, '', '   ']) {
+                expect(
+                  put('MANUAL', <String, Object?>{...facts, c: v}, kind: kind),
+                  check,
+                  reason: '$kind $c=[$v]',
+                );
+              }
+            }
+          });
+
+          test('$c — 브로커 · 복구 · 모의 행은 갖지 않는다(두 벌 금지)', () {
+            for (final String o in others) {
+              expect(put(o, const <String, Object?>{}), isNull, reason: o);
+              for (final Object? v in <Object?>[facts[c], '']) {
+                expect(
+                  put(o, <String, Object?>{c: v}),
+                  check,
+                  reason: '$o $c=[$v]',
+                );
+              }
+            }
+          });
+
+          test('$c — 나중에 지우지도 채우지도 못한다(UPDATE 도 같은 CHECK)', () {
+            expect(put('MANUAL', facts), isNull);
+            expect(put('BROKER', const <String, Object?>{}), isNull);
+            final String sql =
+                'UPDATE executions SET $c = ? WHERE fill_origin = ?';
+            expect(run(sql, <Object?>[null, 'MANUAL']), check);
+            expect(run(sql, <Object?>['', 'MANUAL']), check);
+            expect(run(sql, <Object?>[facts[c], 'BROKER']), check);
+            expect(run(sql, <Object?>[facts[c], 'MANUAL']), isNull);
+          });
+        }
+
+        test('side — BUY · SELL 만', () {
+          for (final OrderSide s in OrderSide.values) {
+            expect(
+              put('MANUAL', <String, Object?>{...facts, 'side': s.wire}),
+              isNull,
+              reason: s.wire,
+            );
+          }
+          for (final String s in <String>['buy', 'HOLD', 'B']) {
+            expect(
+              put('MANUAL', <String, Object?>{...facts, 'side': s}),
+              check,
+              reason: s,
+            );
+          }
+        });
+
+        test('prefilled_fields · note — 수기 행만 · 없어도 된다', () {
+          for (final String c in kManualFillOptionalColumns) {
+            expect(
+              put('MANUAL', <String, Object?>{...facts, c: 'x'}),
+              isNull,
+              reason: c,
+            );
+            for (final String o in others) {
+              expect(put(o, <String, Object?>{c: 'x'}), check, reason: '$o $c');
+            }
+          }
+        });
+
+        test('trade_date — YYYY-MM-DD 만(글자 순서 = 날짜 순서라야 «그날까지»를 센다)', () {
+          for (final String d in <String>[
+            '2026-1-2',
+            '20261102',
+            '2026/11/02',
+            '2026-11-02T00:00:00Z',
+            ' 2026-11-02',
+            '어제',
+          ]) {
+            expect(
+              put('MANUAL', <String, Object?>{...facts, 'trade_date': d}),
+              check,
+              reason: d,
+            );
+          }
+        });
+
+        test('estimated_costs — 수기 추정 행이면 반드시 · 그 밖(수기 실입력 · 브로커 추정)이면 없음', () {
+          for (final CostSource source in CostSource.values) {
+            final bool required = source == CostSource.estimated;
+            for (final (Object? v, bool ok) in <(Object?, bool)>[
+              (null, !required),
+              ('["tax"]', required),
+              ('', false),
+              ('  ', false),
+            ]) {
+              expect(
+                put('MANUAL', <String, Object?>{
+                  ...facts,
+                  'cost_source': source.wire,
+                  'estimated_costs': v,
+                }),
+                ok ? isNull : check,
+                reason: 'MANUAL ${source.wire} [$v]',
+              );
+            }
+            for (final String o in others) {
+              for (final Object? v in <Object?>[null, '["tax"]']) {
+                expect(
+                  put(o, <String, Object?>{
+                    'cost_source': source.wire,
+                    'estimated_costs': v,
+                  }),
+                  v == null ? isNull : check,
+                  reason: '$o ${source.wire} [$v]',
+                );
+              }
+            }
+          }
+        });
+
+        test('🔴 원 행을 베껴 상쇄할 때 새 칸을 빠뜨리면 거부 · 다 베끼면 받는다', () {
+          expect(put('MANUAL', facts), isNull);
+          String copy(String id, String cols) =>
+              'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, '
+              "fill_origin, fill_kind, reverses_fill_id$cols) SELECT '$id', broker_order_no, executed_at, "
+              "quantity, price, fill_origin, 'REVERSAL', execution_id$cols FROM executions "
+              "WHERE fill_origin = 'MANUAL' AND fill_kind = 'ORIGINAL'";
+          expect(run(copy('r1', ''), const <Object?>[]), check);
+          expect(
+            run(copy('r2', ', $kManualFillColumnsSql'), const <Object?>[]),
+            isNull,
+          );
+        });
+      });
     }
   });
 

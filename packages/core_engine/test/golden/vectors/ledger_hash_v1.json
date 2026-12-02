@@ -210,7 +210,31 @@
       "during_halt": {
        "i": 0
       },
-      "price_range_source_date": null
+      "price_range_source_date": null,
+      "account_alias": {
+       "s": "main"
+      },
+      "trade_date": {
+       "s": "2026-11-02"
+      },
+      "market": {
+       "s": "KR"
+      },
+      "symbol": {
+       "s": "133690"
+      },
+      "side": {
+       "s": "BUY"
+      },
+      "strategy_id": {
+       "s": "P0S_B"
+      },
+      "decision_id": {
+       "s": "D-1"
+      },
+      "prefilled_fields": null,
+      "estimated_costs": null,
+      "note": null
      },
      {
       "execution_id": {
@@ -251,7 +275,7 @@
        "i": 0
       },
       "cost_source": {
-       "s": "USER_ENTERED"
+       "s": "ESTIMATED"
       },
       "off_hour_trade": {
        "i": 0
@@ -259,7 +283,37 @@
       "during_halt": {
        "i": 0
       },
-      "price_range_source_date": null
+      "price_range_source_date": null,
+      "account_alias": {
+       "s": "\uc5f0\uae08\uc800\ucd95"
+      },
+      "trade_date": {
+       "s": "2026-10-30"
+      },
+      "market": {
+       "s": "KR"
+      },
+      "symbol": {
+       "s": "411060"
+      },
+      "side": {
+       "s": "SELL"
+      },
+      "strategy_id": {
+       "s": "P0S_C"
+      },
+      "decision_id": {
+       "s": "D-1"
+      },
+      "prefilled_fields": {
+       "s": "[\"quantity\"]"
+      },
+      "estimated_costs": {
+       "s": "[\"tax\"]"
+      },
+      "note": {
+       "s": "\uc2dc\uac04\uc678 \"\ub2e8\uc8fc\" 1\uc904"
+      }
      }
     ],
     "cash_flow": [
@@ -421,8 +475,8 @@
    },
    "lines": {
     "executions": [
-     "{\"advice_id\":null,\"authored_at\":\"2026-11-01T15:00:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"USER_ENTERED\",\"during_halt\":0,\"executed_at\":\"2026-11-01T15:00:00.000Z\",\"execution_id\":\"E-1\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"off_hour_trade\":0,\"price\":100000.0,\"price_range_source_date\":null,\"quantity\":1,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"tax\":0.0}",
-     "{\"advice_id\":null,\"authored_at\":\"2026-11-02T00:10:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"USER_ENTERED\",\"during_halt\":0,\"executed_at\":\"2026-11-02T00:10:00.000Z\",\"execution_id\":\"E-2\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"off_hour_trade\":0,\"price\":15050.5,\"price_range_source_date\":null,\"quantity\":3,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"tax\":0.0}"
+     "{\"account_alias\":\"main\",\"advice_id\":null,\"authored_at\":\"2026-11-02T00:10:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"USER_ENTERED\",\"decision_id\":\"D-1\",\"during_halt\":0,\"estimated_costs\":null,\"executed_at\":\"2026-11-02T00:10:00.000Z\",\"execution_id\":\"E-2\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"market\":\"KR\",\"note\":null,\"off_hour_trade\":0,\"prefilled_fields\":null,\"price\":15050.5,\"price_range_source_date\":null,\"quantity\":3,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"side\":\"BUY\",\"strategy_id\":\"P0S_B\",\"symbol\":\"133690\",\"tax\":0.0,\"trade_date\":\"2026-11-02\"}",
+     "{\"account_alias\":\"\uc5f0\uae08\uc800\ucd95\",\"advice_id\":null,\"authored_at\":\"2026-11-01T15:00:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"ESTIMATED\",\"decision_id\":\"D-1\",\"during_halt\":0,\"estimated_costs\":\"[\\\"tax\\\"]\",\"executed_at\":\"2026-11-01T15:00:00.000Z\",\"execution_id\":\"E-1\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"market\":\"KR\",\"note\":\"\uc2dc\uac04\uc678 \\\"\ub2e8\uc8fc\\\" 1\uc904\",\"off_hour_trade\":0,\"prefilled_fields\":\"[\\\"quantity\\\"]\",\"price\":100000.0,\"price_range_source_date\":null,\"quantity\":1,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"side\":\"SELL\",\"strategy_id\":\"P0S_C\",\"symbol\":\"411060\",\"tax\":0.0,\"trade_date\":\"2026-10-30\"}"
     ],
     "cash_flow": [
      "{\"account_alias\":\"main\",\"amount\":100000.0,\"currency\":\"KRW\",\"flow_id\":\"F-1\",\"kind\":\"DEPOSIT\",\"note\":\"\uc6d4 \ub0a9\uc785 \\\"10\ub9cc\\\" \\\\ \ud0ed\\t\uc904\\n\ud83d\udd34 \ub05d\\u0001\",\"recorded_at\":\"2026-11-02T14:59:59.999Z\",\"source_event_id\":null,\"trade_date\":\"2026-11-02\"}"
@@ -441,9 +495,9 @@
      "{\"quantity\":3,\"report_id\":\"R-1\",\"symbol\":\"069500\"}"
     ]
    },
-   "day_hash": "d9c2623cd24dccffb8bddc1bb438c2f37e8577ecdb109031ba3f697d0f28b6df",
+   "day_hash": "6f56e9df5e568bcd4ef4d68630de72cf71a2b299490468122605adb7760101fb",
    "row_counts": "{\"advice\":0,\"advice_transition\":0,\"cash_flow\":1,\"decision_journal\":0,\"decision_log\":1,\"executions\":2,\"external_holding\":0,\"handover_session\":0,\"ledger_event\":0,\"operating_mode_transition\":0,\"operating_param_log\":1,\"order_intents\":0,\"rebalance_event\":0,\"self_report_balance\":1,\"self_report_line\":2,\"trades\":0}",
-   "chain_hash": "9aaf217e01c6c46dde5ac424362208b951db566894c3f5527a81236f28869100"
+   "chain_hash": "b84d09098d3e169953f81916ec9367de57b08315d4946125f439ed2b24394d87"
   },
   {
    "date": "2026-11-03",
@@ -451,7 +505,7 @@
    "lines": {},
    "day_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "row_counts": "{\"advice\":0,\"advice_transition\":0,\"cash_flow\":0,\"decision_journal\":0,\"decision_log\":0,\"executions\":0,\"external_holding\":0,\"handover_session\":0,\"ledger_event\":0,\"operating_mode_transition\":0,\"operating_param_log\":0,\"order_intents\":0,\"rebalance_event\":0,\"self_report_balance\":0,\"self_report_line\":0,\"trades\":0}",
-   "chain_hash": "0319429a9e53961d81ac84a8c5b3377d30c23a4b56497b92dc23707e78034c5a"
+   "chain_hash": "b3bf53ef47c6eb64dbec10d72e0a8adb224faf5620e3abd40fc5997f361e8058"
   },
   {
    "date": "2026-11-04",
@@ -504,7 +558,31 @@
       "during_halt": {
        "i": 0
       },
-      "price_range_source_date": null
+      "price_range_source_date": null,
+      "account_alias": {
+       "s": "main"
+      },
+      "trade_date": {
+       "s": "2026-11-02"
+      },
+      "market": {
+       "s": "KR"
+      },
+      "symbol": {
+       "s": "133690"
+      },
+      "side": {
+       "s": "BUY"
+      },
+      "strategy_id": {
+       "s": "P0S_B"
+      },
+      "decision_id": {
+       "s": "D-1"
+      },
+      "prefilled_fields": null,
+      "estimated_costs": null,
+      "note": null
      }
     ],
     "order_intents": [
@@ -566,20 +644,20 @@
    },
    "lines": {
     "executions": [
-     "{\"advice_id\":null,\"authored_at\":\"2026-11-03T15:00:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"USER_ENTERED\",\"during_halt\":0,\"executed_at\":\"2026-11-03T15:00:00.000Z\",\"execution_id\":\"E-3\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"off_hour_trade\":0,\"price\":0.30000000000000004,\"price_range_source_date\":null,\"quantity\":2,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"tax\":0.0}"
+     "{\"account_alias\":\"main\",\"advice_id\":null,\"authored_at\":\"2026-11-03T15:00:00.000Z\",\"authored_by_device_id\":\"dev-1\",\"backdate_trading_days\":0,\"broker_order_no\":null,\"commission\":0.0,\"cost_source\":\"USER_ENTERED\",\"decision_id\":\"D-1\",\"during_halt\":0,\"estimated_costs\":null,\"executed_at\":\"2026-11-03T15:00:00.000Z\",\"execution_id\":\"E-3\",\"fill_kind\":\"ORIGINAL\",\"fill_origin\":\"MANUAL\",\"market\":\"KR\",\"note\":null,\"off_hour_trade\":0,\"prefilled_fields\":null,\"price\":0.30000000000000004,\"price_range_source_date\":null,\"quantity\":2,\"restates_fill_id\":null,\"reverses_fill_id\":null,\"side\":\"BUY\",\"strategy_id\":\"P0S_B\",\"symbol\":\"133690\",\"tax\":0.0,\"trade_date\":\"2026-11-02\"}"
     ],
     "order_intents": [
      "{\"account\":\"main\",\"config_hash\":\"cfg_plan\",\"created_at\":\"2026-11-04T00:10:00.000Z\",\"decision_id\":\"B-REBAL-2026-10-30@2026-11-04\",\"dry_run\":0,\"idempotency_key\":\"k-1\",\"intent_id\":\"I-1\",\"limit_price\":10000000000000000.0,\"market\":\"KR\",\"mode\":\"LIVE\",\"operating_mode\":\"AUTO_TRADE\",\"order_type\":\"LIMIT\",\"quantity\":2,\"side\":\"BUY\",\"sizing_binding\":null,\"strategy_id\":\"P0S_B\",\"symbol\":\"133690\",\"trade_date\":\"2026-11-04\"}"
     ]
    },
-   "day_hash": "475823377768516f2a69094bc39dfb677932aaa820920c3c83c70705361aefb0",
+   "day_hash": "1073271c1d8f476628808af3a753a941c4ad00cafed9f93af3eea046c2a79426",
    "row_counts": "{\"advice\":0,\"advice_transition\":0,\"cash_flow\":0,\"decision_journal\":0,\"decision_log\":0,\"executions\":1,\"external_holding\":0,\"handover_session\":0,\"ledger_event\":0,\"operating_mode_transition\":0,\"operating_param_log\":0,\"order_intents\":1,\"rebalance_event\":0,\"self_report_balance\":0,\"self_report_line\":0,\"trades\":0}",
-   "chain_hash": "e73f1bfa5d4628025b7f4ec4626b756624cc2e3670fa0acbd671273440c6d8c9"
+   "chain_hash": "05d84fc25bb9fae095213aa29b41bc52313e020d4e32a1540ca71ed93822414d"
   }
  ],
  "stamp": {
-  "chain": "e73f1bfa5d4628025b7f4ec4626b756624cc2e3670fa0acbd671273440c6d8c9",
-  "display": "chn_e73f\u2026c9",
-  "carry": "e73f1bfa5d462802"
+  "chain": "05d84fc25bb9fae095213aa29b41bc52313e020d4e32a1540ca71ed93822414d",
+  "display": "chn_05d8\u20264d",
+  "carry": "05d84fc25bb9fae0"
  }
 }

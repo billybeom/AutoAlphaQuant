@@ -1,13 +1,13 @@
 // 🔴 생성 파일 — 손으로 고치지 않는다. `python -I tool/make_local_schema.py <02 경로>` 로 다시 만든다.
 //
 // 로컬 원장 스키마 v1 자산(설계 13 §8 R19 E9-10 · R20 Q0·Q2 · E9c).
-// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `21ed055c4f24a2a973581eb743fa56035eb5d234a180e616bdd9c40207ac8b49`
+// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `54d0809a2c44a678c70414dd1cf23c17d7732fa202d6d7128e340918fa9fb9e0`
 //    ```sql 블록 2~9(1번 PRAGMA 블록 제외 — 연결 설정은 `openLedgerDatabase` · §2-7 이후 배치 블록 제외) · 정정 0(02 v2.33 본문이 `executions.broker_order_no` NULL 허용 — R20 Q2)
 // ② 배치 — `packages/domain_contracts/ddl/` LIVE 판 원문(SIM 판은 `ledgerDdlFor`):
 //    batch_a_decision_mode.sql sha256 `8ffb88f7957cc9baf835935f3c253b5c297990a25e99226ce37a91d48d1e5004`
 //    batch_b_plan_command.sql sha256 `f05a26c489df40de92c693b221696fb7fa7ce4c5657659e11bbc38a121009df3`
 //    batch_c_x2_x5_local.sql sha256 `4b1a9869a354d44bf5360d8abfeca36849c11575dbddb61fbc854181604b1dd2`
-//    batch_f_x7_advisory.sql sha256 `00b49f693d6c33f8368fe4e9bdd782d3de04c5586c1b1460a0be10576f508be1`
+//    batch_f_x7_advisory.sql sha256 `e78ed9431fcabf686551e7158a9ce924816ef15df00856b4616a043abd8adc7e`
 //    batch_g_market_data.sql sha256 `0a7844b0398e722184b61629d80db18e20cbec4f56952e22f27e363a6210b90e`
 // 🔴 배치 사본은 data_sync 시험이 `domain_contracts/ddl` 과 바이트 대조한다.
 
@@ -246,7 +246,7 @@ CREATE TABLE IF NOT EXISTS executions (
     FOREIGN KEY (broker_order_no) REFERENCES broker_orders(broker_order_no)
 );
 
--- ── 02_데이터모델.md L295-313 ──
+-- ── 02_데이터모델.md L296-314 ──
 CREATE TABLE IF NOT EXISTS positions (
     market          TEXT NOT NULL,
     symbol          TEXT NOT NULL,
@@ -267,7 +267,7 @@ CREATE TABLE IF NOT EXISTS positions (
     PRIMARY KEY (market, symbol, strategy_id)
 );
 
--- ── 02_데이터모델.md L334-380 ──
+-- ── 02_데이터모델.md L335-381 ──
 -- (positions 계속)
 
 -- 🔴 매일 저장. 소급 복원 불가
@@ -316,7 +316,7 @@ CREATE TABLE IF NOT EXISTS trades (
     holding_days    INTEGER NOT NULL
 );
 
--- ── 02_데이터모델.md L386-728 ──
+-- ── 02_데이터모델.md L387-729 ──
 CREATE TABLE IF NOT EXISTS strategy_state_log (
     log_id               TEXT NOT NULL PRIMARY KEY,
     strategy_id          TEXT NOT NULL,
@@ -1210,6 +1210,36 @@ ALTER TABLE executions ADD COLUMN during_halt      INTEGER NOT NULL DEFAULT 0 CH
                         -- 🆕 B9 — 🔴 **사후 판정 불가**. 킬스위치·HALT 활성 구간에 authored 된 기록에
                         --    엔진이 **접수 시점에** 1을 찍는다. 재개 게이트는 이 행 전량의 저널 완료를 요구한다
 ALTER TABLE executions ADD COLUMN price_range_source_date TEXT;   -- 🆕 B4 — 🔴 가격 검증의 근거일
+-- 🆕 v1.47(01 §55 · 미결 255 · 설계 13 §8 R316) 수기 체결이 스스로 말하는 칸 열 — 의도 없이 선 사실의 계좌 · 거래일 · 종목 · 방향 · 귀속 · 사유.
+-- 🔴 브로커 · 모의 · 복구 체결 = 열 칸 전부 NULL(그 사실은 `order_intents` 에 있다 — 두 벌을 두지 않는다).
+--    `MANUAL` = 앞 일곱 칸 필수 · 빈 글자 금지. 각 CHECK 의 앞 항은 NULL 이면 NULL(거짓 아님)이라 뒤 항의 짝(`MANUAL` ⇔ 값 있음)이 정한다.
+-- 🔴 열 칸 = 원장 해시 모집단 **안**(뒤에 고치면 `LEDGER_INTEGRITY`) · `hash_format_version` = 1 그대로(로컬 v1 동결 전 · R20 Q0 —
+--    얼린 뒤에는 행이 있는 모집단 표의 투영을 바꾸지 못한다 · 미결 277).
+-- 🔴 의도 연결 = `advice_id` → `advice.intent_id`(안내 밖 수기 = 없음) — 칸을 따로 두지 않는다 · 정정 행은 `advice_id` 를 베낀다.
+ALTER TABLE executions ADD COLUMN account_alias TEXT   -- 사람이 적은 계좌 별칭(`cash_flow.account_alias` 와 같은 축 · 🔴 계좌번호 아님)
+                        CHECK (TRIM(account_alias) <> '' AND ((fill_origin = 'MANUAL') = (account_alias IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN trade_date TEXT      -- 사람이 적은 거래일(`order_intents.trade_date` 와 같은 축 — «그날»은 이 칸으로 센다)
+                        CHECK (trade_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                               AND ((fill_origin = 'MANUAL') = (trade_date IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN market TEXT
+                        CHECK (TRIM(market) <> '' AND ((fill_origin = 'MANUAL') = (market IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN symbol TEXT
+                        CHECK (TRIM(symbol) <> '' AND ((fill_origin = 'MANUAL') = (symbol IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN side TEXT
+                        CHECK (side IN ('BUY','SELL') AND ((fill_origin = 'MANUAL') = (side IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN strategy_id TEXT     -- 엔진이 접수 때 정한 귀속(사람은 슬리브를 보내지 않는다 · §10-3)
+                        CHECK (TRIM(strategy_id) <> '' AND ((fill_origin = 'MANUAL') = (strategy_id IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN decision_id TEXT     -- `order_intents.decision_id` 와 같은 축의 글자: 안내 이행 = `advice.decision_id` 그대로 ·
+                                                       -- 안내 밖 · 개시 · 정정 = 그 명령이 낳은 `decision_log` 한 행(두 행이 나눠 갖는다 · C7 · G-04)
+                        CHECK (TRIM(decision_id) <> '' AND ((fill_origin = 'MANUAL') = (decision_id IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN prefilled_fields TEXT   -- A1 「안내 수량 채우기」를 쓴 필드(JSON 배열 · 안 썼으면 NULL) — 🔴 사후 판정 불가
+                        CHECK (prefilled_fields IS NULL OR fill_origin = 'MANUAL');
+ALTER TABLE executions ADD COLUMN estimated_costs TEXT    -- 사람이 적지 않아 엔진이 채운 비용 칸(JSON 배열 `commission` · `tax`) — «없음(0)»과 «모름»
+                                                          -- 을 칸마다 가른다(`cost_source` 는 행 하나) · 수기 추정 행이면 반드시 · 🔴 사후 판정 불가
+                        CHECK (TRIM(estimated_costs) <> ''
+                               AND ((fill_origin = 'MANUAL' AND cost_source = 'ESTIMATED') = (estimated_costs IS NOT NULL)));
+ALTER TABLE executions ADD COLUMN note TEXT               -- 사람이 적은 1줄(`deviationNote` · 없으면 NULL)
+                        CHECK (note IS NULL OR fill_origin = 'MANUAL');
 ALTER TABLE trades     ADD COLUMN fill_origin TEXT NOT NULL DEFAULT 'BROKER';
 ALTER TABLE trades     ADD COLUMN fill_kind   TEXT NOT NULL DEFAULT 'ORIGINAL';
 ALTER TABLE order_intents ADD COLUMN operating_mode TEXT NOT NULL DEFAULT 'AUTO_TRADE'

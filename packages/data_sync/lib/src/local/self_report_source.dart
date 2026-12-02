@@ -150,8 +150,8 @@ class SqliteSelfReportSource {
 
   /// 🆕 R278 🔴 기준일 계좌 원장 현금 원천(K323 ①) — 그 계좌 원화 `cash_flow` 합(거래일 ≤ 기준일) + 그 계좌 KR 브로커 체결
   /// (집행일 ≤ 기준일 · `REVERSAL` = 수량 · 비용 음수 — 시뮬레이터 현금 셈과 같은 부호) · 모름 = 기준일까지 별칭 빈 `cash_flow` 행 ·
-  /// 계좌 빈 의도의 체결 · 살아 있는 수기 체결(브로커 주문 없음 · 되돌림 아님 · 되돌려지지 않음 — 행에 계좌 칸이 없다 · 한국
-  /// 날짜 ≤ 기준일)이 하나라도 있으면.
+  /// 계좌 빈 의도의 체결 · 살아 있는 수기 체결(브로커 주문 없음 · 되돌림 아님 · 되돌려지지 않음 · 🆕 R316 거래일(`trade_date`) ≤ 기준일 —
+  /// 대금을 셈하는 것은 A-3 기록기 레인 = 01 §8 미결 255 ⓒ · 327)이 하나라도 있으면.
   SelfReportCashFacts cashFactsOf(TradeDate asOf, String alias) {
     final String d = asOf.yyyyMmDd;
     bool any(String sql) => _db.select(sql, <Object?>[d]).isNotEmpty;
@@ -169,7 +169,7 @@ class SqliteSelfReportSource {
         any(
           "SELECT 1 FROM executions e WHERE e.broker_order_no IS NULL AND e.fill_kind <> 'REVERSAL' "
           'AND NOT EXISTS (SELECT 1 FROM executions v WHERE v.reverses_fill_id = e.execution_id) '
-          "AND date(e.executed_at, '+9 hours') <= ? LIMIT 1",
+          'AND e.trade_date <= ? LIMIT 1',
         );
     final double sum =
         (_db.select(

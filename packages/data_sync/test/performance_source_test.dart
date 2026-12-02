@@ -13,6 +13,8 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/manual_fill_row.dart';
+
 class _Clock implements Clock {
   _Clock(this.at);
   DateTime at;
@@ -312,9 +314,12 @@ void main() {
       );
       expect(why(), <String?>{'9월 3일 기업행위 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'});
       db.execute("DELETE FROM ledger_event WHERE event_id = 'ca'");
-      db.execute(
-        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin) '
-        "VALUES ('m1', NULL, '2026-08-24T05:00:00Z', 1, 100, 'MANUAL')",
+      // 🆕 R316 — 9월에 늦게 적은 8월 24일 체결 = 거래일로 읽는다.
+      insertManualFill(
+        db,
+        'm1',
+        '2026-09-04T05:00:00Z',
+        tradeDate: '2026-08-24',
       );
       expect(why(), <String?>{'8월 24일 수기 체결 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'});
     });
