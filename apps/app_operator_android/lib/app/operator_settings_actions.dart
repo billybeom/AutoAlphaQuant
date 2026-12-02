@@ -25,6 +25,8 @@
 //      위저드 본문이 등록됐을 때만([modeSwitch]).
 //    · `runtimeLivePromotion{}` = 엔진 승격 저장(생체 1회 · 리스 · 관찰 재판정 — [OperatorLivePromotion]).
 //    🔴 운영 방식 전환 요청 · 엔진 시작 · 중지 = 그대로 구현 없음(미결 173 · VM 이 버튼을 싣지 않는다).
+// 🆕 미결 247 ⓑ(설계 13 §8 R323) — M9 S06 동작 2(`devicePairingTicketCreate{}` · `deviceTokenRevoke{device_id}`) = [OperatorPairing]
+//    (없음 = 구현 없음 · 조립 = 다음 조각 — VM 카드 · QR 슬롯 · 뷰어 목록과 함께).
 
 import 'dart:async';
 
@@ -96,6 +98,7 @@ import 'operator_golden.dart' show OperatorGolden;
 import 'operator_handover.dart' show OperatorHandover, kOperatorHandoverActions;
 import 'operator_ledger_gate.dart' show operatorLedgerClosed;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
+import 'operator_pairing.dart' show OperatorPairing;
 
 /// 검증 결과 문구(엔진 몫 — 화면은 그대로 그린다).
 abstract final class CredentialVerifyText {
@@ -175,7 +178,11 @@ class OperatorSettingsActions implements SettingsActions {
     this.modeSwitch = false,
     this.livePromotion,
     this.wake,
+    this.pairing,
   });
+
+  /// 🆕 미결 247 ⓑ(R323) — S06 페어링 발급 · 폐기(없음 = 구현 없음).
+  final OperatorPairing? pairing;
 
   /// 🆕 리뷰 3차 H1-1(설계 13 §8 R261 · 01 §8 미결 235 ⓐ) — 엔진 깨어남 창구(실행 묶음 `wakeNow` · 없음 = 깨어남 0 — 시험 ·
   /// 화면 없는 조립).
@@ -471,6 +478,13 @@ class OperatorSettingsActions implements SettingsActions {
     if (id == SettingsActionId.runtimeLivePromotion && lp != null) {
       return _promote(lp, args);
     }
+    final OperatorPairing? pr = pairing;
+    if (id == SettingsActionId.devicePairingTicketCreate && pr != null) {
+      return _kept(pr.issue(_runId(), args));
+    }
+    if (id == SettingsActionId.deviceTokenRevoke && pr != null) {
+      return _kept(pr.revoke(_runId(), args));
+    }
     return Future<ActionResult>.error(
       UnsupportedError('${id.name}: operator 구현 없음(R118)'),
     );
@@ -488,6 +502,13 @@ class OperatorSettingsActions implements SettingsActions {
     );
     _results[r.actionRunId] = r;
     return Future<ActionResult>.value(r);
+  }
+
+  /// 🆕 R323 — 결과를 기록해 두고 `watch` 로 다시 준다(실패 Future = 그대로).
+  Future<ActionResult> _kept(Future<ActionResult> run) async {
+    final ActionResult r = await run;
+    _results[r.actionRunId] = r;
+    return r;
   }
 
   /// 🆕 R252 — 승격(엔진 저장 · 결과 = 엔진 글자 · 기록해 두고 `watch` 로 다시 준다).

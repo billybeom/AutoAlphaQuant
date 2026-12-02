@@ -160,6 +160,7 @@ export 'src/supabase/supabase_first_claim.dart';
 export 'src/supabase/supabase_lease.dart';
 export 'src/supabase/supabase_ledger_stamp_read.dart'; // 🆕 미결 244 ⓑ — X5 원격 스탬프 대조 읽기(13 R271)
 export 'src/supabase/supabase_ops_push.dart'; // 🆕 미결 244 ⓐ — op_push 클라이언트 · 시크릿 관문(13 R271 · 🔵 E11m 재사용)
+export 'src/supabase/supabase_pairing.dart'; // 🆕 미결 247 ⓑ — 운영 폰 페어링 티켓 발급 · 뷰어 폐기 클라이언트(13 R323)
 export 'src/supabase/supabase_read_model_push.dart'; // 🆕 E11l2b — rm_push 클라이언트 · 시크릿 관문(13 R256 · 222 ⓒⓔ)
 export 'src/supabase/supabase_read_models.dart'; // 🆕 E11l1 — 읽기 모델 rm_* DDL + RLS 생성기(13 R246 · 01 §8 미결 222 ⓐ)
 export 'src/supabase/supabase_recovery_code.dart';

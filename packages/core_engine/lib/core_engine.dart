@@ -638,6 +638,15 @@ export 'src/ops/device_access.dart'
         kDeviceAccessMigrationLabel,
         kDeviceAccessNoViewers,
         kDeviceAccessStaleAfter;
+// 🆕 미결 247 ⓑ — M9 S06 뷰어 페어링 동작 결과 글자 · 만료 글자(설계 13 §8 R323).
+export 'src/ops/device_pairing.dart'
+    show
+        DevicePairingTexts,
+        PairingCallFailure,
+        pairingExpiresText,
+        pairingExpiryClockText,
+        pairingIssueResultOf,
+        pairingRevokeResultOf;
 // 🆕 E11p3d-2c — H-03 물리 리스크 점검(측정 = 조립 앱 · 임계 · 판정 · 문구 = 엔진 · 설계 13 §8 R136).
 export 'src/ops/device_risk.dart'
     show
