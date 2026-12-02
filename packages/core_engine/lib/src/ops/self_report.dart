@@ -12,6 +12,8 @@
 //    브로커 체결 대금 · 기준일 종가까지 = 수량 축과 같은 «그날») · 허용 오차 = 운영 설정 `self_report_cash_tolerance_krw`
 //    (값 = 발주자 수치 대기 · 🔴 엔진 기본값 0) · `SELF_AUDIT_PATTERN_UNVERIFIED` 가 서 있으면 0원 · 둘 다 없음 = 대조 안 함 ·
 //    계좌를 모르는 현금 · 체결이 기준일까지 있으면 = 모름(대조 안 함) · 차이 = 원 단위 대조(02 §3-10 «원 단위»).
+// 🔴 R317(01 §8 미결 280 · 발주자 ⓒ 2026-12-01) — 더 늦은 달을 낼 수 있으면 지난 달은 열지 않는다: 지난 달 결과가 원장 수량을 보여 준
+//    뒤 같은 날 다음 달을 그 숫자로 내면 0오차가 되기 때문이다(앵커링 · #364 안전 검토 F2) · 이미 낸 달의 결과는 계속 보인다.
 
 import 'dart:convert';
 
@@ -26,6 +28,7 @@ import '../orders/order_draft.dart' show P0sStrategyIds;
 import '../sim/sim_internal_broker.dart'
     show SimExecution, SimOrder, simOrderableCashOf;
 import '../whatif/what_if_config.dart' show WhatIfConfig, kP0sParkingSymbol;
+import 'ledger_trust.dart' show selfAuditClosedMonthOf;
 import 'ledger_views.dart' show StoredLedgerDiff, ledgerDiffRowOf, kstDateText;
 import 'p0s_ops_config.dart' show P0sOpsConfig, kP0sMappedStrategies;
 import 'sim_opening_command.dart' show SimOpeningCommand, cashKrwOfText;
@@ -85,6 +88,10 @@ abstract final class SelfReportTexts {
   /// 세션을 열지 못함 — 기준일 종가가 아직 확정되지 않음.
   static String closedNotYet(String yyyyMmDd) =>
       '$yyyyMmDd 종가가 아직 확정되지 않았습니다 · 그날 18시 뒤에 실사하십시오';
+
+  /// 🆕 R317 세션을 열지 못함 — 더 늦은 달([yyyyMm])을 낼 수 있다(지난 달은 받지 않는다 · 미결 280).
+  static String closedOlderMonth(String yyyyMm) =>
+      '$yyyyMm 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오';
 
   /// 세션을 열지 않음 — 이 달 이 계좌 실사가 이미 있다(결과만 보인다 · 동작 결과 글자).
   static const String alreadyAudited = '이 달 이 계좌 실사는 이미 기록했습니다 · 결과만 보입니다';
@@ -347,8 +354,21 @@ final class SelfReportStartRefused extends SelfReportStartVerdict {
   final TradeDate? asOf;
 }
 
-/// 🔴 세션 시작 판정(K8 · K9) — 차례 = 운영 방식 → 계좌 대응 → 별칭 → 달 → 신뢰 시각 → 기준일 종가 확정.
-/// 신뢰 시각 = E11k-a 관문([trustedNowUtc] null = 열지 않는다 · 기기 시계로 대신하지 않는다).
+/// 🆕 R317(01 §8 미결 280) — 지금 낼 수 있는 달(가장 최근 닫힌 달 · `selfAuditClosedMonthOf`)이 [yyyyMm] 보다 늦으면 그 달 · 아니거나
+/// 모름(신뢰 시각 · 달력 밖) = null.
+String? selfReportLaterMonthOf(
+  String yyyyMm, {
+  required DateTime? trustedNowUtc,
+  required ExchangeCalendar kr,
+}) {
+  final DateTime? now = trustedNowUtc;
+  if (now == null) return null;
+  final String? open = selfAuditClosedMonthOf(now, kr)?.$1;
+  return open != null && open.compareTo(yyyyMm) > 0 ? open : null;
+}
+
+/// 🔴 세션 시작 판정(K8 · K9) — 차례 = 운영 방식 → 계좌 대응 → 별칭 → 달 → 신뢰 시각 → 기준일 종가 확정 → 🔴 R317 더 늦은 달을 낼 수
+/// 있으면 열지 않음(미결 280). 신뢰 시각 = E11k-a 관문([trustedNowUtc] null = 열지 않는다 · 기기 시계로 대신하지 않는다).
 SelfReportStartVerdict selfReportStartOf({
   required String yyyyMm,
   required String accountAlias,
@@ -390,6 +410,17 @@ SelfReportStartVerdict selfReportStartOf({
   if (asOf.yyyyMmDd.compareTo(finished) > 0) {
     return SelfReportStartRefused(
       SelfReportTexts.closedNotYet(asOf.yyyyMmDd),
+      asOf: asOf,
+    );
+  }
+  final String? later = selfReportLaterMonthOf(
+    yyyyMm,
+    trustedNowUtc: now,
+    kr: kr,
+  );
+  if (later != null) {
+    return SelfReportStartRefused(
+      SelfReportTexts.closedOlderMonth(later),
       asOf: asOf,
     );
   }

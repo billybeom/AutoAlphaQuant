@@ -10,6 +10,8 @@
 // 🆕 R278(01 §8 미결 227) — 현금 축 = 엔진 판정(허용 오차 = 운영 설정 `self_report_cash_tolerance_krw` · 표식 = 0원 · 둘 다 없음 =
 //    대조 안 함) · 원천 = ds `cashFactsOf` · 🆕 R281(미결 256 · 계약 v1.42) 판정 = 실사 행에 같이 적고 결과 빈 문장은 그 판정을
 //    읽는다(`cashCheckOf` → `selfReportCashSkipOfCheck` — 나중 설정 · 표식으로 다시 정하지 않는다).
+// 🔴 R317(미결 280 · 발주자 ⓒ) — 더 늦은 달을 낼 수 있으면 지난 달은 열지도 받지도 않는다(여는 판정을 제출 때 한 번 더 — 세션을 연 뒤
+//    18시를 넘길 수 있다 · 받지 않으면 세션을 닫고 까닭을 남긴다) · 이미 낸 지난 달 결과는 보이고 «다음 계좌» 링크만 없다.
 
 import 'dart:async';
 import 'dart:convert';
@@ -39,6 +41,7 @@ import 'package:core_engine/core_engine.dart'
         selfReportCashToleranceOf,
         selfReportCashVerdictOf,
         selfReportDiffRowsOf,
+        selfReportLaterMonthOf,
         selfReportLedgerCashOf,
         selfReportNextAccountOf,
         selfReportQuantityDiffsOf,
@@ -170,12 +173,13 @@ class OperatorSelfReport {
     );
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('실사 세션: 화면 상태 없음(온보딩 전)');
+    final DateTime? trusted = _rt.trusted.trustedNowUtc();
     SelfReportStartVerdict verdict = selfReportStartOf(
       yyyyMm: m,
       accountAlias: alias,
       operatingMode: v.flags.operatingMode,
       accountByStrategy: _accounts(),
-      trustedNowUtc: _rt.trusted.trustedNowUtc(),
+      trustedNowUtc: trusted,
       kr: _rt.calendars.kr,
     );
     if (verdict is SelfReportStartOpen &&
@@ -189,6 +193,16 @@ class OperatorSelfReport {
       );
     }
     sessions.put(m, alias, verdict);
+    if (trusted != null &&
+        selfReportLaterMonthOf(
+              m,
+              trustedNowUtc: trusted,
+              kr: _rt.calendars.kr,
+            ) !=
+            null) {
+      // 🔴 R317 — 저장된 실사 표식의 목적지(알림 · 블록 보드)가 닫힌 달이면 다시 그리로 보낸다 → 바로 맞춘다(엔진 일정과 같은 판정).
+      refreshSelfAudit(v, trusted);
+    }
     return switch (verdict) {
       SelfReportStartOpen() => ActionResult(
         actionRunId: actionRunId,
@@ -251,11 +265,20 @@ class OperatorSelfReport {
         result = selfReportResultOf(
           diffs: src.diffsOf(asOf, alias),
           yyyyMm: yyyyMm,
-          nextAlias: selfReportNextAccountOf(
-            accounts: selfReportAccountsOf(accounts),
-            current: alias,
-            audited: audited,
-          ),
+          // 🔴 R317 — 그 달을 더는 낼 수 없으면 다음 계좌로 보내지 않는다(막다른 길 0).
+          nextAlias:
+              selfReportLaterMonthOf(
+                    yyyyMm,
+                    trustedNowUtc: _rt.trusted.trustedNowUtc(),
+                    kr: _rt.calendars.kr,
+                  ) !=
+                  null
+              ? null
+              : selfReportNextAccountOf(
+                  accounts: selfReportAccountsOf(accounts),
+                  current: alias,
+                  audited: audited,
+                ),
           resolveRegistered: hasBody(AppRoutes.m5SelfAuditResolve),
           cashSkipped: selfReportCashSkipOfCheck(src.cashCheckOf(asOf, alias)),
         );
@@ -298,8 +321,8 @@ class OperatorSelfReport {
         noView: () => StateError('원장 실사: 화면 상태 없음(온보딩 전)'),
       );
 
-  /// 🔴 정기 실사 제출(01 §21-3 구현 의무 ① ②) — 차례 = 달 → 세션 → 운영 방식 → 원문 → 신뢰 시각 → 리스 → 무결성(보관) →
-  /// 기록(한 트랜잭션 · 세션 닫음). 접수증 = 엔진.
+  /// 🔴 정기 실사 제출(01 §21-3 구현 의무 ① ②) — 차례 = 달 → 세션 → 운영 방식 → 원문 → 신뢰 시각 → 🔴 R317 더 늦은 달이 열렸나(세션
+  /// 밖 · 세션 닫음) → 리스 → 무결성(보관) → 기록(한 트랜잭션 · 세션 닫음). 접수증 = 엔진.
   CommandReceipt submit(SelfReportSubmission s, {required Random random}) {
     if (s.purpose != SelfReportPurpose.periodicAudit) {
       throw ArgumentError.value(s.purpose, 'purpose', '정기 실사 제출이 아니다');
@@ -379,6 +402,23 @@ class OperatorSelfReport {
     }
     final DateTime? trusted = _rt.trusted.trustedNowUtc();
     if (trusted == null) return outcome(SelfReportOutcome.trustedTimeUnknown);
+    final String? later = selfReportLaterMonthOf(
+      m,
+      trustedNowUtc: trusted,
+      kr: _rt.calendars.kr,
+    );
+    if (later != null) {
+      sessions.put(
+        m,
+        alias,
+        SelfReportStartRefused(
+          SelfReportTexts.closedOlderMonth(later),
+          asOf: state.asOf,
+        ),
+      );
+      refreshSelfAudit(v, trusted);
+      return outcome(SelfReportOutcome.outsideSession);
+    }
     if (lease.sealed()) return outcome(SelfReportOutcome.leaseExpired);
     if (src.integrityBroken()) {
       final CommandReceipt held = outcome(SelfReportOutcome.held);

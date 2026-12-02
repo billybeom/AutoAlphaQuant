@@ -868,12 +868,74 @@ void main() {
       expect(ok, isA<SelfReportStartOpen>());
       expect((ok as SelfReportStartOpen).asOf, const TradeDate('2026-08-31'));
       expect(ok.startedAtUtc, after);
-      // 지난 달도 연다(기한 지난 실사 · 기준일 = 그 달 말).
+      // 늦게 내도 연다 — 다음 달 기준일 종가가 확정되기 앞까지(2026-09-30 17:59 KST).
       final SelfReportStartVerdict late = start(
-        m: '2026-07',
-        trusted: DateTime.utc(2026, 9, 3),
+        trusted: DateTime.utc(2026, 9, 30, 8, 59),
       );
-      expect((late as SelfReportStartOpen).asOf, const TradeDate('2026-07-31'));
+      expect((late as SelfReportStartOpen).asOf, const TradeDate('2026-08-31'));
+    });
+
+    test('🔴 R317 더 늦은 달을 낼 수 있으면 지난 달을 열지 않는다(미결 280 ⓒ) — 뒤집은 단언 R234 S2 · 글자 · 기준일', () {
+      for (final (String, DateTime, String) c in <(String, DateTime, String)>[
+        // 2026-09-30 18:00 KST = 9월이 열리는 순간.
+        ('2026-08', DateTime.utc(2026, 9, 30, 9), '2026-09'),
+        ('2026-07', DateTime.utc(2026, 9, 3), '2026-08'),
+        ('2026-07', DateTime.utc(2026, 8, 31, 9), '2026-08'),
+        // 10-31 = 토요일 → 10월 기준일 = 10-30(금) 18:00.
+        ('2026-09', DateTime.utc(2026, 10, 30, 9), '2026-10'),
+        // 해를 넘겨도 같다.
+        ('2026-11', DateTime.utc(2027, 1, 4), '2026-12'),
+      ]) {
+        final SelfReportStartVerdict v = start(m: c.$1, trusted: c.$2);
+        expect(
+          refused(v),
+          '${c.$3} 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오',
+          reason: '$c',
+        );
+        expect((v as SelfReportStartRefused).asOf, selfReportAsOfOf(c.$1, _kr));
+        expect(
+          start(m: c.$3, trusted: c.$2),
+          isA<SelfReportStartOpen>(),
+          reason: '$c 낼 수 있는 달',
+        );
+      }
+      for (final (String, DateTime) c in <(String, DateTime)>[
+        ('2026-07', DateTime.utc(2026, 8, 31, 8, 59)),
+        ('2026-09', DateTime.utc(2026, 10, 30, 8, 59)),
+        ('2026-11', DateTime.utc(2026, 12, 30, 8, 59)),
+      ]) {
+        expect(
+          start(m: c.$1, trusted: c.$2),
+          isA<SelfReportStartOpen>(),
+          reason: '$c 아직 그 달이 마지막',
+        );
+      }
+      // 앞 거부가 먼저다(아직 확정 전 · 신뢰 시각 모름).
+      expect(
+        refused(start(m: '2026-10', trusted: DateTime.utc(2026, 10, 1))),
+        startsWith('2026-10-30 종가가 아직 확정되지 않았습니다'),
+      );
+      expect(
+        refused(start(m: '2026-07')),
+        SelfReportTexts.closedTrustedTimeUnknown,
+      );
+    });
+
+    test('🔴 R317 더 늦은 달 = 지금 낼 수 있는 달(가장 최근 닫힌 달) · 같거나 이른 달 · 모름(신뢰 시각 · 달력 밖) = null', () {
+      String? later(String m, DateTime? t) =>
+          selfReportLaterMonthOf(m, trustedNowUtc: t, kr: _kr);
+      final DateTime sep = DateTime.utc(2026, 9, 30, 9);
+      expect(later('2026-08', sep), '2026-09');
+      expect(later('2026-01', sep), '2026-09');
+      expect(later('2025-12', sep), '2026-09');
+      expect(later('2026-09', sep), isNull);
+      expect(later('2026-10', sep), isNull);
+      expect(
+        later('2026-08', sep.subtract(const Duration(minutes: 1))),
+        isNull,
+      );
+      expect(later('2026-08', null), isNull);
+      expect(later('2026-08', DateTime.utc(1900)), isNull);
     });
   });
 

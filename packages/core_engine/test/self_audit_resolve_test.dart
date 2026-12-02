@@ -590,6 +590,7 @@ void main() {
           zeroErrorFiledAtUtc: filed,
           lastVerified: zero,
           openDiffAccounts: const <String>{},
+          trustedNowUtc: raised,
           kr: _kr,
         ))
           l.deepLink,
@@ -618,6 +619,60 @@ void main() {
           'aaq://ledger/self-report/2026-10/일반',
           'aaq://ledger/self-report/2026-09/연금저축',
         ],
+      );
+    });
+
+    test('🔴 R317 실사 링크 — 해제에 필요한 달이 지났으면 지금 낼 수 있는 달 · 아직 앞이면 그 달 · 모름 = 그 달(막다른 길 0 · 미결 280)', () {
+      List<String> links(
+        DateTime? now, {
+        DateTime? flagAt,
+        Map<String, TradeDate> last = const <String, TradeDate>{},
+      }) => <String>[
+        for (final LinkAction l in selfAuditLinksOf(
+          flagSetAtUtc: flagAt ?? DateTime.utc(2026, 8, 20),
+          accounts: _accounts,
+          latestZeroError: const <String, TradeDate>{},
+          zeroErrorFiledAtUtc: const <String, DateTime>{},
+          lastVerified: last,
+          openDiffAccounts: const <String>{},
+          trustedNowUtc: now,
+          kr: _kr,
+        ))
+          l.deepLink,
+      ];
+      List<String> both(String m) => <String>[
+        for (final String a in _accounts) 'aaq://ledger/self-report/$m/$a',
+      ];
+      expect(links(null), both('2026-08'));
+      // 아직 8월도 닫히지 않음 · 8월이 마지막 = 8월.
+      expect(links(DateTime.utc(2026, 8, 21)), both('2026-08'));
+      expect(links(DateTime.utc(2026, 8, 31, 9)), both('2026-08'));
+      expect(links(DateTime.utc(2026, 9, 30, 8, 59)), both('2026-08'));
+      // 9월을 낼 수 있는 순간부터 = 9월 · 그 뒤로도 늘 지금 낼 수 있는 달.
+      expect(links(DateTime.utc(2026, 9, 30, 9)), both('2026-09'));
+      expect(links(DateTime.utc(2026, 12, 1)), both('2026-11'));
+      // 발동한 달이 아직 앞이면 = 그 달(지금 낼 수 있는 이른 달로 보내지 않는다 — 해제에 세이지 않는다).
+      expect(
+        links(DateTime.utc(2026, 9, 2), flagAt: DateTime.utc(2026, 9, 1)),
+        both('2026-09'),
+      );
+      // 계좌마다 — 이미 낸 달 다음이 기준이다.
+      expect(
+        links(
+          DateTime.utc(2026, 12, 1),
+          last: const <String, TradeDate>{'일반': TradeDate('2026-11-30')},
+        ),
+        <String>[
+          'aaq://ledger/self-report/2026-12/일반',
+          'aaq://ledger/self-report/2026-11/연금저축',
+        ],
+      );
+      expect(
+        links(
+          DateTime.utc(2026, 12, 1),
+          last: const <String, TradeDate>{'일반': TradeDate('2026-08-31')},
+        ),
+        both('2026-11'),
       );
     });
 
@@ -718,6 +773,7 @@ void main() {
             zeroErrorFiledAtUtc: _filedAfter,
             lastVerified: last,
             openDiffAccounts: open,
+            trustedNowUtc: null,
             kr: _kr,
           ))
             '${l.label} ${l.deepLink}',
@@ -1022,6 +1078,7 @@ void main() {
             '연금저축': TradeDate('2026-08-31'),
           },
           openDiffAccounts: const <String>{'연금저축'},
+          trustedNowUtc: DateTime.utc(2026, 9, 1, 9),
           kr: _kr,
         ),
         want.auditLinks,

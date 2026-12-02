@@ -35,6 +35,7 @@ import 'self_report.dart'
         kSelfReportStaleAfter,
         selfReportAccountOfDelta,
         selfReportAsOfOf,
+        selfReportLaterMonthOf,
         selfReportLinkOf;
 
 /// 해소 게이트 글자표(표본 `m5/self_audit_resolve_*` · `m5/held_review_results` 문장 꼴 — «(합성)» 없이).
@@ -397,7 +398,8 @@ String? selfAuditReleaseMonthOf(TradeDate flagSetDay, ExchangeCalendar kr) {
 /// 🔴 0오차 실사가 아직 필요한 계좌 링크(K318 `auditLinks`) — 플래그가 서 있을 때만 · 대응 계좌 차례 · 해제에 세이지 않는 계좌
 /// (발동 뒤 기준일 0오차가 없다 · 🔴 R291 마지막 실사가 차이 · 열린 차이가 남음 · 🔴 R302 발동 앞에 낸 실사 — 해제 판정과 같은 한 셈) ·
 /// 목적지 = 해제에 필요한 달의 그 계좌 `L-3` — 🔴 그 달을 이미 실사했으면([lastVerified]) 그 뒤 첫 달(같은 달 다시 실사 = 없다 —
-/// 결과만 열리는 막다른 길로 보내지 않는다).
+/// 결과만 열리는 막다른 길로 보내지 않는다) · 🔴 R317 — 그 달이 지나 더 늦은 달을 낼 수 있으면([trustedNowUtc]) 지금 낼 수 있는 달(지난
+/// 달 `L-3` 는 열리지 않는다 · 미결 280 · 더 늦은 기준일도 해제에 센다) · 신뢰 시각 모름 = 해제에 필요한 첫 달 그대로.
 List<LinkAction> selfAuditLinksOf({
   required DateTime? flagSetAtUtc,
   required List<String> accounts,
@@ -405,6 +407,7 @@ List<LinkAction> selfAuditLinksOf({
   required Map<String, DateTime> zeroErrorFiledAtUtc,
   required Map<String, TradeDate> lastVerified,
   required Set<String> openDiffAccounts,
+  required DateTime? trustedNowUtc,
   required ExchangeCalendar kr,
 }) {
   final DateTime? at = flagSetAtUtc;
@@ -426,8 +429,12 @@ List<LinkAction> selfAuditLinksOf({
     final TradeDate need = last != null && _covers(last, f)
         ? TradeDate(_nextDay(last.yyyyMmDd))
         : f;
-    final String? month = selfAuditReleaseMonthOf(need, kr);
-    final String? link = month == null ? null : selfReportLinkOf(month, a);
+    final String? first = selfAuditReleaseMonthOf(need, kr);
+    if (first == null) continue;
+    final String month =
+        selfReportLaterMonthOf(first, trustedNowUtc: trustedNowUtc, kr: kr) ??
+        first;
+    final String? link = selfReportLinkOf(month, a);
     if (link == null) continue;
     out.add(
       LinkAction(label: SelfAuditResolveTexts.auditLink(a), deepLink: link),
