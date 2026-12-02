@@ -4,7 +4,7 @@
 // 정의: 「수기 체결(`MANUAL`)만 주문 의도 없이 원장에 선다 → 계좌 · 거래일 · 시장 · 종목 · 방향 · 전략 · 결정을 **제 행이** 말한다(배치 F
 //        `executions` += 10 · 앞 일곱 = `MANUAL ⇔ 값 있음` ∧ 빈 글자 금지 · 뒤 셋 = 수기 행만) · 브로커 · 모의 · 복구 행 = 전부 NULL(그 사실 =
 //        `order_intents`) · 원장 해시 모집단 **안** · `hash_format_version` · 로컬 스키마 번호 무변경 · DTO · 화면 · 수치 0」.
-//   ② 칸 · 차례 · 자리 ③ 짝 CHECK ④ 방향 = OrderSide ⑤ 기본값 · NOT NULL 0 · 두 판 같음 ⑥ 명령 ↔ 칸 ⑦ 해시 글자 · 번호.
+//   ① 판 · 표본 ② 칸 · 차례 · 자리 ③ 짝 CHECK ④ 방향 = OrderSide ⑤ 기본값 · NOT NULL 0 · 두 판 같음 ⑥ 명령 ↔ 칸 ⑦ 해시 글자 · 번호.
 //   🔵 실제 SQLite 로 넣고 고치는 시험 = data_sync `ledger_schema_test` · 해시 = `ledger_hash_stamper_test`.
 
 import 'dart:convert';
@@ -57,6 +57,18 @@ Map<String, Object?> _wire(Map<String, dynamic> json) =>
 
 void main() {
   group('C-79 수기 체결이 스스로 말하는 칸 (01 §55)', () {
+    test('C-79 ① 판 · 표본 — 1.47.0 · 403(버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion, '1.47.0');
+      expect(FixturePaths.all, hasLength(403));
+      expect(allFixtureFilesOnDisk(), hasLength(403));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            (jsonDecode(readFixture(path)) as Map<String, Object?>)['meta']!
+                as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
+
     test('C-79 ② 칸 · 차례 · 자리 — 앞 11칸 그대로 · 그 뒤 열 · 다른 표보다 앞', () {
       expect(_alters().map(_nameOf), <String>[
         'fill_origin',

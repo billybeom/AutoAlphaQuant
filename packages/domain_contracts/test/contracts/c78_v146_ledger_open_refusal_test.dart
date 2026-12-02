@@ -53,10 +53,11 @@ LedgerOpenGuide _of(String code, LedgerFile file, {required bool damaged}) =>
 
 void main() {
   group('C-78 원장을 열지 못한 까닭 (01 §54)', () {
-    test('C-78 ① 판 · 표본 — 1.46.0 · 403(버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.46.0');
-      expect(FixturePaths.all, hasLength(403));
-      expect(allFixtureFilesOnDisk(), hasLength(403));
+    // 🔵 v1.47(01 §55) — 판 글자 · 수 고정 = 최신 창 시험(C-79 ①)만 · 여기는 «1.46.0 이상 · 403 이상 · 봉투 판 = 계약 판».
+    test('C-78 ① 판 · 표본 — 1.46.0 이상 · 403 이상(버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion, isNot(anyOf('1.43.0', '1.45.0')));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(403));
+      expect(allFixtureFilesOnDisk().length, FixturePaths.all.length);
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

@@ -357,12 +357,17 @@
 //    `ledger_open_refusal_text.dart` `LedgerOpenRefusalText` · `LedgerOpenGuide`(FGS 머리 넷 · 할 일 넷 · 제목 · «앱을 지우거나 앱 데이터를 지우지 마세요») ·
 //    `EngineWakeText` · `ModeMarkerText.unknown` · 🆕 C-78 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v146_ledger_open_fixtures.py. 🔴 «복원»을
 //    말하는 글자 = 실계좌 장부 ∧ 손상 하나(시키지 않는다) · 새 DTO · 칸 · 창구 · 라우트 · 동작 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.47.0'(수기 체결이 스스로 말하는 칸 · 01 §55 · 13 §8 R316 · 발주자 위임 2026-11-14 — 권고대로 · K430~) — 미결 255 작은 창(DDL 만):
+//    배치 F `executions` += 10(`account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` = `MANUAL` ⇔ 값 있음 ·
+//    빈 글자 금지 · `prefilled_fields` · `note` = 수기 행만 · `estimated_costs` = 수기 추정 행 ⇔ 값 있음) · 🔴 원장 해시 모집단 **안**(core 투영 · 골든 다시 고정 · `hash_format_version` ·
+//    `schema_version` = 1 그대로 — 정식 설치 전) · 🆕 C-79 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v147_manual_fill_columns_fixtures.py.
+//    DTO · 창구 · 라우트 · `ui_*` · 수치 0 · 읽는 셈 = A-3 기록기 레인(이 PR 은 날짜 축 둘만 거래일로).
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.46.0';
+const String contractVersion = '1.47.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
