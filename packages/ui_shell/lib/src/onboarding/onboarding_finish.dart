@@ -35,6 +35,24 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
   bool _failed = false;
   ActionResult? _result;
 
+  /// 이 화면에서 통과한 슬롯(단계 차례 → 슬롯 이름) — 통과한 뒤에도 그 칸을 그대로 그린다(01 §8 미결 265).
+  final Map<int, String> _kept = <int, String>{};
+
+  /// 남길 수 있는 슬롯 — 끝난 모습에 버튼 · 입력 칸이 없는 칸만.
+  static const Set<String> _keepable = <String>{OnboardingSlotIds.pledgeWrite};
+
+  void _onFinish(OnboardingFinishVm? before, OnboardingFinishVm? after) {
+    if (before == null || after == null) return;
+    for (final (int i, OnboardingFinishStage a) in after.stages.indexed) {
+      if (a.slotId != null || a.state != StepState.verified) {
+        _kept.remove(i);
+      } else if (before.stages.elementAtOrNull(i)?.slotId case final String s
+          when _keepable.contains(s)) {
+        _kept[i] = s;
+      }
+    }
+  }
+
   Future<void> _run(SettingsActions a, OnboardingAction v) async {
     setState(() => _busy = true);
     try {
@@ -57,6 +75,13 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      _finishProvider,
+      (
+        AsyncValue<OnboardingFinishVm>? before,
+        AsyncValue<OnboardingFinishVm> after,
+      ) => _onFinish(before?.valueOrNull, after.valueOrNull),
+    );
     final AsyncValue<OnboardingFinishVm> finish = ref.watch(_finishProvider);
 
     if (finish.hasError) {
@@ -92,6 +117,7 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
           _StageBlock(
             index: i,
             stage: st,
+            kept: _kept[i],
             builder: builder,
             onOpen: (LinkAction l) {
               ref.read(shellLinkOpenerProvider).open(l.deepLink);
@@ -151,6 +177,7 @@ class _StageBlock extends StatelessWidget {
   const _StageBlock({
     required this.index,
     required this.stage,
+    required this.kept,
     required this.builder,
     required this.onOpen,
     required this.onRun,
@@ -158,6 +185,7 @@ class _StageBlock extends StatelessWidget {
 
   final int index;
   final OnboardingFinishStage stage;
+  final String? kept;
   final ShellSlotBuilder? builder;
   final void Function(LinkAction l) onOpen;
   final void Function(OnboardingAction a)? onRun;
@@ -168,7 +196,7 @@ class _StageBlock extends StatelessWidget {
     final (IconData, Color) look = _stepLook(cs, stage.state);
     final GateBadge? gate = stage.gate;
     final String? exp = stage.expectationLine;
-    final String? slot = stage.slotId;
+    final String? slot = stage.slotId ?? kept;
     final ShellSlotBuilder? place = builder;
     final LinkAction? link = stage.link;
     final OnboardingAction? action = stage.action;
