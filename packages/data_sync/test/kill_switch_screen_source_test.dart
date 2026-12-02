@@ -101,6 +101,7 @@ void main() {
       payloadDigest: 'd',
       brokers: const <String, OrderBroker>{},
       channel: 'app',
+      mode: RunMode.simInternal,
       deviceLabel: KillSwitchScreenTexts.operatorPhone,
     );
     final KillSwitchScreenVm a = src().screen();
@@ -146,6 +147,7 @@ void main() {
         payloadDigest: 'd',
         brokers: const <String, OrderBroker>{},
         channel: 'app',
+        mode: RunMode.simInternal,
       );
       const KillActivationAnswers ans = KillActivationAnswers(
         ruleAction: '규칙대로 신규 진입을 멈춘다',

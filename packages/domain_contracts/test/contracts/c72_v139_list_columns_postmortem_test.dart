@@ -364,8 +364,9 @@ void main() {
         ContractCodes.byDomain['supabase_signup_result'],
         SupabaseSignupResultCodes.values,
       );
-      expect(AlertCodes.values, hasLength(39));
-      expect(AlertCodes.killSwitch, <String>{'KILL_SWITCH_ACK_MISMATCH'});
+      // 🆕 v1.49(01 §57 · R325) — 뒤 판이 경보를 더한다(전량 고정 = 그 판의 시험 C-80) → 이 판의 것이 그대로 있는지만.
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(39));
+      expect(AlertCodes.killSwitch, contains('KILL_SWITCH_ACK_MISMATCH'));
       expect(AlertCodes.readModelPush, <String>{
         'READ_MODEL_PUSH_SECRET_BLOCKED',
         'READ_MODEL_PUSH_REJECTED',

@@ -99,6 +99,24 @@ class _GateBroker extends FakeOrderBroker {
   }
 }
 
+/// 🆕 R325 — 취소를 늘 거절하는 브로커.
+class _RejectBroker extends FakeOrderBroker {
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    cancelled.add(brokerOrderNo);
+    return const BrokerRejected(code: '40580000', message: '취소 불가');
+  }
+}
+
+/// 🆕 R325 — 취소 결과를 모르는 브로커.
+class _UnknownBroker extends FakeOrderBroker {
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    cancelled.add(brokerOrderNo);
+    throw const OrderOutcomeUnknown('timeout');
+  }
+}
+
 int _count(Database db, String table, [String where = '1 = 1']) =>
     db.select('SELECT COUNT(*) AS n FROM $table WHERE $where').first['n']
         as int;
@@ -696,6 +714,7 @@ void main() {
         payloadDigest: 'dk',
         brokers: <String, OrderBroker>{'pension': broker},
         channel: 'app',
+        mode: RunMode.live,
         deviceLabel: '내 폰',
       );
       expect(r.executed, isTrue);
@@ -717,6 +736,7 @@ void main() {
         payloadDigest: 'dk',
         brokers: <String, OrderBroker>{'pension': broker},
         channel: 'app',
+        mode: RunMode.live,
       );
       expect((again.replayed, again.activation), (true, null));
       expect(broker.cancelled, hasLength(1));
@@ -734,6 +754,7 @@ void main() {
       payloadDigest: 'd',
       brokers: <String, OrderBroker>{'pension': broker},
       channel: 'app',
+      mode: RunMode.live,
       onBlocked: onBlocked,
     );
     KillCancelReport? last() =>
@@ -796,7 +817,10 @@ void main() {
         'pension': broker,
       };
       final String a = await submitted('B-1', no: '11');
-      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect(
+        await store.continueCancels(brokers: brokers, mode: RunMode.live),
+        isNull,
+      );
       expect((broker.cancelled.length, reports()), (0, 0));
       final String late = await submitting('B-2');
       await press('k-1', broker);
@@ -805,14 +829,20 @@ void main() {
         (late, KillCancelOutcome.inFlight),
       ]);
       await ledger.markSubmitted(late, '2026-11-04:12');
-      expect(await store.continueCancels(brokers: brokers), isNotNull);
+      expect(
+        await store.continueCancels(brokers: brokers, mode: RunMode.live),
+        isNotNull,
+      );
       expect(broker.cancelled, <String>['2026-11-04:11', '2026-11-04:12']);
       expect(flat(), <(String, KillCancelOutcome)>[
         (a, KillCancelOutcome.cancelled),
         (late, KillCancelOutcome.cancelled),
       ]);
       expect(reports(), 2);
-      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect(
+        await store.continueCancels(brokers: brokers, mode: RunMode.live),
+        isNull,
+      );
       expect((broker.cancelled.length, reports()), (2, 2));
     });
 
@@ -823,6 +853,7 @@ void main() {
       expect(
         await store.continueCancels(
           brokers: <String, OrderBroker>{'pension': broker},
+          mode: RunMode.live,
         ),
         isNotNull,
       );
@@ -849,6 +880,7 @@ void main() {
       expect(
         await other.continueCancels(
           brokers: <String, OrderBroker>{'pension': broker},
+          mode: RunMode.live,
         ),
         isNull,
       );
@@ -858,6 +890,7 @@ void main() {
         payloadDigest: 'd',
         brokers: <String, OrderBroker>{'pension': broker},
         channel: 'viewer',
+        mode: RunMode.live,
       );
       await pumpEventQueue();
       expect(reports(), 0);
@@ -873,6 +906,7 @@ void main() {
       final String b = await submitted('B-2', no: '12');
       await other.continueCancels(
         brokers: <String, OrderBroker>{'pension': broker},
+        mode: RunMode.live,
       );
       expect(flat().toSet(), <(String, KillCancelOutcome)>{
         (a, KillCancelOutcome.cancelled),
@@ -890,9 +924,15 @@ void main() {
       final Map<String, OrderBroker> brokers = <String, OrderBroker>{
         'pension': broker,
       };
-      expect(await store.continueCancels(brokers: brokers), isNotNull);
+      expect(
+        await store.continueCancels(brokers: brokers, mode: RunMode.live),
+        isNotNull,
+      );
       expect(last()!.items, hasLength(2));
-      expect(await store.continueCancels(brokers: brokers), isNull);
+      expect(
+        await store.continueCancels(brokers: brokers, mode: RunMode.live),
+        isNull,
+      );
       expect(broker.cancelled, hasLength(2));
     });
 
@@ -965,11 +1005,183 @@ void main() {
       badReport('KS-bad', _t0, 'not json');
       const Map<String, OrderBroker> none = <String, OrderBroker>{};
       await expectLater(
-        store.continueCancels(brokers: none),
+        store.continueCancels(brokers: none, mode: RunMode.live),
         throwsA(isA<FormatException>()),
       );
       db.execute("DELETE FROM kill_switch_event WHERE event_id = 'KS-bad'");
-      expect(await store.continueCancels(brokers: none), isNotNull);
+      expect(
+        await store.continueCancels(brokers: none, mode: RunMode.live),
+        isNotNull,
+      );
+    });
+  });
+
+  group('🆕 R325 취소 경보(01 §8 미결 310 · 계약 v1.49)', () {
+    const String code = AlertCodes.killSwitchCancelIncomplete;
+    List<List<Object?>> alerts() => <List<Object?>>[
+      for (final Row r in db.select(
+        'SELECT code, level, source FROM alert_event ORDER BY raised_at',
+      ))
+        r.values,
+    ];
+    Future<KillCommandResult> press(
+      String id,
+      OrderBroker? broker, {
+      RunMode mode = RunMode.live,
+    }) => store.activateLocal(
+      commandId: id,
+      payloadDigest: 'd',
+      brokers: <String, OrderBroker>{if (broker != null) 'pension': broker},
+      channel: 'app',
+      mode: mode,
+    );
+
+    test(
+      '🔴 실계좌 거절 = P0 한 건(낸 곳 = 킬스위치) · 결과에 실림 · 같은 날 다시 누름 = 새 행 0',
+      () async {
+        await submitted('B-1', no: '11');
+        final _RejectBroker broker = _RejectBroker();
+        final KillCommandResult r = await press('k-1', broker);
+        expect(r.executed, isTrue);
+        expect(r.activation!.report.count(KillCancelOutcome.failed), 1);
+        expect(r.cancelAlerts, <String>{code});
+        expect(alerts(), <List<Object?>>[
+          <Object?>[code, 'P0', kKillSwitchAlertSource],
+        ]);
+        final KillCommandResult again = await press('k-2', broker);
+        expect(
+          broker.cancelled,
+          hasLength(2),
+          reason: '다시 누름 = 실패한 취소를 다시 부른다(R309)',
+        );
+        expect(again.cancelAlerts, <String>{code});
+        expect(alerts(), hasLength(1));
+      },
+    );
+
+    test('🔴 실계좌 — 취소 경로 없음(브로커를 못 만듦) · 결과 불명 · 의도 불명 = 한 건씩', () async {
+      await submitted('B-1', no: '11');
+      final KillCommandResult none = await press('k-1', null);
+      expect(none.activation!.report.items.single.code, 'NO_BROKER');
+      expect(none.cancelAlerts, <String>{code});
+      expect(alerts(), hasLength(1));
+      db.execute('DELETE FROM alert_event');
+      // 다시 누름 = 실패한 취소를 다시 부른다 → 결과 불명.
+      final KillCommandResult unk = await press('k-2', _UnknownBroker());
+      expect(unk.activation!.report.count(KillCancelOutcome.unknown), 1);
+      expect(alerts(), hasLength(1));
+      db.execute('DELETE FROM alert_event');
+      await unknown('B-2');
+      final KillCommandResult u = await press('k-3', FakeOrderBroker());
+      expect(
+        u.activation!.report.count(KillCancelOutcome.notCancelledUnknownIntent),
+        1,
+      );
+      expect(alerts(), hasLength(1));
+    });
+
+    test('0 — 다 접수 · 미체결 없음 · 제출 중뿐 · 같은 command_id 재전달', () async {
+      expect((await press('k-0', FakeOrderBroker())).cancelAlerts, isEmpty);
+      await submitted('B-1', no: '11');
+      final KillCommandResult ok = await press('k-1', FakeOrderBroker());
+      expect(ok.activation!.report.clean, isTrue);
+      expect(ok.cancelAlerts, isEmpty);
+      final IntentRow late = IntentRow.fromDraft(
+        _draft('B-2'),
+        status: IntentStatus.reserved,
+        configHash: 'cfg',
+        execPolicy: ExecPolicy.execute,
+        operatingMode: OperatingMode.autoTrade,
+      );
+      await ledger.insertIntent(late);
+      await ledger.markSubmitting(late.intentId);
+      final KillCommandResult flight = await press('k-2', FakeOrderBroker());
+      expect(flight.activation!.report.count(KillCancelOutcome.inFlight), 1);
+      expect(flight.cancelAlerts, isEmpty);
+      final KillCommandResult replay = await press('k-2', _RejectBroker());
+      expect(replay.replayed, isTrue);
+      expect(replay.cancelAlerts, isEmpty);
+      expect(alerts(), isEmpty);
+    });
+
+    test('🔴 모의 = 0 — 같은 실패 · 경로 없음이라도(할 일이 다르다 · R178 Y3)', () async {
+      await submitted('B-1', no: '11');
+      for (final RunMode m in RunMode.values) {
+        if (m == RunMode.live) continue;
+        final KillCommandResult r = await press('k-${m.name}', null, mode: m);
+        expect(r.activation!.report.count(KillCancelOutcome.failed), 1);
+        expect(r.cancelAlerts, isEmpty, reason: m.name);
+      }
+      expect(
+        await store.continueCancels(
+          brokers: const <String, OrderBroker>{},
+          mode: RunMode.simInternal,
+        ),
+        isNull,
+      );
+      // 이어서의 **새** 보고가 끝내지 못했어도(새 미체결 · 경로 없음) 모의 = 0.
+      await submitted('B-2', no: '12');
+      final KillCancelReport? next = await store.continueCancels(
+        brokers: const <String, OrderBroker>{},
+        mode: RunMode.simInternal,
+      );
+      expect(next!.count(KillCancelOutcome.failed), 2);
+      expect(alerts(), isEmpty);
+    });
+
+    test(
+      '🔴 이어서 — 발동 때 제출 중이던 주문의 취소가 거절되면 그 깨어남에 한 건 · 그대로(새 보고 0) = 기록 0',
+      () async {
+        final IntentRow late = IntentRow.fromDraft(
+          _draft('B-2'),
+          status: IntentStatus.reserved,
+          configHash: 'cfg',
+          execPolicy: ExecPolicy.execute,
+          operatingMode: OperatingMode.autoTrade,
+        );
+        await ledger.insertIntent(late);
+        await ledger.markSubmitting(late.intentId);
+        final _RejectBroker broker = _RejectBroker();
+        expect((await press('k-1', broker)).cancelAlerts, isEmpty);
+        await ledger.markSubmitted(late.intentId, '2026-11-04:12');
+        final Map<String, OrderBroker> brokers = <String, OrderBroker>{
+          'pension': broker,
+        };
+        final KillCancelReport? r = await store.continueCancels(
+          brokers: brokers,
+          mode: RunMode.live,
+        );
+        expect(r!.count(KillCancelOutcome.failed), 1);
+        expect(alerts(), <List<Object?>>[
+          <Object?>[code, 'P0', kKillSwitchAlertSource],
+        ]);
+        db.execute('DELETE FROM alert_event');
+        expect(
+          await store.continueCancels(brokers: brokers, mode: RunMode.live),
+          isNull,
+        );
+        expect(alerts(), isEmpty, reason: '달라진 것 없음 = 새 보고 0 = 경보 0');
+      },
+    );
+
+    test('🔴 경보를 못 적어도 던지지 않는다 — 차단 · 보고는 그대로 · 결과의 경보 = 빈 집합', () async {
+      db.execute(
+        'CREATE TRIGGER no_alert BEFORE INSERT ON alert_event '
+        "BEGIN SELECT RAISE(ABORT, 'no'); END",
+      );
+      await submitted('B-1', no: '11');
+      final KillCommandResult r = await press('k-1', _RejectBroker());
+      expect(r.executed, isTrue);
+      expect(r.cancelAlerts, isEmpty);
+      expect(killSwitchActive(readKillSwitchRecord(db)), isTrue);
+      expect(_count(db, 'kill_switch_event', "kind = 'CANCEL_REPORT'"), 1);
+      await submitted('B-2', no: '12');
+      final KillCancelReport? next = await store.continueCancels(
+        brokers: <String, OrderBroker>{'pension': _RejectBroker()},
+        mode: RunMode.live,
+      );
+      expect(next, isNotNull);
+      expect(_count(db, 'alert_event'), 0);
     });
   });
 }

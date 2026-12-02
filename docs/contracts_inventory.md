@@ -244,6 +244,7 @@ A(primitives·enums)
 > 🆕 **v1.45(01 §53 · 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그) · 🔄 PR [#394](https://github.com/billybeom/AutoAlphaQuant/pull/394) 열림)** — 새 DTO · 칸 · 창구 · 라우트 · 동작 · DDL 0 · 🆕 `PairingQrPayload` · `PairingQrOutcome`(`pairing_qr_payload.dart` · 판 1 한 줄 · 비밀 키 · service_role 거절 · 값은 문자열에 0) · 🆕 `PairingQrResultCodes` 3(`pairing_qr_result`) · 🆕 `ViewerPairingText`(`viewer_pairing_text.dart` · `V-01` 글자 · 등급 · 모르는 코드도 문장) · 🔴 조립(S06 슬롯 · V-01 스캔 · 페어링 클라이언트) 0.
 > 🆕 **v1.46(01 §54 · 원장(장부)을 열지 못한 까닭의 종류별 글자 · 🔄 PR [#397](https://github.com/billybeom/AutoAlphaQuant/pull/397) 열림)** — 새 DTO · 칸 · 창구 · 라우트 · 동작 · DDL 0 · 🆕 `LedgerOpenRefusalCodes` 5(`ledger_open_refusal`) · 🆕 `LedgerOpenRefusalText` · `LedgerOpenGuide` · `EngineWakeText`(`ledger_open_refusal_text.dart` · FGS 머리 넷 · 할 일 넷 · 제목 · 꼬리 · 깨어남 머리) · `ModeMarkerText.unknown` · 🔴 «복원»을 말하는 글자 = 실계좌 장부 ∧ 손상 하나(시키지 않는다) · core `ledgerBoundaryOf(dbOpened: false)` = `LedgerOpenKind.openFailed` 만 X1 · data_sync `LedgerOpenRefusal`(종류 여섯 · `StateError` 를 잇는다).
 > 🆕 **v1.47(01 §55 · 수기 체결이 스스로 말하는 칸 · 🔄 PR [#398](https://github.com/billybeom/AutoAlphaQuant/pull/398) 열림)** — 새 DTO · 창구 · 라우트 · 동작 0 · 배치 F `executions` += 10(`account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` = `MANUAL` ⇔ 값 있음 CHECK · 빈 글자 금지 · `prefilled_fields` · `note` = 수기 행만 · `estimated_costs` = 수기 추정 행 ⇔ 값 있음) · 🔴 원장 해시 모집단 **안**(core 투영 += 10 · 골든 다시 고정 · `hash_format_version` · `schema_version` = 1 그대로 — 정식 설치 전) · 🆕 C-79 · 읽는 셈 = A-3 기록기 레인(미결 255 ⓒ · 이 PR 은 날짜 축 둘만 거래일로).
+> 🆕 **v1.49(01 §57 · 킬스위치가 미체결을 다 취소하지 못했다는 경보 · 🔄 PR 열림)** — 새 DTO · 칸 · 창구 · 라우트 · DDL 0 · `AlertCodes` +1(`KILL_SWITCH_CANCEL_INCOMPLETE` 잠정 P0 · 사다리 → 40) · 묶음 `killSwitch` → 2 · 🔴 실계좌 취소 보고에 실패 · 결과 불명 · 의도 불명 · 후보 못 읽음이 하나라도 있으면 한 건(같은 한국 날 다시 = 새 행 0) · 다 접수 · 제출 중뿐 · 모의 = 0 · 접수 성공은 알리지 않는다(건별 = `M5-1`) · 본문에 건수 · 종목 · 계좌 0 · 엔진(같은 PR) = core `killCancelAlertCodes` · `kAlertLevels` · `kAlertTexts` · data_sync 킬스위치 저장 두 입구(발동 · 이어서)가 실행 모드를 필수로 받아 그 자리에서 적는다 · 🆕 C-81.
 
 > 🆕 **v1.24(01 §33 · ✅ 병합 PR #235 squash `bbed5ef` · 2026-11-18 · R8a 병합 뒤)** — `SettingsActionId` 값 0 추가 · args 화이트리스트 `backupRunNow`·`selftestGoldenRun`·`selftestIntegrityRun` = `{}` · `backupRestoreStart` = 화면 미호출(args 미정 유지) · calendar 3 = ⏸ R9d · `settingsGeneralUpdate` = ⏸ R9e(K120).
 
@@ -765,6 +766,7 @@ abstract interface class SettingsActions {
 - 🆕 **v1.45 QR 거절 사전 3 + 카탈로그 1**(01 §53 · 미결 291) — `labels/onboarding_codes.dart` `PairingQrResultCodes` · `viewer_pairing_text.dart` `ViewerPairingText`(사전 아님 · byDomain 0).
 - 🆕 **v1.46 원장 열기 거부 사전 5 + 카탈로그 1**(01 §54 · 미결 275 ⓐ) — `labels/ledger_open_codes.dart` `LedgerOpenRefusalCodes` · `ledger_open_refusal_text.dart` `LedgerOpenRefusalText` · `EngineWakeText`(사전 아님 · byDomain 0) · `mode_marker_text.dart` `ModeMarkerText.unknown`.
 - 🆕 **v1.47 수기 체결 칸 10**(01 §55 · 미결 255) — `ddl/batch_f_x7_advisory.sql` `executions`(브로커 · 모의 · 복구 행 = NULL · 해시 안 · 화면 0).
+- 🆕 **v1.49 알림 코드 1**(01 §57 · 미결 310) — `labels/alert_codes.dart` `AlertCodes.killSwitchCancelIncomplete`(잠정 P0 · 묶음 `killSwitch` · 도메인 `alert_code`).
 
 🔴 **알림을 만들지 않는 것** — 키 미등록 · `ADVICE_SELECTIVE_EXECUTION` · `SELF_AUDIT_PATTERN_UNVERIFIED`(전부 상태 표식·월간 리포트로만).
 🔴 **등급의 최종 정본은 엔진 `04_안전장치` notify 등급**이며 «앱 알림 코드 ↔ 엔진 등급 대조 1회» 를 통과한 값만 유효하다.
@@ -1070,6 +1072,8 @@ abstract interface class SettingsActions {
 🆕 **v1.46(2026-12-01 · 01 §54 · 원장(장부)을 열지 못한 까닭의 종류별 글자 · 🔄 PR [#397](https://github.com/billybeom/AutoAlphaQuant/pull/397) 열림)** — 픽스처 403(버전 줄만) · 생성기 `tool/gen_v146_ledger_open_fixtures.py` · C-78 9항(판 · 거부 사전 · 까닭 → 할 일 전수 · 모르는 코드 · 글자 고정 · 복원은 하나뿐 · 시키지 않음 · 지우라고 하지 않음 · 말하지 않을 것 · 사본 0) · 개정 C-77 ①.
 
 🆕 **v1.47(2026-12-01 · 01 §55 · 수기 체결이 스스로 말하는 칸 · 🔄 PR [#398](https://github.com/billybeom/AutoAlphaQuant/pull/398) 열림)** — 픽스처 403(버전 줄만 · 신설 0) · 생성기 `tool/gen_v147_manual_fill_columns_fixtures.py` · C-79 7항(판 · 칸 차례 · 짝 CHECK · 방향 · 기본값 · 두 판 같음 · 명령 ↔ 칸 · 해시 글자) · 개정 C-78 ①.
+
+🆕 **v1.49(2026-12-02 · 01 §57 · 킬스위치가 미체결을 다 취소하지 못했다는 경보 · 🔄 PR 열림)** — 픽스처 403(버전 줄만 · 신설 0) · 생성기 `tool/gen_v149_kill_cancel_alert_fixtures.py` · C-81 4항(판 · 글자 · 묶음 · 전량 40 · 한 도메인 · 확인 결과 코드와 다른 축 · 원천 주석) · 개정 C-47 ⑥(등급 표 P0 +1) · C-72 ⑦(전량 고정을 «그대로 있는지»로).
 
 🆕 **v1.24(2026-11-18 · 01 §33 · R9 선행 — M9 `S09` · `S10` · `S12` · ✅ 병합 PR #235 squash `bbed5ef` · 2026-11-18 · R8a 병합 뒤)** — **신설 17 · 개정 0 → 322**(나머지 305 봉투 `contract_version` 한 줄만): `m9/` VM 1행 봉투 15(`backup*` 6 · `diagnostics_screen*` 5 · `annual_review_index*` 4) · 목록 봉투 2(`backup_action_results` 10행 · `selftest_action_results` 12행) · 생성기 `tool/gen_r9_v124_fixtures.py` · `board` = `m8/recon_board_*` `rows[0]` 복사.
 
