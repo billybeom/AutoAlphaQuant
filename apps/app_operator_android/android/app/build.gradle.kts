@@ -46,6 +46,23 @@ val signingProblem: String? =
         }
     }
 
+// 🆕 R332(미결 273) — 판 번호(versionCode) = 이 커밋까지의 커밋 수. main 은 squash 병합이라 한 줄로만 자라서 늘기만 한다
+//    → 안드로이드가 더 낮은 판 덮어 깔기를 거부한다(INSTALL_FAILED_VERSION_DOWNGRADE · 옛 엔진이 새 원장을 여는 길을 막는다).
+// 🔴 release 는 이 값을 읽지 못하면 만들지 않는다(늘 1 로 돌아가면 막이가 사라진다) · 판 이름 = pubspec 판 + 커밋 앞 8자리.
+fun gitLine(vararg args: String): String? =
+    runCatching {
+        providers
+            .exec { commandLine("git", "-C", rootDir.absolutePath, *args) }
+            .standardOutput.asText
+            .get()
+            .trim()
+    }.getOrNull()
+
+val gitCommitCount: Int? = gitLine("rev-list", "--count", "HEAD")?.toIntOrNull()?.takeIf { it > 1 }
+val gitShortSha: String? = gitLine("rev-parse", "--short=8", "HEAD")?.takeIf { Regex("[0-9a-f]{8}").matches(it) }
+val versionProblem: String? =
+    if (gitCommitCount == null || gitShortSha == null) "version code from git commit count unavailable" else null
+
 android {
     namespace = "com.billybeom.autoalphaquant.operator"
     compileSdk = flutter.compileSdkVersion
@@ -67,8 +84,8 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionCode = gitCommitCount ?: flutter.versionCode
+        versionName = flutter.versionName + (gitShortSha?.let { "+$it" } ?: "")
         manifestPlaceholders["aaqLabel"] = "AutoAlphaQuant"
     }
 
@@ -112,6 +129,9 @@ tasks.configureEach {
         doFirst {
             signingProblem?.let {
                 throw GradleException("AAQ_RELEASE_SIGNING: $it (see docs/SETUP.md section 8)")
+            }
+            versionProblem?.let {
+                throw GradleException("AAQ_RELEASE_VERSION: $it (see docs/SETUP.md section 8)")
             }
         }
     }

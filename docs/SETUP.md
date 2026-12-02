@@ -248,6 +248,8 @@ flutter build apk --release
 ```
 
 - `AAQ_RELEASE_SIGNING: …` 으로 멈추면 서명 파일이 없거나 칸이 비었거나 키 파일 이름이 틀린 것입니다. **debug 키로 대신 서명하지 않습니다.**
+- `AAQ_RELEASE_VERSION: …` 으로 멈추면 git 으로 커밋 수를 읽지 못한 것입니다(저장소 밖 · git 없음). 판 번호(versionCode)는 그 커밋까지의 커밋 수이고, 판 이름에 커밋 앞 8자리가 붙습니다(예: `0.1.0+1ddeb0e4`).
+- 🔴 운영 폰에 깔 APK 는 **main 의 커밋**에서 빌드합니다. 작업 가지에서 빌드하면 판 번호가 앞서 나가 그 뒤 main 판이 «더 낮은 판»으로 거부됩니다.
 - 빌드가 되면 점검합니다(읽기만 합니다). 마지막 줄이 `OK` 가 아니면 깔지 않습니다.
 
 ```powershell
@@ -265,15 +267,16 @@ flutter build apk --release
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
+- `INSTALL_FAILED_VERSION_DOWNGRADE` = 깔린 것보다 낮은 판입니다. 🔴 **지우고 다시 깔지 말고 멈춥니다** — 최신 main 에서 다시 빌드합니다(옛 엔진이 새 원장을 열지 않게 안드로이드가 막은 것입니다).
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = 서명이 다릅니다. 🔴 **지우고 다시 깔지 말고 멈춥니다** — 다른 키로 빌드한 것이니 §8-3 의 점검부터 다시 봅니다.
 - 밤샘 실측(`tool/measure_survival.sh`)은 debug 앱(`….debug`)으로 잽니다. 운영 앱과 따로 깔리고 따로 깨어나므로, 실측이 끝나면 **debug 앱만** 지웁니다 — 이름이 «AAQ debug» 인 쪽입니다.
 - 첫 **정식 설치** = 로컬 원장 스키마 v1 동결(설계 13 §8 R20 Q0). 그 뒤로는 스키마를 바꿀 때 이주가 필요합니다(설계 01 §8 미결 261 · 13 §8 R289). 정식 설치 시점은 발주자가 정합니다.
 
 ### 8-5. 설치한 서명
 
-| 설치한 날 | 앱 커밋 | 서명 SHA-256 |
-|---|---|---|
-| (아직 설치 전) | — | — |
+| 설치한 날 | 앱 커밋 | 판(번호) | 서명 SHA-256 |
+|---|---|---|---|
+| (아직 설치 전) | — | — | — |
 
 ### 8-6. 시험 설치(debug 앱) — 하는 것과 하지 않는 것
 
