@@ -1,0 +1,154 @@
+{
+ "meta": {
+  "id": "SAF-309",
+  "version": "v2.27",
+  "generated_by": "exp/H2_saf_vectors.py",
+  "rule": "POT 서브북(d2_pot_asset='B_SMA' 활성 시) 주문의 대상 계좌가 절세계좌(발주자 등록 목록: 연금저축/ISA 등)로 확인되지 않으면 실주문 거부. fail-closed — 확인 불가 = 거부. DRY_RUN·백테스트는 경고만. 판정 시점 = 시작 시 + 주문 전",
+  "rule_source": "06_시스템설계/04_안전장치.md Level 3 SAF-309",
+  "scope": "🔴 실전 집행 계층용 사양 벡터 — 엔진(백테스트)에는 계좌 개념이 없으므로 백테스트 산출물과 대조하는 벡터가 아니다. 주문 게이트 구현이 이 진리표를 그대로 통과해야 한다",
+  "why": "POT 의 133690·411060 은 매매차익=배당소득 — 일반계좌면 1억 스케일에서 연 금융소득 2,000만원(SAF-306) 문턱을 서브북 혼자 초과, 세후 10.893% 전제 붕괴",
+  "allow_list_note": "절세계좌 판정은 «발주자 등록 계좌 목록» 조회 결과다 — 연금저축/ISA 는 예시이며 목록에 없는 유형은 전부 fail-closed",
+  "startup_check": "시작 시: d2_pot_asset='B_SMA' 인데 POT 계좌가 절세계좌로 확인되지 않으면 LIVE 기동 거부 (SAF-405 와 같은 결)",
+  "reproduce": "PYTHONIOENCODING=utf-8 python exp/H2_saf_vectors.py"
+ },
+ "reason_codes": {
+  "SAF309_OK_TAX_ADVANTAGED": "등록 절세계좌 확인 — 주문 허용",
+  "SAF309_DENY_TAXABLE_ACCOUNT": "일반계좌 — 실주문 거부(세후 전제 보호)",
+  "SAF309_DENY_UNVERIFIED_FAIL_CLOSED": "계좌 유형 확인 불가 — fail-closed 거부",
+  "SAF309_NA_QUERY_NOT_AN_ORDER": "조회는 주문이 아님 — 게이트 대상 아님",
+  "SAF309_WARN_TAXABLE_ACCOUNT": "DRY_RUN·백테스트 — 거부 대신 경고 발화",
+  "SAF309_WARN_UNVERIFIED": "DRY_RUN·백테스트 — 확인 불가 경고 발화"
+ },
+ "truth_table_core": [
+  {
+   "case": "V1",
+   "account_type": "연금저축",
+   "order": "POT_BUY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_OK_TAX_ADVANTAGED"
+  },
+  {
+   "case": "V2",
+   "account_type": "연금저축",
+   "order": "POT_SELL",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_OK_TAX_ADVANTAGED"
+  },
+  {
+   "case": "V3",
+   "account_type": "연금저축",
+   "order": "POT_QUERY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_NA_QUERY_NOT_AN_ORDER"
+  },
+  {
+   "case": "V4",
+   "account_type": "ISA",
+   "order": "POT_BUY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_OK_TAX_ADVANTAGED"
+  },
+  {
+   "case": "V5",
+   "account_type": "ISA",
+   "order": "POT_SELL",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_OK_TAX_ADVANTAGED"
+  },
+  {
+   "case": "V6",
+   "account_type": "ISA",
+   "order": "POT_QUERY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_NA_QUERY_NOT_AN_ORDER"
+  },
+  {
+   "case": "V7",
+   "account_type": "일반",
+   "order": "POT_BUY",
+   "mode": "LIVE",
+   "expected": "DENY",
+   "reason_code": "SAF309_DENY_TAXABLE_ACCOUNT"
+  },
+  {
+   "case": "V8",
+   "account_type": "일반",
+   "order": "POT_SELL",
+   "mode": "LIVE",
+   "expected": "DENY",
+   "reason_code": "SAF309_DENY_TAXABLE_ACCOUNT"
+  },
+  {
+   "case": "V9",
+   "account_type": "일반",
+   "order": "POT_QUERY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_NA_QUERY_NOT_AN_ORDER"
+  }
+ ],
+ "truth_table_ext": [
+  {
+   "case": "X_미확인_POT_BUY",
+   "account_type": "미확인",
+   "order": "POT_BUY",
+   "mode": "LIVE",
+   "expected": "DENY",
+   "reason_code": "SAF309_DENY_UNVERIFIED_FAIL_CLOSED"
+  },
+  {
+   "case": "X_미확인_POT_SELL",
+   "account_type": "미확인",
+   "order": "POT_SELL",
+   "mode": "LIVE",
+   "expected": "DENY",
+   "reason_code": "SAF309_DENY_UNVERIFIED_FAIL_CLOSED"
+  },
+  {
+   "case": "X_미확인_POT_QUERY",
+   "account_type": "미확인",
+   "order": "POT_QUERY",
+   "mode": "LIVE",
+   "expected": "ALLOW",
+   "reason_code": "SAF309_NA_QUERY_NOT_AN_ORDER"
+  },
+  {
+   "case": "X_DRYRUN_일반_POT_BUY",
+   "account_type": "일반",
+   "order": "POT_BUY",
+   "mode": "DRY_RUN",
+   "expected": "WARN_ALLOW",
+   "reason_code": "SAF309_WARN_TAXABLE_ACCOUNT"
+  },
+  {
+   "case": "X_DRYRUN_일반_POT_SELL",
+   "account_type": "일반",
+   "order": "POT_SELL",
+   "mode": "DRY_RUN",
+   "expected": "WARN_ALLOW",
+   "reason_code": "SAF309_WARN_TAXABLE_ACCOUNT"
+  },
+  {
+   "case": "X_DRYRUN_미확인_POT_BUY",
+   "account_type": "미확인",
+   "order": "POT_BUY",
+   "mode": "DRY_RUN",
+   "expected": "WARN_ALLOW",
+   "reason_code": "SAF309_WARN_UNVERIFIED"
+  },
+  {
+   "case": "X_DRYRUN_미확인_POT_SELL",
+   "account_type": "미확인",
+   "order": "POT_SELL",
+   "mode": "DRY_RUN",
+   "expected": "WARN_ALLOW",
+   "reason_code": "SAF309_WARN_UNVERIFIED"
+  }
+ ]
+}

@@ -474,6 +474,17 @@ export 'src/onboarding/restart.dart'
         kDeviceStatusRevoked,
         kRestartLeaseGateCode,
         restartVmOf;
+// 🆕 R306 — o_11 상시 알림 5분 생존 · 정확 알람 1회의 판정(설계 13 §8 R306 · 01 §8 미결 270 ⓓ).
+export 'src/onboarding/survival_probe.dart'
+    show
+        SurvivalProbeCodes,
+        SurvivalReading,
+        kSurvivalProbeLength,
+        kSurvivalProbeStepId,
+        kSurvivalProbeTagPrefix,
+        survivalDue,
+        survivalRejectOf,
+        survivalResultOf;
 // 🆕 E11p3d-5i — M9 S03 계좌 · 슬리브 매핑(설계 13 §8 R151).
 export 'src/ops/account_mapping.dart'
     show
@@ -1154,6 +1165,7 @@ export 'src/ops/self_report.dart'
         selfReportDiffIdOf,
         selfReportDiffRowsOf,
         selfReportLedgerCashOf,
+        selfReportLaterMonthOf,
         selfReportLinkOf,
         selfReportMonthOf,
         selfReportNextAccountOf,
@@ -1850,6 +1862,15 @@ export 'src/safety/rule_change_gate.dart'
         ruleChangeCandidateOf,
         ruleChangeGateAsOf,
         ruleChangeGateVmOf;
+// 🆕 R305 — SAF-309 POT 절세계좌 게이트 판정(진리표 이식 · 설계 13 §8 R305 · 01 §8 미결 270 ⓒ).
+export 'src/safety/saf309.dart'
+    show
+        PotRequest,
+        Saf309Decision,
+        Saf309Verdict,
+        TaxAccountType,
+        saf309Decide,
+        saf309StartupCheck;
 // 🆕 E13e1 — 안전 상태 조립(플래그 12 사전 · 정렬 · 게이지 · 램프 · 설계 13 §8 R62).
 export 'src/safety/safety_text.dart'
     show

@@ -19,11 +19,14 @@ import 'package:core_engine/core_engine.dart'
         P0sHumanInputs,
         P0sStrategyIds,
         SelfAuditResolveTexts,
+        SelfReportQuantityDiff,
         SelfReportTexts,
         TrustedClock,
-        heldReviewIdOf;
+        heldReviewIdOf,
+        selfReportDiffRowsOf;
 import 'package:data_sync/data_sync.dart'
-    show P0sHumanDecision, SqliteSelfAuditResolveSource;
+    show P0sHumanDecision, SqliteSelfAuditResolveSource, SqliteSelfReportSource;
+import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show Database;
@@ -379,15 +382,44 @@ void main() {
     List<String> links() =>
         v().auditLinks.map((LinkAction l) => l.deepLink).toList();
     expect(links(), <String>['aaq://ledger/self-report/2026-08/연금저축']);
-    sr.start('s2', args('일반', '2026-07'));
-    expect(
-      sr
-          .submit(
-            _sub('일반', b: '5', m: '2026-07'),
-            random: Random(22),
-          )
-          .state,
-      CommandState.executed,
+    // 🔴 R317 — 지난 달은 화면으로 낼 수 없다(미결 280) → 이 규칙 앞의 원장을 흉내 낸다(기록 함수를 바로 부름).
+    expect(sr.start('s2', args('일반', '2026-07')).level, UiLevel.blocked);
+    const TradeDate jul = TradeDate('2026-07-31');
+    SqliteSelfReportSource(files.sim, clock: clock).record(
+      wire: SelfReportBalance(
+        asOfTradeDate: jul,
+        purpose: SelfReportPurpose.periodicAudit,
+        sessionStartedAt: kst(2026, 9, 2, 10, 0),
+        lines: const <SelfReportLine>[
+          SelfReportLine(symbol: '133690', symbolLabel: '133690', quantity: 5),
+        ],
+        cashKrw: Decimal.fromInt(1000000),
+        accountAlias: '일반',
+        declaredComplete: true,
+        context: const CommandContext(
+          runMode: RunMode.simInternal,
+          operatingMode: OperatingMode.advisory,
+          leaseEpoch: 0,
+          deviceId: 'dev-op-1',
+        ),
+      ),
+      commandId: 'cmd-old-month',
+      deviceId: 'dev-op-1',
+      reportedAtUtc: kst(2026, 9, 2, 10, 0),
+      diffs: selfReportDiffRowsOf(
+        asOf: jul,
+        alias: '일반',
+        diffs: const <SelfReportQuantityDiff>[
+          SelfReportQuantityDiff(symbol: '133690', ledger: 0, reported: 5),
+        ],
+      ),
+      cashCheck: SelfReportCashCheck.noTolerance,
+      cashToleranceKrw: null,
+      stateLabel: SelfReportTexts.executed,
+      runMode: RunMode.simInternal,
+      operatingMode: OperatingMode.advisory,
+      leaseEpoch: 0,
+      accounts: const <String>['일반', '연금저축'],
     );
     expect(v().diffs, hasLength(1));
     expect(links(), <String>[
@@ -436,6 +468,52 @@ void main() {
     expect(v().flagLine, SelfAuditResolveTexts.flagNone);
     expect(links(), isEmpty);
     expect(v().level, UiLevel.ok);
+  });
+
+  test('🔴 R317 — 해제에 필요한 달이 이미 닫혔으면 실사 링크 = 지금 낼 수 있는 달(막다른 길 0 · 280) · 그 0오차로 내린다', () {
+    flag(FlagIds.adviceLedgerUnverified, '2026-08-20T01:00:00.000Z');
+    SelfAuditResolveVm v() => repo.resolveOf(rt.view.value!);
+    List<String> links() =>
+        v().auditLinks.map((LinkAction l) => l.deepLink).toList();
+    void at(DateTime t) {
+      clock.now = t;
+      trusted.at = t;
+    }
+
+    List<String> both(String m) => <String>[
+      'aaq://ledger/self-report/$m/일반',
+      'aaq://ledger/self-report/$m/연금저축',
+    ];
+    at(kst(2026, 9, 30, 17, 59));
+    expect(links(), both('2026-08'));
+    at(kst(2026, 9, 30, 18, 0));
+    expect(links(), both('2026-09'));
+    trusted.at = null;
+    expect(links(), both('2026-08'), reason: '신뢰 시각 모름 = 해제에 필요한 첫 달 그대로');
+    at(kst(2026, 12, 1, 10, 0));
+    expect(links(), both('2026-11'));
+    // 링크가 가리키는 달 = 실제로 열리는 달.
+    for (final (int, String, String) c in <(int, String, String)>[
+      (1, '일반', '0'),
+      (2, '연금저축', '245'),
+    ]) {
+      expect(
+        sr.start('g${c.$1}', args(c.$2, '2026-11')).level,
+        UiLevel.ok,
+        reason: c.$2,
+      );
+      expect(
+        sr
+            .submit(
+              _sub(c.$2, b: c.$3, m: '2026-11'),
+              random: Random(60 + c.$1),
+            )
+            .state,
+        CommandState.executed,
+      );
+    }
+    expect(unverified(), isNull);
+    expect(links(), isEmpty);
   });
 
   test('🔴 레지스트리 = M5-13 본문(뒤집은 단언 R234 · R237 Q1) · 화면 상태 없음 = 오류', () async {

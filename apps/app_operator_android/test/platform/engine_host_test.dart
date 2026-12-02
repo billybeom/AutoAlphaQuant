@@ -136,13 +136,96 @@ void main() {
   });
 
   group('엔진 호스트', () {
-    OperatorEngineHost host({WakeHandler? onWake}) => OperatorEngineHost(
+    OperatorEngineHost host({
+      WakeHandler? onWake,
+      List<AlarmItem> Function()? extra,
+      Future<void> Function(WakeEvent e)? probe,
+    }) => OperatorEngineHost(
       ops: AndroidOps(),
       calendars: _cals,
       channelNames: kOpsChannelNames,
       nowUtc: () => now,
       onWake: onWake,
+      extraAlarms: extra,
+      onAlarmProbe: probe,
     );
+
+    group('🆕 R306 — o_11 5분 실측이 얹히는 자리', () {
+      List<String> tags(Object? items) => <String>[
+        for (final Object? i in items! as List<Object?>)
+          (i! as Map<Object?, Object?>)['tag']! as String,
+      ];
+      List<int> times(Object? items) => <int>[
+        for (final Object? i in items! as List<Object?>)
+          (i! as Map<Object?, Object?>)['atMs']! as int,
+      ];
+
+      test('🔴 얹은 알람 = 잡 알람에 더해 시각 순 · 다시 걸 때마다 얹는다 · 걷으면 잡만', () async {
+        List<AlarmItem> extra = <AlarmItem>[
+          AlarmItem(tag: 'o_11@1', atUtc: now.add(const Duration(minutes: 5))),
+        ];
+        final OperatorEngineHost h = host(extra: () => extra);
+        await h.rearm();
+        await h.handleWake(
+          WakeEvent(reason: WakeReason.alarm, tag: 'x', firedAtUtc: now),
+        );
+        for (final Object? items in native.armed) {
+          expect(tags(items), hasLength(kJobTable.length + 1));
+          expect(tags(items), contains('o_11@1'));
+          expect(times(items), List<int>.of(times(items))..sort());
+        }
+        expect(native.armed, hasLength(2));
+        // 🔵 계획(진단 · 시험이 보는 것)에는 섞지 않는다 — 잡만.
+        expect(h.lastPlan!.items, hasLength(kJobTable.length));
+        extra = const <AlarmItem>[];
+        await h.rearm();
+        expect(tags(native.armed.last), hasLength(kJobTable.length));
+      });
+
+      test('🔴 마지막에 정확하게 걸었나 = Kotlin 이 말한 값(걸기 전 · null = false)', () async {
+        final OperatorEngineHost h = host();
+        expect(h.lastExact, isFalse);
+        await h.rearm();
+        expect(h.lastExact, isTrue);
+        install((MethodCall c) async => c.method == 'arm' ? false : null);
+        await h.rearm();
+        expect(h.lastExact, isFalse);
+        install(native.handle);
+        await h.rearm();
+        install((MethodCall c) async => null);
+        await h.rearm();
+        expect(h.lastExact, isFalse);
+      });
+
+      test('🔴 깨어남 = 실측기 → 처리기 → 재무장 → 놓기 · 실측기가 같은 사건을 본다', () async {
+        final List<String> seen = <String>[];
+        final OperatorEngineHost h = host(
+          probe: (WakeEvent e) async {
+            await Future<void>.delayed(Duration.zero);
+            seen.add('probe ${e.tag}');
+          },
+          onWake: (WakeEvent e) async => seen.add('handler ${e.tag}'),
+        );
+        await h.handleWake(
+          WakeEvent(reason: WakeReason.alarm, tag: 'o_11@1', firedAtUtc: now),
+        );
+        expect(seen, <String>['probe o_11@1', 'handler o_11@1']);
+        expect(native.log, <String>['arm', 'idle']);
+      });
+
+      test('🔴 실측기가 던져도 처리기 · 재무장 · 놓기는 간다', () async {
+        final List<String> seen = <String>[];
+        final OperatorEngineHost h = host(
+          probe: (_) async => throw StateError('x'),
+          onWake: (WakeEvent e) async => seen.add('handler'),
+        );
+        await h.handleWake(
+          WakeEvent(reason: WakeReason.alarm, firedAtUtc: now),
+        );
+        expect(seen, <String>['handler']);
+        expect(native.log, <String>['arm', 'idle']);
+      });
+    });
 
     test('시작 순서 = 채널 → 알람 → 서비스 → 준비됨', () async {
       await host().start();

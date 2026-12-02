@@ -262,6 +262,90 @@ void main() {
     );
   });
 
+  group('🆕 R305 · R306 — o_03 · o_11 글자', () {
+    OnboardingStep at(String id, OnboardingStepFact f) => onboardingStepsVmOf(
+      mode: OperatingMode.autoTrade,
+      facts: <String, OnboardingStepFact>{
+        'o_02': const OnboardingStepFact(state: StepState.verified),
+        id: f,
+      },
+      nowUtc: _now,
+    ).rows.singleWhere((OnboardingStep s) => s.stepId == id);
+
+    test('o_03 — 통과 글자 · SAF-309 거부 둘 = 문장(되돌림 문장 아님)', () {
+      expect(
+        at(
+          'o_03',
+          const OnboardingStepFact(state: StepState.verified),
+        ).verificationLabel,
+        '절세계좌 판정 1회 통과',
+      );
+      for (final String code in <String>[
+        Saf309Codes.denyTaxableAccount,
+        Saf309Codes.denyUnverifiedFailClosed,
+      ]) {
+        final OnboardingStep s = at(
+          'o_03',
+          OnboardingStepFact(state: StepState.failed, failureReasonCode: code),
+        );
+        expect(s.failureText, isNot(kOnboardingFailureFallback), reason: code);
+        expect(s.failureText, isNot(contains('SAF')), reason: code);
+      }
+    });
+
+    test('o_11 — 진행 중 · 통과 글자 · 🔴 실측 코드 전부에 문장이 있다', () {
+      expect(
+        at(
+          'o_11',
+          const OnboardingStepFact(state: StepState.inProgress),
+        ).verificationLabel,
+        '5분 실측 중 — 앱을 강제 종료하지 말고 5분 뒤 다시 보십시오',
+      );
+      expect(
+        at(
+          'o_11',
+          const OnboardingStepFact(state: StepState.verified),
+        ).verificationLabel,
+        '상시 알림 5분 생존 · 정확 알람 1회',
+      );
+      final Set<String> texts = <String>{};
+      for (final String code in SurvivalProbeCodes.values) {
+        final OnboardingStep s = at(
+          'o_11',
+          OnboardingStepFact(state: StepState.failed, failureReasonCode: code),
+        );
+        expect(s.failureText, isNot(kOnboardingFailureFallback), reason: code);
+        texts.add(s.failureText!);
+      }
+      // 조치가 다르면 문장도 다르다.
+      expect(texts, hasLength(SurvivalProbeCodes.values.length));
+    });
+
+    test('상세 — o_03 · o_11 = 동작 0 · 슬롯 0 · 어떻게 확인하나만(사람이 누르는 것이 없다)', () {
+      for (final String id in <String>['o_03', 'o_11']) {
+        final OnboardingStepDetailVm d = onboardingStepDetailVmOf(
+          stepId: id,
+          mode: OperatingMode.autoTrade,
+          facts: const <String, OnboardingStepFact>{
+            'o_02': OnboardingStepFact(state: StepState.verified),
+          },
+          nowUtc: _now,
+        );
+        expect(d.verify, isNull, reason: id);
+        expect(d.secretSlotId, isNull, reason: id);
+        expect(d.howText, isNotNull, reason: id);
+      }
+      final OnboardingStepDetailVm o11 = onboardingStepDetailVmOf(
+        stepId: 'o_11',
+        mode: OperatingMode.autoTrade,
+        facts: const <String, OnboardingStepFact>{},
+        nowUtc: _now,
+      );
+      expect(o11.whereText, contains('알람 및 리마인더'));
+      expect(o11.howText, contains('이 화면을 열면 5분 실측을 시작합니다'));
+    });
+  });
+
   group('🔴 단계 상세(K18)', () {
     final Map<String, OnboardingStepFact> facts = _factsOf(
       _steps('onboarding_steps_fresh'),
