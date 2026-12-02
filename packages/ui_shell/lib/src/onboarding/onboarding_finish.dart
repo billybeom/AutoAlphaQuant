@@ -82,7 +82,6 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
         AsyncValue<OnboardingFinishVm> after,
       ) => _onFinish(before?.valueOrNull, after.valueOrNull),
     );
-
     final AsyncValue<OnboardingFinishVm> finish = ref.watch(_finishProvider);
 
     if (finish.hasError) {
