@@ -773,7 +773,7 @@ void main() {
         .split('\n')
         .where((String line) => line.contains('autoDispose'))
         .toList();
-    expect(autoDisposeLines, hasLength(9));
+    expect(autoDisposeLines, hasLength(12));
   });
 
   // ── T710-18 ────────────────────────────────────────────────────────────────
