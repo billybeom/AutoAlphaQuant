@@ -6,7 +6,8 @@
 // 🔴 검증 = 바이트를 한 번 읽어 sha256 → **같은 바이트**를 scratch 사본에 써서 읽기 전용으로 연다(원본은 열지 않는다) ·
 //    끝나면 사본(`-journal` · `-wal` · `-shm` 포함)을 지운다 · 읽다가 무엇이든 던지면 = 읽을 수 없음(fail-closed).
 // 🔴 사본에 `LedgerIntegrityCheck.run` 을 쓰지 않는다(`reconciliation_log` · 플래그를 쓴다) — 체인 = `ledgerChainVerdictOf`.
-// 🟡 올리기 = ⬜ `backup_upload: false`(로컬만) · 티켓 · 새 폰 적용 = E16h · E16t.
+// 🟡 올리기 = `backup_upload: true`(✅ D9 2026-12-03 · SPEC v2.48) → `ledger_backup_remote.dart`(R330 D9a · 실물 전송 = 다음 조각) ·
+//    티켓 · 새 폰 적용 = E16h · E16t.
 
 import 'dart:io';
 import 'dart:typed_data';

@@ -1,0 +1,341 @@
+// X1 원장 백업 바깥 올리기 · 받기 — 원격 무관 몫(D9 · 설계 13 §8 R330 D9a · SPEC v2.48 04 §3-1 v2.45 ⑧ ·
+// 02 §4 `operations.migration.backup_upload: true` · 06 M4-5 «DB 백업» · 01 §8 미결 199 ⓕ · 218 ⓔ).
+//
+// 🔴 올리는 곳 = 별도 **비공개** 아카이브 저장소만(SPEC ⑧) — 실물 전송(GitHub · 토큰 = 폰 Keystore)은 [ArchiveRemote] 를
+//    구현하는 다음 조각(R330 D9b) · 여기는 «무엇을 · 어디에 · 언제 거부하나»만 정한다.
+// 🔴 원격 자리 = `backup/{이름}.sqlite` + `backup/{이름}.manifest.json`(이름 = 만든 시각 `bk_YYYYMMDDTHHmmZ` · live 만 — X1 = 실전
+//    파일만) · 두 파일 = **한 커밋**(매니페스트 = 있음 표식 · 반쪽 지점 0).
+// 🔴 올리기 차례(나쁜 쪽 먼저 · 원격을 부르기 전에 다 본다) = 설정 `backup_upload` 가 참 → 리스 유효(파생 쓰기 = 리스) →
+//    아카이브 파생 상태가 FORK · 봉인 아님(쓰기 즉시 정지 · SPEC ⑤) → 로컬 바이트 = 매니페스트 sha → 크기(GitHub 파일 상한) →
+//    시크릿 스캔(M4-6 — 바깥으로 나가는 것은 전부) → 원격에 같은 이름 매니페스트: 같은 글자 = 이미 올림(멱등) · 다른 글자 =
+//    거부(덮지 않는다 · force 0) → 커밋.
+// 🔴 받기 = 매니페스트 → 바이트 → sha = 매니페스트(맞지 않으면 아무것도 쓰지 않는다) → 받은 자리(inbox)에 `.partial` → 이름 바꾸기
+//    (스냅숏 먼저 · 매니페스트 마지막) · 복원 검증 4중 · live 자리 놓기 = `restoreLiveLedger`(받은 지점 + 원격 체크포인트).
+// 🟡 계약 등재(이 글자들 · 알림) = 계약 창(R330 ⓔ) · 부르는 곳(S09 «지금 백업» · 일일 아카이브 커밋 · X1 4단계 · 새 폰 받기 ·
+//    비상 복원) = 다음 조각들 — 지금 앱에서 부르는 곳 0.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:core_engine/core_engine.dart';
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:domain_contracts/domain_contracts.dart'
+    show BackupResultCodes, X1RestoreResultCodes;
+
+import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
+import 'ledger_snapshot.dart'
+    show LedgerSnapshot, manifestFileOf, snapshotFileOf;
+
+/// 비공개 아카이브 저장소 포트 — 🔴 실물(GitHub) = 다음 조각 · 덧붙이기만(force 0).
+abstract interface class ArchiveRemote {
+  /// [path](저장소 루트 기준 · `/` 구분)의 바이트 — 없음 = null · 전송 실패 = 던진다.
+  Future<Uint8List?> read(String path);
+
+  /// [dir] 바로 아래 파일 이름 — 폴더 없음 = 빈 목록 · 전송 실패 = 던진다.
+  Future<List<String>> list(String dir);
+
+  /// [files](경로 → 바이트)를 **한 커밋**으로 더한다(지금 머리 위 · 강제 0) — 실패 = 던진다(아무것도 바뀌지 않음).
+  Future<void> commit(Map<String, Uint8List> files, {required String message});
+}
+
+/// 원격 백업 폴더(live 만).
+const String kBackupRemoteDir = 'backup';
+
+/// 🔴 한 파일 상한 — GitHub 가 받지 않는 크기(100 MiB · 플랫폼 사실 · 새 수치 아님).
+const int kBackupRemoteMaxBytes = 100 * 1024 * 1024;
+
+/// 원격 스냅숏 경로.
+String backupRemoteSnapshotPath(String name) =>
+    '$kBackupRemoteDir/${_backupName(name)}.sqlite';
+
+/// 원격 매니페스트 경로.
+String backupRemoteManifestPath(String name) =>
+    '$kBackupRemoteDir/${_backupName(name)}.manifest.json';
+
+String _backupName(String name) {
+  if (backupSnapshotTimeOf(name) == null) {
+    throw ArgumentError.value(name, 'name', '백업 이름 꼴(bk_YYYYMMDDTHHmmZ)');
+  }
+  return name;
+}
+
+/// 올리기 · 받기 거부 코드(엔진 글자 · 계약 등재 = 계약 창 R330 ⓔ · 있는 글자는 그대로 쓴다).
+abstract final class BackupRemoteCodes {
+  /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음).
+  static const String uploadOff = 'BACKUP_UPLOAD_OFF';
+
+  /// 리스가 유효하지 않다(파생 쓰기 = 리스).
+  static const String leaseInvalid = kLeaseInvalidCode;
+
+  /// 아카이브 파생이 갈라졌다(끈적 · 사람만 해제).
+  static const String archiveFork = kDerivedForkAlertCode;
+
+  /// 아카이브 파생 봉인(`DerivedSyncStatus.sealed` 글자).
+  static const String archiveSealed = 'SEALED';
+
+  /// 로컬 스냅숏을 읽을 수 없다 · 받은 매니페스트를 읽을 수 없다.
+  static const String unreadable = BackupResultCodes.unreadable;
+
+  /// 바이트 sha ≠ 매니페스트.
+  static const String shaMismatch = X1RestoreResultCodes.shaMismatch;
+
+  /// 한 파일 상한([kBackupRemoteMaxBytes]) 넘음.
+  static const String tooLarge = 'BACKUP_TOO_LARGE';
+
+  /// 시크릿 스캔이 막았다(🔴 다시 시도하지 않는다 — 부르는 쪽이 알린다).
+  static const String secretBlocked = 'BACKUP_SECRET_BLOCKED';
+
+  /// 원격에 같은 이름 · 다른 매니페스트(덮지 않는다).
+  static const String remoteConflict = 'BACKUP_REMOTE_CONFLICT';
+
+  /// 원격에 그 지점이 없다(매니페스트 · 스냅숏 하나라도).
+  static const String remoteMissing = 'BACKUP_REMOTE_MISSING';
+}
+
+/// 올리기 결과 갈래.
+enum BackupUploadOutcome {
+  /// 이번에 올렸다.
+  uploaded,
+
+  /// 같은 매니페스트가 이미 있다(멱등 — 커밋 0).
+  alreadyThere,
+}
+
+/// 올리기 결과 — 통과 = [outcome] · 거부 = [rejectCode] · 시크릿 막음이면 [secretFindings](건수만 · 값 0).
+typedef BackupUploadResult = ({
+  BackupUploadOutcome? outcome,
+  String? rejectCode,
+  int secretFindings,
+});
+
+/// 원격 파일 묶음 — 통과 = [files](원격 경로 → 바이트) · 거부 = [rejectCode].
+typedef BackupRemoteFiles = ({
+  Map<String, Uint8List>? files,
+  String? rejectCode,
+  int secretFindings,
+});
+
+String _nameOf(LedgerSnapshot point) {
+  final String base = point.manifestFile.uri.pathSegments.last;
+  const String suffix = '.manifest.json';
+  if (!base.endsWith(suffix)) {
+    throw ArgumentError.value(base, 'point', '매니페스트 파일 이름');
+  }
+  return _backupName(base.substring(0, base.length - suffix.length));
+}
+
+/// 🔴 [point] 를 올릴 파일 묶음 — 로컬 바이트 sha = 매니페스트 · 크기 · 시크릿 스캔(`secretValues` = 금고 값 전부)을 통과해야.
+///
+/// 일일 아카이브 커밋(다음 조각)이 이 묶음을 JSONL · 체크포인트와 **같은 커밋**에 싣는다(복원 «같음만» 판정이 원격 체크포인트를 본다).
+/// [maxBytes] = 한 파일 상한(기본 [kBackupRemoteMaxBytes] · 경계 시험 주입).
+BackupRemoteFiles backupRemoteFilesOf(
+  LedgerSnapshot point, {
+  required Iterable<String> secretValues,
+  int maxBytes = kBackupRemoteMaxBytes,
+}) {
+  final String name = _nameOf(point);
+  final Uint8List bytes;
+  try {
+    bytes = point.file.readAsBytesSync();
+  } on FileSystemException {
+    return (
+      files: null,
+      rejectCode: BackupRemoteCodes.unreadable,
+      secretFindings: 0,
+    );
+  }
+  if (crypto.sha256.convert(bytes).toString() != point.manifest.sha256) {
+    return (
+      files: null,
+      rejectCode: BackupRemoteCodes.shaMismatch,
+      secretFindings: 0,
+    );
+  }
+  if (bytes.length > maxBytes) {
+    return (
+      files: null,
+      rejectCode: BackupRemoteCodes.tooLarge,
+      secretFindings: 0,
+    );
+  }
+  final String manifest = point.manifest.toCanonicalJson();
+  // 🔴 바이트 그대로 1:1 글자(latin1) — 금고 값 · 토큰 꼴은 ASCII 라 그 자리 그대로 남는다.
+  final SecretScanResult scan = scanForSecrets(
+    '${latin1.decode(bytes)}\n$manifest',
+    exactValues: secretValues,
+    source: 'backup:$name',
+  );
+  if (scan.blocked) {
+    return (
+      files: null,
+      rejectCode: BackupRemoteCodes.secretBlocked,
+      secretFindings: scan.findings.length,
+    );
+  }
+  return (
+    files: <String, Uint8List>{
+      backupRemoteSnapshotPath(name): bytes,
+      backupRemoteManifestPath(name): Uint8List.fromList(utf8.encode(manifest)),
+    },
+    rejectCode: null,
+    secretFindings: 0,
+  );
+}
+
+BackupUploadResult _reject(String code, [int findings = 0]) =>
+    (outcome: null, rejectCode: code, secretFindings: findings);
+
+/// 🔴 로컬 백업 지점 [point] 를 비공개 아카이브 저장소에 올린다(차례 = 머리 주석).
+///
+/// [uploadEnabled] = `OperationsConfig.backupUpload`(참일 때만) · [lease] = 지금 리스 판정 · [archiveStatus] = 아카이브 파생
+/// 상태(`SqliteDerivedSyncStore.statusOf(DerivedTarget.github)`) · 전송 실패 = 던진다(아무것도 바뀌지 않음 — 다음에 다시).
+Future<BackupUploadResult> uploadLedgerBackup(
+  LedgerSnapshot point, {
+  required ArchiveRemote remote,
+  required SecretVault vault,
+  required bool? uploadEnabled,
+  required LeaseVerdict lease,
+  required DerivedSyncStatus archiveStatus,
+}) async {
+  if (uploadEnabled != true) return _reject(BackupRemoteCodes.uploadOff);
+  if (lease != LeaseVerdict.valid) {
+    return _reject(BackupRemoteCodes.leaseInvalid);
+  }
+  if (archiveStatus == DerivedSyncStatus.fork) {
+    return _reject(BackupRemoteCodes.archiveFork);
+  }
+  if (archiveStatus == DerivedSyncStatus.sealed) {
+    return _reject(BackupRemoteCodes.archiveSealed);
+  }
+  final String name = _nameOf(point);
+  final BackupRemoteFiles prepared = backupRemoteFilesOf(
+    point,
+    secretValues: await readAllSecretValues(vault),
+  );
+  final Map<String, Uint8List>? files = prepared.files;
+  if (files == null) {
+    return _reject(prepared.rejectCode!, prepared.secretFindings);
+  }
+  final String manifestPath = backupRemoteManifestPath(name);
+  final Uint8List? there = await remote.read(manifestPath);
+  if (there != null) {
+    return _sameBytes(there, files[manifestPath]!)
+        ? (
+            outcome: BackupUploadOutcome.alreadyThere,
+            rejectCode: null,
+            secretFindings: 0,
+          )
+        : _reject(BackupRemoteCodes.remoteConflict);
+  }
+  await remote.commit(
+    files,
+    message:
+        'backup $name (${point.manifest.authoredDate} · ${point.manifest.chainHash.substring(0, 8)})',
+  );
+  return (
+    outcome: BackupUploadOutcome.uploaded,
+    rejectCode: null,
+    secretFindings: 0,
+  );
+}
+
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// 🔴 원격 백업 지점 이름 — 백업 꼴 이름이고 스냅숏 · 매니페스트가 **둘 다** 있는 것만 · 새것부터(매니페스트는 읽지 않는다).
+Future<List<String>> remoteBackupNamesOf(ArchiveRemote remote) async {
+  final Set<String> files = (await remote.list(kBackupRemoteDir)).toSet();
+  const String suffix = '.manifest.json';
+  final List<(DateTime, String)> out = <(DateTime, String)>[];
+  for (final String f in files) {
+    if (!f.endsWith(suffix)) continue;
+    final String name = f.substring(0, f.length - suffix.length);
+    final DateTime? at = backupSnapshotTimeOf(name);
+    if (at == null || !files.contains('$name.sqlite')) continue;
+    out.add((at, name));
+  }
+  out.sort(
+    ((DateTime, String) a, (DateTime, String) b) => b.$1.compareTo(a.$1),
+  );
+  return <String>[for (final (DateTime, String) e in out) e.$2];
+}
+
+/// 원격 실전 아카이브 체크포인트(`archive/checkpoint.json`) — 없음 = null · 꼴 틀림 = [LedgerHashError](fail-closed).
+Future<ArchiveCheckpoint?> remoteArchiveCheckpointOf(
+  ArchiveRemote remote,
+) async {
+  final Uint8List? b = await remote.read(
+    archiveCheckpointPath(archivePrefix(sim: false)),
+  );
+  if (b == null) return null;
+  final String text;
+  try {
+    text = utf8.decode(b);
+  } on FormatException {
+    throw const LedgerHashError('체크포인트를 읽을 수 없다');
+  }
+  return ArchiveCheckpoint.parse(text);
+}
+
+/// 받기 결과 — 통과 = [snapshot](받은 자리 · `restoreLiveLedger` 에 넣는다) · 거부 = [rejectCode].
+typedef RemoteBackupFetchResult = ({
+  LedgerSnapshot? snapshot,
+  String? rejectCode,
+});
+
+void _place(File target, Uint8List bytes) {
+  final File partial = File('${target.path}.partial');
+  try {
+    partial.writeAsBytesSync(bytes, flush: true);
+    partial.renameSync(target.path);
+  } finally {
+    if (partial.existsSync()) partial.deleteSync();
+  }
+}
+
+/// 🔴 원격 지점 [name] 을 [inbox](받은 자리 · 로컬 백업 폴더와 다른 곳)로 받는다 — sha = 매니페스트가 아니면 아무것도 쓰지 않는다.
+///
+/// 🔴 복원 검증 4중 · live 자리 놓기 = `restoreLiveLedger`(아카이브 = [remoteArchiveCheckpointOf]) — 여기는 바이트만 옮긴다.
+Future<RemoteBackupFetchResult> fetchRemoteBackup(
+  ArchiveRemote remote,
+  String name, {
+  required Directory inbox,
+}) async {
+  final Uint8List? man = await remote.read(backupRemoteManifestPath(name));
+  if (man == null) {
+    return (snapshot: null, rejectCode: BackupRemoteCodes.remoteMissing);
+  }
+  final BackupManifest manifest;
+  try {
+    manifest = BackupManifest.parse(utf8.decode(man));
+  } on FormatException {
+    return (snapshot: null, rejectCode: BackupRemoteCodes.unreadable);
+  }
+  final Uint8List? bytes = await remote.read(backupRemoteSnapshotPath(name));
+  if (bytes == null) {
+    return (snapshot: null, rejectCode: BackupRemoteCodes.remoteMissing);
+  }
+  if (crypto.sha256.convert(bytes).toString() != manifest.sha256) {
+    return (snapshot: null, rejectCode: BackupRemoteCodes.shaMismatch);
+  }
+  inbox.createSync(recursive: true);
+  final File snap = snapshotFileOf(inbox, name);
+  final File manFile = manifestFileOf(inbox, name);
+  if (manFile.existsSync()) manFile.deleteSync();
+  _place(snap, bytes);
+  _place(manFile, Uint8List.fromList(utf8.encode(manifest.toCanonicalJson())));
+  return (
+    snapshot: LedgerSnapshot(
+      file: snap,
+      manifestFile: manFile,
+      manifest: manifest,
+    ),
+    rejectCode: null,
+  );
+}

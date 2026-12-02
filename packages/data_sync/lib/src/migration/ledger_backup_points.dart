@@ -4,7 +4,8 @@
 //    못 읽는 매니페스트 · 파일 없는 지점 = 복원할 수 없으니 보이지 않는다 · 🔴 보관 개수 · 지우기 = 발주자 수치(⬜ — 여기서 지우지 않는다).
 // 🔴 원장 판정 = `take` 와 같은 함수 · 같은 차례(application_id → `ledger_daily_hash` → `canonChainOf` ↔ 체크포인트
 //    `derivedRelationOf` = `IN_SYNC`) — 화면이 버튼을 보이면 `take` 도 그 자리까지는 받아 준다.
-// 🔴 «지금 백업» = X1 스냅숏 `take`(이름 = 만든 시각 · 기기 안만) · 🟡 바깥 올리기 = `backup_upload` D9(발주자 · 미정) — 여기 없다.
+// 🔴 «지금 백업» = X1 스냅숏 `take`(이름 = 만든 시각 · 기기 안만) · 🟡 바깥 올리기 = `ledger_backup_remote.dart`(D9 ✅ 2026-12-03 ·
+//    R330 D9a) — 이 화면에서 부르는 배선 = 다음 조각(R330 D9d).
 
 import 'dart:io';
 
