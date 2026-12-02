@@ -320,6 +320,8 @@ class CommandConsumeJob {
           payloadDigest: route.payloadDigest,
           brokers: _brokers,
           channel: kRemoteKillSwitchChannel,
+          // 🆕 R325(미결 310) — 실계좌 취소를 끝내지 못하면 저장이 그 자리에서 P0 한 건(같은 깨어남의 FGS 상태가 읽는다).
+          mode: runMode,
           deviceLabel: RemoteCommandTexts.viewerDevice,
         );
       case RemoteJournalDraft():

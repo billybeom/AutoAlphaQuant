@@ -19,10 +19,19 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 
 import '../app/kill_cancel_support.dart';
 import 'support.dart';
+
+/// 🆕 R325 — 취소를 늘 거절하는 브로커.
+class _RejectBroker extends FakeOrderBroker {
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    cancelled.add(brokerOrderNo);
+    return const BrokerRejected(code: '40580000', message: '취소 불가');
+  }
+}
 
 class _Reader implements CommandOpenReader {
   List<Map<String, Object?>> rows = <Map<String, Object?>>[];
@@ -327,6 +336,33 @@ void main() {
       expect(twice.fillError, isStateError);
       expect(status(b), 'SUBMITTED');
     });
+
+    test(
+      '🆕 R325 실계좌 이어서 · 취소 거절 = 킬스위치 P0 한 건(깨어남의 실행 모드) · 그대로 = 새 행 0',
+      () async {
+        await submittedIntent(live, clock, no: '11');
+        await on(live);
+        final KillFollowUp f = followUp(
+          (RunMode _) => <String, OrderBroker>{'pension': _RejectBroker()},
+        );
+        final KillFollowUpReport r = (await f(ready()))!;
+        expect(r.cancels!.count(KillCancelOutcome.failed), 1);
+        expect(
+          live
+              .select('SELECT code, source FROM alert_event')
+              .map((Row x) => x.values),
+          <List<Object?>>[
+            <Object?>[
+              AlertCodes.killSwitchCancelIncomplete,
+              kKillSwitchAlertSource,
+            ],
+          ],
+        );
+        live.execute('DELETE FROM alert_event');
+        expect((await f(ready()))!.cancels, isNull);
+        expect(live.select('SELECT 1 FROM alert_event'), isEmpty);
+      },
+    );
   });
 
   group('회차 앞 갈고리', () {
@@ -366,14 +402,14 @@ void main() {
       expect(followed, 1);
     });
 
-    test('🔴 뷰어 발동 = 폰 버튼과 같은 실계좌 브로커로 취소', () async {
-      await submittedIntent(live, clock, no: '11');
+    Future<CommandConsumeReport?> viewerKill(
+      OrderBroker broker, {
+      List<RunMode>? asked,
+    }) {
       live.execute(
         'INSERT INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) '
         "VALUES ('SUPABASE', NULL, 'OK', 3, 'u0')",
       );
-      final FakeOrderBroker broker = FakeOrderBroker();
-      final List<RunMode> asked = <RunMode>[];
       final _Reader reader = _Reader()
         ..rows = <Map<String, Object?>>[
           <String, Object?>{
@@ -390,7 +426,7 @@ void main() {
             'lease_epoch': 3,
           },
         ];
-      final CommandConsumeReport? r = await commandConsumeHookOf(
+      return commandConsumeHookOf(
         reader: reader,
         pusher: _Pusher(),
         leaseRemote: (Database _) => _Valid(),
@@ -399,13 +435,36 @@ void main() {
         clock: clock,
         calendars: calendars(),
         killBrokersOf: (RunMode m) {
-          asked.add(m);
+          asked?.add(m);
           return <String, OrderBroker>{'pension': broker};
         },
       )!(ready());
+    }
+
+    test('🔴 뷰어 발동 = 폰 버튼과 같은 실계좌 브로커로 취소', () async {
+      await submittedIntent(live, clock, no: '11');
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final List<RunMode> asked = <RunMode>[];
+      final CommandConsumeReport? r = await viewerKill(broker, asked: asked);
       expect(r!.killSwitchExecuted, 1);
       expect(asked, <RunMode>[RunMode.live]);
       expect(broker.cancelled, <String>['2026-12-23:11']);
+      // 🆕 R325 — 다 접수 = 경보 0.
+      expect(live.select('SELECT 1 FROM alert_event'), isEmpty);
+    });
+
+    test('🆕 R325 뷰어 발동 · 취소 거절 = 킬스위치 P0 한 건(명령의 실행 모드)', () async {
+      await submittedIntent(live, clock, no: '11');
+      final CommandConsumeReport? r = await viewerKill(_RejectBroker());
+      expect(r!.killSwitchExecuted, 1);
+      expect(
+        live
+            .select('SELECT code, level FROM alert_event')
+            .map((Row x) => x.values),
+        <List<Object?>>[
+          <Object?>[AlertCodes.killSwitchCancelIncomplete, 'P0'],
+        ],
+      );
     });
   });
 

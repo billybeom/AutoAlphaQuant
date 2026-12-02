@@ -5,16 +5,20 @@
 // 🔴 같은 command_id 재전달 = 처음 결과 그대로(command_inbox 멱등).
 // 🆕 R309(01 §8 미결 239) — 같은 원장의 취소 시도는 한 줄로(화면 발동 ↔ 깨어남 이어서 · 차단 기록은 기다리지 않는다) · 이번 발동에서 이미 부른
 //    취소는 다시 부르지 않는다(마지막 보고로 본다) · 보고 시각은 늘 앞 보고보다 뒤(시계가 뒤로 가도 마지막 보고가 가려지지 않게).
+// 🆕 R325(01 §8 미결 310 · 계약 v1.49) — 취소 보고를 만드는 두 입구(발동 [SqliteKillSwitchStore.activateLocal] · 이어서
+//    [SqliteKillSwitchStore.continueCancels])가 실행 모드를 **필수**로 받아 그 자리에서 경보를 낸다(core `killCancelAlertCodes`) —
+//    폰 버튼 · 뷰어 명령 · 깨어남 어느 길도 빠뜨리지 못한다 · 경보를 못 적어도 던지지 않는다(차단 · 보고는 이미 적혔다).
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
-    show AlertCodes, Clock, DecisionJournalKinds;
+    show AlertCodes, Clock, DecisionJournalKinds, RunMode;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'alert_store.dart' show SqliteAlertSink;
 
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
 
@@ -114,6 +118,7 @@ class KillCommandResult {
     this.decisionId,
     this.p0 = false,
     this.activation,
+    this.cancelAlerts = const <String>{},
   });
 
   /// 실행됐나(재전달이면 처음 결과).
@@ -133,6 +138,10 @@ class KillCommandResult {
 
   /// 발동이면 그 결과(재전달이면 null).
   final KillActivationResult? activation;
+
+  /// 🆕 R325(미결 310) — 발동의 취소 보고로 **이미 적은** 경보(core `killCancelAlertCodes` · 낸 곳 [kKillSwitchAlertSource] · 못 적음 ·
+  /// 재전달 · 모의 = 빈 집합). 🔴 [alertCodes](조립이 낼 것)와 다른 축 — 조립이 다시 내지 않는다(시험 · 진단용 · 경보는 실행된 발동에만).
+  final Set<String> cancelAlerts;
 
   /// 🆕 미결 243 ⓒ(R276 · K348 · 리뷰 3차 B-03) — 낼 경보 코드(조립이 [kKillSwitchAlertSource] 로 낸다): [p0] = 확인 3 ≠ 엔진 미체결 →
   /// `KILL_SWITCH_ACK_MISMATCH`(P0) 한 건 · 그 밖 = 0. 🔴 알림 코드 ≠ 확인 결과 코드([reasonCode] `KILL_ACK_MISMATCH`) — 같은 사건 두 축.
@@ -337,11 +346,13 @@ class SqliteKillSwitchStore implements KillSwitchStore {
 
   /// operator 로컬 단락(R57 B7) — 저장 + 취소 즉시. [brokers] = 계좌 별칭 → 브로커.
   /// 🆕 R309 — [onBlocked] = 차단을 적은 직후(취소 앞) 한 번 — 취소가 느려도 화면 · 알림이 기다리지 않게.
+  /// 🆕 R325(미결 310) — [mode] = 지금 실행 모드(경보 판정 — 실계좌만) · 취소 보고를 끝내지 못했으면 경보 1건(결과 [KillCommandResult.cancelAlerts]).
   Future<KillCommandResult> activateLocal({
     required String commandId,
     required String payloadDigest,
     required Map<String, OrderBroker> brokers,
     required String channel,
+    required RunMode mode,
     String? deviceLabel,
     void Function()? onBlocked,
   }) async {
@@ -359,17 +370,23 @@ class SqliteKillSwitchStore implements KillSwitchStore {
       onBlocked: onBlocked,
     );
     _command(commandId, 'KILL_SWITCH_ACTIVATE', payloadDigest);
-    return KillCommandResult(executed: true, activation: r);
+    return KillCommandResult(
+      executed: true,
+      activation: r,
+      cancelAlerts: await _cancelAlerts(r.report, mode),
+    );
   }
 
   /// 🆕 R309 — 발동 뒤 이어서(깨어남마다) — 켜져 있을 때만 · 아직 부르지 않은 취소만 처음 부른다(core `continueKillCancels`) ·
   /// 🔴 다른 취소 시도가 도는 중이면 손대지 않는다(그쪽이 끝나면 깨어남이 다시 온다) · 돌려줌 = 새 보고(꺼짐 · 도는 중 · 그대로 = null).
+  /// 🆕 R325(미결 310) — 새 보고가 취소를 끝내지 못했으면 경보 1건([mode] = 실계좌만 · 그대로 = 새 보고 0 = 경보 0).
   Future<KillCancelReport?> continueCancels({
     required Map<String, OrderBroker> brokers,
+    required RunMode mode,
   }) async {
     if (_cancelTail[_db] != null) return null;
     if (!killSwitchActive(readKillSwitchRecord(_db), cfg: _cfg)) return null;
-    return _inTurn(
+    final KillCancelReport? r = await _inTurn(
       () => continueKillCancels(
         store: this,
         brokers: brokers,
@@ -378,6 +395,27 @@ class SqliteKillSwitchStore implements KillSwitchStore {
         nowUtc: _now(),
       ),
     );
+    await _cancelAlerts(r, mode);
+    return r;
+  }
+
+  /// 🆕 R325(미결 310) — 취소 보고의 경보(core `killCancelAlertCodes`)를 [kKillSwitchAlertSource] 로 적는다 — 같은 한국 날 다시 = 새 행 0 ·
+  /// 🔴 던지지 않는다(차단 · 보고는 이미 적혔다 · 건별 결과 = `M5-1`) · 돌려줌 = 적은 코드(못 적음 = 빈 집합).
+  Future<Set<String>> _cancelAlerts(
+    KillCancelReport? report,
+    RunMode mode,
+  ) async {
+    final Set<String> codes = killCancelAlertCodes(report, mode: mode);
+    if (codes.isEmpty) return codes;
+    try {
+      await SqliteAlertSink(
+        _db,
+        clock: _clock,
+      ).emit(kKillSwitchAlertSource, codes);
+      return codes;
+    } on Object {
+      return const <String>{};
+    }
   }
 
   /// (가) 발동 뒤 기록 확인(R57 B2).

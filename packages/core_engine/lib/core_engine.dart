@@ -1752,6 +1752,7 @@ export 'src/safety/kill_activation.dart'
         KillSwitchStore,
         activateKillSwitch,
         continueKillCancels,
+        killCancelAlertCodes,
         planKillCancels,
         runKillCancels;
 // 🆕 E13a — 킬스위치 체크리스트 두 벌 · 재개판 · tryResume(설계 13 §8 R56 K3~K5).

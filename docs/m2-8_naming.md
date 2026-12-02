@@ -988,3 +988,11 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | AY-1 | 🆕 배치 F 칸 `executions.account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` | `ddl/batch_f_x7_advisory.sql` · 수기 체결(`MANUAL`)만 값이 있다(CHECK) · 이름 = `order_intents` 의 같은 사실(계좌만 `cash_flow` 축) · 원장 해시 안 |
 | AY-3 | 🆕 배치 F 칸 `executions.estimated_costs` | 같은 파일 · 사람이 적지 않아 엔진이 채운 비용 칸(JSON 배열) · 수기 ∧ `ESTIMATED` ⇔ 값 있음(«없음»과 «모름») |
 | AY-2 | 🆕 배치 F 칸 `executions.prefilled_fields` · `note` | 같은 파일 · `ManualFillRecord.prefilledFields` · `deviationNote` 의 자리 · 수기 행만 · 없어도 된다 |
+
+## AZ. 🆕 계약 v1.49 (2026-12-02 · 킬스위치가 미체결을 다 취소하지 못했다는 경보) — Dart 이름 1
+
+`contractVersion` = **`1.49.0`**. 상태 = 🔄 PR 열림. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §57 · 13 §8 R325 · 01 §8 미결 310).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AZ-1 | 🆕 `AlertCodes.killSwitchCancelIncomplete`(`KILL_SWITCH_CANCEL_INCOMPLETE`) · 묶음 `killSwitch` += 1 | `labels/alert_codes.dart` · 잠정 P0(사다리) · 실계좌 킬스위치 취소 보고가 다 끝나지 못함(실패 · 결과 불명 · 의도 불명 · 후보 못 읽음) · 이름 = 사건(«취소를 다 못 함») — 확인 어긋남(`KILL_SWITCH_ACK_MISMATCH` · 사람이 적은 것 ≠ 원장)과 다른 사건 · 엔진 판정 함수 = core `killCancelAlertCodes` |

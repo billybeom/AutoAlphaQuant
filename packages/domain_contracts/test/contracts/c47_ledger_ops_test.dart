@@ -104,6 +104,8 @@ const Map<String, String> _engineLevel = <String, String>{
   'KRW_LIQUIDITY_LOW': 'P2',
   // 🆕 v1.39(01 §48 K344 · K348 · 04 §5-3 등급 행 제안 · 엔진 `kAlertLevels` 같은 줄).
   'KILL_SWITCH_ACK_MISMATCH': 'P0',
+  // 🆕 v1.49(01 §57 · 13 §8 R325 · 미결 310 · 04 §5-3 등급 행 제안 · 엔진 `kAlertLevels` 같은 줄).
+  'KILL_SWITCH_CANCEL_INCOMPLETE': 'P0',
   'READ_MODEL_PUSH_SECRET_BLOCKED': 'P1',
   'READ_MODEL_PUSH_REJECTED': 'P1',
 };
@@ -553,10 +555,10 @@ void main() {
         count[v] = count[v]! + 1;
       }
       expect(count, <String, int>{
-        'P0': 12,
+        'P0': 13,
         'P1': 20,
         'P2': 7,
-      }); // 🆕 v1.27 +1 · +3 · +1 · 🆕 v1.39 +1 · +2
+      }); // 🆕 v1.27 +1 · +3 · +1 · 🆕 v1.39 +1 · +2 · 🆕 v1.49 P0 +1
       int seen = 0;
       final List<String> bad = <String>[];
       for (final String path in FixturePaths.all) {

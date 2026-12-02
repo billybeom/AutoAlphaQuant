@@ -1087,4 +1087,103 @@ void main() {
     ];
     expect(hits, isEmpty);
   });
+
+  group('🆕 R325 취소 경보(01 §8 미결 310 · 계약 v1.49 · SPEC 04 §3-6 ⑤)', () {
+    KillCancelItem item(String id, KillCancelOutcome o) =>
+        KillCancelItem(id, 's$id', o);
+    KillCancelReport rep(List<KillCancelOutcome> os, {String? error}) =>
+        KillCancelReport(<KillCancelItem>[
+          for (int i = 0; i < os.length; i++) item('i$i', os[i]),
+        ], candidatesError: error);
+    const Set<String> incomplete = <String>{
+      AlertCodes.killSwitchCancelIncomplete,
+    };
+
+    test('🔴 실계좌 — 실패 · 결과 불명 · 의도 불명 · 후보 못 읽음 = 한 건(몇 건이든 하나)', () {
+      for (final KillCancelOutcome o in <KillCancelOutcome>[
+        KillCancelOutcome.failed,
+        KillCancelOutcome.unknown,
+        KillCancelOutcome.notCancelledUnknownIntent,
+      ]) {
+        expect(
+          killCancelAlertCodes(
+            rep(<KillCancelOutcome>[KillCancelOutcome.cancelled, o]),
+            mode: RunMode.live,
+          ),
+          incomplete,
+          reason: o.wire,
+        );
+      }
+      expect(
+        killCancelAlertCodes(
+          rep(<KillCancelOutcome>[
+            KillCancelOutcome.failed,
+            KillCancelOutcome.unknown,
+            KillCancelOutcome.failed,
+          ]),
+          mode: RunMode.live,
+        ),
+        incomplete,
+      );
+      expect(
+        killCancelAlertCodes(
+          rep(const <KillCancelOutcome>[], error: 'SqliteException'),
+          mode: RunMode.live,
+        ),
+        incomplete,
+      );
+    });
+
+    test('🔴 0 — 보고 없음 · 빈 보고 · 다 접수 · 제출 중뿐(이어서가 접수 뒤 부른다) · 접수 + 제출 중', () {
+      expect(killCancelAlertCodes(null, mode: RunMode.live), isEmpty);
+      for (final List<KillCancelOutcome> os in <List<KillCancelOutcome>>[
+        <KillCancelOutcome>[],
+        <KillCancelOutcome>[KillCancelOutcome.cancelled],
+        <KillCancelOutcome>[KillCancelOutcome.inFlight],
+        <KillCancelOutcome>[
+          KillCancelOutcome.cancelled,
+          KillCancelOutcome.inFlight,
+        ],
+      ]) {
+        expect(
+          killCancelAlertCodes(rep(os), mode: RunMode.live),
+          isEmpty,
+          reason: '$os',
+        );
+      }
+    });
+
+    test('🔴 모의 = 0(취소 경로가 없어 늘 «그대로 남습니다» — 할 일이 다르다 · R178 Y3)', () {
+      for (final RunMode m in RunMode.values) {
+        if (m == RunMode.live) continue;
+        expect(
+          killCancelAlertCodes(
+            rep(<KillCancelOutcome>[
+              KillCancelOutcome.failed,
+              KillCancelOutcome.unknown,
+            ], error: 'X'),
+            mode: m,
+          ),
+          isEmpty,
+          reason: m.name,
+        );
+      }
+    });
+
+    test('경보 코드 = 계약 코드 · 등급 표에 있다(P0 · 사다리)', () {
+      expect(
+        AlertCodes.values,
+        contains(AlertCodes.killSwitchCancelIncomplete),
+      );
+      expect(
+        AlertCodes.killSwitch,
+        contains(AlertCodes.killSwitchCancelIncomplete),
+      );
+      expect(
+        alertLevelOf(AlertCodes.killSwitchCancelIncomplete),
+        AlertLevel.p0,
+      );
+      expect(alertHasLadder(AlertCodes.killSwitchCancelIncomplete), isTrue);
+    });
+  });
 }
