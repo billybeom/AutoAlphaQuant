@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "fixture_version": "0.1.0-draft",
+    "contract_version": "1.45.0",
+    "generated_at": "2026-11-03T09:00:00Z",
+    "mode": "LIVE",
+    "config_hash": "cfg_fake_0000000000000000",
+    "seed": 20261103,
+    "notice": "합성 데이터. 실계좌·실키 없음."
+  },
+  "as_of": { "observed_at": "2026-08-31T09:00:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "온보딩 기준 2026-08-31" },
+  "empty_kind": "NO_DATA",
+  "empty_label": null,
+  "has_more": false,
+  "rows": [
+    {
+      "action_run_id": "ar_ntf_01",
+      "id": "CONNECTION_TEST",
+      "level": "OK",
+      "headline": "시험 알림을 보냈습니다. 받았으면 받음 확인을 누르십시오.",
+      "reason_code": null,
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_ntf_02",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내십시오.",
+      "reason_code": "NOTIFY_CHANNEL_NONE",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_ntf_03",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하십시오.",
+      "reason_code": "HEALTHCHECKS_UNAUTHORIZED",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_ntf_04",
+      "id": "CONNECTION_TEST",
+      "level": "WATCH",
+      "headline": "연결되지 않았습니다. 망을 확인한 뒤 다시 보내십시오.",
+      "reason_code": "HEALTHCHECKS_NETWORK",
+      "handoff_route": null,
+      "retryable": true
+    },
+    {
+      "action_run_id": "ar_ntf_05",
+      "id": "NOTIFY_TEST_CONFIRM",
+      "level": "OK",
+      "headline": "알림 채널을 확인했습니다.",
+      "reason_code": null,
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_ntf_06",
+      "id": "NOTIFY_TEST_CONFIRM",
+      "level": "BLOCKED",
+      "headline": "보낸 시험 알림이 없습니다. 시험 알림을 먼저 보내십시오.",
+      "reason_code": "NOTIFY_TEST_NOT_SENT",
+      "handoff_route": null,
+      "retryable": false
+    }
+  ]
+}

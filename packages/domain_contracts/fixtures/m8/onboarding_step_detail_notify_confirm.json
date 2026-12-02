@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "fixture_version": "0.1.0-draft",
+    "contract_version": "1.45.0",
+    "generated_at": "2026-11-03T09:00:00Z",
+    "mode": "LIVE",
+    "config_hash": "cfg_fake_0000000000000000",
+    "seed": 20261103,
+    "notice": "합성 데이터. 실계좌·실키 없음."
+  },
+  "as_of": { "observed_at": "2026-08-31T09:00:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "온보딩 기준 2026-08-31" },
+  "empty_kind": "NO_DATA",
+  "empty_label": null,
+  "has_more": false,
+  "rows": [
+    {
+      "step": { "step_id": "o_09", "track": "FRESH", "order": 8, "title": "알림 채널 · 워치독 채널", "why_line": "안내를 못 받는 것도 사고입니다.", "where_deep_link": null, "estimated_seconds": 480, "estimated_text": "약 8분", "requirement": "REQUIRED", "state": "IN_PROGRESS", "verification_label": "시험 알림을 보냈습니다 — 받았으면 받음 확인을 누르십시오", "verified_until": null, "failure_reason_code": null, "requirement_label": "필수", "warning_label": null, "verified_until_text": null, "failure_text": null, "gate": { "code": "STEP_OPEN", "label": "열렸습니다", "state": "PASS", "blocked_reason_code": null }, "detail_deep_link": "aaq://onboarding/o_09" },
+      "missing_label": null,
+      "where_text": "healthchecks.io 가 보낸 시험 알림(DOWN)을 이메일과 텔레그램에서 찾습니다.",
+      "how_text": "받았으면 받음 확인을 누릅니다. 받지 못했으면 연동을 고친 뒤 다시 보냅니다. 확인하면 시험 체크를 정상으로 되돌립니다.",
+      "verify": { "id": "NOTIFY_TEST_CONFIRM", "args": {}, "label": "받음 확인" },
+      "secret_slot_id": "SECRET_NOTIFY_TEST"
+    }
+  ]
+}

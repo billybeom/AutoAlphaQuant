@@ -992,6 +992,19 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m8OnboardingStepDetailSupabaseLogin: FixtureBinding(
     _onboardingStepDetailVm,
   ),
+  // 🆕 v1.48(01 §56) — 온보딩 남은 셋 상세 4 · 결과 3.
+  FixturePaths.m8OnboardingStepDetailHealthchecks: FixtureBinding(
+    _onboardingStepDetailVm,
+  ),
+  FixturePaths.m8OnboardingStepDetailNotifySend: FixtureBinding(
+    _onboardingStepDetailVm,
+  ),
+  FixturePaths.m8OnboardingStepDetailNotifyConfirm: FixtureBinding(
+    _onboardingStepDetailVm,
+  ),
+  FixturePaths.m8OnboardingStepDetailGithub: FixtureBinding(
+    _onboardingStepDetailVm,
+  ),
   FixturePaths.m8OnboardingStepsAdvisory: FixtureBinding(_onboardingStepsVm),
   FixturePaths.m8OnboardingStepsAllVerifiedLocked: FixtureBinding(
     _onboardingStepsVm,
@@ -1007,6 +1020,9 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
     _actionResult,
   ),
   FixturePaths.m8OnboardingSupabaseSigninResults: FixtureBinding(_actionResult),
+  FixturePaths.m8OnboardingHealthchecksResults: FixtureBinding(_actionResult),
+  FixturePaths.m8OnboardingNotifyResults: FixtureBinding(_actionResult),
+  FixturePaths.m8OnboardingGithubResults: FixtureBinding(_actionResult),
   // 🆕 v1.13(01 §23 K9) — 형제 키 `advice_summary` 를 C-1·C-8 이 연다(3벌 · 옛 2벌은 행만 묶었다).
   FixturePaths.m8OpsHomeAdviceOpen: FixtureBinding(
     _opsDailySummary,

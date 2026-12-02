@@ -200,6 +200,8 @@ const Map<String, Set<String>> _argsWhitelist = <String, Set<String>>{
   'CONNECTION_TEST': <String>{'target'},
   // 🆕 v1.31(01 §40 · K239) — o_07 ③ 로그인(값 = 슬롯 ↔ 구현 사이만).
   'SUPABASE_SIGN_IN': <String>{},
+  // 🆕 v1.48(01 §56 · K452) — o_09 받음 확인(사람이 시험 알림을 받았다 · 보내기 = CONNECTION_TEST{target}).
+  'NOTIFY_TEST_CONFIRM': <String>{},
   'ACCOUNT_VERIFY_MAPPING': <String>{},
   'ONBOARDING_DRY_RUN_START': <String>{},
 };

@@ -20,6 +20,8 @@
 // 🆕 v1.31(01 §40 · K239) — 온보딩 검증 +1 `supabaseSignIn` = `{}`(o_07 ③ 로그인 · 결과 = `SupabaseAuthResultCodes` ∪ 전송 6).
 // 🆕 v1.39(01 §48 · K349 ④) — `supabaseSignIn` 통과 뒤 공개 가입 확인 1회(`/auth/v1/settings` `disable_signup`) · 열림 = `SUPABASE_SIGNUP_OPEN`
 //    (`SupabaseSignupResultCodes` · o_07 VERIFIED 아님 · 새로고침 토큰은 금고에 둔다 · 다시 누르면 다시 확인).
+// 🆕 v1.48(01 §56 · K452 · K454) — 온보딩 검증 +1 `notifyTestConfirm` = `{}`(o_09 받음 확인) · `connectionTest` 의 `target` 값이 온보딩에서
+//    셋 더 쓰인다(`HEALTHCHECKS` = o_10 · `NOTIFY_CHANNEL` = o_09 시험 알림 보내기 · `GITHUB_ARCHIVE` = o_08 — 같은 화이트리스트 · 새 키 0).
 // 🆕 v1.24(01 §33 · K120) — M9 `S09`·`S10` args 화이트리스트(`backupRunNow`·`selftestGoldenRun`·`selftestIntegrityRun` = `{}`) · `backupRestoreStart` = 화면 미호출 · 두 화면은 결과를 읽는다.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -61,6 +63,8 @@ part 'settings_actions.g.dart';
 ///    · 검증 동작 — `OnboardingAction` 이 id·args 를 **완성해서** 싣는다(🔴 화면은 그대로 넘긴다 · 짓지 않는다):
 ///      `credentialVerify` = `{kind}` · `connectionTest` = `{target}` · `accountVerifyMapping` = `{}` ·
 ///      🆕 v1.31(01 §40 · K239) `supabaseSignIn` = `{}`(o_07 ③ · 값 = 슬롯 `SECRET_SUPABASE_LOGIN` ↔ 구현 사이만 · args · 결과 0)
+///      🆕 v1.48(01 §56 · K452) `notifyTestConfirm` = `{}`(o_09 · 사람이 시험 알림을 받았다 · 🔴 보내기 = `connectionTest{target: NOTIFY_CHANNEL}`
+///      — 다른 동작) · `connectionTest` 온보딩 `target` = `SUPABASE`(o_07 ②) · 🆕 `HEALTHCHECKS`(o_10) · `NOTIFY_CHANNEL`(o_09) · `GITHUB_ARCHIVE`(o_08)
 ///      (`kind`·`target` 값 = 엔진 표기 — 05 §7 꼴 · 값 사전 = 01 §8 미결 151)
 ///    🔴 `O-00b`·`O-03`·`O-04` 는 [ActionResult] 를 **읽는다** — `headline` + `reasonCode` 원문
 ///      (`O-03` 은 + `retryable` · `O-00b`·`O-04` 는 다시 시도 갈래가 없다 — 표본 `retryable` 전부 false)
