@@ -9,7 +9,12 @@
 // 🆕 R289(설계 13 §8 · 01 §8 미결 261) — 🔴 번호가 같아도 **표 본문**이 이 앱과 다르면 열지 않는다(`ledger_schema_body.dart` —
 //    번호 그대로 고친 v1 앞에 만든 파일이 조용히 열려 나중에 SQL 오류로 죽던 틈). 낮은 판 = 이주 걸음이 빈틈없이 있을 때만 올린다
 //    (`ledger_migration.dart` · 실물 0개 — 그래서 v1 앱에서 낮은 판은 여전히 거부) · 올리기 전에도 옛 판의 본문을 먼저 대조한다.
+// 🆕 R315(설계 13 §8 · 01 §8 미결 295) — 🔴 [openLocalLedger] 는 **있는 파일을 새로 만들지 않는다**: 0바이트 · 본체 없이 곁 파일만 남음 ·
+//    머리가 깨짐 · 표도 식별도 없는 파일 = 거부(`ledger_presence.dart` — 열기 앞에 본다). 새 원장은 옆 이름(`<원장>.new`)에서 다 만들고 닫은 뒤에야
+//    제 이름을 얻는다 — 만들다 죽은 자리가 «잃은 원장»과 섞이지 않게(섞이면 첫 실행에서 죽은 폰이 영영 열리지 않는다).
 // 🔴 두 파일을 한 연결에 묶지 않는다(`ATTACH` 0 — 한 트랜잭션이 두 파일에 걸치지 않는다 · 01 §9-2).
+
+import 'dart:io' show File, FileMode;
 
 import 'package:core_engine/core_engine.dart' show LedgerOpenKind;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -19,6 +24,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'ledger_database.dart';
 import 'ledger_migration.dart';
 import 'ledger_open_refusal.dart';
+import 'ledger_presence.dart';
 import 'ledger_schema_body.dart';
 import 'schema_v1_sql.dart';
 
@@ -249,18 +255,67 @@ void _install(
   }
 }
 
-/// [directory] 안에서 [mode] 가 쓰는 원장 파일(`LedgerFile.of`)을 열고 이 앱의 판을 보장한다.
+// 새 원장 — 옆 이름에서 다 만들고 닫은 뒤(= 본체까지 내려 쓴 뒤) 제 이름을 준다. 앞서 만들다 죽은 옆 이름은 원장이 된 적이 없어 지운다.
+void _createLedger(
+  String directory,
+  LedgerFile file,
+  DateTime Function()? clock,
+) {
+  final String path = '$directory/${file.fileName}';
+  final String part = '$path.new';
+  for (final String s in const <String>['', ...kLedgerSidecars]) {
+    final File f = File('$part$s');
+    if (f.existsSync()) f.deleteSync();
+  }
+  final Database db = openLedgerDatabase(part);
+  try {
+    ensureLedgerSchema(db, file, clock: clock);
+  } finally {
+    db.close();
+  }
+  for (final String s in kLedgerSidecars) {
+    if (File('$part$s').existsSync()) {
+      throw StateError('새 원장이 본체까지 내려 써지지 않았다($s) — 쓰지 않는다: ${file.fileName}');
+    }
+  }
+  // 🔴 이름 바꾸기는 있는 파일을 덮는다 — 그 사이 생겼으면 그만둔다.
+  if (ledgerFileExists(directory, file)) {
+    throw StateError('새 원장을 만드는 사이 같은 이름이 생겼다 — 덮지 않는다: ${file.fileName}');
+  }
+  File(part).renameSync(path);
+  // 🔵 이름까지 디스크에 남긴다 — 정전 뒤 «본체 없이 -wal 만»(= 잃은 원장)으로 읽히지 않게(이 파일에 열린 연결은 아직 없다).
+  File(path).openSync(mode: FileMode.append)
+    ..flushSync()
+    ..closeSync();
+}
+
+/// [directory] 안에서 [mode] 가 쓰는 원장 파일(`LedgerFile.of`)을 열고 이 앱의 판을 보장한다 — 한 번도 만든 적 없으면 만든다.
 ///
-/// 🔴 실패하면 연결을 닫고 다시 던진다([LedgerOpenRefusal]) — 잘못된 파일을 연 채로 돌려주지 않는다.
+/// 🔴 실패하면 연결을 닫고 다시 던진다 — 잘못된 파일을 연 채로 돌려주지 않는다 · 🆕 R314 어떤 까닭이든 [LedgerOpenRefusal](종류).
+/// 🔴 🆕 R315 — 있는 파일은 새로 만들지 않는다([ledgerFileExists] · 빈 파일 · 남은 곁 파일 · 식별 없는 빈 DB = 거부).
 Database openLocalLedger(
   String directory,
   RunMode mode, {
   DateTime Function()? clock,
-}) {
-  final LedgerFile file = LedgerFile.of(mode);
+}) => ledgerOpenGuarded(
+  LedgerOpenKind.openFailed,
+  () => _openLocal(directory, LedgerFile.of(mode), clock),
+);
+
+Database _openLocal(
+  String directory,
+  LedgerFile file,
+  DateTime Function()? clock,
+) {
+  if (ledgerFileExists(directory, file)) {
+    requireLedgerHeader(directory, file);
+  } else {
+    _createLedger(directory, file, clock);
+  }
   // `/` 는 Windows 에서도 SQLite 가 받는다.
   final Database db = openLedgerDatabase('$directory/${file.fileName}');
   try {
+    requireLedgerIdentity(db, file);
     ensureLedgerSchema(db, file, clock: clock);
     return db;
   } catch (_) {

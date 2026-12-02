@@ -257,6 +257,12 @@ class OperatorRuntime {
     unawaited(pushReadModelsOnce());
   }
 
+  /// 🔴 🆕 R315(미결 295) — 깨어남이 원장을 거부했다: 화면이 쓰던 원장의 파일이 사라졌으면 화면 상태를 비운다(그 연결에 쓰는 것은
+  /// 프로세스와 함께 사라진다 — 킬스위치가 «됐다»고 하고 남지 않는 일이 없게) · 그 밖의 거부 = 그대로(R299 LR12).
+  void onLedgerRefused() {
+    if (files.lost(view.value?.db)) view.value = null;
+  }
+
   Future<void> Function()? _readModelPush;
   Future<void> Function()? _opsPush;
   bool _pushing = false;

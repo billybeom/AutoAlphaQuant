@@ -125,6 +125,29 @@ void main() {
     expect(m.repairSimClose, isFalse);
   });
 
+  test('🔴 🆕 R315 — 실전 커밋이 본 파일까지 내려가지 않았으면 모의를 닫지 않는다 → 내려가면 닫는다', () {
+    simStarted();
+    choose(SimLedgerFate.keep);
+    live.execute('PRAGMA busy_timeout = 1');
+    final Database reader = sqlite3.open(
+      '${dir.path}/${LedgerFile.live.fileName}',
+    );
+    addTearDown(reader.close);
+    reader
+      ..execute('BEGIN')
+      ..select('SELECT count(*) FROM mode_transition');
+    liveCommitted();
+    final SimToAutoFinishResult held = finish();
+    expect(held.closeWritten, isFalse);
+    expect(held.finish, SimLedgerFinish.none);
+    expect(held.deleteSimFile, isFalse);
+    expect(simModes().closed(), isFalse);
+    reader.execute('COMMIT');
+    final SimToAutoFinishResult done = finish();
+    expect(done.closeWritten, isTrue);
+    expect(simModes().closed(), isTrue);
+  });
+
   test('고름 없음 = 남김(지우지 않는 쪽) · 지우기도 거부', () {
     simStarted();
     liveCommitted();

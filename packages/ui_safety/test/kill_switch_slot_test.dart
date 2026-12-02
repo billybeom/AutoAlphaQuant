@@ -2,7 +2,7 @@
 //
 // 🔴 지키는 것: 꺼짐 = 발동 버튼(화면과 같은 위젯 · 확인 대화 0 · 글자 = 엔진 그대로 · 한 줄 말줄임 + 전체 글자 툴팁) ·
 //    켜짐 = 상태 칩 → M5-1 화면 · 잠김이어도 버튼은 남는다 · 읽는 중 · 읽기 실패 · 명령 주입 없음 = 그리지 않음 ·
-//    좁은 앱바(390)에서 넘침 0.
+//    좁은 앱바(390)에서 넘침 0 · 읽기 모델이 먼저 와 칩으로 바뀌어도 접수증 = 스낵바(설계 13 §8 R319 · 미결 265 ⓒ).
 
 import 'dart:async';
 import 'dart:convert';
@@ -53,6 +53,14 @@ class _Api extends UnimplementedCommandApi {
     if (fail) throw StateError('offline');
     return _receipt(CommandState.requested);
   }
+}
+
+/// 발동의 접수증을 시험이 낸다(읽기 모델이 접수증보다 먼저 오는 쪽).
+class _LaterApi extends UnimplementedCommandApi {
+  final Completer<CommandReceipt> done = Completer<CommandReceipt>();
+
+  @override
+  Future<CommandReceipt> activateKillSwitch() => done.future;
 }
 
 class _Links implements AppLinkOpener {
@@ -214,5 +222,62 @@ void main() {
     expect(find.byKey(const Key('ks-slot-none')), findsOneWidget);
     expect(find.byKey(const Key('ks-slot-activate')), findsNothing);
     expect(find.byKey(const Key('ks-slot-active')), findsNothing);
+  });
+
+  testWidgets('🔴 읽기 모델이 먼저 와 칩으로 바뀌어도 접수증 = 스낵바(엔진 글자)', (
+    WidgetTester tester,
+  ) async {
+    final _LaterApi api = _LaterApi();
+    final (_Repo repo, _Links links) = await _pump(tester, api);
+    await _emit(tester, repo, 'kill_switch_off.json');
+    await tester.tap(find.byKey(const Key('ks-slot-activate')));
+    await tester.pump();
+    await _emit(tester, repo, 'kill_switch_active_unrecorded.json');
+    expect(find.byKey(const Key('ks-slot-activate')), findsNothing);
+    expect(find.byKey(const Key('ks-slot-active')), findsOneWidget);
+    expect(find.byKey(const Key('ks-slot-receipt')), findsNothing);
+    api.done.complete(_receipt(CommandState.executed));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('ks-slot-receipt')), findsOneWidget);
+    expect(
+      find.text(_receipt(CommandState.executed).stateLabel),
+      findsOneWidget,
+    );
+    expect(links.opened, isEmpty);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('🔴 칩으로 바뀐 뒤 제출 자체 실패 = 스낵바 정적 문장(지어낸 접수증 0)', (
+    WidgetTester tester,
+  ) async {
+    final _LaterApi api = _LaterApi();
+    final (_Repo repo, _) = await _pump(tester, api);
+    await _emit(tester, repo, 'kill_switch_off.json');
+    await tester.tap(find.byKey(const Key('ks-slot-activate')));
+    await tester.pump();
+    await _emit(tester, repo, 'kill_switch_active_unrecorded.json');
+    api.done.completeError(StateError('offline'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+  });
+
+  testWidgets('🔴 자리가 화면에서 사라진 뒤 접수증이 와도 오류 0 · 스낵바 0', (
+    WidgetTester tester,
+  ) async {
+    final _LaterApi api = _LaterApi();
+    final (_Repo repo, _) = await _pump(tester, api);
+    await _emit(tester, repo, 'kill_switch_off.json');
+    await tester.tap(find.byKey(const Key('ks-slot-activate')));
+    await tester.pump();
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+    );
+    api.done.complete(_receipt(CommandState.executed));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

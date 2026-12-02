@@ -3,9 +3,10 @@
 // 🔵 CI 밖 로컬 도구(node + @electric-sql/pglite) — 함수 · 페어링 SQL · 표 권한이 바뀌는 PR 에서 손으로 돌린다(data_sync `tool/pglite/grants_harness.mjs` 와 같은 꼴).
 // 쓰는 법: 1) 빈 폴더 <pg> 에서 npm init -y && npm install --ignore-scripts @electric-sql/pglite@0.5.15
 //          2) 저장소 뿌리에서 node supabase/functions/tests/viewer_pair_pglite.mjs <pg> packages/data_sync/sql/supabase_bootstrap_full.sql
-// 🔴 잡는 것: ⓐ service_role 에 `pairing_ticket` select 가 없으면(새 Supabase 규칙 · 314) 502 ticket · 사용자 0 ⓑ 권한이 있으면 끝까지 —
+// 🔴 잡는 것: ⓐ service_role 에 `pairing_ticket` select 가 없으면(314 를 담기 앞의 판을 실행한 프로젝트) 502 ticket · 사용자 0 → 17 §6 «V-01 때»
+//    ①의 한 줄을 붙여 넣으면 끝까지 ⓑ 🆕 R321 전문만으로(권한 줄을 따로 주지 않는다 · 자동 권한이 있는/없는 두 꼴) 끝까지 —
 //    기기 행(viewer · ACTIVE · 소유자) · 티켓 지움 ⓒ 거절 셋 = SQL 글자 그대로 · 사용자 0 ⓓ 답을 잃은 클레임 = 되읽어 성공 · 지우기가 외래 키에
-//    막힌다 · 먼저 지우면 늦은 클레임이 실패한다 ⓔ service_role 에 준 것은 두 열 읽기뿐이어도 된다.
+//    막힌다 · 먼저 지우면 늦은 클레임이 실패한다 ⓔ service_role 에 준 것은 두 열 읽기뿐이어도 된다(두 꼴 모두 다른 것은 걷힌다).
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -17,13 +18,14 @@ const { PGlite } = await import(pathToFileURL(`${pgDir}/node_modules/@electric-s
 const full = readFileSync(fullPath, 'utf8');
 const { handle } = await load();
 const OWNER = '11111111-2222-4333-8444-555555555555';
+// 17 §6 «V-01 때» ① — 앞 판을 실행한 프로젝트에 따로 붙여 넣는 한 줄(전문 맨 끝 문장과 같은 글자여야 한다).
 const GRANT = 'grant select (ticket_hash, expires_at) on table public.pairing_ticket to service_role;';
 const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('FAIL', m); } };
 
-async function boot() {
+async function boot(legacy = false) {
   const db = new PGlite();
   await db.exec(`
     create schema auth;
@@ -32,6 +34,7 @@ async function boot() {
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     grant usage on schema public, auth to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated;
+    ${legacy ? 'alter default privileges in schema public grant all on tables to anon, authenticated, service_role;' : ''}
     insert into auth.users values ('${OWNER}');
   `);
   await db.exec(full);
@@ -141,9 +144,11 @@ const viewers = async (db) => (await db.query(`select * from public.app_device w
 const tickets = async (db) => Number((await db.query('select count(*) as n from public.pairing_ticket')).rows[0].n);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// ⓐ 권한이 없다.
+// ⓐ 권한이 없다(앞 판) → 한 줄을 붙여 넣는다.
 {
   const db = await boot();
+  ok(full.endsWith(`\n${GRANT}\n\ncommit;\n`), '전문 맨 끝 문장 = 같은 한 줄');
+  await db.exec('revoke all on table public.pairing_ticket from service_role');
   await ticket(db, '논스-1');
   const raw = await as(db, 'service_role', null, 'select expires_at from public.pairing_ticket');
   ok(raw[1].code === '42501', `권한 없이 읽기 = 42501(${JSON.stringify(raw)})`);
@@ -151,28 +156,31 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const r = await pair(b);
   ok(same(r, [502, { step: 'ticket' }]), `권한 없음 = 502 ticket(${JSON.stringify(r)})`);
   ok(same(b.calls, ['pairing_ticket']) && (await users(db)) === 0, '권한 없음 = 사용자 0');
+  await db.exec(GRANT);
+  const [status, body] = await pair(backend(db));
+  ok(status === 200 && body.code === null, `한 줄을 붙여 넣으면 끝까지(${JSON.stringify(body)})`);
 }
 
-const ready = async (nonce = '논스-1', minutes = 15) => {
-  const db = await boot();
-  await db.exec(GRANT);
+// 🔴 여기부터 권한 줄을 따로 주지 않는다 — 전문이 준다(R321).
+const ready = async (nonce = '논스-1', minutes = 15, legacy = false) => {
+  const db = await boot(legacy);
   await ticket(db, nonce, minutes);
   return db;
 };
 
-// ⓑ 끝까지.
-{
-  const db = await ready();
+// ⓑ 끝까지 — 자동 권한이 없는/있는 두 꼴.
+for (const legacy of [false, true]) {
+  const db = await ready('논스-1', 15, legacy);
   const b = backend(db);
   const [status, body] = await pair(b);
   ok(status === 200 && body.code === null && body.refresh_token === 'ref-1' && body.device_id === 'v-1', `성공(${JSON.stringify(body)})`);
-  const [v] = await viewers(db);
+  const [v = {}] = await viewers(db);
   ok(v.device_id === 'v-1' && v.label === '아이폰' && v.status === 'ACTIVE' && v.platform === 'ios' && v.owner_uid === OWNER, '기기 행');
   ok(v.auth_uid !== OWNER && (await users(db)) === 1 && (await tickets(db)) === 0, '사용자 하나 · 티켓 지움');
   const again = await pair(backend(db), { p_device_id: 'v-2' });
   ok(same(again, [200, { code: 'PAIRING_TICKET_INVALID' }]) && (await users(db)) === 1, '같은 티켓 다시 = 무효');
   // ⓔ 준 것은 두 열 읽기뿐.
-  for (const sql of ['select owner_uid from public.pairing_ticket', 'delete from public.pairing_ticket', 'select * from public.app_device']) {
+  for (const sql of ['select owner_uid from public.pairing_ticket', 'delete from public.pairing_ticket', 'select * from public.app_device', 'truncate public.command_queue cascade']) {
     ok((await as(db, 'service_role', null, sql))[1].code === '42501', `service_role ${sql} = 42501`);
   }
 }
@@ -222,7 +230,7 @@ for (const [name, arrange, code, made] of [
   const b = backend(db, { pairing_claim: [(run) => { late = run; throw new Error('답을 잃음'); }] });
   const r = await pair(b);
   ok(same(r, [502, { step: 'claim' }]) && (await users(db)) === 0, `먼저 지움 = 502(${JSON.stringify(r)})`);
-  const [status, body] = await late();
+  const [status, body] = (await late?.()) ?? [0, {}];
   ok(status === 409 && body.code === '23503' && (await viewers(db)).length === 0, `늦은 클레임 = 외래 키(${JSON.stringify(body)})`);
   ok((await tickets(db)) === 1, '티켓 그대로');
 }

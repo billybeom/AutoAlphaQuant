@@ -16,6 +16,10 @@ import 'package:domain_contracts/domain_contracts.dart'
     show LeaseRpcColumns, LeaseRpcNames, LeaseRpcParams, LeaseRpcResultCodes;
 import 'package:test/test.dart';
 
+/// 🆕 R321 — 정책에서 뽑지 않은 유일한 주기(01 §8 미결 314 · 17 §6 «V-01 때» ①과 같은 글자).
+const String _ticketRead =
+    'grant select (ticket_hash, expires_at) on table public.pairing_ticket to service_role;';
+
 /// 주석을 뺀 SQL(`--` 줄 끝까지 — 리스 RPC 원문에는 문자열 안 `--` 가 없다).
 String _code(String sql) => sql.replaceAll(RegExp(r'--[^\n]*'), '');
 
@@ -368,7 +372,7 @@ void main() {
       }
     });
 
-    test('🔴 🆕 R287 ⑦ 표 권한 = 정책 그대로 — 표 32 · 걷기 32 · 주기 30 · anon 주기 0 · 정책 0 표 둘 = 주기 0', () {
+    test('🔴 🆕 R287 ⑦ 표 권한 = 정책 그대로 — 표 32 · 걷기 32(service_role 까지 — R321) · 정책에서 뽑은 주기 30 · anon 주기 0 · 정책 0 표 둘 = 0', () {
       final String t = SupabaseBootstrapSql.assemble(
         readModelsSql: supabaseReadModelsSql(),
       ).text;
@@ -382,7 +386,7 @@ void main() {
       };
       final List<String> revoked = <String>[
         for (final RegExpMatch m in RegExp(
-          r'^revoke all on table public\.([a-z0-9_]+) from public, anon, authenticated;$',
+          r'^revoke all on table public\.([a-z0-9_]+) from public, anon, authenticated, service_role;$',
           multiLine: true,
         ).allMatches(g))
           m.group(1)!,
@@ -403,18 +407,133 @@ void main() {
       }
     });
 
+    // 🆕 R321(01 §8 미결 314) — 행동(두 꼴의 Postgres · 함수 원문) = PGlite `tool/pglite/grants_harness.mjs` ·
+    // 저장소 뿌리 `supabase/functions/tests/viewer_pair_pglite.mjs`(CI 밖) · CI 는 글자로 지킨다.
+    group('🔴 🆕 R321 ⑦ 정책에서 뽑지 않은 주기 = 하나(service_role 의 티켓 두 열 읽기)', () {
+      final RegExp fromPolicy = RegExp(
+        r'^grant (select|select, insert) on table public\.[a-z0-9_]+ to authenticated;$',
+      );
+      for (final (String name, SupabaseBootstrapSql s)
+          in <(String, SupabaseBootstrapSql)>[
+            (
+              '완성 판',
+              SupabaseBootstrapSql.assemble(
+                readModelsSql: supabaseReadModelsSql(),
+              ),
+            ),
+            ('미완 판', SupabaseBootstrapSql.assemble()),
+          ]) {
+        final String g = s.text.substring(s.text.indexOf('-- ════ 7/7 표 권한'));
+
+        test('$name — 그 한 줄 말고는 전부 정책이 준 것(authenticated)이다', () {
+          final List<String> extra = <String>[
+            for (final String l in _code(g).split('\n'))
+              if (l.toLowerCase().contains('grant') && !fromPolicy.hasMatch(l))
+                l,
+          ];
+          expect(extra, <String>[_ticketRead]);
+        });
+
+        test('$name — 티켓 표를 걷은 뒤 · 맨 끝 문장', () {
+          expect(
+            g.indexOf('revoke all on table public.pairing_ticket from'),
+            inExclusiveRange(0, g.indexOf(_ticketRead)),
+          );
+          expect(g, endsWith('\n$_ticketRead\n\ncommit;\n'));
+        });
+
+        test('$name — 묶음 전체에서 service_role 에 주는 것도 이것뿐(함수 실행 권한 0)', () {
+          expect(
+            RegExp(
+              r'\bgrant\b[^;]*\bservice_role\b',
+              caseSensitive: false,
+            ).allMatches(_code(s.text)).map((RegExpMatch m) => m.group(0)),
+            <String>[_ticketRead.substring(0, _ticketRead.length - 1)],
+          );
+        });
+      }
+
+      test('두 열 = 배치 D 의 열 · 함수 viewer-pair 가 비밀 키로 읽는 열 전부(더도 덜도 0)', () {
+        final Set<String> columns = RegExp(r'\(([a-z_, ]+)\)')
+            .firstMatch(_ticketRead)!
+            .group(1)!
+            .split(', ')
+            .toSet();
+        final String table = RegExp(
+          r'create table if not exists pairing_ticket \(([\s\S]*?)\n\);',
+        ).firstMatch(kSupabaseBatchDSql)!.group(1)!;
+        for (final String c in columns) {
+          expect(table, matches(RegExp('\\n  $c\\s')), reason: c);
+        }
+        final String fn = File('../../supabase/functions/viewer-pair/index.ts')
+            .readAsStringSync();
+        // 함수가 표를 만지는 부름 = 셋(티켓 = 비밀 키 · 기기 행 · 클레임 = 그 사용자의 토큰).
+        final List<RegExpMatch> calls = RegExp(
+          r"call\('([A-Z]+)', [`'](/rest/v1/[^`']*)[`'], (\w+)",
+        ).allMatches(fn).toList();
+        expect(calls, hasLength('/rest/v1/'.allMatches(fn).length));
+        expect(
+          <String?>[for (final RegExpMatch m in calls) m.group(3)],
+          <String>['admin', 'self', 'self'],
+        );
+        final RegExpMatch read = RegExp(
+          r'^/rest/v1/pairing_ticket\?select=([a-z_,]+)&([a-z_]+)=eq\.',
+        ).firstMatch(calls.first.group(2)!)!;
+        expect(calls.first.group(1), 'GET');
+        expect(<String>{...read.group(1)!.split(','), read.group(2)!}, columns);
+      });
+
+      test('🔴 배치 D 는 그대로 — 티켓 표의 정책 0(클라이언트는 아무도 읽지 못한다)', () {
+        expect(
+          _code(kSupabaseBatchDSql),
+          isNot(matches(RegExp(r'create policy [a-z_]+ on pairing_ticket\b'))),
+        );
+        expect(_code(kSupabaseBatchDSql), isNot(contains('service_role')));
+      });
+    });
+
     group('🆕 R287 표 권한 만들기', () {
-      const String tbl = 'create table if not exists a (x int);\n';
+      const String tbl =
+          'create table if not exists a (x int);\n'
+          'create table if not exists pairing_ticket (t int);\n';
       String p(String s) => supabaseTableGrantsSql('$tbl$s');
 
-      test('정책 없음 = 걷기만', () {
+      test('정책 없음 = 걷기만(넷 모두에게서) · 정책 밖 한 줄만 남는다', () {
+        for (final String t in <String>['a', 'pairing_ticket']) {
+          expect(
+            p(''),
+            contains(
+              'revoke all on table public.$t from public, anon, authenticated, service_role;\n',
+            ),
+          );
+        }
+        expect('grant '.allMatches(p('')), hasLength(1));
+        expect(p(''), endsWith('\n$_ticketRead\n'));
+      });
+
+      test('🔴 🆕 R321 티켓 표가 없음(주석 속뿐) = StateError(정책 밖 한 줄을 조용히 빠뜨리지도 · 없는 표에 주지도 않는다)', () {
+        for (final String sql in <String>[
+          '',
+          'create table if not exists a (x int);\n',
+          'create table if not exists a (x int);\n-- create table if not exists pairing_ticket (t int);\n',
+          'create table if not exists pairing_tickets (t int);\n',
+        ]) {
+          expect(() => supabaseTableGrantsSql(sql), throwsStateError);
+        }
+      });
+
+      test('🆕 R321 티켓 표에 정책이 생겨도 정책 밖 한 줄은 그대로 하나', () {
+        final String g = p(
+          'create policy s on pairing_ticket for select to authenticated using (true);',
+        );
         expect(
-          p(''),
+          g,
           contains(
-            'revoke all on table public.a from public, anon, authenticated;',
+            'grant select on table public.pairing_ticket to authenticated;\n',
           ),
         );
-        expect(p(''), isNot(contains('grant ')));
+        expect('service_role;'.allMatches(g), hasLength(3)); // 걷기 둘 · 주기 하나
+        expect(g, endsWith('\n$_ticketRead\n'));
       });
 
       test('정책 둘(insert · select) = 한 줄 · 차례 = select, insert · public. 접두 · 대문자 · 줄바꿈', () {
@@ -423,8 +542,11 @@ void main() {
             'CREATE POLICY i ON public.a FOR INSERT\n  TO authenticated WITH CHECK (true);\n'
             'create policy s on a for select to authenticated using (true);',
           ),
-          endsWith(
-            'grant select, insert on table public.a to authenticated;\n',
+          allOf(
+            contains(
+              '\ngrant select, insert on table public.a to authenticated;\n',
+            ),
+            endsWith('\n$_ticketRead\n'),
           ),
         );
       });
@@ -435,7 +557,8 @@ void main() {
           'create policy s1 on a for select to authenticated using (true);\n'
           'create policy s2 on a for select to authenticated using (false);',
         );
-        expect('grant '.allMatches(g), hasLength(1));
+        expect(' to authenticated;'.allMatches(g), hasLength(1));
+        expect('grant '.allMatches(g), hasLength(2));
         expect(g, contains('revoke all on table public.b from'));
         expect(g, isNot(contains('grant select on table public.b')));
       });

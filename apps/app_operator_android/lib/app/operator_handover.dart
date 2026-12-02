@@ -320,7 +320,8 @@ class OperatorHandover {
     final SqliteHandoverWizardSource src = source(canAct: true);
     final DateTime? now = _rt.trusted.trustedNowUtc()?.toUtc();
     final Database sim = _rt.files.sim;
-    final Database? live = _rt.files.liveIfExists();
+    // 🔴 🆕 R315 — 열린 원장의 파일이 사라졌으면 여기서 거부(쓰기 0) — 사라진 파일에 커밋하고 멀쩡한 모의를 닫지 않게.
+    final Database? live = _rt.files.liveForBoot();
     final String sessionId = args['handover_session_id']!;
     final HandoverSessionRecord? session = live == null
         ? null
@@ -393,6 +394,8 @@ class OperatorHandover {
         OperatingMode.autoTrade,
       ),
       commit: () async {
+        // 🔴 🆕 R315 — 조회(망)를 기다린 사이 파일이 사라졌을 수 있다 → 쓰기 바로 앞에 한 번 더(던지면 «커밋 확인 안 됨» · 모의 마감 0).
+        _rt.files.liveForBoot();
         final SimToAutoCommitOutcome c =
             SqliteSimToAutoCommitStore(
               live!,

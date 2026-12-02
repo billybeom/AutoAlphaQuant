@@ -8,7 +8,7 @@
 //    ⑥ 뷰어 페어링 RPC · 명령 표 읽는 함수 본문(`data_sync/sql/supabase_command_pairing_rpc.sql` · 🆕 01 §8 미결 246 · 13 §8 R272 — 티켓 ·
 //    클레임 · 폐기 · `command_open` · `command_status`(NO_OPERATOR 서버 판정 · G-26) — 이주 장치가 없어 첫 판에 싣는다).
 //    → ⑦ 표 권한(`supabase_table_grants.dart` · 🆕 01 §8 미결 271 · 13 §8 R287 — 앞 조각의 정책에서 뽑는다 · 자동 권한이 없는 새 Supabase
-//    규칙에서 이 조각이 없으면 모든 표가 42501).
+//    규칙에서 이 조각이 없으면 모든 표가 42501 · 🆕 R321 = 정책 밖 주기 하나: service_role 의 티켓 두 열 읽기 — Edge Function `viewer-pair`).
 //    ① · ② · ④ · ⑤ · ⑥ = `supabase_bootstrap_sources.dart`(생성 · 바이트 대조 시험) · ③ = [SupabaseBootstrapSql.assemble] 인자.
 // 🔵 판 = 일곱 조각 글자의 sha256 앞 12 — ③ 이 들어오거나 원문 하나가 바뀌면 판이 바뀐다(«같은 판» = 이 묶음 하나 · 따로 붙여 넣는 조각 0).
 // 🔴 ③ 없음 = 미완 판(`complete` false) — o_07 ① 은 보이지 않는다(K232 · E11l1 뒤) · 잘못 보여도 첫 문장이 멈춘다(부분 적용 0 —
@@ -115,7 +115,7 @@ class SupabaseBootstrapSql {
       )
       ..write(kSupabaseCommandPairingRpcSql)
       ..writeln()
-      ..writeln('-- ════ 7/7 표 권한(앞 조각의 정책에서 뽑음) ════')
+      ..writeln('-- ════ 7/7 표 권한(앞 조각의 정책에서 뽑음 · 그 밖은 맨 끝 한 줄뿐) ════')
       ..write(grants)
       ..writeln()
       ..writeln('commit;');

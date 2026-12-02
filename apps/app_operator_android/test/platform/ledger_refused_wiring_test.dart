@@ -3,14 +3,18 @@
 import 'dart:io';
 
 import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/app/operator_view.dart';
+import 'package:app_operator_android/engine/engine_boot.dart' show bootEngine;
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
 import 'package:core_engine/core_engine.dart'
     show AnchoredTrustedClock, Market, frozenExchangeCalendar;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
+import 'package:data_sync/data_sync.dart' show openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AppRoutes,
+        FeatureFlags,
         LedgerFile,
         LedgerOpenRefusalText,
         OperatingMode,
@@ -525,6 +529,84 @@ void main() {
         runtime: OperatorRuntime(files: files, clock: clock),
       );
       expect(native.posted, hasLength(1));
+    });
+
+    test(
+      '🔴 🆕 295 — 실전으로 넘어간 폰의 실전 파일이 사라졌으면 FGS BLOCKED · 화면에도 · 쓰기 0',
+      () async {
+        seed(live: true);
+        final LedgerFiles moved = openFiles(engineDir, clock);
+        await bootEngine(moved, clock: clock);
+        moved.close();
+        file(LedgerFile.live).deleteSync();
+        final LedgerFiles files = openFiles(engineDir, clock);
+        addTearDown(files.close);
+        final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+        await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+        expect(native.posted, <Map<Object?, Object?>>[unknownNotice]);
+        expect(refusal.value?.file, LedgerFile.live);
+        expect(files.sim.select('SELECT total_changes() AS n').single['n'], 0);
+        expect(file(LedgerFile.live).existsSync(), isFalse);
+      },
+    );
+
+    test(
+      '🔴 🆕 295 — 화면이 쓰던 원장의 파일이 사라지면 화면 상태를 비운다 · 다른 거부(못 여는 live)는 그대로 둔다',
+      () async {
+        seed();
+        final File place = file(LedgerFile.live)..writeAsStringSync('x');
+        final Directory other = tempLedgerDir();
+        final LedgerFiles files = LedgerFiles.open(
+          engineDir.path,
+          clock: clock,
+          opener: (String d, RunMode m) => openLocalLedger(
+            m == RunMode.live ? other.path : d,
+            m,
+            clock: clock.nowUtc,
+          ),
+        );
+        addTearDown(files.close);
+        final OperatorRuntime rt = OperatorRuntime(
+          files: files,
+          clock: clock,
+          trusted: offline(),
+        );
+        final WakeHandler wake = handler(runtime: rt);
+        OperatorView viewOf(Database db) => OperatorView(
+          db: db,
+          flags: const FeatureFlags(
+            satelliteEnabled: false,
+            webViewerEnabled: false,
+            calendarEnabled: false,
+            runMode: RunMode.simInternal,
+            operatingMode: OperatingMode.autoTrade,
+            configHash: '',
+          ),
+        );
+        final Database live = files.liveForBoot()!;
+        place.deleteSync();
+        rt.view.value = viewOf(files.sim);
+        await expectLater(wake(_start()), throwsA(isA<LedgerOpenRefused>()));
+        expect(refusal.value?.file, LedgerFile.live);
+        expect(rt.view.value, isNotNull, reason: '모의 화면의 원장은 멀쩡하다');
+        rt.view.value = viewOf(live);
+        await expectLater(wake(_start()), throwsA(isA<LedgerOpenRefused>()));
+        expect(rt.view.value, isNull, reason: '사라진 파일에 쓰지 않게');
+        expect(native.posted.last, unknownNotice);
+      },
+    );
+
+    test('🔴 🆕 295 — 원장을 읽지 못해도 던지지 않는다(거부로 말한다)', () async {
+      seed();
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      files.sim
+        ..execute('PRAGMA foreign_keys = OFF')
+        ..execute('DROP TABLE mode_transition');
+      final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+      await tellLedgerRefused(fgs: fgs(), runtime: rt, refusal: refusal);
+      expect(native.posted, <Map<Object?, Object?>>[unknownNotice]);
+      expect(refusal.value?.file, LedgerFile.sim);
     });
 
     test('열렸으면 아무 일 없음(live 없음 · 있음) — 떠 있는 알림을 바꾸지 않는다', () async {

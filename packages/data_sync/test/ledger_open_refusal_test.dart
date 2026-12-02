@@ -115,10 +115,66 @@ void main() {
       test('🔴 데이터베이스가 아님 = 열리지 않음 · 손상', () {
         File(path(f)).writeAsBytesSync(List<int>.filled(8192, 0x5a));
         final LedgerOpenRefusal r = _refusedBy(() => open(f));
+        expect(names(), <String>[f.fileName]);
         expect(r.kind, LedgerOpenKind.openFailed);
         expect(r.damaged, isTrue);
-        expect((r.cause! as SqliteException).resultCode, 26);
+        expect(r.cause, isNull, reason: '열기 앞에 머리를 봤다(R315)');
+      });
+
+      test('🔴 머리만 0으로 · -wal 이 남음 = 열리지 않음 · 손상 · 본체 · -wal 그대로', () {
+        make(f);
+        final File file = File(path(f));
+        final List<int> bytes = file.readAsBytesSync();
+        for (int i = 0; i < 16; i++) {
+          bytes[i] = 0;
+        }
+        file.writeAsBytesSync(bytes, flush: true);
+        final File wal = File('${path(f)}-wal')
+          ..writeAsBytesSync(List<int>.filled(64, 7), flush: true);
+        final LedgerOpenRefusal r = _refusedBy(() => open(f));
+        expect(r.kind, LedgerOpenKind.openFailed);
+        expect(r.damaged, isTrue);
+        expect(file.readAsBytesSync(), bytes);
+        expect(wal.readAsBytesSync(), List<int>.filled(64, 7));
+      });
+
+      test('🔴 빈 파일 · 본체 없이 곁 파일만 = 열리지 않음 · 손상이라 하지 않는다 · 만들지 않는다', () {
+        File(path(f)).writeAsBytesSync(const <int>[], flush: true);
+        final LedgerOpenRefusal empty = _refusedBy(() => open(f));
         expect(names(), <String>[f.fileName]);
+        expect(empty.kind, LedgerOpenKind.openFailed);
+        expect(empty.damaged, isFalse);
+        expect(empty.cause, isA<StateError>());
+        File(path(f)).deleteSync();
+        File('${path(f)}-wal').writeAsBytesSync(const <int>[1], flush: true);
+        final LedgerOpenRefusal left = _refusedBy(() => open(f));
+        expect(names(), <String>['${f.fileName}-wal']);
+        expect(left.kind, LedgerOpenKind.openFailed);
+        expect(left.damaged, isFalse);
+      });
+
+      test('🔴 볼 수 없음(원장 이름의 폴더) = 열리지 않음 · 손상 아님 — 사라짐으로 읽히지 않게 사실 함수는 날것 그대로 던진다', () {
+        Directory(path(f)).createSync();
+        final LedgerOpenRefusal r = _refusedBy(() => open(f));
+        expect(r.kind, LedgerOpenKind.openFailed);
+        expect(r.damaged, isFalse);
+        expect(r.cause, isA<FileSystemException>());
+        expect(
+          () => ledgerFileExists(dir.path, f),
+          throwsA(allOf(isA<FileSystemException>(), isNot(isA<StateError>()))),
+        );
+      });
+
+      test('🔴 표도 식별도 없는 DB(머리만) = 이 앱의 원장이 아님 · 채우지 않는다', () {
+        sqlite3.open(path(f))
+          ..execute('PRAGMA journal_mode = WAL')
+          ..close();
+        final List<int> before = File(path(f)).readAsBytesSync();
+        final LedgerOpenRefusal r = _refusedBy(() => open(f));
+        expect(names(), <String>[f.fileName]);
+        expect(r.kind, LedgerOpenKind.notOurs);
+        expect(r.damaged, isFalse);
+        expect(File(path(f)).readAsBytesSync(), before);
       });
 
       test('🔴 쪽이 깨짐(표 목록을 읽지 못함) = 열리지 않음 · 손상', () {
@@ -324,6 +380,11 @@ void main() {
           );
         }
         expect(LedgerOpenRefusal(k, 'x').damaged, isFalse);
+        expect(
+          LedgerOpenRefusal(k, 'x', headerBroken: true).damaged,
+          k == LedgerOpenKind.openFailed,
+          reason: k.wire,
+        );
         expect(
           LedgerOpenRefusal(k, 'x', cause: StateError('손상 11')).damaged,
           isFalse,
