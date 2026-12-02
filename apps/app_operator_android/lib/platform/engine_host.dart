@@ -113,7 +113,11 @@ class OperatorEngineHost {
     WakeHandler? onWake,
     void Function(String link)? onLink,
     List<JobSpec> specs = kJobTable,
+    List<AlarmItem> Function()? extraAlarms,
+    Future<void> Function(WakeEvent e)? onAlarmProbe,
   }) : _ops = ops,
+       _extra = extraAlarms,
+       _probe = onAlarmProbe,
        _cals = calendars,
        _names = channelNames,
        _now = nowUtc ?? (() => DateTime.now().toUtc()),
@@ -130,11 +134,20 @@ class OperatorEngineHost {
   final void Function(String link)? _linkSink;
   final List<JobSpec> _jobSpecs;
 
+  /// 🆕 R306 — 잡 알람 위에 얹는 알람(o_11 5분 실측 · 목록을 통째로 갈아 끼우므로 다시 걸 때마다 얹는다 · 없음 = 잡만).
+  final List<AlarmItem> Function()? _extra;
+
+  /// 🆕 R306 — 깨어남마다 처리기보다 먼저 부르는 실측기(o_11 · 던져도 처리기 · 재무장은 그대로 간다 · 없음 = 0).
+  final Future<void> Function(WakeEvent e)? _probe;
+
   /// FGS 알림(엔진 상태가 바뀔 때 부른다).
   final FgsPresenter fgs;
 
   /// 마지막 계획(시험 · 진단).
   AlarmPlan? lastPlan;
+
+  /// 🆕 R306 — 마지막에 알람을 정확하게 걸었나(Kotlin 이 말한 값 · 걸기 전 = false).
+  bool lastExact = false;
 
   Future<void> _tail = Future<void>.value();
 
@@ -156,7 +169,13 @@ class OperatorEngineHost {
       calendars: _cals,
       specs: _jobSpecs,
     );
-    await _ops.arm(p.items);
+    final List<AlarmItem> extra = _extra?.call() ?? const <AlarmItem>[];
+    lastExact = await _ops.arm(
+      extra.isEmpty
+          ? p.items
+          : (<AlarmItem>[...p.items, ...extra]
+              ..sort((AlarmItem a, AlarmItem b) => a.atUtc.compareTo(b.atUtc))),
+    );
     lastPlan = p;
     return p;
   }
@@ -204,6 +223,11 @@ class OperatorEngineHost {
 
   /// 깨어남 한 건 — 처리기 → 재무장 → 놓기(실패해도 뒤 둘은 한다).
   Future<void> handleWake(WakeEvent e) async {
+    try {
+      await _probe?.call(e);
+    } on Object {
+      // 🆕 R306 — 실측 실패는 잡 처리를 막지 않는다.
+    }
     try {
       await _handler?.call(e);
     } on Object {

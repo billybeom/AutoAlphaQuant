@@ -12,5 +12,10 @@
     "isa": "ISA",
     "pension": "연금저축",
     "general": "일반 위탁"
+  },
+  "account_types": {
+    "isa": "ISA",
+    "pension": "PENSION_SAVINGS",
+    "general": "TAXABLE"
   }
 }

@@ -21,11 +21,13 @@ import 'package:domain_contracts/domain_contracts.dart'
         OnboardingStepsVm,
         OnboardingTrack,
         OperatingMode,
+        Saf309Codes,
         SettingsActionId,
         StepRequirement,
         StepState;
 
 import '../ops/ledger_views.dart' show kstDateText;
+import 'survival_probe.dart' show SurvivalProbeCodes;
 
 /// 단계 하나의 사실(진척 행 · 실측).
 class OnboardingStepFact {
@@ -208,8 +210,17 @@ const List<_Spec> _catalogue = <_Spec>[
     estimatedText: '약 10분',
     auto: _Place(StepRequirement.required_, 3),
     advisory: _Place(StepRequirement.required_, 3),
+    // 🆕 R305 — VERIFIED = POT 계좌가 절세계좌로 판정됨(SAF-309 시작 시 검사 · 실전 잣대 · 사람이 누르는 동작 0).
+    verificationLabel: '절세계좌 판정 1회 통과',
+    howText: '앱에 실린 슬리브별 계좌 대응표를 씁니다. 모의 앱키를 확인하면 POT 계좌가 절세계좌인지 자동으로 판정합니다.',
     unknownGate: _conn,
     after: ('o_02', '모의 앱키'),
+    failureTexts: <String, String>{
+      Saf309Codes.denyTaxableAccount:
+          'POT 계좌가 일반 계좌로 정해져 있어 절세계좌 판정을 통과하지 못했습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+      Saf309Codes.denyUnverifiedFailClosed:
+          'POT 계좌의 유형을 확인하지 못해 절세계좌 판정을 통과하지 못했습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+    },
   ),
   _Spec(
     id: 'o_05',
@@ -325,7 +336,21 @@ const List<_Spec> _catalogue = <_Spec>[
       10,
       why: '무인 발주가 없어 위험이 낮지만, 배치가 안 돌면 안내도 나오지 않습니다.',
     ),
+    // 🆕 R306 — VERIFIED = 같은 프로세스에서 5분 뒤 정확 알람이 울렸고 그때도 상시 알림이 떠 있다.
+    verificationLabel: '상시 알림 5분 생존 · 정확 알람 1회',
+    inProgressLabel: '5분 실측 중 — 앱을 강제 종료하지 말고 5분 뒤 다시 보십시오',
+    whereText: '휴대폰 설정 → 앱 → 이 앱 → 알람 및 리마인더에서 허용을 켭니다.',
+    howText: '이 화면을 열면 5분 실측을 시작합니다. 화면을 꺼도 되지만 앱을 강제 종료하지 않습니다.',
     unknownGate: _conn,
+    failureTexts: <String, String>{
+      SurvivalProbeCodes.exactAlarmDenied:
+          '정확 알람이 허용되어 있지 않습니다. 휴대폰 설정에서 켠 뒤 이 화면을 다시 여십시오.',
+      SurvivalProbeCodes.fgsStopped:
+          '상시 알림이 떠 있지 않습니다. 앱을 다시 켠 뒤 이 화면을 다시 여십시오.',
+      SurvivalProbeCodes.processRestarted:
+          '5분 사이에 앱이 멈췄다가 다시 켜졌습니다. 배터리 최적화 예외를 켠 뒤 이 화면을 다시 여십시오.',
+      SurvivalProbeCodes.unreadable: '휴대폰 상태를 읽지 못했습니다. 이 화면을 다시 여십시오.',
+    },
   ),
   _Spec(
     id: 'o_12',
