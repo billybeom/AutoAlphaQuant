@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 142개 · 계약 v1.47.0 · 조립일 2026-12-02(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 143개 · 계약 v1.48.0 · 조립일 2026-12-03(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -571,12 +571,18 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    빈 글자 금지 · `prefilled_fields` · `note` = 수기 행만 · `estimated_costs` = 수기 추정 행 ⇔ 값 있음) · 🔴 원장 해시 모집단 **안**(core 투영 · 골든 다시 고정 · `hash_format_version` ·
 //    `schema_version` = 1 그대로 — 정식 설치 전) · 🆕 C-79 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v147_manual_fill_columns_fixtures.py.
 //    DTO · 창구 · 라우트 · `ui_*` · 수치 0 · 읽는 셈 = A-3 기록기 레인(이 PR 은 날짜 축 둘만 거래일로).
+// 🆕 '1.48.0'(온보딩 남은 셋의 입력 칸 · 01 §56 · 13 §8 R304 · 발주자 위임 2026-11-14 — 권고대로 · K450~K461) — 미결 270 작은 창:
+//    `OnboardingSlotIds` +3(`SECRET_HEALTHCHECKS` o_10 · `SECRET_NOTIFY_TEST` o_09 진행 중 · `SECRET_GITHUB_ARCHIVE` o_08) · `SettingsActionId` +1
+//    `notifyTestConfirm`(o_09 받음 확인 — 보내기 = `connectionTest{NOTIFY_CHANNEL}` · 다른 동작) · 🆕 `labels/onboarding_connect_codes.dart` 사전 5
+//    (`healthchecks_input_result` 4 · `healthchecks_result` 13(엔진 `HealthchecksErrorKind` 1:1) · `notify_test_result` 2 · `github_input_result` 5 ·
+//    `github_archive_result` 9) · 🆕 C-80 · 픽스처 403 → 410(신설 7 = 상세 4 · 결과 3 · 나머지 버전 줄만) — 🆕 tool/gen_v148_onboarding_connect_fixtures.py.
+//    🔴 계약만 — 엔진 카탈로그 글자 · 조립(금고 · 체크 만들기 · 빈 커밋) = 13 §8 R307 · R308 · DTO 칸 · 라우트 · DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.47.0';
+const String contractVersion = '1.48.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -2755,6 +2761,8 @@ abstract class InterventionJournalSubmission
 // 🆕 v1.31(01 §40 · K239) — 온보딩 검증 +1 `supabaseSignIn` = `{}`(o_07 ③ 로그인 · 결과 = `SupabaseAuthResultCodes` ∪ 전송 6).
 // 🆕 v1.39(01 §48 · K349 ④) — `supabaseSignIn` 통과 뒤 공개 가입 확인 1회(`/auth/v1/settings` `disable_signup`) · 열림 = `SUPABASE_SIGNUP_OPEN`
 //    (`SupabaseSignupResultCodes` · o_07 VERIFIED 아님 · 새로고침 토큰은 금고에 둔다 · 다시 누르면 다시 확인).
+// 🆕 v1.48(01 §56 · K452 · K454) — 온보딩 검증 +1 `notifyTestConfirm` = `{}`(o_09 받음 확인) · `connectionTest` 의 `target` 값이 온보딩에서
+//    셋 더 쓰인다(`HEALTHCHECKS` = o_10 · `NOTIFY_CHANNEL` = o_09 시험 알림 보내기 · `GITHUB_ARCHIVE` = o_08 — 같은 화이트리스트 · 새 키 0).
 // 🆕 v1.24(01 §33 · K120) — M9 `S09`·`S10` args 화이트리스트(`backupRunNow`·`selftestGoldenRun`·`selftestIntegrityRun` = `{}`) · `backupRestoreStart` = 화면 미호출 · 두 화면은 결과를 읽는다.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -2796,6 +2804,8 @@ part 'settings_actions.g.dart';
 ///    · 검증 동작 — `OnboardingAction` 이 id·args 를 **완성해서** 싣는다(🔴 화면은 그대로 넘긴다 · 짓지 않는다):
 ///      `credentialVerify` = `{kind}` · `connectionTest` = `{target}` · `accountVerifyMapping` = `{}` ·
 ///      🆕 v1.31(01 §40 · K239) `supabaseSignIn` = `{}`(o_07 ③ · 값 = 슬롯 `SECRET_SUPABASE_LOGIN` ↔ 구현 사이만 · args · 결과 0)
+///      🆕 v1.48(01 §56 · K452) `notifyTestConfirm` = `{}`(o_09 · 사람이 시험 알림을 받았다 · 🔴 보내기 = `connectionTest{target: NOTIFY_CHANNEL}`
+///      — 다른 동작) · `connectionTest` 온보딩 `target` = `SUPABASE`(o_07 ②) · 🆕 `HEALTHCHECKS`(o_10) · `NOTIFY_CHANNEL`(o_09) · `GITHUB_ARCHIVE`(o_08)
 ///      (`kind`·`target` 값 = 엔진 표기 — 05 §7 꼴 · 값 사전 = 01 §8 미결 151)
 ///    🔴 `O-00b`·`O-03`·`O-04` 는 [ActionResult] 를 **읽는다** — `headline` + `reasonCode` 원문
 ///      (`O-03` 은 + `retryable` · `O-00b`·`O-04` 는 다시 시도 갈래가 없다 — 표본 `retryable` 전부 false)
@@ -10853,6 +10863,13 @@ enum SettingsActionId {
   @JsonValue('SUPABASE_SIGN_IN')
   supabaseSignIn('SUPABASE_SIGN_IN'),
 
+  /// 🆕 v1.48(01 §56 · K452 · 13 §8 R304) — `o_09` 시험 알림을 **사람이 받았다**는 확인 · args `{}` · 결과 `reasonCode` ∈
+  /// `NotifyTestResultCodes`(보낸 것이 없다 = `NOTIFY_TEST_NOT_SENT`) ∪ null · 통과 = o_09 VERIFIED.
+  /// 🔴 보내기(`connectionTest{NOTIFY_CHANNEL}`)와 다른 동작 — 같은 동작을 진척 상태로 갈라 쓰면 «보내기»를 두 번 누른 것이 받지 않은
+  ///    알림의 «확인»이 된다(K241 은 슬롯 · 동작을 상태로 **고를** 뿐 · 한 동작의 뜻을 상태로 바꾸지 않는다).
+  @JsonValue('NOTIFY_TEST_CONFIRM')
+  notifyTestConfirm('NOTIFY_TEST_CONFIRM'),
+
   /// 🆕 v1.18(01 §27 · K-s · 05 §7 C22) — `S07` 알림 채널 선택(운영 등급 · 🔴 `settingsGeneralUpdate` 로 태우지 않는다 —
   /// 채널은 안전장치의 일부). args = `{channel ∈ NotifyChannelCodes}`(엔진이 `NotifyChannelOption.selectAction` 에 완성).
   @JsonValue('NOTIFY_CHANNEL_SELECT')
@@ -13425,6 +13442,22 @@ abstract final class FixturePaths {
   /// 슬롯 `SECRET_SUPABASE_LOGIN` · 🔴 VERIFIED = 쓰기-읽기 왕복 뒤).
   static const String m8OnboardingStepDetailSupabaseLogin =
       'm8/onboarding_step_detail_supabase_login.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_10` 상세(검증 = `CONNECTION_TEST{target: HEALTHCHECKS}` · 슬롯 `SECRET_HEALTHCHECKS`).
+  static const String m8OnboardingStepDetailHealthchecks =
+      'm8/onboarding_step_detail_healthchecks.json';
+
+  /// 🆕 v1.48(01 §56 · K452 · K457) — `o_09` 상세 ① 보내기 전(검증 = `CONNECTION_TEST{target: NOTIFY_CHANNEL}` · 슬롯 0).
+  static const String m8OnboardingStepDetailNotifySend =
+      'm8/onboarding_step_detail_notify_send.json';
+
+  /// 🆕 v1.48(01 §56 · K452 · K457) — `o_09` 상세 ② 보낸 뒤(`IN_PROGRESS` · 검증 = `NOTIFY_TEST_CONFIRM{}` · 슬롯 `SECRET_NOTIFY_TEST`).
+  static const String m8OnboardingStepDetailNotifyConfirm =
+      'm8/onboarding_step_detail_notify_confirm.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_08` 상세(검증 = `CONNECTION_TEST{target: GITHUB_ARCHIVE}` · 슬롯 `SECRET_GITHUB_ARCHIVE`).
+  static const String m8OnboardingStepDetailGithub =
+      'm8/onboarding_step_detail_github.json';
   static const String m8OnboardingStepsAdvisory =
       'm8/onboarding_steps_advisory.json';
   static const String m8OnboardingStepsAllVerifiedLocked =
@@ -13445,6 +13478,18 @@ abstract final class FixturePaths {
   /// 🆕 v1.31(01 §40 · E11k-d2) — `o_07` ③ 로그인 결과 9행(접수 1 · 인증 4 · 전송 4 · `ActionResult`).
   static const String m8OnboardingSupabaseSigninResults =
       'm8/onboarding_supabase_signin_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_10` 연결 확인 결과 12행(접수 1 · 입력 4 · 키 · 읽기 전용 · 체크 상한 · 망 4 · `ActionResult`).
+  static const String m8OnboardingHealthchecksResults =
+      'm8/onboarding_healthchecks_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_09` 결과 6행(보내기 4 · 받음 확인 2 · `ActionResult`).
+  static const String m8OnboardingNotifyResults =
+      'm8/onboarding_notify_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_08` 연결 확인 결과 15행(접수 1 · 입력 5 · 저장소 · 권한 5 · 망 4 · `ActionResult`).
+  static const String m8OnboardingGithubResults =
+      'm8/onboarding_github_results.json';
   static const String m8OpsHomeAdviceOpen = 'm8/ops_home_advice_open.json';
 
   /// 🆕 v1.13(01 §23 · K7 ⓑ) — 억제 + 기한 라벨(`H-01` 3b 억제 갈래 = `headline` 한 줄만 · R13b 참고 변이 표본).
@@ -14104,6 +14149,10 @@ abstract final class FixturePaths {
     m8OnboardingStepDetailNoVerify,
     m8OnboardingStepDetailSupabase,
     m8OnboardingStepDetailSupabaseLogin,
+    m8OnboardingStepDetailHealthchecks,
+    m8OnboardingStepDetailNotifySend,
+    m8OnboardingStepDetailNotifyConfirm,
+    m8OnboardingStepDetailGithub,
     m8OnboardingStepsAdvisory,
     m8OnboardingStepsAllVerifiedLocked,
     m8OnboardingStepsEmpty,
@@ -14113,6 +14162,9 @@ abstract final class FixturePaths {
     m8OnboardingVerifyResults,
     m8OnboardingSupabaseConnectResults,
     m8OnboardingSupabaseSigninResults,
+    m8OnboardingHealthchecksResults,
+    m8OnboardingNotifyResults,
+    m8OnboardingGithubResults,
     m8OpsHomeAdviceOpen,
     m8OpsHomeAdviceSuppressedDue,
     m8OpsHomeAdviceZero,
@@ -15454,6 +15506,7 @@ import 'ledger_event_codes.dart';
 import 'ledger_open_codes.dart'; // 🆕 v1.46
 import 'migration_codes.dart'; // 🆕 v1.30
 import 'onboarding_codes.dart';
+import 'onboarding_connect_codes.dart'; // 🆕 v1.48
 import 'ops_codes.dart';
 import 'origin_codes.dart';
 import 'plan_codes.dart';
@@ -15478,6 +15531,7 @@ export 'ledger_event_codes.dart';
 export 'ledger_open_codes.dart'; // 🆕 v1.46
 export 'migration_codes.dart'; // 🆕 v1.30
 export 'onboarding_codes.dart';
+export 'onboarding_connect_codes.dart'; // 🆕 v1.48
 export 'ops_codes.dart';
 export 'origin_codes.dart';
 export 'plan_codes.dart';
@@ -15753,6 +15807,12 @@ abstract final class ContractCodes {
     'command_context_reject': CommandContextRejectCodes.values,
     // 🆕 v1.45(01 §53 · 미결 291 ⓐ) — 페어링 QR 글자 거절 3(주소 · 키 축 = `supabase_input_result` 한 벌).
     'pairing_qr_result': PairingQrResultCodes.values,
+    // 🆕 v1.48(01 §56 · K456) — 온보딩 남은 셋(o_10 · o_09 · o_08)의 결과 사전
+    'healthchecks_input_result': HealthchecksInputResultCodes.values,
+    'healthchecks_result': HealthchecksResultCodes.values,
+    'notify_test_result': NotifyTestResultCodes.values,
+    'github_input_result': GithubInputResultCodes.values,
+    'github_archive_result': GithubArchiveResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
@@ -16514,6 +16574,8 @@ abstract final class BrokerRawCodes {
 
 /// 온보딩 🔒 슬롯 이름(도메인 `onboarding_slot`) — VM 칸 `secretSlotId`·`slotId`·`loginSlotId`·`scannerSlotId` 의 값.
 /// 🔴 `ui_shell` 은 이름을 해석하지 않는다 — 주입된 슬롯 빌더에 그대로 넘긴다. 이름 → 위젯 = 조립 앱(06 M4-11).
+///    예외 하나 = `O-04` 마무리가 이 화면에서 통과한 [pledgeWrite] 칸을 화면을 떠날 때까지 남길지만 본다(위젯은 고르지 않는다 ·
+///    PR #401 R16f · 01 §8 미결 265 ⓐ · 332).
 /// 🔴 더할 때 = 엔진(VM 산출)·조립 앱(빌더)이 같은 회차에 — 01 §8 미결 152.
 abstract final class OnboardingSlotIds {
   /// `O-02` KIS 모의 앱키 — M4-4 `SecretField`.
@@ -16549,6 +16611,19 @@ abstract final class OnboardingSlotIds {
   ///    비밀번호 = 슬롯 ↔ `supabaseSignIn` 구현 사이만(필드 · 금고 · 결과 · 로그 0) · 새로고침 토큰만 금고.
   static const String supabaseLogin = 'SECRET_SUPABASE_LOGIN';
 
+  /// 🆕 v1.48(01 §56 · K451 · 13 §8 R304) — `o_10` healthchecks 연결 값 붙여넣기(API key(읽기쓰기) + Ping key 두 칸 · 붙여넣기만) —
+  /// 🔒 조립 앱 슬롯. 🔴 값 = 슬롯 ↔ `connectionTest{target: HEALTHCHECKS}` 구현 사이만(VM · args · 결과 · 로그 0) · 통과 = 키 확인 ·
+  /// 체크 만들기 · 첫 핑 1회 뒤에만 금고(`healthchecks.api_key` · `healthchecks.ping_key` · 하나라도 실패 = 저장 0).
+  static const String healthchecksConnect = 'SECRET_HEALTHCHECKS';
+
+  /// 🆕 v1.48(01 §56 · K452) — `o_09` 진행 중(시험 알림을 보낸 뒤) 조립 앱 칸 — 보낸 시각 · «다시 보내기»(같은 `connectionTest{target:
+  /// NOTIFY_CHANNEL}`) · 🔴 값 칸 0(받은 알림의 내용 · 연동 주소를 적지 않는다) · 이름 = `secretSlotId` 자리 규칙(C-50 ⑮ `SECRET_` 접두).
+  static const String notifyTest = 'SECRET_NOTIFY_TEST';
+
+  /// 🆕 v1.48(01 §56 · K451) — `o_08` GitHub 데이터 저장소 값 붙여넣기(저장소 이름 `소유자/이름` + Fine-grained 토큰 두 칸 · 붙여넣기만) —
+  /// 🔒 조립 앱 슬롯. 🔴 값 = 슬롯 ↔ `connectionTest{target: GITHUB_ARCHIVE}` 구현 사이만 · 통과 = 비공개 저장소 확인 · 빈 커밋 1회 뒤에만 금고.
+  static const String githubArchive = 'SECRET_GITHUB_ARCHIVE';
+
   static const Set<String> values = <String>{
     secretKisMock,
     pledgeWrite,
@@ -16559,6 +16634,190 @@ abstract final class OnboardingSlotIds {
     viewerQrScan,
     supabaseConnect,
     supabaseLogin,
+    healthchecksConnect,
+    notifyTest,
+    githubArchive,
+  };
+}
+```
+
+---
+
+## `packages/domain_contracts/lib/src/labels/onboarding_connect_codes.dart`
+
+```dart
+// 🆕 계약 v1.48(01 §56 · K450~ · 설계 13 §8 R304 · 01 §8 미결 270) — 온보딩 남은 셋의 결과 코드 사전:
+//    o_10 healthchecks 연결 · o_09 알림 · 워치독 채널(시험 알림 왕복) · o_08 GitHub 데이터 저장소.
+//
+// 🔴 «어떤 코드가 오는가» 의 상수 목록이지 코드 → 문구 매핑이 아니다(labels.dart 머리) — 문구 = 엔진(`ActionResult.headline`) ·
+//    화면은 이 글자로 분기 · 아이콘 · 색 · 문구를 고르지 않는다(결과 줄 = `headline` + `reasonCode` 원문).
+// 🔴 타입 이름 ≠ 엔진(data_sync `HealthchecksErrorKind` 등과 같으면 엔진 시험이 두 배럴을 함께 import 해 `ambiguous_import` · K80) ·
+//    엔진 enum → 이 글자 매핑 = 조립 카드(13 §8 R307 · R308) 숙제.
+// 🔴 키 · 토큰 · 저장소 주소 · 핑 주소 · 체크 uuid 는 어떤 코드 · 결과 · 로그에도 싣지 않는다(종류만).
+
+/// o_10 붙여 넣은 두 키(API key · Ping key)의 입력 문제(도메인 `healthchecks_input_result` · `connectionTest{target: HEALTHCHECKS}` 의
+/// `ActionResult.reasonCode` · 🔴 망에 가기 전 판정 · 꼴의 정의 = 엔진).
+abstract final class HealthchecksInputResultCodes {
+  /// 두 칸 가운데 비어 있는 칸이 있다.
+  static const String empty = 'HEALTHCHECKS_INPUT_EMPTY';
+
+  /// 빈칸 · 줄바꿈 · 따옴표가 섞였다.
+  static const String whitespace = 'HEALTHCHECKS_INPUT_WHITESPACE';
+
+  /// API key 꼴이 아니다.
+  static const String apiKeyInvalid = 'HEALTHCHECKS_API_KEY_INVALID';
+
+  /// Ping key 꼴이 아니다.
+  static const String pingKeyInvalid = 'HEALTHCHECKS_PING_KEY_INVALID';
+
+  static const Set<String> values = <String>{
+    empty,
+    whitespace,
+    apiKeyInvalid,
+    pingKeyInvalid,
+  };
+}
+
+/// healthchecks 호출 실패(도메인 `healthchecks_result` · data_sync `watchdog/healthchecks_client.dart` `HealthchecksErrorKind` 13 1:1).
+/// 🔴 o_10 연결 확인 · o_09 시험 알림 보내기에서 나오는 것 = 이 가운데 망 · 키 축 · [readOnlyKey] · [checkLimit] — 나머지
+///    ([badSlug] · [unknownCheck] · [ambiguousSlug] · [refusedPause])는 잡 핑 · 멈춤 · 감시 보드 축(진단 · 로그 · 같은 사건 한 벌).
+abstract final class HealthchecksResultCodes {
+  /// 금고에 키가 없다 — 망에 가지 않았다.
+  static const String keyMissing = 'HEALTHCHECKS_KEY_MISSING';
+
+  /// 슬러그 꼴이 아니다 — 망에 가지 않았다.
+  static const String slugInvalid = 'HEALTHCHECKS_SLUG_INVALID';
+
+  /// 체크가 없다(슬러그 핑 404 · 관리 API 0개).
+  static const String checkUnknown = 'HEALTHCHECKS_CHECK_UNKNOWN';
+
+  /// 같은 슬러그가 여럿이다(409 · 관리 API 2개 이상).
+  static const String slugAmbiguous = 'HEALTHCHECKS_SLUG_AMBIGUOUS';
+
+  /// 과속(429).
+  static const String rateLimited = 'HEALTHCHECKS_RATE_LIMITED';
+
+  /// 요청 꼴이 틀렸다(400).
+  static const String badRequest = 'HEALTHCHECKS_BAD_REQUEST';
+
+  /// 키가 거절됐다(401 · 403).
+  static const String unauthorized = 'HEALTHCHECKS_UNAUTHORIZED';
+
+  /// 🔴 읽기 전용 API key 다 — 체크를 만들고 멈추고 다시 켤 수 없다(앱은 읽기쓰기 키만 받는다 · 06 M1-12).
+  static const String readOnlyKey = 'HEALTHCHECKS_READ_ONLY_KEY';
+
+  /// 멈춤 규칙이 거절했다(엔진 생존 체크 · 새 모드 체크 · 사유 없는 전환 — 망에 가지 않았다).
+  static const String pauseRefused = 'HEALTHCHECKS_PAUSE_REFUSED';
+
+  /// 체크 상한(생성 403 · 무료 상한).
+  static const String checkLimit = 'HEALTHCHECKS_CHECK_LIMIT';
+
+  /// 서버 오류(5xx).
+  static const String serverError = 'HEALTHCHECKS_SERVER_ERROR';
+
+  /// 망 · 시간 초과.
+  static const String network = 'HEALTHCHECKS_NETWORK';
+
+  /// 그 밖의 HTTP · 응답 꼴이 틀렸다.
+  static const String badResponse = 'HEALTHCHECKS_BAD_RESPONSE';
+
+  static const Set<String> values = <String>{
+    keyMissing,
+    slugInvalid,
+    checkUnknown,
+    slugAmbiguous,
+    rateLimited,
+    badRequest,
+    unauthorized,
+    readOnlyKey,
+    pauseRefused,
+    checkLimit,
+    serverError,
+    network,
+    badResponse,
+  };
+}
+
+/// o_09 시험 알림 왕복의 고유 결과(도메인 `notify_test_result`) — 보내기(`connectionTest{target: NOTIFY_CHANNEL}`) ·
+/// 받음 확인(`notifyTestConfirm{}`)의 `ActionResult.reasonCode` · 망 · 키 = [HealthchecksResultCodes] 한 벌(다시 적지 않는다).
+abstract final class NotifyTestResultCodes {
+  /// healthchecks 프로젝트에 연동(이메일 · 텔레그램 등)이 하나도 없다 — 시험 알림을 보내지 않았다.
+  static const String channelNone = 'NOTIFY_CHANNEL_NONE';
+
+  /// 받음 확인을 눌렀는데 보낸 시험 알림이 없다(o_09 가 진행 중이 아니다) — 확인하지 않았다.
+  static const String testNotSent = 'NOTIFY_TEST_NOT_SENT';
+
+  static const Set<String> values = <String>{channelNone, testNotSent};
+}
+
+/// o_08 붙여 넣은 저장소 이름 · 토큰의 입력 문제(도메인 `github_input_result` · `connectionTest{target: GITHUB_ARCHIVE}` ·
+/// 🔴 망에 가기 전 판정 · 꼴의 정의 = 엔진).
+abstract final class GithubInputResultCodes {
+  /// 두 칸 가운데 비어 있는 칸이 있다.
+  static const String empty = 'GITHUB_INPUT_EMPTY';
+
+  /// 빈칸 · 줄바꿈 · 따옴표가 섞였다.
+  static const String whitespace = 'GITHUB_INPUT_WHITESPACE';
+
+  /// 저장소 이름이 `소유자/이름` 꼴이 아니다.
+  static const String repoInvalid = 'GITHUB_REPO_INVALID';
+
+  /// 🔴 Classic 토큰이다 — 모든 저장소에 닿는 토큰은 받지 않는다(Fine-grained · 저장소 하나만).
+  static const String classicToken = 'GITHUB_CLASSIC_TOKEN_REJECTED';
+
+  /// Fine-grained 토큰 꼴이 아니다.
+  static const String tokenInvalid = 'GITHUB_TOKEN_INVALID';
+
+  static const Set<String> values = <String>{
+    empty,
+    whitespace,
+    repoInvalid,
+    classicToken,
+    tokenInvalid,
+  };
+}
+
+/// o_08 저장소 확인 · 빈 커밋 1회의 실패(도메인 `github_archive_result`).
+/// 🔴 만료된 토큰은 GitHub 이 «틀린 토큰»과 같은 401 로 돌려준다 → [unauthorized] 한 글자 · 검증 뒤 만료 = 진척 행의 기한
+///    (`verifiedUntil` · 만료되면 `EXPIRED` · 사건 `TOKEN_EXPIRED`) — 여기 따로 두지 않는다.
+abstract final class GithubArchiveResultCodes {
+  /// 토큰이 거절됐다(401 — 틀린 토큰 · 만료된 토큰).
+  static const String unauthorized = 'GITHUB_UNAUTHORIZED';
+
+  /// 저장소가 없다 · 토큰이 그 저장소를 보지 못한다(404).
+  static const String repoNotFound = 'GITHUB_REPO_NOT_FOUND';
+
+  /// 🔴 공개 저장소다 — 원장 아카이브는 비공개 저장소에만 둔다(쓰기 0).
+  static const String repoPublic = 'GITHUB_REPO_PUBLIC_REJECTED';
+
+  /// 저장소에 커밋이 하나도 없다 — 빈 커밋을 얹을 머리가 없다(쓰기 0).
+  static const String repoEmpty = 'GITHUB_REPO_EMPTY';
+
+  /// 토큰에 그 저장소 쓰기 권한(Contents: Read and write)이 없다(403).
+  static const String noWriteAccess = 'GITHUB_WRITE_DENIED';
+
+  /// 과속(403 · 429 + 남은 횟수 0).
+  static const String rateLimited = 'GITHUB_RATE_LIMITED';
+
+  /// 서버 오류(5xx).
+  static const String serverError = 'GITHUB_SERVER_ERROR';
+
+  /// 망 · 시간 초과.
+  static const String network = 'GITHUB_NETWORK';
+
+  /// 그 밖의 HTTP · 응답 꼴이 틀렸다.
+  static const String badResponse = 'GITHUB_BAD_RESPONSE';
+
+  static const Set<String> values = <String>{
+    unauthorized,
+    repoNotFound,
+    repoPublic,
+    repoEmpty,
+    noWriteAccess,
+    rateLimited,
+    serverError,
+    network,
+    badResponse,
   };
 }
 ```

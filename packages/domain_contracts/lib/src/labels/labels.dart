@@ -44,6 +44,7 @@ import 'ledger_event_codes.dart';
 import 'ledger_open_codes.dart'; // 🆕 v1.46
 import 'migration_codes.dart'; // 🆕 v1.30
 import 'onboarding_codes.dart';
+import 'onboarding_connect_codes.dart'; // 🆕 v1.48
 import 'ops_codes.dart';
 import 'origin_codes.dart';
 import 'plan_codes.dart';
@@ -68,6 +69,7 @@ export 'ledger_event_codes.dart';
 export 'ledger_open_codes.dart'; // 🆕 v1.46
 export 'migration_codes.dart'; // 🆕 v1.30
 export 'onboarding_codes.dart';
+export 'onboarding_connect_codes.dart'; // 🆕 v1.48
 export 'ops_codes.dart';
 export 'origin_codes.dart';
 export 'plan_codes.dart';
@@ -343,6 +345,12 @@ abstract final class ContractCodes {
     'command_context_reject': CommandContextRejectCodes.values,
     // 🆕 v1.45(01 §53 · 미결 291 ⓐ) — 페어링 QR 글자 거절 3(주소 · 키 축 = `supabase_input_result` 한 벌).
     'pairing_qr_result': PairingQrResultCodes.values,
+    // 🆕 v1.48(01 §56 · K456) — 온보딩 남은 셋(o_10 · o_09 · o_08)의 결과 사전
+    'healthchecks_input_result': HealthchecksInputResultCodes.values,
+    'healthchecks_result': HealthchecksResultCodes.values,
+    'notify_test_result': NotifyTestResultCodes.values,
+    'github_input_result': GithubInputResultCodes.values,
+    'github_archive_result': GithubArchiveResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).

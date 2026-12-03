@@ -107,6 +107,19 @@ abstract final class OnboardingSlotIds {
   ///    비밀번호 = 슬롯 ↔ `supabaseSignIn` 구현 사이만(필드 · 금고 · 결과 · 로그 0) · 새로고침 토큰만 금고.
   static const String supabaseLogin = 'SECRET_SUPABASE_LOGIN';
 
+  /// 🆕 v1.48(01 §56 · K451 · 13 §8 R304) — `o_10` healthchecks 연결 값 붙여넣기(API key(읽기쓰기) + Ping key 두 칸 · 붙여넣기만) —
+  /// 🔒 조립 앱 슬롯. 🔴 값 = 슬롯 ↔ `connectionTest{target: HEALTHCHECKS}` 구현 사이만(VM · args · 결과 · 로그 0) · 통과 = 키 확인 ·
+  /// 체크 만들기 · 첫 핑 1회 뒤에만 금고(`healthchecks.api_key` · `healthchecks.ping_key` · 하나라도 실패 = 저장 0).
+  static const String healthchecksConnect = 'SECRET_HEALTHCHECKS';
+
+  /// 🆕 v1.48(01 §56 · K452) — `o_09` 진행 중(시험 알림을 보낸 뒤) 조립 앱 칸 — 보낸 시각 · «다시 보내기»(같은 `connectionTest{target:
+  /// NOTIFY_CHANNEL}`) · 🔴 값 칸 0(받은 알림의 내용 · 연동 주소를 적지 않는다) · 이름 = `secretSlotId` 자리 규칙(C-50 ⑮ `SECRET_` 접두).
+  static const String notifyTest = 'SECRET_NOTIFY_TEST';
+
+  /// 🆕 v1.48(01 §56 · K451) — `o_08` GitHub 데이터 저장소 값 붙여넣기(저장소 이름 `소유자/이름` + Fine-grained 토큰 두 칸 · 붙여넣기만) —
+  /// 🔒 조립 앱 슬롯. 🔴 값 = 슬롯 ↔ `connectionTest{target: GITHUB_ARCHIVE}` 구현 사이만 · 통과 = 비공개 저장소 확인 · 빈 커밋 1회 뒤에만 금고.
+  static const String githubArchive = 'SECRET_GITHUB_ARCHIVE';
+
   static const Set<String> values = <String>{
     secretKisMock,
     pledgeWrite,
@@ -117,5 +130,8 @@ abstract final class OnboardingSlotIds {
     viewerQrScan,
     supabaseConnect,
     supabaseLogin,
+    healthchecksConnect,
+    notifyTest,
+    githubArchive,
   };
 }

@@ -988,3 +988,15 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | AY-1 | 🆕 배치 F 칸 `executions.account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` | `ddl/batch_f_x7_advisory.sql` · 수기 체결(`MANUAL`)만 값이 있다(CHECK) · 이름 = `order_intents` 의 같은 사실(계좌만 `cash_flow` 축) · 원장 해시 안 |
 | AY-3 | 🆕 배치 F 칸 `executions.estimated_costs` | 같은 파일 · 사람이 적지 않아 엔진이 채운 비용 칸(JSON 배열) · 수기 ∧ `ESTIMATED` ⇔ 값 있음(«없음»과 «모름») |
 | AY-2 | 🆕 배치 F 칸 `executions.prefilled_fields` · `note` | 같은 파일 · `ManualFillRecord.prefilledFields` · `deviationNote` 의 자리 · 수기 행만 · 없어도 된다 |
+
+## AZ. 🆕 계약 v1.48 (2026-12-03 · 온보딩 남은 셋의 입력 칸) — Dart 이름 6 · 와이어 글자 37
+
+`contractVersion` = **`1.48.0`**. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §56 · 13 §8 R304 · 01 §8 미결 270).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AZ-1 | `OnboardingSlotIds.healthchecksConnect` · `notifyTest` · `githubArchive`(`SECRET_HEALTHCHECKS` · `SECRET_NOTIFY_TEST` · `SECRET_GITHUB_ARCHIVE`) | `labels/onboarding_codes.dart` · o_10 · o_09 진행 중 · o_08 의 조립 칸 |
+| AZ-2 | `SettingsActionId.notifyTestConfirm`(`NOTIFY_TEST_CONFIRM`) | `enums/command.dart` · o_09 받음 확인 · args `{}` · 보내기(`connectionTest{NOTIFY_CHANNEL}`)와 다른 동작 |
+| AZ-3 | 🆕 `HealthchecksInputResultCodes` 4 · `HealthchecksResultCodes` 13 | `labels/onboarding_connect_codes.dart` · `healthchecks_input_result` · `healthchecks_result`(엔진 `HealthchecksErrorKind` 1:1 · 이름 ≠ 엔진) |
+| AZ-4 | 🆕 `NotifyTestResultCodes` 2 | 같은 파일 · `notify_test_result`(`NOTIFY_CHANNEL_NONE` · `NOTIFY_TEST_NOT_SENT`) |
+| AZ-5 | 🆕 `GithubInputResultCodes` 5 · `GithubArchiveResultCodes` 9 | 같은 파일 · `github_input_result` · `github_archive_result`(🔴 공개 저장소 · Classic 토큰 = 거부) |
