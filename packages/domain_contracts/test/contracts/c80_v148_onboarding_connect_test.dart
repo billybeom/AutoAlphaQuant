@@ -1,4 +1,4 @@
-// C-78 계약 v1.48 창 — 온보딩 남은 셋(o_10 healthchecks · o_09 알림 · 워치독 채널 · o_08 GitHub) — 01 §56
+// C-80 계약 v1.48 창 — 온보딩 남은 셋(o_10 healthchecks · o_09 알림 · 워치독 채널 · o_08 GitHub) — 01 §56
 // (🆕 계약 v1.48 · 설계 13 §8 R304 · 01 §8 미결 270 · 발주자 위임 2026-11-14 — 권고대로 · K450~).
 //
 // 정의: 「세 단계의 입력 칸 = 슬롯 셋(`SECRET_HEALTHCHECKS` · `SECRET_GITHUB_ARCHIVE` · o_09 진행 중 `SECRET_NOTIFY_TEST`) ·
@@ -104,8 +104,16 @@ void _resultInvariants(List<Map<String, Object?>> rows) {
 }
 
 void main() {
-  group('C-78 v1.48 온보딩 남은 셋 (01 §56)', () {
-    test('C-78 ① 표본 등재 — 새 7 = 등재 · 디스크 · 봉투 판 = 계약 판', () {
+  group('C-80 v1.48 온보딩 남은 셋 (01 §56)', () {
+    test('C-80 ① 판 · 표본 — 1.48.0 · 410(신설 7 · 나머지 버전 줄만) · 새 7 = 등재 · 봉투 판 = 계약 판', () {
+      expect(contractVersion, '1.48.0');
+      expect(FixturePaths.all, hasLength(410));
+      expect(allFixtureFilesOnDisk(), hasLength(410));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
       for (final String path in _newFixtures) {
         expect(FixturePaths.all, contains(path));
         final Map<String, Object?> meta =
@@ -115,7 +123,7 @@ void main() {
       expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
     });
 
-    test('C-78 ② 슬롯 셋 — SECRET_ 접두 · onboarding_slot 등재 · 서로 · 옛 슬롯과 다름', () {
+    test('C-80 ② 슬롯 셋 — SECRET_ 접두 · onboarding_slot 등재 · 서로 · 옛 슬롯과 다름', () {
       final List<String> slots = <String>[
         OnboardingSlotIds.healthchecksConnect,
         OnboardingSlotIds.notifyTest,
@@ -142,7 +150,7 @@ void main() {
       );
     });
 
-    test('C-78 ③ 동작 — NOTIFY_TEST_CONFIRM 하나 · connectionTest · supabaseSignIn 과 다름 · 대상 글자 셋은 이미 있다', () {
+    test('C-80 ③ 동작 — NOTIFY_TEST_CONFIRM 하나 · connectionTest · supabaseSignIn 과 다름 · 대상 글자 셋은 이미 있다', () {
       expect(SettingsActionId.notifyTestConfirm.wire, 'NOTIFY_TEST_CONFIRM');
       expect(
         SettingsActionId.values.where(
@@ -164,7 +172,7 @@ void main() {
       );
     });
 
-    test('C-78 ④ 결과 사전 다섯 — 글자 · byDomain · 다른 도메인과 겹침 0 · 이름 ≠ 엔진', () {
+    test('C-80 ④ 결과 사전 다섯 — 글자 · byDomain · 다른 도메인과 겹침 0 · 이름 ≠ 엔진', () {
       expect(HealthchecksResultCodes.values.toList(), _hcKinds);
       expect(ContractCodes.byDomain['healthchecks_result'], _hcKinds.toSet());
       expect(
@@ -206,7 +214,7 @@ void main() {
       }
     });
 
-    test('C-78 ⑤ 상세 넷 — 단계 · 상태 · 검증 동작 · 슬롯 · 왕복', () {
+    test('C-80 ⑤ 상세 넷 — 단계 · 상태 · 검증 동작 · 슬롯 · 왕복', () {
       Map<String, Object?> row(String path) => _rows(path).single;
       Map<String, Object?> step(Map<String, Object?> r) =>
           r['step']! as Map<String, Object?>;
@@ -250,7 +258,7 @@ void main() {
     });
 
     test(
-      'C-78 ⑥ 결과 셋 — 행 수 · 동작 · 코드 ⊂ 사전 · 접수 1 · 다시 시도 = 망 · 서버 · 과속 · 왕복',
+      'C-80 ⑥ 결과 셋 — 행 수 · 동작 · 코드 ⊂ 사전 · 접수 1 · 다시 시도 = 망 · 서버 · 과속 · 왕복',
       () {
         final List<Map<String, Object?>> hc = _rows(
           FixturePaths.m8OnboardingHealthchecksResults,
@@ -315,7 +323,7 @@ void main() {
       },
     );
 
-    test('C-78 ⑦ 🔴 o_09 두 걸음 = 두 동작 — 같은 단계 · 보내기 ↔ 받음 확인 · 결과가 섞이지 않는다', () {
+    test('C-80 ⑦ 🔴 o_09 두 걸음 = 두 동작 — 같은 단계 · 보내기 ↔ 받음 확인 · 결과가 섞이지 않는다', () {
       final Map<String, Object?> send = _rows(
         FixturePaths.m8OnboardingStepDetailNotifySend,
       ).single;
@@ -367,7 +375,7 @@ void main() {
       );
     });
 
-    test('C-78 ⑧ 글자 꼴 · 값 0 — 새 상수 = 대문자 · 숫자 · _ · 표본에 이메일 · 토큰 · 핑 주소 · 키 칸 이름 0', () {
+    test('C-80 ⑧ 글자 꼴 · 값 0 — 새 상수 = 대문자 · 숫자 · _ · 표본에 이메일 · 토큰 · 핑 주소 · 키 칸 이름 0', () {
       final RegExp wire = RegExp(r'^[A-Z][A-Z0-9_]*$');
       for (final String c in <String>[
         ..._hcKinds,

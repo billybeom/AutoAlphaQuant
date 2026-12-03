@@ -362,12 +362,18 @@
 //    빈 글자 금지 · `prefilled_fields` · `note` = 수기 행만 · `estimated_costs` = 수기 추정 행 ⇔ 값 있음) · 🔴 원장 해시 모집단 **안**(core 투영 · 골든 다시 고정 · `hash_format_version` ·
 //    `schema_version` = 1 그대로 — 정식 설치 전) · 🆕 C-79 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v147_manual_fill_columns_fixtures.py.
 //    DTO · 창구 · 라우트 · `ui_*` · 수치 0 · 읽는 셈 = A-3 기록기 레인(이 PR 은 날짜 축 둘만 거래일로).
+// 🆕 '1.48.0'(온보딩 남은 셋의 입력 칸 · 01 §56 · 13 §8 R304 · 발주자 위임 2026-11-14 — 권고대로 · K450~K461) — 미결 270 작은 창:
+//    `OnboardingSlotIds` +3(`SECRET_HEALTHCHECKS` o_10 · `SECRET_NOTIFY_TEST` o_09 진행 중 · `SECRET_GITHUB_ARCHIVE` o_08) · `SettingsActionId` +1
+//    `notifyTestConfirm`(o_09 받음 확인 — 보내기 = `connectionTest{NOTIFY_CHANNEL}` · 다른 동작) · 🆕 `labels/onboarding_connect_codes.dart` 사전 5
+//    (`healthchecks_input_result` 4 · `healthchecks_result` 13(엔진 `HealthchecksErrorKind` 1:1) · `notify_test_result` 2 · `github_input_result` 5 ·
+//    `github_archive_result` 9) · 🆕 C-80 · 픽스처 403 → 410(신설 7 = 상세 4 · 결과 3 · 나머지 버전 줄만) — 🆕 tool/gen_v148_onboarding_connect_fixtures.py.
+//    🔴 계약만 — 엔진 카탈로그 글자 · 조립(금고 · 체크 만들기 · 빈 커밋) = 13 §8 R307 · R308 · DTO 칸 · 라우트 · DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.47.0';
+const String contractVersion = '1.48.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

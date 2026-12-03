@@ -29,10 +29,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FX = os.path.normpath(os.path.join(HERE, '..', 'fixtures')).replace(os.sep, '/')
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..')).replace(os.sep, '/')
 FX_REL = os.path.relpath(FX, ROOT).replace(os.sep, '/')
-# 기준 커밋(origin/main) — 🔴 판 올리기(1.47.0 → 1.48.0)는 v1.46(#397) · v1.47(#398) 병합 뒤 그 main 으로 바꾼다.
-BASE = 'd734f825'
-OLD = '1.45.0'
-NEW = '1.45.0'
+# 기준 커밋(origin/main · v1.46 #397 · v1.47 #398 병합 뒤 · 픽스처 403 · 계약 1.47.0).
+BASE = '7e2813b8'
+OLD = '1.47.0'
+NEW = '1.48.0'
 OLD_VER = '"contract_version": "%s"' % OLD
 NEW_VER = '"contract_version": "%s"' % NEW
 
