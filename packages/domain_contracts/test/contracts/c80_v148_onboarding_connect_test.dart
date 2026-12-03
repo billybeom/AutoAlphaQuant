@@ -105,23 +105,26 @@ void _resultInvariants(List<Map<String, Object?>> rows) {
 
 void main() {
   group('C-80 v1.48 온보딩 남은 셋 (01 §56)', () {
-    test('C-80 ① 판 · 표본 — 1.48.0 · 410(신설 7 · 나머지 버전 줄만) · 새 7 = 등재 · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.48.0');
-      expect(FixturePaths.all, hasLength(410));
-      expect(allFixtureFilesOnDisk(), hasLength(410));
-      for (final String path in FixturePaths.all) {
-        final Map<String, Object?> meta =
-            _env(path)['meta']! as Map<String, Object?>;
-        expect(meta['contract_version'], contractVersion, reason: path);
-      }
-      for (final String path in _newFixtures) {
-        expect(FixturePaths.all, contains(path));
-        final Map<String, Object?> meta =
-            _env(path)['meta']! as Map<String, Object?>;
-        expect(meta['contract_version'], contractVersion, reason: path);
-      }
-      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
-    });
+    test(
+      'C-80 ① 판 · 표본 — 1.48.0 · 410(신설 7 · 나머지 버전 줄만) · 새 7 = 등재 · 봉투 판 = 계약 판',
+      () {
+        expect(contractVersion, '1.48.0');
+        expect(FixturePaths.all, hasLength(410));
+        expect(allFixtureFilesOnDisk(), hasLength(410));
+        for (final String path in FixturePaths.all) {
+          final Map<String, Object?> meta =
+              _env(path)['meta']! as Map<String, Object?>;
+          expect(meta['contract_version'], contractVersion, reason: path);
+        }
+        for (final String path in _newFixtures) {
+          expect(FixturePaths.all, contains(path));
+          final Map<String, Object?> meta =
+              _env(path)['meta']! as Map<String, Object?>;
+          expect(meta['contract_version'], contractVersion, reason: path);
+        }
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      },
+    );
 
     test('C-80 ② 슬롯 셋 — SECRET_ 접두 · onboarding_slot 등재 · 서로 · 옛 슬롯과 다름', () {
       final List<String> slots = <String>[
