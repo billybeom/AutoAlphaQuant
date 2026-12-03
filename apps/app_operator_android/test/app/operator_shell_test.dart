@@ -113,6 +113,7 @@ import 'package:ui_analytics/ui_analytics.dart'
         RebalanceEventScreen,
         RebalancePreviewScreen,
         RebalanceTimelineScreen,
+        ReportArchiveScreen,
         analyticsClockProvider,
         analyticsCommandApiProvider,
         analyticsLinkOpenerProvider,
@@ -3062,6 +3063,168 @@ void main() {
         find.descendant(of: board, matching: find.text('남은 공간 3.1GB')),
         findsOneWidget,
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      disposed = true;
+    },
+  );
+
+  testWidgets(
+    '🔴 R335(미결 299 · R313 PT9) — 폰 «계획» 탭을 눌러 다음 리밸런싱 · 투자금 플래너 · 월간 리포트(보관함 → S7-1 → S7-3 · S7-9) · 리밸런싱 기록이 열린다(사람이 가는 길)',
+    (WidgetTester tester) async {
+      await pumpApp(tester);
+      await ready(tester);
+      // 오늘 = 2026-12-22 → 닫힌 달 = 8~11월 · 개시 = 08-03(월) → 11월 = 개시 달부터 3개월(목표 경로 판정).
+      // 11월 = 세션마다 마감 스냅숏 · 월말 대사 MATCHED 1(S7-1 「자세히」 의 C1 카드).
+      files.sim.execute(
+        'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
+        "VALUES ('PLAN-OPEN', '2026-08-03', 10000000, 'KRW', 'DEPOSIT', ?, '2026-08-03T00:00:00Z', NULL)",
+        <Object?>[DecisionReasonCodes.simOpeningBalance],
+      );
+      void snap(String d, int v) => files.sim.execute(
+        'INSERT OR IGNORE INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, drawdown, mode) '
+        "VALUES (?, ?, ?, 0, ?, 0, 'SIM_INTERNAL')",
+        <Object?>[d, v, v, v],
+      );
+      snap('2026-08-03', 10000000);
+      for (final (String m, int v) in <(String, int)>[
+        ('2026-08', 10100000),
+        ('2026-09', 10300000),
+        ('2026-10', 10600000),
+      ]) {
+        snap(krMonthEndOf(rt.calendars.kr, m).yyyyMmDd, v);
+      }
+      for (final String d in krMonthSessionsOf(
+        rt.calendars.kr,
+        krMonthEndOf(rt.calendars.kr, '2026-11'),
+      )) {
+        snap(d, 11000000);
+      }
+      files.sim.execute(
+        'INSERT INTO reconciliation_log (recon_id, run_at, matched, discrepancies, action_taken) '
+        "VALUES ('rc-2026-11-29T22:05:00.000Z#1', '2026-11-29T22:05:00.000Z', 1, '{}', 'MATCHED')",
+      );
+      Future<void> settle() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('s01-placeholder')), findsNothing);
+      }
+
+      final Finder plan = find.byKey(const Key('s01-plan-slot'));
+      Future<void> back(Finder gone) async {
+        container.read(operatorShellNavigatorKeyProvider).currentState!.pop();
+        await settle();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(gone, findsNothing);
+      }
+
+      // 홈 탭에서 시작 → 하단 «계획».
+      expect(plan, findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('s01-tabs')),
+          matching: find.text(ShellLabels.tabPlan),
+        ),
+      );
+      await settle();
+      // 항목 = 04 §3-1 R313 차례 그대로 · 운영 폰(자동 매매) = 넷 다 본문 등록 · 가드 열림 · 자리표시자 아님.
+      expect(
+        tester
+            .widgetList<ListTile>(
+              find.descendant(of: plan, matching: find.byType(ListTile)),
+            )
+            .map((ListTile t) => t.key)
+            .toList(),
+        <Key>[
+          const ValueKey<String>('s01-plan-${AppRoutes.rebalancePreview}'),
+          const ValueKey<String>('s01-plan-${AppRoutes.planDeposit}'),
+          const ValueKey<String>('s01-plan-${AppRoutes.reportArchive}'),
+          const ValueKey<String>('s01-plan-${AppRoutes.rebalanceHistory}'),
+        ],
+      );
+
+      Future<void> tapItem(String label) async {
+        final Finder item = find.descendant(
+          of: plan,
+          matching: find.text(label),
+        );
+        expect(item, findsOneWidget, reason: label);
+        await tester.tap(item);
+        await settle();
+      }
+
+      // ① 다음 리밸런싱(S7-6c) — 탭은 본문을 품지 않는다: 새 화면 · 뒤로 = 다시 계획 탭.
+      await tapItem(ShellLabels.planNextRebalance);
+      expect(find.byType(RebalancePreviewScreen), findsOneWidget);
+      await back(find.byType(RebalancePreviewScreen));
+      expect(plan, findsOneWidget);
+
+      // ② 투자금 플래너(S7-4).
+      await tapItem(ShellLabels.planDeposit);
+      expect(find.byType(DepositPlannerScreen), findsOneWidget);
+      await back(find.byType(DepositPlannerScreen));
+      expect(plan, findsOneWidget);
+
+      // ③ 월간 리포트 = S7-1b 보관함 → 11월 행 → S7-1 → 「자세히」(C1 최대 낙폭) = S7-3 · 「목표 경로 보기」 = S7-9.
+      await tapItem(ShellLabels.planMonthlyReport);
+      final Finder archive = find.byType(ReportArchiveScreen);
+      expect(archive, findsOneWidget);
+      final Finder row = find.byKey(const ValueKey<String>('s71b-row-2026-11'));
+      expect(row, findsOneWidget);
+      await tester.tap(row);
+      await settle();
+      final Finder report = find.byType(MonthlyReportScreen);
+      expect(report, findsOneWidget);
+      expect(tester.widget<MonthlyReportScreen>(report).yyyyMm, '2026-11');
+      expect(
+        find.descendant(of: report, matching: find.text('리포트 기준 2026-11-30')),
+        findsOneWidget,
+      );
+      final Finder list = find
+          .descendant(of: report, matching: find.byType(Scrollable))
+          .first;
+      final Finder c1 = find.descendant(
+        of: find.ancestor(of: find.text('최대 낙폭'), matching: find.byType(Card)),
+        matching: find.widgetWithText(TextButton, '자세히'),
+      );
+      expect(c1, findsOneWidget);
+      await tester.ensureVisible(c1);
+      await tester.tap(c1);
+      await settle();
+      expect(find.byType(DrawdownContextScreen), findsOneWidget);
+      await back(find.byType(DrawdownContextScreen));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('s71-goal-link')),
+        300,
+        scrollable: list,
+      );
+      await tester.tap(find.byKey(const Key('s71-goal-link')));
+      await settle();
+      final Finder goal = find.byType(GoalPathScreen);
+      expect(goal, findsOneWidget);
+      expect(tester.widget<GoalPathScreen>(goal).yyyyMm, '2026-11');
+      expect(
+        find.descendant(of: goal, matching: find.text('목표 경로 기준 2026-11-30')),
+        findsOneWidget,
+      );
+      await back(goal);
+      await back(report);
+      await back(archive);
+      expect(plan, findsOneWidget);
+
+      // ④ 리밸런싱 기록(S7-6a).
+      await tapItem(ShellLabels.planRebalanceHistory);
+      expect(find.byType(RebalanceTimelineScreen), findsOneWidget);
+      await back(find.byType(RebalanceTimelineScreen));
+      expect(plan, findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       disposed = true;
