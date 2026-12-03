@@ -13,13 +13,16 @@ import 'package:app_operator_android/engine/fgs_status_source.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operator_engine.dart';
-import 'package:core_engine/core_engine.dart' show kBoundaryX1Headline, kSaf405;
-import 'package:data_sync/data_sync.dart' show SqliteModeStore, openLocalLedger;
+import 'package:core_engine/core_engine.dart'
+    show LedgerOpenKind, kBoundaryX1Headline, kSaf405;
+import 'package:data_sync/data_sync.dart'
+    show LedgerOpenRefusal, SqliteModeStore, openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AppRoutes,
-        LedgerBoundaryReasonCodes,
         LedgerFile,
+        LedgerOpenGuide,
+        LedgerOpenRefusalText,
         OperatingMode,
         RunMode,
         UiLevel;
@@ -30,30 +33,61 @@ import 'package:trading_runtime/trading_runtime.dart'
 
 import 'support.dart';
 
-/// 원장 파일을 못 열게 만드는 길(실 파일) — 이름 → 고치는 일.
-final Map<String, void Function(File f)> _breaks =
-    <String, void Function(File)>{
-      '다른 계열(application_id)': (File f) => _sql(f, 'PRAGMA application_id = 1'),
-      '식별 없음': (File f) => _sql(f, 'PRAGMA application_id = 0'),
-      '더 새 판(앱 되돌림)': (File f) => _sql(
-        f,
-        'INSERT INTO schema_version (version, applied_at, description) '
-        "VALUES (99, '2026-12-01T00:00:00.000Z', 'x')",
+/// 원장 파일을 못 열게 만드는 길(실 파일) — 이름 → (고치는 일 · 종류).
+final Map<String, (void Function(File f), LedgerOpenKind)> _breaks =
+    <String, (void Function(File), LedgerOpenKind)>{
+      '다른 계열(application_id)': (
+        (File f) => _sql(f, 'PRAGMA application_id = 1'),
+        LedgerOpenKind.notOurs,
       ),
-      '판 행 없음': (File f) => _sql(f, 'DELETE FROM schema_version'),
+      '식별 없음': (
+        (File f) => _sql(f, 'PRAGMA application_id = 0'),
+        LedgerOpenKind.notOurs,
+      ),
+      '더 새 판(앱 되돌림)': (
+        (File f) => _sql(
+          f,
+          'INSERT INTO schema_version (version, applied_at, description) '
+          "VALUES (99, '2026-12-01T00:00:00.000Z', 'x')",
+        ),
+        LedgerOpenKind.newerThanApp,
+      ),
+      '판 행 없음': (
+        (File f) => _sql(f, 'DELETE FROM schema_version'),
+        LedgerOpenKind.notOurs,
+      ),
+      '낮은 판 · 걸음 없음': (
+        (File f) => _sql(f, 'UPDATE schema_version SET version = 0'),
+        LedgerOpenKind.migrationMissing,
+      ),
       // 🆕 R289(#378) — 판 번호는 같은데 표 본문이 다른 파일.
-      '표 본문 다름 · 남는 표': (File f) => _sql(f, 'CREATE TABLE extra_r299 (a TEXT)'),
-      '표 본문 다름 · 없는 표': (File f) => _sql(f, 'DROP TABLE self_report_balance'),
-      'SQLite 파일이 아님': (File f) =>
-          f.writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true),
+      '표 본문 다름 · 남는 표': (
+        (File f) => _sql(f, 'CREATE TABLE extra_r299 (a TEXT)'),
+        LedgerOpenKind.bodyMismatch,
+      ),
+      '표 본문 다름 · 없는 표': (
+        (File f) => _sql(f, 'DROP TABLE self_report_balance'),
+        LedgerOpenKind.bodyMismatch,
+      ),
+      'SQLite 파일이 아님': (
+        (File f) =>
+            f.writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true),
+        LedgerOpenKind.openFailed,
+      ),
       // 🆕 미결 295(R315) — 있던 원장이 사라진 자리(새 원장으로 채우지 않는다).
-      '잘림(0바이트)': (File f) => f.writeAsBytesSync(const <int>[], flush: true),
-      '표도 식별도 없음(머리만)': (File f) {
-        f.deleteSync();
-        sqlite3.open(f.path)
-          ..execute('PRAGMA journal_mode = WAL')
-          ..close();
-      },
+      '잘림(0바이트)': (
+        (File f) => f.writeAsBytesSync(const <int>[], flush: true),
+        LedgerOpenKind.openFailed,
+      ),
+      '표도 식별도 없음(머리만)': (
+        (File f) {
+          f.deleteSync();
+          sqlite3.open(f.path)
+            ..execute('PRAGMA journal_mode = WAL')
+            ..close();
+        },
+        LedgerOpenKind.notOurs,
+      ),
     };
 
 void _sql(File f, String sql) {
@@ -127,7 +161,8 @@ void main() {
   }
 
   group('LedgerFiles', () {
-    _breaks.forEach((String name, void Function(File) spoil) {
+    _breaks.forEach((String name, (void Function(File), LedgerOpenKind) c) {
+      final (void Function(File) spoil, LedgerOpenKind kind) = c;
       test('🔴 sim · $name = LedgerOpenRefused(sim) · 파일은 한 바이트도 바뀌지 않는다', () {
         seed();
         final File f = _file(dir, LedgerFile.sim);
@@ -135,7 +170,25 @@ void main() {
         final Uint8List before = f.readAsBytesSync();
         final LedgerOpenRefused r = refusedBy(() => openFiles(dir, clock));
         expect(r.file, LedgerFile.sim);
-        expect(r.cause, isNot(isA<LedgerOpenRefused>()));
+        // 🔵 빈 파일은 열기 앞의 사실(R315)이라 종류가 없다 → «열리지 않았다».
+        expect(
+          r.cause,
+          name == '잘림(0바이트)' ? isA<StateError>() : isA<LedgerOpenRefusal>(),
+        );
+        // 🔴 종류 → 코드 · 글자(모의 장부는 손상이어도 복원이 아니다).
+        expect(r.kind, kind);
+        expect(r.code, kind.wire);
+        expect(
+          identical(
+            r.guide,
+            LedgerOpenRefusalText.of(
+              kind.wire,
+              file: LedgerFile.sim,
+              damaged: false,
+            ),
+          ),
+          isTrue,
+        );
         expect(f.readAsBytesSync(), before);
         // 🔴 live 파일을 만들지 않는다.
         expect(_file(dir, LedgerFile.live).existsSync(), isFalse);
@@ -146,7 +199,20 @@ void main() {
         spoil(_file(dir, LedgerFile.live));
         final LedgerFiles f = openFiles(dir, clock);
         addTearDown(f.close);
-        expect(refusedBy(f.liveIfExists).file, LedgerFile.live);
+        final LedgerOpenRefused r = refusedBy(f.liveIfExists);
+        expect(r.file, LedgerFile.live);
+        expect(r.kind, kind);
+        expect(
+          identical(
+            r.guide,
+            LedgerOpenRefusalText.of(
+              kind.wire,
+              file: LedgerFile.live,
+              damaged: name == 'SQLite 파일이 아님',
+            ),
+          ),
+          isTrue,
+        );
         // 🔴 여는 다른 길(simToAuto)도 같은 거부다.
         expect(refusedBy(f.openLive).file, LedgerFile.live);
         expect(f.sim.select('SELECT 1 AS x').single['x'], 1);
@@ -160,6 +226,18 @@ void main() {
       );
       expect(r.file, LedgerFile.sim);
       expect(r.cause, isA<FileSystemException>());
+      // 🔴 종류가 없는 던짐 = «열리지 않았다» · 손상이라 하지 않는다.
+      expect(r.kind, LedgerOpenKind.openFailed);
+      expect(identical(r.guide, LedgerOpenRefusalText.checkStorage), isTrue);
+    });
+
+    test('🔴 종류가 없는 던짐은 live 여도 «복원»으로 보내지 않는다', () {
+      final LedgerOpenRefused r = LedgerOpenRefused(
+        LedgerFile.live,
+        SqliteException(extendedResultCode: 11, message: 'x'),
+      );
+      expect(r.kind, LedgerOpenKind.openFailed);
+      expect(identical(r.guide, LedgerOpenRefusalText.checkStorage), isTrue);
     });
 
     test('🔴 글자에 경로 · SQL · 까닭이 없다(파일 축만) · cause 는 그대로 쥔다', () {
@@ -167,7 +245,7 @@ void main() {
       _sql(_file(dir, LedgerFile.sim), 'PRAGMA application_id = 1');
       final LedgerOpenRefused r = refusedBy(() => openFiles(dir, clock));
       expect(r.toString(), 'LedgerOpenRefused(sim)');
-      expect(r.cause, isA<StateError>());
+      expect((r.cause as LedgerOpenRefusal).message, contains('다른 계열'));
       const LedgerOpenRefused live = LedgerOpenRefused(
         LedgerFile.live,
         'C:/비밀/ledger.sqlite',
@@ -778,21 +856,46 @@ void main() {
   });
 
   group('글자', () {
-    test('🔴 코드 = 엔진 경계 판정의 것(계약 사전) 하나 · FGS 알림 = 그 코드 그대로', () {
-      expect(kLedgerRefusedCodes, <String>[
-        LedgerBoundaryReasonCodes.dbOpenFailed,
-      ]);
-      final FgsNotice n = fgsNoticeForLedgerRefused();
-      expect(n.text, 'DB_OPEN_FAILED');
-      expect(n.level, UiLevel.blocked);
-      expect(n.channel, FgsChannel.opsStatus);
+    LedgerOpenRefused of(LedgerOpenKind kind) => LedgerOpenRefused(
+      LedgerFile.live,
+      LedgerOpenRefusal(kind, '/data/ledger.sqlite · SELECT 1 · 1,000,000원'),
+    );
+
+    test('🔴 FGS = 종류마다 «모드 모름» · 할 일 · «지우지 마세요» · 코드 — BLOCKED', () {
+      for (final (LedgerOpenKind kind, LedgerOpenGuide guide)
+          in <(LedgerOpenKind, LedgerOpenGuide)>[
+            (LedgerOpenKind.newerThanApp, LedgerOpenRefusalText.appTooOld),
+            (LedgerOpenKind.migrationMissing, LedgerOpenRefusalText.askSupport),
+            (
+              LedgerOpenKind.migrationFailed,
+              LedgerOpenRefusalText.checkStorage,
+            ),
+            (LedgerOpenKind.bodyMismatch, LedgerOpenRefusalText.askSupport),
+            (LedgerOpenKind.notOurs, LedgerOpenRefusalText.askSupport),
+            (LedgerOpenKind.openFailed, LedgerOpenRefusalText.checkStorage),
+          ]) {
+        final FgsNotice n = fgsNoticeForLedgerRefused(of(kind));
+        expect(
+          n.text,
+          '모드 모름 · ${guide.headline} · '
+          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · ${kind.wire}',
+        );
+        expect(n.level, UiLevel.blocked);
+        expect(n.channel, FgsChannel.opsStatus);
+        for (final String no in <String>['sqlite', 'SELECT', '원)', '1,000']) {
+          expect(n.text, isNot(contains(no)), reason: '${kind.wire} · $no');
+        }
+      }
     });
 
-    test('🔴 X1 안내(비상 복원)로 보내지 않는다 — 판이 다른 파일까지 복원하게 하지 않는다', () {
-      final FgsNotice n = fgsNoticeForLedgerRefused();
-      expect(n.link, isNot(AppRoutes.x1MigrationEmergency));
-      expect(n.text, isNot(contains(kBoundaryX1Headline)));
-      expect(n.link, AppRoutes.alertsInbox);
+    test('🔴 X1 안내(비상 복원 링크 · 문장)로 보내지 않는다 — 종류 여섯 전부', () {
+      for (final LedgerOpenKind kind in LedgerOpenKind.values) {
+        final FgsNotice n = fgsNoticeForLedgerRefused(of(kind));
+        expect(n.link, isNot(AppRoutes.x1MigrationEmergency));
+        expect(n.text, isNot(contains(kBoundaryX1Headline)));
+        expect(n.text, isNot(contains('복원')), reason: '손상이라 말하지 않았다');
+        expect(n.link, AppRoutes.alertsInbox);
+      }
     });
   });
 }

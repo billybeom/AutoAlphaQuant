@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 140개 · 계약 v1.45.0 · 조립일 2026-12-01(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 142개 · 계약 v1.47.0 · 조립일 2026-12-02(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -50,6 +50,7 @@ export 'src/dto.dart';
 export 'src/enums.dart';
 export 'src/fixtures.dart';
 export 'src/labels/labels.dart';
+export 'src/ledger_open_refusal_text.dart'; // 🆕 v1.46 영역 E — 장부를 열지 못했을 때의 글자(사전 아님 · 01 §54)
 export 'src/mode_marker_text.dart'; // 🆕 v1.22 영역 E — 표지 글자(사전 아님 · 01 §31 K67)
 export 'src/navigation.dart';
 export 'src/pairing_qr_payload.dart'; // 🆕 v1.45 — 뷰어 페어링 QR 페이로드 쓰기 · 읽기(01 §53 K392)
@@ -560,12 +561,22 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    (`pairing_qr_result`) · 🆕 `viewer_pairing_text.dart` `ViewerPairingText`(V-01 글자 · 등급 카탈로그 — 모르는 코드도 문장) · 🆕 C-77 · 픽스처
 //    403(버전 줄만) — 🆕 tool/gen_v145_pairing_texts_fixtures.py. 🔴 조립(S06 슬롯 · V-01 스캔 · 페어링 클라이언트) 0 · DTO 칸 · 라우트 · SQL ·
 //    DDL · `ui_*` · 수치 0.
+// 🆕 '1.46.0'(원장을 열지 못한 까닭의 종류별 글자 · 01 §54 · 13 §8 R314 · 발주자 위임 2026-11-14 — 권고대로) — 미결 275 ⓐ · 294 ⓐ 글자:
+//    🆕 `labels/ledger_open_codes.dart` `LedgerOpenRefusalCodes` 5(`ledger_open_refusal` · 여섯째 = `DB_OPEN_FAILED` 한 벌) · 🆕
+//    `ledger_open_refusal_text.dart` `LedgerOpenRefusalText` · `LedgerOpenGuide`(FGS 머리 넷 · 할 일 넷 · 제목 · «앱을 지우거나 앱 데이터를 지우지 마세요») ·
+//    `EngineWakeText` · `ModeMarkerText.unknown` · 🆕 C-78 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v146_ledger_open_fixtures.py. 🔴 «복원»을
+//    말하는 글자 = 실계좌 장부 ∧ 손상 하나(시키지 않는다) · 새 DTO · 칸 · 창구 · 라우트 · 동작 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.47.0'(수기 체결이 스스로 말하는 칸 · 01 §55 · 13 §8 R316 · 발주자 위임 2026-11-14 — 권고대로 · K430~) — 미결 255 작은 창(DDL 만):
+//    배치 F `executions` += 10(`account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` = `MANUAL` ⇔ 값 있음 ·
+//    빈 글자 금지 · `prefilled_fields` · `note` = 수기 행만 · `estimated_costs` = 수기 추정 행 ⇔ 값 있음) · 🔴 원장 해시 모집단 **안**(core 투영 · 골든 다시 고정 · `hash_format_version` ·
+//    `schema_version` = 1 그대로 — 정식 설치 전) · 🆕 C-79 · 픽스처 403(버전 줄만) — 🆕 tool/gen_v147_manual_fill_columns_fixtures.py.
+//    DTO · 창구 · 라우트 · `ui_*` · 수치 0 · 읽는 셈 = A-3 기록기 레인(이 PR 은 날짜 축 둘만 거래일로).
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.45.0';
+const String contractVersion = '1.47.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -582,7 +593,9 @@ const String contractVersion = '1.45.0';
 //       (v2.33)와는 다른 축이다. 🔴 v1 은 첫 실기기 설치 때 얼리고, 그 전의 v1 수정은 번호를 바꾸지
 //       않는다(R20 Q0) — 그 뒤 변경은 2.
 //    ⓑ `hash_format_version` = 배치 F 의 `executions` 11컬럼을 포함한 정규 직렬화의 첫 판. 해시 체인
-//       구현·해시 든 골든이 아직 없어 올릴 옛 값도 다시 고정할 것도 없다.
+//       구현·해시 든 골든이 아직 없어 올릴 옛 값도 다시 고정할 것도 없다. 🆕 v1.47(01 §55) — 수기 체결 칸 10 을 더해
+//       21컬럼 · 번호 1 그대로(정식 설치 0 = 지킬 스탬프 0 · 골든만 다시 고정). 🔴 설치 뒤에는 행이 있는 표의 투영을 바꾸지
+//       못한다(01 §8 미결 277).
 //    🔴 이 두 값을 바꾸는 커밋은 `ddl/README` 규약 3·6 과 뷰어 게이트(G-36)를 함께 움직인다.
 
 /// 로컬 SQLite 스키마 번호(`schema_version` 표의 행 · `rm_config_view.schema_version`).
@@ -704,6 +717,102 @@ export 'fixtures/fixture_paths.dart';
 
 ---
 
+## `packages/domain_contracts/lib/src/ledger_open_refusal_text.dart`
+
+```dart
+// 🆕 계약 v1.46(01 §54 · 01 §8 미결 275 ⓐ · 294 ⓐ · 13 §8 R299 LR1 · LR13 · R314) — 원장(장부)을 열지 못했을 때의 고정 글자 카탈로그.
+// 🔴 표지 글자 상수라 C-5 사전 대상(`lib/src/labels/`) 밖에 둔다(`CommandStatusText` · `BiometricPromptText` 선례 · byDomain 0).
+// 🔴 누가 쓰나 = 운영 앱 조립(FGS 알림 · 셸이 서지 못할 때의 화면) — 종류를 아는 것은 data_sync 이고 글자를 고르는 것은 여기다
+//    (화면 · 앱이 코드로 문장을 짓지 않는다 · 던진 글을 들여다보지 않는다).
+// 🔴 «복원»을 말하는 글자 = **실계좌 장부 ∧ 파일이 손상됐다고 SQLite 가 말할 때** 하나뿐이고 그때도 **시키지 않는다**(«혼자 시작하지
+//    마세요») — 복원(D9)이 아직 열리지 않아 비상 경로를 시작하면 옛 폰만 끊기고 막다른 길에 선다. 복원이 열리면 이 글자를 다시 정한다.
+// 🔴 모르는 코드 = 지원 요청(복원도 «다시 켜기»도 아니다).
+// 🔴 모든 종류에 [LedgerOpenRefusalText.keepData] 가 함께 간다 — 장부가 정본이라 앱을 지우거나 앱 데이터를 지우면 기록이 사라진다.
+// 🔴 «새 주문은» — 이미 브로커에 나가 있는 주문은 체결될 수 있다(«주문이 없다»고 말하지 않는다).
+// 🔴 경로 · SQL · 파일 이름 · 금액 · 계좌 · 종목 · 수치 0(알림은 잠금 화면에도 뜬다).
+
+import 'labels/ledger_open_codes.dart';
+import 'labels/repair_codes.dart';
+import 'schema/ledger_file.dart';
+
+/// 장부를 열지 못했을 때 사람에게 말할 한 벌.
+final class LedgerOpenGuide {
+  const LedgerOpenGuide._(this.headline, this.todo);
+
+  /// FGS 머리(한 문장).
+  final String headline;
+
+  /// 화면 할 일(한두 문장).
+  final String todo;
+}
+
+/// 장부를 열지 못한 까닭 → 글자.
+abstract final class LedgerOpenRefusalText {
+  /// 화면 제목.
+  static const String title = '장부를 열지 못했습니다 — 새 주문은 나가지 않습니다';
+
+  /// 🔴 모든 종류에 함께 — FGS 꼬리 · 화면.
+  static const String keepData = '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다';
+
+  /// ① 앱을 새 판으로 — 🔴 지우고 다시 깔면 장부가 사라진다.
+  static const LedgerOpenGuide appTooOld = LedgerOpenGuide._(
+    '장부를 열지 못해 멈춤 — 앱을 올려 주세요',
+    '장부가 이 앱보다 새 판입니다. 앱을 지우지 말고 최신 판을 덮어 설치해 주세요.',
+  );
+
+  /// ② 저장 공간 확인 · 다시 켜기(되풀이되면 지원).
+  static const LedgerOpenGuide checkStorage = LedgerOpenGuide._(
+    '장부를 열지 못해 멈춤 — 저장 공간을 확인하고 다시 켜 주세요',
+    '저장 공간을 확인하고 앱을 다시 켜 주세요. 다시 켜도 열리지 않으면 지원을 요청해 주세요.',
+  );
+
+  /// ③ 지원 요청.
+  static const LedgerOpenGuide askSupport = LedgerOpenGuide._(
+    '장부를 열지 못해 멈춤 — 지원을 요청해 주세요',
+    '지원을 요청해 주세요. 이 화면의 영문 글자를 함께 알려 주세요.',
+  );
+
+  /// ④ 손상 — 🔴 실계좌 장부 ∧ 손상만 · 복원을 시키지 않는다(지원과 함께).
+  static const LedgerOpenGuide damagedLedger = LedgerOpenGuide._(
+    '장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다',
+    '앱을 다시 켜도 열리지 않으면 지원을 요청해 주세요. 백업 복원이 필요할 수 있으니 혼자 시작하지 마세요.',
+  );
+
+  /// 까닭 [code](`LedgerOpenRefusalCodes` 다섯 ∪ `DB_OPEN_FAILED`) → 글자.
+  ///
+  /// [file] = 열지 못한 장부 · [damaged] = SQLite 가 파일이 손상됐다(또는 데이터베이스가 아니다)고 말했나.
+  static LedgerOpenGuide of(
+    String code, {
+    required LedgerFile file,
+    required bool damaged,
+  }) {
+    if (code != LedgerBoundaryReasonCodes.dbOpenFailed) {
+      return _guides[code] ?? askSupport;
+    }
+    return damaged && identical(file, LedgerFile.live)
+        ? damagedLedger
+        : checkStorage;
+  }
+
+  /// 코드 → 글자. 🔴 여기 없는 코드 = [askSupport](C-12 — 나머지 전부 받기 대신 표 + 하나뿐인 기본).
+  static const Map<String, LedgerOpenGuide> _guides = <String, LedgerOpenGuide>{
+    LedgerOpenRefusalCodes.newerThanApp: appTooOld,
+    LedgerOpenRefusalCodes.migrationMissing: askSupport,
+    LedgerOpenRefusalCodes.migrationFailed: checkStorage,
+    LedgerOpenRefusalCodes.bodyMismatch: askSupport,
+    LedgerOpenRefusalCodes.notOurs: askSupport,
+  };
+}
+
+/// 엔진 깨어남의 고정 글자(미결 294 ⓐ — 조립은 그 카드).
+abstract final class EngineWakeText {
+  /// 장부는 열렸는데 이번 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리.
+  static const String stale = '마지막 상태를 새로 쓰지 못했습니다';
+}
+```
+
+---
+
 ## `packages/domain_contracts/lib/src/mode_marker_text.dart`
 
 ```dart
@@ -718,6 +827,9 @@ abstract final class ModeMarkerText {
 
   /// 투자 안내(X7) 표지.
   static const String advisory = '투자 안내';
+
+  /// 🆕 v1.46(01 §54) 모드를 모른다(장부를 열지 못한 기동의 FGS) — 🔴 표지 0(= 실전 × 자동 매매)으로 읽히지 않게.
+  static const String unknown = '모드 모름';
 
   /// OS 알림·다이제스트 제목 접두 — 모의(앱 안 화면은 셸 띠가 덮는다 — 이중 표지 0).
   static const String osSimPrefix = '[모의]';
@@ -15339,6 +15451,7 @@ import 'exit_kind.dart';
 import 'flag_ids.dart';
 import 'journal_codes.dart';
 import 'ledger_event_codes.dart';
+import 'ledger_open_codes.dart'; // 🆕 v1.46
 import 'migration_codes.dart'; // 🆕 v1.30
 import 'onboarding_codes.dart';
 import 'ops_codes.dart';
@@ -15362,6 +15475,7 @@ export 'exit_kind.dart';
 export 'flag_ids.dart';
 export 'journal_codes.dart';
 export 'ledger_event_codes.dart';
+export 'ledger_open_codes.dart'; // 🆕 v1.46
 export 'migration_codes.dart'; // 🆕 v1.30
 export 'onboarding_codes.dart';
 export 'ops_codes.dart';
@@ -15614,6 +15728,8 @@ abstract final class ContractCodes {
     'baseline_result': BaselineResultCodes.values,
     'ledger_boundary_reason': LedgerBoundaryReasonCodes.values,
     'derived_relation': DerivedRelationCodes.values,
+    // 🆕 v1.46(01 §54 · 미결 275 ⓐ · 13 R299 LR13) — 원장 파일을 열지 않은 까닭 5(열리지 않음 = `ledger_boundary_reason` 한 벌)
+    'ledger_open_refusal': LedgerOpenRefusalCodes.values,
     // 🆕 v1.32(01 §41 · E16j-a) — 새 기준점 저장 쪽 거부(ds `BaselineStoreCodes` − 공용)
     'baseline_apply_result': BaselineApplyResultCodes.values,
     // 🆕 v1.33(01 §42 · E16j-b) — X1 이전 화면 🔒 슬롯 이름
@@ -15780,6 +15896,44 @@ abstract final class LedgerEventRejectCodes {
     corporateActionSymbolNotHeld,
     voidTargetNotActive,
     duplicateSuspected,
+  };
+}
+```
+
+---
+
+## `packages/domain_contracts/lib/src/labels/ledger_open_codes.dart`
+
+```dart
+// 🆕 계약 v1.46(01 §54 · 01 §8 미결 275 ⓐ · 13 §8 R299 LR1 · LR13 · R314) — 원장 파일을 열지 못한 까닭.
+
+/// 원장 파일을 열지 않은 까닭 다섯(도메인 `ledger_open_refusal` · 엔진 core `ops/ledger_open.dart` `LedgerOpenKind` 여섯 가운데).
+///
+/// 🔴 여섯째 «열리지 않음(입출력 · 손상)» = [LedgerBoundaryReasonCodes] 의 `DB_OPEN_FAILED` 한 벌 — 두 번 등재하지 않는다.
+/// 🔴 이 다섯은 X1(비상 복원)이 **아니다** — 앱 판 · 이주 · 표 본문 · 계열이 이 앱과 맞지 않거나 올리지 못했을 뿐이다. 사람이 읽는 글자 ·
+///    할 일 = `LedgerOpenRefusalText`(사전 아님) · 화면은 코드로 문장을 고르지 않는다.
+abstract final class LedgerOpenRefusalCodes {
+  /// 원장이 이 앱보다 새 판이다(앱이 되돌려졌다).
+  static const String newerThanApp = 'LEDGER_NEWER_THAN_APP';
+
+  /// 낮은 판인데 이 앱에 올릴 걸음이 없다(배포 실수).
+  static const String migrationMissing = 'LEDGER_MIGRATION_MISSING';
+
+  /// 올리다 실패했다(백업 · 검증 · 걸음 — 원장은 옛 판 그대로다).
+  static const String migrationFailed = 'LEDGER_MIGRATION_FAILED';
+
+  /// 판 번호는 같은데 표 본문이 이 앱과 다르다.
+  static const String bodyMismatch = 'LEDGER_BODY_MISMATCH';
+
+  /// 이 앱의 원장이 아니다(다른 계열 · 식별 없음 · 판 행 없음).
+  static const String notOurs = 'LEDGER_NOT_OURS';
+
+  static const Set<String> values = <String>{
+    newerThanApp,
+    migrationMissing,
+    migrationFailed,
+    bodyMismatch,
+    notOurs,
   };
 }
 ```
@@ -16766,7 +16920,7 @@ abstract final class RepairInputResultCodes {
 /// 🔴 X1 길 다섯([dbOpenFailed] · [sqliteIntegrity] · [stampChainBroken] · [restoreRollback] · [archiveDiverged])은 기동 거부 글자로도
 ///    나간다(data_sync `migration/x1_startup.dart:39-41` → FGS 머리말) · X5 길 = [contentMismatch] · [formatVersion] · 할 일 없음 = [clean].
 abstract final class LedgerBoundaryReasonCodes {
-  /// 원장 파일이 열리지 않았다.
+  /// 원장 파일이 열리지 않았다 — 🆕 v1.46(01 §54) 입출력 · 손상 하나(판 · 이주 · 본문 · 계열이 다른 파일 = `LedgerOpenRefusalCodes` · X1 아님).
   static const String dbOpenFailed = 'DB_OPEN_FAILED';
 
   /// `PRAGMA integrity_check` 가 ok 가 아니다.

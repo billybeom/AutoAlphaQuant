@@ -5,7 +5,7 @@
 //    부분 상태가 남는다(01 §6-0). 배치 파일의 `PRAGMA foreign_keys`·`BEGIN`·`COMMIT` 은 그래서 거른다.
 // 🔴 이미 있는 파일은 다시 적용하지 않는다(ALTER ADD COLUMN 은 멱등이 아니다). 대신 **파일 식별**
 //    (`PRAGMA application_id`)과 번호를 대조하고, 어긋나면 열지 않는다:
-//    다른 계열의 파일 · 번호 없는 표 · 더 새 판(앱 되돌림) · 식별 없는 v1 — 전부 [StateError].
+//    다른 계열의 파일 · 번호 없는 표 · 더 새 판(앱 되돌림) · 식별 없는 v1 — 전부 [LedgerOpenRefusal](🆕 R314 종류가 붙은 [StateError]).
 // 🆕 R289(설계 13 §8 · 01 §8 미결 261) — 🔴 번호가 같아도 **표 본문**이 이 앱과 다르면 열지 않는다(`ledger_schema_body.dart` —
 //    번호 그대로 고친 v1 앞에 만든 파일이 조용히 열려 나중에 SQL 오류로 죽던 틈). 낮은 판 = 이주 걸음이 빈틈없이 있을 때만 올린다
 //    (`ledger_migration.dart` · 실물 0개 — 그래서 v1 앱에서 낮은 판은 여전히 거부) · 올리기 전에도 옛 판의 본문을 먼저 대조한다.
@@ -16,12 +16,14 @@
 
 import 'dart:io' show File, FileMode;
 
+import 'package:core_engine/core_engine.dart' show LedgerOpenKind;
 import 'package:domain_contracts/domain_contracts.dart'
     show LedgerFile, RunMode, ledgerDdlFor, schemaVersion;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'ledger_database.dart';
 import 'ledger_migration.dart';
+import 'ledger_open_refusal.dart';
 import 'ledger_presence.dart';
 import 'ledger_schema_body.dart';
 import 'schema_v1_sql.dart';
@@ -95,7 +97,8 @@ LedgerBody _expectedBody(
 }
 
 /// [db] 를 [file] 의 이 앱 판([schemaVersion])으로 맞춘다. 새 파일이면 만들고, 같은 판이면 식별 · 표 본문만 대조하고,
-/// 낮은 판이면 이주 걸음이 빈틈없이 있을 때만 올린다.
+/// 낮은 판이면 이주 걸음이 빈틈없이 있을 때만 올린다. 🔴 아니면 [LedgerOpenRefusal](종류 = 거부한 자리 · 파일을 못 읽은 것 =
+/// [LedgerOpenKind.openFailed]).
 ///
 /// [scripts] · [migrations] · [target] 은 시험용(원자성 실패 주입 · 가짜 걸음 · 그 걸음의 끝 판) — 생략하면 [ledgerSchemaV1Scripts] ·
 /// 실물 걸음(0개) · [schemaVersion].
@@ -106,6 +109,25 @@ void ensureLedgerSchema(
   List<String>? scripts,
   List<LedgerMigrationStep>? migrations,
   int target = schemaVersion,
+}) => ledgerOpenGuarded(
+  LedgerOpenKind.openFailed,
+  () => _ensure(
+    db,
+    file,
+    clock: clock ?? DateTime.now,
+    scripts: scripts,
+    migrations: migrations,
+    target: target,
+  ),
+);
+
+void _ensure(
+  Database db,
+  LedgerFile file, {
+  required DateTime Function() clock,
+  required List<String>? scripts,
+  required List<LedgerMigrationStep>? migrations,
+  required int target,
 }) {
   final List<LedgerMigrationStep> steps = migrations ?? kLedgerMigrationSteps;
   LedgerBody bodyOf(int version) =>
@@ -123,14 +145,15 @@ void ensureLedgerSchema(
     _install(
       db,
       file,
-      clock ?? DateTime.now,
+      clock,
       scripts ?? ledgerSchemaV1Scripts(file),
       _pathOf(steps, from: 1, to: target),
     );
     return;
   }
   if (appId != file.applicationId) {
-    throw StateError(
+    throw LedgerOpenRefusal(
+      LedgerOpenKind.notOurs,
       appId == 0
           ? '원장 파일에 식별(application_id)이 없다 — 열지 않는다: ${file.fileName}'
           : '다른 계열의 원장 파일이다(application_id $appId ≠ ${file.applicationId}) — 열지 않는다: ${file.fileName}',
@@ -141,15 +164,24 @@ void ensureLedgerSchema(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'",
       )
       .isNotEmpty;
-  final int? version = hasVersionTable
+  // 🔵 표는 있는데 칸이 없거나 숫자가 아닌 것도 «판 행이 없다»(읽다 던져 «열리지 않음»이 되지 않게).
+  final bool hasVersionColumn = db
+      .select(
+        "SELECT 1 FROM pragma_table_info('schema_version') WHERE name = 'version'",
+      )
+      .isNotEmpty;
+  final Object? version = hasVersionTable && hasVersionColumn
       ? db.select('SELECT max(version) AS v FROM schema_version').first['v']
-            as int?
       : null;
-  if (version == null) {
-    throw StateError('원장 파일에 schema_version 행이 없다 — 열지 않는다: ${file.fileName}');
+  if (version is! int) {
+    throw LedgerOpenRefusal(
+      LedgerOpenKind.notOurs,
+      '원장 파일에 schema_version 행이 없다 — 열지 않는다: ${file.fileName}',
+    );
   }
   if (version > target) {
-    throw StateError(
+    throw LedgerOpenRefusal(
+      LedgerOpenKind.newerThanApp,
       '원장 파일이 더 새 판이다(schema_version $version > $target) — 앱을 되돌린 채 열지 않는다',
     );
   }
@@ -158,10 +190,15 @@ void ensureLedgerSchema(
     from: version,
     to: target,
   );
-  final List<String> different = LedgerBody.read(db)
-      .differencesFrom(bodyOf(version));
+  // 🔴 기대 본문을 못 만드는 것 = 이 앱의 잘못(배포 실수) — «열리지 않음»(저장 공간 · 손상)으로 읽히지 않게 종류를 붙인다.
+  final LedgerBody expected = ledgerOpenGuarded(
+    LedgerOpenKind.bodyMismatch,
+    () => bodyOf(version),
+  );
+  final List<String> different = LedgerBody.read(db).differencesFrom(expected);
   if (different.isNotEmpty) {
-    throw StateError(
+    throw LedgerOpenRefusal(
+      LedgerOpenKind.bodyMismatch,
       '원장 파일의 표 본문이 이 앱의 판 $version 과 다르다(${different.length}곳: '
       '${different.take(5).join(' · ')}) — 열지 않는다: ${file.fileName}',
     );
@@ -173,7 +210,7 @@ void ensureLedgerSchema(
     path: path,
     sqlOf: (LedgerMigrationStep s) => _stepSql(file, s),
     bodyOf: bodyOf,
-    clock: clock ?? DateTime.now,
+    clock: clock,
   );
 }
 
@@ -183,7 +220,10 @@ List<LedgerMigrationStep> _pathOf(
   required int to,
 }) =>
     ledgerMigrationPath(steps, from: from, to: to) ??
-    (throw StateError('schema_version $from → $to 마이그레이션이 없다(v1 이 첫 판이다)'));
+    (throw LedgerOpenRefusal(
+      LedgerOpenKind.migrationMissing,
+      'schema_version $from → $to 마이그레이션이 없다(v1 이 첫 판이다)',
+    ));
 
 void _install(
   Database db,
@@ -251,14 +291,22 @@ void _createLedger(
 
 /// [directory] 안에서 [mode] 가 쓰는 원장 파일(`LedgerFile.of`)을 열고 이 앱의 판을 보장한다 — 한 번도 만든 적 없으면 만든다.
 ///
-/// 🔴 실패하면 연결을 닫고 다시 던진다 — 잘못된 파일을 연 채로 돌려주지 않는다.
+/// 🔴 실패하면 연결을 닫고 다시 던진다 — 잘못된 파일을 연 채로 돌려주지 않는다 · 🆕 R314 어떤 까닭이든 [LedgerOpenRefusal](종류).
 /// 🔴 🆕 R315 — 있는 파일은 새로 만들지 않는다([ledgerFileExists] · 빈 파일 · 남은 곁 파일 · 식별 없는 빈 DB = 거부).
 Database openLocalLedger(
   String directory,
   RunMode mode, {
   DateTime Function()? clock,
-}) {
-  final LedgerFile file = LedgerFile.of(mode);
+}) => ledgerOpenGuarded(
+  LedgerOpenKind.openFailed,
+  () => _openLocal(directory, LedgerFile.of(mode), clock),
+);
+
+Database _openLocal(
+  String directory,
+  LedgerFile file,
+  DateTime Function()? clock,
+) {
   if (ledgerFileExists(directory, file)) {
     requireLedgerHeader(directory, file);
   } else {

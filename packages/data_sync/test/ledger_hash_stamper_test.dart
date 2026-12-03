@@ -13,6 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/ledger_golden.dart';
+import 'support/manual_fill_row.dart';
 
 class _Clock implements Clock {
   _Clock(this.at);
@@ -171,6 +172,51 @@ void main() {
       );
       expect(hashOf('2026-11-02'), isNot(d2));
     });
+
+    // 🔴 미결 255(계약 v1.47 · R316) — 사람이 적은 계좌 · 방향 · 종목 · 거래일이 해시 밖이면 스탬프 뒤에 바꿔도 안 잡힌다.
+    for (final String c in kManualFillAllColumns) {
+      test('🔴 수기 체결 $c — 스탬프 뒤에 바꾸면 그 날 day_hash 불일치(다른 날은 그대로)', () {
+        _loadGolden(db);
+        stamper().stampThrough('2026-11-04');
+        final List<StoredDayStamp> stamps = <StoredDayStamp>[
+          for (final Row r in db.select(
+            'SELECT * FROM ledger_daily_hash ORDER BY authored_date',
+          ))
+            StoredDayStamp(
+              authoredDate: r['authored_date'] as String,
+              dayHash: r['day_hash'] as String,
+              chainHash: r['chain_hash'] as String,
+              hashFormatVersion: r['hash_format_version'] as int,
+            ),
+        ];
+        expect(verifyLedgerChain(stamps, ledgerLinesByDay(db)).ok, isTrue);
+        // 추정 비용 칸은 추정 행(E-1 · 첫날)에만 있다.
+        final bool first = c == 'estimated_costs';
+        db.execute(
+          'UPDATE executions SET $c = ? WHERE execution_id = ?',
+          <Object?>[
+            switch (c) {
+              'side' => 'SELL',
+              'trade_date' => '2026-11-05',
+              _ => '바뀜',
+            },
+            first ? 'E-1' : 'E-3',
+          ],
+        );
+        final LedgerIntegrityVerdict v = verifyLedgerChain(
+          stamps,
+          ledgerLinesByDay(db),
+        );
+        expect(
+          (v.reason, v.firstBadDate, v.daysChecked),
+          (
+            LedgerIntegrityReason.dayHashMismatch,
+            first ? '2026-11-02' : '2026-11-04',
+            first ? 0 : 2,
+          ),
+        );
+      });
+    }
 
     test('달력일 연속 · 이어 쓰기 = 앞 체인에서 · 멱등', () {
       _loadGolden(db);

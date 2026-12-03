@@ -10,6 +10,9 @@ abstract final class ModeMarkerText {
   /// 투자 안내(X7) 표지.
   static const String advisory = '투자 안내';
 
+  /// 🆕 v1.46(01 §54) 모드를 모른다(장부를 열지 못한 기동의 FGS) — 🔴 표지 0(= 실전 × 자동 매매)으로 읽히지 않게.
+  static const String unknown = '모드 모름';
+
   /// OS 알림·다이제스트 제목 접두 — 모의(앱 안 화면은 셸 띠가 덮는다 — 이중 표지 0).
   static const String osSimPrefix = '[모의]';
 

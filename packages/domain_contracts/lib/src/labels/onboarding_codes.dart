@@ -70,6 +70,8 @@ abstract final class BrokerRawCodes {
 
 /// 온보딩 🔒 슬롯 이름(도메인 `onboarding_slot`) — VM 칸 `secretSlotId`·`slotId`·`loginSlotId`·`scannerSlotId` 의 값.
 /// 🔴 `ui_shell` 은 이름을 해석하지 않는다 — 주입된 슬롯 빌더에 그대로 넘긴다. 이름 → 위젯 = 조립 앱(06 M4-11).
+///    예외 하나 = `O-04` 마무리가 이 화면에서 통과한 [pledgeWrite] 칸을 화면을 떠날 때까지 남길지만 본다(위젯은 고르지 않는다 ·
+///    PR #401 R16f · 01 §8 미결 265 ⓐ · 332).
 /// 🔴 더할 때 = 엔진(VM 산출)·조립 앱(빌더)이 같은 회차에 — 01 §8 미결 152.
 abstract final class OnboardingSlotIds {
   /// `O-02` KIS 모의 앱키 — M4-4 `SecretField`.

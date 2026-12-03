@@ -41,6 +41,7 @@ import 'exit_kind.dart';
 import 'flag_ids.dart';
 import 'journal_codes.dart';
 import 'ledger_event_codes.dart';
+import 'ledger_open_codes.dart'; // 🆕 v1.46
 import 'migration_codes.dart'; // 🆕 v1.30
 import 'onboarding_codes.dart';
 import 'onboarding_connect_codes.dart'; // 🆕 v1.48
@@ -65,6 +66,7 @@ export 'exit_kind.dart';
 export 'flag_ids.dart';
 export 'journal_codes.dart';
 export 'ledger_event_codes.dart';
+export 'ledger_open_codes.dart'; // 🆕 v1.46
 export 'migration_codes.dart'; // 🆕 v1.30
 export 'onboarding_codes.dart';
 export 'onboarding_connect_codes.dart'; // 🆕 v1.48
@@ -318,6 +320,8 @@ abstract final class ContractCodes {
     'baseline_result': BaselineResultCodes.values,
     'ledger_boundary_reason': LedgerBoundaryReasonCodes.values,
     'derived_relation': DerivedRelationCodes.values,
+    // 🆕 v1.46(01 §54 · 미결 275 ⓐ · 13 R299 LR13) — 원장 파일을 열지 않은 까닭 5(열리지 않음 = `ledger_boundary_reason` 한 벌)
+    'ledger_open_refusal': LedgerOpenRefusalCodes.values,
     // 🆕 v1.32(01 §41 · E16j-a) — 새 기준점 저장 쪽 거부(ds `BaselineStoreCodes` − 공용)
     'baseline_apply_result': BaselineApplyResultCodes.values,
     // 🆕 v1.33(01 §42 · E16j-b) — X1 이전 화면 🔒 슬롯 이름

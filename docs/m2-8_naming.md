@@ -967,3 +967,24 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | AW-2 | 🆕 `PairingQrOutcome` | 같은 파일 · 페이로드와 거절 코드 가운데 정확히 하나(던지지 않음 · 값은 문자열에 0) |
 | AW-3 | 🆕 `PairingQrResultCodes` 3(`PAIRING_QR_NOT_RECOGNIZED` · `PAIRING_QR_VERSION_UNSUPPORTED` · `PAIRING_QR_INVALID`) | `labels/onboarding_codes.dart` · 도메인 `pairing_qr_result` · 망에 가기 전 판정 |
 | AW-4 | 🆕 `ViewerPairingText`(`ok` · `failed` · `waiting` · `title`) | `viewer_pairing_text.dart` · `V-01` 글자 · 등급 카탈로그(사전 아님) · 모르는 코드도 문장 |
+
+## AX. 🆕 계약 v1.46 (2026-12-01 · 원장(장부)을 열지 못한 까닭의 종류별 글자) — Dart 이름 4 · 와이어 글자 5
+
+`contractVersion` = **`1.46.0`**. 상태 = 🔄 PR [#397](https://github.com/billybeom/AutoAlphaQuant/pull/397) 열림. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §54 · 13 §8 R299 LR1 · LR13 · R314 · 01 §8 미결 275 ⓐ · 294 ⓐ).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AX-1 | 🆕 `LedgerOpenRefusalCodes` 5(`LEDGER_NEWER_THAN_APP` · `LEDGER_MIGRATION_MISSING` · `LEDGER_MIGRATION_FAILED` · `LEDGER_BODY_MISMATCH` · `LEDGER_NOT_OURS`) | `labels/ledger_open_codes.dart` · 도메인 `ledger_open_refusal` · 여섯째 = `LedgerBoundaryReasonCodes.dbOpenFailed` 한 벌 |
+| AX-2 | 🆕 `LedgerOpenRefusalText`(`of` · `title` · `keepData`) · `LedgerOpenGuide`(`headline` · `todo`) | `ledger_open_refusal_text.dart` · FGS · 빈 화면 글자 카탈로그(사전 아님) · 모르는 코드 = 지원 요청 · «복원»을 말하는 글자 = 실계좌 ∧ 손상 하나(시키지 않는다) |
+| AX-3 | 🆕 `EngineWakeText.stale` | 같은 파일 · 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리(294 ⓐ — 조립은 그 카드) |
+| AX-4 | 🆕 `ModeMarkerText.unknown` | `mode_marker_text.dart` · «모드 모름»(표지 0 = 실전 × 자동 매매로 읽히지 않게) |
+
+## AY. 🆕 계약 v1.47 (2026-12-01 · 수기 체결이 스스로 말하는 칸) — Dart 이름 0 · SQL 칸 10
+
+`contractVersion` = **`1.47.0`**. 상태 = 🔄 PR [#398](https://github.com/billybeom/AutoAlphaQuant/pull/398) 열림. 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §55 · 13 §8 R316 · 01 §8 미결 255).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| AY-1 | 🆕 배치 F 칸 `executions.account_alias` · `trade_date` · `market` · `symbol` · `side` · `strategy_id` · `decision_id` | `ddl/batch_f_x7_advisory.sql` · 수기 체결(`MANUAL`)만 값이 있다(CHECK) · 이름 = `order_intents` 의 같은 사실(계좌만 `cash_flow` 축) · 원장 해시 안 |
+| AY-3 | 🆕 배치 F 칸 `executions.estimated_costs` | 같은 파일 · 사람이 적지 않아 엔진이 채운 비용 칸(JSON 배열) · 수기 ∧ `ESTIMATED` ⇔ 값 있음(«없음»과 «모름») |
+| AY-2 | 🆕 배치 F 칸 `executions.prefilled_fields` · `note` | 같은 파일 · `ManualFillRecord.prefilledFields` · `deviationNote` 의 자리 · 수기 행만 · 없어도 된다 |

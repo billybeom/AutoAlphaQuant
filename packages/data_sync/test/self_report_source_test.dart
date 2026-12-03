@@ -13,6 +13,8 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/manual_fill_row.dart';
+
 final DateTime _t0 = DateTime.utc(2026, 9, 2, 3);
 
 class _Clock implements Clock {
@@ -365,17 +367,18 @@ void main() {
       <Object?>['$fillId~r', fillId],
     );
 
-    void manual(String id, String executedAtUtc, {String? reverses}) =>
-        db.execute(
-          'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin, '
-          "fill_kind, reverses_fill_id) VALUES (?, NULL, ?, 1, 100, 'MANUAL', ?, ?)",
-          <Object?>[
-            id,
-            executedAtUtc,
-            reverses == null ? 'ORIGINAL' : 'REVERSAL',
-            reverses,
-          ],
-        );
+    void manual(
+      String id,
+      String executedAtUtc, {
+      String? reverses,
+      String? tradeDate,
+    }) => insertManualFill(
+      db,
+      id,
+      executedAtUtc,
+      reverses: reverses,
+      tradeDate: tradeDate,
+    );
 
     test('🔴 그 계좌 원화 현금 흐름(≤ 기준일) + 그 계좌 KR 브로커 체결 대금(집행일 ≤ 기준일 · 되돌림 음수) = 원장 현금 · 다른 계좌 · 뒤 · 외화 · 미국 = 빠짐', () {
       flow('2026-08-01', 1000000, '연금저축');
@@ -442,13 +445,15 @@ void main() {
           "JOIN order_intents i ON i.intent_id = b.intent_id WHERE i.account = '')",
         );
         expect(unknown(), isFalse);
-        // 한국 날짜 09-01 00:30 = 기준일 뒤.
-        manual('m-late', '2026-08-31T15:30:00.000Z');
-        expect(unknown(), isFalse);
+        // 🆕 R316 — «그날» = 사람이 적은 거래일(집행 시각의 날짜가 아니다).
+        manual('m-next', '2026-08-31T01:00:00.000Z', tradeDate: '2026-09-01');
+        expect(unknown(), isFalse, reason: '거래일이 기준일 뒤');
         manual('m-1', '2026-08-30T01:00:00.000Z');
-        expect(unknown(), isTrue, reason: '수기 체결 행에는 계좌 칸이 없다');
+        expect(unknown(), isTrue, reason: '수기 체결의 대금은 아직 세지 않는다(255 ⓒ)');
         manual('m-1r', '2026-08-30T02:00:00.000Z', reverses: 'm-1');
         expect(unknown(), isFalse, reason: '되돌린 쌍 = 사라진 사실');
+        manual('m-late', '2026-09-05T01:00:00.000Z', tradeDate: '2026-08-31');
+        expect(unknown(), isTrue, reason: '늦게 적은 체결도 거래일이 기준일 당일이면 든다');
       },
     );
 

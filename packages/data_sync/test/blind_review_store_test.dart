@@ -14,6 +14,8 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/manual_fill_row.dart';
+
 class _Clock implements Clock {
   _Clock(this.at);
   DateTime at;
@@ -497,16 +499,9 @@ void main() {
       event('ca1r', 'REVERSAL', reverses: 'ca1');
       expect(outcome(), '결과: 수익률 +0.6% · 보유 12거래일');
       // 의도에 닿지 않는 살아 있는 수기 체결 = 셀 수 없음 → 되돌리면 다시 셈.
-      live.execute(
-        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin) '
-        "VALUES ('m1', NULL, '2026-08-29T05:00:00.000Z', 1, 100, 'MANUAL')",
-      );
+      insertManualFill(live, 'm1', '2026-08-29T05:00:00.000Z');
       expect(outcome(), '셀 수 없음 — 결과 미확정');
-      live.execute(
-        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin, '
-        "fill_kind, reverses_fill_id) VALUES ('m1r', NULL, '2026-08-29T06:00:00.000Z', 1, 100, 'MANUAL', "
-        "'REVERSAL', 'm1')",
-      );
+      insertManualFill(live, 'm1r', '2026-08-29T06:00:00.000Z', reverses: 'm1');
       expect(outcome(), '결과: 수익률 +0.6% · 보유 12거래일');
     },
   );

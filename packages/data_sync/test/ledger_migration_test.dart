@@ -63,12 +63,22 @@ ALTER TABLE migration_run__new RENAME TO migration_run;
 LedgerMigrationStep _step(int to, String sql) =>
     LedgerMigrationStep(to: to, description: '시험 v$to', liveSql: sql);
 
-Matcher _refuses(String text) => throwsA(
-  isA<StateError>().having(
-    (StateError e) => e.message,
-    'message',
-    contains(text),
-  ),
+/// 🆕 R314 — 종류가 붙은 거부(감싼 것 = [T]).
+Matcher _refusesAs<T>(LedgerOpenKind kind) => throwsA(
+  isA<LedgerOpenRefusal>()
+      .having((LedgerOpenRefusal e) => e.kind, 'kind', kind)
+      .having((LedgerOpenRefusal e) => e.cause, 'cause', isA<T>()),
+);
+
+/// 🆕 R314 — 글자 + 종류(기본 = 이주 실패).
+Matcher _refuses(
+  String text, {
+  LedgerOpenKind kind = LedgerOpenKind.migrationFailed,
+}) => throwsA(
+  isA<LedgerOpenRefusal>()
+      .having((LedgerOpenRefusal e) => e.message, 'message', contains(text))
+      .having((LedgerOpenRefusal e) => e.kind, 'kind', kind)
+      .having((LedgerOpenRefusal e) => e.damaged, 'damaged', isFalse),
 );
 
 void main() {
@@ -309,7 +319,7 @@ void main() {
           _two,
           _step(3, 'CREATE TABLE broken ('),
         ]),
-        throwsA(isA<SqliteException>()),
+        _refusesAs<SqliteException>(LedgerOpenKind.openFailed),
       );
       expect(dump(db), isEmpty);
       expect(db.autocommit, isTrue);
@@ -428,7 +438,7 @@ void main() {
       for (int i = 0; i < 2; i++) {
         expect(
           () => up(db, LedgerFile.live, bad),
-          throwsA(isA<SqliteException>()),
+          _refusesAs<SqliteException>(LedgerOpenKind.migrationFailed),
         );
         expectUntouched(db, before);
         expect(backups(), hasLength(1));
@@ -525,7 +535,7 @@ void main() {
         () => up(db, LedgerFile.live, <LedgerMigrationStep>[
           _step(2, 'ALTER TABLE executions RENAME COLUMN price TO price2;'),
         ]),
-        throwsA(isA<SqliteException>()),
+        _refusesAs<SqliteException>(LedgerOpenKind.migrationFailed),
       );
       expectUntouched(db, before);
     });
@@ -709,7 +719,10 @@ void main() {
       ]) {
         expect(
           () => up(db, LedgerFile.live, steps, target: 3),
-          _refuses('schema_version 1 → 3 마이그레이션이 없다'),
+          _refuses(
+            'schema_version 1 → 3 마이그레이션이 없다',
+            kind: LedgerOpenKind.migrationMissing,
+          ),
         );
       }
       expectUntouched(db, before);
@@ -721,7 +734,10 @@ void main() {
       db.execute('UPDATE schema_version SET version = 0');
       expect(
         () => up(db, LedgerFile.live, const <LedgerMigrationStep>[_two]),
-        _refuses('schema_version 0 → 2 마이그레이션이 없다'),
+        _refuses(
+          'schema_version 0 → 2 마이그레이션이 없다',
+          kind: LedgerOpenKind.migrationMissing,
+        ),
       );
       expect(backups(), isEmpty);
     });
@@ -731,13 +747,19 @@ void main() {
       db.execute('UPDATE schema_version SET version = 0');
       expect(
         () => ensureLedgerSchema(db, LedgerFile.live),
-        _refuses('schema_version 0 → 1 마이그레이션이 없다(v1 이 첫 판이다)'),
+        _refuses(
+          'schema_version 0 → 1 마이그레이션이 없다(v1 이 첫 판이다)',
+          kind: LedgerOpenKind.migrationMissing,
+        ),
       );
       db.execute('UPDATE schema_version SET version = 1');
       up(db, LedgerFile.live, const <LedgerMigrationStep>[_two]);
       expect(
         () => ensureLedgerSchema(db, LedgerFile.live),
-        _refuses('더 새 판이다(schema_version 2 > 1)'),
+        _refuses(
+          '더 새 판이다(schema_version 2 > 1)',
+          kind: LedgerOpenKind.newerThanApp,
+        ),
       );
     });
 
@@ -746,7 +768,10 @@ void main() {
       db.execute('DROP INDEX ix_migration_step_at');
       expect(
         () => up(db, LedgerFile.live, const <LedgerMigrationStep>[_two]),
-        _refuses('표 본문이 이 앱의 판 1 과 다르다(1곳: 없음 index ix_migration_step_at)'),
+        _refuses(
+          '표 본문이 이 앱의 판 1 과 다르다(1곳: 없음 index ix_migration_step_at)',
+          kind: LedgerOpenKind.bodyMismatch,
+        ),
       );
       expect(versions(db), hasLength(1));
       expect(backups(), isEmpty);
@@ -760,6 +785,7 @@ void main() {
         () => up(db, LedgerFile.live, const <LedgerMigrationStep>[_two]),
         _refuses(
           '표 본문이 이 앱의 판 2 과 다르다(2곳: 없음 index ix_fake_note · 없음 table fake_note)',
+          kind: LedgerOpenKind.bodyMismatch,
         ),
       );
     });
@@ -777,7 +803,7 @@ void main() {
         final Map<String, List<List<Object?>>> before = dump(db);
         expect(
           () => up(db, LedgerFile.live, <LedgerMigrationStep>[_step(2, bad)]),
-          throwsA(isA<FormatException>()),
+          _refusesAs<FormatException>(LedgerOpenKind.migrationFailed),
         );
         expectUntouched(db, before);
         expect(backups(), isEmpty);
@@ -804,7 +830,7 @@ void main() {
       final Database db = reopen(LedgerFile.live);
       expect(
         () => up(db, LedgerFile.live, <LedgerMigrationStep>[_step(2, 'END;')]),
-        throwsA(isA<FormatException>()),
+        _refusesAs<FormatException>(LedgerOpenKind.openFailed),
       );
       expect(dump(db), isEmpty);
       expect(db.autocommit, isTrue);

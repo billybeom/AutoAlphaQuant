@@ -169,7 +169,7 @@ Future<void> tellLedgerRefused({
   }
   if (refused == null) return;
   try {
-    await fgs.showNotice(fgsNoticeForLedgerRefused());
+    await fgs.showNotice(fgsNoticeForLedgerRefused(refused));
   } on Object {
     // 알림을 못 띄운 것뿐이다.
   }
@@ -188,8 +188,8 @@ WakeHandler hostWakeHandler({
   ops: ops,
   calendars: calendars,
   fgs: (FgsStatus s) => fgs().show(s),
-  ledgerRefused: (LedgerOpenRefused _) =>
-      fgs().showNotice(fgsNoticeForLedgerRefused()),
+  ledgerRefused: (LedgerOpenRefused refused) =>
+      fgs().showNotice(fgsNoticeForLedgerRefused(refused)),
   fgsClear: () => fgs().clear(),
   runtime: runtime,
   refusal: refusal,

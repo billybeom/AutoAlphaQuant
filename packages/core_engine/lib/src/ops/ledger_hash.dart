@@ -68,6 +68,18 @@ const List<LedgerHashTable> kLedgerHashPopulationV1 = <LedgerHashTable>[
       'off_hour_trade',
       'during_halt',
       'price_range_source_date',
+      // 🆕 계약 v1.47(01 §55 · 미결 255 · R316) 수기 체결 칸 열 — 사람이 적은(적지 않은) 사실과 접수 때 굳는 귀속(전략 · 결정)이라 해시
+      // 안이다. 브로커 체결은 전부 NULL(그 사실은 `order_intents` 에 있다).
+      'account_alias',
+      'trade_date',
+      'market',
+      'symbol',
+      'side',
+      'strategy_id',
+      'decision_id',
+      'prefilled_fields',
+      'estimated_costs',
+      'note',
     ],
   ),
   LedgerHashTable(

@@ -124,12 +124,26 @@ EXEC = lambda eid, at, qty, price: {
     'advice_id': None, 'reverses_fill_id': None, 'restates_fill_id': None, 'authored_by_device_id': S('dev-1'),
     'backdate_trading_days': I(0), 'cost_source': S('USER_ENTERED'), 'off_hour_trade': I(0), 'during_halt': I(0),
     'price_range_source_date': None,
+    # 🆕 v1.47(01 §55 · R316) 수기 체결 칸 열 — 앞 일곱 = 필수 · 뒤 셋 = 없을 수 있음(`estimated_costs` = 추정 행만).
+    'account_alias': S('main'), 'trade_date': S('2026-11-02'), 'market': S('KR'), 'symbol': S('133690'),
+    'side': S('BUY'), 'strategy_id': S('P0S_B'), 'decision_id': S('D-1'), 'prefilled_fields': None,
+    'estimated_costs': None, 'note': None,
 }
+
+
+def filled(row, **kw):
+    """고정 행의 몇 칸만 바꾼다(🆕 v1.47 — 다른 계좌 · 매도 · 채우기 버튼 · 1줄)."""
+    return {**row, **kw}
+
+
 DAYS = [
     ('2026-11-02', {
         'executions': [
             EXEC('E-2', '2026-11-02T00:10:00.000Z', 3, 15050.5),
-            EXEC('E-1', '2026-11-01T15:00:00.000Z', 1, 100000.0),   # 한국 11-02 00:00 = 이 날
+            filled(EXEC('E-1', '2026-11-01T15:00:00.000Z', 1, 100000.0),   # 한국 11-02 00:00 = 이 날
+                   account_alias=S('연금저축'), side=S('SELL'), strategy_id=S('P0S_C'), symbol=S('411060'),
+                   trade_date=S('2026-10-30'), prefilled_fields=S('["quantity"]'), cost_source=S('ESTIMATED'),
+                   estimated_costs=S('["tax"]'), note=S('시간외 "단주" 1줄')),
         ],
         'cash_flow': [{
             'flow_id': S('F-1'), 'trade_date': S('2026-11-02'), 'amount': D(100000.0), 'currency': S('KRW'),

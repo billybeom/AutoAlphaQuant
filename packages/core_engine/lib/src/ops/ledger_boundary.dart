@@ -5,6 +5,9 @@
 //    → 비상 경로 «안내까지만» · 자동 기동 0 · 이 파일에는 기동 · 복원 · 리스 조작 멤버가 없다.
 // 🔴 X5 = 파일은 믿되 지난 기록이 스탬프와 다르다 → 정정 마법사(원인을 사람이 고른다).
 // 🔴 아카이브 AHEAD = RESTORE_ROLLBACK(06 :290) = 파생 쪽 FORK(06 :289)와 같은 관측(D4).
+// 🆕 R314(01 §8 미결 275 ⓐ · 계약 v1.46 §54) — 열지 못한 파일 가운데 X1 = «열리지 않음(입출력 · 손상)» 하나. 판 · 이주 · 본문 · 계열이
+//    이 앱과 다른 파일은 경계(X1 · X5) 밖이다 — 판정을 주지 않는다(복원으로도 «할 일 없음»으로도 읽히지 않게). 🔴 X1 문장은 열지 못한
+//    원장의 사람 글자가 아니다(저장 공간 부족도 같은 종류다) — 사람 글자 = 계약 `LedgerOpenRefusalText`.
 // 🆕 E16j-a(01 §8 미결 212 ① repair 몫) — 사유 글자 = 계약 사전 `LedgerBoundaryReasonCodes`(01 §38 · v1.30) 참조.
 
 import 'package:domain_contracts/domain_contracts.dart'
@@ -13,6 +16,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'derived_sync.dart' show DerivedRelation;
 import 'ledger_integrity.dart'
     show LedgerIntegrityReason, LedgerIntegrityVerdict;
+import 'ledger_open.dart' show LedgerOpenKind;
 
 /// 경계 사유.
 enum BoundaryReason {
@@ -130,13 +134,22 @@ LedgerBoundaryVerdict _x5(
 
 /// 🔴 X1 경계 판정 — 나쁜 쪽이 이긴다.
 ///
-/// [dbOpened] = 원장 파일이 열렸나 · [integrity] = `verifyLedgerChain` 결과(열렸는데 null = [ArgumentError])
+/// [dbOpened] = 원장 파일이 열렸나 · [refusal] = 열지 못한 까닭(🔴 안 열렸으면 필수 · [LedgerOpenKind.openFailed] 만 X1 — 나머지 다섯과
+/// «열렸는데 까닭이 있음»은 [ArgumentError]) · [integrity] = `verifyLedgerChain` 결과(열렸는데 null = [ArgumentError])
 /// · [archiveRelation] = 아카이브 체크포인트 ↔ 정본 관계(모름 = null).
 LedgerBoundaryVerdict ledgerBoundaryOf({
   required bool dbOpened,
+  LedgerOpenKind? refusal,
   LedgerIntegrityVerdict? integrity,
   DerivedRelation? archiveRelation,
 }) {
+  if (refusal != (dbOpened ? null : LedgerOpenKind.openFailed)) {
+    throw ArgumentError.value(
+      refusal,
+      'refusal',
+      dbOpened ? '열린 원장에는 까닭이 없다' : '열리지 않음(입출력 · 손상)만 경계 안이다',
+    );
+  }
   if (!dbOpened) {
     return _x1(BoundaryReason.dbOpenFailed, const <String>[], null);
   }
