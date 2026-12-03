@@ -1,7 +1,7 @@
 // lib/src/shell_scaffold.dart
 //
 // ShellRoot · ShellBandOverlay · (private) _ShellNavigator · _PhoneHome ·
-// _JournalTab · _WebFrame · _WebBody · _shellAlertsProvider.
+// _JournalTab · _PlanTab · _WebFrame · _WebBody · _shellAlertsProvider.
 //
 // 🔴 도는 곳: Scaffold·AppBar·SafeArea·Navigator·MaterialPageRoute 소유(셸 몫).
 // 🔴 본문 위젯(ui_journal 등) import 없음 — ShellRouteBodies 레지스트리로만.
@@ -134,7 +134,7 @@ class _PhoneHome extends ConsumerWidget {
                 _homeOf(bodies),
                 const _JournalTab(),
                 const ShellRouteBody(link: AppRoutes.holdingsOverview),
-                const ShellPlaceholder(key: Key('s01-plan-slot')),
+                const _PlanTab(),
                 // 🆕 v1.18(01 §27 · K-a · K-x) — 더보기 = M9 `S01` 설정 홈(보유 탭 꼴 · 상태 보존). 본문 등록 = 조립 앱 레지스트리
                 //    (06 M4-12 · 미등록 = `s01-placeholder`) · 웹 = 탭 없음(04 §3-2).
                 const KeyedSubtree(
@@ -250,6 +250,54 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+// ── Plan tab ───────────────────────────────────────────────────────────────────
+
+const List<(String, String)> _planItems = <(String, String)>[
+  (AppRoutes.rebalancePreview, ShellLabels.planNextRebalance),
+  (AppRoutes.planDeposit, ShellLabels.planDeposit),
+  (AppRoutes.reportArchive, ShellLabels.planMonthlyReport),
+  (AppRoutes.rebalanceHistory, ShellLabels.planRebalanceHistory),
+];
+
+/// 계획 탭 — M7 로 들어가는 고정 항목(04 §3-1). 본문을 품지 않는다 — 누르면 새 화면.
+class _PlanTab extends ConsumerWidget {
+  const _PlanTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ShellRouteBodies bodies = ref.watch(shellRouteBodiesProvider);
+    final ShellPlatform platform = ref.watch(shellPlatformProvider);
+    final OperatingMode? mode = ref
+        .watch(shellFlagsProvider)
+        .valueOrNull
+        ?.operatingMode;
+    final List<(String, String)> items = _planItems
+        .where(
+          ((String, String) e) =>
+              bodies.byPattern.containsKey(e.$1) &&
+              shellGuardFor(e.$1, platform, mode) == ShellGuard.open,
+        )
+        .toList();
+    if (items.isEmpty) {
+      return const ShellPlaceholder(key: Key('s01-plan-slot'));
+    }
+    return ListView(
+      key: const Key('s01-plan-slot'),
+      padding: EdgeInsets.zero,
+      children: <Widget>[
+        for (final (String link, String label) in items)
+          ListTile(
+            key: ValueKey<String>('s01-plan-$link'),
+            title: Text(label),
+            onTap: () {
+              ref.read(shellLinkOpenerProvider).open(link);
+            },
+          ),
       ],
     );
   }
