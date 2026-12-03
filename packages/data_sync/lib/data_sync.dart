@@ -134,6 +134,8 @@ export 'src/market/series_clients.dart';
 export 'src/migration/gap_rebuild_store.dart';
 // 🆕 E11q-c2 — M9 S09 백업 지점 목록 · 화면 사실 · «지금 백업»(설계 13 §8 R201 · 미결 199).
 export 'src/migration/ledger_backup_points.dart';
+// 🆕 R330 D9a — X1 원장 백업 바깥 올리기 · 받기(원격 무관 몫 · 실물 전송 GitHub = 다음 조각 · SPEC v2.48 D9).
+export 'src/migration/ledger_backup_remote.dart';
 export 'src/migration/ledger_restore.dart';
 export 'src/migration/ledger_snapshot.dart';
 export 'src/migration/maintenance_window_runner.dart';

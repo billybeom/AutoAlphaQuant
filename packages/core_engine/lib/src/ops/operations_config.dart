@@ -114,7 +114,8 @@ final class OperationsConfig {
   int? get derivedResyncDailyCap =>
       _int(const <String>['migration', 'derived_resync_daily_cap']);
 
-  /// 원장 스냅숏을 올리나(⬜ 발주자).
+  /// 원장 스냅숏을 비공개 아카이브 저장소에 올리나(✅ 2026-12-03 발주자 = 올린다 · SPEC v2.48 · 읽는 곳 = data_sync
+  /// `uploadLedgerBackup` — 참일 때만 올린다).
   bool? get backupUpload => _bool(const <String>['migration', 'backup_upload']);
 
   /// 🔴 창 넘김(없음 = null · 0 이하 = [ArgumentError] — core 판정이 0 보다 커야 한다).

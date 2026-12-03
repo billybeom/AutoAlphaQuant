@@ -38,6 +38,6 @@
     },
     "ticket_ttl_minutes": 15,
     "derived_resync_daily_cap": 3,
-    "backup_upload": false
+    "backup_upload": true
   }
 }
