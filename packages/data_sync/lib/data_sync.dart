@@ -132,9 +132,11 @@ export 'src/market/regime_store.dart';
 export 'src/market/seed_bundle.dart';
 export 'src/market/series_clients.dart';
 export 'src/migration/gap_rebuild_store.dart';
+// 🆕 R336 D9b — GitHub 비공개 아카이브 저장소(ArchiveRemote 실물 · 비공개만 쓰기 · force 0 · 토큰 = 금고 · 부르는 곳 = 다음 조각).
+export 'src/migration/github_archive_remote.dart';
 // 🆕 E11q-c2 — M9 S09 백업 지점 목록 · 화면 사실 · «지금 백업»(설계 13 §8 R201 · 미결 199).
 export 'src/migration/ledger_backup_points.dart';
-// 🆕 R330 D9a — X1 원장 백업 바깥 올리기 · 받기(원격 무관 몫 · 실물 전송 GitHub = 다음 조각 · SPEC v2.48 D9).
+// 🆕 R330 D9a — X1 원장 백업 바깥 올리기 · 받기(원격 무관 몫 · 실물 전송 = 위 GitHub 원격 R336 · SPEC v2.48 D9).
 export 'src/migration/ledger_backup_remote.dart';
 export 'src/migration/ledger_restore.dart';
 export 'src/migration/ledger_snapshot.dart';

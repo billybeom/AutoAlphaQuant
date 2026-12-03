@@ -1,8 +1,8 @@
 // X1 원장 백업 바깥 올리기 · 받기 — 원격 무관 몫(D9 · 설계 13 §8 R330 D9a · SPEC v2.48 04 §3-1 v2.45 ⑧ ·
 // 02 §4 `operations.migration.backup_upload: true` · 06 M4-5 «DB 백업» · 01 §8 미결 199 ⓕ · 218 ⓔ).
 //
-// 🔴 올리는 곳 = 별도 **비공개** 아카이브 저장소만(SPEC ⑧) — 실물 전송(GitHub · 토큰 = 폰 Keystore)은 [ArchiveRemote] 를
-//    구현하는 다음 조각(R330 D9b) · 여기는 «무엇을 · 어디에 · 언제 거부하나»만 정한다.
+// 🔴 올리는 곳 = 별도 **비공개** 아카이브 저장소만(SPEC ⑧) — 실물 전송(GitHub · 토큰 = 폰 Keystore) = [ArchiveRemote] 를
+//    구현하는 `GithubArchiveRemote`(R336 · R330 D9b) · 여기는 «무엇을 · 어디에 · 언제 거부하나»만 정한다.
 // 🔴 원격 자리 = `backup/{이름}.sqlite` + `backup/{이름}.manifest.json`(이름 = 만든 시각 `bk_YYYYMMDDTHHmmZ` · live 만 — X1 = 실전
 //    파일만) · 두 파일 = **한 커밋**(매니페스트 = 있음 표식 · 반쪽 지점 0).
 // 🔴 올리기 차례(나쁜 쪽 먼저 · 원격을 부르기 전에 다 본다) = 설정 `backup_upload` 가 참 → 리스 유효(파생 쓰기 = 리스) →
@@ -27,7 +27,7 @@ import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
 import 'ledger_snapshot.dart'
     show LedgerSnapshot, manifestFileOf, snapshotFileOf;
 
-/// 비공개 아카이브 저장소 포트 — 🔴 실물(GitHub) = 다음 조각 · 덧붙이기만(force 0).
+/// 비공개 아카이브 저장소 포트 — 🔴 실물(GitHub) = `GithubArchiveRemote`(R336) · 덧붙이기만(force 0).
 abstract interface class ArchiveRemote {
   /// [path](저장소 루트 기준 · `/` 구분)의 바이트 — 없음 = null · 전송 실패 = 던진다.
   Future<Uint8List?> read(String path);
