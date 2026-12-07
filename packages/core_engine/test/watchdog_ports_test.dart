@@ -94,6 +94,53 @@ void main() {
     },
   );
 
+  test('🆕 R307 🔴 온보딩 시험 체크 — 멈춤 = `{알려진 접두}-onboarding_test` 만(잡 · 엔진 생존 · 접두 없음 = 거절)', () {
+    const PauseReason ob = PauseReason.onboardingTest;
+    for (final String p in kWatchdogPrefixes) {
+      expect(pausePermitted('$p-$kOnboardingTestCheck', ob), isTrue, reason: p);
+      expect(
+        pausePermitted('$p-$kOnboardingTestCheck', ob, toPrefix: 'live-auto'),
+        isTrue,
+        reason: p,
+      );
+      expect(pausePermitted('$p-engine_alive', ob), isFalse, reason: p);
+      expect(pausePermitted('$p-kr_order', ob), isFalse, reason: p);
+      expect(pausePermitted('$p-${kOnboardingTestCheck}_x', ob), isFalse);
+      expect(pausePermitted('$p-x-$kOnboardingTestCheck', ob), isFalse);
+    }
+    expect(pausePermitted(kOnboardingTestCheck, ob), isFalse);
+    expect(pausePermitted('mock-auto-$kOnboardingTestCheck', ob), isFalse);
+    expect(pausePermitted('backup_age', ob), isFalse);
+    // 다른 이유는 시험 체크를 따로 보지 않는다(유지보수 창 = 엔진 생존만 거절).
+    expect(
+      pausePermitted(
+        'sim-auto-$kOnboardingTestCheck',
+        PauseReason.maintenanceWindow,
+      ),
+      isTrue,
+    );
+  });
+
+  test('🆕 R307 온보딩 시험 체크 꼴 — 슬러그 = 접두 + 이름 · 주기 · 유예 = 최솟값 60초 · 태그 = 접두 두 낱말 + onboarding', () {
+    for (final RunMode r in RunMode.values) {
+      for (final OperatingMode o in OperatingMode.values) {
+        final WatchdogCheckSpec s = onboardingTestCheckSpec(r, o);
+        expect(s.slug, '${watchdogCheckPrefix(r, o)}-$kOnboardingTestCheck');
+        expect(watchdogPrefixOf(s.slug), watchdogCheckPrefix(r, o));
+        expect(s.timeout, const Duration(seconds: 60));
+        expect(s.grace, const Duration(seconds: 60));
+        expect(s.cron, isNull);
+        expect(s.tags, <String>[
+          ...watchdogCheckPrefix(r, o).split('-'),
+          'onboarding',
+        ]);
+        expect(pausePermitted(s.slug, PauseReason.onboardingTest), isTrue);
+      }
+    }
+    // 잡 이름과 겹치지 않는다 · 끝까지 멈추지 않는 체크가 아니다.
+    expect(kNeverPauseChecks, isNot(contains(kOnboardingTestCheck)));
+  });
+
   test(
     '생성 꼴 — cron · timeout 정확히 하나 · 60초 이상 · 이름 = 슬러그 · tz 기본 Asia/Seoul',
     () {

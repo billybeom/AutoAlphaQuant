@@ -21,6 +21,8 @@ import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/main.dart';
 import 'package:app_operator_android/safety/biometric_sign_field.dart';
+import 'package:app_operator_android/secret/healthchecks_connect_field.dart'
+    show HealthchecksConnectField;
 import 'package:app_operator_android/secret/kis_key_set_field.dart';
 import 'package:app_operator_android/secret/supabase_connect_field.dart'
     show SupabaseConnectField;
@@ -893,7 +895,7 @@ void main() {
     disposed = true;
   });
 
-  test('🔴 온보딩 슬롯 빌더(R115) = 주입됨 · SECRET_KIS_MOCK = 키 세트 칸(실행 묶음의 넘김 · 캡처 막기) · 🆕 PLEDGE_WRITE = 서약 칸(R157) · 🆕 BIOMETRIC_SIGN = 생체 서명 칸(R159) · 🆕 SECRET_SUPABASE_CONNECT = Supabase 연결 칸(R206) · 🆕 SECRET_SUPABASE_LOGIN = 로그인 칸(R216) · 나머지 = 자리 부재', () {
+  test('🔴 온보딩 슬롯 빌더(R115) = 주입됨 · SECRET_KIS_MOCK = 키 세트 칸(실행 묶음의 넘김 · 캡처 막기) · 🆕 PLEDGE_WRITE = 서약 칸(R157) · 🆕 BIOMETRIC_SIGN = 생체 서명 칸(R159) · 🆕 SECRET_SUPABASE_CONNECT = Supabase 연결 칸(R206) · 🆕 SECRET_SUPABASE_LOGIN = 로그인 칸(R216) · 🆕 SECRET_HEALTHCHECKS = healthchecks 칸 · SECRET_NOTIFY_TEST = 시험 알림 칸(R307) · 나머지 = 자리 부재', () {
     final ShellSlotBuilder? b = container.read(
       shellOnboardingSlotBuilderProvider,
     );
@@ -922,6 +924,16 @@ void main() {
         expect(identical(s.handoff, rt.secrets), true);
         expect(identical(s.janitor, rt.clipboard), true);
         expect(identical(s.secure, rt.secure), true);
+      } else if (id == OnboardingSlotIds.healthchecksConnect) {
+        // 🆕 R307 — o_10 키 둘 칸(같은 넘김 · 클립보드 정리 · 캡처 막기).
+        expect(w, isA<HealthchecksConnectField>());
+        final HealthchecksConnectField h = w as HealthchecksConnectField;
+        expect(identical(h.handoff, rt.secrets), true);
+        expect(identical(h.janitor, rt.clipboard), true);
+        expect(identical(h.secure, rt.secure), true);
+      } else if (id == OnboardingSlotIds.notifyTest) {
+        // 🆕 R307 — o_09 진행 중 칸(동작 주입을 지켜보는 Consumer — 칸 자체는 secret 시험).
+        expect(w, isA<Consumer>());
       } else {
         expect(w.key, const Key('m4-slot-absent'), reason: id);
       }

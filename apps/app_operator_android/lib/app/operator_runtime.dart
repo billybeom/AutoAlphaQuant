@@ -32,6 +32,7 @@ import 'package:data_sync/data_sync.dart'
         CommandOpenReader,
         LedgerStampReader,
         OpsPusher,
+        HealthchecksOnboarding,
         P0sHumanDecision,
         ReadModelPusher,
         SqliteJournalSource,
@@ -101,6 +102,7 @@ class OperatorRuntime {
     this.refreshTrusted,
     this.supabaseTime,
     this.supabaseAuth,
+    this.healthchecksOnboarding,
     this.firstClaim,
     this.x1Emergency,
     this.deviceLedger,
@@ -174,6 +176,9 @@ class OperatorRuntime {
 
   /// 🆕 E11k-c(R206) — o_07 ② 연결 확인의 서버 시각(붙여 넣은 값으로 잼 · 없음 = 연결 확인 구현 없음 · 시험 · 플랫폼 밖).
   final SupabaseServerTime? supabaseTime;
+
+  /// 🆕 R307 — o_10 healthchecks.io 연결 · o_09 시험 알림 왕복(붙여 넣은 키 · 저장된 키 · 없음 = 구현 없음 · 시험 · 플랫폼 밖).
+  final HealthchecksOnboarding? healthchecksOnboarding;
 
   /// 🆕 E11k-d2(R216) — o_07 ③ 로그인 · 세션(접근 토큰 = 메모리 · 새로고침 토큰 = 금고 · 없음 = 로그인 구현 없음).
   final SupabaseAuth? supabaseAuth;

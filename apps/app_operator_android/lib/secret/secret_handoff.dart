@@ -51,6 +51,15 @@ abstract interface class SupabaseLoginDraftSource {
   void clear();
 }
 
+/// 🆕 R307 — o_10 healthchecks.io 연결 칸의 원천(값 = 위젯 상태에만 · 꼴 검사를 지난 값만 쥔다).
+abstract interface class HealthchecksDraftSource {
+  /// 지금 값 — 빈 칸 = null.
+  ({String? apiKey, String? pingKey}) current();
+
+  /// 값을 비운다(저장 뒤 · 취소).
+  void clear();
+}
+
 /// 🆕 E16t3c(R244) — X1 비상 복구 코드 칸 · 재발급 값 칸의 원천(🔴 값 = 위젯 상태에만 · 동작이 한 번 쓰고 칸을 비운다).
 abstract interface class X1SecretDraftSource {
   /// 지금 값 — 빈 칸 = null.
@@ -64,6 +73,7 @@ abstract interface class X1SecretDraftSource {
 class SecretHandoff {
   final Map<KisKeySet, KisDraftSource> _live = <KisKeySet, KisDraftSource>{};
   SupabaseDraftSource? _supabase;
+  HealthchecksDraftSource? _healthchecks;
   SupabaseLoginDraftSource? _login;
   X1SecretDraftSource? _x1Code;
   X1SecretDraftSource? _x1Reissue;
@@ -110,6 +120,22 @@ class SecretHandoff {
 
   /// 🆕 R216 — 로그인 뒤 — 칸을 비운다(통과 · 실패 모두 — 비밀번호를 오래 쥐지 않는다).
   void clearSupabaseLogin() => _login?.clear();
+
+  /// 🆕 R307 — healthchecks 칸이 설 때 붙는다(나중 것이 이긴다).
+  void attachHealthchecks(HealthchecksDraftSource source) =>
+      _healthchecks = source;
+
+  /// 🆕 R307 — healthchecks 칸이 내려갈 때 떨어진다(자기 자리일 때만).
+  void detachHealthchecks(HealthchecksDraftSource source) {
+    if (identical(_healthchecks, source)) _healthchecks = null;
+  }
+
+  /// 🆕 R307 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
+  ({String? apiKey, String? pingKey})? healthchecksDraft() =>
+      _healthchecks?.current();
+
+  /// 🆕 R307 — 저장 뒤 — 칸을 비운다.
+  void clearHealthchecksAfterSave() => _healthchecks?.clear();
 
   /// 🆕 R206 — Supabase 칸이 설 때 붙는다(나중 것이 이긴다).
   void attachSupabase(SupabaseDraftSource source) => _supabase = source;

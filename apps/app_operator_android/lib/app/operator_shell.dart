@@ -49,6 +49,7 @@ import 'package:data_sync/data_sync.dart'
         DeviceLocal,
         SqliteAlertRepository,
         SqliteLedgerRepository,
+        SqliteOnboardingProgressStore,
         SupabaseBootstrapSql,
         SupabaseDeviceLedger,
         SupabaseFirstClaim,
@@ -67,7 +68,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         OpsSlotIds,
         X1SlotIds,
         RunModeIsSim,
-        SettingsActions;
+        SettingsActions,
+        StepState;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqlite3/sqlite3.dart' show Database;
@@ -189,7 +191,9 @@ import '../safety/golden_selftest_field.dart';
 import '../safety/recovery_checksum_field.dart';
 import '../safety/x1_recovery_code_field.dart';
 import '../safety/x1_reissue_field.dart';
+import '../secret/healthchecks_connect_field.dart';
 import '../secret/kis_key_set_field.dart';
+import '../secret/notify_test_slot.dart';
 import '../secret/restart_login_slot.dart';
 import '../secret/secret_handoff.dart';
 import '../secret/supabase_connect_field.dart';
@@ -559,6 +563,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
             : null,
         // 🆕 리뷰 3차 H1-1(R261) — 온보딩 마무리 뒤 엔진 깨어남 창구(실행 묶음 하나).
         wake: rt.wakeNow,
+        // 🆕 R307 — o_10 healthchecks.io 연결 · o_09 시험 알림 왕복.
+        healthchecks: rt.healthchecksOnboarding,
       );
     });
 
@@ -573,7 +579,7 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
 
 /// 🆕 R115 — 온보딩 슬롯 빌더(M4-11 ①) — 엔진에 있는 키 세트의 시크릿 칸 · 🆕 R157 O-04 ② 서약(M5-8) · 🆕 R159 ③ 생체 서명 ·
 /// 🆕 R167 ④ 골든벡터 셀프테스트 · 🆕 R206 o_07 ② Supabase 연결 칸 · 🆕 R216 ③ 로그인 칸 · 🆕 R229 ⑤ 복구 카드 체크섬 ·
-/// 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
+/// 🆕 R307 o_10 healthchecks 두 키 칸 · o_09 진행 중 칸(보낸 시각 · 다시 보내기) · 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
 ///
 /// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음).
 ShellSlotBuilder operatorSlotBuilder(
@@ -628,6 +634,37 @@ ShellSlotBuilder operatorSlotBuilder(
         ),
         login,
       ],
+    );
+  }
+  // 🆕 R307 — o_10 API key · Ping key 붙여넣기(Supabase 칸과 같은 넘김 · 클립보드 정리 · 캡처 막기).
+  if (slotId == OnboardingSlotIds.healthchecksConnect) {
+    return HealthchecksConnectField(
+      handoff: rt.secrets,
+      janitor: rt.clipboard,
+      secure: rt.secure,
+    );
+  }
+  // 🆕 R307 — o_09 진행 중 칸(보낸 시각 = 진척 기록 · 다시 보내기 = 보내기와 같은 동작 · 값 칸 0).
+  if (slotId == OnboardingSlotIds.notifyTest) {
+    return Consumer(
+      builder: (BuildContext _, WidgetRef ref, Widget? _) {
+        final SettingsActions? actions = ref.watch(
+          operatorSettingsActionsProvider,
+        );
+        return NotifyTestSlot(
+          sentAt: () {
+            final r = SqliteOnboardingProgressStore(
+              rt.files.sim,
+              clock: rt.clock,
+            ).lastRecord('o_09');
+            return r?.state == StepState.inProgress ? r!.updatedAtUtc : null;
+          },
+          run: actions == null
+              ? null
+              : (OnboardingAction a) => actions.run(a.id, args: a.args),
+          onSettled: ref.read(operatorOnboardingProvider).poke,
+        );
+      },
     );
   }
   // 🆕 R167 — O-04 ④ 골든벡터 셀프테스트(조립 앱 칸 · S10 과 같은 실행기 · 기록 = sim 파일).
