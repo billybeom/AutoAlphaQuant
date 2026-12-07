@@ -3,8 +3,13 @@
 // 🔴 강등 전에는 티켓을 만들 수 없다 — [DemotionReceipt] 는 RETIRED 가 끝난 저널에서만 생긴다(생성자 비공개).
 // 🔴 페이로드 = 정확히 6키(티켓 id · 백업 sha256 · chain · authored 날 · 논스 · 만료) — 다른 키 = 거부(시크릿 0).
 // 🔴 유효 = 신뢰 시각 < 만료 · 모르면 무효 · TTL = 인자(값 = 설정 · lib 리터럴 0).
+// 🆕 D9e2(설계 13 §8 R340 · 계약 v1.37 K324) — 서버 `device_retire` 가 돌려준 만료 시각으로 만드는 [TransferTicket.issued] ·
+//    논스(보안 난수 32바이트 → base64url 43자 · 덧붙임 0) · 논스 해시(sha256 16진 64 소문자 — 서버에 가는 것은 해시뿐).
 
 import 'dart:convert';
+import 'dart:math' show Random;
+
+import 'package:crypto/crypto.dart' as crypto;
 
 import 'migration_plan.dart' show PlanProgress, PlanStep;
 
@@ -89,6 +94,25 @@ final class TransferTicket {
     );
   }
 
+  /// 🆕 D9e2(R340) — 🔴 강등 영수증 + **서버가 돌려준** 만료 시각(`device_retire` 반환 `expires_at` · K324 «엔진 `exp` 원천»)으로 만든다.
+  ///
+  /// [expiresAtUtc] 는 UTC 여야 한다(아니면 [ArgumentError]) · 만료가 이미 지났는지는 보지 않는다(유효 = [transferTicketValid]).
+  factory TransferTicket.issued(
+    DemotionReceipt receipt, {
+    required String backupSha256,
+    required String chainHash,
+    required String authoredDate,
+    required String nonce,
+    required DateTime expiresAtUtc,
+  }) => TransferTicket._(
+    ticketId: 'xt-${receipt.runId}',
+    backupSha256: backupSha256,
+    chainHash: chainHash,
+    authoredDate: authoredDate,
+    nonce: nonce,
+    expiresAtUtc: expiresAtUtc,
+  );
+
   /// 페이로드 → 티켓 — 🔴 키가 정확히 여섯이 아니면 [FormatException].
   factory TransferTicket.parse(String payload) {
     final Object? j = jsonDecode(payload);
@@ -148,6 +172,20 @@ final class TransferTicket {
     'nonce': nonce,
     'exp': expiresAtUtc.toIso8601String(),
   });
+}
+
+/// 🆕 D9e2(R340) — 새 티켓 논스: [random](보안 난수 — 운영 = `Random.secure()`) 32바이트 → base64url(덧붙임 0 · 43자).
+String newTransferTicketNonce(Random random) {
+  final List<int> b = List<int>.generate(32, (_) => random.nextInt(256));
+  return base64Url.encode(b).replaceAll('=', '');
+}
+
+/// 🆕 D9e2(R340) — 논스 해시(서버 `p_ticket_nonce_hash` · sha256 16진 64 소문자) · 🔴 논스 꼴이 아니면 [ArgumentError](글자 가림).
+String transferTicketNonceHash(String nonce) {
+  if (!_nonce.hasMatch(nonce)) {
+    throw ArgumentError.value('(가림)', 'nonce', 'base64url 22~128');
+  }
+  return crypto.sha256.convert(utf8.encode(nonce)).toString();
 }
 
 /// 🔴 티켓이 지금 유효한가 — 신뢰 시각 모름 = 무효 · 만료 시각 이상 = 무효.

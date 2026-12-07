@@ -2,7 +2,10 @@
 //
 // 🔵 잡는 것: ① 영수증 = RETIRED 끝난 저널에서만(그 앞 · 중단 = 없음) ② 발급 = 6키 · 만료 = 지금 + TTL · 칸 꼴 검사
 //    ③ 페이로드 왕복 · 다른 키 · 빠진 키 · 글자 아님 · 시간대 없는 만료 = 거부 ④ 유효 = 신뢰 시각 < 만료 · 모름 = 무효.
+// 🆕 R340 D9e2 ⑤ 서버 만료로 발급(`issued`) = 그 시각 그대로 · UTC 아님 = 거부 ⑥ 논스 = 32바이트 base64url 43자(덧붙임 0) · 같은 씨앗 = 같음
+//    ⑦ 논스 해시 = sha256(utf8) 16진 64 소문자(독립 계산 벡터) · 꼴 아님 = ArgumentError(🔴 값 가림).
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:core_engine/core_engine.dart';
 import 'package:test/test.dart';
@@ -156,5 +159,67 @@ void main() {
     );
     expect(transferTicketValid(t, DateTime.utc(2026, 12, 1, 3, 15)), isFalse);
     expect(transferTicketValid(t, DateTime.utc(2026, 12, 1, 4)), isFalse);
+  });
+
+  test(
+    '🆕 서버 만료로 발급 — 만료 = 준 시각 그대로 · id = xt-{이전} · UTC 아님 = 거부 · 칸 꼴 검사 같음',
+    () {
+      final DateTime exp = DateTime.utc(2026, 12, 1, 3, 42, 7);
+      TransferTicket issued({DateTime? at, String nonce = _nonce}) =>
+          TransferTicket.issued(
+            _receipt(),
+            backupSha256: _sha,
+            chainHash: _chain,
+            authoredDate: '2026-11-30',
+            nonce: nonce,
+            expiresAtUtc: at ?? exp,
+          );
+      final TransferTicket t = issued();
+      expect(t.ticketId, 'xt-$_run');
+      expect(t.expiresAtUtc, exp);
+      expect(
+        (jsonDecode(t.toPayload()) as Map<String, Object?>)['exp'],
+        '2026-12-01T03:42:07.000Z',
+      );
+      expect(TransferTicket.parse(t.toPayload()).expiresAtUtc, exp);
+      expect(() => issued(at: DateTime(2026, 12, 1, 3)), throwsArgumentError);
+      expect(() => issued(nonce: 'short'), throwsArgumentError);
+    },
+  );
+
+  test(
+    '🆕 논스 = 32바이트 → base64url 43자(덧붙임 0) · 꼴 통과 · 같은 씨앗 = 같음 · 다른 씨앗 = 다름',
+    () {
+      final String a = newTransferTicketNonce(Random(1));
+      expect(a, hasLength(43));
+      expect(RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(a), isTrue);
+      expect(base64Url.decode('$a='), hasLength(32));
+      expect(newTransferTicketNonce(Random(1)), a);
+      expect(newTransferTicketNonce(Random(2)), isNot(a));
+      final Random r = Random(3);
+      expect(newTransferTicketNonce(r), isNot(newTransferTicketNonce(r)));
+      expect(transferTicketNonceHash(a), hasLength(64));
+    },
+  );
+
+  test('🆕 논스 해시 = sha256(utf8) 16진 64 소문자(독립 벡터) · 🔴 꼴 아님 = ArgumentError · 값 가림', () {
+    expect(
+      transferTicketNonceHash(_nonce),
+      'c869f991931a0d58c17f35ca6ce51746a9d8ac83b19ef79b6e76a60a55902490',
+    );
+    for (final String bad in <String>['short', '${'x' * 22}!', 'x' * 129]) {
+      expect(
+        () => transferTicketNonceHash(bad),
+        throwsA(
+          isA<ArgumentError>().having(
+            (ArgumentError e) => e.toString(),
+            'message',
+            isNot(contains(bad)),
+          ),
+        ),
+      );
+    }
+    expect(transferTicketNonceHash('x' * 128), hasLength(64));
+    expect(transferTicketNonceHash('x' * 22), hasLength(64));
   });
 }

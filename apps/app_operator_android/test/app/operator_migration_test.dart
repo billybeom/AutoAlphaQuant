@@ -90,6 +90,12 @@ void main() {
     db.execute(
       "INSERT OR IGNORE INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) VALUES ('SUPABASE', NULL, 'OK', 2, 'u0')",
     );
+    // 🆕 D9e2(R340) — 실전 개시 결정(계획 이전 시작 = 그 판 지문을 D-03 확인 결정 행에 붙인다 · 없음 = OPS_CONFIG_NO_OPENING).
+    db.execute(
+      'INSERT OR IGNORE INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+      "VALUES ('open-1', '2027-02-01T00:00:00.000Z', '2027-02-01', 'LIVE', 'MANUAL', 'P0S', '실전 개시', ?, 'cfg')",
+      <Object?>[DecisionReasonCodes.openingBalance],
+    );
     return db;
   }
 

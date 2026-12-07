@@ -125,6 +125,9 @@ String _nameOf(LedgerSnapshot point) {
   return _backupName(base.substring(0, base.length - suffix.length));
 }
 
+/// 🆕 D9e2(R340) — 지점 이름(매니페스트 파일 이름에서 · 백업 꼴 아니면 [ArgumentError]) — X1 4단계 원격 확인 · 저널 칸.
+String backupPointNameOf(LedgerSnapshot point) => _nameOf(point);
+
 /// 🔴 [point] 를 올릴 파일 묶음 — 로컬 바이트 sha = 매니페스트 · 크기 · 시크릿 스캔(`secretValues` = 금고 값 전부)을 통과해야.
 ///
 /// 일일 아카이브 커밋(다음 조각)이 이 묶음을 JSONL · 체크포인트와 **같은 커밋**에 싣는다(복원 «같음만» 판정이 원격 체크포인트를 본다).

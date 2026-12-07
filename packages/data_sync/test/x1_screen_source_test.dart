@@ -32,6 +32,13 @@ class _Trusted implements TrustedClock {
 final DateTime _t0 = DateTime.utc(2026, 11, 21, 1);
 const String _dev = 'dev-old';
 
+/// 🆕 D9e2(R340) — 실전 개시 결정(계획 이전 시작 = 그 판 지문을 D-03 확인 결정 행에 붙인다).
+void _seedLiveOpening(Database db) => db.execute(
+  'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+  "VALUES ('open-1', '2026-11-01T00:00:00.000Z', '2026-11-01', 'LIVE', 'MANUAL', 'P0S', '실전 개시', ?, 'cfg-open')",
+  <Object?>[DecisionReasonCodes.openingBalance],
+);
+
 void main() {
   late Directory dir;
   late Database db;
@@ -43,6 +50,7 @@ void main() {
     clock = _Clock(_t0);
     trusted = _Trusted(_t0);
     db = openLocalLedger(dir.path, RunMode.live, clock: () => _t0);
+    _seedLiveOpening(db);
     db.execute(
       "INSERT INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) VALUES ('SUPABASE', NULL, 'OK', 3, 'u0')",
     );

@@ -153,6 +153,8 @@ export 'src/migration/recovery_gate_store.dart';
 export 'src/migration/recovery_journal_store.dart';
 // 🆕 E16t3c(설계 13 §8 R244) — X1-3 비상 앞쪽 복원 전 기록(sim `command_inbox`) · 재발급 기록.
 export 'src/migration/x1_emergency_store.dart';
+// 🆕 D9e2(R340) — 옛 폰 4~9단계 바깥 재료 · 거부 코드 · 키 삭제가 남기는 금고 이름.
+export 'src/migration/x1_plan_ports.dart';
 export 'src/migration/x1_screen_source.dart';
 export 'src/migration/x1_startup.dart';
 // 🆕 E11d — 시크릿 스캔 게이트(설계 13 §8 R44 E7 · 06 M4-6).

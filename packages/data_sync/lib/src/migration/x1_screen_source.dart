@@ -9,21 +9,40 @@
 // 🔴 hold `MIGRATION_IN_PROGRESS` = 표시만(막는 정본 = 리스 · 동결 합성) — 옛 폰 동결 ~ 끝 전 · 새 폰 복구 ~ 생체 승인 전 · 저널 깨짐 = 켬.
 // 🆕 E16t3c(R244) — 새 폰 비상 앞쪽(복원 전) 재료 = sim 원장 `command_inbox` 회수 · 재발급 기록(`SqliteX1EmergencyStore`) · 펜싱 설정
 //    (운영 설정 잠정 값) · 신뢰 시각 — 복구 저널(live)이 있으면 그쪽이 이긴다.
+// 🆕 D9e2(설계 13 §8 R340 · 01 §8 미결 228 ⓒ) — 진행기 4~9단계 몸통(재료 = `X1PlanPorts` · 문 = core `kX1PlanOpenThrough` 그대로 ·
+//    운영 앱 잇기 · 풀기 = D9f 끝).
+
+import 'dart:convert' show jsonDecode, utf8;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:core_engine/core_engine.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         Clock,
+        LeaseRpcResultCodes,
         OperatingMode,
         RunMode,
         SafetyActionId,
+        SupabaseTimeResultCodes,
         X1JournalResultCodes,
         X1PlanWizardVm,
         X1RecoveryVm;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../jobs/archive_remote_sync_job.dart' show BackupNowResult;
 import '../local/alert_store.dart' show SqliteAlertSink;
 import '../local/lease_store.dart' show SqliteLeaseGate;
+import '../supabase/supabase_lease.dart' show LeaseRpcFailure, LeaseRpcResult;
+import '../supabase/supabase_x1_emergency.dart' show SupabaseX1Emergency;
+import 'ledger_backup_remote.dart'
+    show
+        ArchiveRemote,
+        backupPointNameOf,
+        backupRemoteManifestPath,
+        backupRemoteSnapshotPath,
+        remoteArchiveCheckpointOf;
+import 'ledger_snapshot.dart' show LedgerSnapshot;
 import 'maintenance_window_runner.dart' show MaintenanceWindowRunner;
 import 'maintenance_window_store.dart' show SqliteMaintenanceWindowStore;
 import 'migration_facts.dart' show migrationPlanFactsOf;
@@ -31,6 +50,7 @@ import 'migration_journal_store.dart' show SqliteMigrationJournal;
 import 'recovery_gate_store.dart' show RecoveryGateView, SqliteRecoveryGate;
 import 'recovery_journal_store.dart' show RecoveryRun, latestRecoveryOf;
 import 'x1_emergency_store.dart' show SqliteX1EmergencyStore;
+import 'x1_plan_ports.dart' show X1PlanPorts, X1PlanStepCodes, kX1KeepSecretIds;
 
 /// 화면을 다시 낼 표(저널 · 창 · 단계 사실 · 관찰 원천).
 const Set<String> kX1WatchedTables = <String>{
@@ -263,8 +283,23 @@ class SqliteX1Screens {
 }
 
 /// 🔴 옛 폰 단계 진행기(`X1_PLAN_START` · `X1_PLAN_STEP` · `X1_PLAN_ABORT` 의 원장 몫).
+///
+/// 🆕 D9e2(설계 13 §8 R340 · 01 §8 미결 228 ⓒ) — 4~9단계 몸통(재료 = [X1PlanPorts]):
+/// ④ 체크섬 백업 = 지점 만들기 + 한 커밋 올리기(`backupNow`) → 🔴 원격 확인(매니페스트 같음 · 바이트 sha = 매니페스트 · 원격 체크포인트
+///    머리 = 지점 머리 — 새 폰 복원 «같음만» 판정이 보는 것) → 끝(사실 = 그 매니페스트 → 체인 = 지금 체인 · 칸 = 이름 · sha · 체인 · 날)
+/// ⑤ DEMOTED = 저널 끝(같은 트랜잭션에 리스 봉인 — 되돌릴 수 없는 점) ⑥ 키 삭제 = 금고 이름 전부 − [kX1KeepSecretIds](칸 = 지운 수만)
+/// ⑦ RETIRED = 새 논스 해시로 `device_retire`(epoch = 이전 시작 때 리스 세대 · TTL = 포트 값) → 끝(칸 = 티켓 만료) · 🔴 이 논스는 버린다
+///    (서버엔 해시뿐 · 티켓은 ⑨ 가 새 논스로 바꿔 낸다 — 논스가 메모리에 머무는 때를 줄인다) · 🔴 HTTP 404 = `X1_RETIRE_NOT_MIGRATED`
+///    (이주 SQL 전 — ⑤ ⑥ **뒤**에서 멈춘다 · 붙인 뒤 다시 = 통과 · D9f 풀기 전 붙임 확인 = R340 F10) ⑧ 서비스 종료 = 포트 → 끝
+/// ⑨ 티켓 = 강등 영수증(RETIRED 끝) + ④ 칸(sha · 체인 · 날) + 새 논스로 `device_retire` 다시(= 재발급 · K324) → `TransferTicket.issued`
+///    (만료 = 서버 반환) → 끝(칸 = 티켓 id · 만료 — 🔴 논스 · 페이로드 0) · 티켓 = [ticket](이 진행기 메모리만 · 부르는 쪽이 QR 로 보인다).
+/// 끝난 뒤 [reissueTicket] = 같은 RPC 재호출(새 논스 · 저널 쓰기 0 — 만료 · 앱 재시작 뒤).
+/// 🔴 거부 = 그 단계 들어간 채(④ = DEMOTED 앞이라 그만두기 가능 · ⑤ 부터 = 다시만) · 재개 = 같은 몸통 다시(④ = 새 지점 · ⑥ 멱등 ·
+///    ⑦ ⑨ = 서버가 같은 epoch 티켓을 바꾼다 · ⑧ 멱등).
+/// 🔴 문 = [openThrough](기본 = core `kX1PlanOpenThrough` — 운영 앱은 넘기지 않고 core 문을 따로 본다 · 두 겹) · 넓힘 = 시험 · 풀기(D9f).
 class SqliteX1PlanStepper {
-  /// 만든다 — [watchdog] = 바깥 감시(없음 = 창 기록만 · 멈춘 체크 0).
+  /// 만든다 — [watchdog] = 바깥 감시(없음 = 창 기록만 · 멈춘 체크 0) · 🆕 [ports] = 4~9단계 재료(없음 = 4단계부터 [StateError] · 쓰기 0) ·
+  /// [openThrough] = 열린 마지막 단계(기본 = core 문).
   SqliteX1PlanStepper(
     this._db, {
     required this.deviceId,
@@ -272,6 +307,8 @@ class SqliteX1PlanStepper {
     required this._trusted,
     required this._clock,
     this._watchdog,
+    this._ports,
+    this.openThrough = kX1PlanOpenThrough,
   });
 
   final Database _db;
@@ -279,9 +316,18 @@ class SqliteX1PlanStepper {
   final TrustedClock _trusted;
   final Clock _clock;
   final WatchdogRemote? _watchdog;
+  final X1PlanPorts? _ports;
 
   /// 이 기기.
   final String deviceId;
+
+  /// 🆕 열린 마지막 단계.
+  final PlanStep openThrough;
+
+  TransferTicket? _ticket;
+
+  /// 🆕 이 진행기가 마지막으로 낸 이전 티켓(⑨ · [reissueTicket] · 없으면 null) — 🔴 메모리만(원장 · 로그 0).
+  TransferTicket? get ticket => _ticket;
 
   SqliteLeaseGate get _lease =>
       SqliteLeaseGate(_db, mode: _runMode, clock: _clock);
@@ -293,7 +339,8 @@ class SqliteX1PlanStepper {
     lease: _lease,
   );
 
-  /// 🔴 시작 — [decisionId] = `D-03` 확인 결정(비울 수 없다) · epoch = 지금 리스 세대 · 거부 = 저널 차례 그대로.
+  /// 🔴 시작 — [decisionId] = `D-03` 확인 결정(비울 수 없다) · epoch = 지금 리스 세대 · 거부 = 저널 차례 그대로 ·
+  /// 🆕 통과 = 같은 트랜잭션에 `decision_log` `X1_D03_CONFIRMED` 1행(D9e2).
   ({String? runId, String? code}) start({
     required OperatingMode operatingMode,
     required String decisionId,
@@ -310,20 +357,104 @@ class SqliteX1PlanStepper {
     return (runId: r.runId, code: r.rejectCode);
   }
 
-  /// 🔴 단계 진행 — 열린 단계만 · 들어감 → 할 일(동결 = 창 열기) → 끝(사실이 막으면 그 코드 · 단계는 들어간 채) · 통과 = null.
+  /// 🔴 단계 진행 — 열린 단계만 · 들어감 → 할 일 → 끝(사실 · 바깥이 막으면 그 코드 · 단계는 들어간 채) · 통과 = null.
   Future<String?> step(
     String runId,
     PlanStep step, {
     required OperatingMode operatingMode,
   }) async {
-    if (!x1PlanStepOpen(step)) {
+    if (step.index > openThrough.index) {
       throw UnsupportedError('X1 ${step.wire}: 이 앱에서 아직 열리지 않은 단계');
+    }
+    final X1PlanPorts? ports = _ports;
+    if (step.index >= PlanStep.backupChecksum.index && ports == null) {
+      throw StateError('X1 ${step.wire}: 바깥 재료(포트)가 없다');
     }
     final SqliteMigrationJournal j = _journal;
     final String? entered = j.enter(runId, step);
     if (entered != null) return entered;
-    if (step == PlanStep.freeze) await _openWindow(runId, operatingMode);
-    return j.done(runId, step, migrationPlanFactsOf(_db));
+    switch (step) {
+      case PlanStep.freeze:
+        await _openWindow(runId, operatingMode);
+        return j.done(runId, step, migrationPlanFactsOf(_db));
+      case PlanStep.ordersCleared:
+      case PlanStep.reconZero:
+      case PlanStep.demoted:
+        return j.done(runId, step, migrationPlanFactsOf(_db));
+      case PlanStep.backupChecksum:
+        return _backup(j, runId, ports!);
+      case PlanStep.keysDeleted:
+        int deleted = 0;
+        final Set<SecretId> keep = kX1KeepSecretIds;
+        for (final SecretId id in await ports!.vault.ids()) {
+          if (keep.contains(id)) continue;
+          await ports.vault.delete(id);
+          deleted++;
+        }
+        return j.done(
+          runId,
+          step,
+          migrationPlanFactsOf(_db),
+          detail: <String, Object?>{'deleted': deleted},
+        );
+      case PlanStep.retired:
+        final ({DateTime? exp, String? code}) r = await _retire(
+          runId,
+          ports!,
+          newTransferTicketNonce(ports.random),
+        );
+        if (r.code != null) return r.code;
+        return j.done(
+          runId,
+          step,
+          migrationPlanFactsOf(_db),
+          detail: <String, Object?>{
+            'ticket_expires_at': r.exp!.toIso8601String(),
+          },
+        );
+      case PlanStep.serviceStopped:
+        await ports!.stopService();
+        return j.done(runId, step, migrationPlanFactsOf(_db));
+      case PlanStep.ticketIssued:
+        final ({TransferTicket? ticket, String? code}) t = await _issue(
+          j,
+          runId,
+          ports!,
+        );
+        if (t.code != null) return t.code;
+        final TransferTicket issued = t.ticket!;
+        final String? c = j.done(
+          runId,
+          step,
+          migrationPlanFactsOf(_db),
+          detail: <String, Object?>{
+            'ticket_id': issued.ticketId,
+            'expires_at': issued.expiresAtUtc.toIso8601String(),
+          },
+        );
+        if (c == null) _ticket = issued;
+        return c;
+    }
+  }
+
+  /// 🆕 끝난 이전의 티켓 다시 받기(만료 · 앱 재시작 뒤) — 새 논스로 `device_retire` 재호출 · 저널 쓰기 0 · 끝나지 않았으면
+  /// `X1_STEP_OUT_OF_ORDER` · 통과 = null([ticket] 이 바뀐다).
+  Future<String?> reissueTicket(String runId) async {
+    final X1PlanPorts? ports = _ports;
+    if (ports == null) throw StateError('X1 티켓 재발급: 바깥 재료(포트)가 없다');
+    final SqliteMigrationJournal j = _journal;
+    final PlanProgress p = j.progressOf(runId);
+    if (!p.complete || p.failed != null) {
+      return X1JournalResultCodes.stepOutOfOrder;
+    }
+    final ({TransferTicket? ticket, String? code}) t = await _issue(
+      j,
+      runId,
+      ports,
+    );
+    if (t.code != null) return t.code;
+    _ticket = t.ticket;
+    return null;
   }
 
   /// 🔴 그만두기 — DEMOTED 앞만 · 차례인 단계에 들어가 있지 않으면 들어간 뒤 FAILED(사유 = 동작 id).
@@ -333,6 +464,152 @@ class SqliteX1PlanStepper {
     final String? entered = j.enter(runId, step);
     if (entered != null) return entered;
     return j.fail(runId, step, reasonCode: SafetyActionId.x1PlanAbort.wire);
+  }
+
+  // ④ 지점 → 올리기 → 원격 확인 → 끝.
+  Future<String?> _backup(
+    SqliteMigrationJournal j,
+    String runId,
+    X1PlanPorts ports,
+  ) async {
+    final BackupNowResult r = await ports.backupNow();
+    final LedgerSnapshot? point = r.take.snapshot;
+    if (point == null) {
+      return r.take.rejectCode ?? X1PlanStepCodes.backupNotUploaded;
+    }
+    if (r.pushFailed) return X1PlanStepCodes.backupPushFailed;
+    final String name = backupPointNameOf(point);
+    final String? remote;
+    try {
+      remote = await _confirmRemote(ports.remote, name, point.manifest);
+    } on LedgerHashError {
+      return X1PlanStepCodes.backupNotConfirmed;
+    } on FormatException {
+      return X1PlanStepCodes.backupNotConfirmed;
+    } on Exception {
+      return X1PlanStepCodes.backupPushFailed;
+    }
+    if (remote == X1PlanStepCodes.backupNotUploaded) {
+      return r.push?.snapshotReject ?? X1PlanStepCodes.backupNotUploaded;
+    }
+    if (remote != null) return remote;
+    final BackupManifest m = point.manifest;
+    return j.done(
+      runId,
+      PlanStep.backupChecksum,
+      migrationPlanFactsOf(_db, backup: m),
+      detail: <String, Object?>{
+        'name': name,
+        'sha256': m.sha256,
+        'chain': m.chainHash,
+        'date': m.authoredDate,
+      },
+    );
+  }
+
+  // 원격 확인 — 없음 = `X1_BACKUP_NOT_UPLOADED` · 다름 = `X1_BACKUP_NOT_CONFIRMED` · 같음 = null · 읽기 실패 = 던진다.
+  static Future<String?> _confirmRemote(
+    ArchiveRemote remote,
+    String name,
+    BackupManifest local,
+  ) async {
+    final Uint8List? man = await remote.read(backupRemoteManifestPath(name));
+    if (man == null) return X1PlanStepCodes.backupNotUploaded;
+    if (BackupManifest.parse(utf8.decode(man)).toCanonicalJson() !=
+        local.toCanonicalJson()) {
+      return X1PlanStepCodes.backupNotConfirmed;
+    }
+    final Uint8List? bytes = await remote.read(backupRemoteSnapshotPath(name));
+    if (bytes == null ||
+        crypto.sha256.convert(bytes).toString() != local.sha256) {
+      return X1PlanStepCodes.backupNotConfirmed;
+    }
+    final ArchiveCheckpoint? cp = await remoteArchiveCheckpointOf(remote);
+    if (cp == null ||
+        cp.authoredDate != local.authoredDate ||
+        cp.chainHash != local.chainHash ||
+        cp.operatorEpoch != local.operatorEpoch) {
+      return X1PlanStepCodes.backupNotConfirmed;
+    }
+    return null;
+  }
+
+  // `device_retire` 한 번 — 통과 = 서버 반환 만료 · 거부 = 서버 코드 · HTTP 404 = 이주 SQL 전(`X1_RETIRE_NOT_MIGRATED`) ·
+  // 그 밖 전송 = Supabase 사전 글자.
+  Future<({DateTime? exp, String? code})> _retire(
+    String runId,
+    X1PlanPorts ports,
+    String nonce,
+  ) async {
+    final int epoch =
+        _db.select(
+              'SELECT operator_epoch FROM migration_run WHERE run_id = ?',
+              <Object?>[runId],
+            ).single['operator_epoch']
+            as int;
+    if (epoch < 1) return (exp: null, code: LeaseRpcResultCodes.lost);
+    final LeaseRpcResult r = await ports.retire(
+      deviceId: deviceId,
+      epoch: epoch,
+      ticketNonceHash: transferTicketNonceHash(nonce),
+      ticketTtlMinutes: ports.ticketTtlMinutes,
+    );
+    final LeaseRpcFailure? f = r.failure;
+    if (f == LeaseRpcFailure.badResponse && r.statusCode == 404) {
+      return (exp: null, code: X1PlanStepCodes.retireNotMigrated);
+    }
+    if (f != null) {
+      return (exp: null, code: SupabaseX1Emergency.failureCodeOf(f));
+    }
+    if (r.code != null) return (exp: null, code: r.code);
+    final DateTime? exp = r.expiresAtUtc;
+    if (exp == null) {
+      return (exp: null, code: SupabaseTimeResultCodes.badResponse);
+    }
+    return (exp: exp.toUtc(), code: null);
+  }
+
+  // ⑨ · 재발급 — 강등 영수증 + ④ 칸 + 새 논스 `device_retire` → 티켓.
+  Future<({TransferTicket? ticket, String? code})> _issue(
+    SqliteMigrationJournal j,
+    String runId,
+    X1PlanPorts ports,
+  ) async {
+    final DemotionReceipt? receipt = demotionReceiptOf(j.progressOf(runId));
+    if (receipt == null) {
+      throw StateError('X1 티켓: RETIRED 가 끝나지 않았다($runId)');
+    }
+    final ResultSet row = _db.select(
+      "SELECT detail_json FROM migration_step WHERE run_id = ? AND step = ? AND state = 'DONE'",
+      <Object?>[runId, PlanStep.backupChecksum.wire],
+    );
+    final Object? d = row.isEmpty
+        ? null
+        : jsonDecode(row.single['detail_json'] as String? ?? 'null');
+    if (d is! Map<String, Object?> ||
+        d['sha256'] is! String ||
+        d['chain'] is! String ||
+        d['date'] is! String) {
+      throw StateError('X1 티켓: 체크섬 백업 칸을 읽을 수 없다($runId)');
+    }
+    final String nonce = newTransferTicketNonce(ports.random);
+    final ({DateTime? exp, String? code}) r = await _retire(
+      runId,
+      ports,
+      nonce,
+    );
+    if (r.code != null) return (ticket: null, code: r.code);
+    return (
+      ticket: TransferTicket.issued(
+        receipt,
+        backupSha256: d['sha256']! as String,
+        chainHash: d['chain']! as String,
+        authoredDate: d['date']! as String,
+        nonce: nonce,
+        expiresAtUtc: r.exp!,
+      ),
+      code: null,
+    );
   }
 
   Future<void> _openWindow(String runId, OperatingMode operatingMode) async {
