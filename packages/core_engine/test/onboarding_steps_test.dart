@@ -807,6 +807,125 @@ void main() {
       );
     });
 
+    group('🆕 R308 o_08 GitHub 데이터 저장소(계약 v1.48 01 §56 K451 · K455)', () {
+      test('o_08 = 표본 `_step_detail_github` 통째(글자 · 연결 확인 · 두 칸 슬롯 · 게이트 0) · 두 방식 같다', () {
+        for (final OperatingMode m in OperatingMode.values) {
+          final OnboardingStepDetailVm got = onboardingStepDetailVmOf(
+            stepId: 'o_08',
+            mode: m,
+            facts: const <String, OnboardingStepFact>{
+              'o_08': OnboardingStepFact(state: StepState.notStarted),
+            },
+            nowUtc: _now,
+          );
+          expect(
+            got,
+            OnboardingStepDetailVm.fromJson(
+              _row('onboarding_step_detail_github'),
+            ),
+            reason: '$m',
+          );
+          expect(got.secretSlotId, OnboardingSlotIds.githubArchive);
+          expect(got.verify!.id, SettingsActionId.connectionTest);
+          expect(got.verify!.args, <String, String>{
+            'target': ConnectionTargetCodes.githubArchive,
+          });
+          expect(got.step!.gate, isNull, reason: '$m');
+        }
+      });
+
+      test(
+        'o_08 원천 없음 = 연결 상태 게이트(막힘) · 진척이 있으면 게이트 0(앞 단계 0 — K458 «따로»)',
+        () {
+          GateBadge? gate(Map<String, OnboardingStepFact> f) =>
+              onboardingStepDetailVmOf(
+                stepId: 'o_08',
+                mode: OperatingMode.autoTrade,
+                facts: f,
+                nowUtc: _now,
+              ).step!.gate;
+          expect(
+            gate(const <String, OnboardingStepFact>{})?.code,
+            'CONNECTION_STATE',
+          );
+          for (final StepState s in <StepState>[
+            StepState.notStarted,
+            StepState.failed,
+            StepState.verified,
+          ]) {
+            expect(
+              gate(<String, OnboardingStepFact>{
+                'o_08': OnboardingStepFact(state: s),
+              }),
+              isNull,
+              reason: '$s',
+            );
+          }
+        },
+      );
+
+      test('VERIFIED + 기한(토큰 만료일) = 기한 글자 · 지난 기한 = «만료됨»(K455 · 진척 기한)', () {
+        String? until(DateTime at) =>
+            onboardingStepsVmOf(
+                  mode: OperatingMode.autoTrade,
+                  facts: <String, OnboardingStepFact>{
+                    'o_08': OnboardingStepFact(
+                      state: StepState.verified,
+                      verifiedUntil: at,
+                    ),
+                  },
+                  nowUtc: _now,
+                ).rows
+                .singleWhere((OnboardingStep s) => s.stepId == 'o_08')
+                .verifiedUntilText;
+        expect(until(DateTime.utc(2027, 3, 1, 3)), '2027-03-01까지');
+        expect(until(DateTime.utc(2026, 11, 1)), '2026-11-01에 만료됨');
+      });
+
+      test('🔴 실패 문장 = 결과 표본 `_github_results` BLOCKED 사람 몫 다섯 그대로(입력 · 망 · 서버 · 과속 · 응답 꼴 = 적지 않는다)', () {
+        final Map<String, Object?> env = jsonDecode(
+          File('../domain_contracts/fixtures/m8/onboarding_github_results.json')
+              .readAsStringSync(),
+        ) as Map<String, Object?>;
+        final Set<String> person = <String>{
+          GithubArchiveResultCodes.unauthorized,
+          GithubArchiveResultCodes.repoNotFound,
+          GithubArchiveResultCodes.repoPublic,
+          GithubArchiveResultCodes.repoEmpty,
+          GithubArchiveResultCodes.noWriteAccess,
+        };
+        String? failure(String code) =>
+            onboardingStepsVmOf(
+                  mode: OperatingMode.autoTrade,
+                  facts: <String, OnboardingStepFact>{
+                    'o_08': OnboardingStepFact(
+                      state: StepState.failed,
+                      failureReasonCode: code,
+                    ),
+                  },
+                  nowUtc: _now,
+                ).rows
+                .singleWhere((OnboardingStep s) => s.stepId == 'o_08')
+                .failureText;
+        int n = 0;
+        for (final Object? o in env['rows']! as List<Object?>) {
+          final Map<String, Object?> r = o! as Map<String, Object?>;
+          final String? code = r['reason_code'] as String?;
+          if (code == null) continue;
+          if (person.contains(code)) {
+            expect(r['level'], 'BLOCKED', reason: code);
+            expect(failure(code), r['headline'], reason: code);
+            n++;
+          } else {
+            // 사람 몫이 아닌 코드 = 카탈로그 문장 0(적힌다면 대체 문장).
+            expect(failure(code), kOnboardingFailureFallback, reason: code);
+          }
+        }
+        expect(n, person.length);
+        expect(failure('TOKEN_EXPIRED'), '저장소 토큰이 만료되었습니다. 새로 발급해 다시 검증하십시오.');
+      });
+    });
+
     test('o_06 = 표본 `_step_detail_no_verify`(글자 · 동작 0 · 슬롯 0)', () {
       final OnboardingStepDetailVm want = OnboardingStepDetailVm.fromJson(
         _row('onboarding_step_detail_no_verify'),

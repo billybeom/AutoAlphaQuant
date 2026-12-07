@@ -191,6 +191,7 @@ import '../safety/golden_selftest_field.dart';
 import '../safety/recovery_checksum_field.dart';
 import '../safety/x1_recovery_code_field.dart';
 import '../safety/x1_reissue_field.dart';
+import '../secret/github_archive_connect_field.dart';
 import '../secret/healthchecks_connect_field.dart';
 import '../secret/kis_key_set_field.dart';
 import '../secret/notify_test_slot.dart';
@@ -565,6 +566,9 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
         wake: rt.wakeNow,
         // 🆕 R307 — o_10 healthchecks.io 연결 · o_09 시험 알림 왕복.
         healthchecks: rt.healthchecksOnboarding,
+        // 🆕 R308 — o_08 GitHub 데이터 저장소 연결(이름 = 금고 밖 파일 · 토큰 = 금고).
+        github: rt.githubArchiveOnboarding,
+        githubRepo: rt.githubArchiveRepo,
       );
     });
 
@@ -579,7 +583,8 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
 
 /// 🆕 R115 — 온보딩 슬롯 빌더(M4-11 ①) — 엔진에 있는 키 세트의 시크릿 칸 · 🆕 R157 O-04 ② 서약(M5-8) · 🆕 R159 ③ 생체 서명 ·
 /// 🆕 R167 ④ 골든벡터 셀프테스트 · 🆕 R206 o_07 ② Supabase 연결 칸 · 🆕 R216 ③ 로그인 칸 · 🆕 R229 ⑤ 복구 카드 체크섬 ·
-/// 🆕 R307 o_10 healthchecks 두 키 칸 · o_09 진행 중 칸(보낸 시각 · 다시 보내기) · 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
+/// 🆕 R307 o_10 healthchecks 두 키 칸 · o_09 진행 중 칸(보낸 시각 · 다시 보내기) · 🆕 R308 o_08 저장소 이름 · 토큰 칸 ·
+/// 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
 ///
 /// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음).
 ShellSlotBuilder operatorSlotBuilder(
@@ -639,6 +644,14 @@ ShellSlotBuilder operatorSlotBuilder(
   // 🆕 R307 — o_10 API key · Ping key 붙여넣기(Supabase 칸과 같은 넘김 · 클립보드 정리 · 캡처 막기).
   if (slotId == OnboardingSlotIds.healthchecksConnect) {
     return HealthchecksConnectField(
+      handoff: rt.secrets,
+      janitor: rt.clipboard,
+      secure: rt.secure,
+    );
+  }
+  // 🆕 R308 — o_08 저장소 이름 · Fine-grained 토큰 붙여넣기(healthchecks 칸과 같은 넘김 · 클립보드 정리 · 캡처 막기).
+  if (slotId == OnboardingSlotIds.githubArchive) {
+    return GithubArchiveConnectField(
       handoff: rt.secrets,
       janitor: rt.clipboard,
       secure: rt.secure,

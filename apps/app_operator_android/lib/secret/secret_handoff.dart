@@ -60,6 +60,15 @@ abstract interface class HealthchecksDraftSource {
   void clear();
 }
 
+/// 🆕 R308 — o_08 GitHub 데이터 저장소 칸의 원천(값 = 위젯 상태에만 · 꼴 검사를 지난 값만 쥔다).
+abstract interface class GithubArchiveDraftSource {
+  /// 지금 값 — 빈 칸 = null.
+  ({String? repo, String? token}) current();
+
+  /// 값을 비운다(저장 뒤 · 취소).
+  void clear();
+}
+
 /// 🆕 E16t3c(R244) — X1 비상 복구 코드 칸 · 재발급 값 칸의 원천(🔴 값 = 위젯 상태에만 · 동작이 한 번 쓰고 칸을 비운다).
 abstract interface class X1SecretDraftSource {
   /// 지금 값 — 빈 칸 = null.
@@ -74,6 +83,7 @@ class SecretHandoff {
   final Map<KisKeySet, KisDraftSource> _live = <KisKeySet, KisDraftSource>{};
   SupabaseDraftSource? _supabase;
   HealthchecksDraftSource? _healthchecks;
+  GithubArchiveDraftSource? _github;
   SupabaseLoginDraftSource? _login;
   X1SecretDraftSource? _x1Code;
   X1SecretDraftSource? _x1Reissue;
@@ -136,6 +146,20 @@ class SecretHandoff {
 
   /// 🆕 R307 — 저장 뒤 — 칸을 비운다.
   void clearHealthchecksAfterSave() => _healthchecks?.clear();
+
+  /// 🆕 R308 — GitHub 칸이 설 때 붙는다(나중 것이 이긴다).
+  void attachGithubArchive(GithubArchiveDraftSource source) => _github = source;
+
+  /// 🆕 R308 — GitHub 칸이 내려갈 때 떨어진다(자기 자리일 때만).
+  void detachGithubArchive(GithubArchiveDraftSource source) {
+    if (identical(_github, source)) _github = null;
+  }
+
+  /// 🆕 R308 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
+  ({String? repo, String? token})? githubArchiveDraft() => _github?.current();
+
+  /// 🆕 R308 — 저장 뒤 — 칸을 비운다.
+  void clearGithubArchiveAfterSave() => _github?.clear();
 
   /// 🆕 R206 — Supabase 칸이 설 때 붙는다(나중 것이 이긴다).
   void attachSupabase(SupabaseDraftSource source) => _supabase = source;

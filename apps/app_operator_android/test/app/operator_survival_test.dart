@@ -700,4 +700,45 @@ void main() {
       expect(vm.finishDeepLink, isNull);
     },
   );
+
+  test('🔴 R308 뒤 — o_08 · o_09 · o_10 이 VERIFIED 면 남은 필수 0 · 마무리 링크가 선다(미결 270 · 두 방식)', () async {
+    for (final OperatingMode m in OperatingMode.values) {
+      files.sim
+        ..execute('DELETE FROM onboarding_progress')
+        ..execute('DELETE FROM onboarding_choice');
+      pick(m);
+      human = _human();
+      for (final String id in <String>[
+        'o_01',
+        'o_02',
+        'o_07',
+        'o_09',
+        'o_10',
+        'o_11',
+      ]) {
+        progress().record(id, StepState.verified);
+      }
+      // o_08 = 토큰 만료일이 기한(R308 · K455).
+      progress().record(
+        'o_08',
+        StepState.verified,
+        verifiedUntil: clock.nowUtc().add(const Duration(days: 90)),
+      );
+      final OnboardingStepsVm vm = await OperatorOnboardingRepository(rt())
+          .watchStepList()
+          .first;
+      expect(
+        vm.rows
+            .where(
+              (OnboardingStep s) =>
+                  s.requirement == StepRequirement.required_ &&
+                  s.state != StepState.verified,
+            )
+            .map((OnboardingStep s) => s.stepId),
+        isEmpty,
+        reason: '$m',
+      );
+      expect(vm.finishDeepLink, AppRoutes.onboardingFinish, reason: '$m');
+    }
+  });
 }

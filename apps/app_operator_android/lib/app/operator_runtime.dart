@@ -32,6 +32,8 @@ import 'package:data_sync/data_sync.dart'
         CommandOpenReader,
         LedgerStampReader,
         OpsPusher,
+        GithubArchiveOnboarding,
+        GithubArchiveRepoFile,
         HealthchecksOnboarding,
         P0sHumanDecision,
         ReadModelPusher,
@@ -103,6 +105,8 @@ class OperatorRuntime {
     this.supabaseTime,
     this.supabaseAuth,
     this.healthchecksOnboarding,
+    this.githubArchiveOnboarding,
+    this.githubArchiveRepo,
     this.firstClaim,
     this.x1Emergency,
     this.deviceLedger,
@@ -179,6 +183,12 @@ class OperatorRuntime {
 
   /// 🆕 R307 — o_10 healthchecks.io 연결 · o_09 시험 알림 왕복(붙여 넣은 키 · 저장된 키 · 없음 = 구현 없음 · 시험 · 플랫폼 밖).
   final HealthchecksOnboarding? healthchecksOnboarding;
+
+  /// 🆕 R308 — o_08 GitHub 데이터 저장소 연결(붙여 넣은 이름 · 토큰 → 저장소 읽기 · 빈 커밋 · 없음 = 구현 없음 · 시험 · 플랫폼 밖).
+  final GithubArchiveOnboarding? githubArchiveOnboarding;
+
+  /// 🆕 R308 — o_08 저장소 이름 자리(🔴 금고 밖 · 원장 밖 파일 — 01 §8 362 ⓐ · 없음 = 구현 없음).
+  final GithubArchiveRepoFile? githubArchiveRepo;
 
   /// 🆕 E11k-d2(R216) — o_07 ③ 로그인 · 세션(접근 토큰 = 메모리 · 새로고침 토큰 = 금고 · 없음 = 로그인 구현 없음).
   final SupabaseAuth? supabaseAuth;
