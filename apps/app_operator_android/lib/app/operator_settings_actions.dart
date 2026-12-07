@@ -402,8 +402,8 @@ class OperatorSettingsActions implements SettingsActions {
   }
 
   /// 🆕 R307 — 걸음별 진행 중(같은 걸음 두 번 누름 = 같은 결과를 기다린다).
-  final Map<String, Future<ActionResult>> _hcInFlight =
-      <String, Future<ActionResult>>{};
+  final Map<_HcStep, Future<ActionResult>> _hcInFlight =
+      <_HcStep, Future<ActionResult>>{};
 
   /// 🆕 R307 — 고른 운영 방식 축의 시험 체크 · 모의 잡 체크(고르기 전 = [StateError] — o_09 · o_10 은 고른 뒤에만 보인다).
   ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) _hcSpecs(
@@ -605,29 +605,31 @@ class OperatorSettingsActions implements SettingsActions {
       final String? target = id == SettingsActionId.connectionTest
           ? args['target']
           : null;
-      final String? step = target == ConnectionTargetCodes.healthchecks
-          ? 'o_10'
+      final _HcStep? step = target == ConnectionTargetCodes.healthchecks
+          ? _HcStep.connect
           : target == ConnectionTargetCodes.notifyChannel
-          ? 'o_09_send'
+          ? _HcStep.notifySend
           : id == SettingsActionId.notifyTestConfirm
-          ? 'o_09_confirm'
+          ? _HcStep.notifyConfirm
           : null;
       if (step != null) {
-        if (step == 'o_09_confirm' ? args.isNotEmpty : args.length != 1) {
+        if (step == _HcStep.notifyConfirm
+            ? args.isNotEmpty
+            : args.length != 1) {
           return Future<ActionResult>.error(
             ArgumentError(
-              step == 'o_09_confirm'
+              step == _HcStep.notifyConfirm
                   ? 'notifyTestConfirm args = {}'
                   : 'connectionTest args = {target} 하나',
             ),
           );
         }
-        // 🔴 블록 몸통(지운 Future 를 돌려주면 자기를 기다린다).
+        // 🔴 블록 몸통(지운 Future 를 돌려주면 자기를 기다린다) · 🔴 C-12 — 걸음 = enum(전부 받기 0).
         return _hcInFlight[step] ??=
             switch (step) {
-              'o_10' => _healthchecksConnect(hc, hcDb),
-              'o_09_send' => _notifySend(hc, hcDb),
-              _ => _notifyConfirm(hc, hcDb),
+              _HcStep.connect => _healthchecksConnect(hc, hcDb),
+              _HcStep.notifySend => _notifySend(hc, hcDb),
+              _HcStep.notifyConfirm => _notifyConfirm(hc, hcDb),
             }.whenComplete(() {
               _hcInFlight.remove(step);
             });
@@ -1021,4 +1023,16 @@ class OperatorSettingsActions implements SettingsActions {
       ),
     );
   }
+}
+
+/// 🆕 R307 — o_10 · o_09 걸음(겹침 막기 열쇠 · 🔴 C-12 — 문자열 switch 의 전부 받기 대신 빠짐없는 enum).
+enum _HcStep {
+  /// o_10 연결 확인.
+  connect,
+
+  /// o_09 시험 알림 보내기(다시 보내기 같음).
+  notifySend,
+
+  /// o_09 받음 확인.
+  notifyConfirm,
 }
