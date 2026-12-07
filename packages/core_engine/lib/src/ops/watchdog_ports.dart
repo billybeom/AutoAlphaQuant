@@ -7,6 +7,7 @@
 // 🔴 체크 uuid 는 담지 않는다 — `hc-ping.com/<uuid>` 가 곧 핑 URL 이라 알면 «살아있음»을 위조할 수 있다(R45 C5).
 // 🆕 E15f4b1(R105) — 체크 이름 · 접두(trading_runtime 에서 옮김 · 같은 이름으로 다시 내보낸다) · 생성(`ensure`) ·
 //    멈춤 규칙(`pausePermitted` — SPEC 04 :925 `engine_alive` 예외).
+// 🆕 R307(01 §56 · 미결 270) — 온보딩 시험 체크(`{접두}-onboarding_test` · o_10 첫 신호 · o_09 시험 알림)와 그 멈춤 이유.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show OperatingMode, RunMode, RunModeIsSim;
@@ -142,14 +143,32 @@ class RemoteCheck {
       'RemoteCheck($slug · ${status.wire}${started ? ' · started' : ''})';
 }
 
-/// 일시정지 · 재개 이유 — 🔴 부르는 자리는 이 둘뿐이다(06 M1-12 · G-71 · X1-6). 그 밖의 호출은 «무경보 구간»을 만든다.
+/// 일시정지 · 재개 이유 — 🔴 부르는 자리는 이 셋뿐이다(06 M1-12 · G-71 · X1-6 · 🆕 R307 온보딩 시험 체크). 그 밖의 호출은
+/// «무경보 구간»을 만든다.
 enum PauseReason {
   /// 모드 전환 커밋(M5-11) — 옛 모드 슬러그를 멈추고 새 모드 슬러그를 켠다.
   modeSwitchCommit,
 
   /// X1 유지보수 창(X1-6).
   maintenanceWindow,
+
+  /// 🆕 R307 — 온보딩 시험 체크(o_10 첫 신호 · o_09 시험 알림)를 신호 뒤 바로 멈춘다 — 그대로 두면 주기가 끝날 때 거짓 경보가 난다.
+  /// 🔴 시험 체크([kOnboardingTestCheck])만 — 잡 · 엔진 생존 체크는 이 이유로 멈추지 않는다.
+  onboardingTest,
 }
+
+/// 🆕 R307 — 온보딩 시험 체크 이름(슬러그 끝 · 잡 이름과 겹치지 않는다).
+const String kOnboardingTestCheck = 'onboarding_test';
+
+/// 🆕 R307 — 온보딩 시험 체크 꼴 — 주기 · 유예 = 이 꼴의 최솟값(60초 · 새 수치 0 · 체크는 신호 뒤 늘 멈춰 둔다 — [PauseReason.onboardingTest]) ·
+/// 태그 = 접두 두 낱말 + `onboarding`.
+WatchdogCheckSpec onboardingTestCheckSpec(RunMode run, OperatingMode op) =>
+    WatchdogCheckSpec(
+      slug: watchdogCheckName(run, op, kOnboardingTestCheck),
+      grace: const Duration(seconds: 60),
+      timeout: const Duration(seconds: 60),
+      tags: <String>[...watchdogCheckPrefix(run, op).split('-'), 'onboarding'],
+    );
 
 /// 엔진 생존 체크 이름(슬러그 끝) — 🔴 유지보수 창에도 멈추지 않는다(X1-6 ⓑ) · 🟡 이름 잠정(R45 C6).
 const Set<String> kNeverPauseChecks = <String>{'engine_alive'};
@@ -171,6 +190,10 @@ bool pausePermitted(String slug, PauseReason reason, {String? toPrefix}) {
   switch (reason) {
     case PauseReason.maintenanceWindow:
       return !isNeverPauseSlug(slug);
+    case PauseReason.onboardingTest:
+      final List<String> parts = slug.split('-');
+      return watchdogPrefixOf(slug) != null &&
+          parts.sublist(2).join('-') == kOnboardingTestCheck;
     case PauseReason.modeSwitchCommit:
       if (toPrefix == null || !kWatchdogPrefixes.contains(toPrefix)) {
         return false;

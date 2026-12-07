@@ -36,6 +36,7 @@ import 'package:data_sync/data_sync.dart'
     show
         FredClient,
         HealthchecksClient,
+        HealthchecksOnboarding,
         OfrClient,
         P0sHumanDecision,
         SupabaseAuth,
@@ -528,6 +529,11 @@ Future<OperatorRuntime?> openOperatorRuntime({
       openExternal: ops.openExternalUrl,
       // 🆕 R109 — 감시 보드의 바깥 대조(읽기 키 = 금고 · 없으면 보드가 «읽지 못했습니다»).
       watchdogRemote: HealthchecksClient(http.Client(), AndroidSecretVault()),
+      // 🆕 R307 — o_10 연결 확인(붙여 넣은 키 → 체크 만들기 · 첫 신호 → 통과 = 금고) · o_09 시험 알림 왕복(저장된 키).
+      healthchecksOnboarding: HealthchecksOnboarding(
+        http.Client(),
+        AndroidSecretVault(),
+      ),
       // 🆕 R118 — 키 검증 1단(통과 = 금고 저장) · 검증 HTTP = 모의 서버만.
       vault: AndroidSecretVault(),
       kisHttp: http.Client(),

@@ -176,3 +176,5 @@ export 'src/supabase/supabase_server_time.dart';
 export 'src/supabase/supabase_table_grants.dart'; // 🆕 부트스트랩 ⑦ 표 권한(13 R287 · 01 §8 미결 271)
 export 'src/supabase/supabase_x1_emergency.dart';
 export 'src/watchdog/healthchecks_client.dart';
+// 🆕 R307 — 온보딩 o_10 healthchecks.io 연결 · o_09 시험 알림 왕복(계약 v1.48 01 §56).
+export 'src/watchdog/healthchecks_onboarding.dart';

@@ -14,6 +14,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         CredentialKindCodes,
         GateBadge,
         GateState,
+        HealthchecksResultCodes,
+        NotifyTestResultCodes,
         OnboardingAction,
         OnboardingSlotIds,
         OnboardingStep,
@@ -312,7 +314,37 @@ const List<_Spec> _catalogue = <_Spec>[
     estimatedText: '약 8분',
     auto: _Place(StepRequirement.required_, 8),
     advisory: _Place(StepRequirement.required_, 8),
+    // 🆕 R307(계약 v1.48 01 §56 K452 · 표본 `m8/onboarding_step_detail_notify_send` · `_notify_confirm`) — 두 걸음 · 두 동작:
+    //    ① 보내기 = `connectionTest{NOTIFY_CHANNEL}`(시험 체크에 `/fail` → 진행 중) ② 받음 확인 = `notifyTestConfirm{}` → VERIFIED.
+    verificationLabel: '시험 알림 받음 확인',
+    inProgressLabel: '시험 알림을 보냈습니다 — 받았으면 받음 확인을 누르십시오',
+    whereText: 'healthchecks.io 프로젝트의 Integrations 화면에 이메일과 텔레그램을 붙여 둡니다.',
+    howText: '시험 알림을 한 번 보냅니다. 휴대폰과 메일에서 받은 것을 확인한 뒤 받음 확인을 누릅니다.',
+    verify: OnboardingAction(
+      id: SettingsActionId.connectionTest,
+      args: <String, String>{'target': ConnectionTargetCodes.notifyChannel},
+      label: '시험 알림 보내기',
+    ),
+    inProgressPhase: _Phase(
+      whereText: 'healthchecks.io 가 보낸 시험 알림(DOWN)을 이메일과 텔레그램에서 찾습니다.',
+      howText:
+          '받았으면 받음 확인을 누릅니다. 받지 못했으면 연동을 고친 뒤 다시 보냅니다. 확인하면 시험 체크를 정상으로 되돌립니다.',
+      verify: OnboardingAction(
+        id: SettingsActionId.notifyTestConfirm,
+        args: <String, String>{},
+        label: '받음 확인',
+      ),
+      secretSlotId: OnboardingSlotIds.notifyTest,
+    ),
     unknownGate: _conn,
+    // 🆕 R307 — 시험 체크 = o_10 의 키로 만든다(K458).
+    after: ('o_10', 'healthchecks.io 연결'),
+    failureTexts: <String, String>{
+      NotifyTestResultCodes.channelNone:
+          '붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내십시오.',
+      HealthchecksResultCodes.unauthorized:
+          '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하십시오.',
+    },
   ),
   _Spec(
     id: 'o_10',
@@ -322,7 +354,27 @@ const List<_Spec> _catalogue = <_Spec>[
     estimatedText: '약 5분',
     auto: _Place(StepRequirement.required_, 9),
     advisory: _Place(StepRequirement.required_, 9),
+    // 🆕 R307(계약 v1.48 01 §56 K454 · 표본 `m8/onboarding_step_detail_healthchecks`) — 두 키 → 목록 · 시험 체크 첫 신호 · 잡 체크 만들기 →
+    //    통과한 뒤에만 금고 → VERIFIED.
+    verificationLabel: '키 확인 · 감시 체크 만들기 · 첫 신호 1회',
+    whereText: 'healthchecks.io 프로젝트의 Settings → API Access 화면에서 API key(읽기쓰기)와 Ping key 를 만들어 복사합니다. 읽기 전용 키는 넣지 않습니다.',
+    howText: '키를 확인하고 운영 방식에 맞는 감시 체크를 만든 뒤 첫 신호를 한 번 보냅니다. 모두 통과해야 키를 저장합니다.',
+    verify: OnboardingAction(
+      id: SettingsActionId.connectionTest,
+      args: <String, String>{'target': ConnectionTargetCodes.healthchecks},
+      label: '연결 확인',
+    ),
+    secretSlotId: OnboardingSlotIds.healthchecksConnect,
     unknownGate: _conn,
+    // 🔴 실패 문장 = 진척 FAILED 로 적는 것(사람이 키 · 프로젝트를 고칠 것)만 — 입력 문제(망 0) · 망 · 서버 = 진척 그대로(결과 글자만).
+    failureTexts: <String, String>{
+      HealthchecksResultCodes.unauthorized:
+          '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.',
+      HealthchecksResultCodes.readOnlyKey:
+          '읽기 전용 키입니다. 읽기쓰기 API key 를 만들어 붙여 넣으십시오.',
+      HealthchecksResultCodes.checkLimit:
+          '체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 확인하십시오.',
+    },
   ),
   _Spec(
     id: 'o_11',
