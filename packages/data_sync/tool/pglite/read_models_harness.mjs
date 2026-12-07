@@ -397,9 +397,9 @@ if (rowsPath) {
       `op ${t} 기기 없음 · PENDING · RETIRED · anon = 0행(222 ⓕ K311)`);
   }
 
-  // 함수 = 계약 이름만 · 보안 꼴
+  // 함수 = 계약 이름만 · 보안 꼴(🆕 R339 D9e1 — device_retire · 01 §8 미결 228 ⓐ)
   const fns = (await db.query(`select p.proname n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' order by 1`)).rows.map(x => x.n);
-  ok(JSON.stringify(fns) === JSON.stringify(['command_open', 'command_status', 'lease_claim', 'lease_renew', 'lease_revoke', 'op_push', 'pairing_claim', 'pairing_revoke', 'pairing_ticket_issue', 'rm_push']), `public 함수 = ${fns.join(',')}`);
+  ok(JSON.stringify(fns) === JSON.stringify(['command_open', 'command_status', 'device_retire', 'lease_claim', 'lease_renew', 'lease_revoke', 'op_push', 'pairing_claim', 'pairing_revoke', 'pairing_ticket_issue', 'rm_push']), `public 함수 = ${fns.join(',')}`);
   const sec = await q1(`select prosecdef s, proconfig::text c from pg_proc where proname = 'op_push'`);
   ok(sec.s === true && sec.c.includes('search_path='), `op_push security definer · search_path (${sec.c})`);
 }
@@ -658,7 +658,7 @@ if (rowsPath) {
 
   // 함수 = 계약 이름만 · 보안 꼴
   const fns = (await rows(`select p.proname n, p.prosecdef d, p.provolatile v, p.proconfig::text c from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' order by 1`));
-  ok(JSON.stringify(fns.map(x => x.n)) === JSON.stringify(['command_open', 'command_status', 'lease_claim', 'lease_renew', 'lease_revoke', 'op_push', 'pairing_claim', 'pairing_revoke', 'pairing_ticket_issue', 'rm_push']), `public 함수 = ${fns.map(x => x.n).join(',')}`);
+  ok(JSON.stringify(fns.map(x => x.n)) === JSON.stringify(['command_open', 'command_status', 'device_retire', 'lease_claim', 'lease_renew', 'lease_revoke', 'op_push', 'pairing_claim', 'pairing_revoke', 'pairing_ticket_issue', 'rm_push']), `public 함수 = ${fns.map(x => x.n).join(',')}`);
   for (const f of fns.filter(x => ['pairing_claim', 'pairing_revoke', 'pairing_ticket_issue'].includes(x.n))) ok(f.d === true && f.c.includes('search_path='), `${f.n} security definer · search_path`);
   for (const f of fns.filter(x => ['command_open', 'command_status'].includes(x.n))) ok(f.d === false && f.v === 's' && f.c.includes('search_path='), `${f.n} security invoker · stable · search_path`);
 }

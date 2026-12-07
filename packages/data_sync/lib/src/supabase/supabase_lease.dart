@@ -17,6 +17,12 @@
 //    ② «쥔 epoch» = sync_state 행이 없거나 0 이면 이 기기의 첫 클레임 기록(`claimedEpoch` · 복구 카드 — 실전 원장은 simToAuto
 //    때 처음 생겨 온보딩 첫 클레임을 그 원장에 적을 수 없다) · 🔴 기록이 0 이면 여전히 자동 클레임 0 ·
 //    ③ 성공 기록이 SUPABASE 행의 상태(파생 FORK · PUSH_*)를 덮지 않는다(새 행만 OK · 같은 행 = 파생 대상 · 끈적 FORK).
+// 🆕 D9e1(설계 13 §8 R339 · 계약 v1.37 01 §46 K324 · K325 · 01 §8 미결 228 ⓑ) X1 계획 이전 리스 넘김 — [SupabaseLeaseRpc.retire]
+//    (`device_retire` · 옛 폰 «RETIRED 서명» · 성공 `expiresAtUtc` = **티켓 만료**) · [SupabaseLeaseRpc.claim] `ticketNonce`(새 폰 ·
+//    `p_ticket_nonce`). 받는 거부 = `LeaseRpcResultCodes` ∪ `LeaseHandoverResultCodes`(클레임 · 은퇴만 — 갱신 · 회수 = 앞 사전만).
+//    🔴 논스가 없으면 셋째 인자를 보내지 않는다 — 이주 SQL 전 서버(두 인자 `lease_claim`)에서도 지금 클레임이 그대로 돈다.
+//    🔴 이주 SQL 전 서버의 `device_retire` = PostgREST 404 → [LeaseRpcFailure.badResponse](HTTP 404 · 모름 쪽 · 은퇴 0).
+//    🔴 논스 평문 · 논스 해시는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다.
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,6 +31,9 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show
         Clock,
+        LeaseHandoverResultCodes,
+        LeaseHandoverRpcNames,
+        LeaseHandoverRpcParams,
         LeaseRpcColumns,
         LeaseRpcNames,
         LeaseRpcParams,
@@ -75,13 +84,13 @@ class LeaseRpcResult {
       epoch = null,
       expiresAtUtc = null;
 
-  /// 서버 거부 코드(`LeaseRpcResultCodes` · 성공 = null · 실패 = null).
+  /// 서버 거부 코드(`LeaseRpcResultCodes` · 🆕 클레임 · 은퇴 = `LeaseHandoverResultCodes` 도 · 성공 = null · 실패 = null).
   final String? code;
 
   /// 리스 epoch(서버 값).
   final int? epoch;
 
-  /// 리스 만료 시각(서버 `now()` 기준).
+  /// 리스 만료 시각(서버 `now()` 기준 · 🆕 [SupabaseLeaseRpc.retire] 성공 = 넘김 티켓 만료 시각).
   final DateTime? expiresAtUtc;
 
   /// 답을 못 받은 까닭(답했으면 null).
@@ -102,6 +111,18 @@ class LeaseRpcResult {
 
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
 
+/// 🆕 넘김 티켓 논스 해시 꼴(sha256 16진 64 · 소문자 — 서버 `device_retire` 와 같은 글자).
+final RegExp _nonceHash = RegExp(r'^[0-9a-f]{64}$');
+
+/// 갱신 · 회수가 받는 거부(앞 사전 5).
+const Set<String> _leaseCodes = LeaseRpcResultCodes.values;
+
+/// 🆕 클레임 · 은퇴가 받는 거부(앞 사전 5 ∪ 넘김 3).
+final Set<String> _handoverCodes = <String>{
+  ...LeaseRpcResultCodes.values,
+  ...LeaseHandoverResultCodes.values,
+};
+
 /// 🆕 리스 RPC 클라이언트(계약 표 이름 · 인자 · 반환 칸 그대로).
 class SupabaseLeaseRpc {
   /// 만든다 — 연결 칸 = [vault] · 접근 토큰 = [auth].
@@ -120,13 +141,23 @@ class SupabaseLeaseRpc {
   final Duration timeout;
 
   /// 클레임(첫 클레임 = [recoveryCodeHash] 필수 · 그 밖 = null).
+  ///
+  /// 🆕 [ticketNonce] = 넘김 티켓 논스 평문(새 폰 · QR 에서 읽은 값 · 🔴 쥐지 않는다) — 대기 티켓이 있으면 서버가 sha256 으로 대조한다
+  /// (`LEASE_TICKET_REQUIRED` · `LEASE_TICKET_INVALID` · `LEASE_TICKET_EXPIRED`). null = 셋째 인자를 보내지 않는다(이주 SQL 전 서버 그대로).
   Future<LeaseRpcResult> claim({
     required String deviceId,
     String? recoveryCodeHash,
-  }) => _call(LeaseRpcNames.claim, <String, Object?>{
-    LeaseRpcParams.deviceId: deviceId,
-    LeaseRpcParams.recoveryCodeHash: recoveryCodeHash,
-  });
+    String? ticketNonce,
+  }) {
+    if (ticketNonce != null && ticketNonce.isEmpty) {
+      throw ArgumentError.value('(가림)', 'ticketNonce', '빈칸 — 없으면 null');
+    }
+    return _call(LeaseRpcNames.claim, <String, Object?>{
+      LeaseRpcParams.deviceId: deviceId,
+      LeaseRpcParams.recoveryCodeHash: recoveryCodeHash,
+      if (ticketNonce != null) LeaseHandoverRpcParams.ticketNonce: ticketNonce,
+    }, _handoverCodes);
+  }
 
   /// 갱신(보유 ∧ 같은 epoch ∧ 만료 전).
   Future<LeaseRpcResult> renew({
@@ -135,7 +166,7 @@ class SupabaseLeaseRpc {
   }) => _call(LeaseRpcNames.renew, <String, Object?>{
     LeaseRpcParams.deviceId: deviceId,
     LeaseRpcParams.epoch: epoch,
-  });
+  }, _leaseCodes);
 
   /// 🆕 E11k-e3(R229) — 운영 기기 행 등록(자기 기기 · viewer · PENDING — 승격 = [claim] 성공 때 서버) ·
   /// null = 넣음 · 이미 있음(409) · 그 밖 = 실패 종류(로그인 사용자 id 없음 = [LeaseRpcFailure.notSignedIn]).
@@ -188,7 +219,34 @@ class SupabaseLeaseRpc {
     LeaseRpcParams.deviceId: deviceId,
     LeaseRpcParams.recoveryCode: recoveryCode,
     LeaseRpcParams.newRecoveryCodeHash: newRecoveryCodeHash,
-  });
+  }, _leaseCodes);
+
+  /// 🆕 옛 폰 은퇴(X1-2 «RETIRED 서명» · `device_retire` · 계약 v1.37 K324) — 한 트랜잭션: 이 기기 RETIRED · 리스 즉시 만료 · 넘김 티켓
+  /// 해시 · 만료. [epoch] = 이 기기가 쥔 리스 세대 · [ticketNonceHash] = 논스 sha256 16진 64(소문자 · 평문 0) · [ticketTtlMinutes] = 운영
+  /// 설정 `migration.ticket_ttl_minutes`(잠정 값 · 이 클라이언트가 값을 정하지 않는다). 성공 `expiresAtUtc` = **티켓 만료**(엔진
+  /// `TransferTicket.exp` 원천) · 같은 epoch 다시 부름 = 티켓 교체(재발급 · 응답 잃은 재시도). 꼴이 틀린 인자 = [ArgumentError](호출 0).
+  Future<LeaseRpcResult> retire({
+    required String deviceId,
+    required int epoch,
+    required String ticketNonceHash,
+    required int ticketTtlMinutes,
+  }) {
+    if (epoch < 1) {
+      throw ArgumentError.value(epoch, 'epoch', '1 이상(쥔 리스 세대)');
+    }
+    if (!_nonceHash.hasMatch(ticketNonceHash)) {
+      throw ArgumentError.value('(가림)', 'ticketNonceHash', 'sha256 16진 64 소문자');
+    }
+    if (ticketTtlMinutes < 1) {
+      throw ArgumentError.value(ticketTtlMinutes, 'ticketTtlMinutes', '1 이상');
+    }
+    return _call(LeaseHandoverRpcNames.retire, <String, Object?>{
+      LeaseRpcParams.deviceId: deviceId,
+      LeaseRpcParams.epoch: epoch,
+      LeaseHandoverRpcParams.ticketNonceHash: ticketNonceHash,
+      LeaseHandoverRpcParams.ticketTtlMinutes: ticketTtlMinutes,
+    }, _handoverCodes);
+  }
 
   Future<(Uri, String)?> _config() async {
     try {
@@ -231,7 +289,11 @@ class SupabaseLeaseRpc {
     }
   }
 
-  Future<LeaseRpcResult> _call(String name, Map<String, Object?> args) async {
+  Future<LeaseRpcResult> _call(
+    String name,
+    Map<String, Object?> args,
+    Set<String> codes,
+  ) async {
     final (Uri, String)? cfg = await _config();
     if (cfg == null) {
       return const LeaseRpcResult.failed(LeaseRpcFailure.config);
@@ -263,12 +325,12 @@ class SupabaseLeaseRpc {
     if (c != 200) {
       return LeaseRpcResult.failed(LeaseRpcFailure.badResponse, statusCode: c);
     }
-    return _parse(r) ??
+    return _parse(r, codes) ??
         LeaseRpcResult.failed(LeaseRpcFailure.badResponse, statusCode: c);
   }
 
-  /// 한 행(배열 한 칸 · 객체) → 결과 — 꼴 · 모르는 코드 = null.
-  static LeaseRpcResult? _parse(http.Response r) {
+  /// 한 행(배열 한 칸 · 객체) → 결과 — 꼴 · [codes] 밖 코드 = null.
+  static LeaseRpcResult? _parse(http.Response r, Set<String> codes) {
     Object? body = supabaseJsonOf(r);
     if (body is List) {
       if (body.length != 1) return null;
@@ -278,8 +340,7 @@ class SupabaseLeaseRpc {
     final Object? code = body[LeaseRpcColumns.code];
     final Object? epoch = body[LeaseRpcColumns.epoch];
     final Object? exp = body[LeaseRpcColumns.expiresAt];
-    if (code != null &&
-        (code is! String || !LeaseRpcResultCodes.values.contains(code))) {
+    if (code != null && (code is! String || !codes.contains(code))) {
       return null;
     }
     if (epoch != null && epoch is! int) return null;
