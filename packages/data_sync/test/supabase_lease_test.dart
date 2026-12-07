@@ -311,6 +311,275 @@ void main() {
     });
   });
 
+  // 🆕 D9e1(설계 13 §8 R339 · 계약 v1.37 01 §46 K324 · K325 · 01 §8 미결 228 ⓑ) — 계획 이전 리스 넘김 클라이언트.
+  group('🆕 리스 넘김(R339 D9e1)', () {
+    final String nonce = 'nonce-${'N' * 20}';
+    final String nonceHash = 'a1' * 32;
+    const String ticketExp = '2026-12-08T09:10:00+00:00';
+
+    test(
+      'retire = rest/v1/rpc/device_retire · 계약 인자 넷 · 성공 expiresAtUtc = 티켓 만료',
+      () async {
+        final _Rig r = _Rig()..reply = (_, _) => _row(null, 7, ticketExp);
+        final LeaseRpcResult res = await r.client.retire(
+          deviceId: _device,
+          epoch: 7,
+          ticketNonceHash: nonceHash,
+          ticketTtlMinutes: 10,
+        );
+        expect(res.granted, isTrue);
+        expect(res.epoch, 7);
+        expect(res.expiresAtUtc, DateTime.utc(2026, 12, 8, 9, 10));
+        expect(
+          r.rpc.single.url.path,
+          '/rest/v1/rpc/${LeaseHandoverRpcNames.retire}',
+        );
+        expect(r.rpc.single.url.path, '/rest/v1/rpc/device_retire');
+        expect(r.body(0), <String, Object?>{
+          LeaseRpcParams.deviceId: _device,
+          LeaseRpcParams.epoch: 7,
+          LeaseHandoverRpcParams.ticketNonceHash: nonceHash,
+          LeaseHandoverRpcParams.ticketTtlMinutes: 10,
+        });
+        expect(r.body(0).keys.toSet(), <String>{
+          'p_device_id',
+          'p_epoch',
+          'p_ticket_nonce_hash',
+          'p_ticket_ttl_minutes',
+        });
+      },
+    );
+
+    test('claim(ticketNonce:) = 셋째 인자 p_ticket_nonce · 🔴 null 이면 보내지 않는다(이주 전 서버 그대로)', () async {
+      final _Rig r = _Rig()..reply = (_, _) => _row(null, 8, _exp);
+      expect(
+        (await r.client.claim(deviceId: _device, ticketNonce: nonce)).granted,
+        isTrue,
+      );
+      expect(r.rpc[0].url.path, '/rest/v1/rpc/lease_claim');
+      expect(r.body(0), <String, Object?>{
+        'p_device_id': _device,
+        'p_recovery_code_hash': null,
+        'p_ticket_nonce': nonce,
+      });
+      await r.client.claim(deviceId: _device);
+      expect(r.body(1).keys.toSet(), <String>{
+        'p_device_id',
+        'p_recovery_code_hash',
+      });
+      expect(
+        r.body(1).containsKey(LeaseHandoverRpcParams.ticketNonce),
+        isFalse,
+      );
+    });
+
+    test('🔴 클레임 · 은퇴 = 넘김 거부 셋을 그 글자 그대로 받는다', () async {
+      for (final String code in <String>{
+        ...LeaseHandoverResultCodes.values,
+        ...LeaseRpcResultCodes.values,
+      }) {
+        final _Rig a = _Rig()..reply = (_, _) => _row(code, null, null);
+        final LeaseRpcResult c = await a.client.claim(
+          deviceId: _device,
+          ticketNonce: nonce,
+        );
+        expect(c.code, code, reason: 'claim $code');
+        expect(c.failure, isNull);
+        expect(c.granted, isFalse);
+        final _Rig b = _Rig()..reply = (_, _) => _row(code, 3, null);
+        final LeaseRpcResult t = await b.client.retire(
+          deviceId: _device,
+          epoch: 3,
+          ticketNonceHash: nonceHash,
+          ticketTtlMinutes: 10,
+        );
+        expect(t.code, code, reason: 'retire $code');
+        expect(t.failure, isNull);
+      }
+    });
+
+    test(
+      '🔴 갱신 · 회수 = 넘김 거부 글자를 모른다(badResponse — 그 RPC 는 그 글자를 내지 않는다)',
+      () async {
+        for (final String code in LeaseHandoverResultCodes.values) {
+          final _Rig a = _Rig()..reply = (_, _) => _row(code, 3, null);
+          final LeaseRpcResult n = await a.client.renew(
+            deviceId: _device,
+            epoch: 3,
+          );
+          expect(n.failure, LeaseRpcFailure.badResponse, reason: code);
+          expect(n.code, isNull);
+          final _Rig b = _Rig()..reply = (_, _) => _row(code, 3, null);
+          final LeaseRpcResult v = await b.client.revoke(
+            deviceId: _device,
+            recoveryCode: _recovery,
+            newRecoveryCodeHash: 'h' * 64,
+          );
+          expect(v.failure, LeaseRpcFailure.badResponse, reason: code);
+        }
+        final _Rig c = _Rig()..reply = (_, _) => _row('NOPE', 3, null);
+        expect(
+          (await c.client.retire(
+            deviceId: _device,
+            epoch: 3,
+            ticketNonceHash: nonceHash,
+            ticketTtlMinutes: 10,
+          )).failure,
+          LeaseRpcFailure.badResponse,
+        );
+      },
+    );
+
+    test(
+      '🔴 이주 SQL 전 서버 = device_retire 404 → badResponse(HTTP 404 · 은퇴 0)',
+      () async {
+        final _Rig r = _Rig()
+          ..reply = (_, _) => http.Response(
+            '{"code":"PGRST202","message":"Could not find the function"}',
+            404,
+          );
+        final LeaseRpcResult res = await r.client.retire(
+          deviceId: _device,
+          epoch: 3,
+          ticketNonceHash: nonceHash,
+          ticketTtlMinutes: 10,
+        );
+        expect(res.failure, LeaseRpcFailure.badResponse);
+        expect(res.statusCode, 404);
+        expect(res.granted, isFalse);
+      },
+    );
+
+    for (final (
+          String name,
+          Future<LeaseRpcResult> Function(SupabaseLeaseRpc) call,
+        )
+        in <(String, Future<LeaseRpcResult> Function(SupabaseLeaseRpc))>[
+          (
+            'epoch 0',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 0,
+              ticketNonceHash: nonceHash,
+              ticketTtlMinutes: 10,
+            ),
+          ),
+          (
+            '해시 대문자',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: nonceHash.toUpperCase(),
+              ticketTtlMinutes: 10,
+            ),
+          ),
+          (
+            '해시 63자',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: nonceHash.substring(1),
+              ticketTtlMinutes: 10,
+            ),
+          ),
+          (
+            '해시 65자',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: '${nonceHash}0',
+              ticketTtlMinutes: 10,
+            ),
+          ),
+          (
+            '해시 = 평문 논스',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: nonce,
+              ticketTtlMinutes: 10,
+            ),
+          ),
+          (
+            'TTL 0',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: nonceHash,
+              ticketTtlMinutes: 0,
+            ),
+          ),
+          (
+            'TTL 음수',
+            (SupabaseLeaseRpc c) => c.retire(
+              deviceId: _device,
+              epoch: 3,
+              ticketNonceHash: nonceHash,
+              ticketTtlMinutes: -5,
+            ),
+          ),
+          (
+            '빈 논스',
+            (SupabaseLeaseRpc c) => c.claim(deviceId: _device, ticketNonce: ''),
+          ),
+        ]) {
+      test('🔴 $name = ArgumentError · RPC 0 · 🔴 오류 글자에 논스 · 해시 0', () async {
+        final _Rig r = _Rig()..reply = (_, _) => _row(null, 3, _exp);
+        Object? err;
+        try {
+          await call(r.client);
+        } on ArgumentError catch (e) {
+          err = e;
+        }
+        expect(err, isA<ArgumentError>());
+        expect(r.rpc, isEmpty);
+        expect(err.toString(), isNot(contains(nonce)));
+        expect(err.toString(), isNot(contains(nonceHash)));
+        expect(err.toString(), isNot(contains(nonceHash.toUpperCase())));
+      });
+    }
+
+    test('경계 — 해시 64자 소문자 · TTL 1 · epoch 1 = 보낸다', () async {
+      final _Rig r = _Rig()..reply = (_, _) => _row(null, 1, ticketExp);
+      final LeaseRpcResult res = await r.client.retire(
+        deviceId: _device,
+        epoch: 1,
+        ticketNonceHash: '0123456789abcdef' * 4,
+        ticketTtlMinutes: 1,
+      );
+      expect(res.granted, isTrue);
+      expect(r.rpc, hasLength(1));
+    });
+
+    test('🔴 결과 문자열에 논스 · 논스 해시 0', () async {
+      final _Rig r = _Rig()
+        ..reply = (_, _) =>
+            _row(LeaseHandoverResultCodes.ticketInvalid, null, null);
+      final LeaseRpcResult c = await r.client.claim(
+        deviceId: _device,
+        ticketNonce: nonce,
+      );
+      expect(c.toString(), 'LeaseRpcResult(LEASE_TICKET_INVALID · epoch null)');
+      final _Rig t = _Rig()..reply = (_, _) => _row(null, 3, ticketExp);
+      final LeaseRpcResult res = await t.client.retire(
+        deviceId: _device,
+        epoch: 3,
+        ticketNonceHash: nonceHash,
+        ticketTtlMinutes: 10,
+      );
+      for (final String s in <String>[
+        nonce,
+        nonceHash,
+        _access(1),
+        _ref,
+        _pub,
+      ]) {
+        expect(c.toString(), isNot(contains(s)));
+        expect(res.toString(), isNot(contains(s)));
+      }
+    });
+  });
+
   group('원격 리스 판정', () {
     late Directory dir;
     late Database db;
