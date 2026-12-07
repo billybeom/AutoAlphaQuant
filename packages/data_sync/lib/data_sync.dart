@@ -135,6 +135,8 @@ export 'src/market/seed_bundle.dart';
 export 'src/market/series_clients.dart';
 export 'src/migration/gap_rebuild_store.dart';
 // 🆕 R336 D9b — GitHub 비공개 아카이브 저장소(ArchiveRemote 실물 · 비공개만 쓰기 · force 0 · 토큰 = 금고 · 부르는 곳 = 다음 조각).
+// 🆕 R308 — 온보딩 o_08 GitHub 연결(꼴 → 저장소 읽기 · 공개 거부 → 빈 커밋 → 통과 뒤에만 저장 · 이름 = 금고 밖 파일).
+export 'src/migration/github_archive_onboarding.dart';
 export 'src/migration/github_archive_remote.dart';
 // 🆕 E11q-c2 — M9 S09 백업 지점 목록 · 화면 사실 · «지금 백업»(설계 13 §8 R201 · 미결 199).
 export 'src/migration/ledger_backup_points.dart';

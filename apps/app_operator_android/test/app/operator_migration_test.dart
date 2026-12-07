@@ -22,6 +22,8 @@ import 'package:core_engine/core_engine.dart'
     show
         BiometricOutcome,
         OperationsConfig,
+        ReissueItem,
+        SecretId,
         TrustedClock,
         X1ScreenTexts,
         kX1D03Card,
@@ -360,6 +362,29 @@ void main() {
     );
     expect(res.reasonCode, SettingsResultCodes.biometricUnavailable);
     expect(asked, <BiometricPurpose>[BiometricPurpose.x1Migration]);
+  });
+
+  test('🆕 R308(01 §8 362 ⓑ) — 재발급 옛 지문 칸 = KIS 앱키 셋 · 감시 핑 키 · GitHub o_08 토큰 · 나머지 0', () {
+    expect(
+      <String, List<String>>{
+        for (final ReissueItem i in ReissueItem.values)
+          i.wire: <String>[
+            for (final SecretId s in x1PriorSecretIdsOf(i)) s.value,
+          ],
+      },
+      <String, List<String>>{
+        'KIS_APP_KEY': <String>[
+          'kis.paper.app_key',
+          'kis.live.app_key',
+          'kis.isa.app_key',
+        ],
+        'MESSENGER_TOKEN': <String>[],
+        'WATCHDOG_PING_KEY': <String>['healthchecks.ping_key'],
+        'GITHUB_PAT': <String>['github.archive_token'],
+        'SUPABASE_SESSION': <String>[],
+        'GOOGLE_ACCESS': <String>[],
+      },
+    );
   });
 
   group('🆕 E16t3c 비상 앞쪽', () {

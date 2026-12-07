@@ -449,6 +449,12 @@ void main() {
       expect(rt, isNotNull);
       rt!.files.close();
       expect(refused, isEmpty);
+      // 🆕 R308 — o_08 흐름 · 이름 자리 = 금고 밖 · 원장 폴더 밖(noBackup/settings · 01 §8 362 ⓐ).
+      expect(rt.githubArchiveOnboarding, isNotNull);
+      expect(
+        rt.githubArchiveRepo?.path,
+        '${root.path}/no_backup/settings/github_archive.json',
+      );
       spoil(LedgerFile.sim);
       expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
     });

@@ -21,6 +21,8 @@ import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/main.dart';
 import 'package:app_operator_android/safety/biometric_sign_field.dart';
+import 'package:app_operator_android/secret/github_archive_connect_field.dart'
+    show GithubArchiveConnectField;
 import 'package:app_operator_android/secret/healthchecks_connect_field.dart'
     show HealthchecksConnectField;
 import 'package:app_operator_android/secret/kis_key_set_field.dart';
@@ -64,6 +66,8 @@ import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
         DeviceDraftStore,
+        GithubArchiveOnboarding,
+        GithubArchiveRepoFile,
         P0sHumanDecision,
         SqliteAlertSink,
         SqliteConfigVersionStore,
@@ -895,7 +899,7 @@ void main() {
     disposed = true;
   });
 
-  test('🔴 온보딩 슬롯 빌더(R115) = 주입됨 · SECRET_KIS_MOCK = 키 세트 칸(실행 묶음의 넘김 · 캡처 막기) · 🆕 PLEDGE_WRITE = 서약 칸(R157) · 🆕 BIOMETRIC_SIGN = 생체 서명 칸(R159) · 🆕 SECRET_SUPABASE_CONNECT = Supabase 연결 칸(R206) · 🆕 SECRET_SUPABASE_LOGIN = 로그인 칸(R216) · 🆕 SECRET_HEALTHCHECKS = healthchecks 칸 · SECRET_NOTIFY_TEST = 시험 알림 칸(R307) · 나머지 = 자리 부재', () {
+  test('🔴 온보딩 슬롯 빌더(R115) = 주입됨 · SECRET_KIS_MOCK = 키 세트 칸(실행 묶음의 넘김 · 캡처 막기) · 🆕 PLEDGE_WRITE = 서약 칸(R157) · 🆕 BIOMETRIC_SIGN = 생체 서명 칸(R159) · 🆕 SECRET_SUPABASE_CONNECT = Supabase 연결 칸(R206) · 🆕 SECRET_SUPABASE_LOGIN = 로그인 칸(R216) · 🆕 SECRET_HEALTHCHECKS = healthchecks 칸 · SECRET_NOTIFY_TEST = 시험 알림 칸(R307) · 🆕 SECRET_GITHUB_ARCHIVE = GitHub 칸(R308) · 나머지 = 자리 부재', () {
     final ShellSlotBuilder? b = container.read(
       shellOnboardingSlotBuilderProvider,
     );
@@ -934,6 +938,13 @@ void main() {
       } else if (id == OnboardingSlotIds.notifyTest) {
         // 🆕 R307 — o_09 진행 중 칸(동작 주입을 지켜보는 Consumer — 칸 자체는 secret 시험).
         expect(w, isA<Consumer>());
+      } else if (id == OnboardingSlotIds.githubArchive) {
+        // 🆕 R308 — o_08 저장소 이름 · 토큰 칸(같은 넘김 · 클립보드 정리 · 캡처 막기).
+        expect(w, isA<GithubArchiveConnectField>());
+        final GithubArchiveConnectField g = w as GithubArchiveConnectField;
+        expect(identical(g.handoff, rt.secrets), true);
+        expect(identical(g.janitor, rt.clipboard), true);
+        expect(identical(g.secure, rt.secure), true);
       } else {
         expect(w.key, const Key('m4-slot-absent'), reason: id);
       }
@@ -964,6 +975,32 @@ void main() {
       expect(identical(c.read(shellOnboardingActionsProvider), a), true);
       // 🆕 리뷰 3차 H1-1(R261) — 온보딩 마무리 뒤 깨어남 창구 = 실행 묶음의 것.
       expect((a! as OperatorSettingsActions).wake, withVault.wakeNow);
+      // 🆕 R308 — o_08 흐름 · 이름 자리 = 실행 묶음의 것(없으면 null = 구현 없음).
+      expect((a as OperatorSettingsActions).github, isNull);
+      expect(a.githubRepo, isNull);
+      final GithubArchiveOnboarding gh = GithubArchiveOnboarding(
+        MockClient((http.Request r) async => http.Response('', 500)),
+      );
+      final GithubArchiveRepoFile repo = GithubArchiveRepoFile('unused.json');
+      final ProviderContainer wired = ProviderContainer(
+        overrides: operatorShellOverrides(
+          OperatorRuntime(
+            files: files,
+            clock: clock,
+            vault: MemorySecretVault(),
+            kisHttp: MockClient(
+              (http.Request r) async => http.Response('', 500),
+            ),
+            githubArchiveOnboarding: gh,
+            githubArchiveRepo: repo,
+          ),
+        ),
+      );
+      addTearDown(wired.dispose);
+      final OperatorSettingsActions w =
+          wired.read(settingsActionsProvider)! as OperatorSettingsActions;
+      expect(identical(w.github, gh), true);
+      expect(identical(w.githubRepo, repo), true);
     },
   );
 
