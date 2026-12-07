@@ -7,6 +7,9 @@
 //    ⑨ 커밋 실패 = 던짐 · sync_state 0 · 다시 하면 올라감 ⑩ 🔴 옛 폰 → 원격 → 새 폰: 마지막 커밋의 스냅숏 + 원격 체크포인트 = 복원 통과 ·
 //    앞 커밋의 스냅숏 = RESTORE_ROLLBACK(원격 체크포인트가 앞섰다) ⑪ 스냅숏 칸 = 돌 때마다 비우고 끝나면 지움 · 칸 밖은 그대로
 //    ⑫ 하루 상한 = GITHUB 재생성 셈(오늘만) ⑬ 모의 = `sim/` 아카이브만 ⑭ 같은 매니페스트 = 다시 싣지 않음 · 한 글자 다름 = 충돌.
+// 🆕 R338 D9d ⑮ «지금 백업» 지점 — 원격 최신 = 지점만 한 커밋 · 원격 뒤 = 날 + 준 지점 한 커밋(새로 뜨지 않음) · 같은 매니페스트 =
+//    커밋 0 · 다른 매니페스트 = 충돌 · 리스 아님 = 미룸 · 올리기 꺼짐 = 지점 0 · 머리 다름(날 · 체인 · epoch) = RESTORE_ROLLBACK · 시크릿 ·
+//    지점 못 만듦 = 원격 0 · 전송 실패 = pushFailed(지점은 남음) · 모의 = ArgumentError · 🔴 새 폰 복원 통과.
 // 🟡 같은 뜻 변이 1 — FORK 기록의 «바뀌었나»를 늘 참으로: FORK · 봉인 상태는 그 앞에서 이미 건너뛰어 거짓이 나올 길이 없다.
 
 import 'dart:convert';
@@ -131,6 +134,7 @@ void main() {
     bool? upload = true,
     int cap = 1,
     _Remote? to,
+    LedgerSnapshot? point,
   }) => job(cap: cap, to: to).run(
     deviceId: device,
     epoch: epoch,
@@ -141,7 +145,42 @@ void main() {
     backupUpload: upload,
     staging: staging,
     scratch: scratch,
+    point: point,
   );
+
+  Directory backupDir() => Directory('${dir.path}/backup');
+
+  Future<BackupNowResult> backupNow({
+    LeaseVerdict lease = LeaseVerdict.valid,
+    bool? upload = true,
+  }) => job().backupNow(
+    deviceId: _dev,
+    epoch: _epoch,
+    lease: () async {
+      leaseCalls++;
+      return lease;
+    },
+    backupUpload: upload,
+    dir: backupDir(),
+    staging: staging,
+    scratch: scratch,
+  );
+
+  /// 원격 [name] 을 새 폰에 받아 복원(원격 체크포인트로) — 거부 코드(null = 통과).
+  Future<String?> restoreReject(String name) async {
+    final Directory phone = Directory('${dir.path}/phone_$name')..createSync();
+    final RemoteBackupFetchResult got = await fetchRemoteBackup(
+      remote,
+      name,
+      inbox: Directory('${phone.path}/inbox')..createSync(),
+    );
+    return restoreLiveLedger(
+      got.snapshot!,
+      ledgerDir: phone.path,
+      archive: await remoteArchiveCheckpointOf(remote),
+      scratch: Directory('${phone.path}/scratch')..createSync(),
+    ).rejectCode;
+  }
 
   ResultSet github() => db.select(
     "SELECT status, last_ok_at, operator_epoch FROM sync_state WHERE target = 'GITHUB'",
@@ -735,6 +774,295 @@ void main() {
       expect(r.snapshotReject, isNull);
       expect(backupFiles(), before);
       expect(remote.messages.single, isNot(contains('backup')));
+    });
+  });
+
+  group('🆕 «지금 백업» 지점(R338 D9d)', () {
+    test(
+      '원격 최신 = 지점만 한 커밋(날 0 · 리스 1번) · 같은 머리 → 새 폰 복원 통과(일일 커밋 지점도)',
+      () async {
+        stampAndArchive('2026-11-02');
+        final String daily = (await run()).snapshotName!;
+        clock.at = _t1.add(const Duration(minutes: 5));
+        leaseCalls = 0;
+        final BackupNowResult r = await backupNow();
+        expect(r.take.rejectCode, isNull);
+        expect(r.pushFailed, isFalse);
+        final ArchivePushReport p = r.push!;
+        final String name = backupSnapshotNameOf(clock.at);
+        expect(p.inSync, isTrue);
+        expect(p.relation, DerivedRelation.inSync);
+        expect(p.pushedDays, isEmpty);
+        expect(p.snapshotName, name);
+        expect(p.committed, isTrue);
+        expect(p.toString(), contains('원격 최신 + 스냅숏)'));
+        expect(leaseCalls, 1);
+        expect(remote.commits, 2);
+        expect(
+          remote.commitsMade.last.keys.toList()..sort(),
+          <String>[
+            backupRemoteManifestPath(name),
+            backupRemoteSnapshotPath(name),
+          ]..sort(),
+        );
+        expect(remote.messages.last, startsWith('backup $name (2026-11-02 · '));
+        expect(
+          remote.files[backupRemoteSnapshotPath(name)],
+          File('${backupDir().path}/$name.sqlite').readAsBytesSync(),
+        );
+        expect(await restoreReject(name), isNull);
+        expect(await restoreReject(daily), isNull);
+        expect(github().single['status'], 'OK');
+        expect(github().single['last_ok_at'], clock.at.toIso8601String());
+      },
+    );
+
+    test('원격이 뒤 = 날 + **준 지점** 한 커밋(새로 뜨지 않음 — 이름 = 지점 시각) · 복원 통과', () async {
+      stampAndArchive('2026-11-02');
+      final LedgerSnapshot point = takeLedgerBackup(
+        db,
+        dir: backupDir(),
+        scratch: scratch,
+        archive: ArchiveCheckpoint.parse(local('archive/checkpoint.json')),
+        deviceId: _dev,
+        operatorEpoch: _epoch,
+        nowUtc: _t1,
+      ).snapshot!;
+      clock.at = _t1.add(const Duration(minutes: 3));
+      final ArchivePushReport p = await run(point: point);
+      final String name = backupSnapshotNameOf(_t1);
+      expect(p.relation, DerivedRelation.empty);
+      expect(p.pushedDays, <String>['2026-11-02']);
+      expect(p.snapshotName, name);
+      expect(remote.commits, 1);
+      expect(remote.messages.single, endsWith(' + backup $name'));
+      expect(backupFiles(), <String>[
+        backupRemoteManifestPath(name),
+        backupRemoteSnapshotPath(name),
+      ]);
+      expect(
+        remote.files[backupRemoteSnapshotPath(name)],
+        point.file.readAsBytesSync(),
+      );
+      expect(
+        Directory('${staging.path}/$kArchiveSnapshotSlot').existsSync(),
+        isFalse,
+      );
+      expect(await restoreReject(name), isNull);
+    });
+
+    test('같은 지점을 다시(원격 최신) = 같은 매니페스트 → 커밋 0 · 거부 아님', () async {
+      stampAndArchive('2026-11-02');
+      final BackupNowResult first = await backupNow();
+      expect(first.push!.pushedDays, <String>['2026-11-02']);
+      final ArchivePushReport again = await run(point: first.take.snapshot);
+      expect(again.inSync, isTrue);
+      expect(again.snapshotName, isNull);
+      expect(again.snapshotReject, isNull);
+      expect(again.committed, isFalse);
+      expect(again.toString(), contains('원격 최신)'));
+      expect(remote.commits, 1);
+    });
+
+    test(
+      '원격 최신 · 같은 이름 다른 매니페스트 = BACKUP_REMOTE_CONFLICT · 커밋 0 · 덮지 않음',
+      () async {
+        stampAndArchive('2026-11-02');
+        await run();
+        clock.at = _t1.add(const Duration(minutes: 7));
+        final String name = backupSnapshotNameOf(clock.at);
+        remote.files[backupRemoteManifestPath(name)] = _b('{"other":true}\n');
+        final BackupNowResult r = await backupNow();
+        expect(r.push!.snapshotReject, BackupRemoteCodes.remoteConflict);
+        expect(r.push!.committed, isFalse);
+        expect(
+          r.push!.toString(),
+          contains('원격 최신 · 스냅숏 BACKUP_REMOTE_CONFLICT)'),
+        );
+        expect(remote.commits, 1);
+        expect(
+          utf8.decode(remote.files[backupRemoteManifestPath(name)]!),
+          '{"other":true}\n',
+        );
+      },
+    );
+
+    test('원격 최신 · 리스 아님 = 미룸 · 커밋 0 · 지점은 이 폰에 · OK 시각은 다시', () async {
+      stampAndArchive('2026-11-02');
+      await run();
+      clock.at = _t1.add(const Duration(minutes: 9));
+      final BackupNowResult r = await backupNow(lease: LeaseVerdict.unknown);
+      expect(r.push!.hold, DerivedHoldReason.leaseNotValid);
+      expect(r.push!.committed, isFalse);
+      expect(remote.commits, 1);
+      expect(r.take.snapshot!.manifestFile.existsSync(), isTrue);
+      expect(github().single['last_ok_at'], clock.at.toIso8601String());
+    });
+
+    test('올리기 꺼짐 = 지점 0(원격 뒤 = 아카이브만 · 원격 최신 = 커밋 0 · 리스 묻지 않음) · BACKUP_UPLOAD_OFF', () async {
+      stampAndArchive('2026-11-02');
+      final BackupNowResult behind = await backupNow(upload: false);
+      expect(behind.push!.pushedDays, <String>['2026-11-02']);
+      expect(behind.push!.snapshotReject, BackupRemoteCodes.uploadOff);
+      expect(backupFiles(), isEmpty);
+      clock.at = _t1.add(const Duration(minutes: 2));
+      leaseCalls = 0;
+      final BackupNowResult same = await backupNow(upload: null);
+      expect(same.push!.inSync, isTrue);
+      expect(same.push!.snapshotReject, BackupRemoteCodes.uploadOff);
+      expect(leaseCalls, 0);
+      expect(remote.commits, 1);
+      expect(same.take.snapshot, isNotNull);
+    });
+
+    test('🔴 지점 머리 ≠ 로컬 체크포인트(날 · 체인 · epoch) = RESTORE_ROLLBACK — 원격 뒤 = 아카이브만 · 원격 최신 = 커밋 0', () async {
+      stampAndArchive('2026-11-02');
+      final LedgerSnapshot old = takeLedgerBackup(
+        db,
+        dir: backupDir(),
+        scratch: scratch,
+        archive: ArchiveCheckpoint.parse(local('archive/checkpoint.json')),
+        deviceId: _dev,
+        operatorEpoch: _epoch,
+        nowUtc: _t1,
+      ).snapshot!;
+      // 머리 셋 중 하나만 다름(날 · 체인 · epoch).
+      LedgerSnapshot withHead({String? date, String? chain, int? epoch}) {
+        final BackupManifest m = old.manifest;
+        return LedgerSnapshot(
+          file: old.file,
+          manifestFile: old.manifestFile,
+          manifest: BackupManifest(
+            sha256: m.sha256,
+            chainHash: chain ?? m.chainHash,
+            authoredDate: date ?? m.authoredDate,
+            schemaVersion: m.schemaVersion,
+            hashFormatVersion: m.hashFormatVersion,
+            operatorEpoch: epoch ?? m.operatorEpoch,
+            writerDeviceId: m.writerDeviceId,
+          ),
+        );
+      }
+
+      for (final LedgerSnapshot off in <LedgerSnapshot>[
+        withHead(date: '2026-11-01'),
+        withHead(chain: '0' * 64),
+        withHead(epoch: _epoch + 1),
+      ]) {
+        expect(
+          (await run(point: off)).snapshotReject,
+          BackupResultCodes.rollback,
+        );
+      }
+      expect(backupFiles(), isEmpty);
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      final ArchivePushReport a = await run(point: old);
+      expect(a.pushedDays, <String>['2026-11-03', '2026-11-04']);
+      expect(a.snapshotReject, BackupResultCodes.rollback);
+      expect(a.snapshotName, isNull);
+      expect(backupFiles(), isEmpty);
+      final ArchivePushReport b = await run(point: old);
+      expect(b.inSync, isTrue);
+      expect(b.snapshotReject, BackupResultCodes.rollback);
+      expect(remote.commits, 2);
+    });
+
+    test('🔴 지점에만 있는 토큰 꼴(원격 최신) = BACKUP_SECRET_BLOCKED(건수) · 커밋 0', () async {
+      stampAndArchive('2026-11-02');
+      db.execute(
+        'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+        "VALUES ('x', ?, NULL, 0, 'OK')",
+        <Object?>['ghp_${'a' * 36}'],
+      );
+      await run();
+      clock.at = _t1.add(const Duration(minutes: 3));
+      final BackupNowResult r = await backupNow();
+      expect(r.push!.snapshotReject, BackupRemoteCodes.secretBlocked);
+      expect(r.push!.secretFindings, greaterThan(0));
+      expect(r.push!.committed, isFalse);
+      expect(backupFiles(), isEmpty);
+    });
+
+    test('🔴 지점에만 있는 금고 값(원격 최신) = BACKUP_SECRET_BLOCKED · 커밋 0', () async {
+      stampAndArchive('2026-11-02');
+      await run();
+      const String secret = 'vault-only-value-7f3a9c1e5b2d8046';
+      vault = MemorySecretVault(<String, String>{
+        'github.archive_token': secret,
+      });
+      db.execute(
+        'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+        "VALUES ('y', ?, NULL, 0, 'OK')",
+        <Object?>[secret],
+      );
+      clock.at = _t1.add(const Duration(minutes: 4));
+      final BackupNowResult r = await backupNow();
+      expect(r.push!.snapshotReject, BackupRemoteCodes.secretBlocked);
+      expect(r.push!.secretFindings, greaterThan(0));
+      expect(r.push!.toString(), isNot(contains(secret)));
+      expect(remote.commits, 1);
+    });
+
+    test('지점을 못 만들면 원격 0(스탬프 없음 · 아카이브가 정본보다 뒤)', () async {
+      final BackupNowResult none = await backupNow();
+      expect(none.take.snapshot, isNull);
+      expect(none.take.rejectCode, isNotNull);
+      expect(none.push, isNull);
+      expect(none.pushFailed, isFalse);
+      stampAndArchive('2026-11-02');
+      clock.at = _t2;
+      LedgerHashStamper(db, clock: clock).stampThrough('2026-11-04');
+      final BackupNowResult behind = await backupNow();
+      expect(behind.take.rejectCode, BackupResultCodes.rollback);
+      expect(behind.push, isNull);
+      expect(remote.reads, 0);
+      expect(leaseCalls, 0);
+    });
+
+    test(
+      '전송 실패 · 원격 체크포인트 꼴 틀림 = pushFailed(던지지 않음) · 지점은 이 폰에 · sync_state 0',
+      () async {
+        stampAndArchive('2026-11-02');
+        remote.failCommit = true;
+        final BackupNowResult r = await backupNow();
+        expect(r.pushFailed, isTrue);
+        expect(r.push, isNull);
+        expect(r.take.snapshot!.file.existsSync(), isTrue);
+        expect(github(), isEmpty);
+        expect(remote.commits, 0);
+        remote.failCommit = false;
+        remote.files['archive/checkpoint.json'] = _b('{"x":1}\n');
+        clock.at = _t1.add(const Duration(minutes: 1));
+        final BackupNowResult bad = await backupNow();
+        expect(bad.pushFailed, isTrue);
+        expect(bad.take.snapshot, isNotNull);
+      },
+    );
+
+    test('모의 원장에 지점 = ArgumentError', () async {
+      stampAndArchive('2026-11-02');
+      final LedgerSnapshot p = (await backupNow(upload: false)).take.snapshot!;
+      await expectLater(
+        ArchiveRemoteSyncJob(
+          db,
+          clock: clock,
+          root: root.path,
+          mode: RunMode.simInternal,
+          remote: remote,
+          vault: vault,
+          derivedResyncDailyCap: 1,
+        ).run(
+          deviceId: _dev,
+          epoch: _epoch,
+          lease: () async => LeaseVerdict.valid,
+          backupUpload: true,
+          staging: staging,
+          scratch: scratch,
+          point: p,
+        ),
+        throwsArgumentError,
+      );
     });
   });
 
