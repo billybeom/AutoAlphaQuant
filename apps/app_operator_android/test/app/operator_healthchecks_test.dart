@@ -108,63 +108,77 @@ class _Hc {
     final List<String> seg = r.url.pathSegments
         .where((String s) => s.isNotEmpty)
         .toList();
-    if (r.url.host == 'hc-ping.com') {
-      final String slug = seg[1];
-      final String st = seg.length > 2 ? seg[2] : 'success';
-      log.add('PING $slug $st');
-      if (seg[0] != _pingKey || !checks.containsKey(slug)) {
-        return http.Response('not found', 404);
-      }
-      checks[slug] = (
-        uuid: checks[slug]!.uuid,
-        status: st == 'fail' ? 'down' : 'up',
-      );
-      return http.Response('OK', 200);
+    if (r.url.host == 'hc-ping.com') return _ping(seg);
+    if (r.headers['X-Api-Key'] != _apiKey) return _unauthorized();
+    return switch ((r.method, seg.last)) {
+      ('GET', 'channels') => _channels(),
+      ('GET', 'checks') => _list(r.url.queryParameters['slug']),
+      ('POST', 'checks') => _ensure(r.body),
+      ('POST', 'pause') => _pause(seg[seg.length - 2]),
+      _ => http.Response('?', 500),
+    };
+  }
+
+  http.Response _ping(List<String> seg) {
+    final String slug = seg[1];
+    final String st = seg.length > 2 ? seg[2] : 'success';
+    log.add('PING $slug $st');
+    if (seg[0] != _pingKey || !checks.containsKey(slug)) {
+      return http.Response('not found', 404);
     }
-    if (r.headers['X-Api-Key'] != _apiKey) {
-      log.add('401');
-      return http.Response('wrong api key', 401);
+    checks[slug] = (
+      uuid: checks[slug]!.uuid,
+      status: st == 'fail' ? 'down' : 'up',
+    );
+    return http.Response('OK', 200);
+  }
+
+  http.Response _unauthorized() {
+    log.add('401');
+    return http.Response('wrong api key', 401);
+  }
+
+  http.Response _channels() {
+    log.add('CHANNELS');
+    return _json(<String, Object?>{
+      'channels': List<Object?>.generate(
+        channels,
+        (int _) => <String, Object?>{'kind': 'email'},
+      ),
+    });
+  }
+
+  http.Response _list(String? slug) {
+    log.add(slug == null ? 'LIST' : 'FIND');
+    return _json(<String, Object?>{
+      'checks': checks.keys
+          .where((String s) => slug == null || s == slug)
+          .map(_row)
+          .toList(),
+    });
+  }
+
+  http.Response _ensure(String body) {
+    final String slug =
+        (jsonDecode(body) as Map<String, Object?>)['slug']! as String;
+    log.add('ENSURE $slug');
+    final bool exists = checks.containsKey(slug);
+    if (!exists) {
+      checks[slug] = (uuid: _uuidOf(checks.length), status: 'new');
     }
-    if (r.method == 'GET' && seg.last == 'channels') {
-      log.add('CHANNELS');
-      return _json(<String, Object?>{
-        'channels': <Object?>[
-          for (int i = 0; i < channels; i++) <String, Object?>{'kind': 'email'},
-        ],
-      });
-    }
-    if (r.method == 'GET' && seg.last == 'checks') {
-      final String? slug = r.url.queryParameters['slug'];
-      log.add(slug == null ? 'LIST' : 'FIND');
-      return _json(<String, Object?>{
-        'checks': <Object?>[
-          for (final String s in checks.keys)
-            if (slug == null || s == slug) _row(s),
-        ],
-      });
-    }
-    if (r.method == 'POST' && seg.last == 'checks') {
-      final String slug =
-          (jsonDecode(r.body) as Map<String, Object?>)['slug']! as String;
-      log.add('ENSURE $slug');
-      final bool exists = checks.containsKey(slug);
-      if (!exists) {
-        checks[slug] = (uuid: _uuidOf(checks.length), status: 'new');
-      }
-      return _json(_row(slug), exists ? 200 : 201);
-    }
-    if (r.method == 'POST' && seg.last == 'pause') {
-      final String slug = checks.entries
-          .singleWhere(
-            (MapEntry<String, ({String uuid, String status})> e) =>
-                e.value.uuid == seg[seg.length - 2],
-          )
-          .key;
-      log.add('PAUSE $slug');
-      checks[slug] = (uuid: checks[slug]!.uuid, status: 'paused');
-      return _json(_row(slug));
-    }
-    return http.Response('?', 500);
+    return _json(_row(slug), exists ? 200 : 201);
+  }
+
+  http.Response _pause(String uuid) {
+    final String slug = checks.entries
+        .singleWhere(
+          (MapEntry<String, ({String uuid, String status})> e) =>
+              e.value.uuid == uuid,
+        )
+        .key;
+    log.add('PAUSE $slug');
+    checks[slug] = (uuid: checks[slug]!.uuid, status: 'paused');
+    return _json(_row(slug));
   }
 }
 
@@ -511,19 +525,20 @@ void main() {
   test('🔴 FAILED 로 적는 코드 = 엔진 카탈로그 실패 문장 = 결과 글자', () {
     String? failureText(String step, String code) => onboardingStepsVmOf(
       mode: OperatingMode.autoTrade,
-      facts: <String, OnboardingStepFact>{
-        'o_10': step == 'o_09'
-            ? const OnboardingStepFact(state: StepState.verified)
-            : OnboardingStepFact(
+      facts: step == 'o_09'
+          ? <String, OnboardingStepFact>{
+              'o_10': const OnboardingStepFact(state: StepState.verified),
+              'o_09': OnboardingStepFact(
                 state: StepState.failed,
                 failureReasonCode: code,
               ),
-        if (step == 'o_09')
-          'o_09': OnboardingStepFact(
-            state: StepState.failed,
-            failureReasonCode: code,
-          ),
-      },
+            }
+          : <String, OnboardingStepFact>{
+              'o_10': OnboardingStepFact(
+                state: StepState.failed,
+                failureReasonCode: code,
+              ),
+            },
       nowUtc: clock.nowUtc(),
     ).rows.singleWhere((OnboardingStep s) => s.stepId == step).failureText;
     // 🔴 짝 — 카탈로그에 실패 문장이 있는 코드 = FAILED 로 적는 코드(하나라도 어긋나면 = 문장 없는 FAILED · 쓰이지 않는 문장).
