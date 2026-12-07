@@ -15,7 +15,12 @@
 //    묶여 멈추지 않게(R337 DC3). 스냅숏 칸 = [kArchiveSnapshotSlot] 하위 폴더 · 돌 때마다 비우고 끝나면 지운다(폰에 쌓이지 않는다 ·
 //    보관 개수 = 발주자 199 ⓓ).
 // 🔴 원격에 쓰는 것 = 덧붙이기 · 덮어쓰기만(같은 경로) — 지우기 0 · force 0(포트 `ArchiveRemote`).
-// 🟡 앱 등록(잡 표 · 하트비트 · 저장소 이름 · 토큰) = 다음 조각(01 §8 미결 365 · R308 · R329 · R331 차례) — 지금 부르는 곳 0.
+// 🆕 D9c ⑭(R338 D9d) «지금 백업» 지점 [ArchiveRemoteSyncJob.run] `point` — 새로 뜨지 않고 그 지점을 싣는다 · 지점 머리(날 · 체인 ·
+//    epoch) = 로컬 체크포인트일 때만(아니면 `RESTORE_ROLLBACK` — 원격에서 복원되지 않을 지점은 올리지 않는다) · 원격 아카이브가
+//    최신이면 **지점만 한 커밋**(같은 머리 → 복원 «같음만» 그대로 · 리스 유효일 때만) · 원격이 뒤면 날 JSONL + 체크포인트 + 지점
+//    한 커밋(⑫ 그대로). [ArchiveRemoteSyncJob.backupNow] = 이 폰에 지점을 만들고(take) 곧바로 이 길로 올린다(S09 «지금 백업» 몸통).
+// 🟡 앱 등록(잡 표 · 하트비트 · 저장소 이름 · 토큰) = 다음 조각(01 §8 미결 365 · R308 · R329 · R331 차례) · S09 화면 · 결과 글자 =
+//    계약 창(354) 뒤 조립(01 §8 미결 368) — 지금 부르는 곳 0.
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,7 +28,7 @@ import 'dart:typed_data';
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, RunMode, RunModeIsSim;
+    show BackupResultCodes, Clock, RunMode, RunModeIsSim;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../local/derived_sync_store.dart';
@@ -112,8 +117,8 @@ class ArchivePushReport {
   /// 어긋난 날([ArchivePushSkip.localMismatch] 때).
   final String? mismatchDay;
 
-  /// 커밋했나.
-  bool get committed => pushedDays.isNotEmpty;
+  /// 커밋했나(날 · 또는 «지금 백업» 지점만).
+  bool get committed => pushedDays.isNotEmpty || snapshotName != null;
 
   /// 낼 알림 코드.
   Set<String> get alerts => <String>{if (forkRaised) kDerivedForkAlertCode};
@@ -126,12 +131,45 @@ class ArchivePushReport {
           '${secretFindings == 0 ? '' : ' · $secretFindings건'})';
     }
     if (hold != null) return 'ArchivePushReport($rel · 미룸 ${hold!.wire})';
-    if (inSync) return 'ArchivePushReport($rel · 원격 최신)';
+    if (inSync) {
+      return 'ArchivePushReport($rel · 원격 최신'
+          '${snapshotName == null ? '' : ' + 스냅숏'}'
+          '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'})';
+    }
     return 'ArchivePushReport($rel · 올림 ${pushedDays.length}'
         '${snapshotName == null ? '' : ' + 스냅숏'}'
         '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'})';
   }
 }
+
+/// 🆕 «지금 백업» 결과(R338 D9d) — [take] = 이 폰 지점(거부면 원격 0) · [push] = 바깥 올리기 보고(지점을 못 만들었거나 전송
+/// 실패면 null) · [pushFailed] = 전송 실패(지점은 이 폰에 남는다 · 원격은 바뀌지 않음).
+typedef BackupNowResult = ({
+  SnapshotTakeResult take,
+  ArchivePushReport? push,
+  bool pushFailed,
+});
+
+typedef _SnapshotFiles = ({
+  Map<String, Uint8List> files,
+  String? name,
+  String? reject,
+  int findings,
+});
+
+const _SnapshotFiles _noSnapshot = (
+  files: <String, Uint8List>{},
+  name: null,
+  reject: null,
+  findings: 0,
+);
+
+_SnapshotFiles _snapshotReject(String? code, [int findings = 0]) => (
+  files: const <String, Uint8List>{},
+  name: null,
+  reject: code,
+  findings: findings,
+);
 
 /// 🆕 일일 아카이브 원격 커밋 일(D9c).
 class ArchiveRemoteSyncJob {
@@ -180,6 +218,8 @@ class ArchiveRemoteSyncJob {
   /// 한 번 돈다 — 이 기기 [deviceId] · 쥔 리스 [epoch] · [lease] = 리스 판정(올릴 것이 있을 때만 부른다) ·
   /// [backupUpload] = `OperationsConfig.backupUpload` · [staging] 아래 [kArchiveSnapshotSlot] = 스냅숏 칸 · [scratch] = 검증 사본 자리.
   ///
+  /// [point] = «지금 백업»이 만든 지점(R338 D9d — 새로 뜨지 않고 이것을 싣는다 · 모의 = [ArgumentError]).
+  ///
   /// 전송 실패 = 던진다(로컬 0 · 다음에 다시).
   Future<ArchivePushReport> run({
     required String? deviceId,
@@ -188,7 +228,15 @@ class ArchiveRemoteSyncJob {
     required bool? backupUpload,
     required Directory staging,
     required Directory scratch,
+    LedgerSnapshot? point,
   }) async {
+    if (point != null && mode.isSim) {
+      throw ArgumentError.value(
+        point.manifestFile.uri.pathSegments.last,
+        'point',
+        '모의 원장엔 백업 지점이 없다',
+      );
+    }
     if (deviceId == null || deviceId.isEmpty || epoch <= 0) {
       return const ArchivePushReport(skipped: ArchivePushSkip.noLease);
     }
@@ -199,14 +247,7 @@ class ArchiveRemoteSyncJob {
     if (current == DerivedSyncStatus.sealed) {
       return const ArchivePushReport(skipped: ArchivePushSkip.sealed);
     }
-    final ArchiveCheckpoint? local = LedgerArchiveWriter(
-      _db,
-      root: root,
-      mode: mode,
-      clock: clock,
-      writerDeviceId: deviceId,
-      operatorEpoch: epoch,
-    ).readCheckpoint();
+    final ArchiveCheckpoint? local = _localCheckpoint(deviceId, epoch);
     if (local == null) {
       return const ArchivePushReport(skipped: ArchivePushSkip.noCheckpoint);
     }
@@ -238,7 +279,54 @@ class ArchiveRemoteSyncJob {
     if (there != null &&
         there.authoredDate.compareTo(local.authoredDate) >= 0) {
       _markOk(epoch, now);
-      return ArchivePushReport(relation: relation, inSync: true);
+      if (point == null) {
+        return ArchivePushReport(relation: relation, inSync: true);
+      }
+      // 🆕 «지금 백업» — 원격 아카이브 = 로컬 체크포인트 → 지점만 한 커밋(올리기 참 · 리스 유효일 때만 · 망 0 인 것 먼저).
+      if (backupUpload != true) {
+        return ArchivePushReport(
+          relation: relation,
+          inSync: true,
+          snapshotReject: BackupRemoteCodes.uploadOff,
+        );
+      }
+      if (await lease() != LeaseVerdict.valid) {
+        return ArchivePushReport(
+          relation: relation,
+          inSync: true,
+          hold: DerivedHoldReason.leaseNotValid,
+        );
+      }
+      final _SnapshotFiles only = await _snapshotOf(
+        point: point,
+        backupUpload: backupUpload,
+        slot: null,
+        scratch: scratch,
+        local: local,
+        deviceId: deviceId,
+        epoch: epoch,
+        now: now,
+        secrets: await readAllSecretValues(vault),
+      );
+      if (only.files.isEmpty) {
+        return ArchivePushReport(
+          relation: relation,
+          inSync: true,
+          snapshotReject: only.reject,
+          secretFindings: only.findings,
+        );
+      }
+      await remote.commit(
+        only.files,
+        message:
+            'backup ${only.name} (${local.authoredDate} · '
+            '${local.chainHash.substring(0, 8)})',
+      );
+      return ArchivePushReport(
+        relation: relation,
+        inSync: true,
+        snapshotName: only.name,
+      );
     }
     final DerivedSyncAction action = derivedSyncActionOf(
       relation: relation,
@@ -325,54 +413,24 @@ class ArchiveRemoteSyncJob {
     final Directory slot = Directory('${staging.path}/$kArchiveSnapshotSlot');
     _wipe(slot);
     try {
-      String? snapshotName;
-      String? snapshotReject;
-      int snapshotFindings = 0;
-      if (!mode.isSim) {
-        if (backupUpload != true) {
-          snapshotReject = BackupRemoteCodes.uploadOff;
-        } else {
-          final SnapshotTakeResult taken = takeLedgerBackup(
-            _db,
-            dir: slot,
-            scratch: scratch,
-            archive: local,
-            deviceId: deviceId,
-            operatorEpoch: epoch,
-            nowUtc: now,
-          );
-          final LedgerSnapshot? point = taken.snapshot;
-          if (point == null) {
-            snapshotReject = taken.rejectCode;
-          } else {
-            final BackupRemoteFiles bundle = backupRemoteFilesOf(
-              point,
-              secretValues: secrets,
-            );
-            final Map<String, Uint8List>? add = bundle.files;
-            if (add == null) {
-              snapshotReject = bundle.rejectCode;
-              snapshotFindings = bundle.secretFindings;
-            } else {
-              final String name = backupSnapshotNameOf(now);
-              final String manifestPath = backupRemoteManifestPath(name);
-              final Uint8List? already = await remote.read(manifestPath);
-              if (already == null) {
-                files.addAll(add);
-                snapshotName = name;
-              } else if (!_same(already, add[manifestPath]!)) {
-                snapshotReject = BackupRemoteCodes.remoteConflict;
-              }
-            }
-          }
-        }
-      }
+      final _SnapshotFiles snap = await _snapshotOf(
+        point: point,
+        backupUpload: backupUpload,
+        slot: slot,
+        scratch: scratch,
+        local: local,
+        deviceId: deviceId,
+        epoch: epoch,
+        now: now,
+        secrets: secrets,
+      );
+      files.addAll(snap.files);
       await remote.commit(
         files,
         message:
             'archive $_prefix ${days.first.authoredDate}..${local.authoredDate} '
             '(${local.chainHash.substring(0, 8)})'
-            '${snapshotName == null ? '' : ' + backup $snapshotName'}',
+            '${snap.name == null ? '' : ' + backup ${snap.name}'}',
       );
       _markOk(epoch, now);
       return ArchivePushReport(
@@ -380,14 +438,130 @@ class ArchiveRemoteSyncJob {
         pushedDays: <String>[
           for (final StoredDayStamp s in days) s.authoredDate,
         ],
-        snapshotName: snapshotName,
-        snapshotReject: snapshotReject,
-        secretFindings: snapshotFindings,
+        snapshotName: snap.name,
+        snapshotReject: snap.reject,
+        secretFindings: snap.findings,
       );
     } finally {
       _wipe(slot);
     }
   }
+
+  /// 🆕 «지금 백업»(R338 D9d · S09 몸통) — 이 폰 [dir] 에 지점을 만들고(take · 아카이브 = 로컬 체크포인트) 곧바로 [run] `point` 로
+  /// 올린다. 지점을 못 만들면 원격 0 · 🔴 전송 실패는 던지지 않고 [BackupNowResult.pushFailed](지점은 남는다 — 다음 일일 커밋은
+  /// 제 지점을 따로 뜬다).
+  Future<BackupNowResult> backupNow({
+    required String deviceId,
+    required int epoch,
+    required Future<LeaseVerdict> Function() lease,
+    required bool? backupUpload,
+    required Directory dir,
+    required Directory staging,
+    required Directory scratch,
+  }) async {
+    final SnapshotTakeResult taken = takeLedgerBackup(
+      _db,
+      dir: dir,
+      scratch: scratch,
+      archive: _localCheckpoint(deviceId, epoch),
+      deviceId: deviceId,
+      operatorEpoch: epoch,
+      nowUtc: clock.nowUtc(),
+    );
+    final LedgerSnapshot? point = taken.snapshot;
+    if (point == null) return (take: taken, push: null, pushFailed: false);
+    try {
+      final ArchivePushReport r = await run(
+        deviceId: deviceId,
+        epoch: epoch,
+        lease: lease,
+        backupUpload: backupUpload,
+        staging: staging,
+        scratch: scratch,
+        point: point,
+      );
+      return (take: taken, push: r, pushFailed: false);
+    } on Exception {
+      return (take: taken, push: null, pushFailed: true);
+    }
+  }
+
+  ArchiveCheckpoint? _localCheckpoint(String deviceId, int epoch) =>
+      LedgerArchiveWriter(
+        _db,
+        root: root,
+        mode: mode,
+        clock: clock,
+        writerDeviceId: deviceId,
+        operatorEpoch: epoch,
+      ).readCheckpoint();
+
+  // 스냅숏 묶음 — 실전 ∧ 올리기 참일 때만 · [point] 가 있으면 그것(머리 = 로컬 체크포인트일 때만) · 없으면 [slot] 에 새로 뜬다 ·
+  // 원격에 같은 이름: 같은 매니페스트 = 실을 것 0(거부 아님) · 다르면 `BACKUP_REMOTE_CONFLICT`.
+  Future<_SnapshotFiles> _snapshotOf({
+    required LedgerSnapshot? point,
+    required bool? backupUpload,
+    required Directory? slot,
+    required Directory scratch,
+    required ArchiveCheckpoint local,
+    required String deviceId,
+    required int epoch,
+    required DateTime now,
+    required List<String> secrets,
+  }) async {
+    if (mode.isSim) return _noSnapshot;
+    if (backupUpload != true) {
+      return _snapshotReject(BackupRemoteCodes.uploadOff);
+    }
+    final LedgerSnapshot p;
+    if (point != null) {
+      if (!_sameHead(point.manifest, local)) {
+        return _snapshotReject(BackupResultCodes.rollback);
+      }
+      p = point;
+    } else {
+      final SnapshotTakeResult taken = takeLedgerBackup(
+        _db,
+        dir: slot!,
+        scratch: scratch,
+        archive: local,
+        deviceId: deviceId,
+        operatorEpoch: epoch,
+        nowUtc: now,
+      );
+      final LedgerSnapshot? fresh = taken.snapshot;
+      if (fresh == null) return _snapshotReject(taken.rejectCode);
+      p = fresh;
+    }
+    final BackupRemoteFiles bundle = backupRemoteFilesOf(
+      p,
+      secretValues: secrets,
+    );
+    final Map<String, Uint8List>? add = bundle.files;
+    if (add == null) {
+      return _snapshotReject(bundle.rejectCode, bundle.secretFindings);
+    }
+    final String name = _pointName(p);
+    final String manifestPath = backupRemoteManifestPath(name);
+    final Uint8List? already = await remote.read(manifestPath);
+    if (already == null) {
+      return (files: add, name: name, reject: null, findings: 0);
+    }
+    return _same(already, add[manifestPath]!)
+        ? _noSnapshot
+        : _snapshotReject(BackupRemoteCodes.remoteConflict);
+  }
+
+  // 지점 이름 = 매니페스트 파일 이름 앞(`{이름}.manifest.json` — 꼴이 아니면 원격 경로가 거부한다).
+  static String _pointName(LedgerSnapshot p) {
+    final String base = p.manifestFile.uri.pathSegments.last;
+    return base.substring(0, base.length - '.manifest.json'.length);
+  }
+
+  static bool _sameHead(BackupManifest m, ArchiveCheckpoint cp) =>
+      m.authoredDate == cp.authoredDate &&
+      m.chainHash == cp.chainHash &&
+      m.operatorEpoch == cp.operatorEpoch;
 
   Future<ArchiveCheckpoint?> _remoteCheckpoint() async {
     final Uint8List? b = await remote.read(archiveCheckpointPath(_prefix));
