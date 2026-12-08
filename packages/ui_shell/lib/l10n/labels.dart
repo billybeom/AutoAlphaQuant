@@ -76,4 +76,10 @@ abstract final class ShellLabels {
   // ── 🆕 R15a — O-00·O-00b 온보딩 ──────────────────────────────────────────
   static const String onboardingNext = '다음';
   static const String onboardingNotAccepted = '접수되지 않았습니다';
+
+  // ── 🆕 R16g — S-01 계획 탭 ────────────────────────────────────────────────
+  static const String planNextRebalance = '다음 리밸런싱';
+  static const String planDeposit = '투자금 플래너';
+  static const String planMonthlyReport = '월간 리포트';
+  static const String planRebalanceHistory = '리밸런싱 기록';
 }

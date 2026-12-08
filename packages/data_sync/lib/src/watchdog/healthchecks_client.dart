@@ -9,53 +9,62 @@
 // 🔵 재시도 = 망 · 시간 초과 · 429 · 5xx 만(같은 핑을 두 번 보내도 해가 없다 — 성공 둘 = 성공 · start 둘 = 시간만 다시 잰다).
 // 🆕 E15f4b1(R105 AJ3 · 문서 2026-11-14 확인) — 생성 `POST /api/v3/checks/` · `unique: ["slug"]`(같은 슬러그 = 고침 ·
 //    재시도해도 하나) · 201 = 새로 · 200 = 고침 · 403 = 체크 상한 · 새 체크엔 연동이 안 붙으므로 `channels: "*"`.
+// 🆕 R307(계약 v1.48 01 §56 K454 · K456) — 실패 종류의 와이어 글자(`wire` = 계약 `HealthchecksResultCodes` 1:1 · 이름 ≠ 엔진) ·
+//    연동 수 읽기(`GET /api/v3/channels/` · o_09 보내기 전 «붙인 연동 0» 판정 · 🔴 연동 id · 이름 · 종류는 돌려주지 않는다 — 수만).
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart';
+import 'package:domain_contracts/domain_contracts.dart'
+    show HealthchecksResultCodes;
 import 'package:http/http.dart' as http;
 
-/// 실패 종류(R45 C2).
+/// 실패 종류(R45 C2) · 🆕 R307 [wire] = 계약 `HealthchecksResultCodes`(01 §56 K456 · 1:1).
 enum HealthchecksErrorKind {
   /// 금고에 키가 없다.
-  missingKey,
+  missingKey(HealthchecksResultCodes.keyMissing),
 
   /// 슬러그 꼴이 아니다(망에 가지 않았다).
-  badSlug,
+  badSlug(HealthchecksResultCodes.slugInvalid),
 
   /// 체크가 없다(슬러그 핑 404 · 관리 API 0개).
-  unknownCheck,
+  unknownCheck(HealthchecksResultCodes.checkUnknown),
 
   /// 같은 슬러그가 여럿(409 · 관리 API 2개 이상).
-  ambiguousSlug,
+  ambiguousSlug(HealthchecksResultCodes.slugAmbiguous),
 
   /// 과속(429).
-  rateLimited,
+  rateLimited(HealthchecksResultCodes.rateLimited),
 
   /// 요청 꼴이 틀렸다(400).
-  badRequest,
+  badRequest(HealthchecksResultCodes.badRequest),
 
   /// 키가 틀렸다(401 · 403).
-  unauthorized,
+  unauthorized(HealthchecksResultCodes.unauthorized),
 
   /// 읽기 전용 키로 pause · resume 을 부르려 했다.
-  readOnlyKey,
+  readOnlyKey(HealthchecksResultCodes.readOnlyKey),
 
   /// 멈춤 규칙(core `pausePermitted` · SPEC 04 :925)이 거절했다 — 엔진 생존 체크 · 새 모드 체크 · 사유 없는 전환(X1-6 ⓑ).
-  refusedPause,
+  refusedPause(HealthchecksResultCodes.pauseRefused),
 
   /// 🆕 E15f4b1 — 체크 상한(생성 403 · 무료 20).
-  checkLimit,
+  checkLimit(HealthchecksResultCodes.checkLimit),
 
   /// 서버 오류(5xx).
-  server,
+  server(HealthchecksResultCodes.serverError),
 
   /// 망 · 시간 초과.
-  network,
+  network(HealthchecksResultCodes.network),
 
   /// 그 밖의 HTTP · 응답 꼴이 틀렸다.
-  badResponse,
+  badResponse(HealthchecksResultCodes.badResponse);
+
+  const HealthchecksErrorKind(this.wire);
+
+  /// 🆕 R307 — 계약 사유 코드(`ActionResult.reasonCode`).
+  final String wire;
 }
 
 /// healthchecks 실패 — 🔴 URL · 키 · uuid 없음(종류 · HTTP 상태 · 시도 수만).
@@ -307,6 +316,37 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
   Future<List<RemoteCheck>> checks() async => <RemoteCheck>[
     for (final Map<String, Object?> m in await _listRaw()) ?_checkOf(m),
   ];
+
+  /// 🆕 R307 — 프로젝트에 붙인 연동(이메일 · 텔레그램 …) 수(`GET /api/v3/channels/`) · 🔴 수만(id · 이름 · 종류 0).
+  Future<int> channelCount() async {
+    final String key = await _key(apiKeyId);
+    final Uri uri = _join(apiBase, const <String>['api', 'v3', 'channels', '']);
+    final (http.Response? r, int attempts) = await _send(
+      () => _http.get(uri, headers: <String, String>{'X-Api-Key': key}),
+    );
+    if (r == null || r.statusCode != 200) throw _errorOf(r, attempts);
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(r.bodyBytes));
+    } on FormatException {
+      throw HealthchecksError(
+        HealthchecksErrorKind.badResponse,
+        statusCode: 200,
+        attempts: attempts,
+      );
+    }
+    final Object? list = decoded is Map<String, Object?>
+        ? decoded['channels']
+        : null;
+    if (list is! List<Object?>) {
+      throw HealthchecksError(
+        HealthchecksErrorKind.badResponse,
+        statusCode: 200,
+        attempts: attempts,
+      );
+    }
+    return list.length;
+  }
 
   /// 그때 다시 찾아 uuid 를 얻는다(R45 C6) — 0개 · 여럿 · uuid 없음(읽기 전용 키)은 실패.
   Future<String> _uuidOf(String slug) async {

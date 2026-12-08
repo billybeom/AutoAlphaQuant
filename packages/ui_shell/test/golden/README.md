@@ -189,3 +189,7 @@
 
 - R16d `ks_s01_appbar`(390×844 · 자리 위 dy 4.0) · `ks_s02_sidebar`(1280×800 · 744.0) × light/dark = 4장 — PR #265 `ea4b40e7` · 92 → **96장**
 - R16e `hl_h01_keys`(hold 한 줄 · 배너 아래 dy 104.0) · `hl_h01_two`(hold 두 줄 · 164.0) × light/dark = 4장 · 크기 `kGoldenPhoneSize` 390×844 · 입력 = 표본 `safety_states_holds` 행 0 · 행 0+1 이어 붙임 — PR #325 `b17cdcb8` · 96 → **100장** · 재생성 0
+
+## 🆕 R16g(R16 뒤 추가 1장 · 2026-12-03)
+
+- R16g `s01_plan`(폰 «계획» 탭 허브 · 항목 넷 + 아래 안내 덩어리 · 마지막 줄 아래 dy 280.0) × light/dark = 2장 · 크기 `kGoldenPhoneSize` 390×844 · 입력 = 빈 본문(`AppRoutes.all` 전부 등록) · 알림 0 · 셸 주입 6 · blob light `58016ce2` · dark `56a81839`(조립 시제품 R313 · 드라이런 R320 과 같음) — PR #406 `9decda70` · 100 → **102장** · 재생성 0(기존 `s01_*` 그대로)

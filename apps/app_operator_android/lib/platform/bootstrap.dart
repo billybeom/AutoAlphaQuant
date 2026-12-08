@@ -35,7 +35,10 @@ import 'package:core_engine/core_engine.dart'
 import 'package:data_sync/data_sync.dart'
     show
         FredClient,
+        GithubArchiveOnboarding,
+        GithubArchiveRepoFile,
         HealthchecksClient,
+        HealthchecksOnboarding,
         OfrClient,
         P0sHumanDecision,
         SupabaseAuth,
@@ -456,6 +459,10 @@ JobParts operatorJobParts(KisSessions kis, http.Client net) => JobParts(
       KisOrderBroker(await kis.liveAccountClient(alias)),
 );
 
+/// 🆕 R308 — o_08 저장소 이름 파일 자리(🔴 금고 밖 · 원장 폴더 밖 — `noBackup/settings/github_archive.json` · 01 §8 362 ⓐ).
+String operatorGithubArchiveRepoPath(OperatorPaths paths) =>
+    '${paths.noBackup}/settings/github_archive.json';
+
 /// 🔴 화면 · 엔진 공용 실행 묶음을 연다 — Android 가 아니거나 폴더를 못 얻으면 null(엔진은 깨어날 때 다시 시도한다).
 ///
 /// 🆕 미결 275(R299) — 원장을 열지 못해 null 이면 그 까닭을 [onRefused] 로 알린다(다른 까닭의 null 과 가른다) · [platform] = 시험용
@@ -468,7 +475,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
   try {
     const SystemClock clock = SystemClock();
     final AndroidOps ops = platform ?? AndroidOps();
-    final String dir = (await ops.paths()).engineDir;
+    final OperatorPaths paths = await ops.paths();
+    final String dir = paths.engineDir;
     // 🆕 R154 — 발주자가 정한 사람 값(자산 · 못 읽으면 null — 화면은 선다 · 실린 자산 = data_sync 시험이 지킨다).
     P0sHumanDecision? human;
     try {
@@ -528,6 +536,17 @@ Future<OperatorRuntime?> openOperatorRuntime({
       openExternal: ops.openExternalUrl,
       // 🆕 R109 — 감시 보드의 바깥 대조(읽기 키 = 금고 · 없으면 보드가 «읽지 못했습니다»).
       watchdogRemote: HealthchecksClient(http.Client(), AndroidSecretVault()),
+      // 🆕 R307 — o_10 연결 확인(붙여 넣은 키 → 체크 만들기 · 첫 신호 → 통과 = 금고) · o_09 시험 알림 왕복(저장된 키).
+      healthchecksOnboarding: HealthchecksOnboarding(
+        http.Client(),
+        AndroidSecretVault(),
+      ),
+      // 🆕 R308 — o_08 연결 확인(붙여 넣은 이름 · 토큰 → 저장소 읽기 · 공개 거부 → 빈 커밋 → 통과 = 저장) · 🔴 저장소 이름 자리 =
+      //    금고 밖 · 원장 밖 파일(`noBackup/settings/github_archive.json` — 01 §8 362 ⓐ · 일일 아카이브 등록(365)이 같은 파일을 읽는다).
+      githubArchiveOnboarding: GithubArchiveOnboarding(http.Client()),
+      githubArchiveRepo: GithubArchiveRepoFile(
+        operatorGithubArchiveRepoPath(paths),
+      ),
       // 🆕 R118 — 키 검증 1단(통과 = 금고 저장) · 검증 HTTP = 모의 서버만.
       vault: AndroidSecretVault(),
       kisHttp: http.Client(),

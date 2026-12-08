@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "fixture_version": "0.1.0-draft",
+    "contract_version": "1.48.0",
+    "generated_at": "2026-11-03T09:00:00Z",
+    "mode": "LIVE",
+    "config_hash": "cfg_fake_0000000000000000",
+    "seed": 20261103,
+    "notice": "합성 데이터. 실계좌·실키 없음."
+  },
+  "as_of": { "observed_at": "2026-08-31T09:00:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "온보딩 기준 2026-08-31" },
+  "empty_kind": "NO_DATA",
+  "empty_label": null,
+  "has_more": false,
+  "rows": [
+    {
+      "action_run_id": "ar_gh_01",
+      "id": "CONNECTION_TEST",
+      "level": "OK",
+      "headline": "비공개 저장소에 빈 커밋을 올렸습니다. 토큰 만료일을 달력에 적어 두십시오.",
+      "reason_code": null,
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_02",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "저장소 이름과 토큰을 모두 붙여 넣으십시오.",
+      "reason_code": "GITHUB_INPUT_EMPTY",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_03",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하십시오.",
+      "reason_code": "GITHUB_INPUT_WHITESPACE",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_04",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "저장소 이름은 소유자/이름 꼴로 붙여 넣으십시오.",
+      "reason_code": "GITHUB_REPO_INVALID",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_05",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "Classic 토큰은 받지 않습니다. 저장소 하나에만 권한을 준 Fine-grained 토큰을 만드십시오.",
+      "reason_code": "GITHUB_CLASSIC_TOKEN_REJECTED",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_06",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "토큰 꼴이 아닙니다. 만든 토큰을 그대로 복사하십시오.",
+      "reason_code": "GITHUB_TOKEN_INVALID",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_07",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으십시오.",
+      "reason_code": "GITHUB_UNAUTHORIZED",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_08",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "저장소를 찾지 못했습니다. 이름과 토큰의 저장소 범위를 확인하십시오.",
+      "reason_code": "GITHUB_REPO_NOT_FOUND",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_09",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르십시오.",
+      "reason_code": "GITHUB_REPO_PUBLIC_REJECTED",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_10",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "저장소가 비어 있습니다. README 하나로 첫 커밋을 만든 뒤 다시 확인하십시오.",
+      "reason_code": "GITHUB_REPO_EMPTY",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_11",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "토큰에 쓰기 권한이 없습니다. Contents 권한을 Read and write 로 주십시오.",
+      "reason_code": "GITHUB_WRITE_DENIED",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_12",
+      "id": "CONNECTION_TEST",
+      "level": "WATCH",
+      "headline": "시도가 너무 잦습니다. 잠시 뒤 다시 확인하십시오.",
+      "reason_code": "GITHUB_RATE_LIMITED",
+      "handoff_route": null,
+      "retryable": true
+    },
+    {
+      "action_run_id": "ar_gh_13",
+      "id": "CONNECTION_TEST",
+      "level": "WATCH",
+      "headline": "서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하십시오.",
+      "reason_code": "GITHUB_SERVER_ERROR",
+      "handoff_route": null,
+      "retryable": true
+    },
+    {
+      "action_run_id": "ar_gh_14",
+      "id": "CONNECTION_TEST",
+      "level": "BLOCKED",
+      "headline": "예상하지 못한 응답입니다. 잠시 뒤 다시 확인하십시오.",
+      "reason_code": "GITHUB_BAD_RESPONSE",
+      "handoff_route": null,
+      "retryable": false
+    },
+    {
+      "action_run_id": "ar_gh_15",
+      "id": "CONNECTION_TEST",
+      "level": "WATCH",
+      "headline": "연결되지 않았습니다. 망을 확인한 뒤 다시 확인하십시오.",
+      "reason_code": "GITHUB_NETWORK",
+      "handoff_route": null,
+      "retryable": true
+    }
+  ]
+}

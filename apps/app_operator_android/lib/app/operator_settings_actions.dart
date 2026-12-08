@@ -25,6 +25,18 @@
 //      위저드 본문이 등록됐을 때만([modeSwitch]).
 //    · `runtimeLivePromotion{}` = 엔진 승격 저장(생체 1회 · 리스 · 관찰 재판정 — [OperatorLivePromotion]).
 //    🔴 운영 방식 전환 요청 · 엔진 시작 · 중지 = 그대로 구현 없음(미결 173 · VM 이 버튼을 싣지 않는다).
+// 🆕 R307(계약 v1.48 01 §56 K451 ~ K458) — 온보딩 o_10 · o_09([healthchecks] · sim 파일이 있을 때만):
+//    · `connectionTest{target: HEALTHCHECKS}` = 슬롯 칸(`HealthchecksConnectField`)의 두 키를 넘김으로 받아 data_sync 흐름
+//      (꼴 → 목록 → 시험 · 모의 잡 체크 만들기 → 첫 신호 → 시험 체크 멈춤) → 통과 = 금고 저장 → 칸 비움 → o_10 VERIFIED.
+//    · `connectionTest{target: NOTIFY_CHANNEL}` = 저장된 키로 연동 수 → 체크 다시 만들기 → 시험 체크 `/fail` → o_09 IN_PROGRESS.
+//    · `notifyTestConfirm{}` = o_09 가 진행 중일 때만(아님 = `NOTIFY_TEST_NOT_SENT` · 망 0) → 성공 핑 · 멈춤 → o_09 VERIFIED.
+//    🔴 체크 축 = 고른 운영 방식 × 모의(`sim-…` · 고르기 전 = 오류) · 결과 글자 · 사유 코드 = data_sync(표본 그대로) ·
+//    FAILED = 사람이 고칠 사유만(키 거절 · 읽기 전용 · 상한 · 연동 0 — 입력 · 망 · 서버 = 진척 그대로) · 🔴 VERIFIED 는 내리지 않는다.
+// 🆕 R308(계약 v1.48 01 §56 K451 · K455 ~ K457 · 01 §8 미결 270 ⓔ · 362 ⓐ) — 온보딩 o_08([github] · [githubRepo] · sim 파일이 있을 때만):
+//    `connectionTest{target: GITHUB_ARCHIVE}` = 슬롯 칸(`GithubArchiveConnectField`)의 저장소 이름 · 토큰을 넘김으로 받아 data_sync 흐름
+//    (꼴 → 저장소 읽기 · 공개 거부 → 빈 커밋 1회) → 통과 = 이름 파일 + 금고 토큰 저장 → 칸 비움 → o_08 VERIFIED(기한 = 토큰 만료일).
+//    🔴 FAILED = 사람이 고칠 사유만(토큰 거절 · 저장소 없음 · 공개 · 빈 저장소 · 쓰기 권한 — 입력 · 망 · 서버 · 과속 · 응답 꼴 = 진척
+//    그대로) · 🔴 VERIFIED 는 내리지 않는다 · 저장소 이름 = 금고 밖(이름 파일 — 금고 값 = 백업 시크릿 스캔의 정확 값).
 // 🆕 미결 247 ⓑ(설계 13 §8 R323) — M9 S06 동작 2(`devicePairingTicketCreate{}` · `deviceTokenRevoke{device_id}`) = [OperatorPairing]
 //    (없음 = 구현 없음 · 조립 = 다음 조각 — VM 카드 · QR 슬롯 · 뷰어 목록과 함께).
 
@@ -47,6 +59,7 @@ import 'package:broker_gateway/broker_gateway.dart'
 import 'package:core_engine/core_engine.dart'
     show
         SecretVault,
+        WatchdogCheckSpec,
         contributionUpdateResultOf,
         kLiveKeyRegistryAlias,
         kOnboardingDryRunRolledBackText,
@@ -54,6 +67,7 @@ import 'package:core_engine/core_engine.dart'
         kOnboardingModeCommittedText,
         kOnboardingModeSelectedText,
         ledgerClosedActionResultOf,
+        onboardingTestCheckSpec,
         p0sTierBCard,
         runModeSwitchRequestedResultOf,
         selftestGoldenResultOf,
@@ -62,6 +76,11 @@ import 'package:data_sync/data_sync.dart'
     show
         ContributionChangeResult,
         ContributionSettingSource,
+        GithubArchiveOnboarding,
+        GithubArchiveOnboardingOutcome,
+        GithubArchiveRepoFile,
+        HealthchecksOnboarding,
+        HealthchecksOnboardingOutcome,
         SupabaseAuth,
         SupabaseAuthResult,
         SupabaseConnectOutcome,
@@ -75,7 +94,13 @@ import 'package:data_sync/data_sync.dart'
         OnboardingOutcome,
         SqliteCredentialRegistry,
         SqliteOnboardingProgressStore,
-        SqliteOnboardingStore;
+        SqliteOnboardingStore,
+        kGithubArchiveConnectFailedCodes,
+        kHealthchecksConnectFailedCodes,
+        kNotifySendFailedCodes,
+        kNotifyTestNotSent,
+        storeGithubArchiveConnection,
+        storeHealthchecksKeys;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         ActionResult,
@@ -91,6 +116,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         StepState,
         UiLevel;
 import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:trading_runtime/trading_runtime.dart'
+    show watchdogCheckSpecsFor;
 
 import '../secret/secret_handoff.dart';
 import 'operator_backup.dart' show OperatorBackup;
@@ -179,7 +206,19 @@ class OperatorSettingsActions implements SettingsActions {
     this.livePromotion,
     this.wake,
     this.pairing,
+    this.healthchecks,
+    this.github,
+    this.githubRepo,
   });
+
+  /// 🆕 R307 — o_10 · o_09 healthchecks 흐름(없음 = 구현 없음).
+  final HealthchecksOnboarding? healthchecks;
+
+  /// 🆕 R308 — o_08 GitHub 연결 흐름(없음 = 구현 없음).
+  final GithubArchiveOnboarding? github;
+
+  /// 🆕 R308 — o_08 저장소 이름 자리(금고 밖 파일 · 없음 = 구현 없음).
+  final GithubArchiveRepoFile? githubRepo;
 
   /// 🆕 미결 247 ⓑ(R323) — S06 페어링 발급 · 폐기(없음 = 구현 없음).
   final OperatorPairing? pairing;
@@ -380,6 +419,185 @@ class OperatorSettingsActions implements SettingsActions {
     );
   }
 
+  /// 🆕 R307 — 걸음별 진행 중(같은 걸음 두 번 누름 = 같은 결과를 기다린다).
+  final Map<_HcStep, Future<ActionResult>> _hcInFlight =
+      <_HcStep, Future<ActionResult>>{};
+
+  /// 🆕 R307 — 고른 운영 방식 축의 시험 체크 · 모의 잡 체크(고르기 전 = [StateError] — o_09 · o_10 은 고른 뒤에만 보인다).
+  ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) _hcSpecs(
+    Database db,
+  ) {
+    final OperatingMode? op = SqliteOnboardingStore(
+      db,
+      clock: clock,
+    ).choice()?.operatingMode;
+    if (op == null) throw StateError('healthchecks: 운영 방식 고르기 전');
+    return (
+      test: onboardingTestCheckSpec(RunMode.simInternal, op),
+      jobs: watchdogCheckSpecsFor(RunMode.simInternal, op),
+    );
+  }
+
+  ActionResult _hcResult(
+    SettingsActionId id,
+    HealthchecksOnboardingOutcome o,
+  ) => _result(
+    id,
+    o.level,
+    o.headline,
+    reasonCode: o.reasonCode,
+    retryable: o.retryable,
+  );
+
+  /// 🆕 R307 — 사람이 고칠 사유([codes])만 FAILED · 🔴 이미 VERIFIED 면 내리지 않는다.
+  void _hcFailed(
+    SqliteOnboardingProgressStore store,
+    String step,
+    String? code,
+    Set<String> codes,
+  ) {
+    if (code == null || !codes.contains(code)) return;
+    if (store.lastRecord(step)?.state == StepState.verified) return;
+    store.record(step, StepState.failed, failureReasonCode: code);
+  }
+
+  /// 🆕 R307 — o_10 연결 확인(입력 문제 = 망 0 · 통과 = 저장 → 칸 비움 → VERIFIED).
+  Future<ActionResult> _healthchecksConnect(
+    HealthchecksOnboarding hc,
+    Database db,
+  ) async {
+    const SettingsActionId id = SettingsActionId.connectionTest;
+    final ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) specs =
+        _hcSpecs(db);
+    final ({String? apiKey, String? pingKey})? draft = secrets
+        .healthchecksDraft();
+    final HealthchecksOnboardingOutcome o = await hc.connect(
+      apiKey: draft?.apiKey,
+      pingKey: draft?.pingKey,
+      testCheck: specs.test,
+      checks: specs.jobs,
+    );
+    final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+      db,
+      clock: clock,
+    );
+    if (o.level != UiLevel.ok) {
+      _hcFailed(store, 'o_10', o.reasonCode, kHealthchecksConnectFailedCodes);
+      return _hcResult(id, o);
+    }
+    try {
+      await storeHealthchecksKeys(
+        vault,
+        apiKey: draft!.apiKey!,
+        pingKey: draft.pingKey!,
+      );
+    } on Object {
+      return _result(
+        id,
+        UiLevel.blocked,
+        CredentialVerifyText.saveFailed,
+        retryable: true,
+      );
+    }
+    secrets.clearHealthchecksAfterSave();
+    store.record('o_10', StepState.verified);
+    return _hcResult(id, o);
+  }
+
+  /// 🆕 R307 — o_09 시험 알림 보내기(통과 = 진행 중 · 다시 보내기도 같다 — 확인됐던 단계도 다시 진행 중).
+  Future<ActionResult> _notifySend(
+    HealthchecksOnboarding hc,
+    Database db,
+  ) async {
+    const SettingsActionId id = SettingsActionId.connectionTest;
+    final ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) specs =
+        _hcSpecs(db);
+    final HealthchecksOnboardingOutcome o = await hc.sendNotifyTest(
+      testCheck: specs.test,
+      checks: specs.jobs,
+    );
+    final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+      db,
+      clock: clock,
+    );
+    if (o.level == UiLevel.ok) {
+      store.record('o_09', StepState.inProgress);
+    } else {
+      _hcFailed(store, 'o_09', o.reasonCode, kNotifySendFailedCodes);
+    }
+    return _hcResult(id, o);
+  }
+
+  /// 🆕 R307 — o_09 받음 확인(진행 중 아님 = `NOTIFY_TEST_NOT_SENT` · 망 0 · 통과 = VERIFIED).
+  Future<ActionResult> _notifyConfirm(
+    HealthchecksOnboarding hc,
+    Database db,
+  ) async {
+    const SettingsActionId id = SettingsActionId.notifyTestConfirm;
+    final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+      db,
+      clock: clock,
+    );
+    if (store.lastRecord('o_09')?.state != StepState.inProgress) {
+      return _hcResult(id, kNotifyTestNotSent);
+    }
+    final HealthchecksOnboardingOutcome o = await hc.confirmNotifyTest(
+      testCheck: _hcSpecs(db).test,
+    );
+    if (o.level == UiLevel.ok) store.record('o_09', StepState.verified);
+    return _hcResult(id, o);
+  }
+
+  /// 🆕 R308 — o_08 진행 중(두 번 누름 = 같은 결과를 기다린다 · 빈 커밋 1회).
+  Future<ActionResult>? _githubInFlight;
+
+  /// 🆕 R308 — o_08 연결 확인(입력 문제 = 망 0 · 통과 = 저장 → 칸 비움 → VERIFIED(기한 = 토큰 만료일)).
+  Future<ActionResult> _githubConnect(
+    GithubArchiveOnboarding gh,
+    GithubArchiveRepoFile repoFile,
+    Database db,
+  ) async {
+    const SettingsActionId id = SettingsActionId.connectionTest;
+    final ({String? repo, String? token})? draft = secrets.githubArchiveDraft();
+    final GithubArchiveOnboardingOutcome o = await gh.connect(
+      repo: draft?.repo,
+      token: draft?.token,
+    );
+    final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+      db,
+      clock: clock,
+    );
+    ActionResult out() => _result(
+      id,
+      o.level,
+      o.headline,
+      reasonCode: o.reasonCode,
+      retryable: o.retryable,
+    );
+    if (o.level != UiLevel.ok) {
+      _hcFailed(store, 'o_08', o.reasonCode, kGithubArchiveConnectFailedCodes);
+      return out();
+    }
+    try {
+      await storeGithubArchiveConnection(
+        vault,
+        repoFile,
+        repo: draft!.repo!,
+        token: draft.token!,
+      );
+    } on Object {
+      return _result(
+        id,
+        UiLevel.blocked,
+        CredentialVerifyText.saveFailed,
+        retryable: true,
+      );
+    }
+    secrets.clearGithubArchiveAfterSave();
+    store.record('o_08', StepState.verified, verifiedUntil: o.tokenExpiresUtc);
+    return out();
+  }
+
   int _seq = 0;
 
   String _runId() => 'ar_op_${clock.nowUtc().microsecondsSinceEpoch}_${++_seq}';
@@ -447,6 +665,64 @@ class OperatorSettingsActions implements SettingsActions {
       return _supabaseInFlight ??= _supabaseConnect(supa).whenComplete(() {
         _supabaseInFlight = null;
       });
+    }
+    // 🆕 R307 — o_10 · o_09 세 걸음(흐름 · sim 파일이 있을 때만 · 그 밖 대상 = 그대로 구현 없음).
+    final HealthchecksOnboarding? hc = healthchecks;
+    final Database? hcDb = sim;
+    if (hc != null && hcDb != null) {
+      final String? target = id == SettingsActionId.connectionTest
+          ? args['target']
+          : null;
+      final _HcStep? step = target == ConnectionTargetCodes.healthchecks
+          ? _HcStep.connect
+          : target == ConnectionTargetCodes.notifyChannel
+          ? _HcStep.notifySend
+          : id == SettingsActionId.notifyTestConfirm
+          ? _HcStep.notifyConfirm
+          : null;
+      if (step != null) {
+        if (step == _HcStep.notifyConfirm
+            ? args.isNotEmpty
+            : args.length != 1) {
+          return Future<ActionResult>.error(
+            ArgumentError(
+              step == _HcStep.notifyConfirm
+                  ? 'notifyTestConfirm args = {}'
+                  : 'connectionTest args = {target} 하나',
+            ),
+          );
+        }
+        // 🔴 블록 몸통(지운 Future 를 돌려주면 자기를 기다린다) · 🔴 C-12 — 걸음 = enum(전부 받기 0).
+        return _hcInFlight[step] ??=
+            switch (step) {
+              _HcStep.connect => _healthchecksConnect(hc, hcDb),
+              _HcStep.notifySend => _notifySend(hc, hcDb),
+              _HcStep.notifyConfirm => _notifyConfirm(hc, hcDb),
+            }.whenComplete(() {
+              _hcInFlight.remove(step);
+            });
+      }
+    }
+    // 🆕 R308 — o_08 연결 확인(흐름 · 이름 자리 · sim 파일이 있을 때만 · 그 밖 대상 = 그대로 구현 없음).
+    final GithubArchiveOnboarding? gh = github;
+    final GithubArchiveRepoFile? ghRepo = githubRepo;
+    final Database? ghDb = sim;
+    if (id == SettingsActionId.connectionTest &&
+        args['target'] == ConnectionTargetCodes.githubArchive &&
+        gh != null &&
+        ghRepo != null &&
+        ghDb != null) {
+      if (args.length != 1) {
+        return Future<ActionResult>.error(
+          ArgumentError('connectionTest args = {target} 하나'),
+        );
+      }
+      // 🔴 블록 몸통(지운 Future 를 돌려주면 자기를 기다린다).
+      return _githubInFlight ??= _githubConnect(gh, ghRepo, ghDb).whenComplete(
+        () {
+          _githubInFlight = null;
+        },
+      );
     }
     final Database? db = sim;
     if (id == SettingsActionId.onboardingOperatingModeSelect && db != null) {
@@ -836,4 +1112,16 @@ class OperatorSettingsActions implements SettingsActions {
       ),
     );
   }
+}
+
+/// 🆕 R307 — o_10 · o_09 걸음(겹침 막기 열쇠 · 🔴 C-12 — 문자열 switch 의 전부 받기 대신 빠짐없는 enum).
+enum _HcStep {
+  /// o_10 연결 확인.
+  connect,
+
+  /// o_09 시험 알림 보내기(다시 보내기 같음).
+  notifySend,
+
+  /// o_09 받음 확인.
+  notifyConfirm,
 }

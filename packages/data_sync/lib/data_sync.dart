@@ -21,6 +21,8 @@
 export 'src/device/device_draft_store.dart';
 export 'src/device/device_local.dart';
 export 'src/device/local_command_queue.dart';
+// 🆕 R337 D9c — 일일 아카이브 원격 커밋(JSONL + 체크포인트 + 그날 스냅숏 한 커밋 · sync_state GITHUB · 부르는 곳 = 다음 조각).
+export 'src/jobs/archive_remote_sync_job.dart';
 export 'src/jobs/command_consume_job.dart'; // 🆕 E11m-a — 운영 폰 명령 소비 일(command_open → 처리기 → command_ack · 13 R274)
 export 'src/jobs/daily_archive_job.dart';
 export 'src/jobs/daily_jobs.dart';
@@ -132,8 +134,14 @@ export 'src/market/regime_store.dart';
 export 'src/market/seed_bundle.dart';
 export 'src/market/series_clients.dart';
 export 'src/migration/gap_rebuild_store.dart';
+// 🆕 R336 D9b — GitHub 비공개 아카이브 저장소(ArchiveRemote 실물 · 비공개만 쓰기 · force 0 · 토큰 = 금고 · 부르는 곳 = 다음 조각).
+// 🆕 R308 — 온보딩 o_08 GitHub 연결(꼴 → 저장소 읽기 · 공개 거부 → 빈 커밋 → 통과 뒤에만 저장 · 이름 = 금고 밖 파일).
+export 'src/migration/github_archive_onboarding.dart';
+export 'src/migration/github_archive_remote.dart';
 // 🆕 E11q-c2 — M9 S09 백업 지점 목록 · 화면 사실 · «지금 백업»(설계 13 §8 R201 · 미결 199).
 export 'src/migration/ledger_backup_points.dart';
+// 🆕 R330 D9a — X1 원장 백업 바깥 올리기 · 받기(원격 무관 몫 · 실물 전송 = 위 GitHub 원격 R336 · SPEC v2.48 D9).
+export 'src/migration/ledger_backup_remote.dart';
 export 'src/migration/ledger_restore.dart';
 export 'src/migration/ledger_snapshot.dart';
 export 'src/migration/maintenance_window_runner.dart';
@@ -161,6 +169,8 @@ export 'src/supabase/supabase_device_ledger.dart';
 export 'src/supabase/supabase_first_claim.dart';
 export 'src/supabase/supabase_lease.dart';
 export 'src/supabase/supabase_ledger_stamp_read.dart'; // 🆕 미결 244 ⓑ — X5 원격 스탬프 대조 읽기(13 R271)
+// 🆕 D9e1(설계 13 §8 R339) — 첫 Supabase 이주 SQL(적용된 판 82c86beaf12a → 지금 판 · 리스 넘김 RPC · 01 §8 미결 228 ⓐ).
+export 'src/supabase/supabase_migration.dart';
 export 'src/supabase/supabase_ops_push.dart'; // 🆕 미결 244 ⓐ — op_push 클라이언트 · 시크릿 관문(13 R271 · 🔵 E11m 재사용)
 export 'src/supabase/supabase_pairing.dart'; // 🆕 미결 247 ⓑ — 운영 폰 페어링 티켓 발급 · 뷰어 폐기 클라이언트(13 R323)
 export 'src/supabase/supabase_read_model_push.dart'; // 🆕 E11l2b — rm_push 클라이언트 · 시크릿 관문(13 R256 · 222 ⓒⓔ)
@@ -172,3 +182,5 @@ export 'src/supabase/supabase_server_time.dart';
 export 'src/supabase/supabase_table_grants.dart'; // 🆕 부트스트랩 ⑦ 표 권한(13 R287 · 01 §8 미결 271)
 export 'src/supabase/supabase_x1_emergency.dart';
 export 'src/watchdog/healthchecks_client.dart';
+// 🆕 R307 — 온보딩 o_10 healthchecks.io 연결 · o_09 시험 알림 왕복(계약 v1.48 01 §56).
+export 'src/watchdog/healthchecks_onboarding.dart';

@@ -3,7 +3,8 @@
 #
 #   bash tool/check_release_apk.sh [<apk>] [<처음 설치한 서명 SHA-256>]
 #
-# 보는 것: 앱 id(접미 0) · INTERNET 권한 · debuggable 아님 · debug 키 서명 아님 · (주면) 서명이 처음 설치한 것과 같은가.
+# 보는 것: 앱 id(접미 0) · INTERNET 권한 · debuggable 아님 · debug 키 서명 아님 · 판 번호가 1 이 아님(R332) ·
+#        (주면) 서명이 처음 설치한 것과 같은가.
 # 하나라도 어긋나면 끝값 1 — 그 APK 는 폰에 깔지 않는다. 🔴 키 · 비밀번호를 읽지 않는다.
 set -u
 APK="${1:-build/app/outputs/flutter-apk/app-release.apk}"
@@ -39,6 +40,9 @@ else
   no "INTERNET 권한 없음 — KIS · Supabase 에 닿지 못합니다"
 fi
 if printf '%s\n' "$BADGE" | grep -q '^application-debuggable'; then no "debuggable 빌드"; else ok "debuggable 아님"; fi
+vc="$(printf '%s\n' "$BADGE" | sed -n "s/^package: .* versionCode='\([0-9]*\)'.*/\1/p")"
+vn="$(printf '%s\n' "$BADGE" | sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p")"
+if [ -n "$vc" ] && [ "$vc" -gt 1 ]; then ok "판 = $vn (번호 $vc)"; else no "판 번호 = ${vc:-없음} — 커밋 수로 매긴 판이 아닙니다(낮은 판 덮어 깔기를 막지 못함)"; fi
 shas="$(printf '%s\n' "$CERT" | sed -n 's/.*certificate SHA-256 digest: *//p' | sort -u)"
 n="$(printf '%s\n' "$shas" | grep -c .)"
 if [ "$n" = 1 ]; then ok "서명자 하나"; else no "서명자 수 = $n"; fi

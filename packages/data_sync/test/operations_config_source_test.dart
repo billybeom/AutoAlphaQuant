@@ -10,7 +10,7 @@ import 'package:data_sync/data_sync.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('🔴 자산 = SPEC 02 §4 operations 잠정 값(v2.45)', () {
+  test('🔴 자산 = SPEC 02 §4 operations 값(v2.45 · ✅ v2.48 확정)', () {
     final OperationsConfig c = operationsConfigFromText(
       File(kOperationsAssetPath).readAsStringSync(),
     );
@@ -22,7 +22,8 @@ void main() {
     expect(c.emergencyObservationTradingDays, 5);
     expect(c.ticketTtlMinutes, 15);
     expect(c.derivedResyncDailyCap, 3);
-    expect(c.backupUpload, isFalse);
+    // 🆕 R330 — D9 = 올린다(✅ 2026-12-03 발주자 · 13 §8 R328 · SPEC v2.48 02 §4 · 04 §3-1 v2.45 ⑧).
+    expect(c.backupUpload, isTrue);
     // 🆕 미결 220 ⓑ — 정정 체인 상한 = 01 §10-3 B6 문서값(SPEC 02 §4 v2.45 정정 · 새 수치 0).
     expect(c.amendChainMax, 2);
     // 🆕 R278(미결 227 · §46 K323 ②) — 실사 현금 허용 오차 = 발주자 수치 대기(키는 있고 값 = null · 엔진 기본값 0).

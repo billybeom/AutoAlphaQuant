@@ -57,10 +57,11 @@ Map<String, Object?> _wire(Map<String, dynamic> json) =>
 
 void main() {
   group('C-79 수기 체결이 스스로 말하는 칸 (01 §55)', () {
-    test('C-79 ① 판 · 표본 — 1.47.0 · 403(버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.47.0');
-      expect(FixturePaths.all, hasLength(403));
-      expect(allFixtureFilesOnDisk(), hasLength(403));
+    // 🔵 v1.48(01 §56) — 판 글자 · 수 고정 = 최신 창 시험(C-80 ①)만.
+    test('C-79 ① 판 · 표본 — 1.47.0 이상 · 403 이상(버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.47.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(403));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             (jsonDecode(readFixture(path)) as Map<String, Object?>)['meta']!

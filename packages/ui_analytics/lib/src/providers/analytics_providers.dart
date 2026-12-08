@@ -35,25 +35,25 @@ final StreamProvider<SafetyState> safetyStateStreamProvider =
     });
 
 /// 월간 리포트 FutureProvider (family)
-final FutureProviderFamily<MonthlyReport, String> monthlyReportProvider =
-    FutureProvider.family<MonthlyReport, String>((ref, yyyyMm) async {
+final AutoDisposeFutureProviderFamily<MonthlyReport, String>
+monthlyReportProvider = FutureProvider.autoDispose
+    .family<MonthlyReport, String>((ref, yyyyMm) async {
       final repository = ref.watch(performanceRepositoryProvider);
       return repository.monthlyReport(yyyyMm);
     });
 
 /// S7-3 드로다운 맥락 FutureProvider (family)
-final FutureProviderFamily<DrawdownContextVm, DateRange?>
-drawdownContextProvider = FutureProvider.family<DrawdownContextVm, DateRange?>((
-  ref,
-  range,
-) async {
-  final repository = ref.watch(performanceRepositoryProvider);
-  return repository.drawdownContext(range: range);
-});
+final AutoDisposeFutureProviderFamily<DrawdownContextVm, DateRange?>
+drawdownContextProvider = FutureProvider.autoDispose
+    .family<DrawdownContextVm, DateRange?>((ref, range) async {
+      final repository = ref.watch(performanceRepositoryProvider);
+      return repository.drawdownContext(range: range);
+    });
 
 /// S7-3b 슬리브 기여 분해 FutureProvider (family)
-final FutureProviderFamily<ContributionVm, DateRange> contributionProvider =
-    FutureProvider.family<ContributionVm, DateRange>((ref, range) async {
+final AutoDisposeFutureProviderFamily<ContributionVm, DateRange>
+contributionProvider = FutureProvider.autoDispose
+    .family<ContributionVm, DateRange>((ref, range) async {
       final repository = ref.watch(performanceRepositoryProvider);
       return repository.contribution(range: range);
     });

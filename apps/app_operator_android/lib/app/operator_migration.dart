@@ -38,6 +38,7 @@ import 'package:core_engine/core_engine.dart'
         x1PlanStepOpen;
 import 'package:data_sync/data_sync.dart'
     show
+        GithubArchiveRemote,
         HealthchecksClient,
         SqliteRecoveryGate,
         SqliteX1EmergencyStore,
@@ -66,6 +67,22 @@ import 'view_stream.dart';
 
 /// 🆕 E16t3c — 새 폰 비상 앞쪽 화면을 다시 낼 sim 표(회수 · 재발급 기록).
 const Set<String> kX1EmergencyWatchedTables = <String>{'command_inbox'};
+
+/// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 세 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
+/// `github.archive_token`) · 값이 없는 항목 = 빈 목록.
+///
+/// 🔴 GitHub 토큰 항목은 아직 core `kX1ReissueUsedServices` 밖(«해당 없음» — 승격 = X1 화면 골든이 바뀌는 별도 회차 · 미결 306) —
+/// 이 칸은 그때 바로 쓰이도록 먼저 잇는다.
+List<SecretId> x1PriorSecretIdsOf(ReissueItem item) => switch (item) {
+  ReissueItem.kisAppKey => <SecretId>[
+    for (final KisKeySet s in KisKeySet.values) KisCredentialSlots.of(s).appKey,
+  ],
+  ReissueItem.watchdogPingKey => <SecretId>[HealthchecksClient.pingKeyId],
+  ReissueItem.githubPat => <SecretId>[GithubArchiveRemote.tokenId],
+  ReissueItem.messengerToken ||
+  ReissueItem.supabaseSession ||
+  ReissueItem.googleAccess => const <SecretId>[],
+};
 
 /// X1 동작 id 6(K273).
 const Set<SafetyActionId> kX1ActionIds = <SafetyActionId>{
@@ -289,20 +306,9 @@ class OperatorMigrationActions {
     );
   }
 
-  /// 🔴 옛 값 지문 — 이 폰 금고의 같은 서비스 칸(KIS = 세 세트 앱키 · 감시 = 핑 키) · 금고 없음 = 빈 집합 ·
-  /// 못 읽음 = 던진다(대조 없이 받지 않는다).
+  /// 🔴 옛 값 지문 — 이 폰 금고의 같은 서비스 칸([x1PriorSecretIdsOf]) · 금고 없음 = 빈 집합 · 못 읽음 = 던진다(대조 없이 받지 않는다).
   Future<Set<String>> _priorFingerprints(ReissueItem item) async {
-    final List<SecretId> ids = switch (item) {
-      ReissueItem.kisAppKey => <SecretId>[
-        for (final KisKeySet s in KisKeySet.values)
-          KisCredentialSlots.of(s).appKey,
-      ],
-      ReissueItem.watchdogPingKey => <SecretId>[HealthchecksClient.pingKeyId],
-      ReissueItem.messengerToken ||
-      ReissueItem.githubPat ||
-      ReissueItem.supabaseSession ||
-      ReissueItem.googleAccess => const <SecretId>[],
-    };
+    final List<SecretId> ids = x1PriorSecretIdsOf(item);
     final SecretVault? vault = _rt.vault;
     if (vault == null) return const <String>{};
     final Set<String> out = <String>{};

@@ -11,6 +11,7 @@
 // 🆕 E11q-s05(R252) — + M9 S05 운용 관리(«실전 전환 요청» → M5-11 위저드 넘김).
 // 🆕 E11q-s71b(R253) — + M7 S7-1b 보관함(지난달 행 → 그 달 S7-1).
 // 🆕 E11q-d2 — + M8 D-01 장애 배너(셸 탭으로 돌아와 연습 SEV2 를 원장에 열면 탭 위에 배너 → 닫으면 사라짐 · 맨 끝).
+// 🆕 R335(미결 299 · R313 PT9) — S7-1b 보관함은 링크를 직접 열지 않고 하단 «계획» 탭(S-01 고정 항목 넷) → «월간 리포트» 로 눌러 간다.
 //
 // 🔴 로컬 실측용(CI 밖 — 기기가 있어야 돈다) · 키 · 계좌 0(금고를 읽기만 · 쓰지 않는다) · 바깥 망 0(healthchecks 읽기 키 없음 = 망에 가지 않는다).
 // 실행: `flutter test integration_test/shell_tour_test.dart -d emulator-5554` · 표지 `IT_*` 마다 4초 멈춘다(캡처 자리).
@@ -123,6 +124,7 @@ import 'package:ui_shell/ui_shell.dart'
         OpsHome,
         RunbookDetail,
         RunbookList,
+        ShellLabels,
         ShellRoot,
         shellLinkOpenerProvider;
 
@@ -1026,7 +1028,35 @@ void main() {
 
       // 🆕 E11q-s71b(R253) — M7 S7-1b 보관함(S7-1 과 같은 «닫힌 달» — 연습 개시 = 지난달 → 지난달 한 행 · 모의 머리글) →
       //    행 탭 = 그 달 S7-1.
-      container.read(shellLinkOpenerProvider).open(AppRoutes.reportArchive);
+      // 🆕 R335(미결 299) — 보관함 = 셸로 돌아와 하단 «계획» 탭 → 고정 항목 넷(다음 리밸런싱 · 투자금 플래너 · 월간 리포트 ·
+      //    리밸런싱 기록) → «월간 리포트» 를 눌러 간다(링크 직접 열기 아님 · 사람이 가는 길).
+      container
+          .read(operatorShellNavigatorKeyProvider)
+          .currentState!
+          .popUntil((Route<dynamic> r) => r.isFirst);
+      await _gone(tester, find.byType(GoalPathScreen));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('s01-tabs')),
+          matching: find.text(ShellLabels.tabPlan),
+        ),
+      );
+      final Finder plan = find.byKey(const Key('s01-plan-slot'));
+      await _until(
+        tester,
+        find.byKey(ValueKey<String>('s01-plan-${AppRoutes.rebalanceHistory}')),
+      );
+      expect(
+        find.descendant(of: plan, matching: find.byType(ListTile)),
+        findsNWidgets(4),
+      );
+      await _at(tester, plan, 'IT_S01_PLAN');
+      await tester.tap(
+        find.descendant(
+          of: plan,
+          matching: find.text(ShellLabels.planMonthlyReport),
+        ),
+      );
       final Finder archiveRow = find.byKey(ValueKey<String>('s71b-row-$prev'));
       await _until(tester, archiveRow);
       await _at(tester, find.byType(ReportArchiveScreen), 'IT_S71B');

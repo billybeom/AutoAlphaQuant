@@ -220,6 +220,13 @@ enum SettingsActionId {
   @JsonValue('SUPABASE_SIGN_IN')
   supabaseSignIn('SUPABASE_SIGN_IN'),
 
+  /// 🆕 v1.48(01 §56 · K452 · 13 §8 R304) — `o_09` 시험 알림을 **사람이 받았다**는 확인 · args `{}` · 결과 `reasonCode` ∈
+  /// `NotifyTestResultCodes`(보낸 것이 없다 = `NOTIFY_TEST_NOT_SENT`) ∪ null · 통과 = o_09 VERIFIED.
+  /// 🔴 보내기(`connectionTest{NOTIFY_CHANNEL}`)와 다른 동작 — 같은 동작을 진척 상태로 갈라 쓰면 «보내기»를 두 번 누른 것이 받지 않은
+  ///    알림의 «확인»이 된다(K241 은 슬롯 · 동작을 상태로 **고를** 뿐 · 한 동작의 뜻을 상태로 바꾸지 않는다).
+  @JsonValue('NOTIFY_TEST_CONFIRM')
+  notifyTestConfirm('NOTIFY_TEST_CONFIRM'),
+
   /// 🆕 v1.18(01 §27 · K-s · 05 §7 C22) — `S07` 알림 채널 선택(운영 등급 · 🔴 `settingsGeneralUpdate` 로 태우지 않는다 —
   /// 채널은 안전장치의 일부). args = `{channel ∈ NotifyChannelCodes}`(엔진이 `NotifyChannelOption.selectAction` 에 완성).
   @JsonValue('NOTIFY_CHANNEL_SELECT')

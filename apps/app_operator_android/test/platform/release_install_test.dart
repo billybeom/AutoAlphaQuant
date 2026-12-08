@@ -151,6 +151,34 @@ void main() {
       expect(keys, isEmpty);
     });
 
+    test('🆕 R332 판 번호 = 커밋 수 · 못 읽으면 release 를 만들지 않는다', () {
+      expect(
+        g,
+        contains(
+          'val gitCommitCount: Int? = gitLine("rev-list", "--count", "HEAD")?.toIntOrNull()?.takeIf { it > 1 }',
+        ),
+      );
+      expect(
+        _block(g, 'defaultConfig {'),
+        contains('versionCode = gitCommitCount ?: flutter.versionCode\n'),
+      );
+      expect(
+        _block(g, 'defaultConfig {'),
+        contains(
+          'versionName = flutter.versionName + (gitShortSha?.let { "+\$it" } ?: "")',
+        ),
+      );
+      final String gate = _block(g, 'if (name == "preReleaseBuild") {');
+      expect(gate, contains('versionProblem?.let {'));
+      expect(gate, contains('throw GradleException("AAQ_RELEASE_VERSION:'));
+      expect(
+        g,
+        contains(
+          'if (gitCommitCount == null || gitShortSha == null) "version code from git commit count unavailable" else null',
+        ),
+      );
+    });
+
     test('debug · profile = 다른 앱 id — 시험 설치가 운영 앱을 지우지 못한다', () {
       expect(
         _block(types(), 'debug {'),
@@ -190,6 +218,7 @@ void main() {
       expect(sh, contains('CN=Android Debug'));
       expect(sh, contains('verify --print-certs'));
       expect(sh, contains(r'if [ "$shas" = "$WANT" ]'));
+      expect(sh, contains(r'if [ -n "$vc" ] && [ "$vc" -gt 1 ]; then'));
       expect(sh, contains(r'exit "$bad"'));
     });
 
@@ -211,6 +240,11 @@ void main() {
       ]) {
         expect(s8, contains(c), reason: c);
       }
+      expect(
+        s8,
+        contains('`INSTALL_FAILED_VERSION_DOWNGRADE` = 깔린 것보다 낮은 판입니다.'),
+      );
+      expect(s8, contains('운영 폰에 깔 APK 는 **main 의 커밋**에서 빌드합니다.'));
     });
 
     test('절차서 = 시험 설치는 debug 앱 · 서버에 남는 셋(첫 클레임 · o_07 · 실키)을 하지 않는다', () {

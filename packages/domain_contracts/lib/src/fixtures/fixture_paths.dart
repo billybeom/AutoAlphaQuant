@@ -816,6 +816,22 @@ abstract final class FixturePaths {
   /// 슬롯 `SECRET_SUPABASE_LOGIN` · 🔴 VERIFIED = 쓰기-읽기 왕복 뒤).
   static const String m8OnboardingStepDetailSupabaseLogin =
       'm8/onboarding_step_detail_supabase_login.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_10` 상세(검증 = `CONNECTION_TEST{target: HEALTHCHECKS}` · 슬롯 `SECRET_HEALTHCHECKS`).
+  static const String m8OnboardingStepDetailHealthchecks =
+      'm8/onboarding_step_detail_healthchecks.json';
+
+  /// 🆕 v1.48(01 §56 · K452 · K457) — `o_09` 상세 ① 보내기 전(검증 = `CONNECTION_TEST{target: NOTIFY_CHANNEL}` · 슬롯 0).
+  static const String m8OnboardingStepDetailNotifySend =
+      'm8/onboarding_step_detail_notify_send.json';
+
+  /// 🆕 v1.48(01 §56 · K452 · K457) — `o_09` 상세 ② 보낸 뒤(`IN_PROGRESS` · 검증 = `NOTIFY_TEST_CONFIRM{}` · 슬롯 `SECRET_NOTIFY_TEST`).
+  static const String m8OnboardingStepDetailNotifyConfirm =
+      'm8/onboarding_step_detail_notify_confirm.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_08` 상세(검증 = `CONNECTION_TEST{target: GITHUB_ARCHIVE}` · 슬롯 `SECRET_GITHUB_ARCHIVE`).
+  static const String m8OnboardingStepDetailGithub =
+      'm8/onboarding_step_detail_github.json';
   static const String m8OnboardingStepsAdvisory =
       'm8/onboarding_steps_advisory.json';
   static const String m8OnboardingStepsAllVerifiedLocked =
@@ -836,6 +852,18 @@ abstract final class FixturePaths {
   /// 🆕 v1.31(01 §40 · E11k-d2) — `o_07` ③ 로그인 결과 9행(접수 1 · 인증 4 · 전송 4 · `ActionResult`).
   static const String m8OnboardingSupabaseSigninResults =
       'm8/onboarding_supabase_signin_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_10` 연결 확인 결과 12행(접수 1 · 입력 4 · 키 · 읽기 전용 · 체크 상한 · 망 4 · `ActionResult`).
+  static const String m8OnboardingHealthchecksResults =
+      'm8/onboarding_healthchecks_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_09` 결과 6행(보내기 4 · 받음 확인 2 · `ActionResult`).
+  static const String m8OnboardingNotifyResults =
+      'm8/onboarding_notify_results.json';
+
+  /// 🆕 v1.48(01 §56 · K457) — `o_08` 연결 확인 결과 15행(접수 1 · 입력 5 · 저장소 · 권한 5 · 망 4 · `ActionResult`).
+  static const String m8OnboardingGithubResults =
+      'm8/onboarding_github_results.json';
   static const String m8OpsHomeAdviceOpen = 'm8/ops_home_advice_open.json';
 
   /// 🆕 v1.13(01 §23 · K7 ⓑ) — 억제 + 기한 라벨(`H-01` 3b 억제 갈래 = `headline` 한 줄만 · R13b 참고 변이 표본).
@@ -1495,6 +1523,10 @@ abstract final class FixturePaths {
     m8OnboardingStepDetailNoVerify,
     m8OnboardingStepDetailSupabase,
     m8OnboardingStepDetailSupabaseLogin,
+    m8OnboardingStepDetailHealthchecks,
+    m8OnboardingStepDetailNotifySend,
+    m8OnboardingStepDetailNotifyConfirm,
+    m8OnboardingStepDetailGithub,
     m8OnboardingStepsAdvisory,
     m8OnboardingStepsAllVerifiedLocked,
     m8OnboardingStepsEmpty,
@@ -1504,6 +1536,9 @@ abstract final class FixturePaths {
     m8OnboardingVerifyResults,
     m8OnboardingSupabaseConnectResults,
     m8OnboardingSupabaseSigninResults,
+    m8OnboardingHealthchecksResults,
+    m8OnboardingNotifyResults,
+    m8OnboardingGithubResults,
     m8OpsHomeAdviceOpen,
     m8OpsHomeAdviceSuppressedDue,
     m8OpsHomeAdviceZero,

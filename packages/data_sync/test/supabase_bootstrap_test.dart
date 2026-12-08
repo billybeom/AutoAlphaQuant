@@ -6,6 +6,9 @@
 //    세 RPC 같은 잠금 · CAS 꼴(바뀐 행 수 확인) · T = 엔진 `kLeaseTtl` · `server_now` · 확장 0 ④ 묶음 차례 · 한 트랜잭션 · 가드 ·
 //    미완 판 = 첫 문장이 멈춤 · 판 = 원문이 바뀌면 바뀜 ⑤ 복구 코드 해시 = Postgres 가 계산한 고정 벡터 · 서버 정규식과 같은 글자.
 // 🔵 실행 검증(Postgres 16 · PGlite) = 설계 13 §8 R221 기록 · 실 프로젝트 동시 클레임 = E11k-f.
+// 🆕 D9e1(설계 13 §8 R339 · 계약 v1.37 K324 · K325 · 01 §8 미결 228 ⓐ) — 함수 = `LeaseRpcNames` ∪ `LeaseHandoverRpcNames`(넷) ·
+//    인자 = 두 표 합집합 · 거부 글자 = `LeaseRpcResultCodes` ∪ `LeaseHandoverResultCodes`(여덟) 전부 · 그 밖 0(K291 결 — 엔진이 SQL 을 지을 때
+//    합집합으로 넓힌다). 행동 = PGlite `tool/pglite/lease_handover_harness.mjs`(CI 밖).
 
 import 'dart:io';
 
@@ -13,7 +16,14 @@ import 'package:core_engine/core_engine.dart' show kLeaseTtl;
 import 'package:data_sync/data_sync.dart';
 import 'package:data_sync/src/supabase/supabase_bootstrap_sources.dart';
 import 'package:domain_contracts/domain_contracts.dart'
-    show LeaseRpcColumns, LeaseRpcNames, LeaseRpcParams, LeaseRpcResultCodes;
+    show
+        LeaseHandoverResultCodes,
+        LeaseHandoverRpcNames,
+        LeaseHandoverRpcParams,
+        LeaseRpcColumns,
+        LeaseRpcNames,
+        LeaseRpcParams,
+        LeaseRpcResultCodes;
 import 'package:test/test.dart';
 
 /// 🆕 R321 — 정책에서 뽑지 않은 유일한 주기(01 §8 미결 314 · 17 §6 «V-01 때» ①과 같은 글자).
@@ -24,6 +34,18 @@ const String _ticketRead =
 String _code(String sql) => sql.replaceAll(RegExp(r'--[^\n]*'), '');
 
 final String _rpc = _code(kSupabaseLeaseRpcSql);
+
+/// 🆕 R339 — 리스 조각의 함수 넷(계약 두 표 합집합).
+final Set<String> _fns = <String>{
+  ...LeaseRpcNames.values,
+  ...LeaseHandoverRpcNames.values,
+};
+
+/// 🆕 R339 — 거부 글자 여덟(계약 두 사전 합집합).
+final Set<String> _codes = <String>{
+  ...LeaseRpcResultCodes.values,
+  ...LeaseHandoverResultCodes.values,
+};
 
 /// `create or replace function public.<이름>(…)` 의 인자 이름 차례.
 List<String> _params(String name) {
@@ -63,11 +85,23 @@ void main() {
   });
 
   group('② RPC = 계약 표', () {
-    test('이름 3 · 인자 차례 · 인자 5 전부', () {
+    test('이름 4(🆕 device_retire) · 인자 차례 · 인자 5 + 넘김 3 전부', () {
       expect(_params(LeaseRpcNames.claim), <String>[
         LeaseRpcParams.deviceId,
         LeaseRpcParams.recoveryCodeHash,
+        LeaseHandoverRpcParams.ticketNonce,
       ]);
+      expect(_params(LeaseHandoverRpcNames.retire), <String>[
+        LeaseRpcParams.deviceId,
+        LeaseRpcParams.epoch,
+        LeaseHandoverRpcParams.ticketNonceHash,
+        LeaseHandoverRpcParams.ticketTtlMinutes,
+      ]);
+      expect(
+        <String>{for (final String n in _fns) ..._params(n)},
+        <String>{...LeaseRpcParams.values, ...LeaseHandoverRpcParams.values},
+        reason: '두 표 인자 전부 · 그 밖 0',
+      );
       expect(_params(LeaseRpcNames.renew), <String>[
         LeaseRpcParams.deviceId,
         LeaseRpcParams.epoch,
@@ -82,18 +116,22 @@ void main() {
             .allMatches(_rpc)
             .map((RegExpMatch m) => m.group(1))
             .toSet(),
-        LeaseRpcNames.values,
+        _fns,
         reason: '계약 밖 함수 0(PostgREST 에 그대로 드러난다)',
       );
       // 첫 클레임 아닌 클레임 = 해시 없이 부른다(E11k-e1 · `claim(deviceId:)`).
       expect(_rpc, contains('p_recovery_code_hash text default null'));
+      // 🆕 논스 없이 부른다(지금 클라이언트 · 이주 전 서버 · 대기 티켓 없음).
+      expect(_rpc, contains('p_ticket_nonce text default null'));
+      // 🆕 은퇴 인자는 기본값 없음(넷 다 필수).
+      expect(_body(LeaseHandoverRpcNames.retire), isNot(contains('default')));
     });
 
-    test('반환 = 한 행 (code · epoch · expires_at) — 셋 다 같은 꼴', () {
+    test('반환 = 한 행 (code · epoch · expires_at) — 넷 다 같은 꼴', () {
       final List<RegExpMatch> m = RegExp(
         r'returns table \((\w+) text, (\w+) bigint, (\w+) timestamptz\)',
       ).allMatches(_rpc).toList();
-      expect(m, hasLength(3));
+      expect(m, hasLength(4));
       for (final RegExpMatch r in m) {
         expect(
           <String?>{r.group(1), r.group(2), r.group(3)},
@@ -110,12 +148,13 @@ void main() {
       expect(_rpc, isNot(contains('raise ')));
     });
 
-    test('거부 글자 = 계약 사전 5 전부 · 그 밖 0', () {
+    test('거부 글자 = 계약 사전 5 + 넘김 3 전부 · 그 밖 0', () {
       final Set<String> used = RegExp(r"'([A-Z_]+)'::text")
           .allMatches(_rpc)
           .map((RegExpMatch m) => m.group(1)!)
           .toSet();
-      expect(used, LeaseRpcResultCodes.values);
+      expect(used, _codes);
+      expect(_codes, hasLength(8));
       // 함수마다 표의 거부가 나온다(01 §6-4 리스 RPC 표).
       expect(
         _body(LeaseRpcNames.claim),
@@ -130,13 +169,25 @@ void main() {
         _body(LeaseRpcNames.revoke),
         contains(LeaseRpcResultCodes.recoveryCodeInvalid),
       );
-      for (final String n in LeaseRpcNames.values) {
+      for (final String n in _fns) {
         expect(
           _body(n),
           contains(LeaseRpcResultCodes.deviceNotEligible),
           reason: n,
         );
       }
+      // 🆕 넘김 — 클레임 = 셋 다 · 은퇴 = 티켓 필요 · LOST · 갱신 · 회수 = 넘김 글자 0.
+      for (final String c in LeaseHandoverResultCodes.values) {
+        expect(_body(LeaseRpcNames.claim), contains(c), reason: c);
+        expect(_body(LeaseRpcNames.renew), isNot(contains(c)), reason: c);
+        expect(_body(LeaseRpcNames.revoke), isNot(contains(c)), reason: c);
+      }
+      final String retire = _body(LeaseHandoverRpcNames.retire);
+      expect(retire, contains(LeaseHandoverResultCodes.ticketRequired));
+      expect(retire, contains(LeaseRpcResultCodes.lost));
+      expect(retire, isNot(contains(LeaseHandoverResultCodes.ticketInvalid)));
+      expect(retire, isNot(contains(LeaseHandoverResultCodes.ticketExpired)));
+      expect(retire, isNot(contains(LeaseRpcResultCodes.heldByOther)));
     });
   });
 
@@ -144,12 +195,13 @@ void main() {
     test('security definer · search_path \'\' · 실행 권한 = authenticated 만', () {
       expect(
         RegExp(r"security definer\s+set search_path = ''").allMatches(_rpc),
-        hasLength(3),
+        hasLength(4),
       );
       for (final (String n, String sig) in <(String, String)>[
-        (LeaseRpcNames.claim, 'text, text'),
+        (LeaseRpcNames.claim, 'text, text, text'),
         (LeaseRpcNames.renew, 'text, bigint'),
         (LeaseRpcNames.revoke, 'text, text, text'),
+        (LeaseHandoverRpcNames.retire, 'text, bigint, text, int'),
       ]) {
         expect(
           _rpc,
@@ -163,6 +215,12 @@ void main() {
         );
       }
       expect(_rpc, isNot(contains('to anon')));
+      // 🆕 옛 두 인자 서명 = 이 조각에 없다(지우기 = 이주 SQL 몫).
+      expect(_rpc, isNot(contains('lease_claim(text, text)')));
+      expect(
+        RegExp(r'(revoke all|grant execute) on function').allMatches(_rpc),
+        hasLength(8),
+      );
       // search_path '' — 표 이름은 늘 스키마를 붙인다.
       expect(
         RegExp(
@@ -207,10 +265,42 @@ void main() {
           reason: n,
         );
       }
+      // 🆕 은퇴 — 기기 판정(REVOKED 만 제외 · RETIRED = 재발급) 뒤 · 리스 행 앞.
+      final String r = _body(LeaseHandoverRpcNames.retire);
+      expect(r, contains(check));
+      expect(r.indexOf(check), greaterThan(r.indexOf("d.status <> 'REVOKED'")));
+      expect(r.indexOf(check), lessThan(r.indexOf('public.operator_lease')));
+    });
+
+    test('🆕 은퇴 기기 판정 = auth.uid() 의 운영 기기 · REVOKED 만 제외(RETIRED = 재발급 길 · 보유 ∧ 같은 epoch 가 거른다)', () {
+      final String b = _body(LeaseHandoverRpcNames.retire);
+      expect(b, contains('d.auth_uid = v_uid'));
+      expect(b, contains('d.owner_uid = v_uid'));
+      expect(b, contains("d.status <> 'REVOKED'"));
+      expect(b, isNot(contains("not in ('REVOKED', 'RETIRED')")));
+      expect(b, isNot(contains('app_metadata')));
+      expect(
+        b,
+        contains(
+          '  if v_holder <> p_device_id or v_epoch <> p_epoch then\n'
+          "    return query select 'LEASE_LOST'::text, v_epoch, v_exp;",
+        ),
+      );
+      // 티켓 인자 꼴 = 리스 행을 읽기 전에 본다(아무것도 바꾸지 않는다) · 꼴 = 16진 64 소문자(클라이언트 `retire` 와 같은 글자).
+      const String hashShape =
+          "     or p_ticket_nonce_hash !~ '^[0-9a-f]{64}\$'\n";
+      expect(b, contains(hashShape));
+      expect(RegExp(r'p_ticket_nonce_hash !~').allMatches(b), hasLength(1));
+      expect(
+        b.indexOf(hashShape),
+        lessThan(b.indexOf('public.operator_lease')),
+      );
+      expect(b, contains('or p_ticket_ttl_minutes <= 0'));
+      expect(b, contains('or p_ticket_ttl_minutes is null'));
     });
 
     test('같은 잠금 · CAS(바뀐 행 수 · epoch 조건) · T = 엔진 kLeaseTtl', () {
-      for (final String n in LeaseRpcNames.values) {
+      for (final String n in _fns) {
         expect(
           _body(n),
           contains('pg_advisory_xact_lock(1094799692)'),
@@ -221,8 +311,14 @@ void main() {
         RegExp(
           r'where l\.id = 1 and l\.epoch = v_epoch and l\.device_id = v_holder',
         ).allMatches(_rpc),
-        hasLength(2),
-        reason: 'claim 넘어옴 · revoke = 읽은 값 조건부 쓰기',
+        hasLength(4),
+        reason: 'claim 넘어옴 · 🆕 claim 넘김 티켓 · revoke · 🆕 retire = 읽은 값 조건부 쓰기',
+      );
+      expect(
+        _body(LeaseRpcNames.claim),
+        contains(
+          'where l.id = 1 and l.epoch = v_epoch and l.device_id = v_holder and l.ticket_hash = v_ticket;',
+        ),
       );
       expect(_body(LeaseRpcNames.renew), contains('and l.epoch = p_epoch'));
       expect(_body(LeaseRpcNames.renew), contains('and l.expires_at > now()'));
@@ -249,6 +345,15 @@ void main() {
       );
       expect(b.substring(other), isNot(contains('p_recovery_code_hash')));
       expect(b.substring(other), isNot(contains('recovery_secret')));
+      // 🆕 넘김 티켓 갈래(첫 클레임 뒤 · 같은 기기 · 만료 넘김 앞)도 해시를 읽지 않는다.
+      final int ticket = b.indexOf('elsif v_ticket is not null then');
+      expect(ticket, greaterThan(first));
+      expect(ticket, lessThan(other));
+      expect(
+        b.substring(ticket, other),
+        isNot(contains('p_recovery_code_hash')),
+      );
+      expect(b.substring(ticket, other), isNot(contains('recovery_secret')));
       // 리스 행이 먼저 서고(CAS) 그 뒤에 해시 — 진 쪽 해시가 남지 않는다.
       expect(
         b.indexOf('insert into public.operator_lease'),
@@ -300,9 +405,89 @@ void main() {
         revoke,
         contains('set code_hash = p_new_recovery_code_hash, algo = \'sha256\''),
       );
+      // 🆕 비상 = 대기 넘김 티켓도 같은 쓰기에서 지운다.
+      expect(
+        revoke,
+        contains(
+          '     set device_id = p_device_id, epoch = v_epoch + 1, expires_at = v_now, updated_at = v_now,\n'
+          '         ticket_hash = null, ticket_expires_at = null\n',
+        ),
+      );
     });
 
+    test(
+      '🆕 넘김 티켓(K325) — 다름 → 만료 차례 · 맞음 = epoch+1 · 티켓 지움 · 평문 논스 = 대조만',
+      () {
+        final String claim = _body(LeaseRpcNames.claim);
+        final int req = claim.indexOf(
+          "if p_ticket_nonce is null or p_ticket_nonce = '' then",
+        );
+        final int inv = claim.indexOf(
+          "if encode(sha256(convert_to(p_ticket_nonce, 'UTF8')), 'hex') <> v_ticket then",
+        );
+        final int exp = claim.indexOf('if v_ticket_exp <= now() then');
+        expect(req, greaterThan(0));
+        expect(inv, greaterThan(req));
+        expect(exp, greaterThan(inv), reason: '논스를 모르는 쪽에 만료를 알리지 않는다');
+        expect(
+          claim,
+          contains(
+            '       set device_id = p_device_id, epoch = v_new_epoch, expires_at = v_new_exp, updated_at = now(),\n'
+            '           ticket_hash = null, ticket_expires_at = null\n',
+          ),
+        );
+        expect(claim.substring(exp), contains('v_new_epoch := v_epoch + 1;'));
+        // 평문 논스 = sha256 대조에만 — 저장 0(insert · set 에 없다).
+        expect(
+          RegExp(r'p_ticket_nonce\b').allMatches(claim).length,
+          3,
+          reason: '빈칸 확인 둘 · 대조 하나',
+        );
+        // 대기 티켓 읽기 = 리스 행과 같은 잠긴 읽기.
+        expect(
+          claim,
+          contains(
+            '  select l.device_id, l.epoch, l.expires_at, l.ticket_hash, l.ticket_expires_at\n'
+            '    into v_holder, v_epoch, v_exp, v_ticket, v_ticket_exp\n',
+          ),
+        );
+      },
+    );
+
+    test(
+      '🆕 은퇴(K324) — 한 쓰기에 리스 만료 · 티켓 · epoch 그대로 · 그다음 RETIRED · 반환 = 티켓 만료',
+      () {
+        final String b = _body(LeaseHandoverRpcNames.retire);
+        expect(
+          b,
+          contains(
+            '     set expires_at = least(l.expires_at, v_now), updated_at = v_now,\n'
+            '         ticket_hash = p_ticket_nonce_hash, ticket_expires_at = v_ticket_exp\n',
+          ),
+        );
+        expect(
+          b,
+          contains(
+            'v_ticket_exp := v_now + make_interval(mins => p_ticket_ttl_minutes);',
+          ),
+        );
+        expect(RegExp(r'\bepoch\s*=\s*v_epoch\s*\+').hasMatch(b), isFalse);
+        expect(b, isNot(contains('set device_id')));
+        final int lease = b.indexOf('update public.operator_lease l');
+        final int dev = b.indexOf("set status = 'RETIRED'");
+        expect(lease, greaterThan(0));
+        expect(dev, greaterThan(lease), reason: '리스 CAS 가 실패하면 RETIRED 0');
+        expect(
+          b,
+          contains('  return query select null::text, v_epoch, v_ticket_exp;'),
+        );
+        // 서버 상수 0 — TTL = 인자뿐.
+        expect(b, isNot(contains("interval '")));
+      },
+    );
+
     test('server_now · 확장 · 비밀 0', () {
+      expect(_rpc, isNot(contains('drop function'))); // 🆕 지우기 = 이주 SQL 만
       expect(_rpc, isNot(contains('server_now'))); // 주석 밖(C-64 ③ 과 같은 잣대)
       expect(_rpc, isNot(contains('create extension')));
       expect(_rpc, isNot(contains('pgsodium')));
