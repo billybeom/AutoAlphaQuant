@@ -4,6 +4,8 @@
 //    ② 단계 차례 · 다시 들어가기 = 쓰기 0 · 막는 사실 코드 · 🔴 DEMOTED 끝 = 리스 봉인 · 실패 = DEMOTED 앞만 + 창 닫기
 //    ③ 🔴 기기 필터(복원 스냅샷의 옛 폰 행 · 새 폰 역할) · 마지막 = 시작 시각 차례 ④ 리스 래퍼(동결 = INVALID · 깨짐 = INVALID)
 //    ⑤ 기동 거부(DEMOTED · 깨짐) ⑥ 창 열기(engine_alive 0 · 하나만) · 넘김 P1 한 번 · 재개 실패 P0 부팅당 · 닫기 시각 아래 고정.
+// 🆕 R340 D9e2 ⑦ 계획 이전 시작 = D-03 확인 결정 1행(K326 · 실전 개시 판 지문) · 개시 없음 = OPS_CONFIG_NO_OPENING · 같은 id 다시 = 그 행 ·
+//    다른 결정의 id = StateError · 비상 = 결정 행 0.
 import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
@@ -49,6 +51,13 @@ const PlanStepFacts _clean = PlanStepFacts(
   backupChainHash: 'c1',
 );
 
+/// 🆕 D9e2(R340) — 실전 개시 결정(계획 이전 시작 = 그 판 지문을 D-03 확인 결정 행에 붙인다).
+void _seedLiveOpening(Database db) => db.execute(
+  'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+  "VALUES ('open-1', '2026-11-01T00:00:00.000Z', '2026-11-01', 'LIVE', 'MANUAL', 'P0S', '실전 개시', ?, 'cfg-open')",
+  <Object?>[DecisionReasonCodes.openingBalance],
+);
+
 void main() {
   late Directory dir;
   late Database db;
@@ -70,6 +79,7 @@ void main() {
     clock = _Clock(_t0);
     trusted = _Trusted(_t0);
     db = openLocalLedger(dir.path, RunMode.live, clock: () => _t0);
+    _seedLiveOpening(db);
     journal = journalOn(db);
     windows = SqliteMaintenanceWindowStore(
       db,
@@ -172,6 +182,103 @@ void main() {
       walk(b, PlanStep.ticketIssued);
       expect(journal.progressOf(b).complete, isTrue);
       expect(start().rejectCode, MigrationStoreCodes.runExists);
+    });
+
+    test('🆕 🔴 계획 이전 통과 = 같은 트랜잭션에 D-03 확인 결정 1행(SAFETY · X1_D03_CONFIRMED · P0S · 실전 개시 판 지문)', () {
+      final String run = start().runId!;
+      final Row d = db
+          .select("SELECT * FROM decision_log WHERE decision_id = 'D-03-ok'")
+          .single;
+      expect(
+        <Object?>[
+          d['created_at'],
+          d['trade_date'],
+          d['mode'],
+          d['kind'],
+          d['strategy_id'],
+          d['reason'],
+          d['reason_code'],
+          d['config_hash'],
+        ],
+        <Object?>[
+          _t0.toIso8601String(),
+          '2026-11-17',
+          'LIVE',
+          'SAFETY',
+          'P0S',
+          kX1D03ConfirmedReason,
+          'X1_D03_CONFIRMED',
+          'cfg-open',
+        ],
+      );
+      expect(
+        db.select(
+          'SELECT decision_id FROM migration_run WHERE run_id = ?',
+          <Object?>[run],
+        ).single['decision_id'],
+        'D-03-ok',
+      );
+      expect(count('decision_log'), 2);
+    });
+
+    test(
+      '🆕 🔴 실전 개시 판 없음 = OPS_CONFIG_NO_OPENING · 쓰기 0(없음 · 모의 개시 사유만 · 빈 지문)',
+      () {
+        db.execute('DELETE FROM decision_log');
+        expect(start().rejectCode, OpsConfigCodes.noOpening);
+        db.execute(
+          'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+          "VALUES ('sim-open', '2026-11-01T00:00:00.000Z', '2026-11-01', 'LIVE', 'MANUAL', 'P0S', '모의 개시', ?, 'cfg-sim')",
+          <Object?>[DecisionReasonCodes.simOpeningBalance],
+        );
+        expect(start().rejectCode, OpsConfigCodes.noOpening);
+        db.execute(
+          'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+          "VALUES ('open-0', '2026-11-01T00:00:00.000Z', '2026-11-01', 'LIVE', 'MANUAL', 'P0S', '실전 개시', ?, '')",
+          <Object?>[DecisionReasonCodes.openingBalance],
+        );
+        expect(start().rejectCode, OpsConfigCodes.noOpening);
+        expect(count('migration_run'), 0);
+        expect(count('decision_log'), 2);
+      },
+    );
+
+    test(
+      '🆕 그만둔 뒤 같은 결정 id 로 다시 = 결정 행 그대로 1개 · 🔴 다른 결정의 id = StateError · 쓰기 0',
+      () {
+        final String a = start().runId!;
+        journal.enter(a, PlanStep.freeze);
+        expect(journal.fail(a, PlanStep.freeze, reasonCode: 'X'), isNull);
+        trusted.at = _t0.add(const Duration(minutes: 1));
+        final String b = start().runId!;
+        expect(b, 'mig-2026-11-17-2');
+        expect(
+          db
+              .select(
+                "SELECT created_at FROM decision_log WHERE decision_id = 'D-03-ok'",
+              )
+              .single['created_at'],
+          _t0.toIso8601String(),
+        );
+        journal.enter(b, PlanStep.freeze);
+        expect(journal.fail(b, PlanStep.freeze, reasonCode: 'X'), isNull);
+        final int runs = count('migration_run');
+        final int decisions = count('decision_log');
+        expect(() => start(decision: 'open-1'), throwsStateError);
+        expect(count('migration_run'), runs);
+        expect(count('decision_log'), decisions);
+      },
+    );
+
+    test('🆕 비상 이전 = 결정 행 0 · 실전 개시 판 묻지 않음(비상 결정 행 = D9g)', () {
+      db.execute('DELETE FROM decision_log');
+      final ({String? runId, String? rejectCode}) r = start(
+        kind: MigrationKind.emergency,
+        decision: 'E-1',
+      );
+      expect(r.rejectCode, isNull);
+      expect(r.runId, isNotNull);
+      expect(count('decision_log'), 0);
     });
   });
 

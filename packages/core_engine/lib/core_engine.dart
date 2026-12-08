@@ -226,6 +226,7 @@ export 'src/migration/migration_plan.dart'
         PlanResume,
         PlanStep,
         PlanStepFacts,
+        kX1D03ConfirmedReason,
         migrationRunIdOf,
         migrationStartRejectCode,
         orderLeaseDuringMigration,
@@ -242,6 +243,8 @@ export 'src/migration/transfer_ticket.dart'
         TransferTicket,
         demotionReceiptOf,
         kTransferTicketKeys,
+        newTransferTicketNonce,
+        transferTicketNonceHash,
         transferTicketValid;
 // 🆕 E16j-b — X1 기기 이전 화면 VM · 결과 글자(01 §42 · 미결 218 ⓐ).
 // 🆕 E16t3c(R244) — X1-3 비상 앞쪽 복원 전 기록 재료 · 재발급 적용 항목 · 체크리스트 다시 세우기.

@@ -6,15 +6,25 @@
 // 🔴 기기 필터 — 「마지막 이전」 = 이 기기 · OLD_DEVICE 만(복원한 스냅샷에 실려 온 옛 폰 행을 새 폰이 읽지 않게).
 // 🔴 live 파일만(`application_id`) · 행 시각 = 신뢰 시각.
 // 🟡 새 폰 이전 행 = E16h · 스냅샷 · 매니페스트 = E16g2.
+// 🆕 D9e2(설계 13 §8 R340 · 계약 v1.37 K326 · 01 §8 미결 228 ⓓ) — 계획 이전 시작 = 같은 트랜잭션에 `decision_log` 1행(kind `SAFETY` ·
+//    사유 `X1_D03_CONFIRMED` · 결정 id = `migration_run.decision_id` · 전략 `P0S` · 지문 = 이 live 원장의 실전 개시 판) — 4단계 체크섬
+//    백업 앞이라 새 폰으로 함께 넘어간다. 개시 판이 없으면 시작하지 않는다(`OPS_CONFIG_NO_OPENING` · 쓰기 0 · 빈 지문 결정 0).
 
 import 'dart:convert' show jsonEncode;
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
-    show LedgerFile, OperatingMode, RunMode, X1JournalResultCodes;
+    show
+        DecisionReasonCodes,
+        LedgerFile,
+        OperatingMode,
+        RunMode,
+        X1JournalResultCodes;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../local/lease_store.dart' show SqliteLeaseGate;
+import '../local/ops_config_source.dart'
+    show OpsConfigCodes, openingConfigHashOf;
 import '../market/market_store.dart' show inLedgerTransaction;
 import 'maintenance_window_store.dart' show closeOpenWindowsOfRun;
 
@@ -85,7 +95,8 @@ class SqliteMigrationJournal {
     return id == null ? null : progressOf(id);
   }
 
-  /// 🔴 이전 시작 — 거부 = core 차례(live → 안내 모드 → 결정 → 신뢰 시각) → 중단되지 않은 이전 있음 · 통과 = 이전 id.
+  /// 🔴 이전 시작 — 거부 = core 차례(live → 안내 모드 → 결정 → 신뢰 시각) → 중단되지 않은 이전 있음 → 🆕 계획 이전 = 실전 개시 판
+  /// 없음(`OPS_CONFIG_NO_OPENING`) · 통과 = 이전 id(🆕 계획 이전 = 같은 트랜잭션에 `D-03` 확인 결정 행).
   ({String? runId, String? rejectCode}) start({
     required MigrationKind kind,
     required OperatingMode operatingMode,
@@ -105,6 +116,23 @@ class SqliteMigrationJournal {
       final PlanProgress? last = latestProgress();
       if (last != null && last.failed == null) {
         return (runId: null, rejectCode: MigrationStoreCodes.runExists);
+      }
+      final String? configHash = kind == MigrationKind.plan
+          ? openingConfigHashOf(_db, RunMode.live)
+          : null;
+      if (kind == MigrationKind.plan && configHash == null) {
+        return (runId: null, rejectCode: OpsConfigCodes.noOpening);
+      }
+      // 같은 결정 id 가 이미 있다 = 같은 D-03 확인(중단 뒤 같은 명령으로 다시) → 그 행을 그대로 쓴다 · 다른 결정의 id = 조립 잘못.
+      final Row? had = kind == MigrationKind.plan
+          ? _db.select(
+              'SELECT reason_code FROM decision_log WHERE decision_id = ?',
+              <Object?>[decisionId],
+            ).firstOrNull
+          : null;
+      if (had != null &&
+          had['reason_code'] != DecisionReasonCodes.x1D03Confirmed) {
+        throw StateError('이전 시작 결정 id 가 다른 결정의 것이다: $decisionId');
       }
       final int seq =
           (_db.select(
@@ -127,6 +155,22 @@ class SqliteMigrationJournal {
           now.toIso8601String(),
         ],
       );
+      if (kind == MigrationKind.plan && had == null) {
+        _db.execute(
+          'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, '
+          "reason, reason_code, config_hash) VALUES (?, ?, ?, ?, 'SAFETY', ?, ?, ?, ?)",
+          <Object?>[
+            decisionId,
+            now.toIso8601String(),
+            kstDateText(now),
+            RunMode.live.wire,
+            P0sStrategyIds.deposit,
+            kX1D03ConfirmedReason,
+            DecisionReasonCodes.x1D03Confirmed,
+            configHash,
+          ],
+        );
+      }
       return (runId: id, rejectCode: null);
     });
   }
