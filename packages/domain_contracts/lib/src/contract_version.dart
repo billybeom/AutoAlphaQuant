@@ -368,12 +368,17 @@
 //    (`healthchecks_input_result` 4 · `healthchecks_result` 13(엔진 `HealthchecksErrorKind` 1:1) · `notify_test_result` 2 · `github_input_result` 5 ·
 //    `github_archive_result` 9) · 🆕 C-80 · 픽스처 403 → 410(신설 7 = 상세 4 · 결과 3 · 나머지 버전 줄만) — 🆕 tool/gen_v148_onboarding_connect_fixtures.py.
 //    🔴 계약만 — 엔진 카탈로그 글자 · 조립(금고 · 체크 만들기 · 빈 커밋) = 13 §8 R307 · R308 · DTO 칸 · 라우트 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.49.0'(킬스위치가 미체결을 다 취소하지 못했다는 경보 · 01 §57 · 13 §8 R325 · 발주자 위임 2026-11-14 — 권고대로 · K462~K471) — 미결 310 작은 창:
+//    `AlertCodes` +1 `KILL_SWITCH_CANCEL_INCOMPLETE`(잠정 P0 · 사다리 · 묶음 `killSwitch` → 2 · 전량 40) · 실계좌 취소 보고에 실패 · 결과 불명 ·
+//    의도 불명 · 후보 못 읽음이 하나라도 있으면 한 건(같은 한국 날 다시 = 새 행 0) · 다 접수 · 제출 중뿐 · 모의 = 0 · 🆕 C-81 ·
+//    픽스처 410(버전 줄만) — 🆕 tool/gen_v149_kill_cancel_alert_fixtures.py. 엔진(같은 PR) = core `killCancelAlertCodes` · `kAlertLevels` ·
+//    `kAlertTexts` · data_sync 킬스위치 저장 두 입구(발동 · 이어서)가 실행 모드를 필수로 받는다 · DTO · 칸 · 창구 · 라우트 · DDL · `ui_*` · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.48.0';
+const String contractVersion = '1.49.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
