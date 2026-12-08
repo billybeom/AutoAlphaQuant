@@ -1,4 +1,4 @@
-// 알림 코드 39종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 40종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -154,6 +154,14 @@ abstract final class AlertCodes {
   /// 조립이 이 코드로 P0 경보 1건 · 🔴 알림 코드 ≠ 확인 결과 코드(`KillSwitchResultCodes.ackMismatch` = 화면 결과 축) — 같은 사건 두 축).
   static const String killSwitchAckMismatch = 'KILL_SWITCH_ACK_MISMATCH';
 
+  // ── 🆕 v1.49 킬스위치 취소 1 (01 §57 · 13 §8 R325 · 미결 310 · SPEC 04 §3-6 ⑤ · 04 §5-3 등급 행 = 이 판 제안) ──────────
+  /// 잠정 P0 · 실계좌(live) 킬스위치가 미체결 주문을 다 취소하지 못했다 — 취소 보고(발동 · 다시 누름 · 깨어남 이어서)에 실패 · 결과 불명 ·
+  /// 의도 불명(취소하지 않음) · 후보를 못 읽음이 하나라도 있으면 그 보고에 1건(core `killCancelAlertCodes` · 같은 한국 날 다시 = 새 행 0).
+  /// 🔴 다 접수 · 제출 중뿐(이어서가 처음 부른다) · 모의(가상 취소는 원장에 남지 않는다 — R178 Y3) = 0 · 접수 성공은 알리지 않는다
+  /// (건별 결과 = `M5-1` · `kill_switch_event` — 경보 피로) · 🔴 본문에 건수 · 종목 · 계좌 0.
+  static const String killSwitchCancelIncomplete =
+      'KILL_SWITCH_CANCEL_INCOMPLETE';
+
   // ── 🆕 v1.39 읽기 모델 push 2 (01 §48 K344 · 13 §8 R263 C3 · C7 · 미결 230 ⓓ · 04 §5-3 등급 행 = 이 판 제안) ──────────
   // 🆕 v1.41(01 §50 K372 · 미결 245 · 13 §8 R271 O9) — 두 코드 = **공유 계층 push**(`rm_push` · `op_push`) 실패 — 조치가 같아 한 원인이
   //    두 RPC 에서 따로 울리지 않게 묶는다 · 어느 RPC 인지 = 본문 표 이름(`rm_*` ↔ `OpsPushTables` 서로소) · 와이어 · 등급 · 표본 0.
@@ -237,8 +245,11 @@ abstract final class AlertCodes {
   /// 🆕 v1.27 파생 동기 1종.
   static const Set<String> derivedSync = <String>{derivedFork};
 
-  /// 🆕 v1.39 킬스위치 확인 1종.
-  static const Set<String> killSwitch = <String>{killSwitchAckMismatch};
+  /// 🆕 v1.39 킬스위치 확인 1종 · 🆕 v1.49 취소 1종(01 §57) = 2종.
+  static const Set<String> killSwitch = <String>{
+    killSwitchAckMismatch,
+    killSwitchCancelIncomplete,
+  };
 
   /// 🆕 v1.39 읽기 모델 push 2종.
   static const Set<String> readModelPush = <String>{
@@ -246,7 +257,7 @@ abstract final class AlertCodes {
     readModelPushRejected,
   };
 
-  /// 전량 39종(🆕 v1.39 +3).
+  /// 전량 40종(🆕 v1.39 +3 · 🆕 v1.49 +1).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,

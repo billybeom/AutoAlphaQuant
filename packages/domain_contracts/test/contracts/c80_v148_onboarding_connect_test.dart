@@ -105,12 +105,13 @@ void _resultInvariants(List<Map<String, Object?>> rows) {
 
 void main() {
   group('C-80 v1.48 온보딩 남은 셋 (01 §56)', () {
+    // 🔵 v1.49(01 §57) — 판 글자 · 수 고정 = 최신 창 시험(C-81 ①)만.
     test(
-      'C-80 ① 판 · 표본 — 1.48.0 · 410(신설 7 · 나머지 버전 줄만) · 새 7 = 등재 · 봉투 판 = 계약 판',
+      'C-80 ① 판 · 표본 — 1.48.0 이상 · 410 이상(신설 7) · 새 7 = 등재 · 봉투 판 = 계약 판',
       () {
-        expect(contractVersion, '1.48.0');
-        expect(FixturePaths.all, hasLength(410));
-        expect(allFixtureFilesOnDisk(), hasLength(410));
+        expect(contractVersion.compareTo('1.48.0'), greaterThanOrEqualTo(0));
+        expect(FixturePaths.all.length, greaterThanOrEqualTo(410));
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
         for (final String path in FixturePaths.all) {
           final Map<String, Object?> meta =
               _env(path)['meta']! as Map<String, Object?>;

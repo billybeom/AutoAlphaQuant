@@ -15,10 +15,19 @@ import 'package:core_engine/testing.dart' show FakeOrderBroker;
 import 'package:data_sync/data_sync.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 
 import '../engine/support.dart';
 import 'kill_cancel_support.dart';
+
+/// 🆕 R325 — 취소를 늘 거절하는 브로커.
+class _RejectBroker extends FakeOrderBroker {
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    cancelled.add(brokerOrderNo);
+    return const BrokerRejected(code: '40580000', message: '취소 불가');
+  }
+}
 
 /// 취소가 [gate] 를 기다리는 브로커.
 class _SlowBroker extends FakeOrderBroker {
@@ -103,6 +112,8 @@ void main() {
       report(live)!.items.map((KillCancelItem i) => i.outcome),
       <KillCancelOutcome>[KillCancelOutcome.cancelled],
     );
+    // 🆕 R325 — 다 접수 = 경보 0.
+    expect(live.select('SELECT 1 FROM alert_event'), isEmpty);
   });
 
   test('모의 = 빈 묶음이면 취소 경로 없음 보고 그대로 · 묶음이 없는 조립도 같다', () async {
@@ -118,6 +129,8 @@ void main() {
       report(files.sim)!.items.map((KillCancelItem i) => (i.outcome, i.code)),
       <(KillCancelOutcome, String?)>[(KillCancelOutcome.failed, 'NO_BROKER')],
     );
+    // 🆕 R325 — 모의 = 경로 없음이라도 경보 0(할 일이 다르다 · R178 Y3).
+    expect(files.sim.select('SELECT 1 FROM alert_event'), isEmpty);
   });
 
   test('🔴 브로커 묶음을 만들다 던져도 차단은 선다(취소 경로 없음으로 보고)', () async {
@@ -129,6 +142,33 @@ void main() {
     expect(on.state, CommandState.executed);
     expect(killSwitchActive(readKillSwitchRecord(live)), isTrue);
     expect(report(live)!.items.single.code, 'NO_BROKER');
+  });
+
+  test('🆕 R325 실전 발동 · 취소 못 끝냄 = 킬스위치 P0 한 건 · 마지막 깨어남 때 이미 적혀 있다', () async {
+    await submittedIntent(live, clock, no: '11');
+    final List<int> atWake = <int>[];
+    final OperatorRuntime r = rt(
+      brokers: (_) => <String, OrderBroker>{'pension': _RejectBroker()},
+      onWake: () async =>
+          atWake.add(live.select('SELECT 1 FROM alert_event').length),
+    );
+    final CommandReceipt on = await OperatorCommandApi(r).activateKillSwitch();
+    expect(on.state, CommandState.executed, reason: '접수증은 발동 그대로');
+    await pumpEventQueue();
+    expect(report(live)!.items.single.outcome, KillCancelOutcome.failed);
+    expect(
+      live
+          .select('SELECT code, level, source FROM alert_event')
+          .map((Row x) => x.values),
+      <List<Object?>>[
+        <Object?>[
+          AlertCodes.killSwitchCancelIncomplete,
+          'P0',
+          kKillSwitchAlertSource,
+        ],
+      ],
+    );
+    expect(atWake, <int>[0, 1], reason: '차단 직후 1 · 취소 · 경보 뒤 1');
   });
 
   test('🔴 차단이 먼저 — 취소가 느려도 켜짐 · 깨어남은 기다리지 않고 · 끝나면 한 번 더', () async {

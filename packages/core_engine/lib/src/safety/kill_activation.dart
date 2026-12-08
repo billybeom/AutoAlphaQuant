@@ -8,6 +8,9 @@
 
 import 'dart:convert';
 
+import 'package:domain_contracts/domain_contracts.dart'
+    show AlertCodes, RunMode;
+
 import '../orders/order_ports.dart'
     show
         BrokerAccepted,
@@ -124,6 +127,31 @@ class KillCancelReport {
         },
     ],
   });
+}
+
+/// 🆕 R325(01 §8 미결 310 · 계약 v1.49 · SPEC 04 §3-6 ⑤) — 취소 보고 → 낼 경보 코드.
+///
+/// 실계좌([RunMode.live])에서 취소를 끝내지 못한 주문이 있으면 `KILL_SWITCH_CANCEL_INCOMPLETE` 한 건: 실패(거절 · 브로커 없음 · 오류) ·
+/// 결과 불명 · 의도 불명이라 취소하지 않음 · 후보를 못 읽음. 🔴 0 = 보고 없음 · 다 접수 · 제출 중뿐(이어서가 접수된 뒤 처음 부른다) ·
+/// 모의(취소 경로가 없어 늘 «그대로 남습니다» — 할 일이 다르다 · R178 Y3) · 접수 성공은 알리지 않는다(건별 결과 = `M5-1` — 경보 피로).
+Set<String> killCancelAlertCodes(
+  KillCancelReport? report, {
+  required RunMode mode,
+}) {
+  if (mode != RunMode.live || report == null) return const <String>{};
+  final bool incomplete =
+      report.candidatesError != null ||
+      report.items.any(
+        (KillCancelItem i) => switch (i.outcome) {
+          KillCancelOutcome.failed ||
+          KillCancelOutcome.unknown ||
+          KillCancelOutcome.notCancelledUnknownIntent => true,
+          KillCancelOutcome.cancelled || KillCancelOutcome.inFlight => false,
+        },
+      );
+  return incomplete
+      ? const <String>{AlertCodes.killSwitchCancelIncomplete}
+      : const <String>{};
 }
 
 /// 후보 → (취소할 것 · 보고만 할 것)(K6).

@@ -109,7 +109,11 @@ KillFollowUp killFollowUpOf({
     return KillFollowUpReport(cancelError: e);
   }
   try {
-    cancels = await store.continueCancels(brokers: brokers);
+    // 🆕 R325(미결 310) — 새 보고가 취소를 끝내지 못했으면 저장이 P0 한 건(같은 깨어남의 FGS 상태가 읽는다).
+    cancels = await store.continueCancels(
+      brokers: brokers,
+      mode: ready.runMode,
+    );
   } on Object catch (e) {
     cancelError = e;
   }

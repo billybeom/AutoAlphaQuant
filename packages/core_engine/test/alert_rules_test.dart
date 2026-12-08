@@ -39,6 +39,7 @@ void main() {
         'BROKER_AUTH_FAILED',
         'DERIVED_FORK',
         'KILL_SWITCH_ACK_MISMATCH',
+        'KILL_SWITCH_CANCEL_INCOMPLETE',
         'LEDGER_INTEGRITY_BROKEN',
         'MAINTENANCE_RESUME_FAILED',
         'ORDER_OUTCOME_UNKNOWN',
@@ -85,6 +86,10 @@ void main() {
       expect(AlertCodes.readModelPush.every(kAlertLevels.containsKey), isTrue);
       expect(alertLevelOf(AlertCodes.killSwitchAckMismatch), AlertLevel.p0);
       expect(
+        alertLevelOf(AlertCodes.killSwitchCancelIncomplete),
+        AlertLevel.p0,
+      );
+      expect(
         kAlertLevels.keys.where((String c) => !AlertCodes.values.contains(c)),
         isEmpty,
       );
@@ -108,6 +113,8 @@ void main() {
     expect(alertHasLadder('BREAKER_STOPPED'), isTrue);
     expect(alertHasLadder('RESUME_TRADING_HALTED'), isTrue);
     expect(alertHasLadder('KILL_SWITCH_ACK_MISMATCH'), isTrue);
+    // 🆕 R325(미결 310) — 실계좌 취소 못 끝냄 = 남은 주문이 체결될 수 있다 → 사다리.
+    expect(alertHasLadder('KILL_SWITCH_CANCEL_INCOMPLETE'), isTrue);
     expect(alertHasLadder('RESUME_COMPLETED'), isFalse);
     expect(alertHasLadder('ADVICE_EXIT_URGENT'), isFalse);
     expect(alertHasLadder('ORDER_REJECTED'), isFalse);

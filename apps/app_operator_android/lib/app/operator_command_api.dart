@@ -227,6 +227,8 @@ class OperatorCommandApi implements CommandApi {
           // 🆕 R309 — 취소(망)가 느려도 FGS BLOCKED 는 차단 직후에 — 끝나면 아래 깨어남이 이어서 원장을 맞춘다.
           onBlocked: brokers.isEmpty ? null : () => _wakeIf(true),
           channel: 'app', // 원장 채널 규약(`kill_switch_event.channel` — app · viewer · web · messenger · file)
+          // 🆕 R325(미결 310) — 실계좌 취소를 끝내지 못하면 저장이 그 자리에서 P0 한 건(모의 = 0).
+          mode: v.flags.runMode,
           deviceLabel: KillSwitchScreenTexts.operatorPhone,
         );
     final CommandReceipt receipt = killCommandReceiptOf(
@@ -240,6 +242,7 @@ class OperatorCommandApi implements CommandApi {
     );
     _issued[receipt.commandId] = receipt;
     // 🆕 리뷰 3차 H1-3(R261) — 발동 = 상태 전이(04 §5-6 «갱신 = 상태 전이 시») → FGS BLOCKED 를 다음 알람까지 미루지 않는다.
+    // 🆕 R325 — 취소 못 끝냄 P0 는 저장이 돌려주기 전에 적었다(경보는 실행된 발동에만) → 이 깨어남이 FGS 의 열린 P0 줄까지 싣는다.
     _wakeIf(r.executed);
     return receipt;
   }

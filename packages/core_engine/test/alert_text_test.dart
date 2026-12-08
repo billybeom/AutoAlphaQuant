@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 39(🆕 R273 push 2 · R276 킬스위치 확인 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 40(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(39));
+    expect(kAlertTexts, hasLength(40));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -94,6 +94,18 @@ void main() {
     expect(
       '${kill.title}${kill.body}${kill.action}',
       isNot(contains(RegExp(r'\d|KILL_'))),
+    );
+    // 🆕 R325(미결 310) — 취소 못 끝냄 = 할 일(증권사 앱에서 조회 · 직접 취소 · 건별 결과) · 확인 어긋남과 조치가 다르다 ·
+    //    링크 = 킬스위치 화면 · 건수 · 종목 · 계좌 · 코드 글자 0.
+    final AlertText cancel = kAlertTexts['KILL_SWITCH_CANCEL_INCOMPLETE']!;
+    expect(cancel.deepLink, AppRoutes.m5KillSwitch);
+    expect(cancel.action, contains('증권사 앱'));
+    expect(cancel.action, contains('직접 취소'));
+    expect(cancel.action, isNot(kill.action));
+    expect(cancel.body, contains('체결될 수 있습니다'));
+    expect(
+      '${cancel.title}${cancel.body}${cancel.action}',
+      isNot(contains(RegExp(r'\d|KILL_|NO_BROKER|pension|isa|irp'))),
     );
   });
 
