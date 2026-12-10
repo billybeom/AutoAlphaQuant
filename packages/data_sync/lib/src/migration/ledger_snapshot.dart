@@ -193,6 +193,27 @@ RestoreVerdict verifySnapshotBytes(
   );
 }
 
+/// 🆕 D9f1(R341) — 스냅숏을 [scratch] 사본으로 읽기 전용으로 열어 [use] 에 준다(원본은 열지 않는다 · 끝나면 사본을 지운다) ·
+/// 파일을 못 읽거나 못 열면 [use] 에 null(fail-closed — 부르는 쪽이 거부로 읽는다).
+T readSnapshotCopy<T>(
+  LedgerSnapshot snapshot,
+  Directory scratch,
+  T Function(Database? db) use,
+) {
+  final Uint8List bytes;
+  try {
+    bytes = snapshot.file.readAsBytesSync();
+  } on FileSystemException {
+    return use(null);
+  }
+  return _withCopy(
+    bytes,
+    scratch,
+    crypto.sha256.convert(bytes).toString(),
+    use,
+  );
+}
+
 /// 복원 검증(스냅숏 한 벌) — 스냅숏 파일을 못 읽으면 = 읽을 수 없음.
 RestoreVerdict verifyLedgerSnapshot(
   LedgerSnapshot snapshot, {

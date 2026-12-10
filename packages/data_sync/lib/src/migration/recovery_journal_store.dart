@@ -14,6 +14,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show LedgerFile, OperatingMode, RunMode, X1RecoveryResultCodes;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/lease_store.dart' show kLeaseSyncTarget;
 import '../market/market_store.dart' show inLedgerTransaction;
 import 'migration_journal_store.dart' show MigrationStoreCodes;
 
@@ -158,12 +159,17 @@ class SqliteRecoveryJournal {
   RecoveryRun? latest() => latestRecoveryOf(_db, deviceId);
 
   /// 🔴 복구 시작 — 거부 = core 차례 → epoch → 이미 있음 · 통과 = 한 트랜잭션에 run + RESTORED.
+  ///
+  /// 🆕 D9f1(R341) [leaseClaimedAtUtc] = 이 기기가 방금 [operatorEpoch] 리스를 얻었다(계획 이전 논스 클레임) → 같은 트랜잭션에
+  /// `sync_state` SUPABASE 행 = 그 epoch · 마지막 원격 성공 = 그 시각 · 🔴 봉인(복원한 옛 폰 행)만 OK 로 푼다(봉인 해제 = X1 재클레임 ·
+  /// R71 L4 — 파생 상태 FORK · PUSH_* 는 그대로) · null = 리스 행 바꿈 0(비상 · 앞 그대로).
   ({String? runId, String? rejectCode}) start({
     required MigrationKind kind,
     required OperatingMode operatingMode,
     required String? decisionId,
     required int operatorEpoch,
     required BackupManifest manifest,
+    DateTime? leaseClaimedAtUtc,
   }) {
     final DateTime? now = _trusted.trustedNowUtc();
     final String? reject = migrationStartRejectCode(
@@ -216,6 +222,21 @@ class SqliteRecoveryJournal {
           at,
         ],
       );
+      if (leaseClaimedAtUtc != null) {
+        _db.execute(
+          'INSERT INTO sync_state (target, last_ok_at, status, operator_epoch, updated_at) '
+          "VALUES (?, ?, 'OK', ?, ?) "
+          'ON CONFLICT(target) DO UPDATE SET last_ok_at = excluded.last_ok_at, '
+          "status = CASE WHEN sync_state.status = 'SEALED' THEN 'OK' ELSE sync_state.status END, "
+          'operator_epoch = excluded.operator_epoch, updated_at = excluded.updated_at',
+          <Object?>[
+            kLeaseSyncTarget,
+            leaseClaimedAtUtc.toUtc().toIso8601String(),
+            operatorEpoch,
+            at,
+          ],
+        );
+      }
       return (runId: id, rejectCode: null);
     });
   }
