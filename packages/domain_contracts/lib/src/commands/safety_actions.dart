@@ -74,7 +74,8 @@ part 'safety_actions.g.dart';
 /// 🆕 v1.33(01 §42 · K273 · E16j-b · X1 기기 이전 `X1PlanWizardVm` · `X1RecoveryVm`) — `run` 화이트리스트 +6(표면 무변경 · 제출 DTO 0 ·
 ///    시크릿 = 슬롯 ↔ 구현 사이만 · `run_id` = 엔진이 args 에 싣는다):
 ///    · `x1PlanStart`      = `{}`(옛 폰 «봤습니다 — 이전 시작» · D-03 확인 결정 + 저널 시작 = 구현 · 거부 = `X1StartResultCodes` ∪ `X1JournalResultCodes` ∪ 공용)
-///    · `x1PlanStep`       = `{run_id, step ∈ X1StepCodes}`(거부 = `X1StepBlockCodes` ∪ `X1JournalResultCodes` ∪ 공용)
+///    · `x1PlanStep`       = `{run_id, step ∈ X1StepCodes}`(거부 = `X1StepBlockCodes` ∪ `X1JournalResultCodes` ∪ 공용 ∪ 🆕 v1.50
+///                           `X1PlanStepResultCodes`(옛 폰 4~9단계 · 은퇴 — 01 §58 K476 · 4단계 = ∪ `BackupResultCodes` ∪ `BackupUploadResultCodes`))
 ///    · `x1PlanAbort`      = `{run_id, step}`(DEMOTED 앞만 · 거부 = `X1JournalResultCodes`)
 ///    · `x1EmergencyStart` = `{}`(비상 선언 결정 + 복구 코드 슬롯 → epoch+1 = 구현 · 거부 = `X1StartResultCodes` ∪ `X1RecoveryResultCodes` ∪ 공용)
 ///    · `x1ReissueRecord`  = `{run_id, item ∈ X1ReissueItemCodes}`(값 = 슬롯 · 지문만 엔진 · 거부 = `X1ReissueResultCodes`)

@@ -21,7 +21,7 @@ import 'package:test/test.dart';
 
 import 'c00_support.dart';
 
-/// S09 VM 6벌.
+/// S09 VM 6벌 + 🆕 v1.50 바깥 올리기 3벌(01 §58 K475 · 새 칸 0 — 같은 불변식).
 const List<String> _backupVms = <String>[
   FixturePaths.m9Backup,
   FixturePaths.m9BackupAgeWarn,
@@ -29,6 +29,9 @@ const List<String> _backupVms = <String>[
   FixturePaths.m9BackupSim,
   FixturePaths.m9BackupLocked,
   FixturePaths.m9BackupStale,
+  FixturePaths.m9BackupUploaded,
+  FixturePaths.m9BackupUploadFailed,
+  FixturePaths.m9BackupUploadOff,
 ];
 
 /// S10 VM 5벌.
@@ -48,10 +51,11 @@ const List<String> _annualVms = <String>[
   FixturePaths.m9AnnualReviewIndexStale,
 ];
 
-/// v1.24 신설 17벌.
+/// v1.24 신설 17벌 + 🆕 v1.50 S09 올리기 4벌(VM 3 · 결과 1 — ⑩ 글자 금지 · ⑬ 봉투 같은 규칙).
 const List<String> _new = <String>[
   ..._backupVms,
   FixturePaths.m9BackupActionResults,
+  FixturePaths.m9BackupUploadActionResults,
   ..._diagVms,
   FixturePaths.m9SelftestActionResults,
   ..._annualVms,
@@ -282,6 +286,7 @@ void main() {
       }
       for (final String path in <String>[
         FixturePaths.m9BackupActionResults,
+        FixturePaths.m9BackupUploadActionResults, // 🆕 v1.50(K475)
         FixturePaths.m9SelftestActionResults,
       ]) {
         for (final Map<String, Object?> r in _rows(path)) {
@@ -320,7 +325,7 @@ void main() {
       }
     });
 
-    test('C-58 ③ 빈 지점 — S09 6벌: points 빈 ⇔ points_empty_label non-null', () {
+    test('C-58 ③ 빈 지점 — S09 VM 전부: points 빈 ⇔ points_empty_label non-null', () {
       for (final String path in _backupVms) {
         final BackupVm vm = BackupVm.fromJson(_vm(path));
         expect(vm.points.isEmpty, vm.pointsEmptyLabel != null, reason: path);

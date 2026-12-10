@@ -974,6 +974,21 @@ abstract final class FixturePaths {
   /// 🆕 v1.24 — `S09` 오래됨(`backup` 에서 VM `as_of.stale_label` 만 다른 판 · 봉투 그대로).
   static const String m9BackupStale = 'm9/backup_stale.json';
 
+  // 🆕 v1.50(01 §58 K475 · 01 §8 미결 354 ⓒ) — `S09` 바깥 올리기(D9) VM 3 · 결과 1(새 칸 0 · 기존 칸에 묶음 · 파일 이름 바이트 차례).
+  /// 🆕 v1.50(K473 · K475) — `S09` 올리기 결과 `ActionResult` 7(`BackupUploadResultCodes` 넷 + 성공 · 실패 · 미룸 ·
+  /// `BACKUP_REMOTE_MISSING` 행 0 = 받기 몫).
+  static const String m9BackupUploadActionResults =
+      'm9/backup_upload_action_results.json';
+
+  /// 🆕 v1.50 — `S09` 올림 실패(WATCH · 고지 = 마지막으로 올린 지점 + «지금 백업» 다시 누르기 · 지점은 이 폰에 남음).
+  static const String m9BackupUploadFailed = 'm9/backup_upload_failed.json';
+
+  /// 🆕 v1.50 — `S09` 바깥 올리기 꺼짐(INFO · 고지 = «바깥 올리기가 꺼져 …» · `BACKUP_UPLOAD_OFF` 와 같은 원천).
+  static const String m9BackupUploadOff = 'm9/backup_upload_off.json';
+
+  /// 🆕 v1.50 — `S09` 올림 성공(OK · «… · 바깥 저장소에 올림» · 고지 = 이 폰 + 비공개 아카이브 저장소).
+  static const String m9BackupUploaded = 'm9/backup_uploaded.json';
+
   // 🆕 v1.18(01 §27) — `S01` 3 · `S07` 3 · M9 동작 결과 1(파일 이름 바이트 차례 · `all` 도 같은 차례).
   /// 🆕 v1.18 — `S07` 정상(행 5 · 레벨 5값 전수 · 부분 동기 · 실패 2 · 미설정 · 워치독·캘린더 링크 · 카카오 선택 + 배지).
   static const String m9Connections = 'm9/connections.json';
@@ -1035,6 +1050,9 @@ abstract final class FixturePaths {
   static const String m9DeviceAccessTicket = 'm9/device_access_ticket.json';
 
   /// 🆕 v1.20 — `S06` 동작 결과 `ActionResult` 6(레벨 5값 · 발급 · 폐기 · 넘김 0 · 재시도 0).
+  /// 🆕 v1.50 표지(01 §58 K481 · 01 §8 미결 343) — `ar_s06_05`(WATCH «그 기기가 꺼져 있어 …») · `ar_s06_06`
+  /// (`DEVICE_ALREADY_REVOKED`) = **가능한 글자 · 엔진이 내지 않음**: 운영 폰은 뷰어 전원을 모르고 · 서버 `pairing_revoke` 는 이미
+  /// `REVOKED` 인 행을 성공으로 돌려준다(K363). 행은 그대로 둔다(엔진 · 앱 시험이 id 로 읽는다) · 사전 그대로.
   static const String m9DeviceActionResults = 'm9/device_action_results.json';
 
   /// 🆕 v1.24(K113 · K143) — `S10` 기본(지금 실물 꼴 · 골든 «판정 보류» 버튼 부재 · 무결성 버튼 · 보드 = `m8/recon_board_ok` · 권장 배너).
@@ -1178,6 +1196,10 @@ abstract final class FixturePaths {
 
   /// 🆕 v1.33 — 결과 14행(`SafetyActionResult` · 동작 6 · 거부 사전 합집합).
   static const String x1X1ActionResults = 'x1/x1_action_results.json';
+
+  /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
+  /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
+  static const String x1X1PlanStepResults = 'x1/x1_plan_step_results.json';
 
   // ── x2/ — 🆕 v1.22(01 §31 · K63 · K64) X2 재개 게이트 4 · 재개 리포트 2 · 폴더 신설(파일 이름 바이트 차례) ──
   //    🆕 v1.25(01 §34) — 게이트 막힌 것 0 · 리포트 화면 감싸개 3.
@@ -1582,6 +1604,10 @@ abstract final class FixturePaths {
     m9BackupLocked,
     m9BackupSim,
     m9BackupStale,
+    m9BackupUploadActionResults,
+    m9BackupUploadFailed,
+    m9BackupUploadOff,
+    m9BackupUploaded,
     m9Connections,
     m9ConnectionsLocked,
     m9ConnectionsTelegram,
@@ -1640,6 +1666,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1PlanStepResults,
     x2ResumeGateClear,
     x2ResumeGateConservativeDefer,
     x2ResumeGateLocked,

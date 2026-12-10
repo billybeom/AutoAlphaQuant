@@ -68,9 +68,10 @@ void main() {
     test(
       'C-76 ② 생체 목적 — 다섯째 = 보관 확정 · 글자 = 무엇을 확정하는지 · 주문 · 금액 · 수치 · 서약 글자 0',
       () {
-        expect(BiometricPurpose.values, hasLength(5));
+        // 🆕 v1.50(01 §58 K474) — 여섯째 `viewerPairing` 이 뒤에 붙었다: «다섯째 = 보관 확정» 만 고정(뒤에 더함만).
+        expect(BiometricPurpose.values.length, greaterThanOrEqualTo(5));
         expect(
-          BiometricPurpose.values.last,
+          BiometricPurpose.values[4],
           BiometricPurpose.heldCommandsConfirm,
         );
         expect(

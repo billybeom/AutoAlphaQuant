@@ -62,6 +62,33 @@ abstract final class X1StepBlockCodes {
   };
 }
 
+/// 🆕 v1.50(01 §58 · K476 · 01 §8 미결 354 ⓔ · 13 §8 R340) — 옛 폰 계획 이전 4 · 7 · 9단계 · 재발급의 바깥 재료 거부(도메인
+/// `x1_plan_step_result` · 엔진 = data_sync `migration/x1_plan_ports.dart` `X1PlanStepCodes` 4 **전수**).
+/// 🔴 타입 이름 ≠ 엔진(`X1PlanStepCodes` · K80 결) · 엔진이 계약 참조로 옮길 때 지역 선언을 지운다(그때 대조 시험 · 01 §8 미결 381).
+/// 🔴 4단계 거부 전집 = 이 사전 ∪ `BackupResultCodes`(지점 만들기) ∪ `BackupUploadResultCodes`(스냅숏 거부 — 원격 커밋 보고) ·
+///    결과 글자 = 표본 `x1/x1_plan_step_results`(엔진 기본 «진행하지 않았습니다» 대신 · 조립 = D9f 이음 카드).
+/// 🔴 [retireNotMigrated] = 발주자 이주 SQL 전(서버에 `device_retire` 가 없다 · HTTP 404 — 01 §8 미결 371) · 은퇴 0 · 붙인 뒤 다시.
+abstract final class X1PlanStepResultCodes {
+  /// 4단계 — 바깥 올리기 전송 실패 · 원격 확인 읽기 실패(지점은 이 폰에 남는다 · 다시).
+  static const String backupPushFailed = 'X1_BACKUP_PUSH_FAILED';
+
+  /// 4단계 — 이번 지점이 원격에 없다(올리기가 건너뛰었거나 미뤘다 · 스냅숏 거부 코드가 없을 때).
+  static const String backupNotUploaded = 'X1_BACKUP_NOT_UPLOADED';
+
+  /// 4단계 — 원격 지점이 이 폰 지점과 다르다(매니페스트 · 바이트 sha · 원격 체크포인트 머리 중 하나).
+  static const String backupNotConfirmed = 'X1_BACKUP_NOT_CONFIRMED';
+
+  /// 7 · 9단계 · 재발급 — 서버에 `device_retire` 가 없다(발주자 이주 SQL 전) · 은퇴 0.
+  static const String retireNotMigrated = 'X1_RETIRE_NOT_MIGRATED';
+
+  static const Set<String> values = <String>{
+    backupPushFailed,
+    backupNotUploaded,
+    backupNotConfirmed,
+    retireNotMigrated,
+  };
+}
+
 /// 이전 저널 저장 거부(도메인 `x1_journal_result` · 엔진 data_sync `migration/migration_journal_store.dart:22-31` 3).
 abstract final class X1JournalResultCodes {
   /// 이 파일에 진행 중인 이전이 이미 있다.

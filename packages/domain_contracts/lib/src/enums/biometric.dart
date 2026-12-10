@@ -28,7 +28,13 @@ enum BiometricPurpose {
   /// 🆕 v1.43(01 §52 · K381 · 01 §8 미결 258 ⓐ) — `M5-13` 보관 명령 일괄 확정(`heldCommandsConfirm` · K319 «생체 = 구현»).
   /// 🔴 이 목적이 생겼다고 확정이 열리는 것이 아니다 — 묶음 전부를 다시 처리할 수 있을 때만(K382 · K383).
   @JsonValue('HELD_COMMANDS_CONFIRM')
-  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM'),
+
+  /// 🆕 v1.50(01 §58 · K474 · 01 §8 미결 341) — `S06` 조회 기기 연결 QR 발급(`devicePairingTicketCreate` · 발급 앞 생체 —
+  /// 표본 `m9/device_action_results` ar_s06_03). QR 하나가 그 계정의 조회 권한을 통째로 준다(폰을 잠깐 쥔 사람이 자기 기기를 붙일 수
+  /// 있다). 🔴 와이어 글자가 `OnboardingTrack.viewerPairing` 과 같다 — 다른 열거 · 다른 축(대화상자 목적 ↔ 온보딩 갈래).
+  @JsonValue('VIEWER_PAIRING')
+  viewerPairing('VIEWER_PAIRING');
 
   const BiometricPurpose(this.wire);
 

@@ -156,7 +156,7 @@ final List<_Axis> _axes = <_Axis>[
     AdviceTransitionCauseCodes.values,
   ),
   // 🔵 v1.22(01 §31 · K61) — `executions.fill_origin` 은 `@sim fill-origin` 축이라 아래 «두 판 합집합» 시험이 본다
-  //    (태그 전 = 두 판 4값 · 태그 뒤 = LIVE 3 ∪ SIM 4 — 엔진 재생성 PR 이 계약 시험을 고치지 않게).
+  //    (태그 1 = LIVE 3 ∪ SIM 4 · 🆕 v1.50 정정 · K482 · 미결 296 ⓑ — 태그는 R300 #387 로 붙었다 · 갯수 = C-56 ⑮).
   _Axis(
     'batch_f_x7_advisory.sql',
     'executions',
@@ -361,8 +361,8 @@ void main() {
       }
     });
 
-    test('C-15 executions.fill_origin — LIVE·SIM 두 판 CHECK 합집합이 FillOrigin 4값이다(태그 전·후 둘 다)', () {
-      // 🆕 v1.22(01 §31 · K61) — 태그 줄 = 엔진 재생성 PR. 이 시험은 그 PR 앞뒤로 같은 결과여야 한다.
+    test('C-15 executions.fill_origin — LIVE·SIM 두 판 CHECK 합집합이 FillOrigin 4값이다(태그 1)', () {
+      // 🆕 v1.22(01 §31 · K61) — 태그 줄 = 엔진 재생성 PR(R300 · #387 로 붙음). 🆕 v1.50(K482 · 미결 296 ⓑ) — 태그 갯수 1 = C-56 ⑮.
       expect(
         _checkValuesBothFiles(
           'batch_f_x7_advisory.sql',

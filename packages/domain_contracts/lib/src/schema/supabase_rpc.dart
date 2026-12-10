@@ -62,9 +62,12 @@ abstract final class LeaseRpcColumns {
 }
 
 // ── 🆕 계약 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ · 13 §8 R244 넘김 (가)(나)(다)) X1 계획 이전 리스 넘김 ──────────
-// 🔴 **엔진 예고** — SQL 본문 · data_sync 클라이언트 · 부트스트랩 대조 시험 = 01 §8 미결 228. 위 세 표(`LeaseRpcNames` · `Params` ·
-//    `Columns`)는 지금 SQL 이 쓰는 글자 그대로 둔다(부트스트랩 시험 «계약 밖 함수 0» · «거부 글자 = 사전 5» 가 깨지지 않게 · K291 결) —
-//    엔진이 SQL 을 지을 때 두 표의 합집합으로 넓힌다.
+// 🔵 **본문 있음**(🆕 v1.50 정정 · 01 §58 K480 · 01 §8 미결 372 ⓐ — 옛 «엔진 예고» 글자를 걷는다) — SQL 본문 = data_sync
+//    `sql/supabase_lease_rpc.sql`(`device_retire` · `lease_claim` 셋째 인자 · `lease_revoke` 티켓 지움 · 설계 13 §8 R339 D9e1 · #415) ·
+//    클라이언트 = data_sync `SupabaseLeaseRpc.retire` · 이미 판 `82c86beaf12a` 를 붙인 프로젝트 = 이주 SQL
+//    `sql/supabase_migrate_82c86beaf12a.sql`(발주자 붙임 2026-12-08 · 미결 371). 위 세 표(`LeaseRpcNames` · `Params` · `Columns`)는
+//    그대로 두고 SQL 이 두 표의 합집합을 쓴다(K291 결). 🔴 계약 사본 `ddl/batch_d_supabase.sql` 머리 주석의 «엔진 예고» 줄은 이 판에서
+//    못 고친다 — data_sync 부트스트랩 시험이 그 파일을 바이트 대조한다(01 §8 미결 380 = data_sync 사본 다시 만들기와 한 PR).
 // 🔴 반환 = 같은 한 행(`LeaseRpcColumns` 셋) · 거부 = `LeaseRpcResultCodes` ∪ `LeaseHandoverResultCodes` · 시각 = 서버 `now()`.
 // 🔴 티켓 TTL 값 = 운영 설정 `migration.ticket_ttl_minutes`(SPEC 02 §4 · 잠정 값 · 발주자 확정 대기 — 서버 상수 0 · 계약 수치 0).
 

@@ -71,9 +71,9 @@ final class LedgerModeCheck {
   );
 
   /// 🆕 v1.22(01 §31 · K61 · SPEC 02 :731 v2.44) — `executions.fill_origin`(배치 F) · 🔴 실계좌 파일은 `SIMULATED`(엔진 내부
-  /// 가상 체결 · ds `order_ledger.dart:509-510`)를 받지 않는다. ⏸ `ddl/batch_f_x7_advisory.sql` 의 태그 줄 = **엔진 재생성 PR**
-  /// (data_sync 배치 사본이 원문과 바이트 대조 — 같은 커밋에서만 움직인다 · v1 동결 12-21 전 · 01 §8 미결 189) · 그 전에는
-  /// 두 파일이 같은 4값 CHECK 를 갖는다(C-56 ⑮ 두 상태 허용).
+  /// 가상 체결 · ds `order_ledger.dart:509-510`)를 받지 않는다. `ddl/batch_f_x7_advisory.sql` 의 태그 줄 = 엔진 재생성 PR 로
+  /// 붙었다(설계 13 §8 R300 · #387 · 01 §8 미결 189 닫힘) — 원문 = LIVE 3값 + `-- @sim fill-origin` 태그 1(🆕 v1.50 정정 ·
+  /// 01 §58 K482 · 01 §8 미결 296 ⓐ — 옛 «⏸ 그 전에는 두 파일이 같은 4값» 갈래를 걷는다 · C-56 ⑮ = 태그 1 하나만).
   static const LedgerModeCheck fillOrigin = LedgerModeCheck._(
     'fill-origin',
     "fill_origin IN ('BROKER','MANUAL','BROKER_RECOVERED')",
