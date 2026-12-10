@@ -373,12 +373,21 @@
 //    의도 불명 · 후보 못 읽음이 하나라도 있으면 한 건(같은 한국 날 다시 = 새 행 0) · 다 접수 · 제출 중뿐 · 모의 = 0 · 🆕 C-81 ·
 //    픽스처 410(버전 줄만) — 🆕 tool/gen_v149_kill_cancel_alert_fixtures.py. 엔진(같은 PR) = core `killCancelAlertCodes` · `kAlertLevels` ·
 //    `kAlertTexts` · data_sync 킬스위치 저장 두 입구(발동 · 이어서)가 실행 모드를 필수로 받는다 · DTO · 칸 · 창구 · 라우트 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.50.0'(D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자 · 01 §58 · 13 §8 R343 · 발주자 위임 2026-11-14 — 권고대로 ·
+//    K472~K483) — 미결 354 ⓐⓒⓓⓔ · 372 ⓐⓒ · 341 · 312 · 343 · 289 · 296 · 328 한 창(**계약만** — 엔진 · data_sync · 운영 앱 · `ui_*` 무변경):
+//    🆕 `BackupUploadResultCodes` 5(`backup_upload_result` · 경보 등재 0) · `X1PlanStepResultCodes` 4(`x1_plan_step_result`) ·
+//    `BiometricPurpose` +1 `viewerPairing`(S06 QR 발급 · 뒤에 더함) + `BiometricPromptText.viewerPairing` · 🆕 `viewer_gate_text.dart`
+//    `ViewerGateText` 여섯(게이트 앞 넷 · 게이트 값 둘 · «업데이트» = 게이트 값 둘뿐) · `LedgerOpenRefusalText.x1EmergencyLink`(그리는 조건 =
+//    비상 복원 D9g 뒤) · S09 표본 VM 3 · 결과 1(새 칸 0 — `lastBackupText` · `noticeText` 에 묶음) · X1 진행기 결과 표본 1 · 🆕 C-82 ·
+//    픽스처 410 → 415(신설 5 · 나머지 버전 줄만) — 🆕 tool/gen_v150_d9_upload_viewer_gate_fixtures.py · 주석 정정(supabase_rpc 엔진 예고 걷음 ·
+//    G-36 «읽지 못함 = 창 오류» · fill-origin 태그 1 · 카드 링크 · S06 표본 표지). 🔴 뺀 것 = 372 ⓑ(DDL 사본 = data_sync 바이트 대조 → 미결 380) ·
+//    305 · 278(엔진 · 뷰어 시험이 지금 글자를 고정) · 엔진 상수 → 계약 참조 + 대조 시험 = 미결 381 · DTO 칸 · 창구 · 라우트 · DDL · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.49.0';
+const String contractVersion = '1.50.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
