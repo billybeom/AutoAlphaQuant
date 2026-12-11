@@ -444,8 +444,12 @@ void main() {
             reason: '$locked $exp',
           );
           expect(c.qrSlotId != null, c.expiresText != null);
-          if (!locked)
-            expect(c.issueAction != null || c.qrSlotId != null, isTrue);
+          // 잠김이 아니면 버튼 · 자리 가운데 하나는 늘 있다.
+          expect(
+            locked || c.issueAction != null || c.qrSlotId != null,
+            isTrue,
+            reason: '$locked $exp',
+          );
         }
       }
     });
