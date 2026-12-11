@@ -198,6 +198,36 @@ abstract final class X1ScreenTexts {
       '앱 데이터를 지운 뒤 «기존 계정에서 다시 시작» → «잃어버렸어요 — 비상 이전»에서 종이 복구 코드로 이어 받으십시오 — '
       '옛 폰이 올린 백업은 그대로 있습니다';
 
+  // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ · 307) — 받기 스캔 칸(운영 앱 플랫폼 칸 · 표본 없음 = 사실 문장 · 🔴 QR 글자는 어디에도 싣지 않는다).
+  /// 스캔 버튼.
+  static const String scanButton = '넘김 QR 읽기';
+
+  /// 스캔을 그만둠(받은 것 · 바뀐 것 0).
+  static const String scanCanceled = 'QR 읽기를 그만두었습니다 — 받은 것도 바뀐 것도 없습니다';
+
+  /// 스캐너를 열 수 없음(Google Play 서비스 · 처음 = 읽기 도구를 내려받는 중일 수 있다 · 바뀐 것 0).
+  static const String scanUnavailable =
+      'QR 읽기 도구를 열 수 없습니다 — Google Play 서비스가 준비되면(처음이면 잠시 뒤) 다시 누르십시오';
+
+  /// 307 — 이 폰에 GitHub 저장소 연결이 없다(받기 전 먼저 · o_08 과 같은 칸).
+  static const String receiveGithubFirst =
+      '먼저 이 폰에 옛 폰과 같은 GitHub 데이터 저장소를 연결하십시오 — 저장소 이름과 새로 만든 Fine-grained 토큰을 붙여 넣고 «연결 확인»을 누르십시오';
+
+  /// 307 — 연결 확인 버튼(o_08 과 같은 글자).
+  static const String receiveGithubConnectButton = '연결 확인';
+
+  /// 받기 막힘 — 이 폰에 저장소 연결 없음(서버 · 원장 바뀐 것 0).
+  static const String receiveNoGithub =
+      'GitHub 저장소 연결이 없어 받지 않았습니다 — 위 칸에서 먼저 연결하십시오';
+
+  /// 받기 막힘 — 클레임 앞 표식을 쓸 수 없음(클레임 0 · 서버 · 원장 바뀐 것 0).
+  static const String receiveMarkerFailed =
+      '이 폰에 받기 표식을 쓸 수 없어 받지 않았습니다(서버 · 원장 바뀐 것 없음) — 저장 공간을 확인하고 다시 읽으십시오';
+
+  /// 받기가 끝나지 않음(그 밖의 오류 — 클레임 뒤일 수 있다 · 같은 QR = 서버 «같은 기기» 갈래로 이어진다).
+  static const String receiveUnfinished =
+      '받기가 끝나지 않았습니다 — 옛 폰 화면을 그대로 두고 같은 QR 을 다시 읽으십시오';
+
   /// 비상 막힘 머리.
   static const String emergencyBlocked = '비상 복구는 아직 열리지 않았습니다';
 

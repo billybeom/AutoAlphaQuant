@@ -422,7 +422,7 @@ void main() {
             with_,
           ).watchPlanRecovery().first).headline,
           X1ScreenTexts.planBlocked,
-          reason: '스캔 칸 없음(기본 — D9f2b 전)',
+          reason: '스캔 칸 없음(클래스 기본 — 🆕 R349 셸은 받기 흐름 + 스캐너가 있을 때만 켠다)',
         );
         expect(
           (await OperatorMigrationRepository(
@@ -624,7 +624,8 @@ void main() {
     });
 
     test(
-      '🔴 표식을 쓰지 못함 = 그대로 던진다(몸통 → 받기 · 클레임 0 은 data_sync) · 신호 0 · 자리 비움',
+      '🔴 표식을 쓰지 못함 = 그대로 던진다(몸통 → 받기 · 클레임 0 은 data_sync) · 신호 0 · 자리 비움 · '
+      '🆕 R349 = X1ReceiveMarkerError(FileSystemException 하위 · 경로 그대로)',
       () async {
         Directory(markerPath()).createSync(recursive: true);
         late OperatorX1PlanReceive r;
@@ -638,7 +639,15 @@ void main() {
         );
         await expectLater(
           r.receive('q', operatingMode: OperatingMode.autoTrade),
-          throwsA(isA<FileSystemException>()),
+          throwsA(
+            isA<X1ReceiveMarkerError>()
+                .having((FileSystemException e) => e.path, 'path', markerPath())
+                .having(
+                  (FileSystemException e) => e.message,
+                  'message',
+                  contains('클레임 0'),
+                ),
+          ),
         );
         expect(r.received.value, 0);
         expectWiped(r);

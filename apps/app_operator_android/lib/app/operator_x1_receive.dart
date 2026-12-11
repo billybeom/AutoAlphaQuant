@@ -13,6 +13,8 @@
 //    받기 접수(복구 시작) 뒤 지운다(못 지움 = 그대로 — 복구가 있으면 R-01 · 받기 화면은 복구를 먼저 본다) · 실패 = 그대로 둔다(서버가
 //    리스를 이 폰에 넘겼을 수 있다 → R-01 «계획 이전 이어 하기» · 놓은 live 가 있는데 복구 0 = 받다 꺼짐 안내) · 받기 접수 = 엔진
 //    깨어남 한 번(`OperatorRuntime` 이 [received] 를 듣는다).
+// 🆕 D9f2b2b(설계 13 §8 R349 · 미결 374 ⓒ · 307) — 표식 못 씀 = [X1ReceiveMarkerError](`FileSystemException` 하위 — 스캔 칸이 «클레임 0 ·
+//    서버 바뀐 것 0» 을 클레임 뒤 파일 오류와 가른다) · 연결 있음 판정 = 포트와 같은 원천([operatorX1ReceiveConnected] — 스캔 칸의 307 입구).
 
 import 'dart:async';
 import 'dart:io';
@@ -43,6 +45,13 @@ const String kX1ReceiveActionRun = 'x1-receive';
 
 /// 🆕 D9f2b2a(R348) — «이 폰 계획 받기가 클레임 앞까지 갔다» 표식 파일 이름(원장 밖 표식 폴더 안 · 빈 파일).
 const String kX1ReceiveClaimingMarker = 'aaq_x1_receive_claiming';
+
+/// 🆕 D9f2b2b(R349) — 클레임 앞 표식을 쓰지 못했다(클레임 0 · 서버 · 원장 바뀐 것 0) — 원인 오류를 그대로 싣는다(경로 · OS 오류).
+class X1ReceiveMarkerError extends FileSystemException {
+  /// 만든다 — [cause] = 쓰다 난 오류.
+  X1ReceiveMarkerError(FileSystemException cause)
+    : super('X1 받기 표식을 쓰지 못했다(클레임 0)', cause.path, cause.osError);
+}
 
 /// 🆕 D9f2b2a(R348) — 표식이 있나(폴더 없음 = 없다 · 🔴 그 자리에 무엇이든 있으면 있다 · 볼 수 없음 = 없다 — 표식은 길 안내만 바꾸고
 /// 받기 · 복구 판정은 서버 · 원장이 한다).
@@ -82,15 +91,30 @@ X1ReceivePortsOf operatorX1ReceivePorts({
   required SecretVault vault,
   required http.Client Function() http,
 }) => () async {
-  final String? name = await repo.read();
+  final String? name = await _connectedRepo(repo, vault);
   if (name == null) return null;
-  final String? token = await vault.read(GithubArchiveRemote.tokenId);
-  if (token == null || token.trim().isEmpty) return null;
   return X1PlanReceivePorts.supabase(
     rpc,
     remote: GithubArchiveRemote(http(), vault, repo: name),
   );
 };
+
+/// 🆕 D9f2b2b(R349 · 307) — 이 폰에 받기 원격 연결이 있나(포트와 같은 판정 — o_08 이름 파일 + 금고 토큰 · 망 0).
+Future<bool> operatorX1ReceiveConnected({
+  required GithubArchiveRepoFile repo,
+  required SecretVault vault,
+}) async => await _connectedRepo(repo, vault) != null;
+
+Future<String?> _connectedRepo(
+  GithubArchiveRepoFile repo,
+  SecretVault vault,
+) async {
+  final String? name = await repo.read();
+  if (name == null) return null;
+  final String? token = await vault.read(GithubArchiveRemote.tokenId);
+  if (token == null || token.trim().isEmpty) return null;
+  return name;
+}
 
 /// X1 계획 이전 새 폰 받기(운영 앱).
 class OperatorX1PlanReceive {
@@ -181,11 +205,15 @@ class OperatorX1PlanReceive {
     );
   }
 
-  // 🔴 쓰지 못함 = 던진다(클레임 0 — data_sync `beforeClaim`).
+  // 🔴 쓰지 못함 = 던진다(클레임 0 — data_sync `beforeClaim`) · 🆕 R349 — [X1ReceiveMarkerError](클레임 뒤 파일 오류와 가른다).
   void _markClaiming() {
     final String? m = markerDirectory;
     if (m == null) return;
-    File('$m/$kX1ReceiveClaimingMarker').createSync(recursive: true);
+    try {
+      File('$m/$kX1ReceiveClaimingMarker').createSync(recursive: true);
+    } on FileSystemException catch (e) {
+      throw X1ReceiveMarkerError(e);
+    }
   }
 
   void _clearClaiming() {

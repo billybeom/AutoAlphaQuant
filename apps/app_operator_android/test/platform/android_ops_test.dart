@@ -229,6 +229,49 @@ void main() {
     }
   });
 
+  test('🆕 D9f2b2b(R349) — 넘김 QR 읽기 = 인자 0 · 상태 세 값 · 읽음만 글자 · 🔴 모르는 꼴 = 던진다(읽은 것을 지어내지 않는다) · '
+      'toString · 오류 글자에 읽은 글자 0', () async {
+    reply = <String, Object?>{'status': 'OK', 'text': 'xt-NONCE-1'};
+    final QrScanResult ok = await AndroidOps().scanQr();
+    expect(calls.single.method, 'scanQr');
+    expect(calls.single.arguments, isNull);
+    expect(ok.status, QrScanStatus.ok);
+    expect(ok.text, 'xt-NONCE-1');
+    expect('$ok', isNot(contains('NONCE')));
+    reply = <String, Object?>{'status': 'OK', 'text': ''};
+    expect((await AndroidOps().scanQr()).text, '');
+    for (final QrScanStatus s in <QrScanStatus>[
+      QrScanStatus.canceled,
+      QrScanStatus.unavailable,
+    ]) {
+      reply = <String, Object?>{'status': s.wire, 'text': 'xt-NONCE-2'};
+      final QrScanResult r = await AndroidOps().scanQr();
+      expect(r.status, s);
+      expect(r.text, isNull, reason: '읽음이 아니면 글자를 버린다');
+    }
+    for (final Object? bad in <Object?>[
+      null,
+      'OK',
+      <String, Object?>{'status': 'ok', 'text': 'xt-NONCE-3'},
+      <String, Object?>{'status': 'OK'},
+      <String, Object?>{'status': 'OK', 'text': 7},
+      <String, Object?>{'status': 'FAILED'},
+    ]) {
+      reply = bad;
+      await expectLater(
+        AndroidOps().scanQr(),
+        throwsA(
+          isA<FormatException>().having(
+            (FormatException e) => e.message,
+            'message',
+            isNot(contains('NONCE')),
+          ),
+        ),
+        reason: '$bad',
+      );
+    }
+  });
+
   test('🔴 자가진단 — 모르는 칸 · 꼴 틀림은 «좋음»으로 지어내지 않는다(false · 0)', () async {
     reply = <String, Object?>{
       'notificationsEnabled': true,

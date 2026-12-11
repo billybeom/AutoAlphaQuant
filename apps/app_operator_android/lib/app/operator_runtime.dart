@@ -69,6 +69,7 @@ import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
 import '../engine/ledger_files.dart';
 import '../engine/operator_engine.dart' show EngineWakeReport;
+import '../platform/android_ops.dart' show QrScanResult;
 import '../secret/secret_handoff.dart' show ClipboardJanitor, SecretHandoff;
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_onboarding.dart' show OnboardingProbe;
@@ -115,6 +116,7 @@ class OperatorRuntime {
     this.supabaseRoundTrip,
     this.leaseRemote,
     this.biometricSign,
+    this.qrScan,
     this.golden,
     this.liveObservation,
     this.operations,
@@ -246,6 +248,10 @@ class OperatorRuntime {
   /// 🆕 E11p4j(R159) — 생체 확인(플랫폼 · `AndroidOps.biometricSign` · 없음 = 할 수 없음) · 🆕 R276 — 부르는 곳이 목적을 넘긴다
   /// (서약 서명 · 실전 전환 시작 · 실제 주문 켜기 · X1 이어받기).
   final BiometricAsk? biometricSign;
+
+  /// 🆕 D9f2b2b(설계 13 §8 R349 · 01 §8 미결 374 ⓒ) — X1 넘김 QR 읽기(플랫폼 `AndroidOps.scanQr` · Google 코드 스캐너) · 없음 = 받기
+  /// 스캔 칸 0(받기 준비 화면 대신 막힘 문장 그대로).
+  final Future<QrScanResult> Function()? qrScan;
 
   /// 🆕 E11p3d-2c(R136) — H-03 기기 측정(저장공간 · 배터리 · 보안 패치 · 온도 — 값만 · 없음 = 기기 리스크 원천 없음).
   final Future<DeviceRiskFacts> Function()? deviceProbe;

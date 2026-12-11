@@ -4,6 +4,7 @@
 // 🔴 판정 · 문구 0 — 알림 문구는 `buildFgsNotice`, 알람 시각은 `nextOccurrence`, 놓친 발화는 `wakeDecisions`(trading_runtime).
 // 🆕 E11p3d-5g(R142) — 기기 id(`deviceId` · 백업 제외 자리 · 꼴 = UUID v4 소문자 · 꼴이 틀리면 거부 — 정체성을 지어내지 않는다).
 // 🆕 E11p3d-2c(R136) — H-03 기기 측정(`deviceRisk` · 값만 · 임계 · 판정 · 문구 = 엔진 `deviceRiskVmOf`).
+// 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ) — X1 넘김 QR 읽기(`scanQr` · Google 코드 스캐너 · 카메라 권한 0 · 읽은 글자 = 부른 곳에 한 번).
 
 import 'package:core_engine/core_engine.dart'
     show BiometricOutcome, DeviceRiskFacts, biometricOutcomeOfWire;
@@ -130,6 +131,52 @@ String? appBuildFromWire(Object? raw) {
   if (name is! String || name.isEmpty) return null;
   if (code is! int || code <= 0 || at is! int || at <= 0) return null;
   return '$name+$code@$at';
+}
+
+/// 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ) — 넘김 QR 읽기 상태(Kotlin `QrScanner` 의 글자).
+enum QrScanStatus {
+  /// 읽음(글자 = [QrScanResult.text] · 글자가 아닌 QR = 빈 글자).
+  ok('OK'),
+
+  /// 사용자가 닫음.
+  canceled('CANCELED'),
+
+  /// 열 수 없음(화면 없음 · Google Play 서비스 · 스캐너 모듈 없음 · 오류).
+  unavailable('UNAVAILABLE');
+
+  const QrScanStatus(this.wire);
+
+  /// 와이어 글자.
+  final String wire;
+}
+
+/// 🆕 D9f2b2b(R349) — 넘김 QR 읽기 결과 · 🔴 [text] = 부른 곳에만(넘김 티켓 논스가 들어 있다 — `toString` · 로그 · 저장 0).
+class QrScanResult {
+  /// 만든다.
+  const QrScanResult(this.status, [this.text]);
+
+  /// 상태.
+  final QrScanStatus status;
+
+  /// 읽은 글자([QrScanStatus.ok] 일 때만).
+  final String? text;
+
+  @override
+  String toString() => 'QrScanResult(${status.wire})';
+}
+
+/// 🆕 D9f2b2b(R349) — 와이어 → 읽기 결과 · 🔴 모르는 상태 · `OK` 인데 글자 칸 없음 = [FormatException](부르는 쪽 = 열 수 없음과 같이 다룬다 —
+/// 읽은 것을 지어내지 않는다 · 오류 글자에 와이어 값 0).
+QrScanResult qrScanFromWire(Object? raw) {
+  final Object? s = raw is Map ? raw['status'] : null;
+  for (final QrScanStatus v in QrScanStatus.values) {
+    if (v.wire != s) continue;
+    if (v != QrScanStatus.ok) return QrScanResult(v);
+    final Object? t = (raw! as Map)['text'];
+    if (t is String) return QrScanResult(v, t);
+    break;
+  }
+  throw const FormatException('QR 읽기 결과 꼴이 아니다');
 }
 
 /// 🆕 R136 — 와이어 → 기기 측정값 · 🔴 모르는 칸 · 꼴 틀림 = null(그 행 부재 — «정상»으로 지어내지 않는다) ·
@@ -344,6 +391,10 @@ class AndroidOps {
   /// 🆕 리뷰 3차 G-2(미결 237) — 이 앱 설치 판(골든 기록 지문 재료 · 꼴이 틀리면 null).
   Future<String?> appBuild() async =>
       appBuildFromWire(await _ch.invokeMethod<Object?>('appBuild'));
+
+  /// 🆕 D9f2b2b(R349) — 넘김 QR 읽기(Google 코드 스캐너 · 카메라 권한 0 · 모르는 꼴 = [FormatException]).
+  Future<QrScanResult> scanQr() async =>
+      qrScanFromWire(await _ch.invokeMethod<Object?>('scanQr'));
 
   /// 🆕 R159 — 생체 확인(결과 = 세 값 · 모르는 값 = [FormatException]) · 🆕 미결 243 ⓑ(R276 · 계약 v1.39 K350) — 대화상자 글자 =
   /// 계약 `BiometricPromptText.of(purpose)`(무엇에 동의하는가 · 목적마다 한 벌) · 채널 인자 = 제목 · 설명 · 취소(Kotlin 은 받은 그대로

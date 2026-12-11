@@ -67,6 +67,7 @@ void main() {
       'appBuild',
       'biometricSign',
       'clearFgs',
+      'scanQr',
     ]) {
       expect(c, contains('"$m" ->'), reason: m);
     }
@@ -210,6 +211,38 @@ void main() {
     for (final String k in <String>['title', 'subtitle', 'cancel']) {
       expect(c, contains('call.argument<String>("$k")'), reason: k);
     }
+  });
+
+  test('🔴 D9f2b2b(R349) 넘김 QR 읽기 — 상태 세 값 = Dart 가 읽는 값 · 응답 키 · QR 만 · Google 코드 스캐너(판 고정) · '
+      '카메라 권한 0 · 읽은 글자 로그 0', () {
+    final String q = _read('$_kt/ops/QrScanner.kt');
+    expect(_ktConst(q, 'OK'), QrScanStatus.ok.wire);
+    expect(_ktConst(q, 'CANCELED'), QrScanStatus.canceled.wire);
+    expect(_ktConst(q, 'UNAVAILABLE'), QrScanStatus.unavailable.wire);
+    expect(q, contains('"status" to'));
+    expect(q, contains('"text" to'));
+    expect(q, contains('setBarcodeFormats(Barcode.FORMAT_QR_CODE)'));
+    expect(q, contains('GmsBarcodeScanning.getClient('));
+    expect(q, isNot(contains('Log.')));
+    expect(q, isNot(contains('println')));
+    expect(
+      _read('$_kt/ops/OpsChannel.kt'),
+      contains('"scanQr" -> QrScanner.scan(activityRef?.get())'),
+    );
+    final String g = _read('android/app/build.gradle.kts');
+    expect(
+      g,
+      contains(
+        'implementation("com.google.android.gms:play-services-code-scanner:16.1.0")',
+      ),
+    );
+    // 🔴 판 고정(범위 · + · latest 0) · Flutter 카메라 플러그인 0.
+    expect(g, isNot(contains('code-scanner:+')));
+    expect(_read('pubspec.yaml'), isNot(contains('camera')));
+    expect(_read('pubspec.yaml'), isNot(contains('scanner')));
+    final String m = _read('android/app/src/main/AndroidManifest.xml');
+    expect(m, isNot(contains('android.permission.CAMERA')));
+    expect(m, isNot(contains('android.hardware.camera')));
   });
 
   test('🔴 Kotlin 은 상태 문장을 짓지 않는다(한글 문자열 리터럴 0)', () {
