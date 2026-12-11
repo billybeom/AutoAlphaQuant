@@ -104,8 +104,8 @@ class _Gh {
       http.Response(jsonEncode(body), code);
 
   Future<http.Response> handle(http.Request r) async {
+    // 토큰이 다르면 401(차례 기록 0 — 통과 시험이 실패로 드러난다).
     if (r.headers['Authorization'] != 'Bearer $_token') {
-      log.add('401');
       return _json(<String, Object?>{'message': 'Bad credentials'}, 401);
     }
     final String p = r.url.pathSegments.skip(3).join('/');
