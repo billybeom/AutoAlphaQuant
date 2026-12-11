@@ -73,6 +73,7 @@ import '../secret/secret_handoff.dart' show ClipboardJanitor, SecretHandoff;
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_onboarding.dart' show OnboardingProbe;
 import 'operator_view.dart';
+import 'operator_x1_receive.dart' show OperatorX1PlanReceive;
 import 'secure_screen.dart';
 import 'view_stream.dart';
 
@@ -109,6 +110,7 @@ class OperatorRuntime {
     this.githubArchiveRepo,
     this.firstClaim,
     this.x1Emergency,
+    this.x1PlanReceive,
     this.deviceLedger,
     this.supabaseRoundTrip,
     this.leaseRemote,
@@ -200,6 +202,9 @@ class OperatorRuntime {
   /// 🆕 E16t3c(R244) — X1-3 비상 시작 흐름(새 복구 카드를 메모리에 쥔다 · 프로세스에 하나 · 없음 = 기기 id 없음 · 플랫폼 밖 →
   /// 비상 시작 = 오류 · 복구 코드 자리 부재).
   final SupabaseX1Emergency? x1Emergency;
+
+  /// 🆕 D9f2a(R344 · 미결 374 ⓒ) — X1 계획 이전 새 폰 받기(없음 = 기기 id 없음 · 플랫폼 밖 → 받기 준비 화면 0 · 막힘 문장 그대로).
+  final OperatorX1PlanReceive? x1PlanReceive;
 
   /// 🆕 R248 — R-01 기기 원장 읽기(`app_device` · `operator_lease` · 같은 로그인 세션 · 읽기만 · 없음 = 로그인 구현 없음 ·
   /// 플랫폼 밖 → O-00 «기존 계정에서 다시 시작하기» 링크 없음).

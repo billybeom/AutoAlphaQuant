@@ -261,6 +261,7 @@ export 'src/migration/x1_screens.dart'
     show
         X1PlanWizardFacts,
         X1RecoveryFacts,
+        X1ReceiveLocalCodes,
         X1RecoveryRunFacts,
         X1ScreenTexts,
         X1TicketFacts,

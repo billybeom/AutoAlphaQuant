@@ -192,7 +192,8 @@ class SqliteX1Screens {
 
   /// 🔴 새 폰 복구(`x1MigrationPlan` · `x1MigrationEmergency`) — [observation] · [ladder] = 운영 설정(없음 = 게이트 · RECOVERY_FULL 판정 0) ·
   /// 🆕 E16t3c [sim] = 비상 앞쪽 기록 원장(없음 = 기록 0) · [fencing] = 펜싱 설정(없음 = 끝 시각을 셀 수 없다) ·
-  /// [emergencyRunnable] = 비상 시작 흐름 조립 있음.
+  /// [emergencyRunnable] = 비상 시작 흐름 조립 있음 · 🆕 D9f2a(R344) [planReceiveRunnable] = 새 폰 받기 조립 있음(받기 흐름 + 스캔 칸 —
+  /// 복구 없음 · live 없음이면 스캔 칸 · live 있음이면 `X1_LIVE_EXISTS`).
   X1RecoveryVm recovery(
     MigrationKind routeKind, {
     required ExchangeCalendar kr,
@@ -204,6 +205,7 @@ class SqliteX1Screens {
     Database? sim,
     FencingConfig? fencing,
     bool emergencyRunnable = false,
+    bool planReceiveRunnable = false,
   }) {
     final Database? db = _db;
     final String? id = deviceId;
@@ -277,6 +279,7 @@ class SqliteX1Screens {
         liveExists: db != null,
         fencing: fencing,
         trustedNowUtc: _trusted.trustedNowUtc(),
+        planReceiveRunnable: planReceiveRunnable,
       ),
     );
   }

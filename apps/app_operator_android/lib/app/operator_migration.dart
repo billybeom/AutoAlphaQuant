@@ -59,10 +59,12 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1PlanWizardVm,
         X1RecoveryVm,
         X1RestoreResultCodes;
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'operator_runtime.dart';
 import 'operator_view.dart';
+import 'operator_x1_receive.dart' show OperatorX1PlanReceive;
 import 'view_stream.dart';
 
 /// 🆕 E16t3c — 새 폰 비상 앞쪽 화면을 다시 낼 sim 표(회수 · 재발급 기록).
@@ -96,16 +98,21 @@ const Set<SafetyActionId> kX1ActionIds = <SafetyActionId>{
 
 /// X1 화면 읽기(operator).
 class OperatorMigrationRepository implements MigrationRepository {
-  /// 만든다 — [tick] = 시간만 흐를 때 다시 읽는 주기.
+  /// 만든다 — [tick] = 시간만 흐를 때 다시 읽는 주기 · 🆕 D9f2a(R344) [planReceiveScanSlot] = 받기 스캔 칸(카메라)이 이 앱에 있다
+  /// (기본 = 없음 — D9f2b 전 · 없으면 받기 흐름이 있어도 받기 준비 화면 0 · 막힘 문장 그대로).
   OperatorMigrationRepository(
     this._rt, {
     this.tick = const Duration(minutes: 1),
+    this.planReceiveScanSlot = false,
   });
 
   final OperatorRuntime _rt;
 
   /// 다시 읽는 주기.
   final Duration tick;
+
+  /// 받기 스캔 칸이 있다.
+  final bool planReceiveScanSlot;
 
   SqliteX1Screens _screens(Database? db, OperatorView? v) => SqliteX1Screens(
     db,
@@ -129,11 +136,13 @@ class OperatorMigrationRepository implements MigrationRepository {
     noView: () => StateError('기기 이전: 화면 상태 없음(온보딩 전)'),
   );
 
+  // 🆕 D9f2a(R344) — live 원장은 읽을 때마다 다시 찾는다(받기 = 이 화면에 머문 채 live 가 생긴다) · 받기 접수 = 바뀜 원천을
+  //    live 로 갈아 끼운다(새 원천이 곧바로 한 번 읽는다).
   Stream<X1RecoveryVm> _recovery(MigrationKind kind) {
-    final Database? live = _rt.files.liveIfExists();
+    final OperatorX1PlanReceive? receive = _rt.x1PlanReceive;
     X1RecoveryVm read() =>
         SqliteX1Screens(
-          live,
+          _rt.files.liveIfExists(),
           deviceId: _rt.deviceId,
           runMode: RunMode.live,
           operatingMode:
@@ -151,25 +160,30 @@ class OperatorMigrationRepository implements MigrationRepository {
           sim: _rt.files.sim,
           fencing: _rt.operations?.fencing,
           emergencyRunnable: _rt.x1Emergency != null,
+          // 🆕 D9f2a — 받기 준비 = 받기 흐름 + 스캔 칸(갈래 · 복구 없음 · live 없음 판정 = 엔진).
+          planReceiveRunnable: planReceiveScanSlot && receive != null,
         );
     // 🆕 E16t3c — 복원 전 = sim 회수 · 재발급 기록이 바뀔 때 + [tick](펜싱 대기 끝은 시간만 흘러도 온다).
-    return _ticking(
-      live == null
+    Stream<X1RecoveryVm> changes() {
+      final Database? live = _rt.files.liveIfExists();
+      return live == null
           ? watchLedgerQuery<X1RecoveryVm>(
               _rt.files.sim,
               kX1EmergencyWatchedTables,
               read,
             )
-          : watchLedgerQuery<X1RecoveryVm>(live, kX1WatchedTables, read),
-      read,
-    );
+          : watchLedgerQuery<X1RecoveryVm>(live, kX1WatchedTables, read);
+    }
+
+    return _ticking(changes, read, reload: receive?.received);
   }
 
-  /// 바뀐 값 + [tick] 마다 다시 읽기(같은 값은 한 번만).
+  /// 바뀐 값 + [tick] 마다 다시 읽기(같은 값은 한 번만) · 🆕 D9f2a [reload] 가 울리면 바뀜 원천을 다시 연다(열자마자 한 번 읽는다).
   Stream<X1RecoveryVm> _ticking(
-    Stream<X1RecoveryVm> changes,
-    X1RecoveryVm Function() read,
-  ) {
+    Stream<X1RecoveryVm> Function() changes,
+    X1RecoveryVm Function() read, {
+    Listenable? reload,
+  }) {
     late final StreamController<X1RecoveryVm> c;
     StreamSubscription<X1RecoveryVm>? sub;
     Timer? timer;
@@ -180,18 +194,38 @@ class OperatorMigrationRepository implements MigrationRepository {
       c.add(v);
     }
 
+    void reread() {
+      try {
+        put(read());
+      } on Object catch (e, st) {
+        if (!c.isClosed) c.addError(e, st);
+      }
+    }
+
+    void listen() {
+      try {
+        sub = changes().listen(put, onError: c.addError);
+      } on Object catch (e, st) {
+        if (!c.isClosed) c.addError(e, st);
+      }
+    }
+
+    void reopen() {
+      final StreamSubscription<X1RecoveryVm>? old = sub;
+      sub = null;
+      unawaited(old?.cancel());
+      if (c.isClosed) return;
+      listen(); // 새 원천이 열자마자 한 번 읽는다(`watchLedgerQuery`).
+    }
+
     c = StreamController<X1RecoveryVm>(
       onListen: () {
-        sub = changes.listen(put, onError: c.addError);
-        timer = Timer.periodic(tick, (_) {
-          try {
-            put(read());
-          } on Object catch (e, st) {
-            if (!c.isClosed) c.addError(e, st);
-          }
-        });
+        listen();
+        reload?.addListener(reopen);
+        timer = Timer.periodic(tick, (_) => reread());
       },
       onCancel: () async {
+        reload?.removeListener(reopen);
         timer?.cancel();
         await sub?.cancel();
         await c.close();

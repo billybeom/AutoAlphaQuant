@@ -180,6 +180,13 @@ abstract final class X1ScreenTexts {
   static const String planBlockedNotice =
       '옛 폰 백업을 이 폰으로 받아 올 길이 아직 없습니다 — 백업을 올리는 곳이 정해진 뒤 엽니다';
 
+  /// 🆕 D9f2a(R344) — 받기 준비 머리(받기 칸이 있을 때만 · 표본 없음 = 사실 문장).
+  static const String planReceive = '옛 폰 화면의 넘김 QR 을 이 폰으로 읽으십시오';
+
+  /// 🆕 D9f2a(R344) — 받기 준비 고지.
+  static const String planReceiveNotice =
+      '읽으면 옛 폰 백업을 받아 확인한 뒤 운영을 이 폰으로 넘겨받습니다 — 넘겨받은 뒤에는 옛 폰이 다시 주문할 수 없습니다';
+
   /// 비상 막힘 머리.
   static const String emergencyBlocked = '비상 복구는 아직 열리지 않았습니다';
 
@@ -403,6 +410,21 @@ abstract final class X1ScreenTexts {
     X1GateReasonCodes.goldenFailed => goldenFailedHeadline,
     BackupResultCodes.rollback => '이 백업은 쓸 수 없습니다',
     SettingsResultCodes.biometricUnavailable => '생체 확인을 쓸 수 없습니다',
+    // 🆕 D9f2a(R344) — 새 폰 받기(받기 코드 = [X1ReceiveLocalCodes] · 티켓 클레임 = 계약 리스 글자 · 지점 판정 = 계약 복원 글자).
+    X1ReceiveLocalCodes.ticketUnreadable =>
+      '이전 QR 이 아닙니다 — 옛 폰 화면의 QR 을 다시 읽으십시오',
+    X1ReceiveLocalCodes.ticketBackupMismatch => '올라간 백업이 QR 과 맞지 않습니다',
+    X1ReceiveLocalCodes.backupFetchFailed => '백업을 받아 오지 못했습니다 — 다시 하십시오',
+    LeaseHandoverResultCodes.ticketExpired =>
+      'QR 유효 시간이 지났습니다 — 옛 폰에서 QR 을 다시 받으십시오',
+    LeaseHandoverResultCodes.ticketInvalid ||
+    LeaseHandoverResultCodes.ticketRequired => '이 QR 로는 넘겨받을 수 없습니다',
+    X1RestoreResultCodes.shaMismatch ||
+    X1RestoreResultCodes.manifestMismatch => '받은 백업이 올라간 것과 다릅니다',
+    BackupResultCodes.unreadable ||
+    BackupResultCodes.sqliteIntegrity ||
+    BackupResultCodes.chainInvalid => '받은 백업을 읽을 수 없습니다',
+    BackupResultCodes.schemaSkew => '이 앱 판으로는 이 백업을 열 수 없습니다',
     _ => '진행하지 않았습니다',
   };
 }
@@ -787,6 +809,7 @@ class X1RecoveryFacts {
     this.liveExists = false,
     this.fencing,
     this.trustedNowUtc,
+    this.planReceiveRunnable = false,
   });
 
   /// 들어온 라우트의 갈래(복구가 있으면 복구 갈래가 이긴다).
@@ -833,6 +856,9 @@ class X1RecoveryFacts {
 
   /// 🆕 E16t3c — 신뢰 시각(모름 = null → 펜싱 대기).
   final DateTime? trustedNowUtc;
+
+  /// 🆕 D9f2a(R344) — 이 앱에 새 폰 받기가 조립됐다(받기 흐름 + 스캔 칸 · 없음 = 받기 막힘 문장 그대로).
+  final bool planReceiveRunnable;
 }
 
 X1StepRow _recoveryRow(
@@ -886,6 +912,10 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
   }
   if (r == null && kind == MigrationKind.emergency) {
     return _emergencyVm(f, kindLabel, asOf);
+  }
+  // 🆕 D9f2a — 받기 준비(비상 갈래 = 바로 위에서 끝 → 여기 = 계획 갈래).
+  if (r == null && f.planReceiveRunnable) {
+    return _planReceiveVm(f, kindLabel, asOf);
   }
   if (r == null) {
     final bool plan = kind == MigrationKind.plan;
@@ -1055,6 +1085,34 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
 ///
 /// 차례 = 기록 없음 → (live 있음 = 시작 0 · 조립 없음 = 막힘 문장 · 아니면 복구 코드 자리 + 시작) · 기록 있음 → 펜싱 카드 + 재발급 6행 ·
 /// 머리 = 펜싱 × 재발급.
+/// 🆕 D9f2a(R344) — 받기 준비(복구 없음 · 받기 조립 있음): 이 폰에 live 원장이 이미 있으면 `X1_LIVE_EXISTS`(받기 = live 없음일 때만 —
+/// data_sync `SqliteX1PlanReceiver` 와 같은 판정) · 아니면 스캔 칸(동작 = 칸이 받기를 부른다 · [X1RecoveryVm.startAction] null — 계약 K273).
+X1RecoveryVm _planReceiveVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
+  if (f.liveExists) {
+    return X1RecoveryVm(
+      headline: X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
+      level: UiLevel.blocked,
+      reasonCode: X1RestoreResultCodes.liveExists,
+      kindLabel: kindLabel,
+      reissue: const <X1ReissueRow>[],
+      steps: const <X1StepRow>[],
+      lockedLabel: f.lockedLabel,
+      asOf: asOf,
+    );
+  }
+  return X1RecoveryVm(
+    headline: X1ScreenTexts.planReceive,
+    level: UiLevel.act,
+    kindLabel: kindLabel,
+    scanSlotId: f.lockedLabel == null ? X1SlotIds.ticketQrScan : null,
+    reissue: const <X1ReissueRow>[],
+    steps: const <X1StepRow>[],
+    noticeText: X1ScreenTexts.planReceiveNotice,
+    lockedLabel: f.lockedLabel,
+    asOf: asOf,
+  );
+}
+
 X1RecoveryVm _emergencyVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
   final bool act = f.lockedLabel == null;
   final X1EmergencyFacts? e = f.emergency;
@@ -1262,6 +1320,8 @@ X1GateCard _gateCard(MigrationGateVerdict g) => X1GateCard(
 /// 거부 코드 가운데 다시 하면 풀릴 수 있는 것(사실이 바뀌기를 기다리는 막음).
 const Set<String> _retryable = <String>{
   X1StepBlockCodes.openOrders,
+  // 🆕 D9f2a(R344) — 받기 전송 실패(바뀐 것 0 · 같은 QR 로 다시).
+  X1ReceiveLocalCodes.backupFetchFailed,
   X1StepBlockCodes.unknownOrders,
   X1StepBlockCodes.reconNotZero,
   SafetyCommonResultCodes.trustedTimeUnknown,
@@ -1272,6 +1332,26 @@ const Set<String> _retryable = <String>{
   SupabaseTimeResultCodes.badResponse,
   SupabaseTimeResultCodes.unauthorized,
 };
+
+/// 🆕 D9f2a(R344) — 새 폰 받기 거부 코드(🔴 엔진 지역 — 계약 등록 = 01 §8 미결 376 · 등록 뒤 계약 상수로 옮긴다) ·
+/// data_sync `X1PlanReceiveCodes` 가 이 값을 그대로 쓴다(글자와 코드가 한 곳).
+abstract final class X1ReceiveLocalCodes {
+  /// QR 페이로드가 이전 티켓이 아니다.
+  static const String ticketUnreadable = 'X1_TICKET_UNREADABLE';
+
+  /// 원격 지점이 티켓과 같지 않다.
+  static const String ticketBackupMismatch = 'X1_TICKET_BACKUP_MISMATCH';
+
+  /// 원격 아카이브 읽기 전송 실패(바뀐 것 0 · 다시).
+  static const String backupFetchFailed = 'X1_BACKUP_FETCH_FAILED';
+
+  /// 전량.
+  static const Set<String> values = <String>{
+    ticketUnreadable,
+    ticketBackupMismatch,
+    backupFetchFailed,
+  };
+}
 
 /// 🔴 X1 동작 결과 — 접수(코드 null) · 거부(코드 · 글자 = 엔진) · 모의 거부 = INFO.
 SafetyActionResult x1ActionResultOf({

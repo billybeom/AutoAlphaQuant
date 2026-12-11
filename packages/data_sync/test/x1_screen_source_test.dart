@@ -505,6 +505,46 @@ void main() {
       }
     });
 
+    test('🆕 D9f2a 받기 조립 있음 = live 없음 → 스캔 칸 · live 있음 → X1_LIVE_EXISTS · 복구 있음 → 복구 VM', () {
+      X1RecoveryVm read(Database? on) =>
+          SqliteX1Screens(
+            on,
+            deviceId: 'dev-new',
+            runMode: RunMode.live,
+            operatingMode: OperatingMode.autoTrade,
+            trusted: trusted,
+            clock: clock,
+          ).recovery(
+            MigrationKind.plan,
+            kr: frozenExchangeCalendar(Market.kr),
+            planReceiveRunnable: true,
+          );
+      final X1RecoveryVm none = read(null);
+      expect(none.headline, X1ScreenTexts.planReceive);
+      expect(none.scanSlotId, X1SlotIds.ticketQrScan);
+      final X1RecoveryVm live = read(db);
+      expect(live.reasonCode, X1RestoreResultCodes.liveExists);
+      expect(live.scanSlotId, isNull);
+      SqliteRecoveryJournal(db, deviceId: 'dev-new', trusted: trusted).start(
+        kind: MigrationKind.plan,
+        operatingMode: OperatingMode.autoTrade,
+        decisionId: 'D03-x',
+        operatorEpoch: 2,
+        manifest: BackupManifest(
+          sha256: 'a' * 64,
+          chainHash: '3f9a1c07${'0' * 56}',
+          authoredDate: '2026-11-20',
+          schemaVersion: 1,
+          hashFormatVersion: 1,
+          operatorEpoch: 1,
+          writerDeviceId: _dev,
+        ),
+      );
+      final X1RecoveryVm run = read(db);
+      expect(run.scanSlotId, isNull);
+      expect(run.restore?.chainHashText, '3f9a1c07');
+    });
+
     test('복구 있음 = 복원 카드 · 갭 막힘 · 게이트 0 · 사다리 기준 이상 = RECOVERY_FULL 링크', () {
       SqliteRecoveryJournal(db, deviceId: 'dev-new', trusted: trusted).start(
         kind: MigrationKind.emergency,
