@@ -7,6 +7,7 @@
 // 🆕 R347(설계 13 §8 · R345 «R345b») — 조립 몸통: 세션 → 읽기 원천 → 창구 묶음 → 게이트 → 셸.
 //    "엔진이 멈췄다" 판정은 push된 상태값이 아니라 `AsOf.observedAt` 신선도에서 파생한다(01 §1-3) — 화면 패키지 몫.
 //    페어링(V-01 QR) · 키체인 보관소 = 새 의존(01 §8 미결 386) → R345c.
+//    🆕 R351 — 신선도의 «지금» = 신뢰 시각(읽기 응답 `Date` 기준점 · 01 §8 미결 392) · 기기 시계 = 감시값.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,9 +22,10 @@ void main() {
   final http.Client client = http.Client();
   runApp(
     ProviderScope(
-      overrides: viewerAppOverrides(
-        viewerReadModelsOf(client, const ViewerEmptyVault()),
-        clock: const ViewerDeviceClock(),
+      overrides: viewerAssembly(
+        client,
+        const ViewerEmptyVault(),
+        wall: const ViewerDeviceClock(),
       ),
       child: const AutoAlphaQuantViewerApp(),
     ),

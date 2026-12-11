@@ -6,12 +6,14 @@
 // 🔴 토큰 · 주소 · 키 · 본문(행 값)은 어떤 문자열(toString · 오류)에도 나오지 않는다.
 // 🔴 실 프로젝트 호출 = 조립 앱이 실제 `http.Client` 를 넣을 때뿐 — 시험 = `MockClient`(가짜 HTTP).
 // 🆕 R345(01 §8 미결 288 ⓒ) 상한을 넘긴 요청은 끊는다(`AbortableRequest`) — 조립 앱 클라이언트의 연결 · 유휴 상한에 기대지 않는다.
+// 🆕 R351(01 §8 미결 392) 받은 응답마다 `Date` 머리 · 왕복을 신뢰 시각([ViewerServerClock])에 넘긴다 — 시각만 재는 요청은 따로 없다.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'viewer_server_clock.dart';
 import 'viewer_session.dart';
 
 /// 서버에 닿지 못한 까닭.
@@ -81,15 +83,18 @@ final class ViewerRestResult {
 
 /// 뷰어 PostgREST 호출기.
 final class ViewerRest {
-  /// 만든다 — [http] = 조립 앱이 넣는 클라이언트(시험 = `MockClient`) · [session] = 페어링 세션.
+  /// 만든다 — [http] = 조립 앱이 넣는 클라이언트(시험 = `MockClient`) · [session] = 페어링 세션 · 🆕 R351 [serverClock] = 받은
+  /// 응답의 `Date` 로 기준점을 세울 신뢰 시각(없음 = 재지 않는다).
   ViewerRest(
     this._http,
     this._session, {
     this.timeout = const Duration(seconds: 20),
+    this._serverClock,
   });
 
   final http.Client _http;
   final ViewerSession _session;
+  final ViewerServerClock? _serverClock;
 
   /// 이 호출기의 세션(기기 id 를 읽는 창구가 같은 세션을 쓰게).
   ViewerSession get session => _session;
@@ -238,10 +243,22 @@ final class ViewerRest {
           });
     // 머리 다음에 글자 본문 — `http.post` 가 짓던 것과 같은 길(UTF-8 · 내용 형 꼴은 `http` 판이 정한다).
     if (body != null) request.body = body;
+    final ViewerServerClock? clock = _serverClock;
+    // 🆕 R351 왕복 = 이 한 번(보내기 직전 → 본문까지 받은 뒤) — 세션 · 토큰을 기다린 시간은 넣지 않는다.
+    final Duration? sentAt = clock?.monotonicNow();
     try {
-      return await () async {
+      final http.Response r = await () async {
         return http.Response.fromStream(await _http.send(request));
       }().timeout(timeout);
+      if (clock != null && sentAt != null) {
+        clock.observe(
+          statusCode: r.statusCode,
+          dateHeader: r.headers['date'],
+          sentAt: sentAt,
+          receivedAt: clock.monotonicNow(),
+        );
+      }
+      return r;
     } on TimeoutException {
       abort.complete();
       return null;

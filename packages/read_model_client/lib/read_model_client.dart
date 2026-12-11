@@ -47,6 +47,19 @@ export 'src/supabase/viewer_read_source.dart' show ViewerReadSource;
 // 🆕 R277 — 뷰어 PostgREST 얇은 호출기(`http` · 공개 키 + 접근 토큰 · 401/403 = 토큰 새로 한 번).
 export 'src/supabase/viewer_rest.dart'
     show ViewerRest, ViewerRestFailure, ViewerRestResult;
+// 🆕 R351(01 §8 미결 392) — 뷰어 신뢰 시각(읽기 응답 `Date` 기준점 + 단조 시계 · 운영 폰 E11k-a 와 같은 판정) · 화면 시계 칸
+//    (모름 = 신선도 «오래됨» 쪽).
+export 'src/supabase/viewer_server_clock.dart'
+    show
+        ViewerFreshnessClock,
+        ViewerServerClock,
+        ViewerTimeAnchor,
+        kViewerTimeClockAgreement,
+        kViewerTimeMaxAge,
+        kViewerTimeMaxRoundTrip,
+        viewerAnchoredNow,
+        viewerHttpDateUtc,
+        viewerTimeAnchorOf;
 // 🆕 R277 — 뷰어 세션 포트(01 §8 미결 247) · 🆕 R298 «지금은 못 준다» 예외 형.
 export 'src/supabase/viewer_session.dart'
     show

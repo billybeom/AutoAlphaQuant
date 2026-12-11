@@ -36,7 +36,7 @@
 | 백그라운드 실행 없음 | iOS는 Android FGS에 해당하는 상시 실행을 주지 않습니다 | **엔진을 iOS에 올릴 수 없습니다**(결정 1의 실질 근거). viewer 역할이 선택이 아니라 제약입니다 |
 | 푸시 | P0 알림은 서버 푸시로 받습니다. 앱이 꺼져 있어도 도착해야 합니다 | ⚠️ APNs 인증서·번들 ID는 발주자 계정 작업(§5) |
 | 배포 | 개인 배포는 TestFlight 또는 개발자 서명(7일) | ⚠️ 미결 — v1 배포 경로는 결정되지 않았습니다 |
-| 시계 | 🔴 기기 시계를 믿지 않습니다. 마찰 카운트다운의 신뢰 시각은 Supabase 서버 시각(01 §1-3) | 화면은 `SafetyState.releaseProgress`를 **그대로 표시**합니다 |
+| 시계 | 🔴 기기 시계를 믿지 않습니다. 마찰 카운트다운의 신뢰 시각은 Supabase 서버 시각(01 §1-3) | 화면은 `SafetyState.releaseProgress`를 **그대로 표시**합니다 · 🆕 R351 «멈췄다»(신선도) 판정의 지금 = 읽기 응답 `Date` 로 고친 신뢰 시각(§6) |
 
 ## 4. ⚠️ 계약 요청 2건 (M5·M4 소유 — 이 앱이 임의로 정하지 않음)
 
@@ -66,13 +66,13 @@ flutter create --platforms=ios --project-name=app_viewer_ios --org=com.billybeom
 | `lib/main.dart` | `http.Client` 하나 → `viewerReadModelsOf`(세션 → 읽기 원천 → 창구 묶음) → `viewerAppOverrides` → 앱 |
 | `lib/viewer_assembly.dart` | 읽기 화면 모드 = 실전(`viewerReadMode` · 01 §8 미결 252 닫힌 쪽) · 세션 보관소 = 실물 0(`ViewerEmptyVault` · 386) · 칸 한 벌 |
 | `lib/viewer_app.dart` | 게이트 → 계약 `ViewerGateText` 한 줄(첫 값 전 오류 · `incompatible`) · 배너 + 셸(`degraded` · 앞 값 뒤 오류) · 셸(`ok`) |
-| `lib/viewer_shell.dart` | 라우트 본문(읽기 화면만) · 시계 · 링크 열기 · 명령 칸 = 닫힌 쪽(알림 확인 · 미리보기 = null · 킬스위치 칸 = «모드 모름» 표지) |
+| `lib/viewer_shell.dart` | 라우트 본문(읽기 화면만) · 시계 칸(🆕 R351 조립 = `viewerAssembly` 의 신뢰 시각) · 링크 열기 · 명령 칸 = 닫힌 쪽(알림 확인 · 미리보기 = null · 킬스위치 칸 = «모드 모름» 표지) |
 | `lib/viewer_read_models.dart` | 화면 패키지 저장소 칸 22 ← `ViewerReadModels` |
 
 - 🔴 **명령은 아직 닫혀 있습니다**(저널 작성 · 킬스위치 발동 포함). 운영 폰이 지금 도는 실행 모드를 이 앱이 알 칸이 없어서(252 → 다음 계약 창 1.51 후보), 모르는 모드로 명령을 내면 지금 도는 원장에 닿지 않습니다.
 - 🔴 **페어링(V-01 QR) · 키체인 보관소는 아직 없습니다** — 새 의존(01 §8 미결 386 · 발주자 판단) 뒤 R345c. 그 전에는 «연결 정보가 없거나 만료» 한 줄만 그립니다(망 요청 0).
-- 🔵 시계 = 기기 시계(`ViewerDeviceClock`) — 신뢰 시각은 01 §8 미결 392.
-- 🔵 기계 경계: `test/viewer_lib_guard_test.dart` — J-3 폼 · 플래너 · `ui_safety` · 엔진 import 0 · 사용자 글자 리터럴 0.
+- 🔵 시계 = 🆕 R351 신뢰 시각(`ViewerFreshnessClock` ← `ViewerServerClock` · `read_model_client` · 01 §8 미결 392) — 읽기 응답(2xx)의 `Date` 위쪽 끝 + 단조 시계(운영 폰 E11k-a 와 같은 규칙 · 상수). 닻이 없거나 10분 넘었거나 잠듦 · 시계 바꿈을 보면 **모름** = 화면 신선도 판정이 «오래된 데이터» 쪽(닫힌 쪽 · 새 글자 0). 기기 시계(`ViewerDeviceClock`)는 감시값만 — 화면 칸에 바로 넣지 않습니다. 이 시각은 신선도 표시에만 씁니다(돈 · 안전 판정 0).
+- 🔵 기계 경계: `tool/check_boundaries.sh` [6](🆕 R351 · J-3 폼 import 0) · [7](플래너) · [8](전이 의존) + `test/viewer_lib_guard_test.dart` — J-3 폼 · 플래너 · `ui_safety` · 엔진 import 0 · 사용자 글자 리터럴 0.
 
 ## 7. 금지
 
