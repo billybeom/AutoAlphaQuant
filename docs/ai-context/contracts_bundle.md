@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.51.0 · 조립일 2026-12-11(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.52.0 · 조립일 2026-12-12(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -61,7 +61,7 @@ export 'src/schema/ledger_file.dart';
 export 'src/schema/read_model_columns.dart'; // 🆕 v1.28 — rm_config_view S04 배분 7열(01 §37 K201)
 export 'src/schema/read_model_tables.dart'; // 🆕 v1.36 — 읽기 모델 rm_* 표 22 · 열 · 키 · 형 · 결속 DTO(01 §45 K303 · 지도 D15)
 export 'src/schema/supabase_rpc.dart'; // 🆕 v1.29 — operator 리스 RPC 표(01 §39 K228 · 지도 X18)
-export 'src/viewer_gate_text.dart'; // 🆕 v1.50 영역 E — 뷰어 게이트 앞 · 게이트 값 글자(사전 아님 · 01 §58 K479) · 🆕 v1.51 명령을 막은 까닭(K486)
+export 'src/viewer_gate_text.dart'; // 🆕 v1.50 영역 E — 뷰어 게이트 앞 · 게이트 값 글자(사전 아님 · 01 §58 K479) · 🆕 v1.51 명령을 막은 까닭(K486) · 🆕 v1.52 시각 까닭(K497)
 export 'src/viewer_pairing_text.dart'; // 🆕 v1.45 영역 E — V-01 글자 카탈로그(사전 아님 · 01 §53 K396)
 ```
 
@@ -610,12 +610,22 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    `GithubArchiveResultCodes` +1 `GITHUB_HEAD_MOVING`(10) · `routeParamKeyOf` 잘못된 % 꼴 = 원문(FormatException) · 소비 규칙 문언(248 ⓒ) ·
 //    배치 D 리스 절 머리 주석(380) · 🆕 C-83 · 픽스처 415(개정 1 · 나머지 버전 줄만) — 🆕 tool/gen_v151_run_mode_fixtures.py.
 //    🔴 뷰어 조립(명령 버튼 열기 · 실행 모드 읽기) = 다음 카드(R351 뷰어 lib 0줄) · 376 · 381 = 다음 창 · DTO 칸 · 라우트 · 수치 0.
+// 🆕 '1.52.0'(X1 새 폰 받기 거부 등재 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자 · 01 §60 · 13 §8 R359 · 발주자 위임 2026-11-14 —
+//    권고대로 · K493~K499) — 미결 376 · 409 · 402 · 372 꼬리(289 · 296 · 343 = v1.50 에 이미 닫힘 확인) 한 창(계약 + core · data_sync 한 PR):
+//    🆕 `X1PlanReceiveResultCodes` 3(`x1_plan_receive_result` · core `X1ReceiveLocalCodes` · data_sync `X1PlanReceiveCodes` = 이 상수 ·
+//    대조 시험 둘) + 결과 표본 `x1/x1_plan_receive_results`(3 · 글자 = core `X1ScreenTexts.rejected`) · `AlertCodes` +3 `BACKUP_UPLOAD_TOO_LARGE` ·
+//    `BACKUP_UPLOAD_SECRET_BLOCKED` · `BACKUP_UPLOAD_CONFLICT`(P1 잠정 · 묶음 `backupUpload` · 전량 45 · 목적지 S09 · 낸 곳 = data_sync
+//    `DailyArchiveRun` · 🔴 경보 피로 = 바깥 지점마다 코드당 한 번) · 🆕 `ViewerClockText` 둘(서버 시각 모름 · 기기 시계 차이 — 그리는 조건 =
+//    다음 뷰어 카드) · 주석 정정(`LeaseHandoverResultCodes` · `ReconClearResultCodes` · `HeldReviewResultCodes` «엔진 예고» 걷음) · 🆕 C-84 ·
+//    픽스처 415 → 416(신설 1 · 나머지 버전 줄만) — 🆕 tool/gen_v152_x1_receive_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 엔진 · 표본 글자를 함께 바꾸는 따로 한 창) · 뷰어 · read_model_client · 운영 앱 셸 ·
+//    `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.51.0';
+const String contractVersion = '1.52.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -1286,6 +1296,33 @@ abstract final class ViewerCommandGateText {
     otherRunMode,
     runModeUnreachable,
     serverNotReady,
+  ];
+}
+
+/// 🆕 v1.52(01 §60 · K497 · 01 §8 미결 402 · R351 W6) 뷰어 신뢰 시각의 까닭 한 줄 — 게이트는 이미 섰다 · 본문은 그대로.
+/// 🔴 판정 원천 = read_model_client `ViewerServerClock`(R351 — 기준점 · 기한 · 두 시계 어긋남 · 수치 = 운영 폰 E11k-a 그대로) ·
+///    조립(다음 뷰어 카드)은 갈래만 고른다(문장을 짓지 않는다). 🔴 이 글자는 판정을 바꾸지 않는다 — 모름 = 신선도 «오래됨»(닫힌 쪽)이
+///    이미 섰고, 기기 시계 차이는 기준점이 고친다(차이 = 판정 조건 아님 · 392 결정).
+/// 🔵 [serverTimeUnknown] = 모름 셋(① 기준점 없음 ② 기한 넘음 ③ 기기가 잠듦 · 시계 바꿈)을 한 줄로 — 셋 다 할 일이 같다(다음 읽기가 푼다).
+/// 🔵 [deviceClockOff] = 기준점이 선 채로 기기 시계가 서버와 크게 다를 때 — 문턱 = 조립 몫 · 권고 = 있는 값 `kViewerTimeMaxAge`(새 수치 0).
+/// 🔴 «업데이트» 0 · 주소 · 키 · 시각 · 차이 숫자 · 상태 코드 0.
+abstract final class ViewerClockText {
+  /// 서버 시각 모름 — 신선도를 모두 «오래됨»으로 둔 까닭(«오래된 데이터» 배너 곁 한 줄). 다음 읽기가 기준점을 세우면 풀린다.
+  static const ViewerGateNotice serverTimeUnknown = ViewerGateNotice._(
+    UiLevel.info,
+    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 풀립니다.',
+  );
+
+  /// 기기 시계가 서버와 크게 다름 — 신선도는 서버 시각으로 보므로 화면은 맞다 · 기기 설정을 고치라는 안내만.
+  static const ViewerGateNotice deviceClockOff = ViewerGateNotice._(
+    UiLevel.info,
+    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록의 신선도는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추십시오.',
+  );
+
+  /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
+  static const List<ViewerGateNotice> all = <ViewerGateNotice>[
+    serverTimeUnknown,
+    deviceClockOff,
   ];
 }
 ```
@@ -14045,6 +14082,11 @@ abstract final class FixturePaths {
   /// 🆕 v1.33 — 결과 14행(`SafetyActionResult` · 동작 6 · 거부 사전 합집합).
   static const String x1X1ActionResults = 'x1/x1_action_results.json';
 
+  /// 🆕 v1.52(01 §60 K494 · 01 §8 미결 376) — 새 폰 받기 거부 결과 3행(`SafetyActionResult` · `X1_RECOVERY_STEP` · BLOCKED ·
+  /// `X1PlanReceiveResultCodes` 셋 전수 · 넘김 0 · 다시 = `X1_BACKUP_FETCH_FAILED` 하나 · 글자 = core `X1ScreenTexts.rejected`).
+  static const String x1X1PlanReceiveResults =
+      'x1/x1_plan_receive_results.json';
+
   /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
   /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
   static const String x1X1PlanStepResults = 'x1/x1_plan_step_results.json';
@@ -14514,6 +14556,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1PlanReceiveResults,
     x1X1PlanStepResults,
     x2ResumeGateClear,
     x2ResumeGateConservativeDefer,
@@ -14832,7 +14875,7 @@ abstract final class SeasonalEntryGateCodes {
 ## `packages/domain_contracts/lib/src/labels/alert_codes.dart`
 
 ```dart
-// 알림 코드 42종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 45종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -15024,6 +15067,22 @@ abstract final class AlertCodes {
   static const String monthlyReportReviewPending =
       'MONTHLY_REPORT_REVIEW_PENDING';
 
+  // ── 🆕 v1.52 바깥 백업 올리기 거부 3 (01 §60 · 01 §8 미결 409 · 13 §8 R353 Z9 · 04 §5-1c 등재 = 이 판) ──────────────
+  // 🔵 낸 곳 = 매일 아카이브 돌기(data_sync `DailyArchiveRun` · 원천 `derived_github`)의 스냅숏 거부 그 순간 · «지금 백업» · X1 4단계 =
+  //    화면 결과 줄(알림 0). 🔵 세 코드 = 할 일이 달라 글이 다르다(크기 = 혼자 못 고침 · 시크릿 = 붙여 넣은 키 확인 · 충돌 = 다른 쓰는 곳 확인).
+  // 🔴 경보 피로 — 같은 코드는 **바깥 지점이 새로 생길 때까지 한 번**(날이 바뀌어도 다시 0 · 26h 뒤 `BACKUP_STALE` 이 따로 닫는다).
+  //    목적지 = `S09` `settingsBackup`(R356 `BACKUP_STALE` 과 같은 곳). 🔴 [BackupUploadResultCodes] 와 다른 축(글자 겹침 0 · C-82 ②).
+  /// 잠정 P1 · 원장 백업 스냅숏이 아카이브 저장소의 한 파일 상한(플랫폼 사실)을 넘어 올리지 못했다(`BACKUP_TOO_LARGE`).
+  static const String backupUploadTooLarge = 'BACKUP_UPLOAD_TOO_LARGE';
+
+  /// 잠정 P1 · 시크릿 스캔이 바깥 올리기를 막았다(스냅숏 `BACKUP_SECRET_BLOCKED` · 아카이브 기록 줄 막음 — 할 일이 같다).
+  /// 🔴 찾은 글자 · 건수 0(본문 = 고정 글자).
+  static const String backupUploadSecretBlocked =
+      'BACKUP_UPLOAD_SECRET_BLOCKED';
+
+  /// 잠정 P1 · 원격에 같은 이름 · 다른 매니페스트가 있어 덮지 않았다(`BACKUP_REMOTE_CONFLICT` · force 0).
+  static const String backupUploadConflict = 'BACKUP_UPLOAD_CONFLICT';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -15110,7 +15169,14 @@ abstract final class AlertCodes {
     monthlyReportReviewPending,
   };
 
-  /// 전량 42종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2).
+  /// 🆕 v1.52 바깥 백업 올리기 거부 3종(01 §60 · 미결 409 — 바깥 지점마다 코드당 한 번).
+  static const Set<String> backupUpload = <String>{
+    backupUploadTooLarge,
+    backupUploadSecretBlocked,
+    backupUploadConflict,
+  };
+
+  /// 전량 45종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -15124,6 +15190,7 @@ abstract final class AlertCodes {
     ...killSwitch,
     ...readModelPush,
     ...monthlyReport,
+    ...backupUpload,
   };
 }
 ```
@@ -16026,7 +16093,7 @@ abstract final class ContractCodes {
     'ledger_integrity_result': LedgerIntegrityResultCodes.values,
     // 🆕 v1.25(01 §34 · K151) — 킬스위치 미체결 취소 결과(엔진 wire 1:1 · 사전 도메인 사이 겹침 0 — 같은 글자는 열거 와이어뿐)
     'kill_cancel_outcome': KillCancelOutcomeCodes.values,
-    // 🆕 v1.26(01 §35 · K182) — RECON 해제 거부(엔진 예고 · 공용 2 따로)
+    // 🆕 v1.26(01 §35 · K182) — RECON 해제 거부(공용 2 따로 · 생산 = core `reconClearRejectCode` — v1.52 K498 «엔진 예고» 걷음)
     'recon_clear_result': ReconClearResultCodes.values,
     // 🆕 v1.28(01 §37 · K200) — S04 읽기 행 코드(엔진 글자 1:1 · 화면 미참조)
     'allocation_row': AllocationRowCodes.values,
@@ -16098,6 +16165,9 @@ abstract final class ContractCodes {
     //    (엔진 글자 1:1 · 🔴 타입 이름 ≠ 엔진 · 있는 글자 재사용 = 새 등재 0 · 사전 도메인 사이 겹침 0)
     'backup_upload_result': BackupUploadResultCodes.values,
     'x1_plan_step_result': X1PlanStepResultCodes.values,
+    // 🆕 v1.52(01 §60 · K494 · 미결 376) — X1 새 폰 받기 거부 3(엔진 core `X1ReceiveLocalCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
+    //    사전 도메인 사이 겹침 0)
+    'x1_plan_receive_result': X1PlanReceiveResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
@@ -16376,6 +16446,30 @@ abstract final class X1PlanStepResultCodes {
     backupNotUploaded,
     backupNotConfirmed,
     retireNotMigrated,
+  };
+}
+
+/// 🆕 v1.52(01 §60 · K494 · 01 §8 미결 376 · 13 §8 R359) — 새 폰 받기(QR 읽기 · 바깥 백업 받기 · 맞춤 확인)의 거부(도메인
+/// `x1_plan_receive_result` · 엔진 = core `migration/x1_screens.dart` `X1ReceiveLocalCodes` 3 **전수** · data_sync
+/// `migration/x1_plan_receive.dart` `X1PlanReceiveCodes` = 그 값).
+/// 🔴 타입 이름 ≠ 엔진(`X1ReceiveLocalCodes` · `X1PlanReceiveCodes` · K80 결) · 엔진 두 곳은 이 상수를 가리킨다(대조 시험 =
+///    core `x1_screens_test` · data_sync `x1_plan_receive_test`).
+/// 🔴 결과 글자 = 표본 `x1/x1_plan_receive_results`(엔진 core `X1ScreenTexts.rejected` 글자 그대로 · 행동 바뀜 0).
+abstract final class X1PlanReceiveResultCodes {
+  /// QR 페이로드가 이전 티켓이 아니다(키 여섯 · 칸 꼴 · JSON) — 옛 폰 화면의 QR 을 다시 읽는다.
+  static const String ticketUnreadable = 'X1_TICKET_UNREADABLE';
+
+  /// 원격 지점이 티켓과 같지 않다(같은 sha 인데 체인 · 날이 다름 · 지점 안에 그 옛 이전 · D-03 확인이 없음).
+  static const String ticketBackupMismatch = 'X1_TICKET_BACKUP_MISMATCH';
+
+  /// 원격 아카이브 읽기 전송 실패(목록 · 매니페스트 · 바이트 · 체크포인트 — 아무것도 바뀌지 않음) — 다시(셋 중 유일하게
+  /// 다시 해도 되는 거부).
+  static const String backupFetchFailed = 'X1_BACKUP_FETCH_FAILED';
+
+  static const Set<String> values = <String>{
+    ticketUnreadable,
+    ticketBackupMismatch,
+    backupFetchFailed,
   };
 }
 
@@ -17976,9 +18070,9 @@ abstract final class KillCancelOutcomeCodes {
   };
 }
 
-/// 🆕 v1.26(01 §35 · K182) — `M5-5` RECON 해제 거부(도메인 `recon_clear_result` · 🔵 **엔진 예고** — 엔진 «저널 함께 쓰기» 판
-/// (01 §8 미결 206)이 지금의 예외(ds `order_ledger.dart` `clearReconBlock` — 원인 코드 밖 = `ArgumentError` · 막힘 없음 =
-/// `StateError`)를 이 코드로 바꾼다 · 글자 같음 시험 = 엔진 PR). 공용 `JOURNAL_ID_TAKEN`(`SafetyCommonResultCodes`) ·
+/// 🆕 v1.26(01 §35 · K182) — `M5-5` RECON 해제 거부(도메인 `recon_clear_result` · 🔵 **생산 있음**(🆕 v1.52 정정 · 01 §60 K498 ·
+/// 01 §8 미결 372 꼬리 — 옛 «엔진 예고» 글자를 걷는다) — 판정 = core `safety/recon_clear.dart` `reconClearRejectCode` · 쓰기 =
+/// ds `order_ledger.dart` `clearReconWithJournal`(«저널 함께 쓰기» 판 · E11q-c4 · 01 §8 미결 206)). 공용 `JOURNAL_ID_TAKEN`(`SafetyCommonResultCodes`) ·
 /// `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
 abstract final class ReconClearResultCodes {
   /// 풀 RECON_MISMATCH 가 서 있지 않다.
@@ -17997,8 +18091,9 @@ abstract final class ReconClearResultCodes {
   };
 }
 
-/// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **엔진 예고** —
-/// 생산 = 01 §8 미결 226). 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
+/// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **생산 있음**
+/// (🆕 v1.52 정정 · 01 §60 K498 · 01 §8 미결 372 꼬리) — 판정 = core `ops/self_audit_resolve.dart` `heldReviewRejectOf`(01 §8 미결 226 · R280)).
+/// 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
 /// 공용 `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
 /// 🆕 v1.43(K383) — 거부 차례 = 인자 꼴 → 무결성 점검 → 묶음 스냅숏 → 다시 처리할 수 있나 → **생체**(맨 끝) → 확정 트랜잭션 안에서 앞 넷을
 ///    한 번 더(생체를 묻는 사이 바뀐 묶음을 확정하지 않는다).
@@ -18286,7 +18381,8 @@ abstract final class BackupResultCodes {
 ///    sha 어긋남 = `X1RestoreResultCodes.shaMismatch`.
 /// 🔴 «지금 백업»(`backupRunNow`)의 결과는 지점 만들기(`backup_result`) 다음에 이 사전 — 지점은 이 폰에 남는다(거부 = 바깥 0 ·
 ///    표본 `m9/backup_upload_action_results`). [remoteMissing] = 받기(새 폰 · 비상 복원) 몫이라 S09 결과에 나오지 않는다.
-/// 🔴 알림 코드 등재 0 — 등급 표 시험이 «엔진 등급 키 = 계약 전량»을 요구한다(K462) → 알림은 내는 카드(01 §8 미결 365 ⓔ · 368)와 한 PR.
+/// 🔴 이 사전 = 결과 줄 축 · 알림은 다른 축 — 🆕 v1.52(01 §60 · 미결 409) [tooLarge] · [secretBlocked] · [remoteConflict] 의 그 순간
+///    알림 = `AlertCodes.backupUpload` 3(글자 겹침 0 · 매일 아카이브 돌기만 낸다 · 내는 쪽 = data_sync `DailyArchiveRun` · 등급 = core 표).
 ///    화면은 이 값으로 분기·아이콘·색을 고르지 않는다(결과 줄 = `headline` + `reasonCode` 원문).
 abstract final class BackupUploadResultCodes {
   /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음) — 지점은 이 폰 안에만.
@@ -18895,8 +18991,9 @@ abstract final class LeaseRpcResultCodes {
   };
 }
 
-/// 🆕 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ) — X1 계획 이전 리스 넘김 거부(도메인 `lease_handover_result` · 🔵 **엔진 예고** —
-/// SQL 본문 · 클라이언트 = 01 §8 미결 228). `device_retire` · `lease_claim`(티켓 논스) 이 돌려준다.
+/// 🆕 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ) — X1 계획 이전 리스 넘김 거부(도메인 `lease_handover_result` · 🔵 **본문 있음**
+/// (🆕 v1.52 정정 · 01 §60 K498 · 01 §8 미결 372 꼬리 — 옛 «엔진 예고» 글자를 걷는다) — SQL 본문 = data_sync
+/// `supabase/supabase_bootstrap_sources.dart` · 클라이언트 = `SupabaseLeaseRpc`(01 §8 미결 228). `device_retire` · `lease_claim`(티켓 논스) 이 돌려준다.
 /// 🔴 [LeaseRpcResultCodes] 와 따로 둔다 — 그 사전 5 = 지금 SQL(E11k-e2) 이 쓰는 글자 전부라는 data_sync 부트스트랩 대조 시험이
 ///    서 있다(K291 결 · 엔진이 SQL 을 지을 때 두 사전 합집합으로 시험을 넓힌다). 공용 거부(`LEASE_LOST` · `LEASE_DEVICE_NOT_ELIGIBLE`)는
 ///    [LeaseRpcResultCodes] 그대로 — 다시 적지 않는다.

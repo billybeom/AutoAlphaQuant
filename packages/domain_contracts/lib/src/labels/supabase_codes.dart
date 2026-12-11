@@ -153,8 +153,9 @@ abstract final class LeaseRpcResultCodes {
   };
 }
 
-/// 🆕 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ) — X1 계획 이전 리스 넘김 거부(도메인 `lease_handover_result` · 🔵 **엔진 예고** —
-/// SQL 본문 · 클라이언트 = 01 §8 미결 228). `device_retire` · `lease_claim`(티켓 논스) 이 돌려준다.
+/// 🆕 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ) — X1 계획 이전 리스 넘김 거부(도메인 `lease_handover_result` · 🔵 **본문 있음**
+/// (🆕 v1.52 정정 · 01 §60 K498 · 01 §8 미결 372 꼬리 — 옛 «엔진 예고» 글자를 걷는다) — SQL 본문 = data_sync
+/// `supabase/supabase_bootstrap_sources.dart` · 클라이언트 = `SupabaseLeaseRpc`(01 §8 미결 228). `device_retire` · `lease_claim`(티켓 논스) 이 돌려준다.
 /// 🔴 [LeaseRpcResultCodes] 와 따로 둔다 — 그 사전 5 = 지금 SQL(E11k-e2) 이 쓰는 글자 전부라는 data_sync 부트스트랩 대조 시험이
 ///    서 있다(K291 결 · 엔진이 SQL 을 지을 때 두 사전 합집합으로 시험을 넓힌다). 공용 거부(`LEASE_LOST` · `LEASE_DEVICE_NOT_ELIGIBLE`)는
 ///    [LeaseRpcResultCodes] 그대로 — 다시 적지 않는다.

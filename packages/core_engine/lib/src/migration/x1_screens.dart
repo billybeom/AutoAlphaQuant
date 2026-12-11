@@ -1415,17 +1415,20 @@ const Set<String> _retryable = <String>{
   SupabaseTimeResultCodes.unauthorized,
 };
 
-/// 🆕 D9f2a(R344) — 새 폰 받기 거부 코드(🔴 엔진 지역 — 계약 등록 = 01 §8 미결 376 · 등록 뒤 계약 상수로 옮긴다) ·
-/// data_sync `X1PlanReceiveCodes` 가 이 값을 그대로 쓴다(글자와 코드가 한 곳).
+/// 🆕 D9f2a(R344) — 새 폰 받기 거부 코드 · 🆕 계약 v1.52(01 §60 K494 · 01 §8 미결 376) 값 = 계약 [X1PlanReceiveResultCodes]
+/// (엔진 지역 글자 0 · 이름은 그대로 — 글자 사전 `X1ScreenTexts.rejected` 의 갈래 이름) · data_sync `X1PlanReceiveCodes` 도 계약을 가리킨다.
 abstract final class X1ReceiveLocalCodes {
   /// QR 페이로드가 이전 티켓이 아니다.
-  static const String ticketUnreadable = 'X1_TICKET_UNREADABLE';
+  static const String ticketUnreadable =
+      X1PlanReceiveResultCodes.ticketUnreadable;
 
   /// 원격 지점이 티켓과 같지 않다.
-  static const String ticketBackupMismatch = 'X1_TICKET_BACKUP_MISMATCH';
+  static const String ticketBackupMismatch =
+      X1PlanReceiveResultCodes.ticketBackupMismatch;
 
   /// 원격 아카이브 읽기 전송 실패(바뀐 것 0 · 다시).
-  static const String backupFetchFailed = 'X1_BACKUP_FETCH_FAILED';
+  static const String backupFetchFailed =
+      X1PlanReceiveResultCodes.backupFetchFailed;
 
   /// 전량.
   static const Set<String> values = <String>{

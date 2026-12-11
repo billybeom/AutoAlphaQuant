@@ -111,6 +111,10 @@ const Map<String, String> _engineLevel = <String, String>{
   // 🆕 v1.51(01 §59 · 13 §8 R350 · 미결 321 · v1.7 K23 · 04 §5-1c 등재 · 04 §5-3 등급 행 제안 · 엔진 `kAlertLevels` 같은 줄).
   'MONTHLY_REPORT_PUBLISHED': 'P2',
   'MONTHLY_REPORT_REVIEW_PENDING': 'P2',
+  // 🆕 v1.52(01 §60 · 13 §8 R359 · 미결 409 · 04 §5-1c 등재 · 04 §5-3 등급 행 제안 · 엔진 `kAlertLevels` 같은 줄).
+  'BACKUP_UPLOAD_TOO_LARGE': 'P1',
+  'BACKUP_UPLOAD_SECRET_BLOCKED': 'P1',
+  'BACKUP_UPLOAD_CONFLICT': 'P1',
 };
 
 const Set<String> _levels = <String>{'P0', 'P1', 'P2'};
@@ -557,7 +561,7 @@ void main() {
       for (final String v in _engineLevel.values) {
         count[v] = count[v]! + 1;
       }
-      expect(count, <String, int>{'P0': 13, 'P1': 20, 'P2': 9}); // 🆕 v1.27 +1 · +3 · +1 · 🆕 v1.39 +1 · +2 · 🆕 v1.49 P0 +1 · 🆕 v1.51 P2 +2
+      expect(count, <String, int>{'P0': 13, 'P1': 23, 'P2': 9}); // 🆕 v1.27 +1 · +3 · +1 · 🆕 v1.39 +1 · +2 · 🆕 v1.49 P0 +1 · 🆕 v1.51 P2 +2 · 🆕 v1.52 P1 +3
       int seen = 0;
       final List<String> bad = <String>[];
       for (final String path in FixturePaths.all) {
