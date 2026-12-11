@@ -152,11 +152,12 @@ const Map<String, AlertText> kAlertTexts = <String, AlertText>{
     '워치독 보드에서 데이터 상태를 확인하십시오.',
     AppRoutes.opsWatchdog,
   ),
+  // 🆕 R356(01 §8 미결 410 ⓐ) — 목적지 = S09 백업·복원(«지금 백업» · 바깥 지점이 보이는 자리). 옛 `opsArchive` = 운영 앱 본문 0.
   'BACKUP_STALE': AlertText(
     '백업이 오래됐습니다',
     '마지막 백업이 26시간보다 오래됐습니다.',
     '백업 기록을 확인하십시오.',
-    AppRoutes.opsArchive,
+    AppRoutes.settingsBackup,
   ),
   'DEPOSIT_REMINDER': AlertText(
     '월 납입 날입니다',

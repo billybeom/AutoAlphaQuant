@@ -12,6 +12,11 @@
 //    지점 못 만듦 = 원격 0 · 전송 실패 = pushFailed(지점은 남음) · 모의 = ArgumentError · 🔴 새 폰 복원 통과.
 // 🆕 R353 ⑯ 바깥 지점 기록(실음 · 이미 있음 = 기록 · 못 실림 · 원격 최신 · 건너뜀 = 0 · 옛 이름 덮지 않음 · 쓰기 실패 = 보고 그대로)
 //    ⑰ `backupUploadStepOf` 갈래(실제 흐름 일곱 · 보고 갈래 표).
+// 🆕 R356(01 §8 미결 366) ⑱ REBASED 원격 바로잡기 — 실제 정정(행이 다른 날로 옮겨감 → 새 기준점 → 로컬 재생성) 뒤 원격 = 첫 날부터
+//    다시 + 남는 옛 표 파일 지움 한 커밋(원격 파일로 다시 센 day_hash = 스탬프 · 체크포인트 = 로컬 · 새 폰 복원 통과 · OK · 재생성 기록
+//    한 행 · 다시 돌면 원격 최신) · 지울 것 0 = 여느 커밋(지우기 없는 원격도) · 지울 것 있는데 지우기 없는 원격 = 건너뜀 · 로컬이 아직
+//    옛 체인 · 원격 날이 로컬보다 뒤 = 건너뜀(리스 묻지 않음) · 리스 아님 · 로컬을 다시 쓴 날(하루 상한) = 미룸 → 다음 날 바로잡음 ·
+//    커밋 실패 = 던짐 · 기록 0 → 다시 하면 바로잡음 · 목록 실패 = 던짐.
 // 🟡 같은 뜻 변이 1 — FORK 기록의 «바뀌었나»를 늘 참으로: FORK · 봉인 상태는 그 앞에서 이미 건너뛰어 거짓이 나올 길이 없다.
 
 import 'dart:convert';
@@ -25,6 +30,7 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/intervention_seed.dart';
 import 'support/ledger_golden.dart';
 
 class _Clock implements Clock {
@@ -34,6 +40,13 @@ class _Clock implements Clock {
   DateTime nowUtc() => at;
 }
 
+class _Trusted implements TrustedClock {
+  _Trusted(this.at);
+  DateTime? at;
+  @override
+  DateTime? trustedNowUtc() => at;
+}
+
 /// 가짜 비공개 아카이브 저장소(경로 → 바이트 · 한 커밋 = 전부 또는 0).
 class _Remote implements ArchiveRemote {
   final Map<String, Uint8List> files = <String, Uint8List>{};
@@ -41,6 +54,7 @@ class _Remote implements ArchiveRemote {
   final List<Map<String, Uint8List>> commitsMade = <Map<String, Uint8List>>[];
   int reads = 0;
   bool failCommit = false;
+  bool failList = false;
 
   int get commits => messages.length;
 
@@ -51,11 +65,14 @@ class _Remote implements ArchiveRemote {
   }
 
   @override
-  Future<List<String>> list(String dir) async => <String>[
-    for (final String p in files.keys)
-      if (p.startsWith('$dir/') && !p.substring(dir.length + 1).contains('/'))
-        p.substring(dir.length + 1),
-  ];
+  Future<List<String>> list(String dir) async {
+    if (failList) throw const SocketException('망 끊김(주입)');
+    return <String>[
+      for (final String p in files.keys)
+        if (p.startsWith('$dir/') && !p.substring(dir.length + 1).contains('/'))
+          p.substring(dir.length + 1),
+    ];
+  }
 
   @override
   Future<void> commit(
@@ -66,6 +83,30 @@ class _Remote implements ArchiveRemote {
     files.addAll(add);
     messages.add(message);
     commitsMade.add(Map<String, Uint8List>.of(add));
+  }
+}
+
+/// 🆕 R356 — 지우기도 한 커밋에 하는 원격(GitHub 트리 `sha: null` 의 가짜 · 없는 파일 지우기 = 거부 · 겹침 = ArgumentError).
+class _Replacing extends _Remote implements ArchiveRemoteReplace {
+  final List<Set<String>> removesMade = <Set<String>>[];
+
+  @override
+  Future<void> commitReplacing(
+    Map<String, Uint8List> add, {
+    required Set<String> remove,
+    required String message,
+  }) async {
+    if (failCommit) throw const SocketException('망 끊김(주입)');
+    for (final String p in remove) {
+      if (add.containsKey(p)) throw ArgumentError.value(p, 'remove');
+      if (!files.containsKey(p)) throw StateError('없는 파일 지우기: $p');
+    }
+    files
+      ..removeWhere((String p, _) => remove.contains(p))
+      ..addAll(add);
+    messages.add(message);
+    commitsMade.add(Map<String, Uint8List>.of(add));
+    removesMade.add(Set<String>.of(remove));
   }
 }
 
@@ -465,9 +506,8 @@ void main() {
       },
     );
 
-    test('REBASED 원격 = 건너뜀(지우기 없는 포트) · 커밋 0 · sync_state 0', () async {
-      clock.at = _t2;
-      stampAndArchive('2026-11-04');
+    // 🆕 R356 — 손으로 넣은 새 기준점(11-03 부터) · 원격 체크포인트만 옛 체인(날 파일 0) = 남는 옛 파일 0.
+    void syntheticRebase({required String remoteDay}) {
       db.execute(
         'INSERT INTO ledger_repair (repair_id, diff_id, direction, origin_code, decision_id, '
         "evidence_hash, supersedes, applied_at) VALUES ('rp-base', 'li-x', 'CANON_CORRECT', 'CHAIN_BROKEN', 'dec', "
@@ -485,13 +525,54 @@ void main() {
         ArchiveCheckpoint(
           schemaVersion: mine.schemaVersion,
           hashFormatVersion: mine.hashFormatVersion,
-          authoredDate: '2026-11-04',
+          authoredDate: remoteDay,
           chainHash: 'cd' * 32,
           operatorEpoch: _epoch,
           writerDeviceId: _dev,
           committedAt: mine.committedAt,
         ).toCanonicalJson(),
       );
+    }
+
+    test('🆕 R356 REBASED · 남는 옛 파일 0 = 여느 커밋(지우기 없는 원격도) · 새 기준점 첫 날부터 · OK · 재생성 기록', () async {
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      syntheticRebase(remoteDay: '2026-11-04');
+      final ArchivePushReport r = await run();
+      expect(r.relation, DerivedRelation.rebased);
+      expect(r.skipped, isNull);
+      expect(r.hold, isNull);
+      expect(r.pushedDays, <String>['2026-11-03', '2026-11-04']);
+      expect(r.removed, isEmpty);
+      expect(remote.commits, 1);
+      expect(remote.messages.single, contains('rebased'));
+      expect(leaseCalls, 1);
+      expect(
+        utf8.decode(remote.files['archive/checkpoint.json']!),
+        local('archive/checkpoint.json'),
+      );
+      expect(github().single['status'], 'OK');
+      expect(github().single['last_ok_at'], _t2.toIso8601String());
+      expect(
+        db
+            .select(
+              'SELECT d.recomputed_from FROM ledger_repair r JOIN ledger_repair_detail d USING (repair_id) '
+              "WHERE r.direction = 'DERIVED_RESYNC'",
+            )
+            .map((Row x) => x['recomputed_from']),
+        <String>['2026-11-03'],
+      );
+      // 다시 돌면 = 원격 최신(커밋 0).
+      final ArchivePushReport again = await run();
+      expect(again.inSync, isTrue);
+      expect(remote.commits, 1);
+    });
+
+    test('🆕 R356 REBASED · 원격 날이 로컬 체크포인트보다 뒤 = 건너뜀(로컬이 따라잡은 뒤) · 리스 묻지 않음 · 커밋 0', () async {
+      clock.at = _t2;
+      stampAndArchive('2026-11-03');
+      LedgerHashStamper(db, clock: clock).stampThrough('2026-11-04');
+      syntheticRebase(remoteDay: '2026-11-04');
       final ArchivePushReport r = await run();
       expect(r.relation, DerivedRelation.rebased);
       expect(r.skipped, ArchivePushSkip.rebased);
@@ -1237,6 +1318,258 @@ void main() {
         );
       },
     );
+  });
+
+  group('🆕 R356 REBASED 원격 바로잡기(01 §8 미결 366)', () {
+    const String gone = 'archive/2026/2026-11-02/decision_log.jsonl';
+    const String moved = 'archive/2026/2026-11-04/decision_log.jsonl';
+    late _Replacing gh;
+    setUp(() => gh = _Replacing());
+
+    LedgerArchiveWriter writer() => LedgerArchiveWriter(
+      db,
+      root: root.path,
+      mode: RunMode.live,
+      clock: clock,
+      writerDeviceId: _dev,
+      operatorEpoch: _epoch,
+    );
+
+    /// 11-04 까지 스탬프 · 로컬 아카이브 → [to] 에 처음부터 올림(옛 체인 · 11-02 에 decision_log 있음).
+    Future<void> pushedOldChain(_Remote to) async {
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      final ArchivePushReport first = await run(to: to);
+      expect(first.relation, DerivedRelation.empty);
+      expect(to.files.containsKey(gone), isTrue);
+      expect(to.files.containsKey(moved), isFalse);
+    }
+
+    /// 🔴 실제 정정 — 결정 D-1 이 11-02 → 11-04 로 옮겨감 → 무결성 깨짐 → 새 기준점(개입 세션 · 11-02 부터 다시 스탬프).
+    void correctAndBaseline() {
+      db.execute(
+        "UPDATE decision_log SET created_at = '2026-11-04T05:00:00Z' WHERE decision_id = 'D-1'",
+      );
+      expect(LedgerIntegrityCheck(db, clock: clock).run().verdict.ok, isFalse);
+      seedExecutableSession(
+        db,
+        'x5:li-base:1',
+        nowUtc: clock.at,
+        journalId: 'dec-x5',
+      );
+      final BaselineResult b =
+          SqliteLedgerRepairStore(
+            db,
+            trusted: _Trusted(clock.at),
+          ).applyBaseline(
+            repairId: 'rp-base',
+            sessionId: 'x5:li-base:1',
+            originCode: OriginCodes.chainBroken,
+            clearedBy: 'operator',
+          );
+      expect(b.applied, isTrue);
+    }
+
+    /// 로컬 재생성(`DailyArchiveJob` REBASED 갈래와 같은 차례 — [record] = 그 기록까지 · 하루 상한 셈).
+    void regenerateLocal({bool record = false}) {
+      final SqliteDerivedSyncStore store = SqliteDerivedSyncStore(db);
+      final DerivedView view = store.archiveView(
+        writer(),
+        operatorEpoch: _epoch,
+      );
+      expect(view.relation, DerivedRelation.rebased);
+      final LedgerArchiveReport rep = writer().regenerateFrom('2026-11-02');
+      expect(rep.filesDeleted, <String>[gone]);
+      if (record) {
+        store.recordArchiveResync(
+          DerivedTarget.github,
+          view,
+          fromDate: '2026-11-02',
+          days: rep.days.length,
+          chainHash: rep.checkpoint!.chainHash,
+          atUtc: clock.at,
+        );
+      }
+    }
+
+    /// 원격 파일만으로 다시 센 그 날 day_hash.
+    String remoteDayHash(_Remote to, String day) {
+      final String dir = archiveDayDir('archive', day);
+      return dayHashFromArchive(<String, String>{
+        for (final MapEntry<String, Uint8List> e in to.files.entries)
+          if (e.key.startsWith('$dir/') && e.key.endsWith('.jsonl'))
+            e.key.substring(dir.length + 1).replaceAll('.jsonl', ''): utf8
+                .decode(e.value),
+      });
+    }
+
+    int resyncRows() =>
+        db
+                .select(
+                  "SELECT COUNT(*) AS n FROM ledger_repair WHERE direction = 'DERIVED_RESYNC'",
+                )
+                .single['n']
+            as int;
+
+    test('🔴 정정 → 새 기준점 → 로컬 재생성 → 원격 = 첫 날부터 다시 + 남는 옛 표 파일 지움 한 커밋 · 원격 파일 day_hash = 스탬프 · '
+        '체크포인트 = 로컬 · 새 폰 복원 통과 · OK · 재생성 기록 한 행 · 다시 돌면 원격 최신', () async {
+      await pushedOldChain(gh);
+      expect(gh.commits, 1);
+      // 표 아닌 파일(손으로 둔 메모 등)은 지우지 않는다 — 로컬 `regenerateFrom` 과 같은 줄(`.jsonl` 만).
+      const String note = 'archive/2026/2026-11-02/README.md';
+      gh.files[note] = _b('손으로 둔 메모');
+      correctAndBaseline();
+      regenerateLocal();
+      clock.at = _t2.add(const Duration(hours: 1));
+      leaseCalls = 0;
+      final ArchivePushReport r = await run(to: gh, keep: backupDir());
+      expect(r.relation, DerivedRelation.rebased);
+      expect(r.skipped, isNull);
+      expect(r.hold, isNull);
+      expect(r.pushedDays, <String>['2026-11-02', '2026-11-03', '2026-11-04']);
+      expect(r.removed, <String>[gone]);
+      expect(r.snapshotName, isNotNull);
+      expect(r.remotePoint, r.snapshotName);
+      expect(leaseCalls, 1);
+      // 한 커밋 = 날 + 체크포인트 + 스냅숏 + 지우기.
+      expect(gh.commits, 2);
+      expect(gh.removesMade, <Set<String>>[
+        <String>{gone},
+      ]);
+      expect(gh.messages.last, contains('rebased − 1'));
+      expect(gh.commitsMade.last.keys, contains(moved));
+      expect(gh.commitsMade.last.keys, contains('archive/checkpoint.json'));
+      expect(gh.files.containsKey(gone), isFalse);
+      expect(gh.files.containsKey(note), isTrue);
+      expect(gh.files[moved], File('${root.path}/$moved').readAsBytesSync());
+      // 🔴 원격 파일만으로 다시 센 day_hash = 지금 스탬프(날마다).
+      for (final Row s in db.select(
+        'SELECT authored_date, day_hash FROM ledger_daily_hash ORDER BY authored_date',
+      )) {
+        expect(
+          remoteDayHash(gh, s['authored_date'] as String),
+          s['day_hash'],
+          reason: s['authored_date'] as String,
+        );
+      }
+      expect(
+        utf8.decode(gh.files['archive/checkpoint.json']!),
+        local('archive/checkpoint.json'),
+      );
+      expect(github().single['status'], 'OK');
+      expect(github().single['last_ok_at'], clock.at.toIso8601String());
+      expect(resyncRows(), 1);
+      expect(
+        db
+            .select(
+              'SELECT d.recomputed_from, d.target_json FROM ledger_repair r '
+              "JOIN ledger_repair_detail d USING (repair_id) WHERE r.direction = 'DERIVED_RESYNC'",
+            )
+            .map((Row x) => (x['recomputed_from'], x['target_json'])),
+        <(Object?, Object?)>[
+          ('2026-11-02', '{"kind":"ARCHIVE_DAYS","count":3}'),
+        ],
+      );
+      // 🔴 새 폰 = 마지막 커밋 스냅숏 + 원격 체크포인트 = 복원 통과.
+      remote = gh;
+      expect(await restoreReject(r.snapshotName!), isNull);
+      // 다시 돌면 = 원격 최신(커밋 · 지우기 · 기록 0 더).
+      final ArchivePushReport again = await run(to: gh);
+      expect(again.relation, DerivedRelation.inSync);
+      expect(again.inSync, isTrue);
+      expect(gh.commits, 2);
+      expect(resyncRows(), 1);
+    });
+
+    test(
+      '지울 옛 파일이 있는데 지우기 없는 원격 = 건너뜀(닫힌 쪽) · 커밋 0 · OK 시각 그대로 · 기록 0',
+      () async {
+        await pushedOldChain(remote);
+        final Object? okBefore = github().single['last_ok_at'];
+        correctAndBaseline();
+        regenerateLocal();
+        clock.at = _t2.add(const Duration(hours: 1));
+        final ArchivePushReport r = await run();
+        expect(r.relation, DerivedRelation.rebased);
+        expect(r.skipped, ArchivePushSkip.rebased);
+        expect(r.removed, isEmpty);
+        expect(remote.commits, 1);
+        expect(remote.files.containsKey(gone), isTrue);
+        expect(github().single['last_ok_at'], okBefore);
+        expect(resyncRows(), 0);
+        expect(
+          Directory('${staging.path}/$kArchiveSnapshotSlot').existsSync(),
+          isFalse,
+          reason: '스냅숏 칸을 만들기 전에 건너뛴다',
+        );
+      },
+    );
+
+    test('로컬이 아직 옛 체인(재생성 전) = 건너뜀 · 리스 · 목록 · 커밋 0', () async {
+      await pushedOldChain(gh);
+      correctAndBaseline();
+      leaseCalls = 0;
+      final int reads = gh.reads;
+      final ArchivePushReport r = await run(to: gh);
+      expect(r.relation, DerivedRelation.rebased);
+      expect(r.skipped, ArchivePushSkip.rebased);
+      expect(leaseCalls, 0);
+      expect(gh.reads, reads + 1, reason: '원격 체크포인트 한 번만');
+      expect(gh.commits, 1);
+      expect(resyncRows(), 0);
+    });
+
+    test('리스 아님 = 미룸 · 로컬을 다시 쓴 날(하루 상한 1) = 미룸 DAILY_CAP → 다음 날 바로잡음 · 기록 = 같은 id 한 행', () async {
+      await pushedOldChain(gh);
+      correctAndBaseline();
+      regenerateLocal(record: true);
+      expect(resyncRows(), 1);
+      final ArchivePushReport notValid = await run(
+        to: gh,
+        lease: LeaseVerdict.unknown,
+      );
+      expect(notValid.hold, DerivedHoldReason.leaseNotValid);
+      final ArchivePushReport capped = await run(to: gh);
+      expect(capped.relation, DerivedRelation.rebased);
+      expect(capped.hold, DerivedHoldReason.dailyCap);
+      expect(gh.commits, 1);
+      expect(gh.files.containsKey(gone), isTrue);
+      // 다음 날(한국 11-06) = 상한 새로 · 바로잡음 · 로컬 재생성과 같은 첫 날 · 체인 = 같은 id(INSERT OR IGNORE).
+      clock.at = _t2.add(const Duration(days: 1));
+      final ArchivePushReport next = await run(to: gh);
+      expect(next.removed, <String>[gone]);
+      expect(gh.commits, 2);
+      expect(gh.files.containsKey(gone), isFalse);
+      expect(resyncRows(), 1);
+      expect(github().single['last_ok_at'], clock.at.toIso8601String());
+    });
+
+    test('커밋 실패 = 던짐 · OK · 기록 0 · 원격 그대로 → 다시 하면 바로잡음 · 목록 실패 = 던짐', () async {
+      await pushedOldChain(gh);
+      final Object? okBefore = github().single['last_ok_at'];
+      correctAndBaseline();
+      regenerateLocal();
+      clock.at = _t2.add(const Duration(hours: 1));
+      gh.failList = true;
+      await expectLater(run(to: gh), throwsA(isA<SocketException>()));
+      gh
+        ..failList = false
+        ..failCommit = true;
+      await expectLater(run(to: gh), throwsA(isA<SocketException>()));
+      expect(gh.commits, 1);
+      expect(gh.files.containsKey(gone), isTrue);
+      expect(github().single['last_ok_at'], okBefore);
+      expect(resyncRows(), 0);
+      expect(
+        Directory('${staging.path}/$kArchiveSnapshotSlot').existsSync(),
+        isFalse,
+      );
+      gh.failCommit = false;
+      final ArchivePushReport r = await run(to: gh);
+      expect(r.removed, <String>[gone]);
+      expect(gh.files.containsKey(gone), isFalse);
+      expect(resyncRows(), 1);
+    });
   });
 
   group('실패 · 칸', () {

@@ -3,7 +3,8 @@
 // 🔵 잡는 것: ① 거부 = 경계 X1 비상(사유 글자) → DEMOTED · 저널 깨짐 차례 · X5 정정 길 = 거부 아님 · 겹침 없음
 //    ② 주문 봉인 = 복원 뒤 재구성 전만 · 복구 저널 깨짐 = 거부 + 봉인 ③ 창 열기 = 체크 목록 → engine_alive · 다른 갈래 빼고 멈춤 ·
 //    멈춤 실패 = 돌려줌(창 열린 채) · 목록 실패 = 던짐(창 0) · 신뢰 시각 모름 · 이미 열림 = 거부(멈춤 0)
-//    ④ 깨어남 = 재개 성공 = 닫음 · 실패(거짓 · 던짐) = RESUME_FAILED 부팅당 1건 · 창 열린 채 · 넘김 · 닫기 거부.
+//    ④ 깨어남 = 재개 성공 = 닫음 · 실패(던짐) = RESUME_FAILED 부팅당 1건 · 창 열린 채 · 넘김 · 닫기 거부
+//    (🆕 R356 405 — 거짓 = 이미 켜짐 = 재개됨 · 시험 = `maintenance_window_runner_test`).
 import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
@@ -331,10 +332,10 @@ void main() {
       );
     });
 
-    test('🔴 재개 실패(던짐 · 거짓) = RESUME_FAILED 부팅당 1건 · 창 열린 채', () async {
+    test('🔴 재개 실패(던짐) = RESUME_FAILED 부팅당 1건 · 창 열린 채', () async {
       final String id = (await open()).windowId!;
       remote.failOn[('resume', 'live-auto-kr_order')] = Exception('망');
-      // 멈추지 않은 체크 = resume 거짓.
+      // 🆕 R356 405 — 멈추지 않은 체크(resume 거짓) = 이미 켜짐 = 재개됨(실패 아님).
       remote.store['live-auto-daily_data'] = const RemoteCheck(
         slug: 'live-auto-daily_data',
         status: RemoteCheckStatus.up,
@@ -344,10 +345,8 @@ void main() {
         booting: true,
         bootId: 'b1',
       );
-      expect(w.notResumed.toSet(), <String>{
-        'live-auto-kr_order',
-        'live-auto-daily_data',
-      });
+      expect(w.notResumed, <String>['live-auto-kr_order']);
+      expect(w.resumed, <String>['live-auto-daily_data']);
       expect(w.resumeFailedRecorded, isTrue);
       expect(w.closed, isFalse);
       expect(store.stateOf(id).closed, isFalse);

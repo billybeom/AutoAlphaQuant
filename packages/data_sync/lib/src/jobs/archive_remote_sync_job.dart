@@ -4,7 +4,7 @@
 //
 // 🔵 차례(망 0 인 것 먼저) — ① 리스 없음(기기 id 없음 · epoch 0) = 아무것도 안 함 ② 지금 GITHUB 상태 FORK · 봉인 = 건너뜀
 //    ③ 로컬 체크포인트 없음 = 건너뜀 ④ 원격 체크포인트 읽기(없음 = EMPTY · 꼴 틀림 = 던짐) ⑤ 관계(정본 ↔ 원격 · epoch 먼저) →
-//    FORK = 기록 + P0 `DERIVED_FORK`(바뀐 때만) ⑥ REBASED = 건너뜀(원격 옛 파일을 지울 길이 포트에 없다 — 01 §8 미결 366)
+//    FORK = 기록 + P0 `DERIVED_FORK`(바뀐 때만) ⑥ REBASED = 아래 🆕 R356 바로잡기
 //    ⑦ 원격이 로컬 체크포인트 날 이상 = 할 일 없음 → 원격 성공(OK) ⑧ 조치 = `derivedSyncActionOf`(리스 = 이때만 묻는다 · 하루 상한)
 //    ⑨ 올릴 날 = 그 첫 날 ~ 로컬 체크포인트 날 — 날마다 로컬 파일로 다시 센 day_hash = 스탬프 · 체크포인트 체인 = 그 날 스탬프
 //    (하나라도 어긋나면 올리지 않는다) ⑩ 시크릿 스캔(M4-6 — 바깥으로 나가는 것 전부 · 걸리면 건수만) ⑪ 실전 ∧ `backup_upload` 참 =
@@ -23,6 +23,14 @@
 //    미결 408) · S09 «지금 백업»([backupNow] → [backupUploadStepOf] → core `backupNowResultOf`) · 🆕 [ArchivePushReport.remotePoint] =
 //    바깥에 있다고 확인한 지점(실은 커밋 뒤 · 같은 매니페스트 확인 뒤) → `backupDir` 의 `remote_point.json`(S09 둘째 원천 ·
 //    `BACKUP_STALE` 기준 — 더 새 이름만 · 적기 실패 = 보고 그대로 · 다음에 «이미 있음»으로 다시 적힌다).
+// 🆕 R356(01 §8 미결 366 · 결정 W2~W6) — REBASED 원격(정본에 새 기준점 · 원격은 옛 체인) 바로잡기 = 로컬 `regenerateFrom` 의 거울:
+//    ⓐ 로컬 아카이브가 아직 새 체인이 아니거나(로컬 체크포인트 체인 ≠ 정본 · 로컬 몫 = `DailyArchiveJob` · 하루 상한) 원격 날이 로컬보다
+//    뒤 = 건너뜀(로컬이 따라잡은 뒤 다시) ⓑ 조치 = `derivedSyncActionOf`(REBASED → 첫 날 = 원격 날 이하 새 기준점 중 가장 이른 날 ·
+//    리스 · 하루 상한 그대로) ⓒ 올릴 날 = 그 첫 날 ~ 로컬 체크포인트 날(⑨ 대조 · ⑩ 시크릿 그대로) ⓓ 남는 옛 파일 = 그 날 원격 폴더
+//    [ArchiveRemote.list] 의 `.jsonl` 중 이번에 싣지 않는 것(행이 없어진 표 · 로컬 `regenerateFrom` 지우기와 같은 줄) ⓔ 지울 것 0 =
+//    여느 [ArchiveRemote.commit] · 있음 = [ArchiveRemoteReplace.commitReplacing] 한 커밋(날 + 체크포인트 + 스냅숏 + 지우기) · 지우기를
+//    못 하는 원격 = 건너뜀(닫힌 쪽) ⓕ 커밋 뒤 = OK + `last_ok_at` · 재생성 기록 `recordArchiveResync(GITHUB)`(같은 첫 날 · 체인 =
+//    로컬 재생성과 같은 id — 다시 적어도 한 행).
 
 import 'dart:convert';
 import 'dart:io';
@@ -59,7 +67,8 @@ enum ArchivePushSkip {
   /// 로컬 체크포인트가 없다(일일 아카이브가 아직 안 돌았다).
   noCheckpoint('로컬 체크포인트 없음'),
 
-  /// 원격이 새 기준점 전 기록이다(옛 파일 지우기 = 미결 366).
+  /// 원격이 새 기준점 전 기록인데 아직 바로잡지 못한다(🆕 R356 — 로컬 아카이브가 아직 새 체인 아님 · 원격 날이 로컬보다 뒤 ·
+  /// 지울 옛 파일이 있는데 원격이 지우기를 못 함).
   rebased('REBASED 원격'),
 
   /// 로컬 파일 · 체크포인트가 스탬프와 다르다.
@@ -89,6 +98,7 @@ class ArchivePushReport {
     this.secretFindings = 0,
     this.mismatchDay,
     this.remotePoint,
+    this.removed = const <String>[],
   });
 
   /// 커밋하지 않은 까닭.
@@ -124,6 +134,9 @@ class ArchivePushReport {
   /// 🆕 R353 — 이번에 바깥 저장소에 있다고 확인한 지점 이름(실은 커밋 · 같은 매니페스트가 이미 있음 · 없음 = null).
   final String? remotePoint;
 
+  /// 🆕 R356(366) — 이번 커밋에서 지운 원격 옛 파일(REBASED 바로잡기 · 차례 = 경로 · 날 · 표 이름만).
+  final List<String> removed;
+
   /// 커밋했나(날 · 또는 «지금 백업» 지점만).
   bool get committed => pushedDays.isNotEmpty || snapshotName != null;
 
@@ -144,6 +157,7 @@ class ArchivePushReport {
           '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'})';
     }
     return 'ArchivePushReport($rel · 올림 ${pushedDays.length}'
+        '${removed.isEmpty ? '' : ' · 지움 ${removed.length}'}'
         '${snapshotName == null ? '' : ' + 스냅숏'}'
         '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'})';
   }
@@ -310,13 +324,18 @@ class ArchiveRemoteSyncJob {
         forkRaised: _derived.recordFork(DerivedTarget.github, view, now),
       );
     }
-    if (relation == DerivedRelation.rebased) {
+    final bool rebased = relation == DerivedRelation.rebased;
+    // 🆕 R356 ⓐ — 로컬이 아직 새 체인이 아니거나 원격 날이 로컬보다 뒤 = 로컬이 따라잡은 뒤(망 · 리스 0).
+    if (rebased &&
+        (there!.authoredDate.compareTo(local.authoredDate) > 0 ||
+            canon.chainAt(local.authoredDate) != local.chainHash)) {
       return ArchivePushReport(
         skipped: ArchivePushSkip.rebased,
         relation: relation,
       );
     }
-    if (there != null &&
+    if (!rebased &&
+        there != null &&
         there.authoredDate.compareTo(local.authoredDate) >= 0) {
       _markOk(epoch, now);
       if (point == null) {
@@ -454,6 +473,17 @@ class ArchiveRemoteSyncJob {
         secretFindings: scan.findings.length,
       );
     }
+    // 🆕 R356 ⓓ ⓔ — REBASED = 그 날 원격 폴더에 남는 옛 `.jsonl`(이번에 싣지 않는 표) · 지우기를 못 하는 원격 = 건너뜀.
+    final Set<String> remove = rebased
+        ? await _leftovers(days, files)
+        : const <String>{};
+    final ArchiveRemote to = remote;
+    if (remove.isNotEmpty && to is! ArchiveRemoteReplace) {
+      return ArchivePushReport(
+        skipped: ArchivePushSkip.rebased,
+        relation: relation,
+      );
+    }
     final Directory slot = Directory('${staging.path}/$kArchiveSnapshotSlot');
     _wipe(slot);
     try {
@@ -470,14 +500,33 @@ class ArchiveRemoteSyncJob {
       );
       files.addAll(snap.files);
       final String? carried = snap.files.isEmpty ? null : snap.name;
-      await remote.commit(
-        files,
-        message:
-            'archive $_prefix ${days.first.authoredDate}..${local.authoredDate} '
-            '(${local.chainHash.substring(0, 8)})'
-            '${carried == null ? '' : ' + backup $carried'}',
-      );
+      final String message =
+          'archive $_prefix ${days.first.authoredDate}..${local.authoredDate} '
+          '(${local.chainHash.substring(0, 8)})'
+          '${rebased ? ' rebased' : ''}'
+          '${remove.isEmpty ? '' : ' − ${remove.length}'}'
+          '${carried == null ? '' : ' + backup $carried'}';
+      if (remove.isEmpty) {
+        await remote.commit(files, message: message);
+      } else {
+        await (to as ArchiveRemoteReplace).commitReplacing(
+          files,
+          remove: remove,
+          message: message,
+        );
+      }
       _markOk(epoch, now);
+      if (rebased) {
+        // 🆕 R356 ⓕ — 재생성 기록(GITHUB · 하루 상한 셈 · 로컬 재생성과 같은 첫 날 · 체인 = 같은 id).
+        _derived.recordArchiveResync(
+          DerivedTarget.github,
+          view,
+          fromDate: days.first.authoredDate,
+          days: days.length,
+          chainHash: local.chainHash,
+          atUtc: now,
+        );
+      }
       _record(backupDir, snap.name);
       return ArchivePushReport(
         relation: relation,
@@ -488,6 +537,7 @@ class ArchiveRemoteSyncJob {
         snapshotReject: snap.reject,
         secretFindings: snap.findings,
         remotePoint: snap.name,
+        removed: remove.toList()..sort(),
       );
     } finally {
       _wipe(slot);
@@ -656,6 +706,24 @@ class ArchiveRemoteSyncJob {
     for (final File f in tables) {
       final String base = f.uri.pathSegments.last;
       out[base.substring(0, base.length - suffix.length)] = f.readAsBytesSync();
+    }
+    return out;
+  }
+
+  // 🆕 R356 ⓓ — 올릴 날마다 원격 날 폴더의 `.jsonl` 중 이번 묶음 [files] 에 없는 것(행이 없어진 표의 옛 파일 · 로컬
+  // `regenerateFrom` 지우기와 같은 줄 — 표 아닌 파일은 둔다) · 목록 실패 = 던짐(로컬 0 · 다음에 다시).
+  Future<Set<String>> _leftovers(
+    List<StoredDayStamp> days,
+    Map<String, Uint8List> files,
+  ) async {
+    final Set<String> out = <String>{};
+    for (final StoredDayStamp s in days) {
+      final String dir = archiveDayDir(_prefix, s.authoredDate);
+      for (final String name in await remote.list(dir)) {
+        if (!name.endsWith('.jsonl')) continue;
+        final String path = '$dir/$name';
+        if (!files.containsKey(path)) out.add(path);
+      }
     }
     return out;
   }
