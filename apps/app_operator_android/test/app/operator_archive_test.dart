@@ -63,11 +63,11 @@ class _Remote implements ArchiveRemote {
   Future<Uint8List?> read(String path) async => files[path];
 
   @override
-  Future<List<String>> list(String dir) async => <String>[
-    for (final String p in files.keys)
-      if (p.startsWith('$dir/') && !p.substring(dir.length + 1).contains('/'))
-        p.substring(dir.length + 1),
-  ];
+  Future<List<String>> list(String dir) async => files.keys
+      .where((String p) => p.startsWith('$dir/'))
+      .map((String p) => p.substring(dir.length + 1))
+      .where((String rest) => !rest.contains('/'))
+      .toList();
 
   @override
   Future<void> commit(
@@ -107,10 +107,12 @@ OperationsConfig _ops({bool? upload = true, int cap = 1}) =>
     });
 
 List<String> _sqlite(Directory d) => d.existsSync()
-    ? (<String>[
-        for (final FileSystemEntity e in d.listSync())
-          if (e.path.endsWith('.sqlite')) e.uri.pathSegments.last,
-      ]..sort())
+    ? (d
+          .listSync()
+          .where((FileSystemEntity e) => e.path.endsWith('.sqlite'))
+          .map((FileSystemEntity e) => e.uri.pathSegments.last)
+          .toList()
+        ..sort())
     : const <String>[];
 
 void main() {
@@ -265,10 +267,10 @@ void main() {
     final String name = backupSnapshotNameOf(clock.nowUtc());
     expect(_sqlite(a.backupDir), <String>['$name.sqlite']);
     expect(remoteBackupPointOf(a.backupDir), name);
-    expect(
-      remote.files.keys.where((String k) => k.contains(name)),
-      hasLength(2),
-    );
+    final List<String> carried = remote.files.keys
+        .where((String k) => k.contains(name))
+        .toList();
+    expect(carried, hasLength(2));
     expect(b.revision.value, before + 1);
     final BackupVm vm = await screen(r, b);
     expect(vm.lastBackupText, '마지막 백업 01-14 07:25 · 바깥 저장소에 올림');
