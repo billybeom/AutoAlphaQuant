@@ -24,9 +24,16 @@ environment:
 
 # ── 의존 (알파벳 순) ────────────────────────────────────────────────────────
 dependencies:
+  # 🆕 R347(설계 13 §8) — 조립이 계약 글자(`ViewerGateText` · `ModeMarkerText`) · 라우트(`AppRoutes`) · `RunMode` 를 직접 쓴다
+  #    (전에는 시험만 — dev). 계약 = 뷰어 허용(tool/check_boundaries.sh [8] 금지 목록 밖 · 이미 전이로 들어와 있던 패키지).
+  domain_contracts:
+    path: ../../packages/domain_contracts
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.5.0
+  # 🆕 R347 — 읽기 · 세션 원천에 넣을 `http.Client` 를 조립이 만든다(read_model_client 와 같은 범위 · 이미 전이로
+  #    들어와 있던 패키지 — 새 패키지 0). 끊는 요청 · 상한은 read_model_client 가 진다(01 §8 미결 288 ⓒ).
+  http: ^1.6.0
   # 읽기 모델 — 🔴 **뷰어 전용 읽기 패키지**(🆕 설계 13 §8 R53 · 지도 D1 · 발주자 결정 2026-11-04).
   #   `data_sync` 는 operator 전용이다 — 넣으면 `core_engine`(엔진 · 원장)이 전이로 들어온다(지도 X1).
   #   viewer 가 남기는 것은 append-only 명령·이벤트뿐이며 서버 RLS 가 한 번 더 막는다(01 §6-4).
@@ -52,9 +59,6 @@ dependencies:
 
 dev_dependencies:
   # 🔴 알파벳 순 — flutter_lints가 flutter_test보다 앞이다.
-  # 🆕 E11-viewer-223 — 시험이 `RunMode` 를 짓는다(계약 = 뷰어 허용 · tool/check_boundaries.sh [8] 금지 목록 밖).
-  domain_contracts:
-    path: ../../packages/domain_contracts
   flutter_lints: ^5.0.0
   flutter_test:
     sdk: flutter
