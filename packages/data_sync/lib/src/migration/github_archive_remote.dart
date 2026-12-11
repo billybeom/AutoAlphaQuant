@@ -17,6 +17,8 @@
 //    [GithubArchiveErrorKind.missingToken] · [GithubArchiveErrorKind.nonFastForward] = 엔진만.
 // 🟡 부르는 곳(일일 아카이브 커밋 D9c · S09 «지금 백업» D9d · 옛 폰 4단계 D9e · 새 폰 받기 D9f · 비상 복원 D9g · o_08 연결 시험 R308)
 //    = 다음 조각들 — 지금 앱에서 부르는 곳 0.
+// 🆕 R356(01 §8 미결 366 ⓑ) — [GithubArchiveRemote.commitReplacing] = 같은 한 커밋에 지우기(트리 항목 `sha: null` — 문서 2026-12-11
+//    확인: «null 이면 그 파일을 지운다» · 없는 파일을 지우면 오류) · 지우기도 비공개 · 머리 · force 0 규칙 그대로.
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,7 +27,7 @@ import 'dart:typed_data';
 import 'package:core_engine/core_engine.dart';
 import 'package:http/http.dart' as http;
 
-import 'ledger_backup_remote.dart' show ArchiveRemote;
+import 'ledger_backup_remote.dart' show ArchiveRemote, ArchiveRemoteReplace;
 
 /// GitHub 아카이브 실패 종류.
 enum GithubArchiveErrorKind {
@@ -125,8 +127,8 @@ bool _isRepoPath(String path) {
   return true;
 }
 
-/// GitHub 비공개 아카이브 저장소 — [ArchiveRemote] 실물(R336 · R330 D9b).
-class GithubArchiveRemote implements ArchiveRemote {
+/// GitHub 비공개 아카이브 저장소 — [ArchiveRemote] 실물(R336 · R330 D9b) · 🆕 지우기 한 커밋 [ArchiveRemoteReplace](R356).
+class GithubArchiveRemote implements ArchiveRemoteReplace {
   /// 어댑터를 만든다 — [repo] = `소유자/이름` · 토큰 = [vault] 의 [tokenId].
   GithubArchiveRemote(
     this._http,
@@ -412,10 +414,31 @@ class GithubArchiveRemote implements ArchiveRemote {
   Future<void> commit(
     Map<String, Uint8List> files, {
     required String message,
-  }) async {
-    for (final String p in files.keys) {
+  }) => _commit(files, const <String>{}, message);
+
+  /// 🆕 R356(366 ⓑ) — [files] 더하기 + [remove] 지우기(트리 항목 `sha: null`)를 **한 커밋**으로 · 나머지 = [commit] 그대로.
+  ///
+  /// 🔴 [remove] = 지금 머리에 있는 파일만(없는 파일 = GitHub 거부 → 머리 이동 전 던짐 · 브랜치 그대로) · [files] 와 겹침 = [ArgumentError].
+  @override
+  Future<void> commitReplacing(
+    Map<String, Uint8List> files, {
+    required Set<String> remove,
+    required String message,
+  }) => _commit(files, remove, message);
+
+  Future<void> _commit(
+    Map<String, Uint8List> files,
+    Set<String> remove,
+    String message,
+  ) async {
+    for (final String p in <String>[...files.keys, ...remove]) {
       if (!_isRepoPath(p)) {
         throw ArgumentError.value(p.length, 'path', '저장소 경로 꼴이 아니다(길이)');
+      }
+    }
+    for (final String p in remove) {
+      if (files.containsKey(p)) {
+        throw ArgumentError.value(p.length, 'remove', '더하는 경로와 겹친다(길이)');
       }
     }
     final String token = await _token();
@@ -440,7 +463,7 @@ class GithubArchiveRemote implements ArchiveRemote {
       throw const GithubArchiveError(GithubArchiveErrorKind.badResponse);
     }
     String tree = _string(parentTree, 'sha');
-    if (files.isNotEmpty) {
+    if (files.isNotEmpty || remove.isNotEmpty) {
       final List<Map<String, Object?>> entries = <Map<String, Object?>>[];
       for (final MapEntry<String, Uint8List> f in files.entries) {
         final Map<String, Object?> blob = await _object(
@@ -462,6 +485,15 @@ class GithubArchiveRemote implements ArchiveRemote {
           'mode': '100644',
           'type': 'blob',
           'sha': _string(blob, 'sha'),
+        });
+      }
+      // 🆕 R356 — 지우기 = `sha: null`(차례 고정 — 같은 입력 = 같은 요청).
+      for (final String p in remove.toList()..sort()) {
+        entries.add(<String, Object?>{
+          'path': p,
+          'mode': '100644',
+          'type': 'blob',
+          'sha': null,
         });
       }
       final Map<String, Object?> made = await _object(

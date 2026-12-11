@@ -4,6 +4,9 @@
 //    목록 = Git Trees(파일만 · 폴더 걸어 내려감) ② 🔴 공개 저장소 · 빈 저장소 = 쓰기 0(blob 도 0) ③ 🔴 그사이 머리가 움직이면
 //    덮지 않고 nonFastForward ④ HTTP → 종류(401 · 403 권한 · 403/429 과속 · 404 · 409 · 5xx · 망) · 다시 하기 = 망 · 5xx 만
 //    ⑤ 404 읽기 = 저장소가 보일 때만 «없음» ⑥ 토큰 = 금고에서 · 어떤 오류 글자에도 없다 ⑦ D9a 올리기 → 받기 → 복원 왕복.
+// 🆕 R356(01 §8 미결 366 ⓑ) ⑧ `commitReplacing` = 같은 한 커밋에 더하기 + 지우기(트리 항목 `sha: null` · 차례 고정 · base_tree 유지) ·
+//    지우기만 · 겹침 · 경로 꼴 = ArgumentError(망 0) · 없는 파일 지우기 = GitHub 거부 → 머리 그대로 · 공개 저장소 = 쓰기 0
+//    ⑨ 실물 클라이언트 왕복 — 정정 → 새 기준점 → 로컬 재생성 → `ArchiveRemoteSyncJob` 이 원격 옛 표 파일을 지우고 바로잡는다.
 
 import 'dart:async';
 import 'dart:convert';
@@ -20,6 +23,7 @@ import 'package:http/testing.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import 'support/intervention_seed.dart';
 import 'support/ledger_golden.dart';
 
 const String _token = 'github_pat_TEST0123456789abcdefTEST0123456789abcdef';
@@ -270,6 +274,13 @@ class _Git {
         final Map<String, Object?> en = e! as Map<String, Object?>;
         expect(en['mode'], '100644');
         expect(en['type'], 'blob');
+        // 🆕 R356 — `sha: null` = 지움(문서) · 없는 파일 지우기 = 오류(문서 «Returns an error»).
+        if (en.containsKey('sha') && en['sha'] == null) {
+          if (files.remove(en['path']! as String) == null) {
+            return http.Response('{"message":"GitRPC::BadObjectState"}', 422);
+          }
+          continue;
+        }
         expect(blobs.containsKey(en['sha']), isTrue);
         files[en['path']! as String] = en['sha']! as String;
       }
@@ -308,6 +319,13 @@ class _Clock implements Clock {
   DateTime at;
   @override
   DateTime nowUtc() => at;
+}
+
+class _Trusted implements TrustedClock {
+  _Trusted(this.at);
+  DateTime? at;
+  @override
+  DateTime? trustedNowUtc() => at;
 }
 
 void main() {
@@ -453,6 +471,130 @@ void main() {
         git.requests.first.headers['Accept'],
         'application/vnd.github+json',
       );
+    });
+  });
+
+  group('🆕 R356 지우기 한 커밋(366 ⓑ)', () {
+    const String dayA = 'archive/2026/2026-11-02/orders.jsonl';
+    const String dayB = 'archive/2026/2026-11-02/decision_log.jsonl';
+    const String cp = 'archive/checkpoint.json';
+
+    Future<GithubArchiveRemote> seeded() async {
+      final GithubArchiveRemote r = remoteOf();
+      await r.commit(<String, Uint8List>{
+        dayA: _b('{"a":1}\n'),
+        dayB: _b('{"d":1}\n'),
+        cp: _b('{"old":1}'),
+      }, message: 'old chain');
+      return r;
+    }
+
+    List<Object?> treeEntries() {
+      final http.Request t = git.requests.lastWhere(
+        (http.Request r) =>
+            r.method == 'POST' && r.url.path.endsWith('git/trees'),
+      );
+      return (jsonDecode(t.body) as Map<String, Object?>)['tree']!
+          as List<Object?>;
+    }
+
+    test('🔴 더하기 + 지우기 = 한 커밋(blob → base_tree 위 tree(지움 = sha null · 차례 고정) → commit → 머리 이동 force false)', () async {
+      final GithubArchiveRemote r = await seeded();
+      final String before = git.head!;
+      git.requests.clear();
+      git.patches.clear();
+      await r.commitReplacing(
+        <String, Uint8List>{dayA: _b('{"a":2}\n'), cp: _b('{"new":1}')},
+        remove: <String>{dayB},
+        message: 'rebase',
+      );
+      expect(git.count('POST', 'git/blobs'), 2);
+      expect(git.count('POST', 'git/trees'), 1);
+      expect(git.count('POST', 'git/commits'), 1);
+      expect(git.patches, <Map<String, Object?>>[
+        <String, Object?>{'sha': git.head, 'force': false},
+      ]);
+      expect(git.commits[git.head]!.parents, <String>[before]);
+      expect(treeEntries().last, <String, Object?>{
+        'path': dayB,
+        'mode': '100644',
+        'type': 'blob',
+        'sha': null,
+      });
+      expect(git.filesAtHead().keys.toSet(), <String>{'README.md', dayA, cp});
+      expect(await r.read(dayA), _b('{"a":2}\n'));
+      expect(await r.read(dayB), isNull);
+      expect(await r.list('archive/2026/2026-11-02'), <String>['orders.jsonl']);
+    });
+
+    test('지우기만(더하기 0) = 트리 한 번 · blob 0 · 머리 한 칸 · 여러 개 = 경로 차례', () async {
+      final GithubArchiveRemote r = await seeded();
+      git.requests.clear();
+      await r.commitReplacing(
+        const <String, Uint8List>{},
+        // 넣는 차례 = 경로 역순(orders → decision_log) — 요청은 경로 차례로 고정된다.
+        remove: <String>{dayA, dayB},
+        message: 'prune',
+      );
+      expect(git.count('POST', 'git/blobs'), 0);
+      expect(git.count('POST', 'git/trees'), 1);
+      expect(
+        treeEntries().map((Object? e) => (e! as Map<String, Object?>)['path']),
+        <String>[dayB, dayA],
+      );
+      expect(git.filesAtHead().keys.toSet(), <String>{'README.md', cp});
+    });
+
+    test('🔴 없는 파일 지우기 = GitHub 거부 → 던짐 · 커밋 · 머리 이동 0(브랜치 그대로)', () async {
+      final GithubArchiveRemote r = await seeded();
+      final String before = git.head!;
+      git.patches.clear();
+      final GithubArchiveError e = await failure(
+        r.commitReplacing(
+          <String, Uint8List>{dayA: _b('{"a":3}\n')},
+          remove: <String>{'archive/2026/2026-11-03/none.jsonl'},
+          message: 'x',
+        ),
+      );
+      expect(e.kind, GithubArchiveErrorKind.badResponse);
+      expect(e.statusCode, 422);
+      expect(git.head, before);
+      expect(git.patches, isEmpty);
+      expect(git.count('POST', 'git/commits'), 1, reason: '씨앗 커밋 하나뿐');
+    });
+
+    test('겹침(더하고 지움) · 지울 경로 꼴 = ArgumentError · 망 0', () async {
+      final GithubArchiveRemote r = remoteOf();
+      for (final Set<String> remove in <Set<String>>[
+        <String>{dayA},
+        <String>{'../x'},
+        <String>{'a//b'},
+      ]) {
+        await expectLater(
+          r.commitReplacing(
+            <String, Uint8List>{dayA: _b('x')},
+            remove: remove,
+            message: 'x',
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(git.requests, isEmpty);
+    });
+
+    test('공개 저장소 = repoPublic · blob · 트리 0', () async {
+      final GithubArchiveRemote r = await seeded();
+      git.private = false;
+      git.requests.clear();
+      final GithubArchiveError e = await failure(
+        r.commitReplacing(
+          const <String, Uint8List>{},
+          remove: <String>{dayB},
+          message: 'x',
+        ),
+      );
+      expect(e.kind, GithubArchiveErrorKind.repoPublic);
+      expect(git.writes, 0);
     });
   });
 
@@ -912,6 +1054,104 @@ void main() {
         File(placed.livePath!).readAsBytesSync(),
         point.file.readAsBytesSync(),
       );
+    });
+  });
+
+  group('🆕 R356 실물 클라이언트 왕복 — REBASED 바로잡기(366)', () {
+    late Directory dir;
+    late Database db;
+    tearDown(() {
+      db.close();
+      dir.deleteSync(recursive: true);
+    });
+
+    test('🔴 옛 체인 올림 → 정정 · 새 기준점 · 로컬 재생성 → 일일 원격 커밋 = 옛 표 파일 지움 + 다시 한 커밋 · 원격 파일 day_hash = 스탬프', () async {
+      final DateTime t0 = DateTime.utc(2026, 11, 4, 21, 30);
+      dir = Directory.systemTemp.createTempSync('aaq_ghr_');
+      final Directory root = Directory('${dir.path}/repo')..createSync();
+      final _Clock clock = _Clock(t0);
+      db = openLocalLedger(dir.path, RunMode.live, clock: () => t0);
+      loadLedgerGolden(db);
+      LedgerHashStamper(db, clock: clock).stampThrough('2026-11-04');
+      LedgerArchiveWriter writer() => LedgerArchiveWriter(
+        db,
+        root: root.path,
+        mode: RunMode.live,
+        clock: clock,
+        writerDeviceId: 'dev-1',
+        operatorEpoch: 1,
+      );
+      writer().archiveStamped();
+      final GithubArchiveRemote remote = remoteOf();
+      expect(remote, isA<ArchiveRemoteReplace>());
+      final ArchiveRemoteSyncJob job = ArchiveRemoteSyncJob(
+        db,
+        clock: clock,
+        root: root.path,
+        mode: RunMode.live,
+        remote: remote,
+        vault: vault,
+        derivedResyncDailyCap: 1,
+      );
+      Future<ArchivePushReport> run() => job.run(
+        deviceId: 'dev-1',
+        epoch: 1,
+        lease: () async => LeaseVerdict.valid,
+        backupUpload: true,
+        staging: Directory('${dir.path}/staging'),
+        scratch: Directory('${dir.path}/backup_scratch'),
+      );
+      const String gone = 'archive/2026/2026-11-02/decision_log.jsonl';
+      expect((await run()).relation, DerivedRelation.empty);
+      expect(git.filesAtHead().containsKey(gone), isTrue);
+      // 정정 — 결정 D-1 이 11-02 → 11-04 · 새 기준점 · 로컬 재생성.
+      db.execute(
+        "UPDATE decision_log SET created_at = '2026-11-04T05:00:00Z' WHERE decision_id = 'D-1'",
+      );
+      expect(LedgerIntegrityCheck(db, clock: clock).run().verdict.ok, isFalse);
+      seedExecutableSession(db, 'x5:li-base:1', nowUtc: t0, journalId: 'd');
+      expect(
+        SqliteLedgerRepairStore(db, trusted: _Trusted(t0))
+            .applyBaseline(
+              repairId: 'rp-base',
+              sessionId: 'x5:li-base:1',
+              originCode: OriginCodes.chainBroken,
+              clearedBy: 'operator',
+            )
+            .applied,
+        isTrue,
+      );
+      writer().regenerateFrom('2026-11-02');
+      final String before = git.head!;
+      final ArchivePushReport r = await run();
+      expect(r.relation, DerivedRelation.rebased);
+      expect(r.removed, <String>[gone]);
+      expect(git.commits[git.head]!.parents, <String>[before]);
+      final Map<String, Uint8List> head = git.filesAtHead();
+      expect(head.containsKey(gone), isFalse);
+      for (final Row s in db.select(
+        'SELECT authored_date, day_hash FROM ledger_daily_hash ORDER BY authored_date',
+      )) {
+        final String dayDir = archiveDayDir(
+          'archive',
+          s['authored_date'] as String,
+        );
+        expect(
+          dayHashFromArchive(<String, String>{
+            for (final MapEntry<String, Uint8List> e in head.entries)
+              if (e.key.startsWith('$dayDir/'))
+                e.key.substring(dayDir.length + 1).replaceAll('.jsonl', ''):
+                    utf8.decode(e.value),
+          }),
+          s['day_hash'],
+          reason: s['authored_date'] as String,
+        );
+      }
+      expect(
+        utf8.decode(head['archive/checkpoint.json']!),
+        writer().readCheckpoint()!.toCanonicalJson(),
+      );
+      expect((await run()).inSync, isTrue);
     });
   });
 }
