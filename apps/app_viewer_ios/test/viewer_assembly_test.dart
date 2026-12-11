@@ -326,10 +326,10 @@ void main() {
       expect(before, everyElement(contains('SIM_INTERNAL')));
       expect(before, everyElement(isNot(contains('LIVE'))));
       // 실행 모드 읽기 = 뿌리 하나(같은 주기 · 모드마다 따로 돌리지 않는다).
-      expect(
-        server.tables.where((String t) => t == 'operator_run_mode'),
-        hasLength(1),
-      );
+      final List<String> runModeReads = server.tables
+          .where((String t) => t == 'operator_run_mode')
+          .toList();
+      expect(runModeReads, hasLength(1));
 
       server.runMode = 'LIVE';
       final int mark = server.seen.length;
