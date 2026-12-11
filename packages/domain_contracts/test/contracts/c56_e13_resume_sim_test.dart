@@ -5,7 +5,7 @@
 // 정의: 「M5 나머지 동작은 `SafetyActions` 의 제출 메서드 4(사람 글·수) + `run` 화이트리스트 4(엔진 완성)로만 가고 결과 코드는
 //        엔진 글자 1:1 사전(공용 한 벌 · RECON 해제 = 코드 0) · 사다리 = 엔진 문장 5행 · X2 재개 게이트 = 엔진 문장 + 행마다
 //        계절 3택(잠김 = 버튼 0) · 재개 리포트 = 엔진 DRY/FULL/NORMAL 판정 꼴 · simToAuto 계획 = 엔진 7단계 · 위저드 동작 3 =
-//        `SettingsActionId`(5단계 = 세션 전) · fill-origin = 계약 글자(태그 줄 = 엔진 재생성 PR — 두 상태 허용)」.
+//        `SettingsActionId`(5단계 = 세션 전) · fill-origin = 계약 글자(태그 줄 = 엔진 재생성 PR · 🆕 v1.50 = 태그 1 만)」.
 //   ① 허용 키 ② E13 결과 ③ 위저드 결과 ④ simToAuto 계획 ⑤ 사다리 ⑥ 재개 게이트 ⑦ 재개 리포트 ⑧ 사전 ⑨ 열거·동작 id
 //   ⑩ 제출 DTO 왕복 ⑪ 포트 경계 ⑫ 받침대 ⑬ 글자 ⑭ 모드 표지 ⑮ fill-origin ⑯ resume_mode ⑰ 추가형 사전 ⑱ J-1 모의 행.
 //
@@ -1260,7 +1260,7 @@ void main() {
       ], _modeMarkers);
     });
 
-    test('C-56 ⑮ fill-origin — 태그·식 == SPEC 02 :731 · values 5 · 합성 줄 왕복 · batch_f 두 상태 허용 · README 행', () {
+    test('C-56 ⑮ fill-origin — 태그·식 == SPEC 02 :731 · values 5 · 합성 줄 왕복 · batch_f 태그 1(LIVE 3 · SIM 4) · README 행', () {
       const LedgerModeCheck f = LedgerModeCheck.fillOrigin;
       expect(f.tag, 'fill-origin');
       expect(
@@ -1286,16 +1286,11 @@ void main() {
       };
       final Set<String> live = _fillOriginValues(LedgerFile.live, raw);
       final Set<String> sim = _fillOriginValues(LedgerFile.sim, raw);
-      switch (tags) {
-        case 0: // 태그 전(이 PR) — 두 판 같은 4값.
-          expect(live, all);
-          expect(sim, all);
-        case 1: // 태그 뒤(엔진 재생성 PR) — LIVE 3 · SIM 4.
-          expect(live, all.difference(<String>{'SIMULATED'}));
-          expect(sim, all);
-        default:
-          fail('batch_f 의 @sim fill-origin 태그가 $tags 개다(0 또는 1)');
-      }
+      // 🆕 v1.50(01 §58 K482 · 01 §8 미결 296 ⓑ) — 태그 줄은 엔진 재생성 PR(R300 · #387)로 붙었다: 태그 1 하나만 허용한다
+      // (옛 «태그 0 = 두 판 4값» 갈래를 걷는다 — 태그가 지워지면 계약 시험도 빨강).
+      expect(tags, 1, reason: 'batch_f 의 @sim fill-origin 태그는 정확히 1개다');
+      expect(live, all.difference(<String>{'SIMULATED'}));
+      expect(sim, all);
       final String readme = File('${ddlDir.path}/README.md').readAsStringSync();
       expect(
         readme,

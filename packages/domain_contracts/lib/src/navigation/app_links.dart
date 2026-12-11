@@ -237,6 +237,7 @@ abstract final class AppRoutes {
 
   /// 🆕 v1.17(01 §26 · K18) — `D-02` DR 런북 목록(`RunbookList()` · `ui_shell` · R16a). 등록 = 전 플랫폼 · 가드 = 기본 open
   /// (뷰어에도 보인다 — 발주자 결정 2026-11-04 ③). 들어오는 링크 = 데이터(셸 진입 UI = 카드 몫).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` «일반» 묶음 `SET_RUNBOOKS` 카드(`SettingsCard.route`).
   static const String opsRunbooks = 'aaq://ops/runbooks';
 
   /// 🆕 v1.17 — `D-02` 런북 상세(`RunbookDetail(runbookId:)`) · 들어오는 링크 = `RunbookRow.deepLink`(엔진 완성 ·
@@ -249,10 +250,12 @@ abstract final class AppRoutes {
 
   /// 🆕 v1.17 — `H-03` 물리 리스크 점검 상세(`DeviceRiskBoard()` · R16c). 🔴 Android(operator) 전용 = 조립 앱 레지스트리가
   /// 뷰어 빌드에 본문을 주지 않는 것으로 지킨다 — 셸 가드 표 무변경(발주자 결정 ④ R16c ③ · 01 §8 미결 127).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` 카드 `SET_DEVICE_RISK`(`SettingsCard.route`).
   static const String opsDeviceRisk = 'aaq://ops/device-risk';
 
   /// 🆕 v1.17 — `B-01` 전략 핸드북 목차(`HandbookContents()` · R16b · 웹 사이드바 «핸드북»). 🔴 페이지(`B-02`)는 이 상수가 아니라
   /// `handbook://<앵커>` 스킴이다(셸 라우터 한 곳이 앵커 = `handbook://` 뒤 글자 전부로 연다).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` 카드 `SET_HANDBOOK`(`SettingsCard.route`).
   static const String handbookIndex = 'aaq://handbook';
 
   /// 🆕 v1.15(01 §24 · K7) — `N-01` 알림 센터(`AlertCenter()` · `ui_shell`). 등록 = 전 플랫폼 · 가드 = 기본 open

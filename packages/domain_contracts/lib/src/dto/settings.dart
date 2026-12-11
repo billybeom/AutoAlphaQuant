@@ -192,7 +192,9 @@ abstract class SettingsCard with _$SettingsCard {
     /// 🆕 v1.18 — 주의 배지 글자(«1»). null = 배지 부재 · 🔴 int 아님(화면이 하위 항목을 세지 않는다 · `OpsDailySummary` 선례).
     String? attentionText,
 
-    /// 하위 화면 링크(`AppRoutes` M9 묶음). null = 탭 부재.
+    /// 하위 화면 링크(등록된 `AppRoutes` — 대개 M9 묶음 · 규칙 변경 게이트 = M5-9 `m5RuleChangeGate` · 런북 목록
+    /// `opsRunbooks` · 핸드북 `handbookIndex` · 기기 점검 `opsDeviceRisk` = M8 — 🆕 v1.50 정정 · 01 §58 K482 · 01 §8 미결 289).
+    /// null = 탭 부재.
     String? route,
   }) = _SettingsCard;
 

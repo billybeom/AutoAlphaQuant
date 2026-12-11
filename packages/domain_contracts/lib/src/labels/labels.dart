@@ -351,6 +351,10 @@ abstract final class ContractCodes {
     'notify_test_result': NotifyTestResultCodes.values,
     'github_input_result': GithubInputResultCodes.values,
     'github_archive_result': GithubArchiveResultCodes.values,
+    // 🆕 v1.50(01 §58 · K473 · K476 · 미결 354 ⓐⓔ) — 원장 백업 바깥 올리기 · 받기 거부 5 · X1 옛 폰 4~9단계 바깥 재료 거부 4
+    //    (엔진 글자 1:1 · 🔴 타입 이름 ≠ 엔진 · 있는 글자 재사용 = 새 등재 0 · 사전 도메인 사이 겹침 0)
+    'backup_upload_result': BackupUploadResultCodes.values,
+    'x1_plan_step_result': X1PlanStepResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).

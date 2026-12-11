@@ -52,6 +52,13 @@ abstract final class BiometricPromptText {
     '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
   );
 
+  /// 🆕 v1.50(01 §58 · K474) `S06` 조회 기기 연결 QR 발급 — 🔴 «조회»만 말한다(QR 하나가 이 계정의 기록을 볼 권한을 준다) ·
+  /// 주소 · 키 · 기기 이름 0.
+  static const BiometricPrompt viewerPairing = BiometricPrompt(
+    '조회 기기 연결 QR 만들기',
+    '다른 기기가 이 계정의 운영 기록을 볼 수 있게 하는 QR 코드를 만듭니다.',
+  );
+
   /// 목적 → 글자(빠짐 0 — 새 목적 = 컴파일 실패).
   static BiometricPrompt of(BiometricPurpose p) => switch (p) {
     BiometricPurpose.pledgeSign => pledgeSign,
@@ -59,5 +66,6 @@ abstract final class BiometricPromptText {
     BiometricPurpose.livePromotion => livePromotion,
     BiometricPurpose.x1Migration => x1Migration,
     BiometricPurpose.heldCommandsConfirm => heldCommandsConfirm,
+    BiometricPurpose.viewerPairing => viewerPairing,
   };
 }

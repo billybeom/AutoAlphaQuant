@@ -357,6 +357,8 @@ abstract class PairingTicketCard with _$PairingTicketCard {
 abstract class BackupVm with _$BackupVm {
   const factory BackupVm({
     /// «마지막 백업 11-17 21:40» — 엔진이 아카이브 나이와 스냅숏을 묶은 글자(K112 · 화면 분기 0).
+    /// 🆕 v1.50(01 §58 K475 · 01 §8 미결 354 ⓒ) — 바깥 올리기(D9) 상태도 **이 칸 · [noticeText] 에 묶는다**(새 칸 0 · K112 결):
+    /// 올림 성공 = «… · 바깥 저장소에 올림» 꼴 · 표본 `m9/backup_uploaded` · `backup_upload_failed` · `backup_upload_off`.
     required String lastBackupText,
 
     /// 나이 배지(문구·임계 = 엔진). null = 배지 부재.
@@ -366,6 +368,8 @@ abstract class BackupVm with _$BackupVm {
     required UiLevel level,
 
     /// 고지 한 줄(«백업은 이 폰 안에만 있습니다 …» · 모의 «… 실전 원장에서만 …» — 엔진). null = 줄 부재.
+    /// 🆕 v1.50(K475 · 미결 354 ⓒ) — 바깥 올리기 상태 줄도 여기(올림 = «이 폰과 비공개 아카이브 저장소에 …» · 실패 = 마지막으로
+    /// 올린 지점 + 다시 누르기 · 꺼짐 = «바깥 올리기가 꺼져 …»). 🔴 «새 폰에서 받을 수 있다» 약속 글자 0(받기 = D9f 뒤 · 엔진 판정).
     String? noticeText,
 
     /// 엔진이 완성한 `backupRunNow{}`(«지금 백업»). 🔴 null = 버튼 부재 — 화면은 그대로 `SettingsActions.run` 1회.

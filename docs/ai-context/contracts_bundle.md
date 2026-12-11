@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 143개 · 계약 v1.49.0 · 조립일 2026-12-08(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 144개 · 계약 v1.50.0 · 조립일 2026-12-11(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -60,6 +60,7 @@ export 'src/schema/ledger_file.dart';
 export 'src/schema/read_model_columns.dart'; // 🆕 v1.28 — rm_config_view S04 배분 7열(01 §37 K201)
 export 'src/schema/read_model_tables.dart'; // 🆕 v1.36 — 읽기 모델 rm_* 표 22 · 열 · 키 · 형 · 결속 DTO(01 §45 K303 · 지도 D15)
 export 'src/schema/supabase_rpc.dart'; // 🆕 v1.29 — operator 리스 RPC 표(01 §39 K228 · 지도 X18)
+export 'src/viewer_gate_text.dart'; // 🆕 v1.50 영역 E — 뷰어 게이트 앞 · 게이트 값 글자(사전 아님 · 01 §58 K479)
 export 'src/viewer_pairing_text.dart'; // 🆕 v1.45 영역 E — V-01 글자 카탈로그(사전 아님 · 01 §53 K396)
 ```
 
@@ -122,6 +123,13 @@ abstract final class BiometricPromptText {
     '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
   );
 
+  /// 🆕 v1.50(01 §58 · K474) `S06` 조회 기기 연결 QR 발급 — 🔴 «조회»만 말한다(QR 하나가 이 계정의 기록을 볼 권한을 준다) ·
+  /// 주소 · 키 · 기기 이름 0.
+  static const BiometricPrompt viewerPairing = BiometricPrompt(
+    '조회 기기 연결 QR 만들기',
+    '다른 기기가 이 계정의 운영 기록을 볼 수 있게 하는 QR 코드를 만듭니다.',
+  );
+
   /// 목적 → 글자(빠짐 0 — 새 목적 = 컴파일 실패).
   static BiometricPrompt of(BiometricPurpose p) => switch (p) {
     BiometricPurpose.pledgeSign => pledgeSign,
@@ -129,6 +137,7 @@ abstract final class BiometricPromptText {
     BiometricPurpose.livePromotion => livePromotion,
     BiometricPurpose.x1Migration => x1Migration,
     BiometricPurpose.heldCommandsConfirm => heldCommandsConfirm,
+    BiometricPurpose.viewerPairing => viewerPairing,
   };
 }
 ```
@@ -582,12 +591,21 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    의도 불명 · 후보 못 읽음이 하나라도 있으면 한 건(같은 한국 날 다시 = 새 행 0) · 다 접수 · 제출 중뿐 · 모의 = 0 · 🆕 C-81 ·
 //    픽스처 410(버전 줄만) — 🆕 tool/gen_v149_kill_cancel_alert_fixtures.py. 엔진(같은 PR) = core `killCancelAlertCodes` · `kAlertLevels` ·
 //    `kAlertTexts` · data_sync 킬스위치 저장 두 입구(발동 · 이어서)가 실행 모드를 필수로 받는다 · DTO · 칸 · 창구 · 라우트 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.50.0'(D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자 · 01 §58 · 13 §8 R343 · 발주자 위임 2026-11-14 — 권고대로 ·
+//    K472~K483) — 미결 354 ⓐⓒⓓⓔ · 372 ⓐⓒ · 341 · 312 · 343 · 289 · 296 · 328 한 창(**계약만** — 엔진 · data_sync · 운영 앱 · `ui_*` 무변경):
+//    🆕 `BackupUploadResultCodes` 5(`backup_upload_result` · 경보 등재 0) · `X1PlanStepResultCodes` 4(`x1_plan_step_result`) ·
+//    `BiometricPurpose` +1 `viewerPairing`(S06 QR 발급 · 뒤에 더함) + `BiometricPromptText.viewerPairing` · 🆕 `viewer_gate_text.dart`
+//    `ViewerGateText` 여섯(게이트 앞 넷 · 게이트 값 둘 · «업데이트» = 게이트 값 둘뿐) · `LedgerOpenRefusalText.x1EmergencyLink`(그리는 조건 =
+//    비상 복원 D9g 뒤) · S09 표본 VM 3 · 결과 1(새 칸 0 — `lastBackupText` · `noticeText` 에 묶음) · X1 진행기 결과 표본 1 · 🆕 C-82 ·
+//    픽스처 410 → 415(신설 5 · 나머지 버전 줄만) — 🆕 tool/gen_v150_d9_upload_viewer_gate_fixtures.py · 주석 정정(supabase_rpc 엔진 예고 걷음 ·
+//    G-36 «읽지 못함 = 창 오류» · fill-origin 태그 1 · 카드 링크 · S06 표본 표지). 🔴 뺀 것 = 372 ⓑ(DDL 사본 = data_sync 바이트 대조 → 미결 380) ·
+//    305 · 278(엔진 · 뷰어 시험이 지금 글자를 고정) · 엔진 상수 → 계약 참조 + 대조 시험 = 미결 381 · DTO 칸 · 창구 · 라우트 · DDL · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.49.0';
+const String contractVersion = '1.50.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -596,8 +614,11 @@ const String contractVersion = '1.49.0';
 // `hash_format_version`(X5-1 정규 직렬화 규약) · `contract_version`(이 파일) 셋을 싣는다.
 // 뷰어는 **자기 빌드에 컴파일된 값**과 그 셋을 비교해 `ok`/`degraded`/`incompatible` 을
 // 판정한다(04 §2-4 스키마 버전 게이트의 유일한 입력). 🔴 판정 문자열도 엔진이 준다.
-// 🔴 이 행을 못 읽는 경우(표 부재·RLS 거부)는 `ok` 가 아니라 **`incompatible`** 이다 —
-//    잘못 그리는 것보다 안 그리는 것이 안전하다.
+// 🔴 이 행을 **읽었는데** 칸이 빠졌거나 꼴이 틀렸거나 서버가 이 물음을 받지 않으면(표 · 열 · 형 · 스키마가 이 빌드와 다름)
+//    `ok` 가 아니라 **`incompatible`** 이다 — 잘못 그리는 것보다 안 그리는 것이 안전하다.
+//    🆕 v1.50(01 §58 · K479 · 01 §8 미결 312) 정정: 행이 **없음**(첫 push 전 · 화면 모드 다름) · RLS 로 보이지 않음(폐기 = `revoked`
+//    오류 · R294 VS8) · 읽지 못함(망 · 서버 · 세션)은 게이트 **값이 아니라 창구의 오류**다(업데이트로 풀리지 않는다 · R310) —
+//    그때도 `ok` 가 아니고 본문을 그리지 않으며, 그릴 한 줄 = `ViewerGateText`(게이트 값 `degraded` · `incompatible` 의 글자도 거기).
 //
 // ✅ **값이 배정됐다(계약 v1.9.0 · 2026-10-21 · 설계 13 §8 R19 E9-10·E9-11).**
 //    ⓐ `schema_version` = 02 기본 + 배치 A·B·C·F 를 한 판으로 만든 첫 스키마(01 §6-0). SPEC 개정 번호
@@ -788,6 +809,12 @@ abstract final class LedgerOpenRefusalText {
     '장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다',
     '앱을 다시 켜도 열리지 않으면 지원을 요청해 주세요. 백업 복원이 필요할 수 있으니 혼자 시작하지 마세요.',
   );
+
+  /// 🆕 v1.50(01 §58 · K477 · 01 §8 미결 325 ⓐ · 354 ⓓ) 거부 화면의 X1 비상 링크 글자(목적지 = `AppRoutes.x1MigrationEmergency`).
+  /// 🔴 그리는 때 = **실계좌 장부 ∧ 열리지 않음 ∧ 비상 복원(D9g)이 열린 판**뿐 — 그 전 조립은 그리지 않는다(비상 경로를 시작하면 옛
+  ///    폰만 끊기고 막다른 길에 선다) · 그때까지 [damagedLedger] «혼자 시작하지 마세요» 그대로 · 열리는 카드가 이 조건과 [damagedLedger]
+  ///    글자를 함께 다시 정한다. [of] 의 할 일 넷은 이 글자를 고르지 않는다(링크 = 할 일 아래 한 줄).
+  static const String x1EmergencyLink = '검증된 백업으로 되살리기 — 기기 이전(비상) 안내 보기';
 
   /// 까닭 [code](`LedgerOpenRefusalCodes` 다섯 ∪ `DB_OPEN_FAILED`) → 글자.
   ///
@@ -1089,6 +1116,87 @@ export 'repositories/safety_repository.dart';
 export 'repositories/self_audit_resolve_repository.dart'; // 🆕 v1.37 — M5-13(01 §46)
 export 'repositories/settings_repository.dart';
 export 'repositories/what_if_api.dart';
+```
+
+---
+
+## `packages/domain_contracts/lib/src/viewer_gate_text.dart`
+
+```dart
+// 🆕 계약 v1.50(01 §58 · K479 · 01 §8 미결 312 · 160 뷰어 몫) — 뷰어 게이트가 서기 전 · 게이트 값의 고정 글자 카탈로그.
+// 🔴 표지 글자 상수라 C-5 사전 대상(`lib/src/labels/`) 밖에 둔다(`ViewerPairingText` · `CommandStatusText` 선례 · byDomain 0).
+// 🔴 누가 쓰나 = 뷰어 조립(읽기 창구 `watchGate()` 의 값 · 오류를 그리는 셸) — 뷰어에는 폰 엔진이 없다. 까닭은 이미 오류 형으로
+//    갈린다(read_model_client `ReadModelRowMissing` · `ReadModelSourceFailure.kind`) — 조립은 그 갈래를 여기 한 줄에 잇기만 한다
+//    (문장을 짓지 않는다 · 코드 → 문구 매핑 금지).
+// 🔴 게이트가 서기 전(첫 값 전 오류)에는 본문을 그리지 않는다(R294 VS7) — 이 글자 한 줄만 그린다.
+// 🔴 «업데이트»를 말하는 것은 게이트 값 둘([ViewerGateText.degraded] · [ViewerGateText.incompatible])뿐 — 첫 올리기 전 · 망 ·
+//    세션 · 폐기는 업데이트로 풀리지 않는다(R294 · R310 — 망이 끊긴 것을 «앱을 업데이트하세요»로 그리지 않는다).
+// 🔴 주소 · 키 · 기기 id · 상태 코드 · 표 이름 · 판 번호 · 금액 · 계좌 0.
+
+import 'enums/ui.dart';
+
+/// 뷰어 게이트 한 줄(등급 · 글자).
+final class ViewerGateNotice {
+  const ViewerGateNotice._(this.level, this.headline);
+
+  /// 색 · 아이콘 근거.
+  final UiLevel level;
+
+  /// 그릴 한 줄.
+  final String headline;
+}
+
+/// 뷰어 게이트 고정 글자.
+abstract final class ViewerGateText {
+  /// ⓐ 설정 행이 없다 — 운영 폰이 아직 올리지 않았다(첫 push 전) · 이 기기의 화면 모드 행이 아직 없다(252) ·
+  /// `ReadModelRowMissing`(설정 행). 🔴 업데이트로 풀리지 않는다.
+  static const ViewerGateNotice notPushed = ViewerGateNotice._(
+    UiLevel.info,
+    '운영 폰이 아직 이 모드의 기록을 올리지 않았습니다. 운영 폰이 기록을 올리면 여기에 나타납니다.',
+  );
+
+  /// ⓑ 망 · 시간 초과 · 서버 오류 · 나눠 읽는 사이 바뀜 · 응답 꼴 — `ReadModelSourceFailureKind` `network` · `server` ·
+  /// `unsteady` · `badResponse`. 잠시 뒤 다시.
+  static const ViewerGateNotice unreachable = ViewerGateNotice._(
+    UiLevel.watch,
+    '서버에서 기록을 읽지 못했습니다. 잠시 뒤 다시 여십시오.',
+  );
+
+  /// ⓒ 연결 정보 · 세션이 없거나 거절됨 — `notPaired` · `notSignedIn` · `unauthorized`. 다시 연결(V-01).
+  static const ViewerGateNotice signedOut = ViewerGateNotice._(
+    UiLevel.act,
+    '이 기기의 연결 정보가 없거나 만료되었습니다. 운영 폰에서 QR 코드를 새로 띄워 다시 연결하십시오.',
+  );
+
+  /// ⓒ 폐기 — `revoked`(`PAIRING_TOKEN_REVOKED` · 자기 기기 행을 읽었을 때만). 운영 폰이 끊었다 · 다시 연결(V-01).
+  static const ViewerGateNotice revoked = ViewerGateNotice._(
+    UiLevel.act,
+    '운영 폰에서 이 기기의 연결을 끊었습니다. 다시 보려면 운영 폰에서 QR 코드를 새로 띄워 연결하십시오.',
+  );
+
+  /// 게이트 값 `degraded`(배너 + 본문 · 일부 카드 해당 없음) — 운영 폰 쪽 계약 부 판이 이 앱보다 크다(01 §8 미결 160).
+  static const ViewerGateNotice degraded = ViewerGateNotice._(
+    UiLevel.watch,
+    '운영 폰의 앱이 이 앱보다 새 판이라 일부 카드는 보이지 않습니다. 이 앱을 업데이트하십시오.',
+  );
+
+  /// 게이트 값 `incompatible`(본문 중단 · 안내만) — 스키마 · 해시 형식 · 계약 주 판이 다르거나 설정 행을 읽을 수 없다 ·
+  /// 서버가 이 물음을 받지 않았다(`schema`). 어느 쪽이 낡았는지 모르므로 둘 다 말한다(160).
+  static const ViewerGateNotice incompatible = ViewerGateNotice._(
+    UiLevel.blocked,
+    '운영 폰과 이 앱의 기록 형식이 맞지 않아 내용을 보여 주지 않습니다. 운영 폰과 이 앱을 모두 최신 판으로 올리십시오.',
+  );
+
+  /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
+  static const List<ViewerGateNotice> all = <ViewerGateNotice>[
+    notPushed,
+    unreachable,
+    signedOut,
+    revoked,
+    degraded,
+    incompatible,
+  ];
+}
 ```
 
 ---
@@ -2416,7 +2524,8 @@ part 'safety_actions.g.dart';
 /// 🆕 v1.33(01 §42 · K273 · E16j-b · X1 기기 이전 `X1PlanWizardVm` · `X1RecoveryVm`) — `run` 화이트리스트 +6(표면 무변경 · 제출 DTO 0 ·
 ///    시크릿 = 슬롯 ↔ 구현 사이만 · `run_id` = 엔진이 args 에 싣는다):
 ///    · `x1PlanStart`      = `{}`(옛 폰 «봤습니다 — 이전 시작» · D-03 확인 결정 + 저널 시작 = 구현 · 거부 = `X1StartResultCodes` ∪ `X1JournalResultCodes` ∪ 공용)
-///    · `x1PlanStep`       = `{run_id, step ∈ X1StepCodes}`(거부 = `X1StepBlockCodes` ∪ `X1JournalResultCodes` ∪ 공용)
+///    · `x1PlanStep`       = `{run_id, step ∈ X1StepCodes}`(거부 = `X1StepBlockCodes` ∪ `X1JournalResultCodes` ∪ 공용 ∪ 🆕 v1.50
+///                           `X1PlanStepResultCodes`(옛 폰 4~9단계 · 은퇴 — 01 §58 K476 · 4단계 = ∪ `BackupResultCodes` ∪ `BackupUploadResultCodes`))
 ///    · `x1PlanAbort`      = `{run_id, step}`(DEMOTED 앞만 · 거부 = `X1JournalResultCodes`)
 ///    · `x1EmergencyStart` = `{}`(비상 선언 결정 + 복구 코드 슬롯 → epoch+1 = 구현 · 거부 = `X1StartResultCodes` ∪ `X1RecoveryResultCodes` ∪ 공용)
 ///    · `x1ReissueRecord`  = `{run_id, item ∈ X1ReissueItemCodes}`(값 = 슬롯 · 지문만 엔진 · 거부 = `X1ReissueResultCodes`)
@@ -2858,7 +2967,8 @@ part 'settings_actions.g.dart';
 ///      (표본 = `m9/contribution_action_results`) · R9 동작 = 🆕 v1.24(아래).
 ///    🆕 v1.24(01 §33 · K111 · K112 · K114 · K115 · K120 · K132) — M9 `S09`·`S10`(폰 로컬 · 운영 등급 · 뷰어 경로 0 · 엔진이 `SettingsActionCall` 에 완성):
 ///    · `backupRunNow`         = `{}`(`BackupVm.runAction` · 구현 권고 = X1 스냅숏 `take` — live 원장만 · 트랜잭션 밖 · 아카이브 `IN_SYNC` 일 때만 ·
-///      결과 `reasonCode` ∈ `BackupResultCodes` ∪ {`BIOMETRIC_UNAVAILABLE`} ∪ null(접수))
+///      결과 `reasonCode` ∈ `BackupResultCodes` ∪ {`BIOMETRIC_UNAVAILABLE`} ∪ null(접수) ∪ 🆕 v1.50 `BackupUploadResultCodes`
+///      (바깥 올리기 · `BACKUP_REMOTE_MISSING` 제외 = 받기 몫 · 01 §58 K473 · 표본 `m9/backup_upload_action_results`))
 ///    · `backupRestoreStart`   = 🔴 화면 미호출(복원 = X1 마법사 · 새 폰 `R-01` — 같은 폰 복원 = 엔진 `X1_LIVE_EXISTS` · args 미정 유지)
 ///    · `selftestGoldenRun`    = `{}`(`DiagnosticsScreenVm.golden.runAction` · 실행기 = E11o — 전 = 버튼 부재 · 결과 `reasonCode` ∈
 ///      {`BIOMETRIC_UNAVAILABLE`} ∪ null — 통과·불일치 = `headline` 만 · 코드를 지어내지 않는다)
@@ -7023,6 +7133,8 @@ abstract class PairingTicketCard with _$PairingTicketCard {
 abstract class BackupVm with _$BackupVm {
   const factory BackupVm({
     /// «마지막 백업 11-17 21:40» — 엔진이 아카이브 나이와 스냅숏을 묶은 글자(K112 · 화면 분기 0).
+    /// 🆕 v1.50(01 §58 K475 · 01 §8 미결 354 ⓒ) — 바깥 올리기(D9) 상태도 **이 칸 · [noticeText] 에 묶는다**(새 칸 0 · K112 결):
+    /// 올림 성공 = «… · 바깥 저장소에 올림» 꼴 · 표본 `m9/backup_uploaded` · `backup_upload_failed` · `backup_upload_off`.
     required String lastBackupText,
 
     /// 나이 배지(문구·임계 = 엔진). null = 배지 부재.
@@ -7032,6 +7144,8 @@ abstract class BackupVm with _$BackupVm {
     required UiLevel level,
 
     /// 고지 한 줄(«백업은 이 폰 안에만 있습니다 …» · 모의 «… 실전 원장에서만 …» — 엔진). null = 줄 부재.
+    /// 🆕 v1.50(K475 · 미결 354 ⓒ) — 바깥 올리기 상태 줄도 여기(올림 = «이 폰과 비공개 아카이브 저장소에 …» · 실패 = 마지막으로
+    /// 올린 지점 + 다시 누르기 · 꺼짐 = «바깥 올리기가 꺼져 …»). 🔴 «새 폰에서 받을 수 있다» 약속 글자 0(받기 = D9f 뒤 · 엔진 판정).
     String? noticeText,
 
     /// 엔진이 완성한 `backupRunNow{}`(«지금 백업»). 🔴 null = 버튼 부재 — 화면은 그대로 `SettingsActions.run` 1회.
@@ -10225,7 +10339,9 @@ abstract class SettingsCard with _$SettingsCard {
     /// 🆕 v1.18 — 주의 배지 글자(«1»). null = 배지 부재 · 🔴 int 아님(화면이 하위 항목을 세지 않는다 · `OpsDailySummary` 선례).
     String? attentionText,
 
-    /// 하위 화면 링크(`AppRoutes` M9 묶음). null = 탭 부재.
+    /// 하위 화면 링크(등록된 `AppRoutes` — 대개 M9 묶음 · 규칙 변경 게이트 = M5-9 `m5RuleChangeGate` · 런북 목록
+    /// `opsRunbooks` · 핸드북 `handbookIndex` · 기기 점검 `opsDeviceRisk` = M8 — 🆕 v1.50 정정 · 01 §58 K482 · 01 §8 미결 289).
+    /// null = 탭 부재.
     String? route,
   }) = _SettingsCard;
 
@@ -10564,7 +10680,13 @@ enum BiometricPurpose {
   /// 🆕 v1.43(01 §52 · K381 · 01 §8 미결 258 ⓐ) — `M5-13` 보관 명령 일괄 확정(`heldCommandsConfirm` · K319 «생체 = 구현»).
   /// 🔴 이 목적이 생겼다고 확정이 열리는 것이 아니다 — 묶음 전부를 다시 처리할 수 있을 때만(K382 · K383).
   @JsonValue('HELD_COMMANDS_CONFIRM')
-  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM'),
+
+  /// 🆕 v1.50(01 §58 · K474 · 01 §8 미결 341) — `S06` 조회 기기 연결 QR 발급(`devicePairingTicketCreate` · 발급 앞 생체 —
+  /// 표본 `m9/device_action_results` ar_s06_03). QR 하나가 그 계정의 조회 권한을 통째로 준다(폰을 잠깐 쥔 사람이 자기 기기를 붙일 수
+  /// 있다). 🔴 와이어 글자가 `OnboardingTrack.viewerPairing` 과 같다 — 다른 열거 · 다른 축(대화상자 목적 ↔ 온보딩 갈래).
+  @JsonValue('VIEWER_PAIRING')
+  viewerPairing('VIEWER_PAIRING');
 
   const BiometricPurpose(this.wire);
 
@@ -10886,7 +11008,8 @@ enum SettingsActionId {
   @JsonValue('CALENDAR_REBACKFILL')
   calendarRebackfill('CALENDAR_REBACKFILL'),
 
-  /// 🆕 v1.24(01 §33 · K112) — `S09` «지금 백업» · args `{}`(엔진 완성 `BackupVm.runAction`) · 결과 `BackupResultCodes`.
+  /// 🆕 v1.24(01 §33 · K112) — `S09` «지금 백업» · args `{}`(엔진 완성 `BackupVm.runAction`) · 결과 `BackupResultCodes`
+  /// ∪ 🆕 v1.50 `BackupUploadResultCodes`(바깥 올리기 · 01 §58 K473).
   @JsonValue('BACKUP_RUN_NOW')
   backupRunNow('BACKUP_RUN_NOW'),
 
@@ -13605,6 +13728,21 @@ abstract final class FixturePaths {
   /// 🆕 v1.24 — `S09` 오래됨(`backup` 에서 VM `as_of.stale_label` 만 다른 판 · 봉투 그대로).
   static const String m9BackupStale = 'm9/backup_stale.json';
 
+  // 🆕 v1.50(01 §58 K475 · 01 §8 미결 354 ⓒ) — `S09` 바깥 올리기(D9) VM 3 · 결과 1(새 칸 0 · 기존 칸에 묶음 · 파일 이름 바이트 차례).
+  /// 🆕 v1.50(K473 · K475) — `S09` 올리기 결과 `ActionResult` 7(`BackupUploadResultCodes` 넷 + 성공 · 실패 · 미룸 ·
+  /// `BACKUP_REMOTE_MISSING` 행 0 = 받기 몫).
+  static const String m9BackupUploadActionResults =
+      'm9/backup_upload_action_results.json';
+
+  /// 🆕 v1.50 — `S09` 올림 실패(WATCH · 고지 = 마지막으로 올린 지점 + «지금 백업» 다시 누르기 · 지점은 이 폰에 남음).
+  static const String m9BackupUploadFailed = 'm9/backup_upload_failed.json';
+
+  /// 🆕 v1.50 — `S09` 바깥 올리기 꺼짐(INFO · 고지 = «바깥 올리기가 꺼져 …» · `BACKUP_UPLOAD_OFF` 와 같은 원천).
+  static const String m9BackupUploadOff = 'm9/backup_upload_off.json';
+
+  /// 🆕 v1.50 — `S09` 올림 성공(OK · «… · 바깥 저장소에 올림» · 고지 = 이 폰 + 비공개 아카이브 저장소).
+  static const String m9BackupUploaded = 'm9/backup_uploaded.json';
+
   // 🆕 v1.18(01 §27) — `S01` 3 · `S07` 3 · M9 동작 결과 1(파일 이름 바이트 차례 · `all` 도 같은 차례).
   /// 🆕 v1.18 — `S07` 정상(행 5 · 레벨 5값 전수 · 부분 동기 · 실패 2 · 미설정 · 워치독·캘린더 링크 · 카카오 선택 + 배지).
   static const String m9Connections = 'm9/connections.json';
@@ -13666,6 +13804,9 @@ abstract final class FixturePaths {
   static const String m9DeviceAccessTicket = 'm9/device_access_ticket.json';
 
   /// 🆕 v1.20 — `S06` 동작 결과 `ActionResult` 6(레벨 5값 · 발급 · 폐기 · 넘김 0 · 재시도 0).
+  /// 🆕 v1.50 표지(01 §58 K481 · 01 §8 미결 343) — `ar_s06_05`(WATCH «그 기기가 꺼져 있어 …») · `ar_s06_06`
+  /// (`DEVICE_ALREADY_REVOKED`) = **가능한 글자 · 엔진이 내지 않음**: 운영 폰은 뷰어 전원을 모르고 · 서버 `pairing_revoke` 는 이미
+  /// `REVOKED` 인 행을 성공으로 돌려준다(K363). 행은 그대로 둔다(엔진 · 앱 시험이 id 로 읽는다) · 사전 그대로.
   static const String m9DeviceActionResults = 'm9/device_action_results.json';
 
   /// 🆕 v1.24(K113 · K143) — `S10` 기본(지금 실물 꼴 · 골든 «판정 보류» 버튼 부재 · 무결성 버튼 · 보드 = `m8/recon_board_ok` · 권장 배너).
@@ -13809,6 +13950,10 @@ abstract final class FixturePaths {
 
   /// 🆕 v1.33 — 결과 14행(`SafetyActionResult` · 동작 6 · 거부 사전 합집합).
   static const String x1X1ActionResults = 'x1/x1_action_results.json';
+
+  /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
+  /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
+  static const String x1X1PlanStepResults = 'x1/x1_plan_step_results.json';
 
   // ── x2/ — 🆕 v1.22(01 §31 · K63 · K64) X2 재개 게이트 4 · 재개 리포트 2 · 폴더 신설(파일 이름 바이트 차례) ──
   //    🆕 v1.25(01 §34) — 게이트 막힌 것 0 · 리포트 화면 감싸개 3.
@@ -14213,6 +14358,10 @@ abstract final class FixturePaths {
     m9BackupLocked,
     m9BackupSim,
     m9BackupStale,
+    m9BackupUploadActionResults,
+    m9BackupUploadFailed,
+    m9BackupUploadOff,
+    m9BackupUploaded,
     m9Connections,
     m9ConnectionsLocked,
     m9ConnectionsTelegram,
@@ -14271,6 +14420,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1PlanStepResults,
     x2ResumeGateClear,
     x2ResumeGateConservativeDefer,
     x2ResumeGateLocked,
@@ -15829,6 +15979,10 @@ abstract final class ContractCodes {
     'notify_test_result': NotifyTestResultCodes.values,
     'github_input_result': GithubInputResultCodes.values,
     'github_archive_result': GithubArchiveResultCodes.values,
+    // 🆕 v1.50(01 §58 · K473 · K476 · 미결 354 ⓐⓔ) — 원장 백업 바깥 올리기 · 받기 거부 5 · X1 옛 폰 4~9단계 바깥 재료 거부 4
+    //    (엔진 글자 1:1 · 🔴 타입 이름 ≠ 엔진 · 있는 글자 재사용 = 새 등재 0 · 사전 도메인 사이 겹침 0)
+    'backup_upload_result': BackupUploadResultCodes.values,
+    'x1_plan_step_result': X1PlanStepResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
@@ -16080,6 +16234,33 @@ abstract final class X1StepBlockCodes {
     reconNotZero,
     backupMissing,
     backupChainMismatch,
+  };
+}
+
+/// 🆕 v1.50(01 §58 · K476 · 01 §8 미결 354 ⓔ · 13 §8 R340) — 옛 폰 계획 이전 4 · 7 · 9단계 · 재발급의 바깥 재료 거부(도메인
+/// `x1_plan_step_result` · 엔진 = data_sync `migration/x1_plan_ports.dart` `X1PlanStepCodes` 4 **전수**).
+/// 🔴 타입 이름 ≠ 엔진(`X1PlanStepCodes` · K80 결) · 엔진이 계약 참조로 옮길 때 지역 선언을 지운다(그때 대조 시험 · 01 §8 미결 381).
+/// 🔴 4단계 거부 전집 = 이 사전 ∪ `BackupResultCodes`(지점 만들기) ∪ `BackupUploadResultCodes`(스냅숏 거부 — 원격 커밋 보고) ·
+///    결과 글자 = 표본 `x1/x1_plan_step_results`(엔진 기본 «진행하지 않았습니다» 대신 · 조립 = D9f 이음 카드).
+/// 🔴 [retireNotMigrated] = 발주자 이주 SQL 전(서버에 `device_retire` 가 없다 · HTTP 404 — 01 §8 미결 371) · 은퇴 0 · 붙인 뒤 다시.
+abstract final class X1PlanStepResultCodes {
+  /// 4단계 — 바깥 올리기 전송 실패 · 원격 확인 읽기 실패(지점은 이 폰에 남는다 · 다시).
+  static const String backupPushFailed = 'X1_BACKUP_PUSH_FAILED';
+
+  /// 4단계 — 이번 지점이 원격에 없다(올리기가 건너뛰었거나 미뤘다 · 스냅숏 거부 코드가 없을 때).
+  static const String backupNotUploaded = 'X1_BACKUP_NOT_UPLOADED';
+
+  /// 4단계 — 원격 지점이 이 폰 지점과 다르다(매니페스트 · 바이트 sha · 원격 체크포인트 머리 중 하나).
+  static const String backupNotConfirmed = 'X1_BACKUP_NOT_CONFIRMED';
+
+  /// 7 · 9단계 · 재발급 — 서버에 `device_retire` 가 없다(발주자 이주 SQL 전) · 은퇴 0.
+  static const String retireNotMigrated = 'X1_RETIRE_NOT_MIGRATED';
+
+  static const Set<String> values = <String>{
+    backupPushFailed,
+    backupNotUploaded,
+    backupNotConfirmed,
+    retireNotMigrated,
   };
 }
 
@@ -17805,6 +17986,9 @@ abstract final class SettingsResultCodes {
   static const String mappingVerifyFailed = 'MAPPING_VERIFY_FAILED';
 
   /// 🆕 v1.20(K13) — 이미 폐기된 기기의 폐기 요청(멱등 접수 · `info`).
+  /// 🆕 v1.50(01 §58 · K481 · 01 §8 미결 343 ⓐ) 🔵 **가능한 글자 · 엔진이 내지 않음** — 서버 `pairing_revoke` 는 이미 `REVOKED` 인 행을
+  /// **성공**으로 돌려준다(바뀜 0 · 멱등 재시도 — v1.41 K363) → 운영 폰은 «이미 끊김»을 성공과 가를 수 없다. 표본 ar_s06_06 은
+  /// 글자 자리만 지킨다(사전 그대로 · 엔진 갈래 0).
   static const String deviceAlreadyRevoked = 'DEVICE_ALREADY_REVOKED';
 
   // 🔴 S02 검증 거절 = `OnboardingResultCodes.credentialRejected` 한 벌(K32 — `CREDENTIAL_VERIFY_FAILED` · `CREDENTIAL_NOT_VERIFIED` 0).
@@ -17969,6 +18153,42 @@ abstract final class BackupResultCodes {
     sqliteIntegrity,
     chainInvalid,
     rollback,
+  };
+}
+
+/// 🆕 v1.50(01 §58 · K473 · 01 §8 미결 354 ⓐ · 13 §8 R330 DA6) — 원장 백업 지점 **바깥 올리기 · 받기** 거부(도메인
+/// `backup_upload_result` · 엔진 = data_sync `migration/ledger_backup_remote.dart` `BackupRemoteCodes` 의 새 글자 다섯 **전수**).
+/// 🔴 타입 이름 ≠ 엔진(`BackupRemoteCodes` — 같으면 엔진 시험이 두 배럴을 함께 import 해 `ambiguous_import` · K80 · K212 결) ·
+///    엔진이 계약 참조로 옮길 때 지역 선언을 지운다(그때 data_sync 대조 시험 · 이 판 = 계약만 · 01 §8 미결 381).
+/// 🔴 엔진 `BackupRemoteCodes` 의 나머지 다섯은 **있는 글자 그대로**(새 등재 0): 리스 = `LEASE_INVALID`(엔진 리스 판정) ·
+///    아카이브 FORK = `AlertCodes.derivedFork` · 봉인 = `SEALED`(`DerivedSyncStatus.sealed`) · 읽기 실패 = [BackupResultCodes.unreadable] ·
+///    sha 어긋남 = `X1RestoreResultCodes.shaMismatch`.
+/// 🔴 «지금 백업»(`backupRunNow`)의 결과는 지점 만들기(`backup_result`) 다음에 이 사전 — 지점은 이 폰에 남는다(거부 = 바깥 0 ·
+///    표본 `m9/backup_upload_action_results`). [remoteMissing] = 받기(새 폰 · 비상 복원) 몫이라 S09 결과에 나오지 않는다.
+/// 🔴 알림 코드 등재 0 — 등급 표 시험이 «엔진 등급 키 = 계약 전량»을 요구한다(K462) → 알림은 내는 카드(01 §8 미결 365 ⓔ · 368)와 한 PR.
+///    화면은 이 값으로 분기·아이콘·색을 고르지 않는다(결과 줄 = `headline` + `reasonCode` 원문).
+abstract final class BackupUploadResultCodes {
+  /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음) — 지점은 이 폰 안에만.
+  static const String uploadOff = 'BACKUP_UPLOAD_OFF';
+
+  /// 한 파일 상한(GitHub 가 받지 않는 크기 — 플랫폼 사실 · 새 수치 아님)을 넘었다.
+  static const String tooLarge = 'BACKUP_TOO_LARGE';
+
+  /// 시크릿 스캔이 막았다(🔴 다시 시도하지 않는다 — 건수만 · 값 0).
+  static const String secretBlocked = 'BACKUP_SECRET_BLOCKED';
+
+  /// 원격에 같은 이름 · 다른 매니페스트가 있다(덮지 않는다 · force 0).
+  static const String remoteConflict = 'BACKUP_REMOTE_CONFLICT';
+
+  /// 원격에 그 지점이 없다(매니페스트 · 스냅숏 하나라도 — 받기 몫).
+  static const String remoteMissing = 'BACKUP_REMOTE_MISSING';
+
+  static const Set<String> values = <String>{
+    uploadOff,
+    tooLarge,
+    secretBlocked,
+    remoteConflict,
+    remoteMissing,
   };
 }
 
@@ -19114,6 +19334,7 @@ abstract final class AppRoutes {
 
   /// 🆕 v1.17(01 §26 · K18) — `D-02` DR 런북 목록(`RunbookList()` · `ui_shell` · R16a). 등록 = 전 플랫폼 · 가드 = 기본 open
   /// (뷰어에도 보인다 — 발주자 결정 2026-11-04 ③). 들어오는 링크 = 데이터(셸 진입 UI = 카드 몫).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` «일반» 묶음 `SET_RUNBOOKS` 카드(`SettingsCard.route`).
   static const String opsRunbooks = 'aaq://ops/runbooks';
 
   /// 🆕 v1.17 — `D-02` 런북 상세(`RunbookDetail(runbookId:)`) · 들어오는 링크 = `RunbookRow.deepLink`(엔진 완성 ·
@@ -19126,10 +19347,12 @@ abstract final class AppRoutes {
 
   /// 🆕 v1.17 — `H-03` 물리 리스크 점검 상세(`DeviceRiskBoard()` · R16c). 🔴 Android(operator) 전용 = 조립 앱 레지스트리가
   /// 뷰어 빌드에 본문을 주지 않는 것으로 지킨다 — 셸 가드 표 무변경(발주자 결정 ④ R16c ③ · 01 §8 미결 127).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` 카드 `SET_DEVICE_RISK`(`SettingsCard.route`).
   static const String opsDeviceRisk = 'aaq://ops/device-risk';
 
   /// 🆕 v1.17 — `B-01` 전략 핸드북 목차(`HandbookContents()` · R16b · 웹 사이드바 «핸드북»). 🔴 페이지(`B-02`)는 이 상수가 아니라
   /// `handbook://<앵커>` 스킴이다(셸 라우터 한 곳이 앵커 = `handbook://` 뒤 글자 전부로 연다).
+  /// 🆕 v1.50(01 §58 K482 · 미결 289 · R301) — 폰 진입 = `S01` 카드 `SET_HANDBOOK`(`SettingsCard.route`).
   static const String handbookIndex = 'aaq://handbook';
 
   /// 🆕 v1.15(01 §24 · K7) — `N-01` 알림 센터(`AlertCenter()` · `ui_shell`). 등록 = 전 플랫폼 · 가드 = 기본 open
@@ -20840,9 +21063,9 @@ final class LedgerModeCheck {
   );
 
   /// 🆕 v1.22(01 §31 · K61 · SPEC 02 :731 v2.44) — `executions.fill_origin`(배치 F) · 🔴 실계좌 파일은 `SIMULATED`(엔진 내부
-  /// 가상 체결 · ds `order_ledger.dart:509-510`)를 받지 않는다. ⏸ `ddl/batch_f_x7_advisory.sql` 의 태그 줄 = **엔진 재생성 PR**
-  /// (data_sync 배치 사본이 원문과 바이트 대조 — 같은 커밋에서만 움직인다 · v1 동결 12-21 전 · 01 §8 미결 189) · 그 전에는
-  /// 두 파일이 같은 4값 CHECK 를 갖는다(C-56 ⑮ 두 상태 허용).
+  /// 가상 체결 · ds `order_ledger.dart:509-510`)를 받지 않는다. `ddl/batch_f_x7_advisory.sql` 의 태그 줄 = 엔진 재생성 PR 로
+  /// 붙었다(설계 13 §8 R300 · #387 · 01 §8 미결 189 닫힘) — 원문 = LIVE 3값 + `-- @sim fill-origin` 태그 1(🆕 v1.50 정정 ·
+  /// 01 §58 K482 · 01 §8 미결 296 ⓐ — 옛 «⏸ 그 전에는 두 파일이 같은 4값» 갈래를 걷는다 · C-56 ⑮ = 태그 1 하나만).
   static const LedgerModeCheck fillOrigin = LedgerModeCheck._(
     'fill-origin',
     "fill_origin IN ('BROKER','MANUAL','BROKER_RECOVERED')",
@@ -22293,9 +22516,12 @@ abstract final class LeaseRpcColumns {
 }
 
 // ── 🆕 계약 v1.37(01 §46 · K324 · K325 · 01 §8 미결 218 ⓕ · 13 §8 R244 넘김 (가)(나)(다)) X1 계획 이전 리스 넘김 ──────────
-// 🔴 **엔진 예고** — SQL 본문 · data_sync 클라이언트 · 부트스트랩 대조 시험 = 01 §8 미결 228. 위 세 표(`LeaseRpcNames` · `Params` ·
-//    `Columns`)는 지금 SQL 이 쓰는 글자 그대로 둔다(부트스트랩 시험 «계약 밖 함수 0» · «거부 글자 = 사전 5» 가 깨지지 않게 · K291 결) —
-//    엔진이 SQL 을 지을 때 두 표의 합집합으로 넓힌다.
+// 🔵 **본문 있음**(🆕 v1.50 정정 · 01 §58 K480 · 01 §8 미결 372 ⓐ — 옛 «엔진 예고» 글자를 걷는다) — SQL 본문 = data_sync
+//    `sql/supabase_lease_rpc.sql`(`device_retire` · `lease_claim` 셋째 인자 · `lease_revoke` 티켓 지움 · 설계 13 §8 R339 D9e1 · #415) ·
+//    클라이언트 = data_sync `SupabaseLeaseRpc.retire` · 이미 판 `82c86beaf12a` 를 붙인 프로젝트 = 이주 SQL
+//    `sql/supabase_migrate_82c86beaf12a.sql`(발주자 붙임 2026-12-08 · 미결 371). 위 세 표(`LeaseRpcNames` · `Params` · `Columns`)는
+//    그대로 두고 SQL 이 두 표의 합집합을 쓴다(K291 결). 🔴 계약 사본 `ddl/batch_d_supabase.sql` 머리 주석의 «엔진 예고» 줄은 이 판에서
+//    못 고친다 — data_sync 부트스트랩 시험이 그 파일을 바이트 대조한다(01 §8 미결 380 = data_sync 사본 다시 만들기와 한 PR).
 // 🔴 반환 = 같은 한 행(`LeaseRpcColumns` 셋) · 거부 = `LeaseRpcResultCodes` ∪ `LeaseHandoverResultCodes` · 시각 = 서버 `now()`.
 // 🔴 티켓 TTL 값 = 운영 설정 `migration.ticket_ttl_minutes`(SPEC 02 §4 · 잠정 값 · 발주자 확정 대기 — 서버 상수 0 · 계약 수치 0).
 

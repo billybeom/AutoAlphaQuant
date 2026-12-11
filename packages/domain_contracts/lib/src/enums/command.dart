@@ -238,7 +238,8 @@ enum SettingsActionId {
   @JsonValue('CALENDAR_REBACKFILL')
   calendarRebackfill('CALENDAR_REBACKFILL'),
 
-  /// 🆕 v1.24(01 §33 · K112) — `S09` «지금 백업» · args `{}`(엔진 완성 `BackupVm.runAction`) · 결과 `BackupResultCodes`.
+  /// 🆕 v1.24(01 §33 · K112) — `S09` «지금 백업» · args `{}`(엔진 완성 `BackupVm.runAction`) · 결과 `BackupResultCodes`
+  /// ∪ 🆕 v1.50 `BackupUploadResultCodes`(바깥 올리기 · 01 §58 K473).
   @JsonValue('BACKUP_RUN_NOW')
   backupRunNow('BACKUP_RUN_NOW'),
 

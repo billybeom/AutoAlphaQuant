@@ -373,12 +373,21 @@
 //    의도 불명 · 후보 못 읽음이 하나라도 있으면 한 건(같은 한국 날 다시 = 새 행 0) · 다 접수 · 제출 중뿐 · 모의 = 0 · 🆕 C-81 ·
 //    픽스처 410(버전 줄만) — 🆕 tool/gen_v149_kill_cancel_alert_fixtures.py. 엔진(같은 PR) = core `killCancelAlertCodes` · `kAlertLevels` ·
 //    `kAlertTexts` · data_sync 킬스위치 저장 두 입구(발동 · 이어서)가 실행 모드를 필수로 받는다 · DTO · 칸 · 창구 · 라우트 · DDL · `ui_*` · 수치 0.
+// 🆕 '1.50.0'(D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자 · 01 §58 · 13 §8 R343 · 발주자 위임 2026-11-14 — 권고대로 ·
+//    K472~K483) — 미결 354 ⓐⓒⓓⓔ · 372 ⓐⓒ · 341 · 312 · 343 · 289 · 296 · 328 한 창(**계약만** — 엔진 · data_sync · 운영 앱 · `ui_*` 무변경):
+//    🆕 `BackupUploadResultCodes` 5(`backup_upload_result` · 경보 등재 0) · `X1PlanStepResultCodes` 4(`x1_plan_step_result`) ·
+//    `BiometricPurpose` +1 `viewerPairing`(S06 QR 발급 · 뒤에 더함) + `BiometricPromptText.viewerPairing` · 🆕 `viewer_gate_text.dart`
+//    `ViewerGateText` 여섯(게이트 앞 넷 · 게이트 값 둘 · «업데이트» = 게이트 값 둘뿐) · `LedgerOpenRefusalText.x1EmergencyLink`(그리는 조건 =
+//    비상 복원 D9g 뒤) · S09 표본 VM 3 · 결과 1(새 칸 0 — `lastBackupText` · `noticeText` 에 묶음) · X1 진행기 결과 표본 1 · 🆕 C-82 ·
+//    픽스처 410 → 415(신설 5 · 나머지 버전 줄만) — 🆕 tool/gen_v150_d9_upload_viewer_gate_fixtures.py · 주석 정정(supabase_rpc 엔진 예고 걷음 ·
+//    G-36 «읽지 못함 = 창 오류» · fill-origin 태그 1 · 카드 링크 · S06 표본 표지). 🔴 뺀 것 = 372 ⓑ(DDL 사본 = data_sync 바이트 대조 → 미결 380) ·
+//    305 · 278(엔진 · 뷰어 시험이 지금 글자를 고정) · 엔진 상수 → 계약 참조 + 대조 시험 = 미결 381 · DTO 칸 · 창구 · 라우트 · DDL · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.49.0';
+const String contractVersion = '1.50.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -387,8 +396,11 @@ const String contractVersion = '1.49.0';
 // `hash_format_version`(X5-1 정규 직렬화 규약) · `contract_version`(이 파일) 셋을 싣는다.
 // 뷰어는 **자기 빌드에 컴파일된 값**과 그 셋을 비교해 `ok`/`degraded`/`incompatible` 을
 // 판정한다(04 §2-4 스키마 버전 게이트의 유일한 입력). 🔴 판정 문자열도 엔진이 준다.
-// 🔴 이 행을 못 읽는 경우(표 부재·RLS 거부)는 `ok` 가 아니라 **`incompatible`** 이다 —
-//    잘못 그리는 것보다 안 그리는 것이 안전하다.
+// 🔴 이 행을 **읽었는데** 칸이 빠졌거나 꼴이 틀렸거나 서버가 이 물음을 받지 않으면(표 · 열 · 형 · 스키마가 이 빌드와 다름)
+//    `ok` 가 아니라 **`incompatible`** 이다 — 잘못 그리는 것보다 안 그리는 것이 안전하다.
+//    🆕 v1.50(01 §58 · K479 · 01 §8 미결 312) 정정: 행이 **없음**(첫 push 전 · 화면 모드 다름) · RLS 로 보이지 않음(폐기 = `revoked`
+//    오류 · R294 VS8) · 읽지 못함(망 · 서버 · 세션)은 게이트 **값이 아니라 창구의 오류**다(업데이트로 풀리지 않는다 · R310) —
+//    그때도 `ok` 가 아니고 본문을 그리지 않으며, 그릴 한 줄 = `ViewerGateText`(게이트 값 `degraded` · `incompatible` 의 글자도 거기).
 //
 // ✅ **값이 배정됐다(계약 v1.9.0 · 2026-10-21 · 설계 13 §8 R19 E9-10·E9-11).**
 //    ⓐ `schema_version` = 02 기본 + 배치 A·B·C·F 를 한 판으로 만든 첫 스키마(01 §6-0). SPEC 개정 번호

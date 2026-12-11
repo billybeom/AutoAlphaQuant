@@ -73,6 +73,9 @@ abstract final class SettingsResultCodes {
   static const String mappingVerifyFailed = 'MAPPING_VERIFY_FAILED';
 
   /// 🆕 v1.20(K13) — 이미 폐기된 기기의 폐기 요청(멱등 접수 · `info`).
+  /// 🆕 v1.50(01 §58 · K481 · 01 §8 미결 343 ⓐ) 🔵 **가능한 글자 · 엔진이 내지 않음** — 서버 `pairing_revoke` 는 이미 `REVOKED` 인 행을
+  /// **성공**으로 돌려준다(바뀜 0 · 멱등 재시도 — v1.41 K363) → 운영 폰은 «이미 끊김»을 성공과 가를 수 없다. 표본 ar_s06_06 은
+  /// 글자 자리만 지킨다(사전 그대로 · 엔진 갈래 0).
   static const String deviceAlreadyRevoked = 'DEVICE_ALREADY_REVOKED';
 
   // 🔴 S02 검증 거절 = `OnboardingResultCodes.credentialRejected` 한 벌(K32 — `CREDENTIAL_VERIFY_FAILED` · `CREDENTIAL_NOT_VERIFIED` 0).
@@ -237,6 +240,42 @@ abstract final class BackupResultCodes {
     sqliteIntegrity,
     chainInvalid,
     rollback,
+  };
+}
+
+/// 🆕 v1.50(01 §58 · K473 · 01 §8 미결 354 ⓐ · 13 §8 R330 DA6) — 원장 백업 지점 **바깥 올리기 · 받기** 거부(도메인
+/// `backup_upload_result` · 엔진 = data_sync `migration/ledger_backup_remote.dart` `BackupRemoteCodes` 의 새 글자 다섯 **전수**).
+/// 🔴 타입 이름 ≠ 엔진(`BackupRemoteCodes` — 같으면 엔진 시험이 두 배럴을 함께 import 해 `ambiguous_import` · K80 · K212 결) ·
+///    엔진이 계약 참조로 옮길 때 지역 선언을 지운다(그때 data_sync 대조 시험 · 이 판 = 계약만 · 01 §8 미결 381).
+/// 🔴 엔진 `BackupRemoteCodes` 의 나머지 다섯은 **있는 글자 그대로**(새 등재 0): 리스 = `LEASE_INVALID`(엔진 리스 판정) ·
+///    아카이브 FORK = `AlertCodes.derivedFork` · 봉인 = `SEALED`(`DerivedSyncStatus.sealed`) · 읽기 실패 = [BackupResultCodes.unreadable] ·
+///    sha 어긋남 = `X1RestoreResultCodes.shaMismatch`.
+/// 🔴 «지금 백업»(`backupRunNow`)의 결과는 지점 만들기(`backup_result`) 다음에 이 사전 — 지점은 이 폰에 남는다(거부 = 바깥 0 ·
+///    표본 `m9/backup_upload_action_results`). [remoteMissing] = 받기(새 폰 · 비상 복원) 몫이라 S09 결과에 나오지 않는다.
+/// 🔴 알림 코드 등재 0 — 등급 표 시험이 «엔진 등급 키 = 계약 전량»을 요구한다(K462) → 알림은 내는 카드(01 §8 미결 365 ⓔ · 368)와 한 PR.
+///    화면은 이 값으로 분기·아이콘·색을 고르지 않는다(결과 줄 = `headline` + `reasonCode` 원문).
+abstract final class BackupUploadResultCodes {
+  /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음) — 지점은 이 폰 안에만.
+  static const String uploadOff = 'BACKUP_UPLOAD_OFF';
+
+  /// 한 파일 상한(GitHub 가 받지 않는 크기 — 플랫폼 사실 · 새 수치 아님)을 넘었다.
+  static const String tooLarge = 'BACKUP_TOO_LARGE';
+
+  /// 시크릿 스캔이 막았다(🔴 다시 시도하지 않는다 — 건수만 · 값 0).
+  static const String secretBlocked = 'BACKUP_SECRET_BLOCKED';
+
+  /// 원격에 같은 이름 · 다른 매니페스트가 있다(덮지 않는다 · force 0).
+  static const String remoteConflict = 'BACKUP_REMOTE_CONFLICT';
+
+  /// 원격에 그 지점이 없다(매니페스트 · 스냅숏 하나라도 — 받기 몫).
+  static const String remoteMissing = 'BACKUP_REMOTE_MISSING';
+
+  static const Set<String> values = <String>{
+    uploadOff,
+    tooLarge,
+    secretBlocked,
+    remoteConflict,
+    remoteMissing,
   };
 }
 

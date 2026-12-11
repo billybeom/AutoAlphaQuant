@@ -1008,3 +1008,16 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
 | BA-1 | 🆕 `AlertCodes.killSwitchCancelIncomplete`(`KILL_SWITCH_CANCEL_INCOMPLETE`) · 묶음 `killSwitch` += 1 | `labels/alert_codes.dart` · 잠정 P0(사다리) · 실계좌 킬스위치 취소 보고가 다 끝나지 못함(실패 · 결과 불명 · 의도 불명 · 후보 못 읽음) · 이름 = 사건(«취소를 다 못 함») — 확인 어긋남(`KILL_SWITCH_ACK_MISMATCH` · 사람이 적은 것 ≠ 원장)과 다른 사건 · 엔진 판정 함수 = core `killCancelAlertCodes` |
+
+## BB. 🆕 계약 v1.50 (2026-12-11 · D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자) — Dart 이름 6
+
+`contractVersion` = **`1.50.0`**. 상태 = 🔄 PR [#418](https://github.com/billybeom/AutoAlphaQuant/pull/418) 열림(R343). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §58 · 13 §8 R343 · 01 §8 미결 354 · 341 · 312).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BB-1 | 🆕 `BackupUploadResultCodes` 5 | `labels/settings_codes.dart` · `backup_upload_result` · 바깥 올리기(D9) 거부(꺼짐 · 너무 큼 · 비밀 막음 · 원격 충돌 · 원격 없음) · 🔴 타입 이름 ≠ 엔진(`BackupRemoteCodes`) · 다시 쓰는 글자(리스 · 파생 갈라짐 · 봉인 · 읽기 · sha) = 기존 사전 |
+| BB-2 | 🆕 `X1PlanStepResultCodes` 4 | `labels/migration_codes.dart` · `x1_plan_step_result` · 옛 폰 4~9단계 진행기(올리기 실패 · 안 올림 · 확인 안 됨 · 서버 은퇴 없음) · 🔴 타입 이름 ≠ 엔진(`X1PlanStepCodes`) |
+| BB-3 | 🆕 `BiometricPurpose.viewerPairing`(`VIEWER_PAIRING`) · `BiometricPromptText.viewerPairing` | `enums/biometric.dart` · `biometric_prompt_text.dart` · S06 조회 기기 연결 QR 발급(뒤에 더함 → 6) |
+| BB-4 | 🆕 `ViewerGateText` · `ViewerGateNotice` | `viewer_gate_text.dart` · 뷰어 게이트 앞(올리기 전 · 못 읽음 · 연결 없음 · 끊김) · 게이트 값(`degraded` · `incompatible`) 한 줄 · 사전 아님(byDomain 0) |
+| BB-5 | 🆕 `LedgerOpenRefusalText.x1EmergencyLink` | `ledger_open_refusal_text.dart` · 거부 화면의 X1 비상 링크 글자(목적지 `AppRoutes.x1MigrationEmergency` · 그리는 조건 = 비상 복원 D9g 뒤) |
+| BB-6 | 🆕 `FixturePaths.m9BackupUploaded` · `m9BackupUploadFailed` · `m9BackupUploadOff` · `m9BackupUploadActionResults` · `x1X1PlanStepResults` | 표본 5(S09 새 칸 0 · 기존 칸에 묶음) |

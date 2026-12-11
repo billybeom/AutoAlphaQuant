@@ -1108,6 +1108,11 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m9BackupLocked: FixtureBinding(_backupVm),
   FixturePaths.m9BackupSim: FixtureBinding(_backupVm),
   FixturePaths.m9BackupStale: FixtureBinding(_backupVm),
+  // 🆕 v1.50(01 §58 K475 · 미결 354 ⓒ) — `S09` 바깥 올리기 VM 3 · 결과 7행.
+  FixturePaths.m9BackupUploadActionResults: FixtureBinding(_actionResult),
+  FixturePaths.m9BackupUploadFailed: FixtureBinding(_backupVm),
+  FixturePaths.m9BackupUploadOff: FixtureBinding(_backupVm),
+  FixturePaths.m9BackupUploaded: FixtureBinding(_backupVm),
   // 🆕 v1.18(01 §27 · R6b) — `S07` 연결 관리 3벌.
   FixturePaths.m9Connections: FixtureBinding(_connectionsVm),
   FixturePaths.m9ConnectionsLocked: FixtureBinding(_connectionsVm),
@@ -1193,6 +1198,8 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.x1RecoveryPlanScan: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1RecoveryRestoreRejected: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1X1ActionResults: FixtureBinding(_safetyActionResult),
+  // 🆕 v1.50(01 §58 K476 · 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행.
+  FixturePaths.x1X1PlanStepResults: FixtureBinding(_safetyActionResult),
 
   // ── x2/ — 🆕 v1.22(01 §31 · K63 · K64) X2 재개 게이트 · 리포트 ──────────────
   FixturePaths.x2ResumeGateConservativeDefer: FixtureBinding(_resumeGateVm),

@@ -56,6 +56,12 @@ abstract final class LedgerOpenRefusalText {
     '앱을 다시 켜도 열리지 않으면 지원을 요청해 주세요. 백업 복원이 필요할 수 있으니 혼자 시작하지 마세요.',
   );
 
+  /// 🆕 v1.50(01 §58 · K477 · 01 §8 미결 325 ⓐ · 354 ⓓ) 거부 화면의 X1 비상 링크 글자(목적지 = `AppRoutes.x1MigrationEmergency`).
+  /// 🔴 그리는 때 = **실계좌 장부 ∧ 열리지 않음 ∧ 비상 복원(D9g)이 열린 판**뿐 — 그 전 조립은 그리지 않는다(비상 경로를 시작하면 옛
+  ///    폰만 끊기고 막다른 길에 선다) · 그때까지 [damagedLedger] «혼자 시작하지 마세요» 그대로 · 열리는 카드가 이 조건과 [damagedLedger]
+  ///    글자를 함께 다시 정한다. [of] 의 할 일 넷은 이 글자를 고르지 않는다(링크 = 할 일 아래 한 줄).
+  static const String x1EmergencyLink = '검증된 백업으로 되살리기 — 기기 이전(비상) 안내 보기';
+
   /// 까닭 [code](`LedgerOpenRefusalCodes` 다섯 ∪ `DB_OPEN_FAILED`) → 글자.
   ///
   /// [file] = 열지 못한 장부 · [damaged] = SQLite 가 파일이 손상됐다(또는 데이터베이스가 아니다)고 말했나.
