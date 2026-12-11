@@ -10,8 +10,12 @@
 // 🆕 미결 295(설계 13 §8 R315) — 있어야 할 원장이 없는 것도 같은 거부다(«온보딩 미완»이 아니다): 빈 파일 · 본체 없이 곁 파일만 · 볼 수
 //    없음(data_sync `ledgerFileExists`) · 두 파일이 서로의 표식([LedgerFiles.open] · [LedgerFiles.liveForBoot]) · 열린 원장의 파일이
 //    사라짐. 🔴 지우지도 다시 만들지도 않는다.
+// 🆕 미결 326(설계 13 §8 R346 · R315 ML2) — 원장 밖 표식: 표식 폴더(운영 = `noBackupFilesDir` · 원장 폴더 밖)의 빈 파일 둘
+//    [kLedgerStartedSimMarker] · [kLedgerStartedLiveMarker] — 그 원장의 모드 행을 읽은 깨어남([LedgerFiles.liveForBoot]) 뒤에 쓴다 ·
+//    🔴 앱은 지우지 않는다(«앱 데이터 지우기» 만 원장과 함께 지운다). 표식이 있는데 그 원장 파일이 없으면 «첫 실행»이 아니라 잃은 것이다
+//    (두 파일이 서로의 표식으로 못 가리는 셋 — 체험 중 모의만 · X1 새 폰(모의가 빈 채 실전)의 실전 · 두 파일 함께). 표식 폴더 없음 = 표식 0(시험).
 
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, File, FileSystemEntity, FileSystemEntityType;
 
 import 'package:core_engine/core_engine.dart' show LedgerOpenKind;
 import 'package:data_sync/data_sync.dart'
@@ -70,36 +74,58 @@ T _opened<T>(RunMode mode, T Function() open) {
   }
 }
 
+/// 🆕 미결 326(R346) — 모의 원장 표식(표식 폴더의 빈 파일 이름 · 모의 모드 행을 읽은 깨어남 뒤).
+const String kLedgerStartedSimMarker = 'aaq_started_sim';
+
+/// 🆕 미결 326(R346) — 실전 원장 표식(표식 폴더의 빈 파일 이름 · 실전 모드 행을 읽은 깨어남 뒤).
+const String kLedgerStartedLiveMarker = 'aaq_started_live';
+
+String _markerOf(RunMode mode) =>
+    mode == RunMode.live ? kLedgerStartedLiveMarker : kLedgerStartedSimMarker;
+
 /// 한 폴더 안의 sim · live 원장.
 class LedgerFiles {
-  LedgerFiles._(this.directory, this.sim, this._opener, this._clock);
+  LedgerFiles._(
+    this.directory,
+    this.sim,
+    this._opener,
+    this._clock,
+    this.markerDirectory,
+  );
 
   /// [directory] 를 만들고(없으면) sim 파일을 연다 — 🔴 못 하면 [LedgerOpenRefused](폴더를 못 만든 것도 · 원장이 열리지 않았다).
   ///
   /// 🔴 🆕 R315 — 실전 파일이 있는데 모의 파일이 없으면 만들지 않는다(실전 파일은 모의를 운영하던 폰에만 생긴다 → 모의를 잃은 것이다 ·
   /// 새로 만들면 CLOSE 표식도 온보딩 기록도 사라진다 · 🔵 모의를 지우는 길(DISCARD)은 아직 조립되지 않았다 — 그때 여기도 같이 정한다).
+  /// 🔴 🆕 미결 326(R346) — 모의 표식이 있는데 모의 파일이 없어도 만들지 않는다(체험 중 모의만 · 두 파일 함께 사라짐) ·
+  /// [markerDirectory] = 표식 폴더(운영 = `noBackupFilesDir` · null = 표식 0).
   factory LedgerFiles.open(
     String directory, {
     required Clock clock,
     LedgerOpener? opener,
+    String? markerDirectory,
   }) {
     final LedgerOpener o =
         opener ??
         (String d, RunMode m) =>
             openLocalLedger(d, m, clock: () => clock.nowUtc());
     if (!_exists(directory, RunMode.simInternal) &&
-        _exists(directory, RunMode.live)) {
+        (_exists(directory, RunMode.live) ||
+            _started(markerDirectory, RunMode.simInternal))) {
       _lost(RunMode.simInternal);
     }
     final Database sim = _opened<Database>(RunMode.simInternal, () {
       Directory(directory).createSync(recursive: true);
       return o(directory, RunMode.simInternal);
     });
-    return LedgerFiles._(directory, sim, o, clock);
+    return LedgerFiles._(directory, sim, o, clock, markerDirectory);
   }
 
   /// 원장 폴더.
   final String directory;
+
+  /// 🆕 미결 326(R346) — 원장 밖 표식 폴더(운영 = `noBackupFilesDir` · null = 표식을 보지도 쓰지도 않는다).
+  final String? markerDirectory;
 
   /// sim 원장(늘 열림).
   final Database sim;
@@ -136,17 +162,49 @@ class LedgerFiles {
   ///    기동 복구) → 닫힌 모의 옆에 실전 원장이 없거나 실전 모드 행이 없으면 «온보딩 전»이 아니라 잃은 것이다.
   /// 🔴 거꾸로 실전 파일이 있는데 두 원장 다 모드 행이 없으면 모의를 잃은 것이다(실전 파일은 모의 운영 중에만 생긴다).
   /// 🔴 열린 원장의 파일이 사라졌으면 그 연결에 쓰는 것은 프로세스와 함께 사라진다 — 그 원장으로 돌지 않는다(모의 · 실전 모두).
+  /// 🔴 🆕 미결 326(R346) — 실전 표식이 있는데 실전 파일이 없으면 잃은 것이다(X1 새 폰 = 모의가 빈 채 실전 — 위 표식으로는 못 가린다) ·
+  /// 거부 없이 끝나면 모드 행을 읽은 원장마다 표식을 쓴다(이미 있으면 그대로 · 쓰지 못함 = 거부).
   Database? liveForBoot() {
     _stillThere(RunMode.simInternal);
     if (_live != null) _stillThere(RunMode.live);
     final Database? live = liveIfExists();
-    final bool liveMode = live != null && _hasMode(live, RunMode.live);
-    if (liveMode) return live;
-    if (_simClosed) _lost(RunMode.live);
-    if (live != null && !_hasMode(sim, RunMode.simInternal)) {
-      _lost(RunMode.simInternal);
+    if (live == null && _started(markerDirectory, RunMode.live)) {
+      _lost(RunMode.live);
     }
+    final bool liveMode = live != null && _hasMode(live, RunMode.live);
+    if (!liveMode) {
+      if (_simClosed) _lost(RunMode.live);
+      if (live != null && !_hasMode(sim, RunMode.simInternal)) {
+        _lost(RunMode.simInternal);
+      }
+    }
+    _markStarted(liveMode: liveMode);
     return live;
+  }
+
+  /// 🆕 미결 326(R346) — 표식이 있나(표식 폴더 없음 = 없다 · 🔴 그 자리에 무엇이든 있으면 있다 · 볼 수 없음 = 거부).
+  static bool _started(String? markers, RunMode mode) =>
+      markers != null &&
+      _opened(
+        mode,
+        () =>
+            FileSystemEntity.typeSync(
+              '$markers/${_markerOf(mode)}',
+              followLinks: false,
+            ) !=
+            FileSystemEntityType.notFound,
+      );
+
+  /// 🆕 미결 326(R346) — 모드 행을 읽은 깨어남 뒤 표식(실전 = [liveMode] · 모의 = 모의 모드 행이 있을 때) · 🔴 지우는 길 0.
+  void _markStarted({required bool liveMode}) {
+    final String? markers = markerDirectory;
+    if (markers == null) return;
+    void mark(RunMode mode) => _opened(
+      mode,
+      () => File('$markers/${_markerOf(mode)}').createSync(recursive: true),
+    );
+    if (liveMode) mark(RunMode.live);
+    if (_hasMode(sim, RunMode.simInternal)) mark(RunMode.simInternal);
   }
 
   /// 🆕 R315 — [db] 가 이 묶음의 원장인데 그 파일이 사라졌나([liveForBoot] 가 본 뒤 — 화면 상태를 비우는 자리).

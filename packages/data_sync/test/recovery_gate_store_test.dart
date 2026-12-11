@@ -384,6 +384,25 @@ void main() {
       },
     );
 
+    test('🆕 미결 325 ⓑ(R346) recoveryApprovedOf = 이 기기 마지막 복구의 승인 2 DONE 뿐 — 다른 기기 · 체크리스트까지 = false', () {
+      clean('2026-11-17');
+      clean('2026-11-18');
+      clock.at = _k('2026-11-18', 16);
+      expect(recoveryApprovedOf(db, 'dev-other'), isFalse, reason: '복구 없음');
+      expect(recoveryApprovedOf(db, 'dev-new'), isFalse);
+      expect(
+        gate().confirmChecklist(decisionId: 'd-c', config: _config),
+        isNull,
+      );
+      expect(recoveryApprovedOf(db, 'dev-new'), isFalse, reason: '체크리스트까지');
+      expect(
+        gate().confirmBiometric(decisionId: 'd-b', config: _config),
+        isNull,
+      );
+      expect(recoveryApprovedOf(db, 'dev-new'), isTrue);
+      expect(recoveryApprovedOf(db, 'dev-other'), isFalse);
+    });
+
     test('막힘 중 승인 = 막는 코드 · 쓰기 0', () {
       clean('2026-11-17');
       clean('2026-11-18');
