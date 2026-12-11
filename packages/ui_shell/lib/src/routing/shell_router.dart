@@ -317,7 +317,13 @@ class ShellLinkPage extends ConsumerWidget {
             ),
         ],
       ),
-      body: ShellRouteBody(link: link),
+      // 하단 탭바가 없는 링크 화면 — 본문이 시스템 내비게이션 바(홈·뒤로 가기) 밑으로
+      // 들어가지 않게 셸이 안전 영역을 맡는다(Android 15+ edge-to-edge 강제 · 위 = AppBar 몫).
+      body: SafeArea(
+        key: const Key('s01-link-safe'),
+        top: false,
+        child: ShellRouteBody(link: link),
+      ),
     );
   }
 }

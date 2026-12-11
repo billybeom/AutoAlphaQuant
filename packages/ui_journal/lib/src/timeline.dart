@@ -861,7 +861,13 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       expand: false,
       builder: (BuildContext ctx, ScrollController sc) => ListView(
         controller: sc,
-        padding: const EdgeInsets.all(16),
+        // 아래 = 시스템 내비게이션 바 높이만큼 더 — 끝까지 펼쳐도 «적용» 버튼이 가려지지 않게.
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(ctx).bottom,
+        ),
         children: <Widget>[
           // ── Header ──
           Row(
