@@ -583,10 +583,7 @@ void main() {
         matching: find.byType(ListView),
       ),
     );
-    expect(
-      sheetList.padding,
-      const EdgeInsets.fromLTRB(16, 16, 16, 16 + 48),
-    );
+    expect(sheetList.padding, const EdgeInsets.fromLTRB(16, 16, 16, 16 + 48));
 
     // The apply button, scrolled to the end, sits above the bar.
     final Finder sheetScroll = find.byType(Scrollable).last;
