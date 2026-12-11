@@ -525,6 +525,95 @@ void main() {
       expect(withRun.scanSlotId, isNull);
       expect(withRun.restore, isNotNull);
     });
+
+    // 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 받다 꺼짐 = 이 폰 받기가 클레임 앞까지 갔고(표식) 놓은 live 는 있는데 복구 행 0.
+    test('🔴 live 있음 ∧ 받기 표식 = 받다 꺼짐 머리 · 비상 이전 안내 고지 · 같은 코드 · 칸 0(놓은 원장을 지우는 길 0)', () {
+      final X1RecoveryVm vm = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+          liveExists: true,
+          planReceiveClaimed: true,
+        ),
+      );
+      expect(vm.headline, X1ScreenTexts.planReceiveInterrupted);
+      expect(vm.noticeText, X1ScreenTexts.planReceiveInterruptedNotice);
+      expect(vm.reasonCode, X1RestoreResultCodes.liveExists);
+      expect(vm.level, UiLevel.blocked);
+      expect(vm.scanSlotId, isNull);
+      expect(vm.startAction, isNull);
+      expect(vm.recoveryCodeSlotId, isNull);
+      expect(vm.steps, isEmpty);
+      expect(vm.restore, isNull);
+      // 🔴 «같은 QR 다시»는 안내하지 않는다(앱 데이터를 지우면 기기 id 가 바뀐다) — 비상 이전으로.
+      expect(X1ScreenTexts.planReceiveInterruptedNotice, contains('비상 이전'));
+      expect(X1ScreenTexts.planReceiveInterruptedNotice, isNot(contains('QR')));
+    });
+
+    test(
+      '받기 표식이 있어도 live 없음 = 스캔 칸 그대로 · 복구 있음 · 조립 없음 · 비상 갈래 = 표식을 보지 않는다',
+      () {
+        final X1RecoveryVm scan = x1RecoveryVmOf(
+          X1RecoveryFacts(
+            routeKind: MigrationKind.plan,
+            nowUtc: _now,
+            planReceiveRunnable: true,
+            planReceiveClaimed: true,
+          ),
+        );
+        expect(scan.headline, X1ScreenTexts.planReceive);
+        expect(scan.scanSlotId, X1SlotIds.ticketQrScan);
+        expect(scan.noticeText, X1ScreenTexts.planReceiveNotice);
+        X1RecoveryVm without(X1RecoveryFacts Function(bool) f) {
+          final X1RecoveryVm a = x1RecoveryVmOf(f(false));
+          final X1RecoveryVm b = x1RecoveryVmOf(f(true));
+          expect(b, a);
+          return b;
+        }
+
+        final X1RecoveryVm run = without(
+          (bool c) => X1RecoveryFacts(
+            routeKind: MigrationKind.plan,
+            nowUtc: _now,
+            planReceiveRunnable: true,
+            liveExists: true,
+            planReceiveClaimed: c,
+            run: X1RecoveryRunFacts(
+              runId: _run,
+              kind: MigrationKind.plan,
+              manifest: _manifest,
+              gapRebuilt: false,
+            ),
+          ),
+        );
+        expect(run.restore, isNotNull);
+        expect(
+          without(
+            (bool c) => X1RecoveryFacts(
+              routeKind: MigrationKind.plan,
+              nowUtc: _now,
+              liveExists: true,
+              planReceiveClaimed: c,
+            ),
+          ).headline,
+          X1ScreenTexts.planBlocked,
+        );
+        expect(
+          without(
+            (bool c) => X1RecoveryFacts(
+              routeKind: MigrationKind.emergency,
+              nowUtc: _now,
+              emergencyRunnable: true,
+              planReceiveRunnable: true,
+              liveExists: true,
+              planReceiveClaimed: c,
+            ),
+          ).reasonCode,
+          X1RestoreResultCodes.liveExists,
+        );
+      },
+    );
   });
 
   group('새 폰', () {

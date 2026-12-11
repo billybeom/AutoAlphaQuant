@@ -134,7 +134,13 @@ class OperatorRuntime {
            JobCalendars(
              kr: frozenExchangeCalendar(Market.kr),
              us: frozenExchangeCalendar(Market.us),
-           );
+           ) {
+    // 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 374 ⓔ) — 받기 접수 = 놓은 원장으로 엔진 깨어남 한 번(기동 판정이 live 를 다시 찾는다 ·
+    //    다음 알람을 기다리지 않는다 · 기다리지 않는다).
+    x1PlanReceive?.received.addListener(_wakeAfterReceive);
+  }
+
+  void _wakeAfterReceive() => unawaited(wakeNow());
 
   /// 🆕 E11p3d-2(R109) — 시장 달력(감시 보드 · 엔진과 같은 동결 달력).
   final JobCalendars calendars;

@@ -4,15 +4,20 @@
 // 🔵 잡는 것: ① 첫 화면 재시작 링크 = 기기 원장 읽기 조립 있음 ⇔ 링크 ② 로그인 전(연결 전 · 세션 없음) = 로그인 자리 하나 · 망 0
 //    ③ 로그인 뒤 = 기기 원장 요약 · 리스 · 분기(구 폰 쥠 = 계획 · 비상 · 갭 ≥ 운영 설정 기준 = 신규 온보딩) ④ 신뢰 시각 모름 =
 //    한 번 다시 잰다 ⑤ 이 폰이 쥠 + sim 비상 회수 기록 = 이어 하기 ⑥ 원장 못 읽음 = 모름 ⑦ poke = 다시 읽기(로그인 뒤)
-//    ⑧ 앱 안: O-00 링크 → R-01 화면 · 로그인 자리 = 연결 전 ② 칸 + «연결 확인» · 연결 뒤 ③ 칸 + «로그인» · 제출 = 설정 동작 결과 글자.
+//    ⑧ 앱 안: O-00 링크 → R-01 화면 · 로그인 자리 = 연결 전 ② 칸 + «연결 확인» · 연결 뒤 ③ 칸 + «로그인» · 제출 = 설정 동작 결과 글자
+//    ⑨ 🆕 D9f2b2a(R348 · 미결 389) 이 폰이 쥠 + 받기 표식 · 실전 원장의 이 기기 계획 복구 = «계획 이전 이어 하기»(사실 = 원장 밖 표식 ·
+//    실전 원장 · 다른 기기 · 비상 복구 = 아니다).
 // 🔴 시험 값은 이어 붙여 만든다.
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_operator_android/app/operator_onboarding.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_shell.dart';
+import 'package:app_operator_android/app/operator_x1_receive.dart'
+    show kX1ReceiveClaimingMarker;
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operations_loader.dart';
 import 'package:app_operator_android/main.dart';
@@ -25,6 +30,8 @@ import 'package:app_operator_android/secret/supabase_sql_field.dart'
     show SupabaseSqlField;
 import 'package:core_engine/core_engine.dart'
     show
+        BackupManifest,
+        MigrationKind,
         OperationsConfig,
         RestartFacts,
         RestartTexts,
@@ -36,6 +43,7 @@ import 'package:data_sync/data_sync.dart'
     show
         RecoveryCardState,
         SqliteRecoveryCardStore,
+        SqliteRecoveryJournal,
         SqliteX1EmergencyStore,
         SupabaseAuth,
         SupabaseDeviceLedger,
@@ -48,6 +56,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         LinkAction,
         OnboardingStartVm,
         OnboardingTrack,
+        OperatingMode,
         RestartVm;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -165,10 +174,11 @@ void main() {
     bool ledger = true,
     Future<bool> Function()? refresh,
     Future<SupabaseRoundTripState> Function()? roundTrip,
+    LedgerFiles? on,
   }) {
     final SupabaseAuth auth = SupabaseAuth(net.client, vault, clock: clock);
     return OperatorRuntime(
-      files: files,
+      files: on ?? files,
       clock: clock,
       deviceId: _me,
       trusted: trusted,
@@ -357,6 +367,111 @@ void main() {
     expect(resume.leaseGate!.state, GateState.pass);
     expect(_links(resume), <String>[AppRoutes.x1MigrationEmergency]);
     expect(resume.branches.single.label, RestartTexts.branchEmergencyResume);
+  });
+
+  // 🆕 D9f2b2a(R348 · 미결 389) — 계획 받기 = 논스 클레임으로 리스가 이 폰에 왔다(비상 회수 · 첫 클레임 기록 0).
+  test('🔴 이 폰이 쥠 — 받기 표식 = «계획 이전 이어 하기» + 끝나지 않음 줄 · 실전 원장에 이 기기 계획 복구 = 그 링크(줄 0) · 다른 기기 · 비상 복구 = 그대로', () async {
+    final DateTime now = clock.nowUtc();
+    net
+      ..devices = <Object?>[
+        _device(
+          'dev-old',
+          '거실 폰',
+          status: 'RETIRED',
+          seen: now.subtract(const Duration(hours: 1)),
+        ),
+        _device(_me, '새 폰'),
+      ]
+      ..lease = <Object?>[_leaseRow(_me, now.add(const Duration(hours: 1)))];
+    Future<RestartVm> read({
+      bool marker = false,
+      List<(String, MigrationKind)> runs = const <(String, MigrationKind)>[],
+    }) async {
+      final String root = tempLedgerDir().path;
+      final LedgerFiles on = LedgerFiles.open(
+        '$root/engine',
+        clock: clock,
+        markerDirectory: root,
+      );
+      addTearDown(on.close);
+      if (marker) File('$root/$kX1ReceiveClaimingMarker').writeAsStringSync('');
+      for (final (String device, MigrationKind kind) in runs) {
+        final ({String? runId, String? rejectCode}) s =
+            SqliteRecoveryJournal(
+              on.openLive(),
+              deviceId: device,
+              trusted: trusted,
+            ).start(
+              kind: kind,
+              operatingMode: OperatingMode.autoTrade,
+              decisionId: 'D-$device',
+              operatorEpoch: 4,
+              manifest: BackupManifest(
+                sha256: 'a' * 64,
+                chainHash: '3f9a1c07${'0' * 56}',
+                authoredDate: '2026-12-07',
+                schemaVersion: 1,
+                hashFormatVersion: 1,
+                operatorEpoch: 3,
+                writerDeviceId: 'dev-old',
+              ),
+            );
+        expect(s.rejectCode, isNull);
+      }
+      return OperatorOnboardingRepository(runtime(on: on)).watchRestart().first;
+    }
+
+    void lost(RestartVm vm, String why) {
+      expect(_links(vm), <String>[AppRoutes.x1MigrationEmergency], reason: why);
+      expect(
+        vm.ledgerLines,
+        contains(RestartTexts.revokeAnswerLost),
+        reason: why,
+      );
+    }
+
+    const List<LinkAction> plan = <LinkAction>[
+      LinkAction(
+        label: RestartTexts.branchPlanResume,
+        deepLink: AppRoutes.x1MigrationPlan,
+      ),
+    ];
+    lost(await read(), '사실 0 = D-04 그대로');
+    final RestartVm cut = await read(marker: true);
+    expect(cut.branches, plan);
+    expect(cut.ledgerLines, <String>[
+      '구 폰: 거실 폰(Android)',
+      RestartTexts.lastSeen(now.subtract(const Duration(hours: 1))),
+      RestartTexts.thisPhoneHolds,
+      RestartTexts.planReceiveUnfinished,
+    ]);
+    final RestartVm done = await read(
+      runs: <(String, MigrationKind)>[(_me, MigrationKind.plan)],
+    );
+    expect(done.branches, plan);
+    expect(
+      done.ledgerLines,
+      isNot(contains(RestartTexts.planReceiveUnfinished)),
+    );
+    expect(done.ledgerLines, isNot(contains(RestartTexts.revokeAnswerLost)));
+    lost(
+      await read(
+        runs: <(String, MigrationKind)>[('dev-other', MigrationKind.plan)],
+      ),
+      '다른 기기 복구',
+    );
+    lost(
+      await read(
+        runs: <(String, MigrationKind)>[(_me, MigrationKind.emergency)],
+      ),
+      '이 기기 비상 복구',
+    );
+    // 실전 원장 없음 · 표식 폴더 없음(기본 묶음) = 사실 0.
+    expect(files.markerDirectory, isNull);
+    lost(
+      await OperatorOnboardingRepository(runtime()).watchRestart().first,
+      '표식 폴더 없음',
+    );
   });
 
   test('원장을 못 읽음(5xx) = 모름 · 분기 0', () async {

@@ -15,6 +15,10 @@
 //    `RecoveryCardTexts.heldByOther` 가 비상 이전으로 안내). 🆕 계약 v1.39(앱 01 §48 K349 ⑤ ⑥) — 갭 분기 = 비상 이전 먼저
 //    ([RestartTexts.branchRevokeFirst] → `x1MigrationEmergency`) · 고지 = 새로 시작은 이어받지 않음([RestartTexts.freshNotice] — D-U1
 //    승계 구현 0 · 거짓 고지 정정) · 계획 · 비상 분기 고지는 [RestartTexts.inherit] 그대로.
+// 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 389) — 계획 받기는 논스 클레임으로 리스를 새 폰에 옮긴다 → 이 폰이 쥠 ∧ (이 폰 실전 원장에
+//    이 기기 계획 복구 있음 ∨ 비상 회수 기록 없이 계획 받기가 클레임 앞까지 갔음(원장 밖 표식 — 받다 꺼짐)) = «계획 이전 이어 하기»
+//    (`x1MigrationPlan` · 구 폰 줄 = 은퇴한 다른 기기 가운데 마지막 접속이 가장 늦은 것 · 응답 유실 줄 0 — 비상 회수가 아니다 ·
+//    받다 꺼짐 = «받기가 끝나지 않았다» 줄).
 // 🔴 킬스위치 · 차단 플래그 = 켜진 그대로 승계(«초기화» 선택지 0) — 분기가 있으면 고지가 늘 붙는다(C-50 ⑬).
 // 🔴 돈 · 안전 수치 새로 정함 0 — 갭 기준 = 운영 설정 `resume.backup_gap_days`(재개 사다리 · 잠정 7) 그대로.
 
@@ -35,6 +39,9 @@ const String kRestartLeaseGateCode = 'X3_LEASE';
 
 /// `app_device.status` 회수됨(배치 D CHECK).
 const String kDeviceStatusRevoked = 'REVOKED';
+
+/// 🆕 D9f2b2a(R348) — `app_device.status` 은퇴함(배치 D CHECK · 계획 이전 `device_retire`).
+const String kDeviceStatusRetired = 'RETIRED';
 
 /// R-01 글자.
 abstract final class RestartTexts {
@@ -123,6 +130,13 @@ abstract final class RestartTexts {
   /// 분기 — 비상 회수 뒤 이어 하기.
   static const String branchEmergencyResume = '비상 이전 이어 하기';
 
+  /// 🆕 D9f2b2a(R348 · 미결 389) — 분기 — 계획 받기 뒤(복구 · 끊긴 받기) 이어 하기.
+  static const String branchPlanResume = '계획 이전 이어 하기';
+
+  /// 🆕 D9f2b2a(R348 · 미결 389) — 이 폰의 계획 받기가 클레임 앞까지 갔는데 복구가 없다(받다 꺼짐 · 서버는 리스를 넘겼을 수 있다).
+  static const String planReceiveUnfinished =
+      '이 폰의 계획 이전 받기가 끝나지 않았습니다 — 옛 폰 화면의 넘김 QR 을 다시 읽으십시오';
+
   /// 🆕 리뷰 3차 D-04(미결 236 ⓓ) — 이 폰이 쥐었는데 이 폰에 회수 · 첫 클레임 기록이 없음(회수 응답 유실).
   static const String revokeAnswerLost =
       '이 폰에 비상 회수 기록이 없는데 서버는 이 폰을 운영 기기로 적었습니다 — 비상 회수의 응답을 받지 못했을 수 있습니다. '
@@ -204,6 +218,8 @@ class RestartFacts {
     this.backupGapDays,
     this.emergencyStarted = false,
     this.firstClaimRecorded = false,
+    this.planRecovery = false,
+    this.planReceiveClaimed = false,
   });
 
   /// 이 기기에 Supabase 로그인 세션이 있다(접근 토큰을 얻었다).
@@ -227,6 +243,12 @@ class RestartFacts {
   /// 🆕 리뷰 3차 D-04(미결 236 ⓓ) — 이 폰에 첫 클레임 기록이 있다(sim `command_inbox` `ONBOARDING_RECOVERY_CARD` 마지막 행이
   /// 실행됨 · 대기 — O-04 ⑤ · R229). 없음(기본) = 이 폰이 리스를 쥔 까닭을 이 폰이 모른다.
   final bool firstClaimRecorded;
+
+  /// 🆕 D9f2b2a(R348 · 미결 389) — 이 폰 실전 원장의 이 기기 마지막 복구가 계획 이전이다(계획 받기가 원장을 놓고 복구를 시작했다).
+  final bool planRecovery;
+
+  /// 🆕 D9f2b2a(R348 · 미결 389 · 374 ⓔ) — 이 폰의 계획 받기가 클레임 바로 앞까지 갔다(원장 밖 표식 · 복구가 생기면 지운다).
+  final bool planReceiveClaimed;
 }
 
 GateBadge _gate(GateState s, String label) =>
@@ -285,6 +307,8 @@ RestartVm restartVmOf(RestartFacts f) {
       me,
       emergencyStarted: f.emergencyStarted,
       firstClaimRecorded: f.firstClaimRecorded,
+      planRecovery: f.planRecovery,
+      planReceiveClaimed: f.planReceiveClaimed,
     );
   }
   RestartDevice? old;
@@ -328,13 +352,19 @@ RestartVm restartVmOf(RestartFacts f) {
 
 /// 이 폰이 리스를 쥠 — 이 폰의 비상 회수 기록이 있으면 비상 이전 이어 하기(구 폰 줄 = 회수된 다른 기기 가운데
 /// 마지막 접속이 가장 늦은 것 · 없으면 줄 0) · 🆕 회수 · 첫 클레임 기록이 둘 다 없으면(회수 응답 유실 · D-04) 같은 링크 + 안내 줄 ·
-/// 첫 클레임 기록이 있으면 분기 0(이미 운영 기기).
+/// 첫 클레임 기록이 있으면 분기 0(이미 운영 기기) · 🆕 D9f2b2a(미결 389) 계획 복구 있음 · 비상 회수 기록 없이 받기 표식 있음 =
+/// 계획 이전 이어 하기(위 판정보다 먼저 — 복구가 있으면 비상 회수 기록이 있어도).
 RestartVm _mine(
   RestartLedger l,
   String me, {
   required bool emergencyStarted,
   required bool firstClaimRecorded,
+  required bool planRecovery,
+  required bool planReceiveClaimed,
 }) {
+  if (planRecovery || (!emergencyStarted && planReceiveClaimed)) {
+    return _minePlan(l, me, unfinished: !planRecovery);
+  }
   if (!emergencyStarted && firstClaimRecorded) {
     return RestartVm(
       headline: RestartTexts.headline,
@@ -343,16 +373,7 @@ RestartVm _mine(
       branches: const <LinkAction>[],
     );
   }
-  RestartDevice? revoked;
-  for (final RestartDevice d in l.devices) {
-    if (d.deviceId == me || d.status != kDeviceStatusRevoked) continue;
-    final DateTime? a = d.lastSeenAtUtc;
-    final DateTime? b = revoked?.lastSeenAtUtc;
-    if (revoked == null || (a != null && (b == null || a.isAfter(b)))) {
-      revoked = d;
-    }
-  }
-  final RestartDevice? old = revoked;
+  final RestartDevice? old = _latestOther(l, me, kDeviceStatusRevoked);
   return RestartVm(
     headline: RestartTexts.headline,
     ledgerLines: <String>[
@@ -372,4 +393,43 @@ RestartVm _mine(
     ],
     inheritNotice: RestartTexts.inherit,
   );
+}
+
+/// 🆕 D9f2b2a(R348 · 미결 389) — 이 폰이 쥠 ∧ 계획 받기 뒤 — 계획 복구 화면 링크(구 폰 줄 = 은퇴한 다른 기기 가운데 마지막 접속이 가장
+/// 늦은 것 · 없으면 줄 0) · [unfinished] = 복구 없이 받기 표식만(받다 꺼짐 — 다시 읽기 줄).
+RestartVm _minePlan(RestartLedger l, String me, {required bool unfinished}) {
+  final RestartDevice? old = _latestOther(l, me, kDeviceStatusRetired);
+  return RestartVm(
+    headline: RestartTexts.headline,
+    ledgerLines: <String>[
+      if (old != null) ...<String>[
+        RestartTexts.oldPhone(old.label, old.platform),
+        RestartTexts.lastSeen(old.lastSeenAtUtc),
+      ],
+      RestartTexts.thisPhoneHolds,
+      if (unfinished) RestartTexts.planReceiveUnfinished,
+    ],
+    leaseGate: _gate(GateState.pass, RestartTexts.gatePass),
+    branches: const <LinkAction>[
+      LinkAction(
+        label: RestartTexts.branchPlanResume,
+        deepLink: AppRoutes.x1MigrationPlan,
+      ),
+    ],
+    inheritNotice: RestartTexts.inherit,
+  );
+}
+
+/// [status] 인 다른 기기 가운데 마지막 접속이 가장 늦은 것(접속 모름 = 아는 것보다 오래된 쪽 · 없음 = null).
+RestartDevice? _latestOther(RestartLedger l, String me, String status) {
+  RestartDevice? best;
+  for (final RestartDevice d in l.devices) {
+    if (d.deviceId == me || d.status != status) continue;
+    final DateTime? a = d.lastSeenAtUtc;
+    final DateTime? b = best?.lastSeenAtUtc;
+    if (best == null || (a != null && (b == null || a.isAfter(b)))) {
+      best = d;
+    }
+  }
+  return best;
 }

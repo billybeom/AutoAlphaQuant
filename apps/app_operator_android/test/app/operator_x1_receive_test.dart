@@ -3,7 +3,9 @@
 // 🔵 잡는 것: ① 포트 없음(GitHub 저장소 연결 전) = 막힘 오류 · 받기 자리 0 ② 🔴 실 몸통(data_sync) 거부 = 엔진 글자 · 클레임 0 ·
 //    받기 자리 비움 · live 있음 = X1_LIVE_EXISTS ③ 접수 = 결과 OK · 실행 id = 복구 run · 신호 하나 · 몸통 = 엔진 원장 폴더 · 그 모드
 //    ④ 거부 · 오류 = 신호 0 · 자리 비움 · 다시 = 다시 부른다 ⑤ 겹쳐 누름 = 같은 Future ⑥ 포트 조립 = 저장소 이름 + 토큰 둘 다
-//    ⑦ 🔴 화면 — 받기 흐름 + 스캔 칸 = 받기 준비(스캔 칸) · 하나라도 없으면 막힘 문장 · 접수 = live 를 다시 찾아 복구 화면으로.
+//    ⑦ 🔴 화면 — 받기 흐름 + 스캔 칸 = 받기 준비(스캔 칸) · 하나라도 없으면 막힘 문장 · 접수 = live 를 다시 찾아 복구 화면으로
+//    ⑧ 🆕 D9f2b2a(R348 · 미결 374 ⓔ · 389) 클레임 앞 표식 = 몸통이 클레임 바로 앞에서 쓴다 · 접수 = 지움 · 거부 · 오류 = 그대로 ·
+//    못 씀 = 그대로 던진다 · 폴더 없음 = 0 · 화면 = live 있음 ∧ 표식 = 받다 꺼짐 안내 · 접수 = 엔진 깨어남 한 번.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -147,6 +149,7 @@ void main() {
   OperatorX1PlanReceive make({
     X1ReceivePortsOf? portsOf,
     X1ReceiveBody? body,
+    String? marker,
   }) => body == null
       ? OperatorX1PlanReceive(
           deviceId: _dev,
@@ -154,6 +157,7 @@ void main() {
           trusted: trusted,
           clock: clock,
           ports: portsOf ?? ports,
+          markerDirectory: marker,
         )
       : OperatorX1PlanReceive(
           deviceId: _dev,
@@ -161,6 +165,7 @@ void main() {
           trusted: trusted,
           clock: clock,
           ports: portsOf ?? ports,
+          markerDirectory: marker,
           body: body,
         );
 
@@ -520,6 +525,8 @@ void main() {
         rt(receive: cr),
         planReceiveScanSlot: true,
       );
+      // 🆕 D9f2b2a — 실행 묶음이 늘 듣는 하나(접수 = 엔진 깨어남) · 화면 듣기는 그 위에 늘고 준다.
+      expect(cr.signal.listeners, 1);
       final StreamSubscription<X1RecoveryVm> a = repo
           .watchPlanRecovery()
           .listen((_) {});
@@ -527,11 +534,231 @@ void main() {
           .watchEmergencyRecovery()
           .listen((_) {});
       await pumpEventQueue();
-      expect(cr.signal.listeners, 2);
+      expect(cr.signal.listeners, 3);
       await a.cancel();
-      expect(cr.signal.listeners, 1);
+      expect(cr.signal.listeners, 2);
       await b.cancel();
-      expect(cr.signal.listeners, 0);
+      expect(cr.signal.listeners, 1);
+    });
+  });
+
+  // 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 374 ⓔ · 389).
+  group('🆕 받다 꺼짐 표식 · 접수 뒤 엔진 깨어남', () {
+    late String marker;
+    setUp(() => marker = '${tempLedgerDir().path}/no_backup');
+
+    String markerPath() => '$marker/$kX1ReceiveClaimingMarker';
+
+    test('표식 = 원장 밖 폴더의 빈 파일 하나 · 있나 = 그 자리에 무엇이든(폴더 없음 · null = 없다)', () {
+      expect(kX1ReceiveClaimingMarker, 'aaq_x1_receive_claiming');
+      expect(x1ReceiveClaimed(null), isFalse);
+      expect(x1ReceiveClaimed(marker), isFalse);
+      Directory(marker).createSync(recursive: true);
+      expect(x1ReceiveClaimed(marker), isFalse);
+      File(markerPath()).writeAsStringSync('');
+      expect(x1ReceiveClaimed(marker), isTrue);
+      File(markerPath()).deleteSync();
+      Directory(markerPath()).createSync();
+      expect(x1ReceiveClaimed(marker), isTrue);
+    });
+
+    test('🔴 클레임 앞(몸통이 부름) = 표식 씀(폴더도 만든다) · 접수 = 지움 · 신호 하나', () async {
+      final List<bool> during = <bool>[];
+      final OperatorX1PlanReceive r = make(
+        marker: marker,
+        body: (SqliteX1PlanReceiver rec, String p, OperatingMode m) async {
+          during.add(x1ReceiveClaimed(marker));
+          rec.beforeClaim!();
+          during.add(x1ReceiveClaimed(marker));
+          expect(File(markerPath()).lengthSync(), 0);
+          return (runId: 'rec-1', code: null);
+        },
+      );
+      expect(r.markerDirectory, marker);
+      final SafetyActionResult res = await r.receive(
+        'qr',
+        operatingMode: OperatingMode.autoTrade,
+      );
+      expect(res.level, UiLevel.ok);
+      expect(during, <bool>[false, true]);
+      expect(x1ReceiveClaimed(marker), isFalse);
+      expect(r.received.value, 1);
+    });
+
+    test('🔴 클레임 뒤 거부 · 몸통 오류 = 표식 그대로(서버가 리스를 넘겼을 수 있다) · 클레임 앞 거부 = 표식 0 · 다음 접수 = 지움', () async {
+      int calls = 0;
+      final OperatorX1PlanReceive r = make(
+        marker: marker,
+        body: (SqliteX1PlanReceiver rec, String p, OperatingMode m) async {
+          calls++;
+          switch (calls) {
+            case 1:
+              return (runId: null, code: X1ReceiveLocalCodes.ticketUnreadable);
+            case 2:
+              rec.beforeClaim!();
+              return (
+                runId: null,
+                code: LeaseHandoverResultCodes.ticketInvalid,
+              );
+            case 3:
+              rec.beforeClaim!();
+              throw StateError('클레임 뒤 오류(주입)');
+            default:
+              return (runId: 'rec-2', code: null);
+          }
+        },
+      );
+      Future<SafetyActionResult> go() =>
+          r.receive('q', operatingMode: OperatingMode.autoTrade);
+      expect((await go()).reasonCode, X1ReceiveLocalCodes.ticketUnreadable);
+      expect(x1ReceiveClaimed(marker), isFalse);
+      expect((await go()).reasonCode, LeaseHandoverResultCodes.ticketInvalid);
+      expect(x1ReceiveClaimed(marker), isTrue);
+      await expectLater(go(), throwsStateError);
+      expect(x1ReceiveClaimed(marker), isTrue);
+      expect(r.received.value, 0);
+      // 같은 QR 다시(서버 같은 기기 갈래) = 접수 → 지움.
+      expect((await go()).level, UiLevel.ok);
+      expect(x1ReceiveClaimed(marker), isFalse);
+      expect(r.received.value, 1);
+    });
+
+    test(
+      '🔴 표식을 쓰지 못함 = 그대로 던진다(몸통 → 받기 · 클레임 0 은 data_sync) · 신호 0 · 자리 비움',
+      () async {
+        Directory(markerPath()).createSync(recursive: true);
+        late OperatorX1PlanReceive r;
+        r = make(
+          marker: marker,
+          body: (SqliteX1PlanReceiver rec, String p, OperatingMode m) async {
+            litter(r);
+            rec.beforeClaim!();
+            return (runId: 'rec-x', code: null);
+          },
+        );
+        await expectLater(
+          r.receive('q', operatingMode: OperatingMode.autoTrade),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(r.received.value, 0);
+        expectWiped(r);
+      },
+    );
+
+    test('표식 폴더 없음(null) = 쓰지도 지우지도 않는다', () async {
+      final OperatorX1PlanReceive r = make(
+        body: (SqliteX1PlanReceiver rec, String p, OperatingMode m) async {
+          rec.beforeClaim!();
+          return (runId: 'rec-1', code: null);
+        },
+      );
+      expect(r.markerDirectory, isNull);
+      expect(
+        (await r.receive('q', operatingMode: OperatingMode.autoTrade)).level,
+        UiLevel.ok,
+      );
+      expect(
+        Directory(files.directory)
+            .listSync(recursive: true)
+            .where(
+              (FileSystemEntity e) => e.path.contains(kX1ReceiveClaimingMarker),
+            ),
+        isEmpty,
+      );
+    });
+
+    test(
+      '🔴 접수 = 엔진 깨어남 한 번(기다리지 않는다) · 거부 · 오류 = 0 · 창구 없음 = 그대로 접수',
+      () async {
+        int calls = 0;
+        final OperatorX1PlanReceive r = make(
+          body: (SqliteX1PlanReceiver rec, String p, OperatingMode m) async {
+            calls++;
+            if (calls == 2) throw StateError('몸통 오류(주입)');
+            return calls == 3
+                ? (runId: null, code: X1ReceiveLocalCodes.backupFetchFailed)
+                : (runId: 'rec-$calls', code: null);
+          },
+        );
+        final OperatorRuntime runtime = OperatorRuntime(
+          files: files,
+          clock: clock,
+          trusted: trusted,
+          deviceId: _dev,
+          x1PlanReceive: r,
+        );
+        // 창구 없음(플랫폼 밖) = 접수는 그대로.
+        expect(
+          (await r.receive('q', operatingMode: OperatingMode.autoTrade)).level,
+          UiLevel.ok,
+        );
+        final Completer<void> hold = Completer<void>();
+        int wakes = 0;
+        runtime.attachWake(() {
+          wakes++;
+          return hold.future;
+        });
+        await expectLater(
+          r.receive('q', operatingMode: OperatingMode.autoTrade),
+          throwsStateError,
+        );
+        expect(
+          (await r.receive(
+            'q',
+            operatingMode: OperatingMode.autoTrade,
+          )).reasonCode,
+          X1ReceiveLocalCodes.backupFetchFailed,
+        );
+        expect(wakes, 0);
+        // 깨어남이 끝나지 않아도 접수는 끝난다(기다리지 않는다).
+        expect(
+          (await r.receive(
+            'q',
+            operatingMode: OperatingMode.autoTrade,
+          )).actionRunId,
+          'rec-4',
+        );
+        expect(wakes, 1);
+        hold.complete();
+        await pumpEventQueue();
+        expect(wakes, 1);
+      },
+    );
+
+    test('🔴 화면 — live 있음 ∧ 표식 = 받다 꺼짐 안내(같은 코드) · 표식 없음 = X1_LIVE_EXISTS 그대로 · live 없음 = 스캔 칸', () async {
+      final Directory dir = tempLedgerDir();
+      final LedgerFiles marked = LedgerFiles.open(
+        dir.path,
+        clock: clock,
+        markerDirectory: marker,
+      );
+      addTearDown(marked.close);
+      final OperatorRuntime runtime = OperatorRuntime(
+        files: marked,
+        clock: clock,
+        trusted: trusted,
+        deviceId: _dev,
+        x1PlanReceive: make(marker: marker),
+      );
+      Future<X1RecoveryVm> read() => OperatorMigrationRepository(
+        runtime,
+        planReceiveScanSlot: true,
+      ).watchPlanRecovery().first;
+      Directory(marker).createSync(recursive: true);
+      File(markerPath()).writeAsStringSync('');
+      expect((await read()).scanSlotId, X1SlotIds.ticketQrScan);
+      marked.openLive();
+      final X1RecoveryVm cut = await read();
+      expect(cut.headline, X1ScreenTexts.planReceiveInterrupted);
+      expect(cut.noticeText, X1ScreenTexts.planReceiveInterruptedNotice);
+      expect(cut.reasonCode, X1RestoreResultCodes.liveExists);
+      File(markerPath()).deleteSync();
+      final X1RecoveryVm plain = await read();
+      expect(
+        plain.headline,
+        X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
+      );
+      expect(plain.noticeText, isNull);
     });
   });
 }

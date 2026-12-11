@@ -8,6 +8,11 @@
 // 🔴 결과 글자 = 엔진 `x1ActionResultOf`(id = `x1RecoveryStep` — 복원 단계) · 접수 = 받은 뒤 [received] 가 한 번 오른다(화면 다시 읽기).
 // 🔴 겹쳐 누름 = 같은 Future(받기는 한 번에 하나).
 // 🔵 스캔 칸(카메라) · 받기 준비 화면을 여는 일 = D9f2b — 그 전까지 이 객체를 부르는 화면 길은 없다(`planReceiveScanSlot` 꺼짐).
+// 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 374 ⓔ · 389) — 받다 꺼짐 표식: 논스 클레임 바로 앞(data_sync `beforeClaim` — live 없음을
+//    본 뒤)에 원장 밖 표식 폴더(`noBackupFilesDir` — 326 표식 곁)의 빈 파일 [kX1ReceiveClaimingMarker] 를 쓴다(쓰지 못함 = 클레임 0) ·
+//    받기 접수(복구 시작) 뒤 지운다(못 지움 = 그대로 — 복구가 있으면 R-01 · 받기 화면은 복구를 먼저 본다) · 실패 = 그대로 둔다(서버가
+//    리스를 이 폰에 넘겼을 수 있다 → R-01 «계획 이전 이어 하기» · 놓은 live 가 있는데 복구 0 = 받다 꺼짐 안내) · 받기 접수 = 엔진
+//    깨어남 한 번(`OperatorRuntime` 이 [received] 를 듣는다).
 
 import 'dart:async';
 import 'dart:io';
@@ -35,6 +40,24 @@ const String kX1ReceiveScratchDir = 'x1_receive_scratch';
 
 /// 거부 · 접수 결과의 실행 id(복구 run 이 아직 없을 때).
 const String kX1ReceiveActionRun = 'x1-receive';
+
+/// 🆕 D9f2b2a(R348) — «이 폰 계획 받기가 클레임 앞까지 갔다» 표식 파일 이름(원장 밖 표식 폴더 안 · 빈 파일).
+const String kX1ReceiveClaimingMarker = 'aaq_x1_receive_claiming';
+
+/// 🆕 D9f2b2a(R348) — 표식이 있나(폴더 없음 = 없다 · 🔴 그 자리에 무엇이든 있으면 있다 · 볼 수 없음 = 없다 — 표식은 길 안내만 바꾸고
+/// 받기 · 복구 판정은 서버 · 원장이 한다).
+bool x1ReceiveClaimed(String? markerDirectory) {
+  if (markerDirectory == null) return false;
+  try {
+    return FileSystemEntity.typeSync(
+          '$markerDirectory/$kX1ReceiveClaimingMarker',
+          followLinks: false,
+        ) !=
+        FileSystemEntityType.notFound;
+  } on Object {
+    return false;
+  }
+}
 
 /// 받기 포트 원천(null = 이 폰에 아직 원격 저장소 연결이 없다).
 typedef X1ReceivePortsOf = Future<X1PlanReceivePorts?> Function();
@@ -71,13 +94,15 @@ X1ReceivePortsOf operatorX1ReceivePorts({
 
 /// X1 계획 이전 새 폰 받기(운영 앱).
 class OperatorX1PlanReceive {
-  /// 만든다 — [ledgerDir] = 엔진 원장 폴더 · [ports] = 받을 때마다 다시 읽는다(연결이 뒤에 생길 수 있다) · [body] = 시험만(갈아 끼운 몸통).
+  /// 만든다 — [ledgerDir] = 엔진 원장 폴더 · [ports] = 받을 때마다 다시 읽는다(연결이 뒤에 생길 수 있다) · [body] = 시험만(갈아 끼운 몸통) ·
+  /// 🆕 D9f2b2a [markerDirectory] = 원장 밖 표식 폴더(운영 = `noBackupFilesDir` · null = 표식 0).
   OperatorX1PlanReceive({
     required this.deviceId,
     required this.ledgerDir,
     required this._trusted,
     required this._clock,
     required this._ports,
+    this.markerDirectory,
     this._body = _receiveBody,
   });
 
@@ -86,6 +111,9 @@ class OperatorX1PlanReceive {
 
   /// 엔진 원장 폴더.
   final String ledgerDir;
+
+  /// 🆕 D9f2b2a — 원장 밖 표식 폴더(null = 표식을 쓰지도 지우지도 않는다).
+  final String? markerDirectory;
 
   final TrustedClock _trusted;
   final Clock _clock;
@@ -133,6 +161,7 @@ class OperatorX1PlanReceive {
           trusted: _trusted,
           clock: _clock,
           ports: ports,
+          beforeClaim: _markClaiming,
         ),
         payload,
         operatingMode,
@@ -141,12 +170,33 @@ class OperatorX1PlanReceive {
       _wipe(inbox);
       _wipe(scratch);
     }
-    if (r.code == null) received.value++;
+    if (r.code == null) {
+      _clearClaiming();
+      received.value++;
+    }
     return x1ActionResultOf(
       id: SafetyActionId.x1RecoveryStep,
       actionRunId: r.runId ?? kX1ReceiveActionRun,
       code: r.code,
     );
+  }
+
+  // 🔴 쓰지 못함 = 던진다(클레임 0 — data_sync `beforeClaim`).
+  void _markClaiming() {
+    final String? m = markerDirectory;
+    if (m == null) return;
+    File('$m/$kX1ReceiveClaimingMarker').createSync(recursive: true);
+  }
+
+  void _clearClaiming() {
+    final String? m = markerDirectory;
+    if (m == null) return;
+    try {
+      final File f = File('$m/$kX1ReceiveClaimingMarker');
+      if (f.existsSync()) f.deleteSync();
+    } on Object {
+      // 못 지움 = 그대로(복구가 있으면 R-01 · 받기 화면은 복구를 먼저 본다).
+    }
   }
 
   static void _wipe(Directory d) {

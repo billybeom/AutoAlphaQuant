@@ -407,6 +407,7 @@ OperatorX1PlanReceive? operatorX1PlanReceive({
   required SecretVault vault,
   required String? deviceId,
   required String ledgerDir,
+  required String? markerDirectory,
   required TrustedClock trusted,
   required Clock clock,
 }) => deviceId == null
@@ -414,6 +415,7 @@ OperatorX1PlanReceive? operatorX1PlanReceive({
     : OperatorX1PlanReceive(
         deviceId: deviceId,
         ledgerDir: ledgerDir,
+        markerDirectory: markerDirectory,
         trusted: trusted,
         clock: clock,
         ports: operatorX1ReceivePorts(
@@ -634,6 +636,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
         vault: AndroidSecretVault(),
         deviceId: deviceId,
         ledgerDir: files.directory,
+        // 🆕 D9f2b2a(R348) — 받다 꺼짐 표식 = 326 표식과 같은 원장 밖 폴더.
+        markerDirectory: files.markerDirectory,
         trusted: trusted,
         clock: clock,
       ),

@@ -145,6 +145,8 @@ void main() {
   late Database db;
   late _Remote remote;
   late _Lease lease;
+  // 🆕 D9f2b2a — 클레임 앞 표식을 쓴 때마다 그때의 클레임 수.
+  final List<int> marks = <int>[];
   late String oldRun;
   late TransferTicket ticket;
 
@@ -224,6 +226,7 @@ void main() {
       );
     }
     ticket = s.ticket!;
+    marks.clear();
     // 새 폰 시각.
     clock.at = _t4;
     trusted.at = _t4;
@@ -237,6 +240,7 @@ void main() {
 
   SqliteX1PlanReceiver receiver({
     List<String> Function(Database db)? integrity,
+    void Function()? beforeClaim,
   }) => SqliteX1PlanReceiver(
     deviceId: _new,
     ledgerDir: newDir.path,
@@ -250,6 +254,8 @@ void main() {
       claim: lease.claim,
     ),
     sqliteIntegrity: integrity,
+    // 🆕 D9f2b2a — 표식을 쓴 때의 클레임 수(클레임 바로 앞이면 그 앞 수).
+    beforeClaim: beforeClaim ?? () => marks.add(lease.claims.length),
   );
 
   Future<X1PlanReceiveResult> receive([
@@ -273,10 +279,11 @@ void main() {
     return jsonEncode(j);
   }
 
-  /// 클레임 앞에서 멈췄다(클레임 0 · live 0).
+  /// 클레임 앞에서 멈췄다(클레임 0 · live 0 · 🆕 D9f2b2a 표식 0).
   void stoppedBeforeClaim() {
     expect(lease.claims, isEmpty);
     expect(liveAny(), isFalse);
+    expect(marks, isEmpty);
   }
 
   group('① 받기', () {
@@ -620,6 +627,54 @@ void main() {
             .toSet(),
         <String>{ticket.nonce},
       );
+    });
+
+    // 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ · 389) — 클레임 바로 앞 표식.
+    test('🔴 표식 = 클레임마다 바로 앞 한 번(등록 뒤) · 클레임 뒤 실패에도 남는다(받기 몫 = 쓰기만)', () async {
+      expect((await receive()).code, isNull);
+      expect(marks, <int>[0]);
+      expect(lease.registered, <String>[_new]);
+      // 클레임 뒤 실패(서버 거부 · 전송 실패 · 세대 그대로) = 표식은 이미 썼다.
+      marks.clear();
+      lease.claims.clear();
+      File(livePath()).deleteSync();
+      for (final LeaseRpcResult next in <LeaseRpcResult>[
+        LeaseRpcResult.answered(
+          code: LeaseHandoverResultCodes.ticketInvalid,
+          epoch: null,
+          expiresAtUtc: null,
+        ),
+        const LeaseRpcResult.failed(LeaseRpcFailure.network),
+        LeaseRpcResult.answered(
+          code: null,
+          epoch: _epoch,
+          expiresAtUtc: _leaseExp,
+        ),
+      ]) {
+        for (final String s in <String>['', '-wal', '-shm', '-journal']) {
+          final File f = File('${livePath()}$s');
+          if (f.existsSync()) f.deleteSync();
+        }
+        lease.next = next;
+        expect((await receive()).code, isNotNull);
+      }
+      expect(marks, <int>[0, 1, 2]);
+      expect(lease.claims, hasLength(3));
+    });
+
+    test('🔴 표식을 쓰지 못함(던짐) = 클레임 0 · live 0 · 그대로 던진다 · 다시 = 통과', () async {
+      final StateError boom = StateError('표식 자리 없음');
+      await expectLater(
+        receiver(
+          beforeClaim: () => throw boom,
+        ).receive(ticket.toPayload(), operatingMode: OperatingMode.autoTrade),
+        throwsA(same(boom)),
+      );
+      expect(lease.registered, <String>[_new]);
+      expect(lease.claims, isEmpty);
+      expect(liveAny(), isFalse);
+      expect((await receive()).code, isNull);
+      expect(lease.claims, hasLength(1));
     });
 
     test('새 코드 셋 = 전량 · X1_ 머리', () {

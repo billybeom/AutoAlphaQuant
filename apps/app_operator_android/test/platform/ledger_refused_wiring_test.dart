@@ -50,6 +50,9 @@ class _Native {
   bool pathsFail = false;
   bool fgsFail = false;
 
+  /// 🆕 D9f2b2a(R348) — 기기 id 응답(null = 채널 답 없음 → 기기 id 없음).
+  String? device;
+
   Future<Object?> handle(MethodCall c) async {
     log.add(c.method);
     switch (c.method) {
@@ -64,6 +67,8 @@ class _Native {
         posted.add(c.arguments as Map<Object?, Object?>);
       case 'arm':
         return true;
+      case 'deviceId':
+        return device;
     }
     return null;
   }
@@ -452,6 +457,8 @@ void main() {
       // 🆕 미결 326(R346) — 원장 밖 표식 폴더 = noBackup(원장 폴더 noBackup/engine 밖).
       expect(rt.files.directory, '${root.path}/no_backup/engine');
       expect(rt.files.markerDirectory, '${root.path}/no_backup');
+      // 🆕 D9f2b2a(R348) — 기기 id 없음 = 받기 조립 0(아래 시험이 있음 쪽).
+      expect(rt.x1PlanReceive, isNull);
       // 🆕 R308 — o_08 흐름 · 이름 자리 = 금고 밖 · 원장 폴더 밖(noBackup/settings · 01 §8 362 ⓐ).
       expect(rt.githubArchiveOnboarding, isNotNull);
       expect(
@@ -460,6 +467,19 @@ void main() {
       );
       spoil(LedgerFile.sim);
       expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
+    });
+
+    test('🆕 D9f2b2a(R348) 기기 id 있음 = 받기 조립 · 원장 폴더 · 받다 꺼짐 표식 폴더 = 326 표식과 같은 원장 밖 폴더', () async {
+      seed();
+      native.device = '${'0' * 8}-1111-4222-8333-${'4' * 12}';
+      final OperatorRuntime? rt = await open();
+      expect(rt, isNotNull);
+      addTearDown(rt!.files.close);
+      expect(rt.deviceId, native.device);
+      expect(rt.x1PlanReceive, isNotNull);
+      expect(rt.x1PlanReceive!.ledgerDir, '${root.path}/no_backup/engine');
+      expect(rt.x1PlanReceive!.markerDirectory, '${root.path}/no_backup');
+      expect(refused, isEmpty);
     });
 
     test('받은 채널을 쓴다(플랫폼 기본 채널이 아니다)', () async {

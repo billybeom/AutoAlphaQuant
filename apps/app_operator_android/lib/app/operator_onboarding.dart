@@ -36,6 +36,7 @@ import 'package:core_engine/core_engine.dart'
         kOnboardingStageUnreachable,
         goldenSelftestFactOf,
         kDeviceGoldenSuite,
+        MigrationKind,
         RestartFacts,
         onboardingFinishVmOf,
         onboardingModeChoiceVmOf,
@@ -62,6 +63,7 @@ import 'package:data_sync/data_sync.dart'
         SupabaseFirstClaim,
         SupabaseRoundTripState,
         currentP0sOpsConfig,
+        latestRecoveryOf,
         recoveryApprovedOf,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -84,6 +86,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 import 'operator_biometric.dart';
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_runtime.dart';
+import 'operator_x1_receive.dart' show x1ReceiveClaimed;
 
 /// 온보딩 실측(Android) — 모르면 null.
 class OnboardingProbe {
@@ -116,6 +119,21 @@ bool operatorX1HandedOver(OperatorRuntime rt) {
     return SqliteModeStore(live, LedgerFile.live, clock: rt.clock).current() !=
             null &&
         recoveryApprovedOf(live, device);
+  } on Object {
+    return false;
+  }
+}
+
+/// 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 389) — 이 폰 실전 원장의 이 기기 마지막 복구가 계획 이전인가(계획 받기가 원장을 놓고 복구를
+/// 시작했다 — R-01 «계획 이전 이어 하기») · 기기 id · 실전 원장 없음 · 열지 · 읽지 못함 · 깨진 저널 = 아니다(R-01 그대로 — 복구 화면이
+/// 깨짐을 말한다).
+bool operatorX1PlanRecovery(OperatorRuntime rt) {
+  final String? device = rt.deviceId;
+  if (device == null) return false;
+  try {
+    final Database? live = rt.files.liveIfExists();
+    if (live == null) return false;
+    return latestRecoveryOf(live, device)?.kind == MigrationKind.plan;
   } on Object {
     return false;
   }
@@ -555,6 +573,9 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       backupGapDays: _rt.operations?.resumeLadder?.backupGapDays,
       emergencyStarted: emergency,
       firstClaimRecorded: claimed,
+      // 🆕 D9f2b2a(R348 · 미결 389) — 계획 받기 뒤(복구 · 받다 꺼짐 표식) = «계획 이전 이어 하기».
+      planRecovery: operatorX1PlanRecovery(_rt),
+      planReceiveClaimed: x1ReceiveClaimed(_rt.files.markerDirectory),
     );
   }
 

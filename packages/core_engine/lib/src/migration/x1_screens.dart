@@ -187,6 +187,17 @@ abstract final class X1ScreenTexts {
   static const String planReceiveNotice =
       '읽으면 옛 폰 백업을 받아 확인한 뒤 운영을 이 폰으로 넘겨받습니다 — 넘겨받은 뒤에는 옛 폰이 다시 주문할 수 없습니다';
 
+  /// 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 받다 꺼짐 머리(이 폰 받기가 클레임 앞까지 갔고 놓은 live 는 있는데 복구 행 0 · 표본 없음 =
+  /// 사실 문장).
+  static const String planReceiveInterrupted =
+      '받기가 복구를 시작하기 전에 멈췄습니다 — 이 폰에 받은 원장으로는 이어 갈 수 없습니다';
+
+  /// 🆕 D9f2b2a(R348) — 받다 꺼짐 고지 · 🔴 «앱 데이터를 지우고 같은 QR» 은 안 된다(기기 id 가 앱 데이터와 함께 지워져 새 id 가 된다 →
+  /// 서버 «같은 기기» 갈래 0 → 리스는 지우기 전 이 폰 id 가 쥔 채) → 비상 이전(종이 복구 코드 · 옛 폰이 올린 백업).
+  static const String planReceiveInterruptedNotice =
+      '앱 데이터를 지운 뒤 «기존 계정에서 다시 시작» → «잃어버렸어요 — 비상 이전»에서 종이 복구 코드로 이어 받으십시오 — '
+      '옛 폰이 올린 백업은 그대로 있습니다';
+
   /// 비상 막힘 머리.
   static const String emergencyBlocked = '비상 복구는 아직 열리지 않았습니다';
 
@@ -810,6 +821,7 @@ class X1RecoveryFacts {
     this.fencing,
     this.trustedNowUtc,
     this.planReceiveRunnable = false,
+    this.planReceiveClaimed = false,
   });
 
   /// 들어온 라우트의 갈래(복구가 있으면 복구 갈래가 이긴다).
@@ -859,6 +871,10 @@ class X1RecoveryFacts {
 
   /// 🆕 D9f2a(R344) — 이 앱에 새 폰 받기가 조립됐다(받기 흐름 + 스캔 칸 · 없음 = 받기 막힘 문장 그대로).
   final bool planReceiveRunnable;
+
+  /// 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 이 폰의 계획 받기가 클레임 바로 앞까지 갔다(원장 밖 표식 — 받기가 live 없음을 본 뒤에만
+  /// 쓴다) · 복구 없음 ∧ live 있음 ∧ 이것 = 받다 꺼짐(놓았는데 복구 행 0).
+  final bool planReceiveClaimed;
 }
 
 X1StepRow _recoveryRow(
@@ -1087,15 +1103,21 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
 /// 머리 = 펜싱 × 재발급.
 /// 🆕 D9f2a(R344) — 받기 준비(복구 없음 · 받기 조립 있음): 이 폰에 live 원장이 이미 있으면 `X1_LIVE_EXISTS`(받기 = live 없음일 때만 —
 /// data_sync `SqliteX1PlanReceiver` 와 같은 판정) · 아니면 스캔 칸(동작 = 칸이 받기를 부른다 · [X1RecoveryVm.startAction] null — 계약 K273).
+/// 🆕 D9f2b2a(R348 · 374 ⓔ) — live 있음 ∧ 이 폰 받기가 클레임 앞까지 갔음 = 받다 꺼짐(이 폰이 놓은 live · 복구 행 0) → 같은 코드 · 머리 ·
+/// 고지 = 비상 이전 안내(🔴 놓은 원장을 지우는 길 0 그대로).
 X1RecoveryVm _planReceiveVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
   if (f.liveExists) {
+    final bool cut = f.planReceiveClaimed;
     return X1RecoveryVm(
-      headline: X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
+      headline: cut
+          ? X1ScreenTexts.planReceiveInterrupted
+          : X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
       level: UiLevel.blocked,
       reasonCode: X1RestoreResultCodes.liveExists,
       kindLabel: kindLabel,
       reissue: const <X1ReissueRow>[],
       steps: const <X1StepRow>[],
+      noticeText: cut ? X1ScreenTexts.planReceiveInterruptedNotice : null,
       lockedLabel: f.lockedLabel,
       asOf: asOf,
     );
