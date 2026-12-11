@@ -16,8 +16,8 @@
 #   [5c] 🔴 실패: ui_* 의 test/ Dart 코드 줄에 링크 리터럴이 있는가 — 테스트도 링크를 픽스처 값으로
 #              비교한다(02 §3-1 ⓕ 의 기계화 · 🆕 계약 v1.5 · 01 §15-3) — 🔵 셸(ui_shell)은 제외: 라우트 표본은
 #              `AppRoutes.all` 패턴에서 만든다(C-17·C-18)
-#   [6] (예약) viewer(iOS) 의 `package:ui_journal/journal_draft.dart` import 0건 — docs/TARGETS.md T-3
-#              (조립 앱 배선 때 더한다 · 번호만 잡아 둔다)
+#   [6] 🔴 실패: viewer 조립 앱(apps/app_viewer_*/lib)이 J-3 사전 저널 폼 `package:ui_journal/journal_draft.dart`
+#              (또는 그 안쪽 `src/journal_draft/`)를 import 하는가 (🆕 설계 13 §8 R351 · 01 §8 미결 393 · docs/TARGETS.md T-3)
 #   [7] 🔴 실패: viewer 조립 앱(apps/app_viewer_*/lib)이 `package:ui_analytics/planner.dart` 를
 #              import 하는가 (🆕 계약 v1.4 · 01 §14-1 · docs/TARGETS.md T-4)
 #   [8] 🔴 실패: viewer 조립 앱(apps/app_viewer_*)의 **전이 의존 그래프**(pubspec `dependencies:` 의 `path:` 를
@@ -25,7 +25,7 @@
 #              sqlite3 가 있는가 (🆕 설계 13 §8 R53 I3 · 지도 D1 · 01 §1-1 · docs/TARGETS.md)
 #   [9] 🔴 실패: read_model_client(뷰어 전용 읽기 패키지)의 pubspec 직접 의존 · lib/ import 에 엔진 · 주문 · 원장 ·
 #              decimal · flutter 가 있는가 (🆕 설계 13 §8 R53 I3)
-#   🔵 [8][9] 자가 시험 = tool/check_boundaries_selftest.sh(저장소 사본에 경우를 꾸며 돌린다 · 손으로 · R53 I6)
+#   🔵 [6][8][9] 자가 시험 = tool/check_boundaries_selftest.sh(저장소 사본에 경우를 꾸며 돌린다 · 손으로 · R53 I6 · 🆕 R351 [6])
 #
 # 왜 있나: 위반이 「잘못된 화면」이 아니라 「빌드 실패」로 나타나야 리뷰가
 #   병목이 되지 않는다(청사진 §9-2 · 00_README §5 · 01 §7 C-3/C-5).
@@ -232,7 +232,24 @@ for pkg in $SCREEN_PKGS; do
   fi
 done
 
-# ── [6] (예약) — docs/TARGETS.md T-3 · 조립 앱 배선 때 더한다 ─────────────────
+# ── [6] J-3 사전 저널 폼은 operator 전용 (🆕 설계 13 §8 R351 · 01 §8 미결 393 · docs/TARGETS.md T-3) ──
+# 🔴 J-3 폼(+ X7 폼 셋 · 초안 포트 · 명령 주입)은 배럴 밖 라이브러리 `package:ui_journal/journal_draft.dart` 에 있고
+#    **operator 앱만** import 한다(결정 9b «폰 전용»). viewer 가 가져오면 throw 기본값 프로바이더가 들어와 폼이 에러로만 뜨고
+#    저널 쓰기 길이 viewer 빌드에 실린다 — iOS 셸 가드는 `journalDraft` 를 읽기 뷰(`journalRead`)로 돌린다.
+#    같은 규칙을 계약 시험 C-35 ⑥(viewer 앱 import 0 · ui_journal 안쪽 방향)과 앱 시험 `viewer_lib_guard_test`(R347)도 본다 —
+#    [7](플래너) + C-35 ⑥ 이 두 겹인 것과 같은 모양이고, 이 검사는 SDK 없이 경계 잡에서 먼저 거른다.
+#    그 안쪽(`package:ui_journal/src/journal_draft/…`)으로 바로 들어가는 길도 같은 실패다. 주석 줄은 건너뛴다(설명은 정상).
+JOURNAL_DRAFT_RE="['\"]package:ui_journal/(journal_draft\.dart|src/journal_draft/[^'\"]*)['\"]"
+for app in apps/app_viewer_*; do
+  [ -d "$app/lib" ] || continue
+  hits=$(grep -rnE "$JOURNAL_DRAFT_RE" "$app/lib" 2>/dev/null \
+         | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|///|\*)' \
+         || true)
+  if [ -n "$hits" ]; then
+    fail "[6] $(basename "$app"): viewer 앱이 J-3 사전 저널 폼(package:ui_journal/journal_draft.dart)을 import 한다 — 폼은 operator 전용이다(결정 9b · TARGETS T-3):"
+    printf '     %s\n' "$hits" | head -20
+  fi
+done
 
 # ── [7] 플래너는 operator 전용 (🆕 계약 v1.4 · 01 §14-1 · docs/TARGETS.md T-4) ──
 # 🔴 S7-4 입금 플래너는 배럴 밖 라이브러리 `package:ui_analytics/planner.dart` 에 있고

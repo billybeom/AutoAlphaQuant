@@ -1,4 +1,5 @@
 // 🆕 R347(R345 VA4 · VA6 · VA8) — 조립 한 벌: 빈 보관소 → 세션 없음 → 게이트 «연결 없음» · 망 요청 0.
+// 🆕 R351 — 창구 묶음에 신뢰 시각을 넣는다(392) · 앱 한 벌 = `viewerAssembly`(`main` 과 같은 길).
 
 import 'package:app_viewer_ios/viewer_app.dart';
 import 'package:app_viewer_ios/viewer_assembly.dart';
@@ -19,12 +20,17 @@ MockClient _counting(List<http.BaseRequest> seen) =>
       return http.Response('[]', 200);
     });
 
+/// 🆕 R351 신뢰 시각(기기 벽시계 감시).
+ViewerServerClock _clock() =>
+    ViewerServerClock(wall: const ViewerDeviceClock());
+
 void main() {
   test('읽기 화면 모드 = 실전(252 닫힌 쪽 · VA4)', () {
     expect(viewerReadMode, RunMode.live);
     final ViewerReadModels m = viewerReadModelsOf(
       _counting(<http.BaseRequest>[]),
       const ViewerEmptyVault(),
+      serverClock: _clock(),
     );
     expect(m.mode, RunMode.live);
   });
@@ -40,6 +46,7 @@ void main() {
     final ViewerReadModels m = viewerReadModelsOf(
       _counting(seen),
       const ViewerEmptyVault(),
+      serverClock: _clock(),
     );
     final Object? first = await m.watchGate().first.then<Object?>(
       (ReadModelGate g) => g,
@@ -61,6 +68,7 @@ void main() {
     final ViewerReadModels m = viewerReadModelsOf(
       _counting(<http.BaseRequest>[]),
       const ViewerEmptyVault(),
+      serverClock: _clock(),
     );
     final ProviderContainer c = ProviderContainer(
       overrides: viewerAppOverrides(m, clock: const ViewerDeviceClock()),
@@ -70,15 +78,16 @@ void main() {
     expect(c.read(shellPlatformProvider), isNotNull);
   });
 
-  testWidgets('앱 한 벌(빈 보관소) = «연결 정보 없음» 한 줄 · 셸 0 · 망 요청 0', (
+  testWidgets('앱 한 벌(빈 보관소 · main 과 같은 길) = «연결 정보 없음» 한 줄 · 셸 0 · 망 요청 0', (
     WidgetTester tester,
   ) async {
     final List<http.BaseRequest> seen = <http.BaseRequest>[];
     await tester.pumpWidget(
       ProviderScope(
-        overrides: viewerAppOverrides(
-          viewerReadModelsOf(_counting(seen), const ViewerEmptyVault()),
-          clock: const ViewerDeviceClock(),
+        overrides: viewerAssembly(
+          _counting(seen),
+          const ViewerEmptyVault(),
+          wall: const ViewerDeviceClock(),
         ),
         child: const AutoAlphaQuantViewerApp(),
       ),
