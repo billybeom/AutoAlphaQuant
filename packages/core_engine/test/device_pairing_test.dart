@@ -5,6 +5,8 @@
 // ② 서버 거부 = 원문 코드 그대로 · 이 RPC 가 돌려줄 수 없는 코드 = 인자 오류(지어내지 않는다)
 // ③ 🔴 답을 받지 못한 폐기 = «확인하지 못했다»(«끊지 못했다» 0) · 다시 눌러도 안전
 // ④ 성공 · 코드 · 실패 정확히 하나 · 폐기에 발급 갈래(수명 · 생체) = 인자 오류 · `retryable` 늘 false · `handoffRoute` 늘 null
+// ⑤ 🆕 R358(미결 342 ⓑ) QR 카드 = 표본 `m9/device_access`(발급 버튼) · `device_access_ticket`(QR 자리 + 만료) · `device_access_locked`
+//    (머리만) 그대로 · 🔴 발급 버튼 XOR QR 자리 · 지금 ≥ 만료 = 닫힘(발급 버튼) · 잠김 = 티켓이 있어도 머리만
 
 import 'dart:convert';
 import 'dart:io';
@@ -355,6 +357,91 @@ void main() {
         expiresAtUtc: DateTime.utc(2026, 12, 8, 3, 4, 59),
       );
       expect(r.headline, 'QR 을 만들었습니다. 12:04 까지 스캔하세요.');
+    });
+  });
+
+  group('⑤ 🆕 R358 QR 카드(PairingTicketCard)', () {
+    Map<String, Object?> js(PairingTicketCard c) =>
+        jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>;
+    Map<String, Object?> card(String fixture) =>
+        _rows(fixture).first['pairing']! as Map<String, Object?>;
+    // 표본 만료 09:15 KST 앞 · 뒤.
+    final DateTime before = DateTime.utc(2026, 8, 31, 0, 14, 59);
+
+    test('티켓 없음 = 표본 m9/device_access(머리 · «QR 만들기» 버튼 · 자리 · 만료 0)', () {
+      final PairingTicketCard c = pairingTicketCardOf(
+        DevicePairingFacts(nowUtc: before),
+      );
+      expect(js(c), card('device_access'));
+      expect(js(c), card('device_access_no_viewers'));
+      expect(c.issueAction, kPairingIssueAction);
+      expect(kPairingIssueAction.id, SettingsActionId.devicePairingTicketCreate);
+      expect(kPairingIssueAction.args, isEmpty);
+    });
+
+    test('🔴 지금 < 쥔 티켓 만료 = 표본 device_access_ticket(QR 자리 + «09:15 까지 유효» · 버튼 0)', () {
+      final PairingTicketCard c = pairingTicketCardOf(
+        DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: _exp),
+      );
+      expect(js(c), card('device_access_ticket'));
+      expect(c.qrSlotId, SettingsSlotIds.pairingQrDisplay);
+      expect(c.issueAction, isNull);
+    });
+
+    test('🔴 지금 ≥ 만료 = 카드를 닫는다(발급 버튼 · 자리 · 만료 0) — 만료 순간 그 자체도 닫힘', () {
+      for (final DateTime now in <DateTime>[
+        _exp,
+        _exp.add(const Duration(seconds: 1)),
+        _exp.add(const Duration(days: 1)),
+      ]) {
+        final PairingTicketCard c = pairingTicketCardOf(
+          DevicePairingFacts(nowUtc: now, ticketExpiresAtUtc: _exp),
+        );
+        expect(js(c), card('device_access'), reason: '$now');
+      }
+    });
+
+    test('지금 · 만료가 오프셋 시각이어도 같은 순간으로 견준다', () {
+      final PairingTicketCard c = pairingTicketCardOf(
+        DevicePairingFacts(
+          nowUtc: before.toLocal(),
+          ticketExpiresAtUtc: _exp.toLocal(),
+        ),
+      );
+      expect(c.qrSlotId, SettingsSlotIds.pairingQrDisplay);
+      expect(c.expiresText, '09:15 까지 유효');
+    });
+
+    test('🔴 잠김 = 표본 device_access_locked(머리만 — 티켓이 살아 있어도 버튼 · 자리 · 만료 0 · K35)', () {
+      for (final DateTime? exp in <DateTime?>[null, _exp]) {
+        final PairingTicketCard c = pairingTicketCardOf(
+          DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: exp),
+          locked: true,
+        );
+        expect(js(c), card('device_access_locked'), reason: '$exp');
+      }
+    });
+
+    test('🔴 버튼 XOR 자리 · 자리 ⇔ 만료(모든 갈래)', () {
+      for (final bool locked in <bool>[false, true]) {
+        for (final DateTime? exp in <DateTime?>[
+          null,
+          _exp,
+          before,
+        ]) {
+          final PairingTicketCard c = pairingTicketCardOf(
+            DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: exp),
+            locked: locked,
+          );
+          expect(
+            c.issueAction != null && c.qrSlotId != null,
+            isFalse,
+            reason: '$locked $exp',
+          );
+          expect(c.qrSlotId != null, c.expiresText != null);
+          if (!locked) expect(c.issueAction != null || c.qrSlotId != null, isTrue);
+        }
+      }
     });
   });
 }

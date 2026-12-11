@@ -36,6 +36,7 @@ import 'package:data_sync/data_sync.dart'
         GithubArchiveRepoFile,
         HealthchecksOnboarding,
         P0sHumanDecision,
+        PairingRpc,
         ReadModelPusher,
         SqliteJournalSource,
         SqliteModeStore,
@@ -114,6 +115,7 @@ class OperatorRuntime {
     this.x1Emergency,
     this.x1PlanReceive,
     this.x1PlanPlatform,
+    this.pairingRpc,
     this.deviceLedger,
     this.supabaseRoundTrip,
     this.leaseRemote,
@@ -219,6 +221,10 @@ class OperatorRuntime {
   /// 🆕 D9f2c(R355 · 미결 374 ⓐ) — X1 옛 폰 7 · 8 · 9단계 · 재발급 플랫폼 몫(`device_retire` · 알람 비우기 + FGS 내리기 · 없음 = 기기 id
   /// 없음 · 플랫폼 밖 → 4단계부터 재료 없음 = «아직 열리지 않았다»).
   final OperatorX1PlanPlatform? x1PlanPlatform;
+
+  /// 🆕 미결 342 ⓐ(설계 13 §8 R358) — S06 조회 기기 페어링 클라이언트(`SupabasePairingRpc` · 같은 로그인 세션 · 발급 · 폐기 · 없음 = 기기 id
+  /// 없음 · 플랫폼 밖 → S06 QR 카드 · 발급 · 폐기 동작 부재).
+  final PairingRpc? pairingRpc;
 
   /// 🆕 R248 — R-01 기기 원장 읽기(`app_device` · `operator_lease` · 같은 로그인 세션 · 읽기만 · 없음 = 로그인 구현 없음 ·
   /// 플랫폼 밖 → O-00 «기존 계정에서 다시 시작하기» 링크 없음).

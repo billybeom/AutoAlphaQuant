@@ -9,22 +9,36 @@
 // 🔴 폐기(`deviceTokenRevoke{device_id}`) = 생체 0(권한을 줄이는 쪽) · 답을 잃은 폐기 = «확인하지 못했다»(서버 멱등 — 다시 눌러도 안전).
 // 🔴 같은 동작을 겹쳐 누르면 같은 결과를 기다린다(발급 = 하나 · 폐기 = 기기마다 하나).
 // 🔴 결과 글자 · 등급 · 코드 = 엔진(`pairingIssueResultOf` · `pairingRevokeResultOf`).
-// 🔵 조립(부트스트랩 · VM 카드 · QR 슬롯 · 뷰어 목록)은 다음 조각 — 이 파일은 처리기만(13 §8 R323 착수 판단).
+// 🆕 미결 342 ⓐ(설계 13 §8 R358) — 조립 = [operatorPairingOf](실행 묶음 → 처리기 하나 · 셸 `operatorPairingProvider` 가 쥔다 — 설정 동작 ·
+//    S06 VM · QR 슬롯이 같은 인스턴스): 클라이언트 = 실행 묶음 `pairingRpc` · 기기 id = 실행 묶음 · 쥔 epoch = 지금 화면 원장의
+//    `SqliteLeaseGate.epoch`(화면 상태 없음 = 0 = 리스 쥔 적 없음) · 수명 = 운영 설정 X1 `migration.ticket_ttl_minutes`(182 발주자
+//    «묶음» · 새 칸 0) · 생체 = 실행 묶음 `biometricSign`(`BiometricPurpose.viewerPairing` · 창구 없음 = 늘 거절 → 표본 ar_s06_03).
+// 🆕 R358 — 만료 = [now](신뢰 시각 · 모르면 이 폰 시각 — 가리기만)가 서버 만료에 닿으면 티켓을 버린다(한 번 타이머 · [ticket] 을 듣는
+//    S06 VM 이 곧바로 카드를 닫는다) · [dispose] = 타이머 · 알림 끝.
+// 🔵 뷰어 목록(342 ⓒ · 폐기 버튼이 화면에 닿는 자리) = 다음 조각(미결 423).
 
 import 'dart:async';
 
 import 'package:core_engine/core_engine.dart'
-    show PairingCallFailure, pairingIssueResultOf, pairingRevokeResultOf;
+    show
+        BiometricOutcome,
+        PairingCallFailure,
+        pairingIssueResultOf,
+        pairingRevokeResultOf;
 import 'package:data_sync/data_sync.dart'
     show
         LeaseRpcFailure,
         PairingIssueOutcome,
         PairingRpc,
         PairingRpcResult,
-        PairingTicket;
+        PairingTicket,
+        SqliteLeaseGate;
 import 'package:domain_contracts/domain_contracts.dart'
-    show ActionResult, PairingTicketLimits;
+    show ActionResult, BiometricPurpose, PairingTicketLimits;
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+
+import 'operator_runtime.dart';
+import 'operator_view.dart';
 
 /// `deviceTokenRevoke` 인자 키(계약 `SettingsActions` 문서 — `{device_id}`).
 const String kPairingRevokeDeviceArg = 'device_id';
@@ -32,13 +46,15 @@ const String kPairingRevokeDeviceArg = 'device_id';
 /// 🆕 S06 페어링 동작(operator).
 class OperatorPairing {
   /// 만든다 — [rpc] = 페어링 클라이언트 · [deviceId] = 이 기기 id(없음 = null) · [epoch] = 쥔 원격 리스 epoch(0 = 없음) ·
-  /// [ticketTtlMinutes] = 운영 설정 티켓 수명(미결 182 · 못 읽음 = null) · [confirm] = 발급 앞 생체 확인(참 = 통과).
+  /// [ticketTtlMinutes] = 운영 설정 티켓 수명(미결 182 · 못 읽음 = null) · [confirm] = 발급 앞 생체 확인(참 = 통과) ·
+  /// 🆕 R358 [now] = 만료를 가리는 지금(신뢰 시각 · 모르면 이 폰 시각 · 없음 = 만료 타이머 0 — 읽는 쪽이 [liveAt] 로 가린다).
   OperatorPairing({
     required this._rpc,
     required this._deviceId,
     required this._epoch,
     required int? ticketTtlMinutes,
     required this._confirm,
+    this._now,
   }) : _ttl = ticketTtlMinutes;
 
   final PairingRpc _rpc;
@@ -46,6 +62,9 @@ class OperatorPairing {
   final int Function() _epoch;
   final int? _ttl;
   final Future<bool> Function() _confirm;
+  final DateTime Function()? _now;
+  Timer? _expiry;
+  bool _disposed = false;
 
   final ValueNotifier<PairingTicket?> _ticket = ValueNotifier<PairingTicket?>(
     null,
@@ -62,12 +81,56 @@ class OperatorPairing {
     final PairingTicket? t = _ticket.value;
     if (t == null) return null;
     if (t.liveAt(trustedNowUtc)) return t;
-    _ticket.value = null;
+    _drop();
     return null;
   }
 
   /// 쥔 티켓을 버린다(화면을 떠남 · 잠김).
-  void clear() => _ticket.value = null;
+  void clear() => _drop();
+
+  /// 🆕 R358 — 끝(프로세스 · 셸이 내려갈 때) — 타이머 · 알림을 닫는다.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _expiry?.cancel();
+    _expiry = null;
+    _ticket.dispose();
+  }
+
+  // 🔴 끝난 뒤 늦게 온 답 · 타이머는 아무것도 쓰지 않는다.
+  void _drop() {
+    _expiry?.cancel();
+    _expiry = null;
+    if (!_disposed) _ticket.value = null;
+  }
+
+  void _hold(PairingTicket t) {
+    if (_disposed) return;
+    _ticket.value = t;
+    _arm(t);
+  }
+
+  // 🆕 R358 — 만료 순간에 한 번 깨어 버린다 · 지금 시계가 아직 앞이면 남은 만큼 다시(다시 걸 때 최소 1초 — 바쁜 되풀이 0) ·
+  //    이미 지났으면 곧바로 버린다.
+  void _arm(PairingTicket t, {bool again = false}) {
+    _expiry?.cancel();
+    _expiry = null;
+    final DateTime Function()? now = _now;
+    if (now == null) return;
+    Duration left = t.expiresAtUtc.difference(now().toUtc());
+    if (left <= Duration.zero) {
+      liveAt(now());
+      return;
+    }
+    if (again && left < const Duration(seconds: 1)) {
+      left = const Duration(seconds: 1);
+    }
+    _expiry = Timer(left, () {
+      _expiry = null;
+      if (!identical(_ticket.value, t)) return;
+      if (liveAt(now()) != null) _arm(t, again: true);
+    });
+  }
 
   /// 「QR 만들기」(args = {}) — 겹쳐 누르면 같은 결과.
   Future<ActionResult> issue(String actionRunId, Map<String, String> args) {
@@ -103,7 +166,7 @@ class OperatorPairing {
     }
     if (!ok) return failed(PairingCallFailure.biometric);
     // 🔴 옛 QR 을 먼저 버린다 — 서버가 바꿔 넣었으면 옛 QR 은 이미 무효다.
-    _ticket.value = null;
+    _drop();
     final PairingIssueOutcome o = await _rpc.issueTicket(
       deviceId: device,
       epoch: epoch,
@@ -112,7 +175,7 @@ class OperatorPairing {
     final PairingTicket? t = o.ticket;
     final PairingRpcResult r = o.result;
     if (t != null && r.ok) {
-      _ticket.value = t;
+      _hold(t);
       return pairingIssueResultOf(
         actionRunId: run,
         expiresAtUtc: t.expiresAtUtc,
@@ -169,4 +232,35 @@ class OperatorPairing {
         LeaseRpcFailure.server => PairingCallFailure.unreachable,
         LeaseRpcFailure.badResponse => PairingCallFailure.unreadable,
       };
+}
+
+/// 🆕 R358 — S06 페어링의 «지금»(신뢰 시각 · 모르면 이 폰 시각 — 🔴 가리기만 · 유효 판정 = 서버가 클레임 때).
+DateTime operatorPairingNowUtc(OperatorRuntime rt) =>
+    (rt.trusted.trustedNowUtc() ?? rt.clock.nowUtc()).toUtc();
+
+/// 🆕 미결 342 ⓐ(R358) — 실행 묶음 → S06 페어링 처리기(클라이언트 없음 = null → 카드 · 발급 · 폐기 동작 부재).
+/// 🔴 생체 = 필수 관문: 창구 없음 · 거절 · 던짐 = 발급 0 · 망 0(처리기가 지킨다) · 목적 = `BiometricPurpose.viewerPairing`.
+OperatorPairing? operatorPairingOf(OperatorRuntime rt) {
+  final PairingRpc? rpc = rt.pairingRpc;
+  if (rpc == null) return null;
+  return OperatorPairing(
+    rpc: rpc,
+    deviceId: () => rt.deviceId,
+    epoch: () {
+      final OperatorView? v = rt.view.value;
+      if (v == null) return 0;
+      return SqliteLeaseGate(
+        v.db,
+        mode: v.flags.runMode,
+        clock: rt.clock,
+      ).epoch();
+    },
+    ticketTtlMinutes: rt.operations?.ticketTtlMinutes,
+    confirm: () async {
+      final BiometricAsk? ask = rt.biometricSign;
+      if (ask == null) return false;
+      return await ask(BiometricPurpose.viewerPairing) == BiometricOutcome.ok;
+    },
+    now: () => operatorPairingNowUtc(rt),
+  );
 }
