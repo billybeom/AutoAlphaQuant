@@ -139,7 +139,10 @@ class ViewerGateNoticeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _Look look = _lookOf(notice.level, Theme.of(context).colorScheme);
+    final ViewerNoticeLook look = viewerNoticeLookOf(
+      notice.level,
+      Theme.of(context).colorScheme,
+    );
     return Scaffold(
       key: const Key('v00-gate-notice'),
       body: SafeArea(
@@ -176,7 +179,10 @@ class ViewerGateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _Look look = _lookOf(notice.level, Theme.of(context).colorScheme);
+    final ViewerNoticeLook look = viewerNoticeLookOf(
+      notice.level,
+      Theme.of(context).colorScheme,
+    );
     return Material(
       color: look.tone,
       child: SafeArea(
@@ -196,33 +202,35 @@ class ViewerGateBanner extends StatelessWidget {
   }
 }
 
-/// 등급 → 아이콘 · 색(글자 0).
-typedef _Look = ({IconData icon, Color ink, Color tone});
+/// 등급 → 아이콘 · 색(글자 0) · 🆕 R354 — 명령 판정 한 줄 · 표지도 같은 모양(`viewer_commands.dart`).
+typedef ViewerNoticeLook = ({IconData icon, Color ink, Color tone});
 
-_Look _lookOf(UiLevel level, ColorScheme cs) => switch (level) {
-  UiLevel.ok => (
-    icon: Icons.check_circle_outline,
-    ink: cs.primary,
-    tone: cs.primaryContainer,
-  ),
-  UiLevel.info => (
-    icon: Icons.info_outline,
-    ink: cs.secondary,
-    tone: cs.secondaryContainer,
-  ),
-  UiLevel.watch => (
-    icon: Icons.visibility_outlined,
-    ink: cs.tertiary,
-    tone: cs.tertiaryContainer,
-  ),
-  UiLevel.act => (
-    icon: Icons.warning_amber_outlined,
-    ink: cs.error,
-    tone: cs.errorContainer,
-  ),
-  UiLevel.blocked => (
-    icon: Icons.block,
-    ink: cs.error,
-    tone: cs.errorContainer,
-  ),
-};
+/// [level] 의 모양(아이콘 · 글자색 · 바탕색).
+ViewerNoticeLook viewerNoticeLookOf(UiLevel level, ColorScheme cs) =>
+    switch (level) {
+      UiLevel.ok => (
+        icon: Icons.check_circle_outline,
+        ink: cs.primary,
+        tone: cs.primaryContainer,
+      ),
+      UiLevel.info => (
+        icon: Icons.info_outline,
+        ink: cs.secondary,
+        tone: cs.secondaryContainer,
+      ),
+      UiLevel.watch => (
+        icon: Icons.visibility_outlined,
+        ink: cs.tertiary,
+        tone: cs.tertiaryContainer,
+      ),
+      UiLevel.act => (
+        icon: Icons.warning_amber_outlined,
+        ink: cs.error,
+        tone: cs.errorContainer,
+      ),
+      UiLevel.blocked => (
+        icon: Icons.block,
+        ink: cs.error,
+        tone: cs.errorContainer,
+      ),
+    };

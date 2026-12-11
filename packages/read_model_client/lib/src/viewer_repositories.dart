@@ -443,7 +443,7 @@ final class _ViewerJournal implements JournalRepository {
           'status': ?status?.wire,
           'fill_origin': ?origin?.wire,
           if (rebalanceEventId != null)
-            'rebalance_event_id': _eventKeyOf(rebalanceEventId),
+            'rebalance_event_id': routeParamKeyOf(rebalanceEventId),
         },
         between: <String, ReadModelDateSpan>{
           'trade_date': ReadModelDateSpan.of(range),
@@ -496,19 +496,16 @@ final class _ViewerJournal implements JournalRepository {
       _none('watchDecisionJournal', _noSource);
 
   /// 그 회차 행의 `scope_` 칸 — 행 없음 = null(칩 부재) · `scope_` 두 칸 다 null = null(엔진이 칩을 내지 않았다).
-  /// 🆕 R290 — 키 = [watchTimeline] 회차 필터와 같은 글자 · 같은 풀이([_eventKeyOf] — 셸이 같은 조각을 두 창구에 넘기고 엔진도 둘 다
-  /// 한 번 푼다): 한쪽만 풀면 «칩은 없는데 행은 있는» 계약 위반(null 이면 같은 id 의 타임라인 = 0행)이 된다.
+  /// 🆕 R290 — 키 = [watchTimeline] 회차 필터와 같은 글자 · 같은 풀이(계약 `routeParamKeyOf` 한 번 — 셸이 같은 조각을 두 창구에 넘기고
+  /// 엔진도 둘 다 한 번 푼다): 한쪽만 풀면 «칩은 없는데 행은 있는» 계약 위반(null 이면 같은 id 의 타임라인 = 0행)이 된다.
+  /// 🆕 R354(01 §8 미결 400 ⓒ · 278 꼬리) — 계약 v1.51(K490)부터 `routeParamKeyOf` 는 풀 수 없는 조각(`%` · `%FF`)도 원문 그대로
+  /// 돌려준다(던지지 않는다) → 뷰어가 바꿔 던지던 갈래(`_eventKeyOf`)와 그것을 받던 잡기를 걷었다(닿지 않는 줄).
   @override
   Stream<JournalRebalanceScope?> watchRebalanceScope(String rebalanceEventId) {
-    final ReadModelQuery q;
-    try {
-      q = _m._query(
-        ReadModelTables.rebalanceEvent,
-        where: <String, Object?>{'event_id': _eventKeyOf(rebalanceEventId)},
-      );
-    } on ArgumentError catch (e, st) {
-      return Stream<JournalRebalanceScope?>.error(e, st);
-    }
+    final ReadModelQuery q = _m._query(
+      ReadModelTables.rebalanceEvent,
+      where: <String, Object?>{'event_id': routeParamKeyOf(rebalanceEventId)},
+    );
     return _m.source.watch(q).map((List<ReadModelRow> rows) {
       if (rows.isEmpty) return null;
       final ReadModelRow row = _one(q, rows);
@@ -535,22 +532,6 @@ final class _ViewerJournal implements JournalRepository {
         ReadModelReaders.blindReview,
         where: <String, Object?>{'decision_id': decisionId},
       );
-}
-
-/// 🆕 R290 회차 키(K342 · 계약 `routeParamKeyOf` 한 번 — 일지 회차 필터 · 회차 범위 칩).
-///
-/// 🔴 퍼센트 꼴은 맞는데 UTF-8 이 아닌 조각(`%FF`)은 계약 함수가 [FormatException] 을 낸다(01 §8 미결 278) — 행을 못 읽은
-///    것이 아니므로 [ArgumentError] 로 바꾼다(게이트 incompatible 로 새지 않게).
-String _eventKeyOf(String rebalanceEventId) {
-  try {
-    return routeParamKeyOf(rebalanceEventId);
-  } on FormatException {
-    throw ArgumentError.value(
-      rebalanceEventId,
-      'rebalanceEventId',
-      '풀 수 없는 라우트 조각',
-    );
-  }
 }
 
 final class _ViewerAdvice implements AdviceRepository {
