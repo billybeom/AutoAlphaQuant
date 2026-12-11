@@ -219,7 +219,8 @@ void main() {
     final StreamSubscription<bool> sub = watchOnboardingDone(rt(rx: rx))
         .listen(got.add);
     await until(() => got.isNotEmpty);
-    expect(rx.signal.listeners, 1);
+    // 🆕 D9f2b2a(R348) — 실행 묶음이 받기 신호를 늘 하나 듣는다(받은 뒤 엔진 깨어남) → 듣기 = + 하나.
+    expect(rx.signal.listeners, 2);
     placed(steps: all);
     await pumpEventQueue();
     expect(got, <bool>[false], reason: '실전 원장을 아직 듣지 않는다');
@@ -227,7 +228,7 @@ void main() {
     await until(() => got.length >= 2);
     expect(got, <bool>[false, true]);
     await sub.cancel();
-    expect(rx.signal.listeners, 0);
+    expect(rx.signal.listeners, 1, reason: '듣기 끝 = 뗌(실행 묶음 깨어남만 남는다)');
   });
 }
 

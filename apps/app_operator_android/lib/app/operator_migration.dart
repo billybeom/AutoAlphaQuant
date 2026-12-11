@@ -64,7 +64,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'operator_runtime.dart';
 import 'operator_view.dart';
-import 'operator_x1_receive.dart' show OperatorX1PlanReceive;
+import 'operator_x1_receive.dart' show OperatorX1PlanReceive, x1ReceiveClaimed;
 import 'view_stream.dart';
 
 /// 🆕 E16t3c — 새 폰 비상 앞쪽 화면을 다시 낼 sim 표(회수 · 재발급 기록).
@@ -162,6 +162,8 @@ class OperatorMigrationRepository implements MigrationRepository {
           emergencyRunnable: _rt.x1Emergency != null,
           // 🆕 D9f2a — 받기 준비 = 받기 흐름 + 스캔 칸(갈래 · 복구 없음 · live 없음 판정 = 엔진).
           planReceiveRunnable: planReceiveScanSlot && receive != null,
+          // 🆕 D9f2b2a(R348 · 374 ⓔ) — 이 폰 받기가 클레임 앞까지 갔다(live 있음 ∧ 복구 없음 = 받다 꺼짐 안내 · 판정 = 엔진).
+          planReceiveClaimed: x1ReceiveClaimed(_rt.files.markerDirectory),
         );
     // 🆕 E16t3c — 복원 전 = sim 회수 · 재발급 기록이 바뀔 때 + [tick](펜싱 대기 끝은 시간만 흘러도 온다).
     Stream<X1RecoveryVm> changes() {

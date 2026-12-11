@@ -475,6 +475,7 @@ export 'src/onboarding/restart.dart'
         RestartLease,
         RestartLedger,
         RestartTexts,
+        kDeviceStatusRetired,
         kDeviceStatusRevoked,
         kRestartLeaseGateCode,
         restartVmOf;

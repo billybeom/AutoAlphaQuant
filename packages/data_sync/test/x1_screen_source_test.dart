@@ -506,7 +506,7 @@ void main() {
     });
 
     test('🆕 D9f2a 받기 조립 있음 = live 없음 → 스캔 칸 · live 있음 → X1_LIVE_EXISTS · 복구 있음 → 복구 VM', () {
-      X1RecoveryVm read(Database? on) =>
+      X1RecoveryVm read(Database? on, {bool claimed = false}) =>
           SqliteX1Screens(
             on,
             deviceId: 'dev-new',
@@ -518,13 +518,21 @@ void main() {
             MigrationKind.plan,
             kr: frozenExchangeCalendar(Market.kr),
             planReceiveRunnable: true,
+            planReceiveClaimed: claimed,
           );
       final X1RecoveryVm none = read(null);
       expect(none.headline, X1ScreenTexts.planReceive);
       expect(none.scanSlotId, X1SlotIds.ticketQrScan);
+      expect(read(null, claimed: true), none);
       final X1RecoveryVm live = read(db);
       expect(live.reasonCode, X1RestoreResultCodes.liveExists);
       expect(live.scanSlotId, isNull);
+      expect(live.headline, isNot(X1ScreenTexts.planReceiveInterrupted));
+      // 🆕 D9f2b2a(R348) — 받기 표식 = 받다 꺼짐 안내(같은 코드).
+      final X1RecoveryVm cut = read(db, claimed: true);
+      expect(cut.headline, X1ScreenTexts.planReceiveInterrupted);
+      expect(cut.noticeText, X1ScreenTexts.planReceiveInterruptedNotice);
+      expect(cut.reasonCode, X1RestoreResultCodes.liveExists);
       SqliteRecoveryJournal(db, deviceId: 'dev-new', trusted: trusted).start(
         kind: MigrationKind.plan,
         operatingMode: OperatingMode.autoTrade,
@@ -543,6 +551,7 @@ void main() {
       final X1RecoveryVm run = read(db);
       expect(run.scanSlotId, isNull);
       expect(run.restore?.chainHashText, '3f9a1c07');
+      expect(read(db, claimed: true), run);
     });
 
     test('복구 있음 = 복원 카드 · 갭 막힘 · 게이트 0 · 사다리 기준 이상 = RECOVERY_FULL 링크', () {

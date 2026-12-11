@@ -3,7 +3,8 @@
 // 🔵 잡는 것: ① 표본 4벌(`m8/restart_vm_*`) = 엔진 출력 그대로 ② 판정표 칸마다(로그인 전 · 원장 못 읽음 · 리스 행 없음 ·
 //    쥔 기기 안 보임 · 신뢰 시각 모름 · 리스 살아 있음 · 끝남 + 갭 안 · 끝남 + 갭 기준 이상(경계 = KST 달력일) · 기준 모름 ·
 //    이 폰이 쥠 ± 비상 회수 기록) ③ C-50 ⑬ 불변식(로그인 자리 ⇒ 나머지 0 · 모름 ⇒ 분기 0 · 분기 ⇒ 승계 고지 · 목적지 3)
-//    ④ 글자 꼴(남은 시간 · 플랫폼) ⑤ o_07 지점 = 상세 VM 과 같은 칸 · 글자 · 동작.
+//    ④ 글자 꼴(남은 시간 · 플랫폼) ⑤ o_07 지점 = 상세 VM 과 같은 칸 · 글자 · 동작 ⑥ 🆕 D9f2b2a(R348 · 미결 389) 이 폰이 쥠 ∧ 계획
+//    받기 뒤(복구 · 받다 꺼짐 표식) = «계획 이전 이어 하기»(차례 · 구 폰 = 은퇴한 기기 · 응답 유실 줄 0 · 끝나지 않음 줄).
 
 import 'dart:convert';
 import 'dart:io';
@@ -48,6 +49,8 @@ RestartFacts _facts({
   bool emergency = false,
   bool claimed = false,
   bool lease = true,
+  bool plan = false,
+  bool tried = false,
 }) => RestartFacts(
   signedIn: true,
   ledger: RestartLedger(
@@ -65,6 +68,8 @@ RestartFacts _facts({
   backupGapDays: gap,
   emergencyStarted: emergency,
   firstClaimRecorded: claimed,
+  planRecovery: plan,
+  planReceiveClaimed: tried,
 );
 
 List<String> _links(RestartVm vm) =>
@@ -404,6 +409,135 @@ void main() {
     });
   });
 
+  // 🆕 D9f2b2a(R348 · 미결 389) — 계획 받기는 논스 클레임으로 리스를 새 폰에 옮긴다.
+  group('이 폰이 쥠 ∧ 계획 받기 뒤(미결 389)', () {
+    RestartDevice dev(String id, String label, String status, DateTime? seen) =>
+        RestartDevice(
+          deviceId: id,
+          label: label,
+          status: status,
+          platform: 'android',
+          lastSeenAtUtc: seen,
+        );
+    final List<RestartDevice> history = <RestartDevice>[
+      dev('dev-a', '옛 폰 A', kDeviceStatusRetired, _kst(2026, 3, 1, 9, 0)),
+      dev('dev-b', '거실 폰', kDeviceStatusRetired, _kst(2026, 8, 29, 21, 40)),
+      dev('dev-c', '옛 폰 C', kDeviceStatusRetired, null),
+      // 회수된 기기 · 이 폰 = 구 폰 줄 후보가 아니다(접속이 더 늦어도).
+      dev('dev-r', '회수 폰', kDeviceStatusRevoked, _kst(2026, 8, 30, 8, 0)),
+      dev(_me, '새 폰', kDeviceStatusRetired, now),
+    ];
+    const List<LinkAction> planResume = <LinkAction>[
+      LinkAction(
+        label: RestartTexts.branchPlanResume,
+        deepLink: AppRoutes.x1MigrationPlan,
+      ),
+    ];
+
+    test('🔴 복구 있음 = «계획 이전 이어 하기»(구 폰 = 은퇴한 기기 중 마지막 접속이 늦은 것 · 응답 유실 줄 0 · 끝나지 않음 줄 0)', () {
+      final RestartVm vm = restartVmOf(
+        _facts(now: now, holder: _me, plan: true, more: history),
+      );
+      expect(vm.ledgerLines, <String>[
+        '구 폰: 거실 폰(Android)',
+        '마지막 접속: 2026-08-29 21:40',
+        RestartTexts.thisPhoneHolds,
+      ]);
+      expect(vm.leaseGate!.state, GateState.pass);
+      expect(vm.leaseGate!.label, RestartTexts.gatePass);
+      expect(vm.branches, planResume);
+      expect(vm.inheritNotice, RestartTexts.inherit);
+      // 은퇴한 다른 기기가 없으면 구 폰 줄 0 · 링크는 그대로.
+      final RestartVm bare = restartVmOf(
+        _facts(now: now, holder: _me, plan: true),
+      );
+      expect(bare.ledgerLines, <String>[RestartTexts.thisPhoneHolds]);
+      expect(bare.branches, planResume);
+    });
+
+    test('🔴 복구 있음 = 비상 회수 · 첫 클레임 기록 · 받기 표식보다 먼저', () {
+      for (final bool e in <bool>[false, true]) {
+        for (final bool c in <bool>[false, true]) {
+          for (final bool t in <bool>[false, true]) {
+            final RestartVm vm = restartVmOf(
+              _facts(
+                now: now,
+                holder: _me,
+                plan: true,
+                emergency: e,
+                claimed: c,
+                tried: t,
+              ),
+            );
+            expect(vm.branches, planResume, reason: 'e=$e c=$c t=$t');
+            expect(vm.ledgerLines, <String>[RestartTexts.thisPhoneHolds]);
+          }
+        }
+      }
+    });
+
+    test(
+      '🔴 받기 표식만(복구 0 · 받다 꺼짐) = «계획 이전 이어 하기» + 끝나지 않음 줄(첫 클레임 기록이 있어도)',
+      () {
+        for (final bool c in <bool>[false, true]) {
+          final RestartVm vm = restartVmOf(
+            _facts(
+              now: now,
+              holder: _me,
+              tried: true,
+              claimed: c,
+              more: history,
+            ),
+          );
+          expect(vm.ledgerLines, <String>[
+            '구 폰: 거실 폰(Android)',
+            '마지막 접속: 2026-08-29 21:40',
+            RestartTexts.thisPhoneHolds,
+            RestartTexts.planReceiveUnfinished,
+          ], reason: 'c=$c');
+          expect(
+            vm.ledgerLines,
+            isNot(contains(RestartTexts.revokeAnswerLost)),
+          );
+          expect(vm.leaseGate!.state, GateState.pass);
+          expect(vm.branches, planResume);
+          expect(vm.inheritNotice, RestartTexts.inherit);
+        }
+      },
+    );
+
+    test('받기 표식 + 비상 회수 기록 = 비상 이전 이어 하기 그대로(회수 기록이 이긴다 · 응답 유실 줄 0)', () {
+      final RestartVm vm = restartVmOf(
+        _facts(now: now, holder: _me, tried: true, emergency: true),
+      );
+      expect(_links(vm), <String>[AppRoutes.x1MigrationEmergency]);
+      expect(vm.ledgerLines, <String>[RestartTexts.thisPhoneHolds]);
+    });
+
+    test('🔴 이 폰이 쥐지 않으면 계획 받기 사실은 보지 않는다(판정표 그대로)', () {
+      for (final String holder in <String>[_old, 'dev-x']) {
+        final RestartFacts base = _facts(
+          old: _oldPhone(seen: now),
+          now: now,
+          expires: now.add(const Duration(minutes: 20)),
+          holder: holder,
+        );
+        final RestartVm plain = restartVmOf(base);
+        final RestartVm withPlan = restartVmOf(
+          _facts(
+            old: _oldPhone(seen: now),
+            now: now,
+            expires: now.add(const Duration(minutes: 20)),
+            holder: holder,
+            plan: true,
+            tried: true,
+          ),
+        );
+        expect(withPlan, plain, reason: holder);
+      }
+    });
+  });
+
   test('🔴 C-50 ⑬ 불변식 — 엔진이 내는 VM 전부', () {
     final List<RestartVm> all = <RestartVm>[
       restartVmOf(const RestartFacts(signedIn: false)),
@@ -422,17 +556,21 @@ void main() {
               for (final String holder in <String>[_old, _me, 'dev-x'])
                 for (final bool e in <bool>[false, true])
                   for (final bool c in <bool>[false, true])
-                    restartVmOf(
-                      _facts(
-                        old: _oldPhone(seen: seen),
-                        expires: exp,
-                        now: t,
-                        gap: gap,
-                        holder: holder,
-                        emergency: e,
-                        claimed: c,
-                      ),
-                    ),
+                    for (final bool p in <bool>[false, true])
+                      for (final bool r in <bool>[false, true])
+                        restartVmOf(
+                          _facts(
+                            old: _oldPhone(seen: seen),
+                            expires: exp,
+                            now: t,
+                            gap: gap,
+                            holder: holder,
+                            emergency: e,
+                            claimed: c,
+                            plan: p,
+                            tried: r,
+                          ),
+                        ),
       restartVmOf(_facts(old: _oldPhone(), now: now, lease: false)),
     ];
     const Set<String> allowed = <String>{

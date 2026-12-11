@@ -141,7 +141,9 @@ const List<String> _sidecars = <String>['', '-wal', '-shm', '-journal'];
 /// 🆕 새 폰 받기(이 기기 · 프로세스에 하나 — 겹쳐 누름 = 한 번).
 class SqliteX1PlanReceiver {
   /// 만든다 — [ledgerDir] = 원장 폴더(live 파일 이름 = 계약 `LedgerFile.live`) · [inbox] = 받은 지점 자리(로컬 백업 폴더와 다른 곳) ·
-  /// [scratch] = 검증 사본 자리 · [sqliteIntegrity] = 시험 주입.
+  /// [scratch] = 검증 사본 자리 · [sqliteIntegrity] = 시험 주입 · 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ · 389) [beforeClaim] = 논스 클레임
+  /// 바로 앞(클레임 앞 확인을 다 통과한 뒤 · live 없음 포함) 한 번 — 운영 = 원장 밖 «받기가 클레임까지 갔다» 표식 · 🔴 던지면 클레임 0
+  /// (그대로 던진다 — 표식 없이 리스를 옮기지 않는다).
   SqliteX1PlanReceiver({
     required this.deviceId,
     required this.ledgerDir,
@@ -151,12 +153,16 @@ class SqliteX1PlanReceiver {
     required this._clock,
     required this._ports,
     List<String> Function(Database db)? sqliteIntegrity,
+    this.beforeClaim,
   }) : _integrity = sqliteIntegrity;
 
   final TrustedClock _trusted;
   final Clock _clock;
   final X1PlanReceivePorts _ports;
   final List<String> Function(Database db)? _integrity;
+
+  /// 🆕 D9f2b2a — 논스 클레임 바로 앞 한 번(없음 = 아무 일 없음 · 던지면 클레임 0).
+  final void Function()? beforeClaim;
 
   /// 이 기기(새 폰 · `app_device.device_id`).
   final String deviceId;
@@ -248,6 +254,8 @@ class SqliteX1PlanReceiver {
       deviceId: deviceId,
     );
     if (reg != null) return no(SupabaseX1Emergency.failureCodeOf(reg));
+    // 🆕 D9f2b2a — 클레임 바로 앞 표식(이 뒤로는 서버가 리스를 이 폰에 넘겼을 수 있다 · 앱이 꺼져도 R-01 · 받기 화면이 안다).
+    beforeClaim?.call();
     final LeaseRpcResult c = await _ports.claim(
       deviceId: deviceId,
       ticketNonce: t.nonce,
