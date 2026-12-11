@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 144개 · 계약 v1.50.0 · 조립일 2026-12-11(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.51.0 · 조립일 2026-12-11(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -56,11 +56,12 @@ export 'src/navigation.dart';
 export 'src/pairing_qr_payload.dart'; // 🆕 v1.45 — 뷰어 페어링 QR 페이로드 쓰기 · 읽기(01 §53 K392)
 export 'src/primitives.dart';
 export 'src/repositories.dart';
+export 'src/run_mode_text.dart'; // 🆕 v1.51 — 실행 모드 이름 글자(사전 아님 · 01 §59 K486 · 미결 252 ⓒ)
 export 'src/schema/ledger_file.dart';
 export 'src/schema/read_model_columns.dart'; // 🆕 v1.28 — rm_config_view S04 배분 7열(01 §37 K201)
 export 'src/schema/read_model_tables.dart'; // 🆕 v1.36 — 읽기 모델 rm_* 표 22 · 열 · 키 · 형 · 결속 DTO(01 §45 K303 · 지도 D15)
 export 'src/schema/supabase_rpc.dart'; // 🆕 v1.29 — operator 리스 RPC 표(01 §39 K228 · 지도 X18)
-export 'src/viewer_gate_text.dart'; // 🆕 v1.50 영역 E — 뷰어 게이트 앞 · 게이트 값 글자(사전 아님 · 01 §58 K479)
+export 'src/viewer_gate_text.dart'; // 🆕 v1.50 영역 E — 뷰어 게이트 앞 · 게이트 값 글자(사전 아님 · 01 §58 K479) · 🆕 v1.51 명령을 막은 까닭(K486)
 export 'src/viewer_pairing_text.dart'; // 🆕 v1.45 영역 E — V-01 글자 카탈로그(사전 아님 · 01 §53 K396)
 ```
 
@@ -600,12 +601,21 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    픽스처 410 → 415(신설 5 · 나머지 버전 줄만) — 🆕 tool/gen_v150_d9_upload_viewer_gate_fixtures.py · 주석 정정(supabase_rpc 엔진 예고 걷음 ·
 //    G-36 «읽지 못함 = 창 오류» · fill-origin 태그 1 · 카드 링크 · S06 표본 표지). 🔴 뺀 것 = 372 ⓑ(DDL 사본 = data_sync 바이트 대조 → 미결 380) ·
 //    305 · 278(엔진 · 뷰어 시험이 지금 글자를 고정) · 엔진 상수 → 계약 참조 + 대조 시험 = 미결 381 · DTO 칸 · 창구 · 라우트 · DDL · 수치 0.
+// 🆕 '1.51.0'(운영 폰 «지금 실행 모드» · 뷰어 명령 막힘 문장 · 월간 리포트 발행 알림 · o_08 머리 움직임 · 01 §59 · 13 §8 R350 · 발주자 위임
+//    2026-11-14 — 권고대로 · K484~K492) — 미결 252 · 321 · 380 · 305 · 278 · 248 ⓒ 한 창(계약 + 엔진 · data_sync · 운영 앱 한 PR):
+//    🆕 배치 D 표 `operator_run_mode`(한 행 · `run_mode` · `lease_epoch` = 서버가 넣는 지금 리스 세대 · RLS = ACTIVE 기기 읽기) ·
+//    `OpsPushTables` +1(여섯째 · 덮음) · `OperatorRunModeColumns` · 🆕 이주 SQL 판 f3b4093c53e7 → 새 판(발주자 붙여 넣기) ·
+//    🆕 `ViewerCommandGateText` 다섯(명령을 막은 까닭) · 🆕 `RunModeText`(실행 모드 이름 · core 두 사본 → 하나) · `AlertCodes` +2
+//    `MONTHLY_REPORT_PUBLISHED` · `MONTHLY_REPORT_REVIEW_PENDING`(P2 · 묶음 `monthlyReport` · 전량 42 · 한 달 하나 · K23) ·
+//    `GithubArchiveResultCodes` +1 `GITHUB_HEAD_MOVING`(10) · `routeParamKeyOf` 잘못된 % 꼴 = 원문(FormatException) · 소비 규칙 문언(248 ⓒ) ·
+//    배치 D 리스 절 머리 주석(380) · 🆕 C-83 · 픽스처 415(개정 1 · 나머지 버전 줄만) — 🆕 tool/gen_v151_run_mode_fixtures.py.
+//    🔴 뷰어 조립(명령 버튼 열기 · 실행 모드 읽기) = 다음 카드(R351 뷰어 lib 0줄) · 376 · 381 = 다음 창 · DTO 칸 · 라우트 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.50.0';
+const String contractVersion = '1.51.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -1120,6 +1130,42 @@ export 'repositories/what_if_api.dart';
 
 ---
 
+## `packages/domain_contracts/lib/src/run_mode_text.dart`
+
+```dart
+// 🆕 계약 v1.51(01 §59 · K486 · 01 §8 미결 252 ⓒ · 13 §8 R345 VA4) — 실행 모드 이름 글자.
+// 🔴 표지 글자 상수라 C-5 사전 대상(`lib/src/labels/`) 밖에 둔다(`ModeMarkerText` · `ViewerGateText` 선례 · byDomain 0).
+// 🔴 누가 쓰나 = 엔진 화면(설정 홈 실행 모드 칩 · 운영 관리 모드 카드의 모의 두 줄 — core 가 이 글자를 읽는다 · 두 벌 → 한 벌)과
+//    뷰어(«운영 폰 지금 실행 모드» 한 줄 — 원천 = 배치 D `operator_run_mode` · 명령을 막은 까닭 = `ViewerCommandGateText`).
+// 🔴 실전 쪽 갈래(관찰 중 · 자동 주문 · 실계좌)는 운영 방식 · 관찰 판정에 달려 엔진 카드 글자 그대로 둔다 — 여기는 실행 모드 셋의 이름뿐.
+
+import 'enums/mode.dart';
+
+/// 실행 모드 이름(사람 글자 · `RunMode` 3값 하나씩).
+abstract final class RunModeText {
+  /// 모의 — 앱 안 가상 체결.
+  static const String simInternal = '모의 · 내부 가상 체결';
+
+  /// 모의 — 증권사 모의투자 서버.
+  static const String simBroker = '모의 · KIS 모의투자 서버';
+
+  /// 실전.
+  static const String live = '실전';
+
+  /// 뷰어 한 줄의 앞 글자(«운영 폰 실행 모드 · 실전» 꼴로 그린다 — 가운데 점은 셸 몫).
+  static const String operatorFieldLabel = '운영 폰 실행 모드';
+
+  /// 그 모드의 이름.
+  static String nameOf(RunMode m) => switch (m) {
+    RunMode.simInternal => simInternal,
+    RunMode.simBroker => simBroker,
+    RunMode.live => live,
+  };
+}
+```
+
+---
+
 ## `packages/domain_contracts/lib/src/viewer_gate_text.dart`
 
 ```dart
@@ -1195,6 +1241,51 @@ abstract final class ViewerGateText {
     revoked,
     degraded,
     incompatible,
+  ];
+}
+
+/// 🆕 v1.51(01 §59 · K486 · 01 §8 미결 252 ⓑ) 뷰어 명령을 막은 까닭 — 명령 버튼 자리에 그리는 한 줄(게이트는 이미 섰다 · 읽기 본문은 그대로).
+/// 🔴 판정 원천 = 배치 D `operator_run_mode` 한 행 + `operator_lease.epoch`(계약 `OperatorRunModeColumns` 머리) — 조립은 갈래만 고른다
+///    (문장을 짓지 않는다). 🔴 «안다» = 행 있음 ∧ 세대 같음 ∧ 화면 모드 = 그 실행 모드일 때뿐 — 그 밖 = 이 다섯 가운데 하나 · 명령 버튼 0.
+/// 🔴 «업데이트» 0 — 다섯 다 앱을 바꿔서 풀리지 않는다 · 주소 · 키 · 표 이름 · 세대 숫자 · 상태 코드 0.
+abstract final class ViewerCommandGateText {
+  /// ⓐ 행 없음 — 운영 폰이 아직 실행 모드를 올리지 않았다(이주 SQL 뒤 첫 깨어남 전 · 운영 폰이 아직 리스를 쥐지 않음).
+  static const ViewerGateNotice runModeNotPushed = ViewerGateNotice._(
+    UiLevel.info,
+    '운영 폰이 아직 지금 실행 모드를 올리지 않아 명령을 보낼 수 없습니다. 운영 폰이 실행 모드를 올리면 열립니다.',
+  );
+
+  /// ⓑ 세대 다름 — 행의 리스 세대 ≠ 지금 리스 세대(운영 폰 교체 · 비상 회수 뒤 새 운영 폰이 아직 덮지 않음). 옛 값을 지금 값으로 읽지 않는다.
+  static const ViewerGateNotice runModeStale = ViewerGateNotice._(
+    UiLevel.watch,
+    '운영 폰이 바뀐 뒤 실행 모드가 아직 다시 올라오지 않아 명령을 보낼 수 없습니다. 지금 운영 폰이 실행 모드를 올리면 열립니다.',
+  );
+
+  /// ⓒ 화면 모드 ≠ 운영 폰 지금 실행 모드 — 보내도 운영 폰이 «다른 실행 모드»로 거부한다(`RUN_MODE_MISMATCH` · 킬스위치 포함).
+  static const ViewerGateNotice otherRunMode = ViewerGateNotice._(
+    UiLevel.watch,
+    '이 화면은 운영 폰이 지금 도는 실행 모드와 다른 모드의 기록이라 여기서 명령을 보낼 수 없습니다.',
+  );
+
+  /// ⓓ 망 · 시간 초과 · 서버 오류 · 응답 꼴 — 읽지 못함. 잠시 뒤 다시(원천이 스스로 다시 읽는다).
+  static const ViewerGateNotice runModeUnreachable = ViewerGateNotice._(
+    UiLevel.watch,
+    '운영 폰의 지금 실행 모드를 읽지 못해 명령을 보낼 수 없습니다. 잠시 뒤 다시 여십시오.',
+  );
+
+  /// ⓔ 서버에 그 칸이 아직 없다(이주 SQL 을 붙이기 전 · 서버가 그 물음을 받지 않음 = `schema`) — 기다려도 풀리지 않는다(ⓓ 와 조치가 다르다).
+  static const ViewerGateNotice serverNotReady = ViewerGateNotice._(
+    UiLevel.act,
+    '서버가 아직 실행 모드 칸을 갖추지 않아 명령을 보낼 수 없습니다. 서버 갱신(이주 SQL 붙여 넣기)을 마치면 열립니다.',
+  );
+
+  /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
+  static const List<ViewerGateNotice> all = <ViewerGateNotice>[
+    runModeNotPushed,
+    runModeStale,
+    otherRunMode,
+    runModeUnreachable,
+    serverNotReady,
   ];
 }
 ```
@@ -1467,9 +1558,12 @@ abstract interface class CommandApi {
 //    (`runMode`·`operatingMode`·`leaseEpoch`·`deviceId`)은 **폰 구현체가 실어 준다**.
 //    🔴 뷰모델·화면 계층에서 `CommandContext` 를 생성하는 코드가 **0건**인 것을 C-28 이 검사한다.
 //
-// 🔴 소비 규칙 — 발행 시점 맥락으로 판정하고, 소비 시점 런타임과 다르면 **거부하지 않고
-//    `CommandState.staleContext`**. 단 **`runMode` 불일치는 예외 없이 거부**한다
-//    (파일 경계는 협상 대상이 아니다).
+// 🔴 소비 규칙(🆕 v1.51 문언 정정 · 01 §59 · 01 §10-8 · 미결 248 ⓒ · 13 §8 R274 A3) — 발행 시점 맥락으로 판정한다.
+//    ⓐ **`runMode` 불일치는 예외 없이 거부**한다(`RUN_MODE_MISMATCH` · 킬스위치 포함 · 파일 경계는 협상 대상이 아니다).
+//    ⓑ 운영 방식 · 리스 세대가 소비 시점과 다르면 — 명령의 뜻이 그 값에 달린 기록 명령(X7)만 집행하지 않고 **거부하지 않은 채
+//       `CommandState.staleContext`**(사람이 재확인 후 재제출 — 사실은 버리지 않는다).
+//    ⓒ 뷰어 4종(킬스위치 · 사전 저널 · blind 점수 · 열람 기록)은 뜻이 운영 방식 · 리스 세대에 달리지 않는다 → **보류 0**(집행 ·
+//       맥락은 수신함에 발행 시점 값 그대로) · 뷰어는 리스를 쥐지 않아 그 세대 = 감사용 기록.
 //
 // ⏸ H-6 — 기존 5종(`journalDraft` 등)에도 이 필드를 붙일지는 M2-8 물음(§8-21)이며
 //    「붙인다」가 권고 확정이다. ⏸ 사유 = `command_queue` 3컬럼이 전 명령에 걸리므로
@@ -14738,7 +14832,7 @@ abstract final class SeasonalEntryGateCodes {
 ## `packages/domain_contracts/lib/src/labels/alert_codes.dart`
 
 ```dart
-// 알림 코드 40종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 42종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -14917,6 +15011,19 @@ abstract final class AlertCodes {
   /// 행을 못 만듦 — 조치 = 앱 업데이트 · 부트스트랩 다시). 🔴 망 · 서버 · 로그인 · 리스(PUSH_LAG)는 알림 0(다음 깨우기에 다시 — 경보 피로).
   static const String readModelPushRejected = 'READ_MODEL_PUSH_REJECTED';
 
+  // ── 🆕 v1.51 월간 리포트 발행 2 (01 §59 · 01 §8 미결 321 · v1.7 K23 · 04 §1-2 · 04 §5-1c 등재 = 이 판) ──────────
+  // 🔵 K23 = 닫힌 달마다 알림 **1건** · 목적지 = 그 순간 blind 리뷰 대기 ≥ 1 이면 `J-4` · 0 이면 그 달 `S7-1` — 갈래는 엔진이 고른다
+  //    (셸 · 알림 렌더는 받은 링크를 열 뿐 · 대기 건수를 세지 않는다). 🔵 두 코드 = 할 일이 달라 글이 다르다(리뷰 먼저 / 리포트 열기) —
+  //    한 달에 둘 중 **하나만**(낸 곳 = 그 달 · 이미 낸 달 = 새 행 0). 🔴 금액 · 수익률 · 건수 0(본문 = 고정 글자).
+  /// 잠정 P2 · 닫힌 달(한국 오늘 > 그 달 마지막 KR 세션 · 개시 달부터)의 월간 리포트를 이제 볼 수 있고 blind 리뷰 대기가 없다 —
+  /// 목적지 = 그 달 `S7-1`(`reportMonthly` 를 그 달로 채운 링크 · 알림 행에 붙는다 · 못 붙이면 문구 사전의 `reportArchive`).
+  static const String monthlyReportPublished = 'MONTHLY_REPORT_PUBLISHED';
+
+  /// 잠정 P2 · 같은 사건인데 그 순간 blind 리뷰 대기(`J-4` 큐 — K24 실전 원장만)가 1건 이상 — 목적지 = `journalBlindReview`
+  /// (손익을 가린 리뷰가 리포트 열람보다 먼저 · 03 월간 절차).
+  static const String monthlyReportReviewPending =
+      'MONTHLY_REPORT_REVIEW_PENDING';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -14997,7 +15104,13 @@ abstract final class AlertCodes {
     readModelPushRejected,
   };
 
-  /// 전량 40종(🆕 v1.39 +3 · 🆕 v1.49 +1).
+  /// 🆕 v1.51 월간 리포트 발행 2종(01 §59 · K23 — 한 달에 하나만).
+  static const Set<String> monthlyReport = <String>{
+    monthlyReportPublished,
+    monthlyReportReviewPending,
+  };
+
+  /// 전량 42종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -15010,6 +15123,7 @@ abstract final class AlertCodes {
     ...derivedSync,
     ...killSwitch,
     ...readModelPush,
+    ...monthlyReport,
   };
 }
 ```
@@ -15093,9 +15207,10 @@ abstract final class AllocationRowCodes {
 // 🔴 «어떤 코드가 오는가» 의 상수 목록이지 코드 → 문구 매핑이 아니다(labels.dart 머리) — 문구는 엔진이 ack `state_label` 에 함께 싣는다.
 
 /// 명령 맥락 거부(도메인 `command_context_reject`) — 축 = `CommandReceipt.rejectReasonCode` · `command_ack.reject_reason_code`(모든 명령 종류).
-/// 🔴 01 §10-8 소비 규칙 — «발행 시점 맥락으로 판정 · 소비 시점 런타임과 다르면 거부하지 않고 `staleContext` · 단 `runMode` 불일치는
-///    **예외 없이 거부**(파일 경계는 협상 대상이 아니다)». 이 사전 = 그 «거부» 한 갈래의 글자다(`operatingMode` · `leaseEpoch` 불일치 =
-///    `staleContext` 갈래 · 거부 코드 아님).
+/// 🔴 01 §10-8 소비 규칙(🆕 v1.51 문언 정정 · 01 §59 · 미결 248 ⓒ) — «발행 시점 맥락으로 판정 · `runMode` 불일치는 **예외 없이 거부**
+///    (파일 경계는 협상 대상이 아니다) · 운영 방식 · 리스 세대 불일치 = 뜻이 그 값에 달린 기록 명령(X7)만 `staleContext`(거부 아님) ·
+///    뷰어 4종(킬스위치 · 사전 저널 · blind 점수 · 열람 기록) = 보류 0(R274 A3)». 이 사전 = 그 «거부» 한 갈래의 글자다(`operatingMode` ·
+///    `leaseEpoch` 불일치 = 거부 코드 아님).
 /// 🔴 `AdviceRejectCodes.operatingModeMismatch`(`OPERATING_MODE_MISMATCH` · X7 안내 갈래 · 다른 축)와 다른 글자 ·
 ///    `LedgerWriteGateCodes.ledgerClosed`(같은 모드라도 원장 행이 CLOSE)와 다른 축.
 abstract final class CommandContextRejectCodes {
@@ -17005,6 +17120,11 @@ abstract final class GithubArchiveResultCodes {
   /// 그 밖의 HTTP · 응답 꼴이 틀렸다.
   static const String badResponse = 'GITHUB_BAD_RESPONSE';
 
+  /// 🆕 v1.51(01 §59 · 01 §8 미결 305 · 13 §8 R308 GT4) — 확인하는 동안 저장소 머리가 두 번 연달아 움직였다(빈 커밋을 얹기 전에
+  /// 다른 곳이 먼저 올림 · 처음부터 한 번 더 한 뒤에도) — 다른 기기 · 작업이 같은 저장소에 올리는 중 · 잠시 뒤 다시(WATCH · 재시도 ·
+  /// 쓰기 0 · force 0). 🔵 그 전 = `GITHUB_SERVER_ERROR` 글자(«서버가 응답하지 못했습니다» — 사실과 어긋남).
+  static const String headMoving = 'GITHUB_HEAD_MOVING';
+
   static const Set<String> values = <String>{
     unauthorized,
     repoNotFound,
@@ -17015,6 +17135,7 @@ abstract final class GithubArchiveResultCodes {
     serverError,
     network,
     badResponse,
+    headMoving,
   };
 }
 ```
@@ -19611,10 +19732,14 @@ abstract final class AppRoutes {
 /// 감싼다 → 퍼센트 꼴을 **한 번** 푼다 · 풀 수 없는 글자 = 그대로). 엔진 core `journalKeyOf` 와 같은 규칙.
 /// 🔴 화면은 부르지 않는다(규칙 ② — 링크 해석 금지) — 쓰는 곳 = 셸이 경로 조각을 창구 인자로 넘길 때 · 뷰어 일지 회차 필터
 ///    (`watchTimeline(rebalanceEventId:)` → `rm_journal.rebalance_event_id` 같음).
+/// 🆕 v1.51(01 §59 · 01 §8 미결 278) — «풀 수 없음» = 퍼센트 꼴이 틀림(`ArgumentError` · `%`) **과** 꼴은 맞는데 UTF-8 이 아님
+///    (`FormatException` · `%FF` · 잘린 `%E3%81`) 둘 다 → 그대로(밖에서 온 딥링크 · 엔진이 지은 링크에는 없다).
 String routeParamKeyOf(String routeParam) {
   try {
     return Uri.decodeComponent(routeParam);
   } on ArgumentError {
+    return routeParam;
+  } on FormatException {
     return routeParam;
   }
 }
@@ -22612,7 +22737,7 @@ abstract final class ReadModelPushRpcColumns {
 }
 
 // ── 🆕 계약 v1.40(01 §49 · K353~ · 01 §8 미결 229 · 222 ⓕ · 06 M4-1 · 06 X2-7 · 13 §8 R270 W1~W8) 운영 폰 공유 표 push RPC ──────────────
-// 🔴 `rm_*` 밖 배치 D 쓰기 표 다섯(`OpsPushTables`) = 이 RPC 1창구 — 쓰는 주체 = 다섯 다 운영 폰 엔진 · 리스 보유자(뷰어 · 서버 쓰기 0 ·
+// 🔴 `rm_*` 밖 배치 D 쓰기 표 다섯(🆕 v1.51 여섯 — += `operator_run_mode`)(`OpsPushTables`) = 이 RPC 1창구 — 쓰는 주체 = 모두 운영 폰 엔진 · 리스 보유자(뷰어 · 서버 쓰기 0 ·
 //    클라이언트 INSERT · UPDATE · DELETE 정책 0 그대로). `rm_push`(v1.38)로 받지 않는다 — 열 관례가 다르다(`row_version` 없는 표 2 ·
 //    시각 칸 `acked_at` · `updated_at` · `stamped_at` · epoch 칸 `operator_epoch`) · `rm_push` 표 목록 = `ReadModelTables` 22 그대로(C-71).
 //    SQL 본문 · 부트스트랩 다섯째 조각 · 대조 시험 = 엔진(data_sync `sql/supabase_ops_push_rpc.sql`). 여기는 **글자만**(지도 X18).
@@ -22629,7 +22754,8 @@ abstract final class OpsPushRpcNames {
   /// 서버 `now()` 로 덮어쓴다 — 행이 실은 값 무시). 표마다 충돌 규칙:
   /// `command_ack` = **append-only**(같은 `ack_id` = 건너뜀 · 바꾸지 않음 · `command_id` = 부른 사용자 소유 명령만 · 한 호출에 같은 명령 두 번 =
   /// `OPS_PUSH_ROWS_INVALID` — `acked_at` 이 트랜잭션 시각 하나라 뷰어가 차례를 못 가른다) · `planned_work_mirror` = `row_version` 이 **큰**
-  /// 행만(같거나 작으면 건너뜀) · `resume_run_mirror` · `ledger_stamp`(재생성 = 같은 날 다시 씀) · `calendar_sync_status` = 덮는다.
+  /// 행만(같거나 작으면 건너뜀) · `resume_run_mirror` · `ledger_stamp`(재생성 = 같은 날 다시 씀) · `calendar_sync_status` = 덮는다 ·
+  /// 🆕 v1.51(01 §59 · K485) `operator_run_mode` = 한 행 덮음(`id` = 1 고정 — 행이 실은 `id` 무시 · 한 호출에 둘 이상 = `OPS_PUSH_ROWS_INVALID`).
   static const String push = 'op_push';
 
   static const Set<String> values = <String>{push};
@@ -22669,7 +22795,7 @@ abstract final class OpsPushRpcColumns {
   static const Set<String> values = <String>{code, epoch, accepted, skipped};
 }
 
-/// `op_push` 가 받는 표 다섯(배치 D `ddl/batch_d_supabase.sql` 표 이름 · 차례 = 그 파일 차례 · `rm_*` 와 서로소).
+/// `op_push` 가 받는 표 여섯(🆕 v1.51 · ~~다섯~~ · 배치 D `ddl/batch_d_supabase.sql` 표 이름 · 차례 = 그 파일 차례 · `rm_*` 와 서로소).
 abstract final class OpsPushTables {
   /// 명령 소비 ack(엔진 E11m) — append-only · 명령당 여러 행.
   static const String commandAck = 'command_ack';
@@ -22686,13 +22812,38 @@ abstract final class OpsPushTables {
   /// X4 캘린더 동기 상태(모드마다 한 행 · ⏸ 실전 뒤 K107).
   static const String calendarSyncStatus = 'calendar_sync_status';
 
+  /// 🆕 v1.51(01 §59 · K484 · 01 §8 미결 252) 운영 폰 «지금 실행 모드» 한 행(모드 행 밖 · `id` = 1) — 덮음 · 행 = `{run_mode}` 하나 ·
+  /// `lease_epoch` = 인자 epoch · `updated_at` = 서버. 🔴 읽는 쪽 = [OperatorRunModeColumns] 의 «안다» 판정(세대가 리스와 같을 때만).
+  static const String operatorRunMode = 'operator_run_mode';
+
   static const List<String> all = <String>[
     commandAck,
     plannedWorkMirror,
     resumeRunMirror,
     ledgerStamp,
     calendarSyncStatus,
+    operatorRunMode,
   ];
+}
+
+/// 🆕 v1.51(01 §59 · K484 · 01 §8 미결 252) `operator_run_mode` 열 이름(배치 D 그 표 · 뷰어 읽기 · 엔진 push 행 키).
+/// 🔴 «운영 폰 지금 실행 모드를 안다» = 행 있음 ∧ [leaseEpoch] = `operator_lease.epoch`(같은 응답 시점) — 행 없음 · 세대 다름 = 모름
+/// (뷰어 명령 닫힘 · 까닭 글자 = `ViewerCommandGateText`). 기각 = 가장 최근 push 된 모드 행 · 사람이 고르는 모드 · 빌드 값.
+abstract final class OperatorRunModeColumns {
+  /// 한 행 고정 키(늘 1 · push 행에 싣지 않는다 — 서버가 1 로 넣는다).
+  static const String id = 'id';
+
+  /// 실행 모드 와이어(`RunMode.wire` 3값 · 엔진 push 행의 유일한 키).
+  static const String runMode = 'run_mode';
+
+  /// 쓴 운영 폰의 리스 세대(서버 = `op_push` 인자 epoch).
+  static const String leaseEpoch = 'lease_epoch';
+
+  /// 쓴 시각(서버 `now()`).
+  static const String updatedAt = 'updated_at';
+
+  /// 배치 D 열 차례.
+  static const List<String> all = <String>[id, runMode, leaseEpoch, updatedAt];
 }
 
 // ── 🆕 계약 v1.41(01 §50 · K360~ · 01 §8 미결 246 · 178 · 156 · 182 · 01 §10-8 G-26 · 06 M4-2 · 13 §8 R272 Y1~Y4) 뷰어 페어링 · 명령 표 읽기 ──

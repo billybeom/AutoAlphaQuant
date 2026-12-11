@@ -557,7 +557,8 @@ void main() {
       }
     });
 
-    test('🔴 🆕 R287 ⑦ 표 권한 = 정책 그대로 — 표 32 · 걷기 32(service_role 까지 — R321) · 정책에서 뽑은 주기 30 · anon 주기 0 · 정책 0 표 둘 = 0', () {
+    // 🔵 v1.51(01 §59 K484 · 미결 252) — 배치 D `operator_run_mode` +1 → 표 33 · 주기 31(select → authenticated).
+    test('🔴 🆕 R287 ⑦ 표 권한 = 정책 그대로 — 표 33 · 걷기 33(service_role 까지 — R321) · 정책에서 뽑은 주기 31 · anon 주기 0 · 정책 0 표 둘 = 0', () {
       final String t = SupabaseBootstrapSql.assemble(
         readModelsSql: supabaseReadModelsSql(),
       ).text;
@@ -576,9 +577,10 @@ void main() {
         ).allMatches(g))
           m.group(1)!,
       ];
-      expect(revoked, hasLength(32));
-      expect(revoked.toSet(), hasLength(32));
-      expect(granted, hasLength(30));
+      expect(revoked, hasLength(33));
+      expect(revoked.toSet(), hasLength(33));
+      expect(granted, hasLength(31));
+      expect(granted['operator_run_mode'], 'select → authenticated');
       expect(granted.keys, isNot(contains('recovery_secret')));
       expect(granted.keys, isNot(contains('pairing_ticket')));
       expect(granted.remove('app_device'), 'select, insert → authenticated');

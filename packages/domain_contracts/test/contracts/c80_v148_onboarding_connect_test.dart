@@ -83,6 +83,7 @@ const Set<String> _retryable = <String>{
   'GITHUB_RATE_LIMITED',
   'GITHUB_SERVER_ERROR',
   'GITHUB_NETWORK',
+  'GITHUB_HEAD_MOVING', // 🆕 v1.51(01 §59 · 미결 305) — 머리 두 번 움직임 = 잠시 뒤 다시(WATCH · 재시도)
 };
 
 void _resultInvariants(List<Map<String, Object?>> rows) {
@@ -188,16 +189,21 @@ void main() {
         GithubInputResultCodes.values,
         _dictionaries['github_input_result'],
       );
+      // 🔵 v1.51(01 §59 · 미결 305) — `GITHUB_HEAD_MOVING` +1 → 이 창의 아홉이 그대로 있는지(전량 고정 = C-83).
       expect(
         GithubArchiveResultCodes.values,
-        _dictionaries['github_archive_result'],
+        containsAll(_dictionaries['github_archive_result']!),
       );
       final Map<String, Set<String>> all = <String, Set<String>>{
         ..._dictionaries,
         'healthchecks_result': _hcKinds.toSet(),
       };
       for (final MapEntry<String, Set<String>> d in all.entries) {
-        expect(ContractCodes.byDomain[d.key], d.value, reason: d.key);
+        expect(
+          ContractCodes.byDomain[d.key],
+          containsAll(d.value),
+          reason: d.key,
+        ); // 🔵 v1.51 — 사전 전량 고정 = 최신 창(C-83 · `github_archive_result` 10)
         for (final String c in d.value) {
           expect(ContractCodes.domainsOf(c), <String>{d.key}, reason: c);
         }
@@ -297,7 +303,10 @@ void main() {
         final List<Map<String, Object?>> gh = _rows(
           FixturePaths.m8OnboardingGithubResults,
         );
-        expect(gh, hasLength(15));
+        expect(
+          gh.length,
+          greaterThanOrEqualTo(15),
+        ); // 🔵 v1.51 +1(머리 움직임 · C-83)
         expect(gh.map((Map<String, Object?> r) => r['id']).toSet(), <Object?>{
           SettingsActionId.connectionTest.wire,
         });

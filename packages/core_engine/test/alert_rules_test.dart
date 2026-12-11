@@ -73,6 +73,8 @@ void main() {
         'CONTRIBUTION_CHANGED',
         'DEPOSIT_REMINDER',
         'KRW_LIQUIDITY_LOW',
+        'MONTHLY_REPORT_PUBLISHED',
+        'MONTHLY_REPORT_REVIEW_PENDING',
         'REBALANCE_D7',
         'RESUME_DATA_GAP',
         'SELF_AUDIT_DUE',
@@ -88,6 +90,13 @@ void main() {
       expect(
         alertLevelOf(AlertCodes.killSwitchCancelIncomplete),
         AlertLevel.p0,
+      );
+      // 🆕 미결 321(계약 v1.51 · 01 §59) — 월간 리포트 발행 2 = P2.
+      expect(
+        <AlertLevel>[
+          for (final String c in AlertCodes.monthlyReport) alertLevelOf(c),
+        ],
+        <AlertLevel>[AlertLevel.p2, AlertLevel.p2],
       );
       expect(
         kAlertLevels.keys.where((String c) => !AlertCodes.values.contains(c)),
@@ -119,6 +128,7 @@ void main() {
     expect(alertHasLadder('ADVICE_EXIT_URGENT'), isFalse);
     expect(alertHasLadder('ORDER_REJECTED'), isFalse);
     expect(alertHasLadder('ADVICE_EXPIRED'), isFalse);
+    expect(alertHasLadder('MONTHLY_REPORT_REVIEW_PENDING'), isFalse);
   });
 
   test('묶음 키 · id = 한국 날 · 낸 곳 · 코드(15:00Z 경계)', () {

@@ -160,6 +160,11 @@ abstract final class GithubArchiveResultCodes {
   /// 그 밖의 HTTP · 응답 꼴이 틀렸다.
   static const String badResponse = 'GITHUB_BAD_RESPONSE';
 
+  /// 🆕 v1.51(01 §59 · 01 §8 미결 305 · 13 §8 R308 GT4) — 확인하는 동안 저장소 머리가 두 번 연달아 움직였다(빈 커밋을 얹기 전에
+  /// 다른 곳이 먼저 올림 · 처음부터 한 번 더 한 뒤에도) — 다른 기기 · 작업이 같은 저장소에 올리는 중 · 잠시 뒤 다시(WATCH · 재시도 ·
+  /// 쓰기 0 · force 0). 🔵 그 전 = `GITHUB_SERVER_ERROR` 글자(«서버가 응답하지 못했습니다» — 사실과 어긋남).
+  static const String headMoving = 'GITHUB_HEAD_MOVING';
+
   static const Set<String> values = <String>{
     unauthorized,
     repoNotFound,
@@ -170,5 +175,6 @@ abstract final class GithubArchiveResultCodes {
     serverError,
     network,
     badResponse,
+    headMoving,
   };
 }

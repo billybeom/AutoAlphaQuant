@@ -5,8 +5,8 @@
 // 🔴 붙여 넣은 두 값으로만 잰다(후보 금고 · 진짜 금고 · 저장소 이름 파일은 읽지도 쓰지도 않는다) — ① 꼴(망 0 · 🔴 Classic `ghp_` 거부)
 //    ② 저장소 읽기 `probe()`(🔴 공개 = 거부 · 쓰기 0 · 커밋 0 = `GITHUB_REPO_EMPTY`) ③ 빈 커밋 1회 `commit({})`(바탕 = 지금 머리 ·
 //    force 0 · 다시 비공개 확인) → 통과 = 부르는 쪽이 이 뒤에만 [storeGithubArchiveConnection] · 기한 = 토큰 만료일([githubTokenExpiryUtc]).
-// 🔴 머리가 그사이 움직임(`nonFastForward`) = 처음부터 한 번 더(362 ⓐ) · 둘째도 그러면 «잠시 뒤 다시»(서버 글자 · WATCH — 계약 코드 0 →
-//    01 §8 미결 305).
+// 🔴 머리가 그사이 움직임(`nonFastForward`) = 처음부터 한 번 더(362 ⓐ) · 둘째도 그러면 🆕 v1.51 `GITHUB_HEAD_MOVING`(WATCH · 재시도 ·
+//    «다른 곳에서 올리는 중» — 01 §59 · 미결 305 · 그 전 = 서버 글자).
 // 🔴 저장소 이름 = **금고 밖 · 원장 밖**(362 ⓐ — 금고 값 = 백업 시크릿 스캔의 정확 값) → [GithubArchiveRepoFile](앱 `noBackup` 폴더의
 //    작은 파일) · 토큰 = 금고 [GithubArchiveRemote.tokenId].
 // 🔴 토큰 · 저장소 이름 값은 어떤 글자 · 결과 · 오류 · `toString` 에도 싣지 않는다(K456).
@@ -51,7 +51,7 @@ abstract final class GithubArchiveOnboardingText {
     _ => throw ArgumentError.value(code, 'code', '입력 문제 코드가 아니다'),
   };
 
-  /// 호출 실패 9(계약 `GithubArchiveResultCodes` 와 1:1).
+  /// 호출 실패 10(계약 `GithubArchiveResultCodes` 와 1:1 · 🆕 v1.51 머리 움직임 +1).
   static String failure(String code) => switch (code) {
     GithubArchiveResultCodes.unauthorized =>
       '토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으십시오.',
@@ -67,6 +67,8 @@ abstract final class GithubArchiveOnboardingText {
     GithubArchiveResultCodes.serverError => '서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하십시오.',
     GithubArchiveResultCodes.network => '연결되지 않았습니다. 망을 확인한 뒤 다시 확인하십시오.',
     GithubArchiveResultCodes.badResponse => '예상하지 못한 응답입니다. 잠시 뒤 다시 확인하십시오.',
+    GithubArchiveResultCodes.headMoving =>
+      '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하십시오.',
     _ => throw ArgumentError.value(code, 'code', 'GitHub 결과 코드가 아니다'),
   };
 }
@@ -81,8 +83,8 @@ const Set<String> kGithubArchiveConnectFailedCodes = <String>{
   GithubArchiveResultCodes.noWriteAccess,
 };
 
-/// 엔진 실패 종류 → 계약 코드(1:1 · 이름 같음) — 🔴 엔진만 둘: [GithubArchiveErrorKind.missingToken] = 입력 단계 몫(빈 칸) ·
-/// [GithubArchiveErrorKind.nonFastForward] = 처음부터 한 번 더 한 뒤에도 = 서버 글자(잠시 뒤 다시 · 미결 305).
+/// 엔진 실패 종류 → 계약 코드(1:1) — 🔴 엔진만 하나: [GithubArchiveErrorKind.missingToken] = 입력 단계 몫(빈 칸) ·
+/// 🆕 v1.51 [GithubArchiveErrorKind.nonFastForward](처음부터 한 번 더 한 뒤에도) = `GITHUB_HEAD_MOVING`(01 §59 · 미결 305).
 String githubArchiveResultCodeOf(GithubArchiveErrorKind k) => switch (k) {
   GithubArchiveErrorKind.missingToken => GithubInputResultCodes.empty,
   GithubArchiveErrorKind.unauthorized => GithubArchiveResultCodes.unauthorized,
@@ -95,14 +97,15 @@ String githubArchiveResultCodeOf(GithubArchiveErrorKind k) => switch (k) {
   GithubArchiveErrorKind.serverError => GithubArchiveResultCodes.serverError,
   GithubArchiveErrorKind.network => GithubArchiveResultCodes.network,
   GithubArchiveErrorKind.badResponse => GithubArchiveResultCodes.badResponse,
-  GithubArchiveErrorKind.nonFastForward => GithubArchiveResultCodes.serverError,
+  GithubArchiveErrorKind.nonFastForward => GithubArchiveResultCodes.headMoving,
 };
 
-/// 다시 해 볼 만한가 = 망 · 서버 · 과속만(K457 — 그 밖 = 다시 눌러도 같다).
+/// 다시 해 볼 만한가 = 망 · 서버 · 과속 · 🆕 머리 움직임만(K457 — 그 밖 = 다시 눌러도 같다).
 bool githubArchiveRetryable(String code) =>
     code == GithubArchiveResultCodes.rateLimited ||
     code == GithubArchiveResultCodes.serverError ||
-    code == GithubArchiveResultCodes.network;
+    code == GithubArchiveResultCodes.network ||
+    code == GithubArchiveResultCodes.headMoving;
 
 /// 입력 문제 → 결과(망 0 · BLOCKED · 다시 붙여 넣어야 하므로 재시도 아님).
 GithubArchiveOnboardingOutcome githubArchiveInputOutcome(String code) => (

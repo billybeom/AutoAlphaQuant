@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 40(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 42(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(40));
+    expect(kAlertTexts, hasLength(42));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -107,6 +107,24 @@ void main() {
       '${cancel.title}${cancel.body}${cancel.action}',
       isNot(contains(RegExp(r'\d|KILL_|NO_BROKER|pension|isa|irp'))),
     );
+    // 🆕 미결 321(계약 v1.51 · 01 §59 · K23) — 월간 리포트 발행 2 = 할 일이 다르다(리포트 열기 ↔ 리뷰 먼저) · 링크 = 리포트 목록(행이
+    //    그 달 링크를 붙인다) ↔ J-4 · 금액 · 수익률 · 건수 · 달 · 코드 글자 0 · 운용 영향 없음을 말한다.
+    final AlertText published = kAlertTexts['MONTHLY_REPORT_PUBLISHED']!;
+    final AlertText review = kAlertTexts['MONTHLY_REPORT_REVIEW_PENDING']!;
+    expect(
+      (published.deepLink, review.deepLink),
+      (AppRoutes.reportArchive, AppRoutes.journalBlindReview),
+    );
+    expect(published.action, isNot(review.action));
+    expect(review.action, contains('리뷰'));
+    expect(review.action, contains('먼저'));
+    for (final AlertText t in <AlertText>[published, review]) {
+      expect(t.body, contains('영향이 없습니다'));
+      expect(
+        '${t.title}${t.body}${t.action}',
+        isNot(contains(RegExp(r'\d|%|원|MONTHLY_|blind'))),
+      );
+    }
   });
 
   test('픽스처 글자 — 그대로 쓴 9코드 · 빈 문장 · 상세 없음 문장', () {

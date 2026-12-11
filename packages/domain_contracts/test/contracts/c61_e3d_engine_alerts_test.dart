@@ -68,11 +68,13 @@ void main() {
       expect(before, hasLength(31));
       expect(before.intersection(added), isEmpty);
       // 🔵 v1.39(01 §48) — 뒤 판 묶음(킬스위치 확인 · push)은 C-72 ⑦ 이 고정한다.
+      // 🔵 v1.51(01 §59) — 월간 리포트 묶음 +2(전량 고정 = C-83 ⑥).
       expect(<String>{
         ...before,
         ...added,
         ...AlertCodes.killSwitch,
         ...AlertCodes.readModelPush,
+        ...AlertCodes.monthlyReport,
       }, AlertCodes.values);
     });
 

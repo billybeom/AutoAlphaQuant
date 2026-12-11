@@ -158,7 +158,7 @@ abstract final class ReadModelPushRpcColumns {
 }
 
 // ── 🆕 계약 v1.40(01 §49 · K353~ · 01 §8 미결 229 · 222 ⓕ · 06 M4-1 · 06 X2-7 · 13 §8 R270 W1~W8) 운영 폰 공유 표 push RPC ──────────────
-// 🔴 `rm_*` 밖 배치 D 쓰기 표 다섯(`OpsPushTables`) = 이 RPC 1창구 — 쓰는 주체 = 다섯 다 운영 폰 엔진 · 리스 보유자(뷰어 · 서버 쓰기 0 ·
+// 🔴 `rm_*` 밖 배치 D 쓰기 표 다섯(🆕 v1.51 여섯 — += `operator_run_mode`)(`OpsPushTables`) = 이 RPC 1창구 — 쓰는 주체 = 모두 운영 폰 엔진 · 리스 보유자(뷰어 · 서버 쓰기 0 ·
 //    클라이언트 INSERT · UPDATE · DELETE 정책 0 그대로). `rm_push`(v1.38)로 받지 않는다 — 열 관례가 다르다(`row_version` 없는 표 2 ·
 //    시각 칸 `acked_at` · `updated_at` · `stamped_at` · epoch 칸 `operator_epoch`) · `rm_push` 표 목록 = `ReadModelTables` 22 그대로(C-71).
 //    SQL 본문 · 부트스트랩 다섯째 조각 · 대조 시험 = 엔진(data_sync `sql/supabase_ops_push_rpc.sql`). 여기는 **글자만**(지도 X18).
@@ -175,7 +175,8 @@ abstract final class OpsPushRpcNames {
   /// 서버 `now()` 로 덮어쓴다 — 행이 실은 값 무시). 표마다 충돌 규칙:
   /// `command_ack` = **append-only**(같은 `ack_id` = 건너뜀 · 바꾸지 않음 · `command_id` = 부른 사용자 소유 명령만 · 한 호출에 같은 명령 두 번 =
   /// `OPS_PUSH_ROWS_INVALID` — `acked_at` 이 트랜잭션 시각 하나라 뷰어가 차례를 못 가른다) · `planned_work_mirror` = `row_version` 이 **큰**
-  /// 행만(같거나 작으면 건너뜀) · `resume_run_mirror` · `ledger_stamp`(재생성 = 같은 날 다시 씀) · `calendar_sync_status` = 덮는다.
+  /// 행만(같거나 작으면 건너뜀) · `resume_run_mirror` · `ledger_stamp`(재생성 = 같은 날 다시 씀) · `calendar_sync_status` = 덮는다 ·
+  /// 🆕 v1.51(01 §59 · K485) `operator_run_mode` = 한 행 덮음(`id` = 1 고정 — 행이 실은 `id` 무시 · 한 호출에 둘 이상 = `OPS_PUSH_ROWS_INVALID`).
   static const String push = 'op_push';
 
   static const Set<String> values = <String>{push};
@@ -215,7 +216,7 @@ abstract final class OpsPushRpcColumns {
   static const Set<String> values = <String>{code, epoch, accepted, skipped};
 }
 
-/// `op_push` 가 받는 표 다섯(배치 D `ddl/batch_d_supabase.sql` 표 이름 · 차례 = 그 파일 차례 · `rm_*` 와 서로소).
+/// `op_push` 가 받는 표 여섯(🆕 v1.51 · ~~다섯~~ · 배치 D `ddl/batch_d_supabase.sql` 표 이름 · 차례 = 그 파일 차례 · `rm_*` 와 서로소).
 abstract final class OpsPushTables {
   /// 명령 소비 ack(엔진 E11m) — append-only · 명령당 여러 행.
   static const String commandAck = 'command_ack';
@@ -232,13 +233,38 @@ abstract final class OpsPushTables {
   /// X4 캘린더 동기 상태(모드마다 한 행 · ⏸ 실전 뒤 K107).
   static const String calendarSyncStatus = 'calendar_sync_status';
 
+  /// 🆕 v1.51(01 §59 · K484 · 01 §8 미결 252) 운영 폰 «지금 실행 모드» 한 행(모드 행 밖 · `id` = 1) — 덮음 · 행 = `{run_mode}` 하나 ·
+  /// `lease_epoch` = 인자 epoch · `updated_at` = 서버. 🔴 읽는 쪽 = [OperatorRunModeColumns] 의 «안다» 판정(세대가 리스와 같을 때만).
+  static const String operatorRunMode = 'operator_run_mode';
+
   static const List<String> all = <String>[
     commandAck,
     plannedWorkMirror,
     resumeRunMirror,
     ledgerStamp,
     calendarSyncStatus,
+    operatorRunMode,
   ];
+}
+
+/// 🆕 v1.51(01 §59 · K484 · 01 §8 미결 252) `operator_run_mode` 열 이름(배치 D 그 표 · 뷰어 읽기 · 엔진 push 행 키).
+/// 🔴 «운영 폰 지금 실행 모드를 안다» = 행 있음 ∧ [leaseEpoch] = `operator_lease.epoch`(같은 응답 시점) — 행 없음 · 세대 다름 = 모름
+/// (뷰어 명령 닫힘 · 까닭 글자 = `ViewerCommandGateText`). 기각 = 가장 최근 push 된 모드 행 · 사람이 고르는 모드 · 빌드 값.
+abstract final class OperatorRunModeColumns {
+  /// 한 행 고정 키(늘 1 · push 행에 싣지 않는다 — 서버가 1 로 넣는다).
+  static const String id = 'id';
+
+  /// 실행 모드 와이어(`RunMode.wire` 3값 · 엔진 push 행의 유일한 키).
+  static const String runMode = 'run_mode';
+
+  /// 쓴 운영 폰의 리스 세대(서버 = `op_push` 인자 epoch).
+  static const String leaseEpoch = 'lease_epoch';
+
+  /// 쓴 시각(서버 `now()`).
+  static const String updatedAt = 'updated_at';
+
+  /// 배치 D 열 차례.
+  static const List<String> all = <String>[id, runMode, leaseEpoch, updatedAt];
 }
 
 // ── 🆕 계약 v1.41(01 §50 · K360~ · 01 §8 미결 246 · 178 · 156 · 182 · 01 §10-8 G-26 · 06 M4-2 · 13 §8 R272 Y1~Y4) 뷰어 페어링 · 명령 표 읽기 ──

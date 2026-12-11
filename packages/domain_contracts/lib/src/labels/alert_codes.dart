@@ -1,4 +1,4 @@
-// 알림 코드 40종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 42종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -177,6 +177,19 @@ abstract final class AlertCodes {
   /// 행을 못 만듦 — 조치 = 앱 업데이트 · 부트스트랩 다시). 🔴 망 · 서버 · 로그인 · 리스(PUSH_LAG)는 알림 0(다음 깨우기에 다시 — 경보 피로).
   static const String readModelPushRejected = 'READ_MODEL_PUSH_REJECTED';
 
+  // ── 🆕 v1.51 월간 리포트 발행 2 (01 §59 · 01 §8 미결 321 · v1.7 K23 · 04 §1-2 · 04 §5-1c 등재 = 이 판) ──────────
+  // 🔵 K23 = 닫힌 달마다 알림 **1건** · 목적지 = 그 순간 blind 리뷰 대기 ≥ 1 이면 `J-4` · 0 이면 그 달 `S7-1` — 갈래는 엔진이 고른다
+  //    (셸 · 알림 렌더는 받은 링크를 열 뿐 · 대기 건수를 세지 않는다). 🔵 두 코드 = 할 일이 달라 글이 다르다(리뷰 먼저 / 리포트 열기) —
+  //    한 달에 둘 중 **하나만**(낸 곳 = 그 달 · 이미 낸 달 = 새 행 0). 🔴 금액 · 수익률 · 건수 0(본문 = 고정 글자).
+  /// 잠정 P2 · 닫힌 달(한국 오늘 > 그 달 마지막 KR 세션 · 개시 달부터)의 월간 리포트를 이제 볼 수 있고 blind 리뷰 대기가 없다 —
+  /// 목적지 = 그 달 `S7-1`(`reportMonthly` 를 그 달로 채운 링크 · 알림 행에 붙는다 · 못 붙이면 문구 사전의 `reportArchive`).
+  static const String monthlyReportPublished = 'MONTHLY_REPORT_PUBLISHED';
+
+  /// 잠정 P2 · 같은 사건인데 그 순간 blind 리뷰 대기(`J-4` 큐 — K24 실전 원장만)가 1건 이상 — 목적지 = `journalBlindReview`
+  /// (손익을 가린 리뷰가 리포트 열람보다 먼저 · 03 월간 절차).
+  static const String monthlyReportReviewPending =
+      'MONTHLY_REPORT_REVIEW_PENDING';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -257,7 +270,13 @@ abstract final class AlertCodes {
     readModelPushRejected,
   };
 
-  /// 전량 40종(🆕 v1.39 +3 · 🆕 v1.49 +1).
+  /// 🆕 v1.51 월간 리포트 발행 2종(01 §59 · K23 — 한 달에 하나만).
+  static const Set<String> monthlyReport = <String>{
+    monthlyReportPublished,
+    monthlyReportReviewPending,
+  };
+
+  /// 전량 42종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -270,5 +289,6 @@ abstract final class AlertCodes {
     ...derivedSync,
     ...killSwitch,
     ...readModelPush,
+    ...monthlyReport,
   };
 }

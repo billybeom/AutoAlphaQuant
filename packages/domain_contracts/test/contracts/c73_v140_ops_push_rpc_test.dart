@@ -126,32 +126,37 @@ void main() {
       },
     );
 
-    test('C-73 ⑥ 표 다섯 — 배치 D 표 · 그 파일 차례 · rm_* 와 서로소 · 겹침 0', () {
-      expect(OpsPushTables.all, <String>[
-        'command_ack',
-        'planned_work_mirror',
-        'resume_run_mirror',
-        'ledger_stamp',
-        'calendar_sync_status',
-      ]);
-      expect(OpsPushTables.all.toSet(), hasLength(OpsPushTables.all.length));
-      final String d = _batchD();
-      int last = -1;
-      for (final String t in OpsPushTables.all) {
-        final int at = d.indexOf('create table if not exists $t (');
-        expect(at, greaterThan(last), reason: '$t — 배치 D 에 있고 차례 그대로');
-        last = at;
-      }
-      expect(
-        OpsPushTables.all.toSet().intersection(
-          ReadModelTables.all.map((ReadModelTable t) => t.name).toSet(),
-        ),
-        isEmpty,
-      );
-      for (final String t in OpsPushTables.all) {
-        expect(t, isNot(startsWith('rm_')));
-      }
-    });
+    // 🔵 v1.51(01 §59 · K485) — 표 «다섯 = 꼭» → «앞 다섯 = 이 차례 · 그 뒤 = 뒤 창»(여섯째 `operator_run_mode` = C-83).
+    test(
+      'C-73 ⑥ 표 다섯 이상 — 앞 다섯 = 이 차례 · 배치 D 표 · 그 파일 차례 · rm_* 와 서로소 · 겹침 0',
+      () {
+        expect(OpsPushTables.all.take(5).toList(), <String>[
+          'command_ack',
+          'planned_work_mirror',
+          'resume_run_mirror',
+          'ledger_stamp',
+          'calendar_sync_status',
+        ]);
+        expect(OpsPushTables.all.length, greaterThanOrEqualTo(5));
+        expect(OpsPushTables.all.toSet(), hasLength(OpsPushTables.all.length));
+        final String d = _batchD();
+        int last = -1;
+        for (final String t in OpsPushTables.all) {
+          final int at = d.indexOf('create table if not exists $t (');
+          expect(at, greaterThan(last), reason: '$t — 배치 D 에 있고 차례 그대로');
+          last = at;
+        }
+        expect(
+          OpsPushTables.all.toSet().intersection(
+            ReadModelTables.all.map((ReadModelTable t) => t.name).toSet(),
+          ),
+          isEmpty,
+        );
+        for (final String t in OpsPushTables.all) {
+          expect(t, isNot(startsWith('rm_')));
+        }
+      },
+    );
 
     test('C-73 ⑦ 배치 D — 옛 4표 select = K311 본문 · ack select 무변경 · 다섯 표 쓰기 정책 0 · using (true) = 리스 표만', () {
       for (final String t in <String>[

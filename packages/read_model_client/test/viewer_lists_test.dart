@@ -760,36 +760,33 @@ void main() {
       expect(await of('50%'), <String>['그대로']);
     });
 
-    test(
-      '회차 범위 칩 = 타임라인과 같은 키(한 번 풂) — 칩이 없으면 행도 없다 · %FF = 스트림 ArgumentError',
-      () async {
-        src.put(t.name, <ReadModelRow>[entry('행', 1, event: 'a/b')]);
-        src.put(ReadModelTables.rebalanceEvent.name, <ReadModelRow>[
-          _row(
-            ReadModelTables.rebalanceEvent,
-            over: <String, Object?>{'event_id': 'a/b'},
-          ),
-        ]);
-        putEnv(<ReadModelRow>[_env(code, scope: '회차')]);
-        for (final (String id, bool known) in <(String, bool)>[
-          ('a%2Fb', true),
-          ('a/b', true),
-          ('a%252Fb', false),
-          ('없는 회차', false),
-        ]) {
-          final JournalRebalanceScope? scope = await m.journal
-              .watchRebalanceScope(id)
-              .first;
-          final ListResult<TradeJournalEntry> r = await m.journal
-              .watchTimeline(range: _all, rebalanceEventId: id)
-              .first;
-          expect(scope?.rebalanceEventId, known ? 'a/b' : null, reason: id);
-          expect(r.rows.isNotEmpty, known, reason: id);
-        }
-        final Stream<Object?> bad = m.journal.watchRebalanceScope('%FF');
-        await expectLater(bad.first, _throws<ArgumentError>());
-      },
-    );
+    test('회차 범위 칩 = 타임라인과 같은 키(한 번 풂) — 칩이 없으면 행도 없다 · 🆕 v1.51 %FF = 원문 그대로 키(칩 0 · 행 0 · 오류 아님)', () async {
+      src.put(t.name, <ReadModelRow>[entry('행', 1, event: 'a/b')]);
+      src.put(ReadModelTables.rebalanceEvent.name, <ReadModelRow>[
+        _row(
+          ReadModelTables.rebalanceEvent,
+          over: <String, Object?>{'event_id': 'a/b'},
+        ),
+      ]);
+      putEnv(<ReadModelRow>[_env(code, scope: '회차')]);
+      for (final (String id, bool known) in <(String, bool)>[
+        ('a%2Fb', true),
+        ('a/b', true),
+        ('a%252Fb', false),
+        ('없는 회차', false),
+        // 🆕 v1.51(01 §59 · 미결 278) — 계약 `routeParamKeyOf` 가 UTF-8 아닌 조각도 그대로 돌려준다(그 전 = 스트림 ArgumentError).
+        ('%FF', false),
+      ]) {
+        final JournalRebalanceScope? scope = await m.journal
+            .watchRebalanceScope(id)
+            .first;
+        final ListResult<TradeJournalEntry> r = await m.journal
+            .watchTimeline(range: _all, rebalanceEventId: id)
+            .first;
+        expect(scope?.rebalanceEventId, known ? 'a/b' : null, reason: id);
+        expect(r.rows.isNotEmpty, known, reason: id);
+      }
+    });
 
     test(
       'limit+1 → hasMore · 행 = 앞 limit 개 · limit 0 = 행 0 + hasMore(빈 문장 0)',
@@ -837,38 +834,28 @@ void main() {
       expect(await of(), isNull, reason: '글자 없는 목록 = null(짓지 않는다)');
     });
 
-    test(
-      '틀린 인자 = 스트림 ArgumentError(원천 호출 0 · 게이트 무변경) — limit 음수 · 날짜 꼴 · %FF',
-      () async {
-        for (final (String what, Stream<Object> Function() call)
-            in <(String, Stream<Object> Function())>[
-              ('limit', () => m.journal.watchTimeline(range: _all, limit: -1)),
-              (
-                'from 꼴',
-                () => m.journal.watchTimeline(
-                  range: _days('2026-1-1', '2026-12-31'),
-                ),
+    test('틀린 인자 = 스트림 ArgumentError(원천 호출 0 · 게이트 무변경) — limit 음수 · 날짜 꼴(🆕 v1.51 %FF = 틀린 인자가 아니다 · 위 칩 시험)', () async {
+      for (final (String what, Stream<Object> Function() call)
+          in <(String, Stream<Object> Function())>[
+            ('limit', () => m.journal.watchTimeline(range: _all, limit: -1)),
+            (
+              'from 꼴',
+              () => m.journal.watchTimeline(
+                range: _days('2026-1-1', '2026-12-31'),
               ),
-              (
-                'to 꼴',
-                () => m.journal.watchTimeline(
-                  range: _days('2026-01-01', '2026-12-31T00:00'),
-                ),
+            ),
+            (
+              'to 꼴',
+              () => m.journal.watchTimeline(
+                range: _days('2026-01-01', '2026-12-31T00:00'),
               ),
-              (
-                '%FF',
-                () => m.journal.watchTimeline(
-                  range: _all,
-                  rebalanceEventId: '%FF',
-                ),
-              ),
-            ]) {
-          final Stream<Object> s = call();
-          await expectLater(s.first, _throws<ArgumentError>(), reason: what);
-        }
-        expect(src.queries, isEmpty);
-      },
-    );
+            ),
+          ]) {
+        final Stream<Object> s = call();
+        await expectLater(s.first, _throws<ArgumentError>(), reason: what);
+      }
+      expect(src.queries, isEmpty);
+    });
   });
 
   group('모드 인자 — 기본값(LIVE) = 이 묶음의 화면 모드(원장 축) · 모의를 적으면 그 모드', () {

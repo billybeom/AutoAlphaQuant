@@ -1011,7 +1011,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BB. 🆕 계약 v1.50 (2026-12-11 · D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자) — Dart 이름 6
 
-`contractVersion` = **`1.50.0`**. 상태 = 🔄 PR [#418](https://github.com/billybeom/AutoAlphaQuant/pull/418) 열림(R343). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §58 · 13 §8 R343 · 01 §8 미결 354 · 341 · 312).
+`contractVersion` = **`1.50.0`**. 상태 = ✅ 병합 PR [#418](https://github.com/billybeom/AutoAlphaQuant/pull/418) squash `b363b574`(R343). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §58 · 13 §8 R343 · 01 §8 미결 354 · 341 · 312).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1021,3 +1021,18 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BB-4 | 🆕 `ViewerGateText` · `ViewerGateNotice` | `viewer_gate_text.dart` · 뷰어 게이트 앞(올리기 전 · 못 읽음 · 연결 없음 · 끊김) · 게이트 값(`degraded` · `incompatible`) 한 줄 · 사전 아님(byDomain 0) |
 | BB-5 | 🆕 `LedgerOpenRefusalText.x1EmergencyLink` | `ledger_open_refusal_text.dart` · 거부 화면의 X1 비상 링크 글자(목적지 `AppRoutes.x1MigrationEmergency` · 그리는 조건 = 비상 복원 D9g 뒤) |
 | BB-6 | 🆕 `FixturePaths.m9BackupUploaded` · `m9BackupUploadFailed` · `m9BackupUploadOff` · `m9BackupUploadActionResults` · `x1X1PlanStepResults` | 표본 5(S09 새 칸 0 · 기존 칸에 묶음) |
+
+## BC. 🆕 계약 v1.51 (2026-12-11 · 운영 폰 «지금 실행 모드» · 뷰어 명령 막힘 문장 · 월간 리포트 발행 알림 · o_08 머리 움직임) — 이름 8
+
+`contractVersion` = **`1.51.0`**. 상태 = 🔄 PR [#PRNUM](https://github.com/billybeom/AutoAlphaQuant/pull/PRNUM) 열림(R350). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §59 · 13 §8 R350 · 01 §8 미결 252 · 321 · 305 · 278).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BC-1 | 🆕 표 `operator_run_mode` · `OperatorRunModeColumns`(`id` · `run_mode` · `lease_epoch` · `updated_at`) | `ddl/batch_d_supabase.sql` · `schema/supabase_rpc.dart` · 운영 폰 «지금 실행 모드» 한 행(모드 행 밖 · id = 1 · 세대 = 서버) |
+| BC-2 | 🆕 `OpsPushTables.operatorRunMode` | `schema/supabase_rpc.dart` · `op_push` 여섯째 표(덮음 · 행 = `{run_mode}` 하나) |
+| BC-3 | 🆕 `ViewerCommandGateText` 다섯(`runModeNotPushed` · `runModeStale` · `otherRunMode` · `runModeUnreachable` · `serverNotReady`) | `viewer_gate_text.dart` · 뷰어 명령을 막은 까닭 한 줄(사전 아님 · byDomain 0) |
+| BC-4 | 🆕 `RunModeText`(`simInternal` · `simBroker` · `live` · `operatorFieldLabel` · `nameOf`) | `run_mode_text.dart` · 실행 모드 이름(엔진 · 뷰어 한 벌) |
+| BC-5 | 🆕 `AlertCodes.monthlyReportPublished`(`MONTHLY_REPORT_PUBLISHED`) · `monthlyReportReviewPending`(`MONTHLY_REPORT_REVIEW_PENDING`) · 묶음 `monthlyReport` | `labels/alert_codes.dart` · 월간 리포트 발행 알림(P2 · 한 달 하나 · S7-1 / J-4) |
+| BC-6 | 🆕 `GithubArchiveResultCodes.headMoving`(`GITHUB_HEAD_MOVING`) | `labels/onboarding_connect_codes.dart` · o_08 머리가 두 번 연달아 움직임(WATCH · 재시도) |
+| BC-7 | 🆕 엔진 core `kMonthlyReportAlertSourcePrefix` · `monthlyReportAlertSourceOf` · `monthlyReportMonthOfSource` · `latestClosedReportMonthOf` · `monthlyReportPublishCodeOf` · `monthlyReportAlertLinkOf` | core `ops/monthly_report_alert.dart`(순수) |
+| BC-8 | 🆕 엔진 data_sync `RunModePushJob` · `runModePushRowOf` · `raiseMonthlyReportPublishAlert` · 운영 앱 `raiseMonthlyReportAlertOf` | data_sync `jobs/run_mode_push_job.dart` · `jobs/monthly_report_alert_job.dart` · 운영 앱 `engine/ledger_job_runners.dart` |

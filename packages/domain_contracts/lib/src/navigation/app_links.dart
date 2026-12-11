@@ -514,10 +514,14 @@ abstract final class AppRoutes {
 /// 감싼다 → 퍼센트 꼴을 **한 번** 푼다 · 풀 수 없는 글자 = 그대로). 엔진 core `journalKeyOf` 와 같은 규칙.
 /// 🔴 화면은 부르지 않는다(규칙 ② — 링크 해석 금지) — 쓰는 곳 = 셸이 경로 조각을 창구 인자로 넘길 때 · 뷰어 일지 회차 필터
 ///    (`watchTimeline(rebalanceEventId:)` → `rm_journal.rebalance_event_id` 같음).
+/// 🆕 v1.51(01 §59 · 01 §8 미결 278) — «풀 수 없음» = 퍼센트 꼴이 틀림(`ArgumentError` · `%`) **과** 꼴은 맞는데 UTF-8 이 아님
+///    (`FormatException` · `%FF` · 잘린 `%E3%81`) 둘 다 → 그대로(밖에서 온 딥링크 · 엔진이 지은 링크에는 없다).
 String routeParamKeyOf(String routeParam) {
   try {
     return Uri.decodeComponent(routeParam);
   } on ArgumentError {
+    return routeParam;
+  } on FormatException {
     return routeParam;
   }
 }

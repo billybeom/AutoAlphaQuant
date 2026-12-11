@@ -283,6 +283,20 @@ const Map<String, AlertText> kAlertTexts = <String, AlertText>{
     '앱을 최신 판으로 올리십시오. 그래도 계속되면 연결 관리에서 원격 사본 설정을 다시 하십시오.',
     AppRoutes.settingsConnections,
   ),
+  // ── 🆕 미결 321 월간 리포트 발행 2(계약 v1.51 · 01 §59 · K23) — 닫힌 달마다 하나 · 할 일이 달라 글이 다르다(리뷰 먼저 / 리포트 열기) ·
+  //    🔴 금액 · 수익률 · 건수 · 달 글자 0(달 = 알림 행의 링크 · 발생 시각) ──
+  'MONTHLY_REPORT_PUBLISHED': AlertText(
+    '월간 리포트가 나왔습니다',
+    '지난달 운용을 정리한 월간 리포트를 이제 볼 수 있습니다. 주문 · 운용에는 영향이 없습니다.',
+    '월간 리포트를 열어 지난달 성과와 계획 대비 이행을 확인하십시오.',
+    AppRoutes.reportArchive,
+  ),
+  'MONTHLY_REPORT_REVIEW_PENDING': AlertText(
+    '월간 리포트 전에 남은 리뷰가 있습니다',
+    '지난달 월간 리포트를 이제 볼 수 있습니다. 다만 결과를 가린 채 하는 리뷰가 아직 남아 있어, 리포트의 손익을 먼저 보면 리뷰가 결과에 끌릴 수 있습니다. 주문 · 운용에는 영향이 없습니다.',
+    '리뷰 대기 화면에서 남은 리뷰를 먼저 마친 뒤 월간 리포트를 여십시오.',
+    AppRoutes.journalBlindReview,
+  ),
 };
 
 /// 코드의 글자 — 🔴 모르는 코드 = [ArgumentError](지어내지 않는다).

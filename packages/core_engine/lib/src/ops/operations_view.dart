@@ -26,6 +26,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         RampBoard,
         RunMode,
         RunModeCard,
+        RunModeText,
         SettingsActionCall,
         SettingsActionId,
         TradeDate,
@@ -181,8 +182,9 @@ RunModeCard _modeCard(OperationsFacts f, String? hold) {
   final LiveObservationReport? obs = f.observation;
   final bool live = f.runMode == RunMode.live;
   final String label = switch (f.runMode) {
-    RunMode.simInternal => '모의 · 내부 가상 체결',
-    RunMode.simBroker => '모의 · KIS 모의투자 서버',
+    // 🆕 v1.51(01 §59 · K486) 모의 두 이름 = 계약 `RunModeText`(실전 갈래 = 관찰 · 운영 방식에 달려 이 카드 글자).
+    RunMode.simInternal => RunModeText.simInternal,
+    RunMode.simBroker => RunModeText.simBroker,
     RunMode.live =>
       observing
           ? '실전 · 관찰 중'
