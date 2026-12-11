@@ -392,6 +392,141 @@ void main() {
     });
   });
 
+  group('🆕 D9f2a 새 폰 받기 준비', () {
+    test('🔴 받기 조립 있음 · 복구 없음 · live 없음 = 스캔 칸 · 시작 동작 0 · 고지', () {
+      final X1RecoveryVm vm = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+        ),
+      );
+      expect(vm.headline, X1ScreenTexts.planReceive);
+      expect(vm.level, UiLevel.act);
+      expect(vm.reasonCode, isNull);
+      expect(vm.kindLabel, X1ScreenTexts.planKind);
+      expect(vm.scanSlotId, X1SlotIds.ticketQrScan);
+      expect(vm.startAction, isNull);
+      expect(vm.recoveryCodeSlotId, isNull);
+      expect(vm.reissue, isEmpty);
+      expect(vm.steps, isEmpty);
+      expect(vm.restore, isNull);
+      expect(vm.noticeText, X1ScreenTexts.planReceiveNotice);
+    });
+
+    test('🔴 받기 거부 글자 = 일반 문장 아님 · 전송 실패만 다시 가능 · 지역 코드 셋', () {
+      expect(X1ReceiveLocalCodes.values, <String>{
+        'X1_TICKET_UNREADABLE',
+        'X1_TICKET_BACKUP_MISMATCH',
+        'X1_BACKUP_FETCH_FAILED',
+      });
+      final String plain = X1ScreenTexts.rejected('NOT_A_CODE');
+      for (final String c in <String>{
+        ...X1ReceiveLocalCodes.values,
+        ...LeaseHandoverResultCodes.values,
+        X1RestoreResultCodes.shaMismatch,
+        X1RestoreResultCodes.manifestMismatch,
+        BackupResultCodes.unreadable,
+        BackupResultCodes.sqliteIntegrity,
+        BackupResultCodes.chainInvalid,
+        BackupResultCodes.schemaSkew,
+      }) {
+        final SafetyActionResult r = x1ActionResultOf(
+          id: SafetyActionId.x1RecoveryStep,
+          actionRunId: 'x1-receive',
+          code: c,
+        );
+        expect(r.headline, isNot(plain), reason: c);
+        expect(r.level, UiLevel.blocked, reason: c);
+        expect(
+          r.retryable,
+          c == X1ReceiveLocalCodes.backupFetchFailed,
+          reason: c,
+        );
+      }
+      expect(
+        X1ScreenTexts.rejected(LeaseHandoverResultCodes.ticketExpired),
+        isNot(X1ScreenTexts.rejected(LeaseHandoverResultCodes.ticketInvalid)),
+      );
+      expect(
+        X1ScreenTexts.rejected(LeaseHandoverResultCodes.ticketRequired),
+        X1ScreenTexts.rejected(LeaseHandoverResultCodes.ticketInvalid),
+      );
+    });
+
+    test('🔴 잠김 = 스캔 칸 0(머리 그대로)', () {
+      final X1RecoveryVm vm = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+          lockedLabel: '잠김',
+        ),
+      );
+      expect(vm.headline, X1ScreenTexts.planReceive);
+      expect(vm.scanSlotId, isNull);
+      expect(vm.lockedLabel, '잠김');
+    });
+
+    test('🔴 이 폰에 live 원장이 이미 있음 = X1_LIVE_EXISTS · 칸 0', () {
+      final X1RecoveryVm vm = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+          liveExists: true,
+        ),
+      );
+      expect(vm.reasonCode, X1RestoreResultCodes.liveExists);
+      expect(vm.level, UiLevel.blocked);
+      expect(
+        vm.headline,
+        X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
+      );
+      expect(vm.scanSlotId, isNull);
+      expect(vm.noticeText, isNull);
+    });
+
+    test('받기 조립 없음 = 막힘 문장 그대로 · 비상 갈래 · 복구 있음 = 받기 준비 아님', () {
+      expect(
+        x1RecoveryVmOf(
+          X1RecoveryFacts(
+            routeKind: MigrationKind.plan,
+            nowUtc: _now,
+            liveExists: true,
+          ),
+        ).headline,
+        X1ScreenTexts.planBlocked,
+      );
+      final X1RecoveryVm e = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.emergency,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+        ),
+      );
+      expect(e.headline, X1ScreenTexts.emergencyBlocked);
+      expect(e.scanSlotId, isNull);
+      final X1RecoveryVm withRun = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          planReceiveRunnable: true,
+          liveExists: true,
+          run: X1RecoveryRunFacts(
+            runId: _run,
+            kind: MigrationKind.plan,
+            manifest: _manifest,
+            gapRebuilt: false,
+          ),
+        ),
+      );
+      expect(withRun.headline, isNot(X1ScreenTexts.planReceive));
+      expect(withRun.scanSlotId, isNull);
+      expect(withRun.restore, isNotNull);
+    });
+  });
+
   group('새 폰', () {
     test('🔴 받기 · 복구 없음 = 막힘 문장 · 시작 · 슬롯 · 행 0(D9) · 🆕 비상 = 시작 전 VM', () {
       final X1RecoveryVm vm = x1RecoveryVmOf(

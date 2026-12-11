@@ -69,6 +69,8 @@ import '../app/operator_runtime.dart';
 import '../app/operator_survival.dart'
     show OperatorSurvivalProbe, SurvivalAlarm;
 import '../app/operator_view.dart' show OperatorView;
+import '../app/operator_x1_receive.dart'
+    show OperatorX1PlanReceive, operatorX1ReceivePorts;
 import '../app/secure_screen.dart' show SecureScreen;
 import '../engine/command_wiring.dart' show commandConsumeHookOf;
 import '../engine/data_job_runners.dart' show JobParts;
@@ -395,6 +397,31 @@ SupabaseX1Emergency? operatorX1Emergency({
     ? null
     : SupabaseX1Emergency(rpc, sim, deviceId: deviceId, clock: clock);
 
+/// 🆕 D9f2a(R344 · 미결 374 ⓒ) — X1 계획 이전 새 폰 받기(기기 id 없음 = null) — 원장 폴더 [ledgerDir] = 엔진 원장 폴더 ·
+/// [rpc] = 첫 클레임 · 비상과 같은 것 · 원격 = o_08 저장소 이름 파일 [repo] + 금고 [vault] 토큰(받을 때마다 다시 읽는다).
+OperatorX1PlanReceive? operatorX1PlanReceive({
+  required SupabaseLeaseRpc rpc,
+  required GithubArchiveRepoFile repo,
+  required SecretVault vault,
+  required String? deviceId,
+  required String ledgerDir,
+  required TrustedClock trusted,
+  required Clock clock,
+}) => deviceId == null
+    ? null
+    : OperatorX1PlanReceive(
+        deviceId: deviceId,
+        ledgerDir: ledgerDir,
+        trusted: trusted,
+        clock: clock,
+        ports: operatorX1ReceivePorts(
+          rpc: rpc,
+          repo: repo,
+          vault: vault,
+          http: http.Client.new,
+        ),
+      );
+
 /// 🆕 R287 — o_07 ④ 쓰기-읽기 왕복(기기 id 없음 = null · 같은 로그인 세션 · ⑤ 첫 클레임과 같은 기기 행).
 Future<SupabaseRoundTripState> Function()? operatorRoundTrip({
   required SupabaseAuth auth,
@@ -529,6 +556,10 @@ Future<OperatorRuntime?> openOperatorRuntime({
       AndroidSecretVault(),
       supabaseAuth,
     );
+    // 🆕 D9f2a(R344) — o_08 저장소 이름 파일 하나(연결 확인 · X1 새 폰 받기가 같이 읽는다).
+    final GithubArchiveRepoFile githubRepo = GithubArchiveRepoFile(
+      operatorGithubArchiveRepoPath(paths),
+    );
     return OperatorRuntime(
       files: files,
       clock: clock,
@@ -544,9 +575,7 @@ Future<OperatorRuntime?> openOperatorRuntime({
       // 🆕 R308 — o_08 연결 확인(붙여 넣은 이름 · 토큰 → 저장소 읽기 · 공개 거부 → 빈 커밋 → 통과 = 저장) · 🔴 저장소 이름 자리 =
       //    금고 밖 · 원장 밖 파일(`noBackup/settings/github_archive.json` — 01 §8 362 ⓐ · 일일 아카이브 등록(365)이 같은 파일을 읽는다).
       githubArchiveOnboarding: GithubArchiveOnboarding(http.Client()),
-      githubArchiveRepo: GithubArchiveRepoFile(
-        operatorGithubArchiveRepoPath(paths),
-      ),
+      githubArchiveRepo: githubRepo,
       // 🆕 R118 — 키 검증 1단(통과 = 금고 저장) · 검증 HTTP = 모의 서버만.
       vault: AndroidSecretVault(),
       kisHttp: http.Client(),
@@ -585,6 +614,16 @@ Future<OperatorRuntime?> openOperatorRuntime({
         rpc: leaseRpc,
         sim: files.sim,
         deviceId: deviceId,
+        clock: clock,
+      ),
+      // 🆕 D9f2a(R344) — X1 계획 이전 새 폰 받기(같은 리스 RPC · 받은 live = 엔진 원장 폴더).
+      x1PlanReceive: operatorX1PlanReceive(
+        rpc: leaseRpc,
+        repo: githubRepo,
+        vault: AndroidSecretVault(),
+        deviceId: deviceId,
+        ledgerDir: files.directory,
+        trusted: trusted,
         clock: clock,
       ),
       deviceLedger: deviceLedger,

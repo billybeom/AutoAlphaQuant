@@ -34,6 +34,7 @@ import 'package:core_engine/core_engine.dart'
         RestoreVerdict,
         TransferTicket,
         TrustedClock,
+        X1ReceiveLocalCodes,
         kOperatorDeviceLabel,
         migrationStartRejectCode;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -77,16 +78,17 @@ typedef X1ClaimCall = Future<LeaseRpcResult> Function({
   required String ticketNonce,
 });
 
-/// 🆕 새 폰 받기 거부 코드(data_sync · 계약 등재 = 계약 창 — R343 넘김 · 01 §8 미결 354 와 함께).
+/// 🆕 새 폰 받기 거부 코드(계약 등재 = 계약 창 — 01 §8 미결 376) · 🆕 D9f2a(R344) 값 = core [X1ReceiveLocalCodes](글자와 코드가 한 곳).
 abstract final class X1PlanReceiveCodes {
   /// QR 페이로드가 이전 티켓이 아니다(키 여섯 · 칸 꼴 · JSON).
-  static const String ticketUnreadable = 'X1_TICKET_UNREADABLE';
+  static const String ticketUnreadable = X1ReceiveLocalCodes.ticketUnreadable;
 
   /// 원격 지점이 티켓과 같지 않다(같은 sha 인데 체인 · 날이 다름 · 지점 안에 그 옛 이전 · D-03 확인이 없음).
-  static const String ticketBackupMismatch = 'X1_TICKET_BACKUP_MISMATCH';
+  static const String ticketBackupMismatch =
+      X1ReceiveLocalCodes.ticketBackupMismatch;
 
   /// 원격 아카이브 읽기 전송 실패(목록 · 매니페스트 · 바이트 · 체크포인트 — 아무것도 바뀌지 않음 · 다시).
-  static const String backupFetchFailed = 'X1_BACKUP_FETCH_FAILED';
+  static const String backupFetchFailed = X1ReceiveLocalCodes.backupFetchFailed;
 
   /// 전량.
   static const Set<String> values = <String>{
