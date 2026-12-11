@@ -2,8 +2,11 @@
 //
 // 🔴 열기 = 바깥 체크 목록 → 창 열기(core `pausableChecksOf` · `engine_alive` 0) → 창의 멈춘 목록을 하나씩 pause ·
 //    멈춤 실패 = 돌려준다(창은 열린 채 — 감시가 더 울리는 쪽이 안전) · 체크 목록 못 받음 = 던진다(창 0).
-// 🔴 깨어남 = tick(넘김 P1 = 저장소) → 재개 시도 = 멈춘 목록 resume · 하나라도 실패(거짓 · 던짐) = RESUME_FAILED
+// 🔴 깨어남 = tick(넘김 P1 = 저장소) → 재개 시도 = 멈춘 목록 resume · 하나라도 실패(던짐) = RESUME_FAILED
 //    (P0 부팅당 1건) · 창은 열린 채 · 전부 성공 = 닫기(신뢰 시각 모름 = 닫지 못함 — 결과에 실린다).
+// 🆕 R356(01 §8 미결 405) — resume 거짓 = «이미 켜짐»(포트 `WatchdogRemote.resume` 뜻 · healthchecks 409 «멈춰 있지 않음» —
+//    핑 자동 재개 · 대시보드에서 켬) = 감시가 돌고 있다 = **재개됨**으로 센다. 실패 = 던짐만(망 · 키 · 체크 없음 — 고칠 것이 있는
+//    때만 P0 · 경보 피로 규칙). 판정 자리 = 여기 하나(클라이언트 · 포트 · core 가짜는 «거짓 = 이미 켜짐» 그대로).
 // 🟡 부팅 훅 · 새 폰 첫 핑 · bootId 원천 = E16t2.
 
 import 'package:core_engine/core_engine.dart'
@@ -102,12 +105,11 @@ class MaintenanceWindowRunner {
         case WindowTryResume(windowId: final String id):
           windowId = id;
           for (final String slug in _store.pausedChecksOf(id)) {
+            // 참 = 다시 켬 · 거짓 = 이미 켜짐(405) — 둘 다 감시가 돈다.
             bool ok;
             try {
-              ok = await _remote.resume(
-                slug,
-                reason: PauseReason.maintenanceWindow,
-              );
+              await _remote.resume(slug, reason: PauseReason.maintenanceWindow);
+              ok = true;
             } on Object {
               ok = false;
             }

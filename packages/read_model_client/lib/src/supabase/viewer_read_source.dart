@@ -26,11 +26,14 @@
 //    0행이면 자기 기기 행을 읽어 행이 없거나 ACTIVE 뷰어가 아니면 `revoked`(R277 VC6 과 같은 판정 — HTTP 상태로 짓지 않는다 · K365).
 //    그 확인을 못 읽으면 0행도 내지 않는다(그 실패 그대로 — 가르지 못한 빈 목록을 «없음»으로 그리지 않는다).
 // 🔴 실패 = `ReadModelSourceFailure` 하나 — 토큰 · 주소 · 키 · 행 값 0 · `FormatException` 0(게이트 업데이트 안내로 새지 않게).
+// 🆕 R354(01 §8 미결 400 ⓐ · 계약 v1.51 K485) 운영 폰 «지금 실행 모드» 판정 구독(`watchCommandGate`) — 읽기 모델 표가 아닌 배치 D
+//    `operator_run_mode` → `operator_lease` 를 같은 주기 · 멈춤 · 취소 · 403 · 폐기 확인 길로 읽는다(차례 · 판정 = `viewer_command_gate.dart`).
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:domain_contracts/domain_contracts.dart' show ReadModelTable;
+import 'package:domain_contracts/domain_contracts.dart'
+    show OperatorRunModeColumns, OpsPushTables, ReadModelTable, RunMode;
 
 import '../read_model_rows.dart' show ReadModelRow;
 import '../read_model_source.dart'
@@ -42,6 +45,13 @@ import '../read_model_source.dart'
         ReadModelSource,
         ReadModelSourceFailure,
         ReadModelSourceFailureKind;
+import 'viewer_command_gate.dart'
+    show
+        ViewerCommandGate,
+        viewerCommandClosedOf,
+        viewerCommandGateOf,
+        viewerLeaseEpochColumn,
+        viewerLeaseTable;
 import 'viewer_rest.dart';
 
 /// 배치 D 표 이름(계약 `ddl/batch_d_supabase.sql` — 시험이 원문과 대조).
@@ -108,6 +118,80 @@ final class ViewerReadSource implements ReadModelSource {
       null,
     );
     return (rows: pair[0], envelope: pair[1]);
+  }
+
+  /// 🆕 R354(01 §8 미결 400 ⓐ · K485) 운영 폰 «지금 실행 모드» 판정을 구독한다 — [screenMode] = 화면 모드.
+  ///
+  /// 한 주기 = `operator_run_mode` → `operator_lease`(차례 = `viewer_command_gate.dart` 머리 · 행 0 = 폐기 확인 뒤 리스를 묻지 않는다) ·
+  /// 주기 · 멈춤 · 취소 = [watch] 와 같은 길. 🔴 값만 낸다(오류 0) — 읽지 못함 = 닫힘 값(`schema` = 서버 칸 없음 · 그 밖 = 못 읽음) ·
+  /// 판정이 바뀔 때만 낸다.
+  Stream<ViewerCommandGate> watchCommandGate(RunMode screenMode) =>
+      _poll((bool Function() wanted, _) => _readRunMode(wanted))
+          .transform(
+            StreamTransformer<
+              List<List<ReadModelRow>>,
+              ViewerCommandGate
+            >.fromHandlers(
+              handleData:
+                  (
+                    List<List<ReadModelRow>> read,
+                    EventSink<ViewerCommandGate> sink,
+                  ) => sink.add(
+                    viewerCommandGateOf(
+                      screenMode,
+                      runModeRows: read[0],
+                      leaseRows: read[1],
+                    ),
+                  ),
+              handleError: (
+                Object e,
+                StackTrace _,
+                EventSink<ViewerCommandGate> sink,
+              ) => sink.add(viewerCommandClosedOf(e)),
+            ),
+          )
+          .distinct();
+
+  /// 실행 모드 행 → 리스 행(이 차례 그대로 · 바꾸지 말 것 — `viewer_command_gate.dart` 머리).
+  Future<List<List<ReadModelRow>>> _readRunMode(bool Function() wanted) async {
+    final List<ReadModelRow> mode = await _rows(
+      OpsPushTables.operatorRunMode,
+      <String, String>{
+        'select':
+            '${OperatorRunModeColumns.runMode},'
+            '${OperatorRunModeColumns.leaseEpoch}',
+      },
+      wanted,
+    );
+    if (mode.isEmpty) {
+      // 폐기된 기기 = RLS 로 0행 — «아직 올리지 않음»으로 둔갑하지 않게(읽기 모델 0행과 같은 판정).
+      await _rejectRevoked(wanted);
+      return <List<ReadModelRow>>[mode, const <ReadModelRow>[]];
+    }
+    final List<ReadModelRow> lease = await _rows(
+      viewerLeaseTable,
+      const <String, String>{'select': viewerLeaseEpochColumn},
+      wanted,
+    );
+    return <List<ReadModelRow>>[mode, lease];
+  }
+
+  /// 배치 D 표 한 번(쪽 나눔 0 — 한 행 표) · 200 아님 = 그 실패 · JSON 행 아님 = `badResponse`.
+  Future<List<ReadModelRow>> _rows(
+    String table,
+    Map<String, String> params,
+    bool Function() wanted,
+  ) async {
+    final ViewerRestResult r = await _get(table, params, wanted);
+    if (r.statusCode != 200) throw _failureOf(r);
+    final List<ReadModelRow>? rows = r.rows;
+    if (rows == null) {
+      throw const ReadModelSourceFailure(
+        ReadModelSourceFailureKind.badResponse,
+        statusCode: 200,
+      );
+    }
+    return rows;
   }
 
   /// 주기 읽기 — [read] 에 마지막으로 낸 값(없음 · 오류 뒤 = null)을 준다.

@@ -39,6 +39,23 @@ abstract interface class ArchiveRemote {
   Future<void> commit(Map<String, Uint8List> files, {required String message});
 }
 
+/// 🆕 R356(01 §8 미결 366 ⓑ) — 한 커밋에서 옛 파일도 지우는 원격(REBASED 원격 아카이브 바로잡기만 쓴다 · 실물 =
+/// `GithubArchiveRemote` — Git Data API 트리 항목 `sha: null`).
+///
+/// 🔴 [ArchiveRemote](덧붙이기 · 덮어쓰기만)에 더하지 않고 따로 둔다 — 지우기는 «새 기준점 뒤 그 날 표가 줄어 남는 옛 파일»
+/// 하나뿐이다. 이것을 구현하지 않은 원격은 지울 것이 생기면 REBASED 를 건너뛴다(닫힌 쪽 · 26h 뒤 `BACKUP_STALE`).
+abstract interface class ArchiveRemoteReplace implements ArchiveRemote {
+  /// [files] 를 더하고(같은 경로 = 덮음) [remove] 를 지우는 **한 커밋**(지금 머리 위 · 강제 0).
+  ///
+  /// [remove] = 지금 머리에 **있는** 파일만(없는 파일 = 원격이 거부 → 던짐 — 부르는 쪽은 방금 [list] 로 본 것만 넣는다) ·
+  /// [files] 와 같은 경로 = [ArgumentError](망 0) · 실패 = 던진다(아무것도 바뀌지 않음).
+  Future<void> commitReplacing(
+    Map<String, Uint8List> files, {
+    required Set<String> remove,
+    required String message,
+  });
+}
+
 /// 원격 백업 폴더(live 만).
 const String kBackupRemoteDir = 'backup';
 

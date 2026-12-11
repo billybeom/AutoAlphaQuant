@@ -125,6 +125,12 @@ void main() {
         isNot(contains(RegExp(r'\d|%|원|MONTHLY_|blind'))),
       );
     }
+    // 🆕 R356(미결 410 ⓐ) — 백업 오래됨 = S09 백업·복원(«지금 백업» · 바깥 지점) · 본문 없는 `ops/archive` 로 보내는 알림 0.
+    expect(kAlertTexts['BACKUP_STALE']!.deepLink, AppRoutes.settingsBackup);
+    expect(<String>[
+      for (final MapEntry<String, AlertText> e in kAlertTexts.entries)
+        if (e.value.deepLink == AppRoutes.opsArchive) e.key,
+    ], isEmpty);
   });
 
   test('픽스처 글자 — 그대로 쓴 9코드 · 빈 문장 · 상세 없음 문장', () {
