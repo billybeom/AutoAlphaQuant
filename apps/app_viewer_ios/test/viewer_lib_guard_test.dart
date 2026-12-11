@@ -8,11 +8,19 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// lib 의 Dart 파일 — (경로, 줄들).
-List<(String, List<String>)> _libFiles() => <(String, List<String>)>[
-  for (final FileSystemEntity f in Directory('lib').listSync(recursive: true))
-    if (f is File && f.path.endsWith('.dart'))
-      (f.path.replaceAll(r'\', '/'), f.readAsLinesSync()),
-];
+List<(String, List<String>)> _libFiles() =>
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((File f) => f.path.endsWith('.dart'))
+        .map((File f) => (f.path.replaceAll(r'\', '/'), f.readAsLinesSync()))
+        .toList();
+
+/// lib 의 줄마다 — (`경로:줄`, 줄).
+Iterable<(String, String)> _libLines() => _libFiles().expand(
+  ((String, List<String>) f) =>
+      f.$2.indexed.map(((int, String) l) => ('${f.$1}:${l.$1 + 1}', l.$2)),
+);
 
 void main() {
   test('lib 파일이 있다(시험 자리 확인)', () {
@@ -42,25 +50,27 @@ void main() {
       'package:trading_runtime': '실행',
       'package:sqlite3': '원장',
     };
-    final List<String> hits = <String>[
-      for (final (String path, List<String> lines) in _libFiles())
-        for (final (int i, String l) in lines.indexed)
-          for (final MapEntry<String, String> b in banned.entries)
-            if (l.trimLeft().startsWith('import ') && l.contains(b.key))
-              '$path:${i + 1} ${b.value}',
-    ];
+    final List<String> hits = _libLines()
+        .where(((String, String) l) => l.$2.trimLeft().startsWith('import '))
+        .expand(
+          ((String, String) l) => banned.entries
+              .where((MapEntry<String, String> b) => l.$2.contains(b.key))
+              .map((MapEntry<String, String> b) => '${l.$1} ${b.value}'),
+        )
+        .toList();
     expect(hits, isEmpty);
   });
 
   test('사용자 글자 리터럴 0(금지 2항 — 글자 = 계약 · 화면 패키지)', () {
     final RegExp korean = RegExp(r'''['"][^'"]*[가-힣][^'"]*['"]''');
-    final List<String> hits = <String>[
-      for (final (String path, List<String> lines) in _libFiles())
-        for (final (int i, String l) in lines.indexed)
-          if (!l.trimLeft().startsWith('//') &&
-              korean.hasMatch(l.split('//').first))
-            '$path:${i + 1}',
-    ];
+    final List<String> hits = _libLines()
+        .where(
+          ((String, String) l) =>
+              !l.$2.trimLeft().startsWith('//') &&
+              korean.hasMatch(l.$2.split('//').first),
+        )
+        .map(((String, String) l) => l.$1)
+        .toList();
     expect(hits, isEmpty);
   });
 }

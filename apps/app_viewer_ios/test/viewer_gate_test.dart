@@ -107,10 +107,15 @@ void main() {
 
     test('«업데이트»를 말하는 글자 = 게이트 값 둘뿐 — 오류 갈래는 그 둘을 쓰지 않는다(schema 빼고)', () {
       final Set<ViewerGateNotice> fromErrors = <ViewerGateNotice>{
-        for (final ReadModelSourceFailureKind k
-            in ReadModelSourceFailureKind.values)
-          if (k != ReadModelSourceFailureKind.schema)
-            viewerGateNoticeOf(ReadModelSourceFailure(k)),
+        ...ReadModelSourceFailureKind.values
+            .where(
+              (ReadModelSourceFailureKind k) =>
+                  k != ReadModelSourceFailureKind.schema,
+            )
+            .map(
+              (ReadModelSourceFailureKind k) =>
+                  viewerGateNoticeOf(ReadModelSourceFailure(k)),
+            ),
         viewerGateNoticeOf(const ReadModelRowMissing('t', <String, Object?>{})),
         viewerGateNoticeOf(Object()),
       };

@@ -72,10 +72,13 @@ String _linkOf(String pattern) => pattern
     .map((String s) => s.startsWith(':') ? 'p1' : s)
     .join('/');
 
-Map<String, String> _paramsOf(String pattern) => <String, String>{
-  for (final String s in pattern.split('/'))
-    if (s.startsWith(':')) s.substring(1): 'p1',
-};
+Map<String, String> _paramsOf(String pattern) =>
+    Map<String, String>.fromEntries(
+      pattern
+          .split('/')
+          .where((String s) => s.startsWith(':'))
+          .map((String s) => MapEntry<String, String>(s.substring(1), 'p1')),
+    );
 
 ProviderContainer _container(ReadModelSource source) {
   final ProviderContainer c = ProviderContainer(
@@ -152,10 +155,9 @@ void main() {
         ExecutionGapScreen(:final String? yyyyMm) => yyyyMm,
         _ => w.runtimeType,
       };
-      final List<String> withArgs = <String>[
-        for (final String p in _registered)
-          if (p.contains('/:')) p,
-      ];
+      final List<String> withArgs = _registered
+          .where((String p) => p.contains('/:'))
+          .toList();
       expect(withArgs, hasLength(9));
       for (final String p in withArgs) {
         final Widget w = viewerRouteBodies.byPattern[p]!(_paramsOf(p));
@@ -175,11 +177,10 @@ void main() {
       testWidgets('본문 전부 + 홈 = 뷰어 칸만으로 선다($name · 주입 안 된 칸 0)', (
         WidgetTester tester,
       ) async {
-        final List<String> broken = <String>[];
+        final Map<String, Object?> thrown = <String, Object?>{};
         Future<void> check(String id, WidgetBuilder body) async {
           await _pumpBody(tester, source(), body);
-          final Object? e = tester.takeException();
-          if (e != null) broken.add('$id → $e');
+          thrown[id] = tester.takeException();
         }
 
         for (final String p in _registered) {
@@ -187,7 +188,13 @@ void main() {
           await check(p, (BuildContext _) => b(_paramsOf(p)));
         }
         await check('home', viewerRouteBodies.home!);
-        expect(broken, isEmpty);
+        expect(thrown.keys, hasLength(_registered.length + 1));
+        expect(
+          thrown.entries.where(
+            (MapEntry<String, Object?> e) => e.value != null,
+          ),
+          isEmpty,
+        );
       });
     }
 
