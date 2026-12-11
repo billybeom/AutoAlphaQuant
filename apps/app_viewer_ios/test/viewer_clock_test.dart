@@ -52,7 +52,7 @@ final DateTime _wallAt = _server.subtract(const Duration(hours: 2));
 
 /// 머리 — [date] 가 있으면 넣는다.
 Map<String, String> _headers(String? date, [Map<String, String>? more]) =>
-    <String, String>{...?more, if (date != null) 'date': date};
+    <String, String>{...?more, 'date': ?date};
 
 /// 인증 서버 · PostgREST 흉내 — [restDate] = 읽기 응답의 `Date`(null = 머리 없음) · [authDate] = 토큰 응답의 `Date`.
 MockClient _backend(
