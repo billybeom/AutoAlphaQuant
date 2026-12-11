@@ -3,8 +3,8 @@
 // 🔴 이 앱은 `read_model_client` 로만 읽기 모델에 닿는다(01 §1-1 · tool/check_boundaries.sh [8]) — 엔진 · 원장 · 주문 0.
 // 🔴 칸 = 운영 앱 `operatorShellOverrides` 의 저장소 칸과 같은 이름(같은 화면이 같은 창구를 본다 — 계약 3조 ①) ·
 //    서지 않는 창구는 `ViewerReadModels` 가 UnsupportedError 로 낸다(빈 값 0 · 화면 = 공용 오류).
-// 🔵 아직 `main.dart` 에 붙이지 않는다 — 읽기 모델 원천(Supabase 순수 Dart · RLS select · Realtime)이 E11l2 뒤
-//    뷰어 앱 착수 카드 몫이라 넘길 원천이 없다(미결 223 꼬리). 시계 · 링크 열기 · 명령 칸 · 셸 라우트 = 그 카드.
+// 🆕 R347 — `main.dart` 에 붙었다(`viewerAppOverrides` · 원천 = `ViewerReadSource`). 시계 · 링크 열기 · 명령 칸 · 셸 라우트 =
+//    `viewer_shell.dart` · 게이트 = `viewer_app.dart`.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:read_model_client/read_model_client.dart' show ViewerReadModels;

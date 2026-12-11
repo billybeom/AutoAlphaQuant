@@ -1,43 +1,31 @@
 // AutoAlphaQuant — viewer 타깃 진입점 (iOS)
 //
 // 🔴 읽기 전용 타깃이다. 엔진도, 주문도, 브로커 키도 이 앱에 없다(pubspec 주석 참조).
-//    여기서 할 수 있는 쓰기는 두 갈래뿐이다 — ① 저널 작성 ② 킬스위치 «발동».
-//    둘 다 append-only 명령으로 나가고, 서버 RLS가 한 번 더 막는다(01 §6-4).
-//
-// ⚠️ 지금은 뼈대다. 화면 조립은 M2 계약 확정(G3) 이후.
-//    "엔진이 멈췄다" 판정은 push된 상태값이 아니라 `AsOf.observedAt` 신선도에서
-//    파생한다(01 §1-3) — 죽은 엔진은 자기가 죽었다고 알려 주지 않기 때문이다.
+//    쓰기는 두 갈래뿐이다 — ① 저널 작성 ② 킬스위치 «발동». 둘 다 append-only 명령으로 나가고, 서버 RLS가 한 번 더 막는다(01 §6-4).
+//    🆕 R347 — 둘 다 아직 닫혀 있다: 운영 폰이 지금 도는 실행 모드를 알 칸이 없다(01 §8 미결 252 · 다음 계약 창).
+// 🔴 이 앱은 조립만 한다 — 사용자에게 보이는 문장은 계약 · 화면 패키지 글자다(금지 2항).
+// 🆕 R347(설계 13 §8 · R345 «R345b») — 조립 몸통: 세션 → 읽기 원천 → 창구 묶음 → 게이트 → 셸.
+//    "엔진이 멈췄다" 판정은 push된 상태값이 아니라 `AsOf.observedAt` 신선도에서 파생한다(01 §1-3) — 화면 패키지 몫.
+//    페어링(V-01 QR) · 키체인 보관소 = 새 의존(01 §8 미결 386) → R345c.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import 'viewer_app.dart';
+import 'viewer_assembly.dart';
+import 'viewer_shell.dart' show ViewerDeviceClock;
 
 void main() {
-  runApp(const ProviderScope(child: AutoAlphaQuantViewerApp()));
-}
-
-/// viewer 앱 루트(iOS). 조회 + 저널 작성 + 킬스위치 발동까지.
-class AutoAlphaQuantViewerApp extends StatelessWidget {
-  const AutoAlphaQuantViewerApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AutoAlphaQuant',
-      theme: ThemeData(useMaterial3: true),
-      home: const _ScaffoldStub(),
-    );
-  }
-}
-
-/// 화면 패키지가 붙기 전까지의 빈 화면.
-/// 🔴 사용자에게 보이는 한국어 문구를 여기서 만들지 않는다(금지 2항).
-class _ScaffoldStub extends StatelessWidget {
-  const _ScaffoldStub();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Text('AutoAlphaQuant / viewer (iOS)')),
-    );
-  }
+  // 🔵 앱이 살아 있는 동안 하나(프로세스와 함께 사라진다).
+  final http.Client client = http.Client();
+  runApp(
+    ProviderScope(
+      overrides: viewerAppOverrides(
+        viewerReadModelsOf(client, const ViewerEmptyVault()),
+        clock: const ViewerDeviceClock(),
+      ),
+      child: const AutoAlphaQuantViewerApp(),
+    ),
+  );
 }
