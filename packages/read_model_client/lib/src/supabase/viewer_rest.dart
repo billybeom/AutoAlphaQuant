@@ -5,6 +5,7 @@
 // 🔴 이 호출기는 상태 코드로 계약 코드를 짓지 않는다(01 §50 K365) — 받은 상태 · 본문을 그대로 돌려준다.
 // 🔴 토큰 · 주소 · 키 · 본문(행 값)은 어떤 문자열(toString · 오류)에도 나오지 않는다.
 // 🔴 실 프로젝트 호출 = 조립 앱이 실제 `http.Client` 를 넣을 때뿐 — 시험 = `MockClient`(가짜 HTTP).
+// 🆕 R345(01 §8 미결 288 ⓒ) 상한을 넘긴 요청은 끊는다(`AbortableRequest`) — 조립 앱 클라이언트의 연결 · 유휴 상한에 기대지 않는다.
 
 import 'dart:async';
 import 'dart:convert';
@@ -205,6 +206,14 @@ final class ViewerRest {
     }
   }
 
+  /// 한 번 보낸다 — 응답을 받지 못했으면 null.
+  ///
+  /// 🆕 R345(01 §8 미결 288 ⓒ) 상한을 넘긴 요청은 **끊는다**(`abortTrigger`) — 시간 초과는 기다림만 그만둘 뿐 요청을 끊지 않아, 망이
+  /// 멎은 동안 주기 읽기가 버린 요청(소켓)이 쌓인다. 끊는 요청은 `http` 가 주는 꼴이라 조립 앱이 어떤 클라이언트를 넣어도(시험 =
+  /// `MockClient` 는 신호를 버린다) 같고, 클라이언트의 연결 · 유휴 상한에 기대지 않는다. 본문까지 받아야 «받았다»다(머리만 오고 본문이
+  /// 멎어도 끊는다). 🔴 넣기(POST)를 끊어도 서버에 이미 닿았을 수 있다 — 결과 = 닿지 못함 그대로(앞과 같다 · 다시 보낼지는 부르는 쪽).
+  /// 🔴 넘겨 주기(redirect)를 따르지 않는다 — 토큰 · 공개 키를 다른 곳으로 옮겨 싣지 않는다(새로고침 · 페어링 요청과 같다 · PostgREST 는
+  /// 넘겨 주지 않는다 · 받은 3xx = 그 상태 그대로).
   Future<http.Response?> _once(
     Uri uri,
     String key,
@@ -212,17 +221,30 @@ final class ViewerRest {
     String? body,
     String? prefer,
   ) async {
-    final Map<String, String> headers = <String, String>{
-      'apikey': key,
-      'authorization': 'Bearer $token',
-      'content-type': 'application/json',
-      'prefer': ?prefer,
-    };
+    // 🔴 sync — 끊는 신호가 다음 요청(401 뒤 새 토큰으로 한 번 더)보다 먼저 닿는다.
+    final Completer<void> abort = Completer<void>.sync();
+    final http.AbortableRequest request =
+        http.AbortableRequest(
+            body == null ? 'GET' : 'POST',
+            uri,
+            abortTrigger: abort.future,
+          )
+          ..followRedirects = false
+          ..headers.addAll(<String, String>{
+            'apikey': key,
+            'authorization': 'Bearer $token',
+            'content-type': 'application/json',
+            'prefer': ?prefer,
+          });
+    // 머리 다음에 글자 본문 — `http.post` 가 짓던 것과 같은 길(UTF-8 · 내용 형 꼴은 `http` 판이 정한다).
+    if (body != null) request.body = body;
     try {
-      return await (body == null
-              ? _http.get(uri, headers: headers)
-              : _http.post(uri, headers: headers, body: body))
-          .timeout(timeout);
+      return await () async {
+        return http.Response.fromStream(await _http.send(request));
+      }().timeout(timeout);
+    } on TimeoutException {
+      abort.complete();
+      return null;
     } on Exception {
       return null;
     }

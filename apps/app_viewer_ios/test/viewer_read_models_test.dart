@@ -25,6 +25,12 @@ final class _NoSource implements ReadModelSource {
     ReadModelQuery rows,
     ReadModelQuery envelope,
   ) => throw UnimplementedError('watchPair');
+
+  @override
+  Future<ReadModelPair> selectPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) => throw UnimplementedError('selectPair');
 }
 
 void main() {

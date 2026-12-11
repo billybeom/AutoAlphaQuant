@@ -625,6 +625,10 @@ final class _ViewerPerformance implements PerformanceRepository {
 
   /// 행 = 엔진 기본 구간 시리즈 하나 + 그 구간의 점(🆕 R290 `series_rank` 차례 — 구간 밖 옛 점 = null = 빠진다 · K339 ⓔ).
   /// 🔴 [range] 지정 = 불가.
+  ///
+  /// 🆕 R345(01 §8 미결 313) 머리 행과 점 = **한 시점의 짝**(`selectPair` — 머리 → 점 → 머리): 따로 두 번 읽으면 그 사이 push 가
+  /// 옛 머리(기준 시각 · 기간 글자 · 눈금) 옆에 새 점을 세운다. 머리 행 없음 = [ReadModelRowMissing](점만으로 짓지 않는다 · 점의
+  /// 차례 검사보다 먼저 — 앞과 같은 차례).
   @override
   Future<PerformanceSeries> series({
     required PerfMetric metric,
@@ -642,19 +646,15 @@ final class _ViewerPerformance implements PerformanceRepository {
       ReadModelTables.performanceSeries,
       where: key,
     );
-    final ReadModelRow seriesRow = _one(head, await _m.source.select(head));
     final ReadModelQuery points = _m._ranked(
       ReadModelTables.performancePoint,
       _seriesWindow,
       where: key,
     );
+    final ReadModelPair p = await _m.source.selectPair(points, head);
     return performanceSeriesOfRows(
-      seriesRow,
-      _inRankOrder(
-        points,
-        await _m.source.select(points),
-        (ReadModelRow r) => r,
-      ),
+      _one(head, p.envelope),
+      _inRankOrder(points, p.rows, (ReadModelRow r) => r),
     );
   }
 

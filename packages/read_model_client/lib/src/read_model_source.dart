@@ -219,4 +219,13 @@ abstract interface class ReadModelSource {
   /// 🔴 짝 = 원천이 그 시점에 쥐고 있던 [rows] 와 [envelope] — 따로 읽은 둘을 맞추지 않는다(한쪽만 새것이면 0행 옆의 옛 봉투 · 낡은 행 옆의
   ///    새 기준 시각이 된다). 어느 쪽이든 못 읽으면 짝도 없다(오류 하나 · [watch] 와 같은 문).
   Stream<ReadModelPair> watchPair(ReadModelQuery rows, ReadModelQuery envelope);
+
+  /// 🆕 R345(01 §8 미결 313) [watchPair] 의 한 번 판(`Future` 창구) — 행과 그 머리를 **한 시점의 짝**으로 한 번 읽는다.
+  ///
+  /// [envelope] = 짝의 머리 행(목록 봉투 · 시리즈 머리 `rm_performance_series` — push 마다 판(`row_version`)이 커지는 행) ·
+  /// [rows] = 그 머리 아래 행(목록 행 · 시리즈 점). 🔴 짝 = [watchPair] 와 같은 문(따로 읽은 둘을 맞추지 않는다 · 못 읽으면 짝도 없다).
+  Future<ReadModelPair> selectPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  );
 }
