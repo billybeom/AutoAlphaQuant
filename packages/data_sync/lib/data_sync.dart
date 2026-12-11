@@ -27,11 +27,13 @@ export 'src/jobs/command_consume_job.dart'; // 🆕 E11m-a — 운영 폰 명령
 export 'src/jobs/daily_archive_job.dart';
 export 'src/jobs/daily_jobs.dart';
 export 'src/jobs/monthly_rebalance_job.dart';
+export 'src/jobs/monthly_report_alert_job.dart'; // 🆕 v1.51 — 월간 리포트 발행 알림(P2 · 한 달 한 건 · 01 §59 · 미결 321 · K23)
 export 'src/jobs/ops_mirror_push_job.dart'; // 🆕 미결 244 ⓐ — X2 미러 push 일(op_push · 13 R271)
 export 'src/jobs/ops_push_send.dart'; // 🆕 미결 244 — op_push 한 표 보내기 · 갈래(13 R271 · 🔵 E11m 재사용)
 export 'src/jobs/read_model_push_job.dart'; // 🆕 E11l2c — 읽기 모델 push 일(13 R263 · 01 §8 미결 241)
 export 'src/jobs/resume_job.dart';
 export 'src/jobs/resume_reevaluator.dart';
+export 'src/jobs/run_mode_push_job.dart'; // 🆕 v1.51 — 운영 폰 «지금 실행 모드» 한 행 push(op_push · 01 §59 K484 · 미결 252)
 export 'src/jobs/seasonal_a_job.dart';
 export 'src/jobs/seasonal_choice.dart';
 export 'src/jobs/shared_push_alerts.dart'; // 🆕 미결 243 ⓒ — 공유 계층 push 경보(K344 · K372 · 13 R273)
@@ -172,7 +174,8 @@ export 'src/supabase/supabase_device_ledger.dart';
 export 'src/supabase/supabase_first_claim.dart';
 export 'src/supabase/supabase_lease.dart';
 export 'src/supabase/supabase_ledger_stamp_read.dart'; // 🆕 미결 244 ⓑ — X5 원격 스탬프 대조 읽기(13 R271)
-// 🆕 D9e1(설계 13 §8 R339) — 첫 Supabase 이주 SQL(적용된 판 82c86beaf12a → 지금 판 · 리스 넘김 RPC · 01 §8 미결 228 ⓐ).
+// 🆕 D9e1(설계 13 §8 R339) — Supabase 이주 SQL(적용된 판 → 지금 판 · 첫 판 = 리스 넘김 RPC · 01 §8 미결 228 ⓐ ·
+//    🆕 R350 계약 v1.51 둘째 판 = f3b4093c53e7 → 지금 판 · `operator_run_mode` · 미결 252).
 export 'src/supabase/supabase_migration.dart';
 export 'src/supabase/supabase_ops_push.dart'; // 🆕 미결 244 ⓐ — op_push 클라이언트 · 시크릿 관문(13 R271 · 🔵 E11m 재사용)
 export 'src/supabase/supabase_pairing.dart'; // 🆕 미결 247 ⓑ — 운영 폰 페어링 티켓 발급 · 뷰어 폐기 클라이언트(13 R323)

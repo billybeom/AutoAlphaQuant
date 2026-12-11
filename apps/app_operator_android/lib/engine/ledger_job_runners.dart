@@ -46,7 +46,8 @@ import 'package:data_sync/data_sync.dart'
         SqliteOrderLedger,
         SqliteSelfAuditResolveSource,
         SqliteSimLedgerView,
-        currentP0sOpsConfig;
+        currentP0sOpsConfig,
+        raiseMonthlyReportPublishAlert;
 import 'package:domain_contracts/domain_contracts.dart'
     show Clock, MarketDataSource, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
@@ -170,9 +171,11 @@ Future<List<LedgerHolding>> Function() holdingsOf(JobContext c) =>
 /// `daily_data`(18:30 KST) — KR 국면 대상 + 계획 종목(설정) 일봉 → KR 하루 판정 → `data_gap`.
 /// 🆕 E11q-q6c(R240) — 먼저 X7 실사 예정 · 기한 표식을 맞춘다(종가 확정 18:00 뒤 · 안내 배치 앞 · 원장만 — 시세 원천이 죽어도 돈다) ·
 /// 신뢰 시각 모름 = 손대지 않는다(기기 시계로 대신하지 않는다).
+/// 🆕 v1.51(01 §59 · 미결 321 · K23) — 맨 앞 = 닫힌 달의 월간 리포트 발행 알림(설정 · 시세와 무관 · 한 달 한 건).
 JobRunner dailyDataRunner(JobContext c, JobParts p) =>
     (JobOccurrence o) =>
         runOccurrence<DailyDataReport>(c, o, (TradeDate day) async {
+          await raiseMonthlyReportAlertOf(c);
           final P0sOpsConfig cfg = opsConfigOf(c);
           refreshSelfAuditOf(c, cfg);
           final DailyQuoteFeed feed = await p.quoteFeed(c.runMode);
@@ -215,6 +218,22 @@ bool refreshSelfAuditOf(JobContext c, P0sOpsConfig cfg) {
     thresholdTradingDays: null,
   );
   return true;
+}
+
+/// 🆕 v1.51(01 §59 · 미결 321 · K23) — 월간 리포트 발행 알림(P2 · 낸 곳 = 그 달 · 목적지 갈래 = 엔진) · 낸 코드(없음 = null).
+/// 🔴 못 내도 `daily_data` 를 실패시키지 않는다(P2 안내 · 낸 곳 = 그 달이라 다음 세션 회차가 한 건 낸다). 휴장 회차 = 본체 0 →
+/// 2026-12 = 2027-01-04 18:30.
+Future<String?> raiseMonthlyReportAlertOf(JobContext c) async {
+  try {
+    return await raiseMonthlyReportPublishAlert(
+      c.db,
+      kr: c.calendars.kr,
+      clock: c.clock,
+      mode: c.runMode,
+    );
+  } on Object {
+    return null;
+  }
 }
 
 /// `equity_snapshot`(20:30 KST · 늦은 끝 23:59) — 종가 × 보유 + 현금 → 스냅숏 · 브레이커(설정 값) · 🆕 P0S 일간 경고(E3d-2).

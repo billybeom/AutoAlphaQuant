@@ -184,6 +184,9 @@ void main() {
           gh.faults[_At.repo] = <Object>['net', 'net', 'net'];
         case GithubArchiveResultCodes.badResponse:
           gh.faults[_At.repo] = <Object>[418];
+        // 🆕 v1.51(01 §59 · 미결 305) — 머리가 두 번 연달아 움직임.
+        case GithubArchiveResultCodes.headMoving:
+          gh.races = 2;
         default:
           fail('표본에 모르는 코드 $code');
       }
@@ -200,11 +203,11 @@ void main() {
       return o;
     }
 
-    test('15줄 = 결과 그대로(등급 · 글자 · 코드 · 재시도)', () async {
+    test('16줄(🆕 v1.51 머리 움직임 +1) = 결과 그대로(등급 · 글자 · 코드 · 재시도)', () async {
       final List<Map<String, Object?>> rows = _fixture(
         'onboarding_github_results',
       );
-      expect(rows, hasLength(15));
+      expect(rows, hasLength(16));
       final Set<String?> seen = <String?>{};
       for (final Map<String, Object?> r in rows) {
         expect(r['id'], 'CONNECTION_TEST');
@@ -326,12 +329,14 @@ void main() {
       );
     });
 
-    test('머리 이동 422 두 번 = 잠시 뒤 다시(서버 글자 · WATCH · 재시도) · 세 번째 시도 0', () async {
+    test('머리 이동 422 두 번 = 🆕 v1.51 GITHUB_HEAD_MOVING(다른 곳에서 올리는 중 · WATCH · 재시도) · 세 번째 시도 0', () async {
       final _Gh gh = _Gh()..races = 2;
       final GithubArchiveOnboardingOutcome o = await _flow(gh)
           .connect(repo: _repo, token: _token);
       expect(o.level, UiLevel.watch);
-      expect(o.reasonCode, GithubArchiveResultCodes.serverError);
+      expect(o.reasonCode, GithubArchiveResultCodes.headMoving);
+      expect(o.headline, '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하십시오.');
+      expect(o.headline, isNot(contains('서버')));
       expect(o.retryable, isTrue);
       expect(gh.count(_At.newCommit), 2);
     });
@@ -416,7 +421,7 @@ void main() {
   });
 
   group('종류 → 코드(1:1)', () {
-    test('공통 아홉 = 계약 코드 아홉 · 엔진만 둘 = 입력 빈 칸 · 서버(잠시 뒤 다시)', () {
+    test('공통 아홉 + 🆕 머리 움직임 = 계약 코드 열 · 엔진만 하나 = 입력 빈 칸', () {
       final Map<GithubArchiveErrorKind, String> shared =
           <GithubArchiveErrorKind, String>{
             for (final GithubArchiveErrorKind k
@@ -425,7 +430,10 @@ void main() {
                   k != GithubArchiveErrorKind.nonFastForward)
                 k: githubArchiveResultCodeOf(k),
           };
-      expect(shared.values.toSet(), GithubArchiveResultCodes.values);
+      expect(<String>{
+        ...shared.values,
+        githubArchiveResultCodeOf(GithubArchiveErrorKind.nonFastForward),
+      }, GithubArchiveResultCodes.values);
       expect(shared, hasLength(9));
       expect(
         githubArchiveFailureOutcome(GithubArchiveErrorKind.missingToken),
@@ -436,7 +444,7 @@ void main() {
       );
       expect(
         (nff.level, nff.reasonCode, nff.retryable),
-        (UiLevel.watch, GithubArchiveResultCodes.serverError, true),
+        (UiLevel.watch, GithubArchiveResultCodes.headMoving, true),
       );
       expect(
         () => GithubArchiveOnboardingText.failure('NOPE'),

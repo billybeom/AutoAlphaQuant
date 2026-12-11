@@ -8,7 +8,7 @@ import 'package:app_operator_android/engine/fgs_status_source.dart'
 import 'package:app_operator_android/engine/job_runners.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/ledger_job_runners.dart'
-    show refreshSelfAuditOf;
+    show raiseMonthlyReportAlertOf, refreshSelfAuditOf;
 import 'package:core_engine/core_engine.dart'
     show
         DailyQuoteFeed,
@@ -370,6 +370,53 @@ void main() {
       isTrue,
     );
     expect(flags(), isEmpty);
+  });
+
+  test('🆕 v1.51(미결 321 · K23) daily_data 맨 앞 = 월간 리포트 발행 알림 — 휴장 회차 0 · 닫힌 뒤 첫 세션 1건(시세가 죽어도) · 다시 0', () async {
+    openSim(); // 개시 2026-12-21
+    List<(Object?, Object?, Object?)> monthly() =>
+        <(Object?, Object?, Object?)>[
+          for (final Row r in files.sim.select(
+            "SELECT code, level, source FROM alert_event WHERE source LIKE 'monthly_report_%'",
+          ))
+            (r['code'], r['level'], r['source']),
+        ];
+    clock.now = kst(2026, 12, 30, 18, 35);
+    await run('daily_data', '2026-12-30', p: parts(feedFails: true));
+    expect(monthly(), isEmpty, reason: '월말 세션 날 = 아직 · 11월 = 개시 전');
+    clock.now = kst(2026, 12, 31, 18, 35);
+    final JobRun<Object?> holiday = await run('daily_data', '2026-12-31');
+    expect(holiday.status, JobStatus.holiday, reason: '휴장 = 성공 핑만(본체 0)');
+    expect(monthly(), isEmpty, reason: '휴장 회차 = 본체 0');
+    clock.now = kst(2027, 1, 4, 18, 35);
+    final JobRun<Object?> r = await run(
+      'daily_data',
+      '2027-01-04',
+      p: parts(feedFails: true),
+    );
+    expect(r.status, JobStatus.failed, reason: '시세 원천이 죽어도 알림은 앞에서 낸다');
+    expect(monthly(), <(Object?, Object?, Object?)>[
+      (AlertCodes.monthlyReportPublished, 'P2', 'monthly_report_2026-12'),
+    ]);
+    expect(await raiseMonthlyReportAlertOf(ctx()), isNull, reason: '이미 낸 달');
+    // 못 내도(원장 닫힘 등) 던지지 않는다.
+    final LedgerFiles other = openFiles(tempLedgerDir(), clock)..close();
+    expect(
+      await raiseMonthlyReportAlertOf(
+        JobContext(
+          db: other.sim,
+          runMode: RunMode.simInternal,
+          operatingMode: OperatingMode.autoTrade,
+          execPolicy: ExecPolicy.execute,
+          calendars: cals,
+          heartbeat: hb,
+          alerts: SqliteAlertSink(other.sim, clock: clock),
+          runLog: log,
+          clock: clock,
+        ),
+      ),
+      isNull,
+    );
   });
 
   test('seasonal_a = 설정의 A 종목으로 본체가 돈다(판정 날이 아니면 아무것도 쓰지 않음)', () async {

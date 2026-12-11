@@ -382,12 +382,21 @@
 //    픽스처 410 → 415(신설 5 · 나머지 버전 줄만) — 🆕 tool/gen_v150_d9_upload_viewer_gate_fixtures.py · 주석 정정(supabase_rpc 엔진 예고 걷음 ·
 //    G-36 «읽지 못함 = 창 오류» · fill-origin 태그 1 · 카드 링크 · S06 표본 표지). 🔴 뺀 것 = 372 ⓑ(DDL 사본 = data_sync 바이트 대조 → 미결 380) ·
 //    305 · 278(엔진 · 뷰어 시험이 지금 글자를 고정) · 엔진 상수 → 계약 참조 + 대조 시험 = 미결 381 · DTO 칸 · 창구 · 라우트 · DDL · 수치 0.
+// 🆕 '1.51.0'(운영 폰 «지금 실행 모드» · 뷰어 명령 막힘 문장 · 월간 리포트 발행 알림 · o_08 머리 움직임 · 01 §59 · 13 §8 R350 · 발주자 위임
+//    2026-11-14 — 권고대로 · K484~K492) — 미결 252 · 321 · 380 · 305 · 278 · 248 ⓒ 한 창(계약 + 엔진 · data_sync · 운영 앱 한 PR):
+//    🆕 배치 D 표 `operator_run_mode`(한 행 · `run_mode` · `lease_epoch` = 서버가 넣는 지금 리스 세대 · RLS = ACTIVE 기기 읽기) ·
+//    `OpsPushTables` +1(여섯째 · 덮음) · `OperatorRunModeColumns` · 🆕 이주 SQL 판 f3b4093c53e7 → 새 판(발주자 붙여 넣기) ·
+//    🆕 `ViewerCommandGateText` 다섯(명령을 막은 까닭) · 🆕 `RunModeText`(실행 모드 이름 · core 두 사본 → 하나) · `AlertCodes` +2
+//    `MONTHLY_REPORT_PUBLISHED` · `MONTHLY_REPORT_REVIEW_PENDING`(P2 · 묶음 `monthlyReport` · 전량 42 · 한 달 하나 · K23) ·
+//    `GithubArchiveResultCodes` +1 `GITHUB_HEAD_MOVING`(10) · `routeParamKeyOf` 잘못된 % 꼴 = 원문(FormatException) · 소비 규칙 문언(248 ⓒ) ·
+//    배치 D 리스 절 머리 주석(380) · 🆕 C-83 · 픽스처 415(개정 1 · 나머지 버전 줄만) — 🆕 tool/gen_v151_run_mode_fixtures.py.
+//    🔴 뷰어 조립(명령 버튼 열기 · 실행 모드 읽기) = 다음 카드(R351 뷰어 lib 0줄) · 376 · 381 = 다음 창 · DTO 칸 · 라우트 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.50.0';
+const String contractVersion = '1.51.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

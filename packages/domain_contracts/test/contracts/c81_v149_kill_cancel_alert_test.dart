@@ -36,7 +36,8 @@ void main() {
         AlertCodes.killSwitchCancelIncomplete,
         'KILL_SWITCH_CANCEL_INCOMPLETE',
       );
-      expect(AlertCodes.values, hasLength(40));
+      // 🔵 v1.51(01 §59) +2 월간 리포트 → 전량 고정 = 최신 창(C-83 ⑥ · 42).
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(40));
       expect(
         AlertCodes.values,
         contains(AlertCodes.killSwitchCancelIncomplete),

@@ -81,6 +81,10 @@ const Map<String, AlertLevel> kAlertLevels = <String, AlertLevel>{
   //    v1.39 제안) · 🔴 PUSH_LAG(망 · 서버 · 로그인 · 리스) = 알림 0.
   AlertCodes.readModelPushSecretBlocked: AlertLevel.p1,
   AlertCodes.readModelPushRejected: AlertLevel.p1,
+  // 🆕 미결 321(계약 v1.51 · 01 §59 · v1.7 K23 · 04 §1-2) 월간 리포트 발행 2 — P2(04 §5-1c 등재 = v1.51 · 사다리 없음) · 한 달에 하나만 ·
+  //    낸 곳 = data_sync `raiseMonthlyReportPublishAlert`(그 달 이름 · daily_data 앞머리).
+  AlertCodes.monthlyReportPublished: AlertLevel.p2,
+  AlertCodes.monthlyReportReviewPending: AlertLevel.p2,
 };
 
 /// 코드의 등급 — 🔴 모르는 코드 = [ArgumentError](지어내지 않는다 · 잡 규약상 fail 핑).

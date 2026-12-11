@@ -983,6 +983,15 @@ export 'src/ops/monthly_report.dart'
         monthlyReportOf,
         monthlyReportReadinessOf,
         reconLedgerTrustOf;
+// 🆕 계약 v1.51(01 §59 · 미결 321 · K23) — 월간 리포트 발행 알림 판정(닫힌 가장 최근 달 · 코드 갈래 · 낸 곳 · 행 링크).
+export 'src/ops/monthly_report_alert.dart'
+    show
+        kMonthlyReportAlertSourcePrefix,
+        latestClosedReportMonthOf,
+        monthlyReportAlertLinkOf,
+        monthlyReportAlertSourceOf,
+        monthlyReportMonthOfSource,
+        monthlyReportPublishCodeOf;
 export 'src/ops/next_rebalance_view.dart'
     show NextRebalanceTexts, nextRebalanceVmOf;
 export 'src/ops/operations_config.dart' show OperationsConfig;

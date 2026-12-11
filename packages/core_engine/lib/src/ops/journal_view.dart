@@ -2236,11 +2236,14 @@ Decimal _dec(String text, String what) {
 String _route(String pattern, String id) =>
     '${pattern.split('/:').first}/${id.replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('?', '%3F').replaceAll('/', '%2F')}';
 
-/// 라우트 조각 → 키(링크가 감싼 것을 푼다 · 풀 수 없는 글자 = 그대로).
+/// 라우트 조각 → 키(링크가 감싼 것을 푼다 · 풀 수 없는 글자 = 그대로 — 계약 `routeParamKeyOf` 와 같은 규칙).
+/// 🆕 v1.51(01 §59 · 미결 278) — 퍼센트 꼴이 틀림(`ArgumentError`) · UTF-8 이 아님(`FormatException` · `%FF`) 둘 다 그대로.
 String journalKeyOf(String routeParam) {
   try {
     return Uri.decodeComponent(routeParam);
   } on ArgumentError {
+    return routeParam;
+  } on FormatException {
     return routeParam;
   }
 }

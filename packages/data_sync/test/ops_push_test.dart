@@ -5,6 +5,8 @@
 // ② 한 표 보내기 = 차례대로 나눠 · 빈 행 = 호출 0 · 첫 거부에서 멈춤 · 갈래(사람이 볼 실패 = OPS_PUSH_* · 시크릿 · 응답 꼴 / 그 밖 = LAG)
 // ③ 🔴 행 꼴 ↔ 배치 D(바이트 사본) — 행 키 ⊆ 그 표 열 · not null ∧ 기본값 없음 ∧ 서버가 덮지 않는 칸 ⊆ 행 키(`resume_mode` 결함 꼴을 막는다)
 // ④ 미러 push 일 = 리스 없음 0 · 계획 → 재개 회차 차례 · 리스 거부 = 뒤 표 notTried · 실패 = 그 표만.
+// 🆕 ⑤ v1.51(01 §59 · K484 · K485 · 미결 252) 실행 모드 push 일 = 행 {run_mode} 하나 ↔ 배치 D 열 · 리스 없음 = 호출 0 ·
+//    서버가 표를 모름(이주 SQL 전) = lag(경보 0) · 행 거부 = failed · 리스 거부 = lag.
 
 import 'dart:convert';
 import 'dart:io';
@@ -695,5 +697,97 @@ void main() {
         (0, true),
       );
     });
+  });
+
+  group('🆕 ⑤ 실행 모드 push 일(v1.51)', () {
+    test('🔴 행 = {run_mode} 하나 ↔ 배치 D 열(서버가 덮는 칸 · id 기본값 밖 not null 전부) · 모드 셋 = 와이어', () {
+      for (final RunMode m in RunMode.values) {
+        final Map<String, Object?> row = runModePushRowOf(m);
+        _expectRowsFit(OpsPushTables.operatorRunMode, <Map<String, Object?>>[
+          row,
+        ]);
+        expect(row, <String, Object?>{'run_mode': m.wire});
+      }
+      expect(_ddlColumns(OpsPushTables.operatorRunMode), <String, bool>{
+        'id': false,
+        'run_mode': true,
+        'lease_epoch': true,
+        'updated_at': false,
+      });
+    });
+
+    test(
+      '리스 없음 = null · 호출 0 · 성공 = 한 호출 한 행 · 표 = operator_run_mode',
+      () async {
+        final _Pusher p = _Pusher();
+        expect(
+          await RunModePushJob(pusher: p)
+              .run(deviceId: null, epoch: 4, mode: RunMode.live),
+          isNull,
+        );
+        expect(
+          await RunModePushJob(pusher: p)
+              .run(deviceId: '', epoch: 4, mode: RunMode.live),
+          isNull,
+        );
+        expect(
+          await RunModePushJob(pusher: p)
+              .run(deviceId: 'dev-a', epoch: 0, mode: RunMode.live),
+          isNull,
+        );
+        expect(p.calls, isEmpty);
+        final OpsTablePush? r = await RunModePushJob(pusher: p)
+            .run(deviceId: 'dev-a', epoch: 4, mode: RunMode.simBroker);
+        expect(
+          (r!.table, r.outcome, r.rows, r.accepted),
+          ('operator_run_mode', OpsPushOutcome.ok, 1, 1),
+        );
+        // 레코드 == 는 안의 목록을 깊게 견주지 않는다 → 칸마다.
+        expect(p.calls.map((c) => c.$1).toList(), <String>[
+          'operator_run_mode',
+        ]);
+        expect(p.calls.single.$2, <Map<String, Object?>>[
+          <String, Object?>{'run_mode': 'SIM_BROKER'},
+        ]);
+      },
+    );
+
+    test(
+      '갈래 — 표 모름 = lag(경보 0 · 사유 그대로) · 행 거부 · 시크릿 = failed · 리스 · 망 = lag',
+      () async {
+        Future<OpsTablePush> one(OpsPushResult answer) async =>
+            (await RunModePushJob(pusher: _Pusher((String t, int i) => answer))
+                .run(deviceId: 'dev-a', epoch: 4, mode: RunMode.live))!;
+        OpsPushResult code(String c) =>
+            OpsPushResult.answered(code: c, epoch: 4, accepted: 0, skipped: 0);
+        final OpsTablePush unknown = await one(code('OPS_PUSH_TABLE_UNKNOWN'));
+        expect(
+          (unknown.outcome, unknown.reason, unknown.rows),
+          (OpsPushOutcome.lag, 'OPS_PUSH_TABLE_UNKNOWN', 1),
+        );
+        expect(sharedPushAlertCodes(ops: <OpsTablePush>[unknown]), isEmpty);
+        final OpsTablePush invalid = await one(code('OPS_PUSH_ROWS_INVALID'));
+        expect(invalid.outcome, OpsPushOutcome.failed);
+        expect(sharedPushAlertCodes(ops: <OpsTablePush>[invalid]), <String>{
+          AlertCodes.readModelPushRejected,
+        });
+        expect(
+          (await one(
+            const OpsPushResult.failed(
+              OpsPushFailure.secretBlocked,
+              secretFindings: 1,
+            ),
+          )).outcome,
+          OpsPushOutcome.failed,
+        );
+        final OpsTablePush lost = await one(code('LEASE_LOST'));
+        expect((lost.outcome, lost.leaseRejected), (OpsPushOutcome.lag, true));
+        expect(
+          (await one(const OpsPushResult.failed(OpsPushFailure.network)))
+              .outcome,
+          OpsPushOutcome.lag,
+        );
+      },
+    );
   });
 }

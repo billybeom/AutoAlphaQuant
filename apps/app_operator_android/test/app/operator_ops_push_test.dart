@@ -5,6 +5,8 @@
 // ③ 스탬프 = 읽기 포트 · 운영 설정(하루 상한)이 없으면 0(지어내지 않는다) · FORK = P0 `DERIVED_FORK` 알림 행(출처 derived_supabase)
 // ④ 재생성 리스 = 할 일이 있을 때만 `operatorLeaseGate` 판정 — 원격 없음 live = 모름 → 미룸(호출 0)
 // ⑤ 깨어남 뒤 칸 = 읽기 모델 → 운영 표 차례 · 앞이 던져도 다음은 간다 · 겹침 0.
+// 🆕 ⑦ v1.51(01 §59 · 미결 252) 운영 폰 «지금 실행 모드» = 미러 앞 한 호출 · 행 = {run_mode} 하나 · 서버가 표를 모름(이주 SQL 전) = 경보 0 ·
+//    그 밖 거부 = K344 P1 · 리스 없음 = 호출 0(①).
 
 import 'dart:async';
 
@@ -128,39 +130,37 @@ void main() {
     expect((p.calls.length, r.calls.length), (0, 0));
   });
 
-  test(
-    '② 원장 = 화면 상태 · 행 mode = 실행 모드 · 미러 2표 → 스탬프 · epoch = 그 원장 SUPABASE epoch',
-    () async {
-      final LedgerFiles f = openFiles(tempLedgerDir(), clock);
-      final _Pusher p = _Pusher();
-      final _Reader r = _Reader(const LedgerStampRead.ok(null));
-      final OperatorRuntime rt = OperatorRuntime(
-        files: f,
-        clock: clock,
-        opsPusher: p,
-        ledgerStampReader: r,
-        operations: _ops,
-        deviceId: 'dev-a',
-      );
-      rt.view.value = viewOf(f.sim, RunMode.simBroker);
-      seedMirrors(f.sim);
-      claim(f.sim, 5);
-      final OperatorOpsPushReport? rep = await runOperatorOpsPush(rt: rt);
-      expect(rep!.failed, isEmpty);
-      expect(p.calls.map((c) => (c.$1, c.$2)).toList(), <(String, int)>[
-        ('planned_work_mirror', 5),
-        ('resume_run_mirror', 5),
-      ]);
-      expect(p.calls.first.$3.single['mode'], 'SIM_BROKER');
-      expect(p.calls.last.$3.single['resume_mode'], 'CONSERVATIVE');
-      expect(r.calls, <RunMode>[RunMode.simBroker]);
-      expect(
-        rep.stamps!.relation,
-        DerivedRelation.inSync,
-        reason: '정본 0 · 원격 0',
-      );
-    },
-  );
+  test('② 원장 = 화면 상태 · 행 mode = 실행 모드 · 🆕 실행 모드 → 미러 2표 → 스탬프 · epoch = 그 원장 SUPABASE epoch', () async {
+    final LedgerFiles f = openFiles(tempLedgerDir(), clock);
+    final _Pusher p = _Pusher();
+    final _Reader r = _Reader(const LedgerStampRead.ok(null));
+    final OperatorRuntime rt = OperatorRuntime(
+      files: f,
+      clock: clock,
+      opsPusher: p,
+      ledgerStampReader: r,
+      operations: _ops,
+      deviceId: 'dev-a',
+    );
+    rt.view.value = viewOf(f.sim, RunMode.simBroker);
+    seedMirrors(f.sim);
+    claim(f.sim, 5);
+    final OperatorOpsPushReport? rep = await runOperatorOpsPush(rt: rt);
+    expect(rep!.failed, isEmpty);
+    expect(p.calls.map((c) => (c.$1, c.$2)).toList(), <(String, int)>[
+      ('operator_run_mode', 5),
+      ('planned_work_mirror', 5),
+      ('resume_run_mirror', 5),
+    ]);
+    expect(p.calls.first.$3, <Map<String, Object?>>[
+      <String, Object?>{'run_mode': 'SIM_BROKER'},
+    ]);
+    expect(rep.runMode!.outcome, OpsPushOutcome.ok);
+    expect(p.calls[1].$3.single['mode'], 'SIM_BROKER');
+    expect(p.calls.last.$3.single['resume_mode'], 'CONSERVATIVE');
+    expect(r.calls, <RunMode>[RunMode.simBroker]);
+    expect(rep.stamps!.relation, DerivedRelation.inSync, reason: '정본 0 · 원격 0');
+  });
 
   test(
     '③ 운영 설정 · 읽기 포트가 없으면 스탬프 0 · FORK = P0 알림 행(derived_supabase) 한 번',
@@ -298,6 +298,53 @@ void main() {
       (AlertCodes.readModelPushRejected, 'P1', kSharedPushAlertSource),
       (AlertCodes.readModelPushSecretBlocked, 'P1', kSharedPushAlertSource),
     ]);
+  });
+
+  test('🆕 ⑦ v1.51 실행 모드 push — 서버가 표를 모름 = 경보 0 · 행 거부 = K344 P1 · 실행 모드 = 화면 상태 그대로', () async {
+    final LedgerFiles f = openFiles(tempLedgerDir(), clock);
+    OperatorRuntime rtOf(OpsPusher p, RunMode mode) =>
+        OperatorRuntime(files: f, clock: clock, opsPusher: p, deviceId: 'dev-a')
+          ..view.value = viewOf(f.sim, mode);
+    seedMirrors(f.sim);
+    claim(f.sim, 7);
+    List<Object?> alerts() => <Object?>[
+      for (final row in f.sim.select('SELECT code FROM alert_event'))
+        row['code'],
+    ];
+    OpsPushResult? only(String t, String code) => t == 'operator_run_mode'
+        ? OpsPushResult.answered(code: code, epoch: 7, accepted: 0, skipped: 0)
+        : null;
+    final _Pusher unknown = _Pusher(
+      (String t) => only(t, 'OPS_PUSH_TABLE_UNKNOWN'),
+    );
+    OperatorOpsPushReport? r = await runOperatorOpsPush(
+      rt: rtOf(unknown, RunMode.simBroker),
+    );
+    expect(
+      (r!.runMode!.outcome, r.runMode!.reason),
+      (OpsPushOutcome.lag, 'OPS_PUSH_TABLE_UNKNOWN'),
+    );
+    expect(r.failed, isEmpty);
+    expect(alerts(), isEmpty, reason: '이주 SQL 전 = 발주자 몫 · «앱을 최신 판으로» 경보 0');
+    expect(unknown.calls.first.$3, <Map<String, Object?>>[
+      <String, Object?>{'run_mode': 'SIM_BROKER'},
+    ]);
+    expect(unknown.calls.map((c) => c.$1).toList(), <String>[
+      'operator_run_mode',
+      'planned_work_mirror',
+      'resume_run_mirror',
+    ], reason: '실행 모드가 미뤄져도 미러는 간다');
+    final _Pusher invalid = _Pusher(
+      (String t) => only(t, 'OPS_PUSH_ROWS_INVALID'),
+    );
+    r = await runOperatorOpsPush(rt: rtOf(invalid, RunMode.live));
+    expect(invalid.calls.first.$3, <Map<String, Object?>>[
+      <String, Object?>{'run_mode': 'LIVE'},
+    ], reason: '행 = 화면 상태의 실행 모드 그대로');
+    expect(r!.failed.map((OpsTablePush t) => t.table), <String>[
+      'operator_run_mode',
+    ]);
+    expect(alerts(), <Object?>[AlertCodes.readModelPushRejected]);
   });
 
   test('⑤ 깨어남 뒤 칸 = 읽기 모델 → 운영 표 차례 · 앞이 던져도 다음 · 겹침 0', () async {

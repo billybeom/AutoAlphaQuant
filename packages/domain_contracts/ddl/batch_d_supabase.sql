@@ -62,9 +62,11 @@ create policy device_insert_viewer_only on app_device for insert to authenticate
               and (not exists (select 1 from operator_lease)
                    or exists (select 1 from operator_lease l join app_device h on h.device_id = l.device_id
                               where h.owner_uid = auth.uid())));
--- 🔴 claim/renew/revoke 는 security definer RPC. 클라이언트 UPDATE·DELETE 정책은 만들지 않는다
+-- 🔴 claim/renew/revoke/device_retire 네 RPC 는 security definer. 클라이언트 UPDATE·DELETE 정책은 만들지 않는다
+--    (🆕 v1.51 정정 · 01 §59 · 01 §8 미결 380 — ~~claim/renew/revoke~~ → `device_retire` 포함 넷)
 -- 🆕 v1.29(01 §39 · §6-4 RPC 표 · 지도 X18) — 이름 · 인자 · 반환 칸 = 계약 `schema/supabase_rpc.dart` · 거부 = `LeaseRpcResultCodes`.
---    본문(SQL)은 E11k-e 부트스트랩 묶음이 이 자리에 넣는다(지금 = 서명만 · 🔴 `server_now` 0 — 신뢰 시각 = 게이트웨이 `Date`).
+--    본문(SQL) = data_sync `sql/supabase_lease_rpc.sql`(부트스트랩 둘째 조각 · 이 파일 밖 · 🔴 `server_now` 0 — 신뢰 시각 = 게이트웨이 `Date`)
+--    (🆕 v1.51 정정 — ~~E11k-e 부트스트랩 묶음이 이 자리에 넣는다(지금 = 서명만)~~ · 아래 = 서명 · 규칙 요약).
 --    반환 = 한 행 (code text, epoch bigint, expires_at timestamptz) · code = 거부 코드 또는 null · T = 30분(서버 상수 · R43 D3).
 --    lease_claim (p_device_id text, p_recovery_code_hash text default null)
 --      · 빈 행 = 첫 클레임 → 🔴 p_recovery_code_hash 필수(없으면 RECOVERY_CODE_REQUIRED) · recovery_secret 같은 트랜잭션 · epoch 1
@@ -77,7 +79,8 @@ create policy device_insert_viewer_only on app_device for insert to authenticate
 --    lease_revoke (p_device_id text, p_recovery_code text, p_new_recovery_code_hash text) — 비상(X1-3 ①)
 --      · 복구 코드 대조(틀림 = RECOVERY_CODE_INVALID) → 같은 트랜잭션: epoch+1 · device_id = 부른 기기 · expires_at = now()(즉시 만료 —
 --        새 폰은 펜싱 대기 뒤 lease_claim) · 옛 보유 기기 status='REVOKED' · recovery_secret 해시 교체(쓴 코드 = 그 뒤 «틀림»)
--- 🆕 v1.37(01 §46 · K324 · K325 · 13 §8 R244 넘김 (가)(나)(다)) X1 계획 이전 리스 넘김 — 🔵 엔진 예고(본문 = 01 §8 미결 228) ·
+-- 🆕 v1.37(01 §46 · K324 · K325 · 13 §8 R244 넘김 (가)(나)(다)) X1 계획 이전 리스 넘김 — 본문 = 위 둘째 조각
+--    (🆕 v1.51 정정 · 미결 380 — ~~🔵 엔진 예고(본문 = 01 §8 미결 228)~~ · 본문이 섰다 = D9c) ·
 --    이름 · 인자 = 계약 `LeaseHandoverRpcNames` · `LeaseHandoverRpcParams` · 거부 += `LeaseHandoverResultCodes` · 반환 꼴 = 위와 같은 한 행.
 --    device_retire (p_device_id text, p_epoch bigint, p_ticket_nonce_hash text, p_ticket_ttl_minutes int) — 옛 폰 «RETIRED 서명» 단계
 --      · 부른 사용자 = 그 기기 auth_uid ∧ 리스 행 = 그 기기 ∧ epoch 같음(만료됐어도 그 뒤 아무도 안 가져갔으면) → 한 트랜잭션:
@@ -299,6 +302,24 @@ create policy ledger_stamp_select on ledger_stamp for select to authenticated
   using (exists (select 1 from app_device d where d.auth_uid = auth.uid() and d.status = 'ACTIVE'));
 alter table calendar_sync_status enable row level security;
 create policy calendar_sync_status_select on calendar_sync_status for select to authenticated
+  using (exists (select 1 from app_device d where d.auth_uid = auth.uid() and d.status = 'ACTIVE'));
+
+-- ── 🆕 v1.51(01 §59 · K484 · 01 §8 미결 252) 운영 폰 «지금 실행 모드» — 🔴 단일 행 · 모드 행 밖 ───────────────
+--    `rm_config_view.run_mode` = 그 모드 행 자신의 모드(행은 모드마다 따로)라 뷰어는 운영 폰이 지금 어느 모드로 도는지 몰랐다 →
+--    뷰어 명령(맥락 실행 모드 = 화면 모드)이 지금 도는 원장에 닿는지 알 길이 없었다(소비 규칙 = 실행 모드 불일치 예외 없이 거부).
+--    쓰기 = 리스 보유 운영 폰 엔진이 깨어날 때마다 RPC `op_push` 로 한 행을 덮는다(id = 1 고정 · `lease_epoch` = 인자 epoch ·
+--    `updated_at` = 서버 now() — 클라이언트 값 0) · 클라이언트 쓰기 정책 0.
+--    🔴 읽는 쪽(뷰어) 판정 = 행 있음 ∧ `lease_epoch` = `operator_lease.epoch` 일 때만 «안다» · 행 없음 · 세대 다름 = «모름»(명령 닫힘) —
+--       리스가 옮겨 간 뒤 옛 폰이 쓴 값을 지금 값으로 읽지 않는다(새 보유 폰이 덮을 때까지) · 기각 = 가장 최근 push 된 모드 행.
+--    select 본문 = K311(`ReadModelRls.selectUsing`) — 미러 · 스탬프와 같다.
+create table if not exists operator_run_mode (
+  id          int primary key default 1 check (id = 1),
+  run_mode    text not null check (run_mode in ('LIVE','SIM_INTERNAL','SIM_BROKER')),
+  lease_epoch bigint not null,
+  updated_at  timestamptz not null default now()
+);
+alter table operator_run_mode enable row level security;
+create policy operator_run_mode_select on operator_run_mode for select to authenticated
   using (exists (select 1 from app_device d where d.auth_uid = auth.uid() and d.status = 'ACTIVE'));
 
 -- ════════════════════════════════════════════════════════════════════════════

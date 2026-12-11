@@ -57,12 +57,13 @@ List<String> _domainsOf(String code) => <String>[
 void main() {
   group('C-82 계약 v1.50 묶음 (01 §58)', () {
     // 🔵 판 글자(1.50.0) 고정 = 판 올리기 커밋(R325 1.49.0 #402 병합 뒤 · 01 §58 K472).
+    // 🔵 v1.51(01 §59) — 판 글자 · 수 고정 = 최신 창 시험(C-83 ①)만.
     test(
-      'C-82 ① 판 · 표본 — 1.50.0 · 415(신설 5 · 나머지 버전 줄만) · 새 5 = 등재 · 봉투 판 = 계약 판',
+      'C-82 ① 판 · 표본 — 1.50.0 이상 · 415 이상(신설 5) · 새 5 = 등재 · 봉투 판 = 계약 판',
       () {
-        expect(contractVersion, '1.50.0');
-        expect(FixturePaths.all, hasLength(415));
-        expect(allFixtureFilesOnDisk(), hasLength(415));
+        expect(contractVersion.compareTo('1.50.0'), greaterThanOrEqualTo(0));
+        expect(FixturePaths.all.length, greaterThanOrEqualTo(415));
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
         for (final String path in FixturePaths.all) {
           final Map<String, Object?> meta =
               _env(path)['meta']! as Map<String, Object?>;

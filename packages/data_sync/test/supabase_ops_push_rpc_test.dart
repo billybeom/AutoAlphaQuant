@@ -206,6 +206,13 @@ void main() {
       expect(cs, contains('on conflict (mode) do update'));
       expect(cs, contains('r.quarantined_count, now()'));
 
+      // 🆕 v1.51(01 §59 · K485 · 미결 252) 운영 폰 «지금 실행 모드» 한 행 — id = 1 고정(행 id 무시) · 덮음 · epoch · 시각 = 서버.
+      final String rm = _branch('operator_run_mode');
+      expect(rm, contains('select 1, r.run_mode, p_epoch, now()'));
+      expect(rm, contains('on conflict (id) do update'));
+      expect(rm, isNot(contains('r.id')));
+      expect(cs, isNot(contains('operator_run_mode')), reason: '갈래가 섞이지 않는다');
+
       // 행이 실은 epoch · 시각 칸은 읽지 않는다.
       for (final String c in <String>[
         'r.lease_epoch',

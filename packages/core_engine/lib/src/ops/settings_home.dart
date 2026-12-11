@@ -27,6 +27,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         OperatingMode,
         RuleChangeGateVm,
         RunMode,
+        RunModeText,
         SettingTier,
         SettingsCard,
         SettingsGroup,
@@ -157,11 +158,8 @@ class SettingsHomeFacts {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String _runLabel(RunMode m) => switch (m) {
-  RunMode.simInternal => '모의 · 내부 가상 체결',
-  RunMode.simBroker => '모의 · KIS 모의투자 서버',
-  RunMode.live => '실전',
-};
+/// 🆕 v1.51(01 §59 · K486) 이름 = 계약 `RunModeText`(두 벌 → 한 벌 · 뷰어 «운영 폰 실행 모드» 줄과 같은 글자).
+String _runLabel(RunMode m) => RunModeText.nameOf(m);
 
 String _operatingLabel(RunMode r, OperatingMode m) => switch (m) {
   OperatingMode.autoTrade => r == RunMode.live ? '자동 주문 중' : '자동 매매',

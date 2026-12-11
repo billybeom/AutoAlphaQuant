@@ -1149,6 +1149,12 @@ void main() {
     expect(decisionJournalVmOf(f, param).decisionLink!.deepLink, link);
     expect(journalKeyOf('100%'), '100%');
     expect(journalKeyOf('a%2Fb%3Fc%25'), 'a/b?c%');
+    // 🆕 v1.51(01 §59 · 미결 278) — 꼴은 맞는데 UTF-8 이 아님(FormatException) = 그대로(계약 `routeParamKeyOf` 와 같다).
+    for (final String raw in <String>['%FF', '%E3%81', 'D-%C3%28']) {
+      expect(journalKeyOf(raw), raw);
+      expect(journalKeyOf(raw), routeParamKeyOf(raw));
+    }
+    expect(journalKeyOf('%E3%81%82'), 'あ');
   });
 
   group('🆕 E11q-q4b J-5 미해소 보드', () {

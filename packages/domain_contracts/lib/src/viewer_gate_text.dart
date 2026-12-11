@@ -72,3 +72,48 @@ abstract final class ViewerGateText {
     incompatible,
   ];
 }
+
+/// 🆕 v1.51(01 §59 · K486 · 01 §8 미결 252 ⓑ) 뷰어 명령을 막은 까닭 — 명령 버튼 자리에 그리는 한 줄(게이트는 이미 섰다 · 읽기 본문은 그대로).
+/// 🔴 판정 원천 = 배치 D `operator_run_mode` 한 행 + `operator_lease.epoch`(계약 `OperatorRunModeColumns` 머리) — 조립은 갈래만 고른다
+///    (문장을 짓지 않는다). 🔴 «안다» = 행 있음 ∧ 세대 같음 ∧ 화면 모드 = 그 실행 모드일 때뿐 — 그 밖 = 이 다섯 가운데 하나 · 명령 버튼 0.
+/// 🔴 «업데이트» 0 — 다섯 다 앱을 바꿔서 풀리지 않는다 · 주소 · 키 · 표 이름 · 세대 숫자 · 상태 코드 0.
+abstract final class ViewerCommandGateText {
+  /// ⓐ 행 없음 — 운영 폰이 아직 실행 모드를 올리지 않았다(이주 SQL 뒤 첫 깨어남 전 · 운영 폰이 아직 리스를 쥐지 않음).
+  static const ViewerGateNotice runModeNotPushed = ViewerGateNotice._(
+    UiLevel.info,
+    '운영 폰이 아직 지금 실행 모드를 올리지 않아 명령을 보낼 수 없습니다. 운영 폰이 실행 모드를 올리면 열립니다.',
+  );
+
+  /// ⓑ 세대 다름 — 행의 리스 세대 ≠ 지금 리스 세대(운영 폰 교체 · 비상 회수 뒤 새 운영 폰이 아직 덮지 않음). 옛 값을 지금 값으로 읽지 않는다.
+  static const ViewerGateNotice runModeStale = ViewerGateNotice._(
+    UiLevel.watch,
+    '운영 폰이 바뀐 뒤 실행 모드가 아직 다시 올라오지 않아 명령을 보낼 수 없습니다. 지금 운영 폰이 실행 모드를 올리면 열립니다.',
+  );
+
+  /// ⓒ 화면 모드 ≠ 운영 폰 지금 실행 모드 — 보내도 운영 폰이 «다른 실행 모드»로 거부한다(`RUN_MODE_MISMATCH` · 킬스위치 포함).
+  static const ViewerGateNotice otherRunMode = ViewerGateNotice._(
+    UiLevel.watch,
+    '이 화면은 운영 폰이 지금 도는 실행 모드와 다른 모드의 기록이라 여기서 명령을 보낼 수 없습니다.',
+  );
+
+  /// ⓓ 망 · 시간 초과 · 서버 오류 · 응답 꼴 — 읽지 못함. 잠시 뒤 다시(원천이 스스로 다시 읽는다).
+  static const ViewerGateNotice runModeUnreachable = ViewerGateNotice._(
+    UiLevel.watch,
+    '운영 폰의 지금 실행 모드를 읽지 못해 명령을 보낼 수 없습니다. 잠시 뒤 다시 여십시오.',
+  );
+
+  /// ⓔ 서버에 그 칸이 아직 없다(이주 SQL 을 붙이기 전 · 서버가 그 물음을 받지 않음 = `schema`) — 기다려도 풀리지 않는다(ⓓ 와 조치가 다르다).
+  static const ViewerGateNotice serverNotReady = ViewerGateNotice._(
+    UiLevel.act,
+    '서버가 아직 실행 모드 칸을 갖추지 않아 명령을 보낼 수 없습니다. 서버 갱신(이주 SQL 붙여 넣기)을 마치면 열립니다.',
+  );
+
+  /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
+  static const List<ViewerGateNotice> all = <ViewerGateNotice>[
+    runModeNotPushed,
+    runModeStale,
+    otherRunMode,
+    runModeUnreachable,
+    serverNotReady,
+  ];
+}

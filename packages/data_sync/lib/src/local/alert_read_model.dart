@@ -33,12 +33,13 @@ AlertLevel _level(String wire) {
 }
 
 /// 알림 저장 행 전부(+ 확인 시각 · 적힌 사다리 단계 수 · 🆕 E11q-q6c `SELF_AUDIT_DUE` 목적지 = 지금 서 있는 실사 표식의 그 달 ·
-/// 그 계좌 `L-3` — 표식이 없으면 문구 사전 링크).
+/// 그 계좌 `L-3` — 표식이 없으면 문구 사전 링크 · 🆕 v1.51(01 §59 · 미결 321 · K23) `MONTHLY_REPORT_PUBLISHED` 목적지 = 낸 곳의 그 달
+/// `S7-1`(엔진 [monthlyReportAlertLinkOf] — 낸 곳이 달이 아니면 문구 사전의 리포트 목록)).
 List<StoredAlert> storedAlerts(Database db) {
   final String? audit = selfAuditFlagLinkOf(db);
   return <StoredAlert>[
     for (final Row r in db.select(
-      'SELECT e.alert_id, e.code, e.level, e.raised_at, a.acked_at, '
+      'SELECT e.alert_id, e.code, e.level, e.raised_at, e.source, a.acked_at, '
       '(SELECT COUNT(*) FROM alert_escalation x WHERE x.alert_id = e.alert_id) AS steps '
       'FROM alert_event e LEFT JOIN alert_ack a ON a.alert_id = e.alert_id',
     ))
@@ -51,7 +52,12 @@ List<StoredAlert> storedAlerts(Database db) {
             ? null
             : _instant(r['acked_at'] as String),
         escalationSteps: r['steps'] as int,
-        deepLink: r['code'] == AlertCodes.selfAuditDue ? audit : null,
+        deepLink: r['code'] == AlertCodes.selfAuditDue
+            ? audit
+            : monthlyReportAlertLinkOf(
+                code: r['code'] as String,
+                source: r['source'] as String,
+              ),
       ),
   ];
 }

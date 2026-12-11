@@ -128,6 +128,13 @@ final List<_Axis> _axes = <_Axis>[
     'resume_mode',
     _wires(ResumeMode.values),
   ),
+  // 🆕 v1.51(01 §59 · K484 · 미결 252) — 운영 폰 «지금 실행 모드» 한 행(모드 행 밖 · RunMode 3값).
+  _Axis(
+    'batch_d_supabase.sql',
+    'operator_run_mode',
+    'run_mode',
+    _wires(RunMode.values),
+  ),
   // 🆕 v1.9 — 인벤토리 §10-2 ① 해소: 두 표 = `CommandState` − `REQUESTED`(G-30).
   _Axis(
     'batch_b_plan_command.sql',
