@@ -19,6 +19,9 @@
 //    달라졌으면 새 봉투로 한 번 더 · 또 달라지면 `unsteady`. 지난 짝 그대로면 낼 것이 없으니 뒤 봉투를 묻지 않는다(평소 = 조회마다 한 번).
 //    🔵 남는 것 = 서버 쪽 어긋남: 봉투는 모든 표 뒤에 가고(push 가 끝나는 중) 다 가지 못한 표의 봉투는 보류된다(R293) — 그동안 새 행 옆의
 //    옛 기준 시각(더 낡아 보인다 — 안전한 쪽)은 그대로 낸다 · 0행 옆의 옛 봉투는 창구가 부재로 낸다(0행에는 견줄 것이 없다).
+// 🔴 🆕 R345(01 §8 미결 313) 한 번 읽는 짝(`selectPair`)도 같은 길 — 시리즈 = 머리(`rm_performance_series`) → 점 → 머리. 머리도
+//    push 마다 판이 커진다(표마다 새 `row_version`). 서버는 점 → 머리 차례로 받으므로(계약 표 차례) 덜 끝난 push(새 점 · 옛 머리)는
+//    앞뒤 머리가 같아 그대로 남는다(옛 머리의 기준 시각 = 더 낡아 보이는 쪽).
 // 🔴 0행 = «없다»가 아니라 «안 보인다»일 수 있다: 폐기된 기기는 RLS(`ReadModelRls.selectUsing`)로 모든 `rm_*` 가 0행이다 →
 //    0행이면 자기 기기 행을 읽어 행이 없거나 ACTIVE 뷰어가 아니면 `revoked`(R277 VC6 과 같은 판정 — HTTP 상태로 짓지 않는다 · K365).
 //    그 확인을 못 읽으면 0행도 내지 않는다(그 실패 그대로 — 가르지 못한 빈 목록을 «없음»으로 그리지 않는다).
@@ -90,6 +93,22 @@ final class ViewerReadSource implements ReadModelSource {
     (bool Function() wanted, List<List<ReadModelRow>>? last) =>
         _readPair(rows, envelope, wanted, last),
   ).map((List<List<ReadModelRow>> pair) => (rows: pair[0], envelope: pair[1]));
+
+  /// 🆕 R345(01 §8 미결 313) 한 번 = 머리 → 행 → 머리([watchPair] 한 주기와 같은 길 — 지난 짝 없음 = 늘 뒤 머리까지 묻는다) ·
+  /// 앞뒤 머리가 다르면 새 머리로 한 번 더 · 또 다르면 `unsteady`.
+  @override
+  Future<ReadModelPair> selectPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) async {
+    final List<List<ReadModelRow>> pair = await _readPair(
+      rows,
+      envelope,
+      () => true,
+      null,
+    );
+    return (rows: pair[0], envelope: pair[1]);
+  }
 
   /// 주기 읽기 — [read] 에 마지막으로 낸 값(없음 · 오류 뒤 = null)을 준다.
   Stream<T> _poll<T extends List<Object?>>(

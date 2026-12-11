@@ -91,6 +91,16 @@ final class MemorySource implements ReadModelSource {
     envelope.table.name,
   }, () => (rows: _run(rows), envelope: _run(envelope)));
 
+  /// 🆕 R345 한 번 읽는 짝 — 머리 → 행(메모리는 한 시점이라 뒤 머리를 다시 볼 것이 없다 · 받은 조회 차례 = 실물의 앞 두 요청).
+  @override
+  Future<ReadModelPair> selectPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) async {
+    final List<ReadModelRow> head = _run(envelope);
+    return (rows: _run(rows), envelope: head);
+  }
+
   /// 🆕 R310 값이 그대로면 다시 내지 않는다 · 오류 뒤에는 같은 값도 낸다(실물 원천처럼 — 시험 원천이 더 시끄러우면 «다시 내지 않는다»는
   /// 결함을 가린다).
   Stream<T> _watch<T>(Set<String> tables, T Function() read) {

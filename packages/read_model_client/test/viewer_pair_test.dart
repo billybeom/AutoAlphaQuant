@@ -955,4 +955,13 @@ final class _Spy implements ReadModelSource {
     calls.add(('watchPair', <ReadModelQuery>[rows], envelope));
     return pair;
   }
+
+  @override
+  Future<ReadModelPair> selectPair(
+    ReadModelQuery rows,
+    ReadModelQuery envelope,
+  ) async {
+    calls.add(('selectPair', <ReadModelQuery>[rows], envelope));
+    return (rows: const <ReadModelRow>[], envelope: const <ReadModelRow>[]);
+  }
 }
