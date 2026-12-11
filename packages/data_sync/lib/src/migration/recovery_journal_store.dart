@@ -16,6 +16,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/lease_store.dart' show kLeaseSyncTarget;
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'maintenance_window_store.dart' show closeOpenWindowsOfOldRuns;
 import 'migration_journal_store.dart' show MigrationStoreCodes;
 
 /// 복구 거부 코드(글자 = 계약 `X1RecoveryResultCodes` 참조 · 미결 212).
@@ -174,6 +175,10 @@ class SqliteRecoveryJournal {
   /// 🆕 D9f1(R341) [leaseClaimedAtUtc] = 이 기기가 방금 [operatorEpoch] 리스를 얻었다(계획 이전 논스 클레임) → 같은 트랜잭션에
   /// `sync_state` SUPABASE 행 = 그 epoch · 마지막 원격 성공 = 그 시각 · 🔴 봉인(복원한 옛 폰 행)만 OK 로 푼다(봉인 해제 = X1 재클레임 ·
   /// R71 L4 — 파생 상태 FORK · PUSH_* 는 그대로) · null = 리스 행 바꿈 0(비상 · 앞 그대로).
+  ///
+  /// 🆕 R352(01 §8 미결 375 ⓑ) — 같은 트랜잭션에 이 원장에 실려 온 옛 폰 이전(OLD_DEVICE)이 연 열린 유지보수 창을 닫는다
+  /// (`closeOpenWindowsOfOldRuns` · 시각 = 복구 시작 시각 · 계획 · 비상 둘 다 — 이 기기가 원장을 넘겨받는 때 옛 이전의 유지보수는 끝났다) ·
+  /// 거부 = 닫기 0.
   ({String? runId, String? rejectCode}) start({
     required MigrationKind kind,
     required OperatingMode operatingMode,
@@ -248,6 +253,7 @@ class SqliteRecoveryJournal {
           ],
         );
       }
+      closeOpenWindowsOfOldRuns(_db, now);
       return (runId: id, rejectCode: null);
     });
   }
