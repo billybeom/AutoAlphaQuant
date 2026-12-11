@@ -47,6 +47,10 @@ Future<void> main() async {
   );
   // 🆕 미결 244(설계 13 §8 R271 O8) — 같은 칸 다음 차례: 운영 폰 공유 표 push(X2 미러 · X5 원격 스탬프 · 포트 · 리스 없으면 0).
   runtime?.attachOpsPush(() => runOperatorOpsPush(rt: runtime));
+  // 🆕 R353(미결 365 · Z2) — 같은 칸 셋째 차례: 일일 아카이브(로컬 하루 한 번 → 비공개 아카이브 저장소 → 경보 · S09 와 한 인스턴스).
+  runtime?.attachArchive(
+    () => container.read(operatorArchiveProvider).runDaily(),
+  );
   final LinkRelay relay = LinkRelay(
     opener: () => container.read(shellLinkOpenerProvider),
     ready: () => container.read(shellNavigatorKeyProvider).currentState != null,

@@ -201,6 +201,7 @@ import '../secret/secret_handoff.dart';
 import '../secret/supabase_connect_field.dart';
 import '../secret/supabase_login_field.dart';
 import '../secret/supabase_sql_field.dart';
+import 'operator_archive.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
 import 'operator_block_board.dart';
@@ -254,11 +255,20 @@ final Provider<Database> operatorDbProvider = Provider<Database>(
       ref.watch(operatorRuntimeProvider).files.sim,
 );
 
-/// 🆕 E11q-c2(R201) — M9 S09 백업(한 인스턴스 — 읽기 · «지금 백업» 동작이 같은 것을 쓴다 · 만들면 읽기가 다시 낸다).
+/// 🆕 R353(미결 365 · 368) — 일일 아카이브 · 바깥 올리기(한 인스턴스 — 깨어남 뒤 칸(`main.dart`)과 S09 «지금 백업»이 같은 것을
+/// 쓴다 · 둘은 차례로 돈다).
+final Provider<OperatorArchive> operatorArchiveProvider =
+    Provider<OperatorArchive>(
+      (Ref ref) => OperatorArchive(ref.watch(operatorRuntimeProvider)),
+    );
+
+/// 🆕 E11q-c2(R201) — M9 S09 백업(한 인스턴스 — 읽기 · «지금 백업» 동작이 같은 것을 쓴다 · 만들면 읽기가 다시 낸다) ·
+/// 🆕 R353 — 바깥 올리기 · 아카이브 체크포인트 = [operatorArchiveProvider].
 final Provider<OperatorBackup> operatorBackupProvider =
     Provider<OperatorBackup>((Ref ref) {
       final OperatorBackup b = OperatorBackup(
         ref.watch(operatorRuntimeProvider),
+        upload: ref.watch(operatorArchiveProvider),
       );
       ref.onDispose(b.dispose);
       return b;

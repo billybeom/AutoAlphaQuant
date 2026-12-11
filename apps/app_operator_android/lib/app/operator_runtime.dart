@@ -306,12 +306,19 @@ class OperatorRuntime {
   /// 🆕 미결 244(R271 O8) — 운영 폰 공유 표 push 한 번을 단다(조립 = `main.dart` · 읽기 모델 push 뒤 같은 칸).
   void attachOpsPush(Future<void> Function() push) => _opsPush = push;
 
+  Future<void> Function()? _archive;
+
+  /// 🆕 R353(미결 365 · Z2) — 일일 아카이브 한 번을 단다(조립 = `main.dart` · 운영 폰 공유 표 push 뒤 같은 칸 · 셋째 차례 ·
+  /// 잡 표 등록 = 미결 408).
+  void attachArchive(Future<void> Function() run) => _archive = run;
+
   /// 🆕 E11l2c-2 — 단 push 를 한 번 돌린다(앞 push 가 돌고 있으면 건너뜀 · 던지지 않는다 · 끝나면 완료) ·
-  /// 🆕 R271 — 읽기 모델 → 운영 폰 공유 표 차례(하나가 던져도 다음은 간다).
+  /// 🆕 R271 — 읽기 모델 → 운영 폰 공유 표 차례(하나가 던져도 다음은 간다) · 🆕 R353 → 일일 아카이브.
   Future<void> pushReadModelsOnce() async {
     final List<Future<void> Function()> pushes = <Future<void> Function()>[
       ?_readModelPush,
       ?_opsPush,
+      ?_archive,
     ];
     if (pushes.isEmpty || _pushing) return;
     _pushing = true;

@@ -10,6 +10,8 @@
 // 🆕 R338 D9d ⑮ «지금 백업» 지점 — 원격 최신 = 지점만 한 커밋 · 원격 뒤 = 날 + 준 지점 한 커밋(새로 뜨지 않음) · 같은 매니페스트 =
 //    커밋 0 · 다른 매니페스트 = 충돌 · 리스 아님 = 미룸 · 올리기 꺼짐 = 지점 0 · 머리 다름(날 · 체인 · epoch) = RESTORE_ROLLBACK · 시크릿 ·
 //    지점 못 만듦 = 원격 0 · 전송 실패 = pushFailed(지점은 남음) · 모의 = ArgumentError · 🔴 새 폰 복원 통과.
+// 🆕 R353 ⑯ 바깥 지점 기록(실음 · 이미 있음 = 기록 · 못 실림 · 원격 최신 · 건너뜀 = 0 · 옛 이름 덮지 않음 · 쓰기 실패 = 보고 그대로)
+//    ⑰ `backupUploadStepOf` 갈래(실제 흐름 일곱 · 보고 갈래 표).
 // 🟡 같은 뜻 변이 1 — FORK 기록의 «바뀌었나»를 늘 참으로: FORK · 봉인 상태는 그 앞에서 이미 건너뛰어 거짓이 나올 길이 없다.
 
 import 'dart:convert';
@@ -135,6 +137,7 @@ void main() {
     int cap = 1,
     _Remote? to,
     LedgerSnapshot? point,
+    Directory? keep,
   }) => job(cap: cap, to: to).run(
     deviceId: device,
     epoch: epoch,
@@ -146,6 +149,7 @@ void main() {
     staging: staging,
     scratch: scratch,
     point: point,
+    backupDir: keep,
   );
 
   Directory backupDir() => Directory('${dir.path}/backup');
@@ -855,13 +859,20 @@ void main() {
       stampAndArchive('2026-11-02');
       final BackupNowResult first = await backupNow();
       expect(first.push!.pushedDays, <String>['2026-11-02']);
-      final ArchivePushReport again = await run(point: first.take.snapshot);
+      // 🆕 R353 — 이미 있음 = 싣지 않고 이름만 다른 백업 폴더에 기록(변이 D04).
+      final Directory other = Directory('${dir.path}/backup_again');
+      final ArchivePushReport again = await run(
+        point: first.take.snapshot,
+        keep: other,
+      );
       expect(again.inSync, isTrue);
       expect(again.snapshotName, isNull);
       expect(again.snapshotReject, isNull);
       expect(again.committed, isFalse);
       expect(again.toString(), contains('원격 최신)'));
       expect(remote.commits, 1);
+      expect(again.remotePoint, first.push!.remotePoint);
+      expect(remoteBackupPointOf(other), first.push!.remotePoint);
     });
 
     test(
@@ -1064,6 +1075,168 @@ void main() {
         throwsArgumentError,
       );
     });
+  });
+
+  group('🆕 R353 바깥 지점 기록(remote_point.json)', () {
+    test('일일 커밋이 실은 지점 = 기록 · 같은 매니페스트가 이미 있음 = 이름만 기록(싣지 않음)', () async {
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport a = await run(keep: backupDir());
+      final String name = backupSnapshotNameOf(_t1);
+      expect(a.snapshotName, name);
+      expect(a.remotePoint, name);
+      expect(remoteBackupPointOf(backupDir()), name);
+      // 같은 원격 내용을 다른 폴더 기록으로 다시 — 이미 있음 = 싣지 않고 이름만.
+      final _Remote first = remote;
+      remote = _Remote();
+      for (final MapEntry<String, Uint8List> e in first.files.entries) {
+        if (e.key.startsWith('backup/')) remote.files[e.key] = e.value;
+      }
+      db.execute("DELETE FROM sync_state WHERE target = 'GITHUB'");
+      final Directory other = Directory('${dir.path}/backup2');
+      final ArchivePushReport b = await run(keep: other);
+      expect(b.snapshotName, isNull);
+      expect(b.remotePoint, name);
+      expect(remote.messages.single, isNot(contains('backup')));
+      expect(remoteBackupPointOf(other), name);
+    });
+
+    test('지점이 못 실림(꺼짐 · 충돌 · 시크릿) · 원격 최신(지점 없는 깨어남) · 건너뜀 = 기록 0', () async {
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport off = await run(upload: false, keep: backupDir());
+      expect(off.remotePoint, isNull);
+      expect(remoteBackupPointOf(backupDir()), isNull);
+      final ArchivePushReport again = await run(keep: backupDir());
+      expect(again.inSync, isTrue);
+      expect(again.remotePoint, isNull);
+      expect(remoteBackupPointOf(backupDir()), isNull);
+      final ArchivePushReport none = await run(device: null, keep: backupDir());
+      expect(none.remotePoint, isNull);
+      expect(
+        File('${backupDir().path}/$kRemotePointFile').existsSync(),
+        isFalse,
+      );
+    });
+
+    test('«지금 백업» = 백업 폴더에 기록(원격 최신 · 지점만 커밋) · 더 옛 이름은 덮지 않음', () async {
+      stampAndArchive('2026-11-02');
+      await run();
+      clock.at = _t1.add(const Duration(minutes: 5));
+      final BackupNowResult r = await backupNow();
+      final String name = backupSnapshotNameOf(clock.at);
+      expect(r.push!.remotePoint, name);
+      expect(remoteBackupPointOf(backupDir()), name);
+      expect(
+        recordRemoteBackupPoint(backupDir(), backupSnapshotNameOf(_t1)),
+        isFalse,
+      );
+      expect(remoteBackupPointOf(backupDir()), name);
+    });
+
+    test('🔴 기록 쓰기 실패(폴더 자리에 파일) = 보고 · 커밋 그대로(던지지 않음)', () async {
+      stampAndArchive('2026-11-02');
+      final File blocker = File('${dir.path}/blocked')..writeAsStringSync('x');
+      final ArchivePushReport r = await run(keep: Directory(blocker.path));
+      expect(r.committed, isTrue);
+      expect(r.remotePoint, backupSnapshotNameOf(_t1));
+      expect(github().single['status'], 'OK');
+      expect(blocker.readAsStringSync(), 'x');
+    });
+  });
+
+  group('🆕 R353 backupUploadStepOf(368 ⓐ · Z8)', () {
+    test('실제 흐름 — 올림 · 이미 있음 · 충돌 · 미룸 · 꺼짐 · 전송 실패 · 지점 거부', () async {
+      Future<BackupUploadStep?> step({
+        LeaseVerdict lease = LeaseVerdict.valid,
+        bool? upload = true,
+      }) async => backupUploadStepOf(
+        await backupNow(lease: lease, upload: upload),
+        backupUpload: upload,
+      );
+      expect(await step(), isNull, reason: '스탬프 0 = 지점 거부');
+      stampAndArchive('2026-11-02');
+      expect(await step(), BackupUploadStep.uploaded);
+      clock.at = _t1.add(const Duration(minutes: 1));
+      expect(
+        await step(lease: LeaseVerdict.unknown),
+        BackupUploadStep.deferred,
+      );
+      clock.at = _t1.add(const Duration(minutes: 2));
+      remote.files[backupRemoteManifestPath(backupSnapshotNameOf(clock.at))] =
+          _b('{"other":true}\n');
+      expect(await step(), BackupUploadStep.remoteConflict);
+      clock.at = _t1.add(const Duration(minutes: 3));
+      expect(await step(upload: false), BackupUploadStep.off);
+      clock.at = _t1.add(const Duration(minutes: 4));
+      expect(await step(upload: null), BackupUploadStep.off);
+      clock.at = _t1.add(const Duration(minutes: 5));
+      remote.failCommit = true;
+      expect(await step(), BackupUploadStep.failed);
+    });
+
+    test(
+      '보고 갈래 표(지점 있음) — 꺼짐 먼저 · 시크릿 · 건너뜀 · 미룸 · 바깥에 있음 · 사전 셋 · 그 밖 = 못 올림',
+      () async {
+        stampAndArchive('2026-11-02');
+        final SnapshotTakeResult take = (await backupNow()).take;
+        BackupUploadStep? of(
+          ArchivePushReport? p, {
+          bool failed = false,
+          bool? upload = true,
+        }) => backupUploadStepOf((
+          take: take,
+          push: p,
+          pushFailed: failed,
+        ), backupUpload: upload);
+        const ArchivePushReport ok = ArchivePushReport(remotePoint: 'bk_x');
+        expect(of(ok, upload: false), BackupUploadStep.off);
+        expect(of(null, failed: true, upload: false), BackupUploadStep.off);
+        expect(of(null, failed: true), BackupUploadStep.failed);
+        expect(of(null), BackupUploadStep.failed);
+        expect(
+          of(const ArchivePushReport(skipped: ArchivePushSkip.secretBlocked)),
+          BackupUploadStep.secretBlocked,
+        );
+        for (final ArchivePushSkip s in ArchivePushSkip.values) {
+          if (s == ArchivePushSkip.secretBlocked) continue;
+          expect(
+            of(ArchivePushReport(skipped: s, remotePoint: 'bk_x')),
+            BackupUploadStep.failed,
+            reason: s.name,
+          );
+        }
+        expect(
+          of(
+            const ArchivePushReport(
+              hold: DerivedHoldReason.leaseNotValid,
+              remotePoint: 'bk_x',
+            ),
+          ),
+          BackupUploadStep.deferred,
+        );
+        expect(of(ok), BackupUploadStep.uploaded);
+        final Map<String, BackupUploadStep> byCode = <String, BackupUploadStep>{
+          BackupRemoteCodes.uploadOff: BackupUploadStep.off,
+          BackupRemoteCodes.tooLarge: BackupUploadStep.tooLarge,
+          BackupRemoteCodes.secretBlocked: BackupUploadStep.secretBlocked,
+          BackupRemoteCodes.remoteConflict: BackupUploadStep.remoteConflict,
+          BackupResultCodes.rollback: BackupUploadStep.failed,
+          BackupRemoteCodes.unreadable: BackupUploadStep.failed,
+          BackupRemoteCodes.shaMismatch: BackupUploadStep.failed,
+        };
+        for (final MapEntry<String, BackupUploadStep> e in byCode.entries) {
+          expect(
+            of(ArchivePushReport(snapshotReject: e.key)),
+            e.value,
+            reason: e.key,
+          );
+        }
+        expect(
+          of(const ArchivePushReport(inSync: true)),
+          BackupUploadStep.failed,
+          reason: '바깥에 있다는 확인 0 = 못 올림',
+        );
+      },
+    );
   });
 
   group('실패 · 칸', () {

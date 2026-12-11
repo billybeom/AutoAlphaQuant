@@ -21,7 +21,7 @@ import 'dart:typed_data';
 import 'package:core_engine/core_engine.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:domain_contracts/domain_contracts.dart'
-    show BackupResultCodes, X1RestoreResultCodes;
+    show BackupResultCodes, BackupUploadResultCodes, X1RestoreResultCodes;
 
 import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
 import 'ledger_snapshot.dart'
@@ -60,10 +60,11 @@ String _backupName(String name) {
   return name;
 }
 
-/// 올리기 · 받기 거부 코드(엔진 글자 · 계약 등재 = 계약 창 R330 ⓔ · 있는 글자는 그대로 쓴다).
+/// 올리기 · 받기 거부 코드 — 🆕 R353(01 §8 미결 381 ⓐ) 올리기 다섯 = 계약 `BackupUploadResultCodes`(v1.50 §58 K473) 참조 ·
+/// 나머지 다섯 = 있는 글자 그대로(계약 사전 주석과 같다 · 대조 시험 = `ledger_backup_remote_test`).
 abstract final class BackupRemoteCodes {
   /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음).
-  static const String uploadOff = 'BACKUP_UPLOAD_OFF';
+  static const String uploadOff = BackupUploadResultCodes.uploadOff;
 
   /// 리스가 유효하지 않다(파생 쓰기 = 리스).
   static const String leaseInvalid = kLeaseInvalidCode;
@@ -81,16 +82,16 @@ abstract final class BackupRemoteCodes {
   static const String shaMismatch = X1RestoreResultCodes.shaMismatch;
 
   /// 한 파일 상한([kBackupRemoteMaxBytes]) 넘음.
-  static const String tooLarge = 'BACKUP_TOO_LARGE';
+  static const String tooLarge = BackupUploadResultCodes.tooLarge;
 
   /// 시크릿 스캔이 막았다(🔴 다시 시도하지 않는다 — 부르는 쪽이 알린다).
-  static const String secretBlocked = 'BACKUP_SECRET_BLOCKED';
+  static const String secretBlocked = BackupUploadResultCodes.secretBlocked;
 
   /// 원격에 같은 이름 · 다른 매니페스트(덮지 않는다).
-  static const String remoteConflict = 'BACKUP_REMOTE_CONFLICT';
+  static const String remoteConflict = BackupUploadResultCodes.remoteConflict;
 
   /// 원격에 그 지점이 없다(매니페스트 · 스냅숏 하나라도).
-  static const String remoteMissing = 'BACKUP_REMOTE_MISSING';
+  static const String remoteMissing = BackupUploadResultCodes.remoteMissing;
 }
 
 /// 올리기 결과 갈래.

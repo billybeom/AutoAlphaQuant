@@ -3,6 +3,8 @@
 // 🔵 잡는 것: ① 표본 6벌 = 엔진 VM 그대로(기본 · 나이 경고 · 빈 · 모의 · 잠김 · 오래됨(as_of 만 다름)) ② 버튼 부재 갈래(K133 —
 //    스탬프 0 · 아카이브 IN_SYNC 아님 · 창구 없음 · 잠김) + 까닭 고지 ③ 지점 행(새것부터 · 해시 앞 8 · 상태 줄 = 체크포인트 같음)
 //    ④ 결과 10행 = 표본 글자에서 «(합성) » 만 뺀 것 · 엔진 코드 == 계약 사전 ⑤ 사전 밖 코드 = 거부 ⑥ 스냅숏 이름 ↔ 시각.
+//    🆕 R353(368 ⓐ) ⑦ 바깥 올리기 표본 3벌(올림 · 못 올림 · 꺼짐) · 갈래(바깥이 새것 · 바깥 0 · 지점 0 · 나이 · 고지 차례 · 모의)
+//    ⑧ «지금 백업» 올리기 결과 7행 = 표본 · 엔진 코드 = 사전 − 받기 · 지점 거부 = 기존 결과.
 
 import 'dart:convert';
 import 'dart:io';
@@ -79,6 +81,7 @@ BackupScreenFacts _facts({
   bool linkable = true,
   DateTime? now,
   String? locked,
+  BackupRemoteFacts? remote,
 }) => BackupScreenFacts(
   liveLedger: live,
   stamped: stamped,
@@ -89,7 +92,23 @@ BackupScreenFacts _facts({
   migrationLinkable: linkable,
   nowUtc: now ?? _now,
   lockedLabel: locked,
+  remote: remote,
 );
+
+BackupRemoteFacts _on([DateTime? at]) =>
+    BackupRemoteFacts(uploadOn: true, lastPointAtUtc: at);
+
+// 표본 7행 → 갈래(코드 = 사전 넷 · 코드 없음 = 레벨로 — OK 올림 · WATCH 못 올림 · INFO 미룸).
+BackupUploadStep _stepOf(ActionResult r) => switch (r.reasonCode) {
+  BackupUploadResultCodes.uploadOff => BackupUploadStep.off,
+  BackupUploadResultCodes.tooLarge => BackupUploadStep.tooLarge,
+  BackupUploadResultCodes.secretBlocked => BackupUploadStep.secretBlocked,
+  BackupUploadResultCodes.remoteConflict => BackupUploadStep.remoteConflict,
+  null when r.level == UiLevel.ok => BackupUploadStep.uploaded,
+  null when r.level == UiLevel.watch => BackupUploadStep.failed,
+  null when r.level == UiLevel.info => BackupUploadStep.deferred,
+  _ => throw StateError('표본 밖 ${r.actionRunId}'),
+};
 
 void main() {
   group('backupVmOf — 표본 6벌 = 엔진 VM 그대로', () {
@@ -278,6 +297,200 @@ void main() {
           reason: bad,
         );
       }
+    });
+  });
+
+  group('🆕 368 ⓐ backupVmOf 둘째 원천(바깥 올리기 · R353 Z7)', () {
+    test('🔴 표본 3벌 = 엔진 VM 그대로(올림 · 못 올림 · 꺼짐)', () {
+      expect(
+        backupVmOf(_facts(remote: _on(_at1))),
+        _want('backup_uploaded.json'),
+      );
+      expect(
+        backupVmOf(_facts(remote: _on(_at2))),
+        _want('backup_upload_failed.json'),
+      );
+      expect(
+        backupVmOf(
+          _facts(
+            remote: BackupRemoteFacts(uploadOn: false, lastPointAtUtc: _at1),
+          ),
+        ),
+        _want('backup_upload_off.json'),
+        reason: '꺼짐 = 바깥 지점을 보지 않는다',
+      );
+    });
+
+    test('🔴 배선 없음(remote null) = 옛 글자 그대로(기본 표본)', () {
+      expect(backupVmOf(_facts()), _want('backup.json'));
+      expect(backupVmOf(_facts()).noticeText, BackupScreenTexts.notice);
+    });
+
+    test(
+      '🔴 바깥 지점이 기기 안보다 새것(일일 커밋이 그날 지점을 올림) = 마지막 백업 = 바깥 지점 · 올림 · OK',
+      () {
+        final DateTime later = _at1.add(const Duration(hours: 3, minutes: 5));
+        final BackupVm vm = backupVmOf(_facts(remote: _on(later)));
+        expect(vm.lastBackupText, '마지막 백업 11-18 00:45 · 바깥 저장소에 올림');
+        expect(vm.level, UiLevel.ok);
+        expect(vm.noticeText, BackupScreenTexts.uploadedNotice);
+        expect(vm.points, hasLength(2), reason: '목록 = 기기 안 지점만');
+      },
+    );
+
+    test('🔴 바깥 지점 0 · 기기 안 있음 = 못 올림 WATCH + 아직 올린 지점 없음', () {
+      final BackupVm vm = backupVmOf(_facts(remote: _on()));
+      expect(vm.lastBackupText, '마지막 백업 11-17 21:40 · 바깥 저장소에 못 올림');
+      expect(vm.level, UiLevel.watch);
+      expect(vm.noticeText, BackupScreenTexts.remoteNoneNotice);
+    });
+
+    test('🔴 지점 0 · 바깥 0 = 한 적 없음 INFO + 아직 올린 지점 없음 · 바깥만 있음 = 그 시각 · 올림', () {
+      final BackupVm none = backupVmOf(
+        _facts(remote: _on(), points: const <BackupPointFacts>[]),
+      );
+      expect(none.lastBackupText, BackupScreenTexts.never);
+      expect(none.level, UiLevel.info);
+      expect(none.noticeText, BackupScreenTexts.remoteNoneNotice);
+      final BackupVm only = backupVmOf(
+        _facts(remote: _on(_at1), points: const <BackupPointFacts>[]),
+      );
+      expect(only.lastBackupText, '마지막 백업 11-17 21:40 · 바깥 저장소에 올림');
+      expect(only.level, UiLevel.ok);
+      expect(only.pointsEmptyLabel, BackupScreenTexts.pointsEmpty);
+    });
+
+    test('🔴 꺼짐 = 기기 안만 · 지점 0 = 한 적 없음 INFO · 26h 넘음 = WATCH + 배지', () {
+      const BackupRemoteFacts off = BackupRemoteFacts(uploadOn: false);
+      final BackupVm none = backupVmOf(
+        _facts(remote: off, points: const <BackupPointFacts>[]),
+      );
+      expect(none.lastBackupText, BackupScreenTexts.never);
+      expect(none.level, UiLevel.info);
+      expect(none.noticeText, BackupScreenTexts.uploadOffNotice);
+      final DateTime late = _at1.add(const Duration(hours: 26, minutes: 1));
+      final BackupVm stale = backupVmOf(_facts(remote: off, now: late));
+      expect(stale.level, UiLevel.watch);
+      expect(stale.ageBadgeText, BackupScreenTexts.ageBadge);
+      expect(stale.lastBackupText, '마지막 백업 11-17 21:40');
+    });
+
+    test('🔴 올림도 26h 넘으면 WATCH + 배지(나이 = 가장 새 지점) · 경계 = 26h 그대로 OK', () {
+      final DateTime edge = _at1.add(const Duration(hours: 26));
+      expect(
+        backupVmOf(_facts(remote: _on(_at1), now: edge)).level,
+        UiLevel.ok,
+      );
+      final BackupVm late = backupVmOf(
+        _facts(remote: _on(_at1), now: edge.add(const Duration(minutes: 1))),
+      );
+      expect(late.level, UiLevel.watch);
+      expect(late.ageBadgeText, BackupScreenTexts.ageBadge);
+      expect(late.noticeText, BackupScreenTexts.uploadedNotice);
+    });
+
+    test('🔴 고지 차례 = 스탬프 0 → 아카이브 대기 → 바깥 갈래(켬 · 꺼짐 모두)', () {
+      for (final BackupRemoteFacts r in <BackupRemoteFacts>[
+        _on(_at2),
+        const BackupRemoteFacts(uploadOn: false),
+      ]) {
+        expect(
+          backupVmOf(_facts(remote: r, stamped: false, inSync: false))
+              .noticeText,
+          BackupScreenTexts.noStampNotice,
+        );
+        expect(
+          backupVmOf(_facts(remote: r, inSync: false)).noticeText,
+          BackupScreenTexts.archiveWaitNotice,
+        );
+      }
+    });
+
+    test('🔴 모의 원장 = 바깥 갈래 무관(옛 모의 글자)', () {
+      expect(
+        backupVmOf(_facts(live: false, remote: _on(_at1))),
+        _want('backup_sim.json'),
+      );
+    });
+
+    test('🔴 새 글자 = 약속 · 경로 · 크기 글자 0(C-82 ⑤ 규칙)', () {
+      final List<RegExp> bad = <RegExp>[
+        RegExp('새 폰에서|받을 수 있|복원할 수 있'),
+        RegExp(r'\.sqlite|manifest|backup/'),
+        RegExp('KB|MB|GB|바이트'),
+        RegExp('https?://|github|@'),
+      ];
+      for (final String s in <String>[
+        BackupScreenTexts.uploadedSuffix,
+        BackupScreenTexts.notUploadedSuffix,
+        BackupScreenTexts.uploadedNotice,
+        BackupScreenTexts.remoteBehindNotice('11-10 20:05'),
+        BackupScreenTexts.remoteNoneNotice,
+        BackupScreenTexts.uploadOffNotice,
+      ]) {
+        for (final RegExp rx in bad) {
+          expect(rx.hasMatch(s), isFalse, reason: '«$s» ~ ${rx.pattern}');
+        }
+      }
+    });
+  });
+
+  group('🆕 368 ⓐ backupNowResultOf(Z8)', () {
+    test('🔴 표본 7행 = 글자에서 «(합성) » 만 뺀 것 · 레벨 · 코드 · 재시도 0', () {
+      final List<ActionResult> rows =
+          (_env('backup_upload_action_results.json')['rows'] as List<Object?>)
+              .cast<Map<String, dynamic>>()
+              .map(ActionResult.fromJson)
+              .toList();
+      expect(rows, hasLength(7));
+      expect(rows.map(_stepOf).toSet(), BackupUploadStep.values.toSet());
+      for (final ActionResult want in rows) {
+        final ActionResult got = backupNowResultOf(
+          actionRunId: want.actionRunId,
+          takeReject: null,
+          upload: _stepOf(want),
+        );
+        expect(
+          got,
+          want.copyWith(headline: want.headline.replaceFirst('(합성) ', '')),
+          reason: want.actionRunId,
+        );
+      }
+    });
+
+    test('🔴 엔진 코드 = 계약 사전 − 받기(BACKUP_REMOTE_MISSING)', () {
+      expect(
+        <String?>{
+          for (final BackupUploadStep s in BackupUploadStep.values)
+            backupNowResultOf(
+              actionRunId: 'x',
+              takeReject: null,
+              upload: s,
+            ).reasonCode,
+        }..remove(null),
+        BackupUploadResultCodes.values.difference(<String>{
+          BackupUploadResultCodes.remoteMissing,
+        }),
+      );
+    });
+
+    test('🔴 지점 거부 = 기존 결과 그대로(올리기 갈래 무시) · 지점 만들고 갈래 없음 = 거부', () {
+      for (final String code in BackupResultCodes.values) {
+        expect(
+          backupNowResultOf(
+            actionRunId: 'x',
+            takeReject: code,
+            upload: BackupUploadStep.uploaded,
+          ),
+          backupRunResultOf(actionRunId: 'x', rejectCode: code),
+          reason: code,
+        );
+      }
+      expect(
+        () =>
+            backupNowResultOf(actionRunId: 'x', takeReject: null, upload: null),
+        throwsArgumentError,
+      );
     });
   });
 

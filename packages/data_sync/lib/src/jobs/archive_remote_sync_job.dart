@@ -19,8 +19,10 @@
 //    epoch) = 로컬 체크포인트일 때만(아니면 `RESTORE_ROLLBACK` — 원격에서 복원되지 않을 지점은 올리지 않는다) · 원격 아카이브가
 //    최신이면 **지점만 한 커밋**(같은 머리 → 복원 «같음만» 그대로 · 리스 유효일 때만) · 원격이 뒤면 날 JSONL + 체크포인트 + 지점
 //    한 커밋(⑫ 그대로). [ArchiveRemoteSyncJob.backupNow] = 이 폰에 지점을 만들고(take) 곧바로 이 길로 올린다(S09 «지금 백업» 몸통).
-// 🟡 앱 등록(잡 표 · 하트비트 · 저장소 이름 · 토큰) = 다음 조각(01 §8 미결 365 · R308 · R329 · R331 차례) · S09 화면 · 결과 글자 =
-//    계약 창(354) 뒤 조립(01 §8 미결 368) — 지금 부르는 곳 0.
+// 🆕 R353(01 §8 미결 365 · 368) — 부르는 곳 = 운영 앱 깨어남 뒤 칸(`DailyArchiveRun` — 로컬 하루 한 번 → 이 일 · 잡 표 등록 =
+//    미결 408) · S09 «지금 백업»([backupNow] → [backupUploadStepOf] → core `backupNowResultOf`) · 🆕 [ArchivePushReport.remotePoint] =
+//    바깥에 있다고 확인한 지점(실은 커밋 뒤 · 같은 매니페스트 확인 뒤) → `backupDir` 의 `remote_point.json`(S09 둘째 원천 ·
+//    `BACKUP_STALE` 기준 — 더 새 이름만 · 적기 실패 = 보고 그대로 · 다음에 «이미 있음»으로 다시 적힌다).
 
 import 'dart:convert';
 import 'dart:io';
@@ -33,7 +35,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/derived_sync_store.dart';
 import '../local/ledger_archive_writer.dart';
-import '../migration/ledger_backup_points.dart' show takeLedgerBackup;
+import '../migration/ledger_backup_points.dart'
+    show recordRemoteBackupPoint, takeLedgerBackup;
 import '../migration/ledger_backup_remote.dart';
 import '../migration/ledger_snapshot.dart'
     show LedgerSnapshot, SnapshotTakeResult;
@@ -85,6 +88,7 @@ class ArchivePushReport {
     this.snapshotReject,
     this.secretFindings = 0,
     this.mismatchDay,
+    this.remotePoint,
   });
 
   /// 커밋하지 않은 까닭.
@@ -116,6 +120,9 @@ class ArchivePushReport {
 
   /// 어긋난 날([ArchivePushSkip.localMismatch] 때).
   final String? mismatchDay;
+
+  /// 🆕 R353 — 이번에 바깥 저장소에 있다고 확인한 지점 이름(실은 커밋 · 같은 매니페스트가 이미 있음 · 없음 = null).
+  final String? remotePoint;
 
   /// 커밋했나(날 · 또는 «지금 백업» 지점만).
   bool get committed => pushedDays.isNotEmpty || snapshotName != null;
@@ -149,6 +156,36 @@ typedef BackupNowResult = ({
   ArchivePushReport? push,
   bool pushFailed,
 });
+
+/// 🆕 R353(368 ⓐ · Z8) — «지금 백업» 결과 → 바깥 올리기 갈래(core `backupNowResultOf` 재료 · 화면 · 조립은 고르지 않는다).
+/// 지점을 못 만들었으면 null(결과 = 지점 거부 코드). [backupUpload] = 그때 넘긴 운영 설정(참이 아니면 갈래 = 꺼짐 — 아카이브 날
+/// 커밋이 미뤄지거나 실패해도 지점은 어차피 바깥으로 가지 않는다).
+///
+/// 차례 = 꺼짐 → 전송 실패 → 아카이브 시크릿 → 그 밖 건너뜀(리스 없음 · FORK · 봉인 · 체크포인트 없음 · REBASED · 로컬 불일치 = 못 올림 —
+/// 사람 몫은 경보가 말한다) → 미룸(리스 · 하루 상한) → 바깥에 있음(실음 · 이미 있음) → 지점 거부 코드(사전 셋) → 그 밖(사본 검증 ·
+/// 머리 어긋남) = 못 올림.
+BackupUploadStep? backupUploadStepOf(
+  BackupNowResult r, {
+  required bool? backupUpload,
+}) {
+  if (r.take.snapshot == null) return null;
+  if (backupUpload != true) return BackupUploadStep.off;
+  final ArchivePushReport? p = r.push;
+  if (r.pushFailed || p == null) return BackupUploadStep.failed;
+  if (p.skipped == ArchivePushSkip.secretBlocked) {
+    return BackupUploadStep.secretBlocked;
+  }
+  if (p.skipped != null) return BackupUploadStep.failed;
+  if (p.hold != null) return BackupUploadStep.deferred;
+  if (p.remotePoint != null) return BackupUploadStep.uploaded;
+  return switch (p.snapshotReject) {
+    BackupRemoteCodes.uploadOff => BackupUploadStep.off,
+    BackupRemoteCodes.tooLarge => BackupUploadStep.tooLarge,
+    BackupRemoteCodes.secretBlocked => BackupUploadStep.secretBlocked,
+    BackupRemoteCodes.remoteConflict => BackupUploadStep.remoteConflict,
+    _ => BackupUploadStep.failed,
+  };
+}
 
 typedef _SnapshotFiles = ({
   Map<String, Uint8List> files,
@@ -220,6 +257,8 @@ class ArchiveRemoteSyncJob {
   ///
   /// [point] = «지금 백업»이 만든 지점(R338 D9d — 새로 뜨지 않고 이것을 싣는다 · 모의 = [ArgumentError]).
   ///
+  /// 🆕 [backupDir] = S09 백업 폴더(바깥 지점 기록 `remote_point.json` 자리 · null = 적지 않음).
+  ///
   /// 전송 실패 = 던진다(로컬 0 · 다음에 다시).
   Future<ArchivePushReport> run({
     required String? deviceId,
@@ -229,6 +268,7 @@ class ArchiveRemoteSyncJob {
     required Directory staging,
     required Directory scratch,
     LedgerSnapshot? point,
+    Directory? backupDir,
   }) async {
     if (point != null && mode.isSim) {
       throw ArgumentError.value(
@@ -309,11 +349,13 @@ class ArchiveRemoteSyncJob {
         secrets: await readAllSecretValues(vault),
       );
       if (only.files.isEmpty) {
+        _record(backupDir, only.name);
         return ArchivePushReport(
           relation: relation,
           inSync: true,
           snapshotReject: only.reject,
           secretFindings: only.findings,
+          remotePoint: only.name,
         );
       }
       await remote.commit(
@@ -322,10 +364,12 @@ class ArchiveRemoteSyncJob {
             'backup ${only.name} (${local.authoredDate} · '
             '${local.chainHash.substring(0, 8)})',
       );
+      _record(backupDir, only.name);
       return ArchivePushReport(
         relation: relation,
         inSync: true,
         snapshotName: only.name,
+        remotePoint: only.name,
       );
     }
     final DerivedSyncAction action = derivedSyncActionOf(
@@ -425,22 +469,25 @@ class ArchiveRemoteSyncJob {
         secrets: secrets,
       );
       files.addAll(snap.files);
+      final String? carried = snap.files.isEmpty ? null : snap.name;
       await remote.commit(
         files,
         message:
             'archive $_prefix ${days.first.authoredDate}..${local.authoredDate} '
             '(${local.chainHash.substring(0, 8)})'
-            '${snap.name == null ? '' : ' + backup ${snap.name}'}',
+            '${carried == null ? '' : ' + backup $carried'}',
       );
       _markOk(epoch, now);
+      _record(backupDir, snap.name);
       return ArchivePushReport(
         relation: relation,
         pushedDays: <String>[
           for (final StoredDayStamp s in days) s.authoredDate,
         ],
-        snapshotName: snap.name,
+        snapshotName: carried,
         snapshotReject: snap.reject,
         secretFindings: snap.findings,
+        remotePoint: snap.name,
       );
     } finally {
       _wipe(slot);
@@ -479,6 +526,7 @@ class ArchiveRemoteSyncJob {
         staging: staging,
         scratch: scratch,
         point: point,
+        backupDir: dir,
       );
       return (take: taken, push: r, pushFailed: false);
     } on Exception {
@@ -547,9 +595,25 @@ class ArchiveRemoteSyncJob {
     if (already == null) {
       return (files: add, name: name, reject: null, findings: 0);
     }
+    // 같은 매니페스트 = 실을 것 0 · 이름은 남긴다(바깥에 있다 — 🆕 R353 지점 기록).
     return _same(already, add[manifestPath]!)
-        ? _noSnapshot
+        ? (
+            files: const <String, Uint8List>{},
+            name: name,
+            reject: null,
+            findings: 0,
+          )
         : _snapshotReject(BackupRemoteCodes.remoteConflict);
+  }
+
+  // 🆕 R353 — 바깥 지점 기록(더 새 이름만 · 🔴 적기 실패 = 보고를 바꾸지 않는다 — 다음 «이미 있음»이 다시 적는다).
+  static void _record(Directory? backupDir, String? name) {
+    if (backupDir == null || name == null) return;
+    try {
+      recordRemoteBackupPoint(backupDir, name);
+    } on FileSystemException {
+      // 기록 = S09 표시 · 나이 재료뿐 — 원격 커밋은 이미 끝났다.
+    }
   }
 
   // 지점 이름 = 매니페스트 파일 이름 앞(`{이름}.manifest.json` — 꼴이 아니면 원격 경로가 거부한다).

@@ -6,7 +6,11 @@
 //    `derivedRelationOf` = `IN_SYNC`) — 화면이 버튼을 보이면 `take` 도 그 자리까지는 받아 준다.
 // 🔴 «지금 백업» = X1 스냅숏 `take`(이름 = 만든 시각 · 기기 안만) · 🟡 바깥 올리기 = `ledger_backup_remote.dart`(D9 ✅ 2026-12-03 ·
 //    R330 D9a) — 이 화면에서 부르는 배선 = 다음 조각(R330 D9d).
+// 🆕 368 ⓐ(설계 13 §8 R353 Z6 · Z7) — 둘째 원천 = 백업 폴더 안 [kRemotePointFile](바깥 저장소에 있다고 이 폰이 확인한 마지막 지점
+//    이름 하나 · 쓰는 곳 = `ArchiveRemoteSyncJob` — 지점을 실은 커밋 뒤 · 같은 매니페스트가 이미 있음 확인 뒤 · 더 새 이름만 ·
+//    임시 → 이름 바꿈 · DDL 0) · 목록 함수는 매니페스트 꼴만 보므로 이 파일을 지점으로 세지 않는다.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
@@ -45,8 +49,47 @@ List<BackupPointFacts> ledgerBackupPointsOf(Directory dir) {
   return out;
 }
 
+/// 🆕 바깥 저장소에 있다고 이 폰이 확인한 마지막 지점 기록(백업 폴더 안 · 368 ⓐ).
+const String kRemotePointFile = 'remote_point.json';
+
+/// 🆕 [dir] 의 마지막 바깥 지점 이름(기록 없음 · 못 읽음 · 꼴 밖 = null — 지어내지 않는다).
+String? remoteBackupPointOf(Directory dir) {
+  final File f = File('${dir.path}/$kRemotePointFile');
+  if (!f.existsSync()) return null;
+  try {
+    final Object? j = jsonDecode(f.readAsStringSync());
+    if (j is! Map<String, Object?>) return null;
+    final Object? name = j['name'];
+    if (name is! String || backupSnapshotTimeOf(name) == null) return null;
+    return name;
+  } on FormatException {
+    return null;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// 🆕 [name] 을 마지막 바깥 지점으로 적는다 — 기록이 없거나 더 옛 이름일 때만(같은 꼴 = 이름 차례 = 시각 차례) · 임시 → 이름 바꿈 ·
+/// 적었으면 참 · 꼴 밖 이름 = [ArgumentError].
+bool recordRemoteBackupPoint(Directory dir, String name) {
+  if (backupSnapshotTimeOf(name) == null) {
+    throw ArgumentError.value(name, 'name', '백업 이름 꼴(bk_YYYYMMDDTHHmmZ)');
+  }
+  final String? was = remoteBackupPointOf(dir);
+  if (was != null && was.compareTo(name) >= 0) return false;
+  dir.createSync(recursive: true);
+  final File tmp = File(
+    '${dir.path}/$kRemotePointFile.tmp',
+  )..writeAsStringSync(jsonEncode(<String, String>{'name': name}), flush: true);
+  tmp.renameSync('${dir.path}/$kRemotePointFile');
+  return true;
+}
+
 /// 🔴 S09 사실 — [db] = 화면 원장 · [dir] = 백업 폴더 · [archive] = 지금 아카이브 체크포인트(없음 = null → `IN_SYNC` 아님) ·
 /// [operatorEpoch] = 이 기기 epoch(`take` 와 같은 값) · 나머지 = 조립(창구 · 레지스트리 · 잠김 · 시각) 그대로.
+///
+/// 🆕 368 ⓐ — [remoteWired] = 바깥 올리기 배선이 있다(없음 = 둘째 원천 null → 기기 안 글자) · [backupUpload] = 운영 설정
+/// `migration.backup_upload`(참만 켬 — 거짓 · 못 읽음 = 꺼짐) · 마지막 바깥 지점 = [dir] 의 [kRemotePointFile].
 BackupScreenFacts backupScreenFactsOf(
   Database db, {
   required Directory dir,
@@ -56,6 +99,8 @@ BackupScreenFacts backupScreenFactsOf(
   required bool migrationLinkable,
   required DateTime nowUtc,
   String? lockedLabel,
+  bool remoteWired = false,
+  bool? backupUpload,
 }) {
   final bool live =
       db.select('PRAGMA application_id').first.values.first ==
@@ -79,6 +124,15 @@ BackupScreenFacts backupScreenFactsOf(
     migrationLinkable: migrationLinkable,
     nowUtc: nowUtc,
     lockedLabel: lockedLabel,
+    remote: remoteWired && live ? _remoteFacts(dir, backupUpload) : null,
+  );
+}
+
+BackupRemoteFacts _remoteFacts(Directory dir, bool? backupUpload) {
+  final String? name = remoteBackupPointOf(dir);
+  return BackupRemoteFacts(
+    uploadOn: backupUpload == true,
+    lastPointAtUtc: name == null ? null : backupSnapshotTimeOf(name),
   );
 }
 

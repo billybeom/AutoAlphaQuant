@@ -533,12 +533,17 @@ export 'src/ops/annual_review_view.dart'
         kP0sAfterTaxFullS7Golden,
         p0sAfterTaxFullS7;
 // 🆕 E11q-c2 — M9 S09 백업·복원 VM · «지금 백업» 결과 · 스냅숏 이름(설계 13 §8 R201 · 미결 199).
+// 🆕 368 ⓐ(설계 13 §8 R353) — 바깥 올리기 둘째 원천 · «지금 백업» 올리기 결과.
 export 'src/ops/backup_screen.dart'
     show
+        BackupNowTexts,
         BackupPointFacts,
+        BackupRemoteFacts,
         BackupRunTexts,
         BackupScreenFacts,
         BackupScreenTexts,
+        BackupUploadStep,
+        backupNowResultOf,
         backupRunResultOf,
         backupSnapshotNameOf,
         backupSnapshotTimeOf,
