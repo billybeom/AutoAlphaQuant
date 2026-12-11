@@ -1024,7 +1024,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BC. 🆕 계약 v1.51 (2026-12-11 · 운영 폰 «지금 실행 모드» · 뷰어 명령 막힘 문장 · 월간 리포트 발행 알림 · o_08 머리 움직임) — 이름 8
 
-`contractVersion` = **`1.51.0`**. 상태 = 🔄 PR [#426](https://github.com/billybeom/AutoAlphaQuant/pull/426) 열림(R350). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §59 · 13 §8 R350 · 01 §8 미결 252 · 321 · 305 · 278).
+`contractVersion` = **`1.51.0`**. 상태 = ✅ 병합 PR [#426](https://github.com/billybeom/AutoAlphaQuant/pull/426) squash `17fba287`(R350). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §59 · 13 §8 R350 · 01 §8 미결 252 · 321 · 305 · 278).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1036,3 +1036,15 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BC-6 | 🆕 `GithubArchiveResultCodes.headMoving`(`GITHUB_HEAD_MOVING`) | `labels/onboarding_connect_codes.dart` · o_08 머리가 두 번 연달아 움직임(WATCH · 재시도) |
 | BC-7 | 🆕 엔진 core `kMonthlyReportAlertSourcePrefix` · `monthlyReportAlertSourceOf` · `monthlyReportMonthOfSource` · `latestClosedReportMonthOf` · `monthlyReportPublishCodeOf` · `monthlyReportAlertLinkOf` | core `ops/monthly_report_alert.dart`(순수) |
 | BC-8 | 🆕 엔진 data_sync `RunModePushJob` · `runModePushRowOf` · `raiseMonthlyReportPublishAlert` · 운영 앱 `raiseMonthlyReportAlertOf` | data_sync `jobs/run_mode_push_job.dart` · `jobs/monthly_report_alert_job.dart` · 운영 앱 `engine/ledger_job_runners.dart` |
+
+## BD. 🆕 계약 v1.52 (2026-12-12 · 새 폰 받기 거부 결과 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자) — 이름 5
+
+`contractVersion` = **`1.52.0`**. 상태 = 🔄 PR [#435](https://github.com/billybeom/AutoAlphaQuant/pull/435) 열림(R359). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §60 · 13 §8 R359 · 01 §8 미결 376 · 409 · 402 · 372).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BD-1 | 🆕 `X1PlanReceiveResultCodes`(`ticketUnreadable` · `ticketBackupMismatch` · `backupFetchFailed`) · 도메인 `x1_plan_receive_result` | `labels/migration_codes.dart` · 새 폰 받기 거부 셋(엔진 core `X1ReceiveLocalCodes` · data_sync `X1PlanReceiveCodes` 가 가리킨다 · 🔴 타입 이름 ≠ 엔진 이름) |
+| BD-2 | 🆕 `AlertCodes.backupUploadTooLarge`(`BACKUP_UPLOAD_TOO_LARGE`) · `backupUploadSecretBlocked`(`BACKUP_UPLOAD_SECRET_BLOCKED`) · `backupUploadConflict`(`BACKUP_UPLOAD_CONFLICT`) · 묶음 `backupUpload` | `labels/alert_codes.dart` · 바깥 백업 올리기 거부 알림(P1 · S09 · 바깥 지점마다 코드당 한 번) |
+| BD-3 | 🆕 `ViewerClockText`(`serverTimeUnknown` · `deviceClockOff` · `all`) | `viewer_gate_text.dart` · 뷰어 «시각 모름 · 시계 차이» 까닭 한 줄(INFO · 사전 아님 · byDomain 0) |
+| BD-4 | 🆕 `FixturePaths.x1X1PlanReceiveResults`(`x1/x1_plan_receive_results.json`) | `fixtures/fixture_paths.dart` · 새 폰 받기 거부 결과 3행 |
+| BD-5 | 🆕 엔진 data_sync `backupUploadAlertCodeOf` · `DailyArchiveRunReport.uploadRejectAlert` | data_sync `jobs/archive_daily_run.dart`(순수 매핑 + 바깥 지점마다 한 번) |

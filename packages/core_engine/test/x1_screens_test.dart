@@ -1250,6 +1250,41 @@ void main() {
       expect(seen, X1PlanStepResultCodes.values);
     });
 
+    test('🆕 376(계약 v1.52 · R359) 표본(x1_plan_receive_results) 셋 = 엔진 받기 글자 · 등급 · 다시 가능 · 코드 = 계약 전량 = 엔진 셋', () {
+      // 엔진 받기 코드 = 계약 사전(지역 글자 0 — 같은 상수).
+      expect(X1ReceiveLocalCodes.values, X1PlanReceiveResultCodes.values);
+      expect(
+        X1ReceiveLocalCodes.ticketUnreadable,
+        same(X1PlanReceiveResultCodes.ticketUnreadable),
+      );
+      final Map<String, Object?> j = jsonDecode(
+        File('../domain_contracts/fixtures/x1/x1_plan_receive_results.json')
+            .readAsStringSync(),
+      ) as Map<String, Object?>;
+      final Set<String> seen = <String>{};
+      for (final Object? o in j['rows']! as List<Object?>) {
+        final SafetyActionResult want = SafetyActionResult.fromJson(
+          o! as Map<String, Object?>,
+        );
+        expect(want.id, SafetyActionId.x1RecoveryStep);
+        final SafetyActionResult got = x1ActionResultOf(
+          id: want.id,
+          actionRunId: want.actionRunId,
+          code: want.reasonCode,
+        );
+        expect(got.headline, _plain(want.headline), reason: want.reasonCode);
+        expect(
+          got.headline,
+          isNot(X1ScreenTexts.rejected('NOT_A_CODE')),
+          reason: want.reasonCode,
+        );
+        expect(got.level, want.level, reason: want.reasonCode);
+        expect(got.retryable, want.retryable, reason: want.reasonCode);
+        seen.add(want.reasonCode!);
+      }
+      expect(seen, X1PlanReceiveResultCodes.values);
+    });
+
     test('🆕 D9f2c 넘김 QR 칸 글자 = 사실 문장(코드 · 숫자 0)', () {
       for (final String t in <String>[
         X1ScreenTexts.ticketQrLabel,

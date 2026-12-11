@@ -252,7 +252,8 @@ abstract final class BackupResultCodes {
 ///    sha 어긋남 = `X1RestoreResultCodes.shaMismatch`.
 /// 🔴 «지금 백업»(`backupRunNow`)의 결과는 지점 만들기(`backup_result`) 다음에 이 사전 — 지점은 이 폰에 남는다(거부 = 바깥 0 ·
 ///    표본 `m9/backup_upload_action_results`). [remoteMissing] = 받기(새 폰 · 비상 복원) 몫이라 S09 결과에 나오지 않는다.
-/// 🔴 알림 코드 등재 0 — 등급 표 시험이 «엔진 등급 키 = 계약 전량»을 요구한다(K462) → 알림은 내는 카드(01 §8 미결 365 ⓔ · 368)와 한 PR.
+/// 🔴 이 사전 = 결과 줄 축 · 알림은 다른 축 — 🆕 v1.52(01 §60 · 미결 409) [tooLarge] · [secretBlocked] · [remoteConflict] 의 그 순간
+///    알림 = `AlertCodes.backupUpload` 3(글자 겹침 0 · 매일 아카이브 돌기만 낸다 · 내는 쪽 = data_sync `DailyArchiveRun` · 등급 = core 표).
 ///    화면은 이 값으로 분기·아이콘·색을 고르지 않는다(결과 줄 = `headline` + `reasonCode` 원문).
 abstract final class BackupUploadResultCodes {
   /// 설정 `operations.migration.backup_upload` 가 참이 아니다(거짓 · 없음) — 지점은 이 폰 안에만.

@@ -89,6 +89,30 @@ abstract final class X1PlanStepResultCodes {
   };
 }
 
+/// 🆕 v1.52(01 §60 · K494 · 01 §8 미결 376 · 13 §8 R359) — 새 폰 받기(QR 읽기 · 바깥 백업 받기 · 맞춤 확인)의 거부(도메인
+/// `x1_plan_receive_result` · 엔진 = core `migration/x1_screens.dart` `X1ReceiveLocalCodes` 3 **전수** · data_sync
+/// `migration/x1_plan_receive.dart` `X1PlanReceiveCodes` = 그 값).
+/// 🔴 타입 이름 ≠ 엔진(`X1ReceiveLocalCodes` · `X1PlanReceiveCodes` · K80 결) · 엔진 두 곳은 이 상수를 가리킨다(대조 시험 =
+///    core `x1_screens_test` · data_sync `x1_plan_receive_test`).
+/// 🔴 결과 글자 = 표본 `x1/x1_plan_receive_results`(엔진 core `X1ScreenTexts.rejected` 글자 그대로 · 행동 바뀜 0).
+abstract final class X1PlanReceiveResultCodes {
+  /// QR 페이로드가 이전 티켓이 아니다(키 여섯 · 칸 꼴 · JSON) — 옛 폰 화면의 QR 을 다시 읽는다.
+  static const String ticketUnreadable = 'X1_TICKET_UNREADABLE';
+
+  /// 원격 지점이 티켓과 같지 않다(같은 sha 인데 체인 · 날이 다름 · 지점 안에 그 옛 이전 · D-03 확인이 없음).
+  static const String ticketBackupMismatch = 'X1_TICKET_BACKUP_MISMATCH';
+
+  /// 원격 아카이브 읽기 전송 실패(목록 · 매니페스트 · 바이트 · 체크포인트 — 아무것도 바뀌지 않음) — 다시(셋 중 유일하게
+  /// 다시 해도 되는 거부).
+  static const String backupFetchFailed = 'X1_BACKUP_FETCH_FAILED';
+
+  static const Set<String> values = <String>{
+    ticketUnreadable,
+    ticketBackupMismatch,
+    backupFetchFailed,
+  };
+}
+
 /// 이전 저널 저장 거부(도메인 `x1_journal_result` · 엔진 data_sync `migration/migration_journal_store.dart:22-31` 3).
 abstract final class X1JournalResultCodes {
   /// 이 파일에 진행 중인 이전이 이미 있다.

@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 42(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 45(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(42));
+    expect(kAlertTexts, hasLength(45));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -131,6 +131,40 @@ void main() {
       for (final MapEntry<String, AlertText> e in kAlertTexts.entries)
         if (e.value.deepLink == AppRoutes.opsArchive) e.key,
     ], isEmpty);
+    // 🆕 미결 409(계약 v1.52 · 01 §60) — 바깥 백업 올리기 거부 3 = 목적지 S09(`BACKUP_STALE` 과 같은 곳) · 할 일이 달라 글이 셋 다
+    //    다르다(크기 = 혼자 못 고침 · 시크릿 = 붙여 넣은 키 · 충돌 = 다른 쓰는 곳) · push 시크릿과도 조치가 다르다(키 폐기까지) ·
+    //    주문 안 막음을 말한다 · 크기 · 건수 · 이름 · 코드 · 줄표 0.
+    final List<AlertText> upload = <AlertText>[
+      for (final String c in AlertCodes.backupUpload) kAlertTexts[c]!,
+    ];
+    expect(upload, hasLength(3));
+    expect(upload.map((AlertText t) => t.title).toSet(), hasLength(3));
+    expect(upload.map((AlertText t) => t.action).toSet(), hasLength(3));
+    for (final AlertText t in upload) {
+      expect(t.deepLink, AppRoutes.settingsBackup);
+      expect(t.body, contains('주문은 막지 않습니다'));
+      expect(t.action, isNot(kAlertTexts['BACKUP_STALE']!.action));
+      expect(
+        '${t.title}${t.body}${t.action}',
+        isNot(contains(RegExp(r'\d|MB|GB|BACKUP_|github|ghp_| — '))),
+      );
+    }
+    expect(
+      kAlertTexts[AlertCodes.backupUploadTooLarge]!.action,
+      contains('다시 알리지 않습니다'),
+    );
+    expect(
+      kAlertTexts[AlertCodes.backupUploadSecretBlocked]!.action,
+      contains('폐기'),
+    );
+    expect(
+      kAlertTexts[AlertCodes.backupUploadSecretBlocked]!.action,
+      isNot(secret.action),
+    );
+    expect(
+      kAlertTexts[AlertCodes.backupUploadConflict]!.action,
+      contains('덮어쓰지 않습니다'),
+    );
   });
 
   test('픽스처 글자 — 그대로 쓴 9코드 · 빈 문장 · 상세 없음 문장', () {
