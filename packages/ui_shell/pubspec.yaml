@@ -27,3 +27,19 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   flutter_test:
     sdk: flutter
+
+# 🆕 공용 테마 글꼴(AaqTheme) — Pretendard v1.3.9(SIL OFL 1.1 · fonts/OFL.txt) ·
+#    출처 github.com/orioncactus/pretendard 태그 v1.3.9 packages/pretendard/dist/public/static/ ·
+#    앱이 쓰는 굵기 넷만(400 · 500 · 600 · 700). 앱은 `ThemeData(package: 'ui_shell')` 로 연다.
+flutter:
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: fonts/Pretendard-Bold.otf
+          weight: 700

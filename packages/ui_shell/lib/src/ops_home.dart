@@ -129,11 +129,16 @@ class _OpsHomeState extends ConsumerState<OpsHome> with WidgetsBindingObserver {
 
     final ColorScheme cs = Theme.of(context).colorScheme;
 
+    final TextTheme tt = Theme.of(context).textTheme;
+
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.only(bottom: 16),
       children: <Widget>[
-        // 머리
-        ShellAsOfHeader(key: const Key('h01-asof'), asOf: today.asOf),
+        // 머리 — 기준일은 작고 조용하게(이 화면 안에서만 · 공용 머리 모양은 그대로).
+        DefaultTextStyle.merge(
+          style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+          child: ShellAsOfHeader(key: const Key('h01-asof'), asOf: today.asOf),
+        ),
         if (stale) ShellStaleBanner(asOf: today.asOf),
 
         // hold 배너 — 블록 아님(배너 층 · 01 §44 K295)
@@ -208,14 +213,35 @@ class _Block1Status extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return InkWell(
-      key: const Key('h01-status'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Text(safety.breakerLabel),
+    final ThemeData th = Theme.of(context);
+    final (IconData, Color) look = _breakerLook(
+      th.colorScheme,
+      safety.breakerLevel,
+    );
+    // 화면의 기억점 하나 — 안전 상태를 왼쪽 색 띠 + 아이콘 + 굵은 한 줄로.
+    return _HomeCard(
+      rail: look.$2,
+      child: InkWell(
+        key: const Key('h01-status'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: <Widget>[
+              Icon(look.$1, color: look.$2, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  safety.breakerLabel,
+                  style: th.textTheme.titleLarge,
+                ),
+              ),
+              Icon(Icons.chevron_right, color: th.colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -234,14 +260,18 @@ class _Block2Resume extends ConsumerWidget {
     if (line == null) {
       return const SizedBox.shrink();
     }
-    return InkWell(
-      key: const Key('h01-resume'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(line.deepLink);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Text(line.label),
+    return _HomeNotice(
+      tone: _NoticeTone.watch,
+      icon: Icons.play_circle_outline,
+      child: InkWell(
+        key: const Key('h01-resume'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(line.deepLink);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          child: Text(line.label),
+        ),
       ),
     );
   }
@@ -262,16 +292,23 @@ class _Block3Blocked extends ConsumerWidget {
     if (blocking.isEmpty) {
       return const SizedBox.shrink();
     }
-    return InkWell(
-      key: const Key('h01-blocked'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[for (final BlockFlag f in blocking) Text(f.label)],
+    return _HomeNotice(
+      tone: _NoticeTone.blocked,
+      icon: Icons.block,
+      child: InkWell(
+        key: const Key('h01-blocked'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: <Widget>[
+              for (final BlockFlag f in blocking) Text(f.label),
+            ],
+          ),
         ),
       ),
     );
@@ -292,22 +329,31 @@ class _Block3bAdvice extends ConsumerWidget {
     if (s.openCount == 0 && !s.hasSuppressedNotice) {
       return const SizedBox.shrink();
     }
-    return InkWell(
-      key: const Key('h01-advice'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.adviceInbox);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(s.headline),
-            if (!s.hasSuppressedNotice) ...<Widget>[
-              if (dueSoon != null) Text(dueSoon),
-              Text(s.trust.label),
+    final ThemeData th = Theme.of(context);
+    final TextStyle? sub = th.textTheme.bodySmall?.copyWith(
+      color: th.colorScheme.onSurfaceVariant,
+    );
+    return _HomeNotice(
+      tone: _NoticeTone.act,
+      icon: Icons.inbox_outlined,
+      child: InkWell(
+        key: const Key('h01-advice'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.adviceInbox);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: <Widget>[
+              Text(s.headline, style: th.textTheme.titleSmall),
+              if (!s.hasSuppressedNotice) ...<Widget>[
+                if (dueSoon != null) Text(dueSoon, style: sub),
+                Text(s.trust.label, style: sub),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -328,21 +374,34 @@ class _Block4Alloc extends ConsumerWidget {
         .toList();
     final String? notice = vm.noticeText;
     final String? empty = vm.emptyLabel;
-    return InkWell(
-      key: const Key('h01-alloc'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.holdingsAllocation);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (final (int i, SleeveAllocationRow row) in top.indexed)
-              _AllocRow(index: i, row: row),
-            if (notice != null) Text(notice),
-            if (empty != null) Text(empty),
-          ],
+    final ThemeData th = Theme.of(context);
+    final TextStyle? sub = th.textTheme.bodySmall?.copyWith(
+      color: th.colorScheme.onSurfaceVariant,
+    );
+    return _HomeCard(
+      child: InkWell(
+        key: const Key('h01-alloc'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.holdingsAllocation);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final (int i, SleeveAllocationRow row)
+                  in top.indexed) ...<Widget>[
+                if (i > 0) const Divider(height: 1),
+                _AllocRow(index: i, row: row),
+              ],
+              if (notice != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(notice, style: sub),
+                ),
+              if (empty != null) Text(empty, style: sub),
+            ],
+          ),
         ),
       ),
     );
@@ -360,22 +419,34 @@ class _AllocRow extends StatelessWidget {
     final SleeveWeight? w = row.sleeveWeight;
     final String? band = row.bandStateLabel;
     final String? note = row.bandNoteText;
+    final ThemeData th = Theme.of(context);
+    final ColorScheme cs = th.colorScheme;
+    final TextStyle? sub = th.textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+    );
+    final TextStyle? key = th.textTheme.labelMedium?.copyWith(
+      color: cs.onSurfaceVariant,
+    );
+    final TextStyle? value = th.textTheme.titleSmall;
     return Padding(
       key: ValueKey<String>('h01-sleeve-$index'),
-      padding: const EdgeInsets.symmetric(vertical: 0),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(row.sleeveLabel),
-          if (w != null) Text(w.label),
-          if (band != null) Text(band),
-          if (note != null) Text(note),
+          Text(row.sleeveLabel, style: th.textTheme.titleMedium),
+          if (w != null) Text(w.label, style: sub),
+          if (band != null) Text(band, style: sub),
+          if (note != null) Text(note, style: sub),
+          const SizedBox(height: 4),
           Row(
             children: <Widget>[
-              Text(ShellLabels.homeDeployed),
-              Expanded(child: Text(row.deployedPctText)),
-              Text(ShellLabels.homeParking),
-              Expanded(child: Text(row.parkingPctText)),
+              Text(ShellLabels.homeDeployed, style: key),
+              const SizedBox(width: 6),
+              Expanded(child: Text(row.deployedPctText, style: value)),
+              Text(ShellLabels.homeParking, style: key),
+              const SizedBox(width: 6),
+              Expanded(child: Text(row.parkingPctText, style: value)),
             ],
           ),
         ],
@@ -393,15 +464,21 @@ class _Block5Process extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      key: const Key('h01-process'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: <Widget>[
-          Expanded(child: Text(today.streakText)),
-          Expanded(child: Text(today.discretionBudgetText)),
-          Expanded(child: Text(today.nextRebalanceDDayText)),
-        ],
+    return _HomeCard(
+      child: Padding(
+        key: const Key('h01-process'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _ProcessLine(icon: Icons.repeat, text: today.streakText),
+            _ProcessLine(icon: Icons.tune, text: today.discretionBudgetText),
+            _ProcessLine(
+              icon: Icons.event_outlined,
+              text: today.nextRebalanceDDayText,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -417,21 +494,29 @@ class _Block6Recon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    return InkWell(
-      key: const Key('h01-recon'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.ledgerDiffs);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(ShellLabels.homeReconTitle),
-            for (final (int i, DiagnosticCell cell) in vm.cells.indexed)
-              _CellLine(index: i, cell: cell, cs: cs),
-            Text(vm.headline),
-          ],
+    final TextTheme tt = Theme.of(context).textTheme;
+    return _HomeCard(
+      child: InkWell(
+        key: const Key('h01-recon'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.ledgerDiffs);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(ShellLabels.homeReconTitle, style: tt.titleMedium),
+              const SizedBox(height: 6),
+              for (final (int i, DiagnosticCell cell) in vm.cells.indexed)
+                _CellLine(index: i, cell: cell, cs: cs),
+              const SizedBox(height: 6),
+              Text(
+                vm.headline,
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -448,14 +533,16 @@ class _CellLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (IconData, Color) look = _cellLook(cs, cell.level);
+    final TextTheme tt = Theme.of(context).textTheme;
     return Padding(
       key: ValueKey<String>('h01-cell-$index'),
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: <Widget>[
           Icon(look.$1, color: look.$2, size: 20),
+          const SizedBox(width: 10),
           Expanded(child: Text(cell.label)),
-          Expanded(child: Text(cell.stateLabel)),
+          Text(cell.stateLabel, style: tt.labelLarge?.copyWith(color: look.$2)),
         ],
       ),
     );
@@ -471,20 +558,25 @@ class _Block7Today extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return InkWell(
-      key: const Key('h01-today'),
-      onTap: () {
-        ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Wrap(
-          spacing: 12,
-          children: <Widget>[
-            Text(today.todayOrdersText),
-            Text(today.todayErrorsText),
-            Text(today.signalMatchText),
-          ],
+    final ThemeData th = Theme.of(context);
+    final TextStyle? chip = th.textTheme.labelLarge;
+    return _HomeCard(
+      child: InkWell(
+        key: const Key('h01-today'),
+        onTap: () {
+          ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Wrap(
+            spacing: 18,
+            runSpacing: 6,
+            children: <Widget>[
+              Text(today.todayOrdersText, style: chip),
+              Text(today.todayErrorsText, style: chip),
+              Text(today.signalMatchText, style: chip),
+            ],
+          ),
         ),
       ),
     );
@@ -500,23 +592,27 @@ class _Block8Upcoming extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      key: const Key('h01-upcoming'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(ShellLabels.homeUpcomingTitle),
-          for (final (int i, OpsRhythmRow r) in today.upcoming.indexed)
-            _UpcomingRow(index: i, row: r),
-          TextButton(
-            key: const Key('h01-more'),
-            onPressed: () {
-              ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
-            },
-            child: const Text(ShellLabels.homeMore),
-          ),
-        ],
+    final TextTheme tt = Theme.of(context).textTheme;
+    return _HomeCard(
+      child: Padding(
+        key: const Key('h01-upcoming'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(ShellLabels.homeUpcomingTitle, style: tt.titleMedium),
+            const SizedBox(height: 4),
+            for (final (int i, OpsRhythmRow r) in today.upcoming.indexed)
+              _UpcomingRow(index: i, row: r),
+            TextButton(
+              key: const Key('h01-more'),
+              onPressed: () {
+                ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
+              },
+              child: const Text(ShellLabels.homeMore),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -531,19 +627,45 @@ class _UpcomingRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String? dDay = row.dDayText;
+    final ThemeData th = Theme.of(context);
+    final TextTheme tt = th.textTheme;
+    final ColorScheme cs = th.colorScheme;
     return InkWell(
       key: ValueKey<String>('h01-up-$index'),
       onTap: () {
         ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(0, 6, 8, 6),
+        child: Row(
           children: <Widget>[
-            Text(row.title),
-            Text(row.whenText),
-            if (dDay != null) Text(dDay),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(row.title, style: tt.titleSmall),
+                  Text(
+                    row.whenText,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            if (dDay != null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                ),
+                child: Text(
+                  dDay,
+                  style: tt.labelLarge?.copyWith(color: cs.onPrimaryContainer),
+                ),
+              ),
           ],
         ),
       ),
@@ -575,15 +697,18 @@ class _Block9bAudit extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final String? link = trust.actionDeepLink;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Card(
       key: const Key('h01-audit'),
       color: _levelColor(cs, trust.level),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
           children: <Widget>[
-            Text(trust.label),
+            Text(trust.label, style: tt.titleMedium),
             Text(trust.consequenceLine),
             if (link != null)
               FilledButton(
@@ -622,7 +747,111 @@ class _BlockRetry extends StatelessWidget {
   }
 }
 
+// ── 홈 카드 · 안내 줄 · 과정 칸 (모양만 · 글자는 블록이 그대로 넘긴다) ──────────────
+
+/// 홈 블록 카드 — 가로 12 · 세로 5 여백. [rail] 이 있으면 왼쪽 색 띠(상태 블록 전용).
+class _HomeCard extends StatelessWidget {
+  const _HomeCard({required this.child, this.rail});
+
+  final Widget child;
+  final Color? rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color? r = rail;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: r == null
+          ? child
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(left: BorderSide(color: r, width: 5)),
+              ),
+              child: child,
+            ),
+    );
+  }
+}
+
+enum _NoticeTone { watch, act, blocked }
+
+/// 홈 안내 줄(재개 · 차단 · 안내함) — 옅은 색 면 + 아이콘. 카드보다 한 단 가볍게.
+class _HomeNotice extends StatelessWidget {
+  const _HomeNotice({
+    required this.tone,
+    required this.icon,
+    required this.child,
+  });
+
+  final _NoticeTone tone;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final (Color bg, Color fg) = switch (tone) {
+      _NoticeTone.watch => (cs.tertiaryContainer, cs.onTertiaryContainer),
+      _NoticeTone.act => (cs.primaryContainer, cs.onPrimaryContainer),
+      _NoticeTone.blocked => (cs.errorContainer, cs.onErrorContainer),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Material(
+        color: bg,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: fg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 0),
+                child: Icon(icon, color: fg, size: 22),
+              ),
+              Expanded(child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 과정 지표 한 줄 — 아이콘 + 엔진 문장.
+class _ProcessLine extends StatelessWidget {
+  const _ProcessLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData th = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 18, color: th.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: th.textTheme.labelLarge)),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Color & icon helpers ────────────────────────────────────────────────────────
+
+(IconData, Color) _breakerLook(ColorScheme cs, BreakerLevel l) => switch (l) {
+  BreakerLevel.normal => (Icons.verified_outlined, cs.primary),
+  BreakerLevel.alert => (Icons.visibility_outlined, cs.tertiary),
+  BreakerLevel.reduced => (Icons.trending_down, cs.tertiary),
+  // ⏸ 는 hold 줄 전용 아이콘(HL-03) — 정지는 다른 모양.
+  BreakerLevel.halted => (Icons.do_not_disturb_on_outlined, cs.error),
+  BreakerLevel.stopped => (Icons.stop_circle_outlined, cs.error),
+};
 
 Color _levelColor(ColorScheme cs, UiLevel l) => switch (l) {
   UiLevel.ok => cs.surfaceContainerHighest,

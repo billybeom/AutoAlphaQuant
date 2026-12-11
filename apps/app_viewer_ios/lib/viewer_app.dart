@@ -20,7 +20,8 @@ import 'package:read_model_client/read_model_client.dart'
         ReadModelSourceFailure,
         ReadModelSourceFailureKind,
         ViewerReadModels;
-import 'package:ui_shell/ui_shell.dart' show ShellBandOverlay, ShellRoot;
+import 'package:ui_shell/ui_shell.dart'
+    show AaqTheme, ShellBandOverlay, ShellRoot;
 
 /// 뷰어 읽기 창구 묶음 — 조립(`main`)이 넣는다.
 final Provider<ViewerReadModels> viewerReadModelsProvider =
@@ -65,7 +66,8 @@ class AutoAlphaQuantViewerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'AutoAlphaQuant',
-    theme: ThemeData(useMaterial3: true),
+    theme: AaqTheme.light(),
+    darkTheme: AaqTheme.dark(),
     home: const ViewerGateRoot(),
   );
 }

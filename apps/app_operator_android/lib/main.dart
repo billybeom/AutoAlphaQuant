@@ -107,8 +107,9 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AutoAlphaQuant',
-      theme: ThemeData(useMaterial3: true),
-      // ⚠️ 다크 테마·로케일은 ui_shell이 셸을 내놓을 때 함께 정한다.
+      // 공용 테마(ui_shell AaqTheme · 차분한 계기판) — 폰 설정에 따라 밝음 · 어두움. ⚠️ 로케일은 아직.
+      theme: AaqTheme.light(),
+      darkTheme: AaqTheme.dark(),
       builder: shell ? _band : null,
       // 🆕 E11p4b(R125) — 첫 실행 판정: 온보딩 전 = 온보딩 내비게이터 · 뒤 = 셸.
       home: shell

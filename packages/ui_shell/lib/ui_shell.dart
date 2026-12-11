@@ -32,4 +32,5 @@ export 'src/ops_rhythm.dart';
 export 'src/routing/shell_router.dart';
 export 'src/shell_providers.dart';
 export 'src/shell_scaffold.dart';
+export 'src/theme/aaq_theme.dart';
 export 'src/watchdog_board.dart';
