@@ -449,6 +449,9 @@ void main() {
       expect(rt, isNotNull);
       rt!.files.close();
       expect(refused, isEmpty);
+      // 🆕 미결 326(R346) — 원장 밖 표식 폴더 = noBackup(원장 폴더 noBackup/engine 밖).
+      expect(rt.files.directory, '${root.path}/no_backup/engine');
+      expect(rt.files.markerDirectory, '${root.path}/no_backup');
       // 🆕 R308 — o_08 흐름 · 이름 자리 = 금고 밖 · 원장 폴더 밖(noBackup/settings · 01 §8 362 ⓐ).
       expect(rt.githubArchiveOnboarding, isNotNull);
       expect(

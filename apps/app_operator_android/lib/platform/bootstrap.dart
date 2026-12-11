@@ -284,7 +284,8 @@ Future<OperatorEngine> _assemble(
   TrustedClock trusted,
 ) async {
   // 🔴 화면과 같은 원장(실행 묶음이 있으면 그 연결) — 없으면 엔진이 연다(시험 · 화면 없는 조립).
-  final String? dir = runtime == null ? (await ops.paths()).engineDir : null;
+  // 🆕 미결 326(R346) — 화면 조립과 같은 여는 법([operatorLedgerFiles] — 원장 밖 표식 폴더까지).
+  final OperatorPaths? paths = runtime == null ? await ops.paths() : null;
   const SystemClock clock = SystemClock();
   final http.Client net = http.Client();
   final AndroidSecretVault vault = AndroidSecretVault();
@@ -295,7 +296,8 @@ Future<OperatorEngine> _assemble(
   final HealthchecksClient watch = HealthchecksClient(net, vault);
   final JobParts parts = _kisParts;
   return OperatorEngine(
-    openFiles: () => runtime?.files ?? LedgerFiles.open(dir!, clock: clock),
+    openFiles: () =>
+        runtime?.files ?? operatorLedgerFiles(paths!, clock: clock),
     calendars: cals,
     heartbeat: watch,
     // 🆕 E16t3b(R149 AA5) — 같은 감시 클라이언트 = 창 재개 · 운영 설정 = data_sync 자산(SPEC 02 §4).
@@ -490,6 +492,15 @@ JobParts operatorJobParts(KisSessions kis, http.Client net) => JobParts(
 String operatorGithubArchiveRepoPath(OperatorPaths paths) =>
     '${paths.noBackup}/settings/github_archive.json';
 
+/// 🆕 미결 326(설계 13 §8 R346) — 운영 원장 묶음을 연다(화면 · 엔진 공용 한 자리) — 원장 폴더 = `noBackup/engine` · 원장 밖 표식
+/// 폴더 = `noBackup`(원장 폴더 밖 · 앱은 지우지 않는다 — «앱 데이터 지우기» 만 원장과 함께 지운다).
+LedgerFiles operatorLedgerFiles(OperatorPaths paths, {required Clock clock}) =>
+    LedgerFiles.open(
+      paths.engineDir,
+      clock: clock,
+      markerDirectory: paths.noBackup,
+    );
+
 /// 🔴 화면 · 엔진 공용 실행 묶음을 연다 — Android 가 아니거나 폴더를 못 얻으면 null(엔진은 깨어날 때 다시 시도한다).
 ///
 /// 🆕 미결 275(R299) — 원장을 열지 못해 null 이면 그 까닭을 [onRefused] 로 알린다(다른 까닭의 null 과 가른다) · [platform] = 시험용
@@ -503,7 +514,6 @@ Future<OperatorRuntime?> openOperatorRuntime({
     const SystemClock clock = SystemClock();
     final AndroidOps ops = platform ?? AndroidOps();
     final OperatorPaths paths = await ops.paths();
-    final String dir = paths.engineDir;
     // 🆕 R154 — 발주자가 정한 사람 값(자산 · 못 읽으면 null — 화면은 선다 · 실린 자산 = data_sync 시험이 지킨다).
     P0sHumanDecision? human;
     try {
@@ -536,7 +546,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
       vault: AndroidSecretVault(),
       wall: clock,
     );
-    final LedgerFiles files = LedgerFiles.open(dir, clock: clock);
+    // 🆕 미결 326(R346) — 엔진 조립과 같은 여는 법([operatorLedgerFiles] — 원장 밖 표식 폴더까지).
+    final LedgerFiles files = operatorLedgerFiles(paths, clock: clock);
     // 🆕 E11k-e3(R229) — 리스 RPC(같은 로그인 세션) · ⑤ 첫 클레임 · 원격 리스 원천 · 🆕 E16t3c X1-3 비상 시작(같은 RPC).
     final SupabaseLeaseRpc leaseRpc = SupabaseLeaseRpc(
       http.Client(),

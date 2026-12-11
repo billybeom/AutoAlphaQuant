@@ -15,7 +15,8 @@
 // 🆕 R305(01 §8 미결 270 ⓒ) — o_03 절세계좌 판정 = 저장하지 않고 그때그때 판정한다(o_02 통과 ∧ 사람 값 있음 → SAF-309 시작 시 검사
 //    · 실전 잣대 · 사람이 누르는 동작 0) · 사람 값 못 읽음 = 원천 없음 그대로(막힘).
 // 🆕 R306(미결 270 ⓓ) — o_11 상세를 열면 5분 실측을 시작한다(실측기 = `operator_survival.dart` · 진척 행 = 실측기가 적는다).
-// 🔴 첫 실행 판정(미결 158) = [watchOnboardingDone] — `committed_at` 전이면 조립 앱 루트가 온보딩을 띄운다.
+// 🔴 첫 실행 판정(미결 158) = [watchOnboardingDone] — `committed_at` 전이면 조립 앱 루트가 온보딩을 띄운다 ·
+//    🆕 미결 325 ⓑ(설계 13 §8 R346) X1 로 넘겨받은 새 폰(모의 커밋 0) = 실전 모드 행 ∧ 복구의 X1 게이트 승인 끝([operatorX1HandedOver]).
 
 import 'dart:async';
 
@@ -55,14 +56,17 @@ import 'package:data_sync/data_sync.dart'
         SqliteOnboardingStore,
         SqlitePledgeStore,
         SqliteRecoveryCardStore,
+        SqliteModeStore,
         SqliteX1EmergencyStore,
         SupabaseDeviceLedger,
         SupabaseFirstClaim,
         SupabaseRoundTripState,
         currentP0sOpsConfig,
+        recoveryApprovedOf,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        LedgerFile,
         OnboardingFinishVm,
         OnboardingModeChoiceVm,
         OnboardingRepository,
@@ -74,6 +78,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         RestartVm,
         RunMode,
         StepState;
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'operator_biometric.dart';
@@ -99,17 +104,91 @@ class OnboardingProbe {
   final bool supabaseSignedIn;
 }
 
-/// 🔴 첫 실행 판정 — 온보딩이 끝났나(`onboarding_choice.committed_at`) · 같은 연결로 바뀔 때마다.
-Stream<bool> watchOnboardingDone(OperatorRuntime rt) => watchLedgerQuery<bool>(
-  rt.files.sim,
-  const <String>{'onboarding_choice'},
-  () =>
-      SqliteOnboardingStore(
-        rt.files.sim,
-        clock: rt.clock,
-      ).choice()?.committed ??
-      false,
-);
+/// 🆕 미결 325 ⓑ(설계 13 §8 R346) — X1 로 넘겨받은 새 폰이 복구를 마쳤나 = 실전 원장에 실전 모드 행 ∧ 이 기기 마지막 복구의 X1 게이트
+/// 승인 끝(data_sync `recoveryApprovedOf`) · 🔴 닫힌 쪽(아니다) = 기기 id 없음 · 실전 원장 없음 · 열지 못함 · 읽지 못함 · 깨진 저널 —
+/// 온보딩 그대로(복구 화면 입구 R-01 은 온보딩에만 있다 · 그동안 주문 = 복구 봉인 · 재개 E14 가 막는다).
+bool operatorX1HandedOver(OperatorRuntime rt) {
+  final String? device = rt.deviceId;
+  if (device == null) return false;
+  try {
+    final Database? live = rt.files.liveIfExists();
+    if (live == null) return false;
+    return SqliteModeStore(live, LedgerFile.live, clock: rt.clock).current() !=
+            null &&
+        recoveryApprovedOf(live, device);
+  } on Object {
+    return false;
+  }
+}
+
+/// 🆕 미결 325 ⓑ(R346) — 실전 원장에서 [operatorX1HandedOver] 를 다시 낼 표.
+const Set<String> kX1HandedOverTables = <String>{
+  'mode_transition',
+  'migration_run',
+  'migration_step',
+};
+
+/// 🔴 첫 실행 판정 — 온보딩이 끝났나 = 모의 `onboarding_choice.committed_at` ∨ 🆕 미결 325 ⓑ(R346) [operatorX1HandedOver] ·
+/// 같은 연결로 바뀔 때마다(모의 · 실전 · 같은 값 = 한 번) · 🆕 X1 받기가 끝나면 실전 원장을 다시 찾는다(그 전엔 없던 파일).
+Stream<bool> watchOnboardingDone(OperatorRuntime rt) {
+  bool read() =>
+      (SqliteOnboardingStore(
+            rt.files.sim,
+            clock: rt.clock,
+          ).choice()?.committed ??
+          false) ||
+      operatorX1HandedOver(rt);
+  final Listenable? reload = rt.x1PlanReceive?.received;
+  late final StreamController<bool> out;
+  StreamSubscription<bool>? sim;
+  StreamSubscription<bool>? live;
+  bool? last;
+  void emit(bool v) {
+    if (out.isClosed || v == last) return;
+    last = v;
+    out.add(v);
+  }
+
+  void fail(Object e, StackTrace st) {
+    if (!out.isClosed) out.addError(e, st);
+  }
+
+  void watchLive() {
+    final StreamSubscription<bool>? old = live;
+    live = null;
+    unawaited(old?.cancel());
+    if (out.isClosed) return;
+    Database? db;
+    try {
+      db = rt.files.liveIfExists();
+    } on Object {
+      db = null; // 🔴 실전 원장을 못 열면 모의만 본다(그 거부는 화면 · 엔진의 몫 — 여기서 «끝» 으로 읽지 않는다).
+    }
+    if (db == null) return;
+    live = watchLedgerQuery<bool>(
+      db,
+      kX1HandedOverTables,
+      read,
+    ).listen(emit, onError: fail);
+  }
+
+  out = StreamController<bool>(
+    onListen: () {
+      sim = watchLedgerQuery<bool>(rt.files.sim, const <String>{
+        'onboarding_choice',
+      }, read).listen(emit, onError: fail);
+      watchLive();
+      reload?.addListener(watchLive);
+    },
+    onCancel: () async {
+      reload?.removeListener(watchLive);
+      await sim?.cancel();
+      await live?.cancel();
+      await out.close();
+    },
+  );
+  return out.stream;
+}
 
 /// 온보딩 읽기 모델(operator).
 class OperatorOnboardingRepository implements OnboardingRepository {

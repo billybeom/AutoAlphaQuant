@@ -115,6 +115,17 @@ int? recoveryBackupGapDaysOf(Database db, String deviceId) =>
 bool gapRebuildDoneOf(Database db, String deviceId) =>
     latestRecoveryOf(db, deviceId)?.gapRebuilt ?? true;
 
+/// 🆕 미결 325 ⓑ(설계 13 §8 R346) — 이 기기의 마지막 복구가 X1 게이트를 마쳤나(승인 2 생체 DONE — 승인은 게이트가 그 차례일 때만
+/// 적힌다 → 앞 조건 전부 통과 뒤) · 🔴 복구 없음 = false(«복구 중이 아니다»가 아니라 «넘겨받아 마친 적 없다») · 깨진 저널 = [StateError].
+bool recoveryApprovedOf(Database db, String deviceId) {
+  final RecoveryRun? r = latestRecoveryOf(db, deviceId);
+  if (r == null) return false;
+  return db.select(
+    "SELECT 1 FROM migration_step WHERE run_id = ? AND step = ? AND state = 'DONE'",
+    <Object?>[r.runId, RecoveryStep.biometricConfirmed.wire],
+  ).isNotEmpty;
+}
+
 /// 🔴 GAP_REBUILT DONE 1행(바깥 트랜잭션 안 · 다시 = 쓰기 0).
 void recordGapRebuilt(
   Database db,
