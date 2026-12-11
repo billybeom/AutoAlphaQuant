@@ -10,6 +10,7 @@
 //    키 검증 결과를 온보딩 진척에 적는다(통과 = o_02 VERIFIED · 거절 = FAILED `CREDENTIAL_REJECTED` · 재시도 갈래 = 그대로).
 //    결과 문장 = 표본 글자(core `kOnboardingMode*Text`) — sim 파일이 없으면(시험 · 화면 없는 조립) 이 두 몫은 빠진다.
 // 🆕 E11q-c2(R201) — M9 S09 «지금 백업»(`backupRunNow{}`) = X1 스냅숏 `take`(`OperatorBackup` · 기기 안만) · 결과 = 엔진 글자.
+//    🆕 R353 — 바깥 올리기까지 한 번(`OperatorBackup.run` = 비동기 · 지점 + 비공개 아카이브 저장소 · 결과 = 엔진 `backupNowResultOf`).
 // 🆕 E11k-c(R206 · 계약 v1.29 01 §39) — `connectionTest{target: SUPABASE}` = o_07 ② 연결 확인 1단: 슬롯 칸
 //    (`SupabaseConnectField`)의 주소 · 공개 키를 넘김으로 받아 서버 시각 1회(data_sync `checkSupabaseConnection`) →
 //    통과 = 금고 저장 → 칸 비움 → o_07 IN_PROGRESS(VERIFIED = 쓰기-읽기 왕복 뒤) → 신뢰 시각 바로 한 번 잼.
@@ -273,14 +274,14 @@ class OperatorSettingsActions implements SettingsActions {
   final OperatorBackup? backup;
 
   /// 🆕 R201 — «지금 백업»(X1 `take` · 결과 = 엔진 문장 · args = {} · 기록해 두고 `watch` 로 다시 준다).
-  Future<ActionResult> _backupRun(OperatorBackup b, Map<String, String> args) {
-    try {
-      final ActionResult r = b.run(_runId(), args);
-      _results[r.actionRunId] = r;
-      return Future<ActionResult>.value(r);
-    } on Object catch (e, st) {
-      return Future<ActionResult>.error(e, st);
-    }
+  Future<ActionResult> _backupRun(
+    OperatorBackup b,
+    Map<String, String> args,
+  ) async {
+    // 🆕 R353 — 바깥 올리기까지 기다린다(결과 = 엔진 글자 · 실패 Future = 그대로).
+    final ActionResult r = await b.run(_runId(), args);
+    _results[r.actionRunId] = r;
+    return r;
   }
 
   /// 🆕 R167 — M9 S10 골든벡터 셀프테스트(엔진 실행기 · 백그라운드 · 기록 = 지금 화면 원장 · 결과 = 엔진 문장 · args = {}).

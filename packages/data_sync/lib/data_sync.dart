@@ -21,7 +21,10 @@
 export 'src/device/device_draft_store.dart';
 export 'src/device/device_local.dart';
 export 'src/device/local_command_queue.dart';
-// 🆕 R337 D9c — 일일 아카이브 원격 커밋(JSONL + 체크포인트 + 그날 스냅숏 한 커밋 · sync_state GITHUB · 부르는 곳 = 다음 조각).
+// 🆕 R353 — 일일 아카이브 한 번(로컬 하루 한 번 → 원격 → 경보 · 운영 앱 깨어남 뒤 칸 · 01 §8 미결 365).
+export 'src/jobs/archive_daily_run.dart';
+// 🆕 R337 D9c — 일일 아카이브 원격 커밋(JSONL + 체크포인트 + 그날 스냅숏 한 커밋 · sync_state GITHUB · 🆕 R353 부르는 곳 = 위 ·
+//    S09 «지금 백업» · 바깥 지점 기록).
 export 'src/jobs/archive_remote_sync_job.dart';
 export 'src/jobs/command_consume_job.dart'; // 🆕 E11m-a — 운영 폰 명령 소비 일(command_open → 처리기 → command_ack · 13 R274)
 export 'src/jobs/daily_archive_job.dart';

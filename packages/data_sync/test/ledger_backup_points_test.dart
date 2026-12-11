@@ -4,6 +4,7 @@
 //    ② 목록 = 백업 꼴 이름 ∧ 정규 매니페스트 ∧ 파일 있음만(다른 이름 · 깨진 매니페스트 · 파일 없음 = 지점 아님) · 지우지 않는다
 //    ③ 화면 사실 = `take` 와 같은 판정(모의 · 스탬프 0 · 아카이브 EMPTY · BEHIND · IN_SYNC) — 사실이 «받는다»면 `take` 도 받는다
 //    ④ 엔진 VM 끝까지(버튼 · 지점 행 · 상태 줄).
+//    🆕 R353 ⑤ 바깥 지점 기록(꼴 · 더 새 이름만 · 못 읽음 = null) · 사실 둘째 원천(배선 · 켬 · 꺼짐 · 모의) · VM 끝까지(올림 · 못 올림 · 꺼짐).
 
 import 'dart:io';
 
@@ -232,5 +233,110 @@ void main() {
       expect(vm.points.single.stateLabel, isNull);
       expect(vm.runAction, isNotNull);
     });
+  });
+
+  group('🆕 R353 바깥 지점 기록 · S09 둘째 원천(368 ⓐ)', () {
+    test('🔴 기록 = 꼴 맞는 이름 하나 · 더 새 이름만 · 임시 파일 0 · 목록은 지점으로 세지 않음', () {
+      expect(remoteBackupPointOf(backups), isNull, reason: '폴더 없음');
+      expect(recordRemoteBackupPoint(backups, 'bk_20261104T2130Z'), isTrue);
+      expect(remoteBackupPointOf(backups), 'bk_20261104T2130Z');
+      expect(recordRemoteBackupPoint(backups, 'bk_20261104T2130Z'), isFalse);
+      expect(recordRemoteBackupPoint(backups, 'bk_20261103T2359Z'), isFalse);
+      expect(remoteBackupPointOf(backups), 'bk_20261104T2130Z');
+      expect(recordRemoteBackupPoint(backups, 'bk_20261105T0001Z'), isTrue);
+      expect(remoteBackupPointOf(backups), 'bk_20261105T0001Z');
+      expect(_ls(backups), <String>[kRemotePointFile]);
+      expect(ledgerBackupPointsOf(backups), isEmpty);
+      expect(
+        () => recordRemoteBackupPoint(backups, 'mig-1'),
+        throwsArgumentError,
+      );
+    });
+
+    test('🔴 못 읽는 기록 = null(지어내지 않음) · 그 위에는 다시 적는다', () {
+      final File f = File('${backups.path}/$kRemotePointFile');
+      backups.createSync(recursive: true);
+      for (final String bad in <String>[
+        '',
+        '{',
+        '[]',
+        '{"name":1}',
+        '{"name":"bk_20260230T1240Z"}',
+        '{"other":"bk_20261104T2130Z"}',
+      ]) {
+        f.writeAsStringSync(bad);
+        expect(remoteBackupPointOf(backups), isNull, reason: bad);
+      }
+      expect(recordRemoteBackupPoint(backups, 'bk_20261104T2130Z'), isTrue);
+      expect(remoteBackupPointOf(backups), 'bk_20261104T2130Z');
+    });
+
+    test('🔴 사실 — 배선 없음 = null · 켬(참만) · 꺼짐(거짓 · 못 읽음) · 바깥 시각 = 기록 이름 · 모의 = null', () {
+      archived();
+      BackupScreenFacts f({bool wired = true, bool? upload, Database? on}) =>
+          backupScreenFactsOf(
+            on ?? db,
+            dir: backups,
+            archive: writer().readCheckpoint(),
+            operatorEpoch: 0,
+            canRun: true,
+            migrationLinkable: true,
+            nowUtc: _t0,
+            remoteWired: wired,
+            backupUpload: upload,
+          );
+      expect(f(wired: false, upload: true).remote, isNull);
+      expect(f(upload: true).remote!.uploadOn, isTrue);
+      expect(f(upload: true).remote!.lastPointAtUtc, isNull);
+      expect(f(upload: false).remote!.uploadOn, isFalse);
+      expect(f().remote!.uploadOn, isFalse);
+      recordRemoteBackupPoint(backups, 'bk_20261104T2130Z');
+      expect(f(upload: true).remote!.lastPointAtUtc, _t0);
+      final Directory d2 = Directory('${dir.path}/simdb')..createSync();
+      final Database sim = openLocalLedger(
+        d2.path,
+        RunMode.simInternal,
+        clock: () => _t0,
+      );
+      addTearDown(sim.close);
+      expect(f(on: sim, upload: true).remote, isNull);
+    });
+
+    test(
+      '🔴 엔진 VM 끝까지 — 기기 안 지점 = 바깥 기록 → 올림 OK · 기록 없음 → 못 올림 WATCH · 꺼짐 → INFO',
+      () {
+        archived(through: '2026-11-03');
+        final ArchiveCheckpoint cp = writer().readCheckpoint()!;
+        final String name = take(archive: cp)
+            .snapshot!
+            .manifestFile
+            .uri
+            .pathSegments
+            .last
+            .replaceFirst('.manifest.json', '');
+        BackupVm vm({bool? upload = true}) => backupVmOf(
+          backupScreenFactsOf(
+            db,
+            dir: backups,
+            archive: cp,
+            operatorEpoch: 0,
+            canRun: true,
+            migrationLinkable: true,
+            nowUtc: _t0,
+            remoteWired: true,
+            backupUpload: upload,
+          ),
+        );
+        expect(vm().level, UiLevel.watch);
+        expect(vm().noticeText, BackupScreenTexts.remoteNoneNotice);
+        expect(vm(upload: false).level, UiLevel.info);
+        expect(vm(upload: false).noticeText, BackupScreenTexts.uploadOffNotice);
+        recordRemoteBackupPoint(backups, name);
+        expect(vm().lastBackupText, '마지막 백업 11-05 06:30 · 바깥 저장소에 올림');
+        expect(vm().level, UiLevel.ok);
+        expect(vm().noticeText, BackupScreenTexts.uploadedNotice);
+        expect(vm().points, hasLength(1));
+      },
+    );
   });
 }

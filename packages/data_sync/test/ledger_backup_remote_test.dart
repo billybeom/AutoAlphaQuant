@@ -147,6 +147,27 @@ void main() {
       expect(BackupRemoteCodes.shaMismatch, X1RestoreResultCodes.shaMismatch);
       expect(kBackupRemoteMaxBytes, 104857600);
     });
+
+    test('🆕 381 ⓐ(R353) 올리기 다섯 = 계약 BackupUploadResultCodes 전량(엔진 집합 = 계약 values)', () {
+      expect(<String>{
+        BackupRemoteCodes.uploadOff,
+        BackupRemoteCodes.tooLarge,
+        BackupRemoteCodes.secretBlocked,
+        BackupRemoteCodes.remoteConflict,
+        BackupRemoteCodes.remoteMissing,
+      }, BackupUploadResultCodes.values);
+      expect(
+        <String>{
+          BackupRemoteCodes.leaseInvalid,
+          BackupRemoteCodes.archiveFork,
+          BackupRemoteCodes.archiveSealed,
+          BackupRemoteCodes.unreadable,
+          BackupRemoteCodes.shaMismatch,
+        }.intersection(BackupUploadResultCodes.values),
+        isEmpty,
+        reason: '나머지 다섯 = 있는 글자(새 등재 0)',
+      );
+    });
   });
 
   group('올리기', () {

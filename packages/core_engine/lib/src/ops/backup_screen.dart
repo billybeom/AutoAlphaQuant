@@ -11,6 +11,12 @@
 //    지금 아카이브 체크포인트와 같다(새 폰 복원 판정의 «같음만» — 만든 때 4중 검증 통과 ∧ 아카이브가 그 뒤 움직이지 않음).
 // 🔴 [backupRunResultOf] = 표본(`m9/backup_action_results`) 글자에서 «(합성) » 만 뺀 것 · 코드 = `take` 가 낸 글자 그대로.
 // 🔴 스냅숏 이름 = 만든 시각(UTC 분 · [backupSnapshotNameOf]) — 매니페스트에 시각 칸이 없어서(SPEC ⑧) 이름이 시각을 가진다.
+// 🆕 368 ⓐ(설계 13 §8 R353 Z7 · 계약 v1.50 §58 K475) — 둘째 원천 = [BackupScreenFacts.remote](바깥 올리기 켬 · 바깥 저장소에 있는
+//    마지막 지점 시각 · null = 올리기 배선 없음 → 위 글자 그대로). 켬 = 마지막 백업 = 기기 안 · 바깥 지점 중 새것 + «· 바깥 저장소에
+//    올림/못 올림»(올림 = 바깥 지점이 가장 새 지점) · 못 올림 = WATCH + «바깥 저장소에는 {시각} 지점까지만 …» · 꺼짐 = 기기 안만 ·
+//    INFO(오래됨 = WATCH) + 꺼짐 고지 · 🔴 새 칸 0(K112 묶음) · «새 폰에서 받을 수 있다» 약속 글자 0(받기 = D9f 뒤 엔진 판정).
+// 🆕 368 ⓐ(Z8) — [backupNowResultOf] = 지점 만들기 결과(거부 = [backupRunResultOf] 그대로) 다음 바깥 올리기 갈래 [BackupUploadStep] →
+//    표본 `m9/backup_upload_action_results` 7행 글자(«(합성) » 만 뺀 것) · 갈래 고르기 = data_sync(`backupUploadStepOf`).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -18,6 +24,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         AppRoutes,
         AsOf,
         AsOfSource,
+        BackupUploadResultCodes,
         BackupVm,
         LinkAction,
         RestorePointRow,
@@ -78,6 +85,27 @@ abstract final class BackupScreenTexts {
 
   /// 운영 등급 생체 «보기만»(미결 169 — 조립이 관문을 세울 때 넘긴다 · 지금 0).
   static const String locked = '생체 인증을 하지 않아 보기만 됩니다. 이 화면을 다시 열면 인증할 수 있습니다.';
+
+  /// 🆕 마지막 백업 뒤 — 가장 새 지점이 바깥 저장소에 있다(표본 `m9/backup_uploaded`).
+  static const String uploadedSuffix = ' · 바깥 저장소에 올림';
+
+  /// 🆕 마지막 백업 뒤 — 가장 새 지점이 바깥 저장소에 없다(표본 `m9/backup_upload_failed`).
+  static const String notUploadedSuffix = ' · 바깥 저장소에 못 올림';
+
+  /// 🆕 고지 — 가장 새 지점이 바깥 저장소에도 있다(표본 `m9/backup_uploaded`).
+  static const String uploadedNotice = '백업은 이 폰과 비공개 아카이브 저장소에 있습니다.';
+
+  /// 🆕 고지 — 바깥 저장소의 마지막 지점이 가장 새 지점보다 앞(표본 `m9/backup_upload_failed` · 가운데 = 한국 `MM-DD HH:mm`).
+  static String remoteBehindNotice(String at) =>
+      '바깥 저장소에는 $at 지점까지만 있습니다. 지금 백업을 다시 눌러 주세요.';
+
+  /// 🆕 고지 — 바깥 저장소에 올린 지점이 아직 없다(표본 없음 — 엔진 글자 · 못 올림과 같은 축).
+  static const String remoteNoneNotice =
+      '바깥 저장소에는 아직 올린 복원 지점이 없습니다. 지금 백업을 눌러 주세요.';
+
+  /// 🆕 고지 — 바깥 올리기 꺼짐(표본 `m9/backup_upload_off`).
+  static const String uploadOffNotice =
+      '바깥 올리기가 꺼져 있어 백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 사본도 함께 잃습니다.';
 }
 
 /// «지금 백업» 결과 글자(표본 `m9/backup_action_results` 에서 «(합성) » 만 뺀 것).
@@ -113,6 +141,70 @@ abstract final class BackupRunTexts {
   /// `RESTORE_ROLLBACK`.
   static const String rollback =
       '바깥 아카이브와 아직 맞춰지지 않아 백업을 미뤘습니다. 그날 아카이브가 끝난 뒤 다시 눌러 주세요.';
+}
+
+/// 🆕 «지금 백업» 바깥 올리기 결과 글자(표본 `m9/backup_upload_action_results` 에서 «(합성) » 만 뺀 것 · 368 ⓐ).
+abstract final class BackupNowTexts {
+  /// 올림(이번 커밋 · 또는 같은 지점이 이미 바깥에 있음).
+  static const String uploaded = '복원 지점을 만들어 바깥 저장소에 올렸습니다.';
+
+  /// 못 올림(전송 실패 · 연결 없음 · 아카이브 건너뜀 · 검증 실패).
+  static const String failed =
+      '복원 지점은 만들었지만 바깥 저장소에 올리지 못했습니다. 지점은 이 폰에 남아 있습니다. 잠시 뒤 다시 눌러 주세요.';
+
+  /// 미룸(리스 · 하루 상한).
+  static const String deferred = '복원 지점을 만들었습니다. 바깥 저장소에는 다음 백업 때 함께 올립니다.';
+
+  /// `BACKUP_UPLOAD_OFF`.
+  static const String off = '복원 지점을 이 폰 안에만 만들었습니다. 바깥 올리기가 꺼져 있습니다.';
+
+  /// `BACKUP_TOO_LARGE`.
+  static const String tooLarge =
+      '복원 지점이 너무 커서 바깥 저장소에 올리지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+
+  /// `BACKUP_SECRET_BLOCKED`.
+  static const String secretBlocked =
+      '복원 지점에서 비밀 값으로 보이는 글자를 찾아 바깥 저장소에 올리지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+
+  /// `BACKUP_REMOTE_CONFLICT`.
+  static const String remoteConflict =
+      '바깥 저장소에 같은 이름의 다른 지점이 있어 덮어쓰지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+}
+
+/// 🆕 «지금 백업» 바깥 올리기 한 번의 갈래(368 ⓐ · 고르는 곳 = data_sync `backupUploadStepOf` — 화면 · 조립은 고르지 않는다).
+enum BackupUploadStep {
+  /// 올림(이번 커밋 · 또는 같은 지점이 이미 바깥에 있음 — 멱등).
+  uploaded,
+
+  /// 못 올림 — 지점은 이 폰에(전송 실패 · 연결 없음 · 아카이브 건너뜀 · 사본 검증 실패 · 머리 어긋남).
+  failed,
+
+  /// 미룸(리스 · 하루 상한) — 다음 백업 때 함께.
+  deferred,
+
+  /// `BACKUP_UPLOAD_OFF`.
+  off,
+
+  /// `BACKUP_TOO_LARGE`.
+  tooLarge,
+
+  /// `BACKUP_SECRET_BLOCKED`(아카이브 · 지점 어느 쪽이든 시크릿 스캔이 막음).
+  secretBlocked,
+
+  /// `BACKUP_REMOTE_CONFLICT`.
+  remoteConflict,
+}
+
+/// 🆕 S09 둘째 원천(368 ⓐ · 조립 = data_sync `backupScreenFactsOf`).
+final class BackupRemoteFacts {
+  /// 만든다.
+  const BackupRemoteFacts({required this.uploadOn, this.lastPointAtUtc});
+
+  /// 바깥 올리기 켬(운영 설정 `migration.backup_upload` 참 — 거짓 · 못 읽음 = 꺼짐).
+  final bool uploadOn;
+
+  /// 바깥 저장소에 있다고 이 폰이 확인한 마지막 지점의 만든 시각(이름 · 없음 = null).
+  final DateTime? lastPointAtUtc;
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -176,6 +268,7 @@ final class BackupScreenFacts {
     required this.migrationLinkable,
     required this.nowUtc,
     this.lockedLabel,
+    this.remote,
   });
 
   /// 화면 원장이 live 원장 파일이다(`application_id` — `take` 와 같은 판정).
@@ -204,6 +297,9 @@ final class BackupScreenFacts {
 
   /// 운영 등급 생체 «보기만»(미결 169 · non-null ⇒ 버튼 · 링크 부재).
   final String? lockedLabel;
+
+  /// 🆕 바깥 올리기(368 ⓐ · null = 배선 없음 → 기기 안 글자 그대로).
+  final BackupRemoteFacts? remote;
 }
 
 bool _sameHead(BackupManifest m, ArchiveCheckpoint? cp) =>
@@ -211,6 +307,55 @@ bool _sameHead(BackupManifest m, ArchiveCheckpoint? cp) =>
     m.authoredDate == cp.authoredDate &&
     m.chainHash == cp.chainHash &&
     m.operatorEpoch == cp.operatorEpoch;
+
+// 🆕 368 ⓐ — 바깥 올리기 갈래: 가장 새 지점 · 마지막 백업 뒤 글자 · 고지 · 바깥이 뒤인가 · 꺼짐인가.
+typedef _Upload = ({
+  DateTime? newest,
+  String suffix,
+  String notice,
+  bool behind,
+  bool off,
+});
+
+_Upload _uploadOf(BackupRemoteFacts? r, DateTime? local) {
+  if (r == null) {
+    return (
+      newest: local,
+      suffix: '',
+      notice: BackupScreenTexts.notice,
+      behind: false,
+      off: false,
+    );
+  }
+  if (!r.uploadOn) {
+    return (
+      newest: local,
+      suffix: '',
+      notice: BackupScreenTexts.uploadOffNotice,
+      behind: false,
+      off: true,
+    );
+  }
+  final DateTime? there = r.lastPointAtUtc;
+  final bool uploaded =
+      there != null && (local == null || !there.isBefore(local));
+  final DateTime? newest = uploaded ? there : local;
+  return (
+    newest: newest,
+    suffix: newest == null
+        ? ''
+        : uploaded
+        ? BackupScreenTexts.uploadedSuffix
+        : BackupScreenTexts.notUploadedSuffix,
+    notice: uploaded
+        ? BackupScreenTexts.uploadedNotice
+        : there == null
+        ? BackupScreenTexts.remoteNoneNotice
+        : BackupScreenTexts.remoteBehindNotice(_kstShort(there)),
+    behind: newest != null && !uploaded,
+    off: false,
+  );
+}
 
 /// 🔴 S09 VM.
 BackupVm backupVmOf(BackupScreenFacts f) {
@@ -239,26 +384,30 @@ BackupVm backupVmOf(BackupScreenFacts f) {
       (BackupPointFacts a, BackupPointFacts b) =>
           b.createdAtUtc.compareTo(a.createdAtUtc),
     );
-  final BackupPointFacts? newest = points.isEmpty ? null : points.first;
+  final DateTime? local = points.isEmpty ? null : points.first.createdAtUtc;
+  final _Upload up = _uploadOf(f.remote, local);
+  final DateTime? newest = up.newest;
   final bool takeable = f.stamped && f.archiveInSync;
   final bool stale =
       newest != null &&
-      BackupAge(f.nowUtc.toUtc().difference(newest.createdAtUtc.toUtc())).stale;
+      BackupAge(f.nowUtc.toUtc().difference(newest.toUtc())).stale;
   return BackupVm(
     lastBackupText: newest == null
         ? BackupScreenTexts.never
-        : '${BackupScreenTexts.lastPrefix}${_kstShort(newest.createdAtUtc)}',
+        : '${BackupScreenTexts.lastPrefix}${_kstShort(newest)}${up.suffix}',
     ageBadgeText: stale && takeable ? BackupScreenTexts.ageBadge : null,
     level: newest == null
         ? UiLevel.info
-        : stale
+        : stale || up.behind
         ? UiLevel.watch
+        : up.off
+        ? UiLevel.info
         : UiLevel.ok,
     noticeText: !f.stamped
         ? BackupScreenTexts.noStampNotice
         : !f.archiveInSync
         ? BackupScreenTexts.archiveWaitNotice
-        : BackupScreenTexts.notice,
+        : up.notice,
     runAction: takeable && f.canRun && !locked
         ? const SettingsActionCall(
             id: SettingsActionId.backupRunNow,
@@ -334,6 +483,55 @@ ActionResult backupRunResultOf({
     level: level,
     headline: headline,
     reasonCode: rejectCode,
+    retryable: false,
+  );
+}
+
+/// 🆕 «지금 백업» 결과 — 바깥 올리기 배선이 있는 판(368 ⓐ · Z8). [takeReject] = 지점 만들기 거부 코드(있으면 [backupRunResultOf]
+/// 그대로 · [upload] 무시) · 지점을 만들었으면 [upload] = 바깥 올리기 갈래(없음 = [ArgumentError] — 지어내지 않는다) →
+/// 표본 `m9/backup_upload_action_results` 글자 · 레벨 · 코드(사전 넷 = 그 코드 · 나머지 = null) · 재시도 0.
+ActionResult backupNowResultOf({
+  required String actionRunId,
+  required String? takeReject,
+  required BackupUploadStep? upload,
+}) {
+  if (takeReject != null) {
+    return backupRunResultOf(actionRunId: actionRunId, rejectCode: takeReject);
+  }
+  if (upload == null) {
+    throw ArgumentError.notNull('upload');
+  }
+  final (UiLevel level, String headline, String? code) = switch (upload) {
+    BackupUploadStep.uploaded => (UiLevel.ok, BackupNowTexts.uploaded, null),
+    BackupUploadStep.failed => (UiLevel.watch, BackupNowTexts.failed, null),
+    BackupUploadStep.deferred => (UiLevel.info, BackupNowTexts.deferred, null),
+    BackupUploadStep.off => (
+      UiLevel.info,
+      BackupNowTexts.off,
+      BackupUploadResultCodes.uploadOff,
+    ),
+    BackupUploadStep.tooLarge => (
+      UiLevel.act,
+      BackupNowTexts.tooLarge,
+      BackupUploadResultCodes.tooLarge,
+    ),
+    BackupUploadStep.secretBlocked => (
+      UiLevel.blocked,
+      BackupNowTexts.secretBlocked,
+      BackupUploadResultCodes.secretBlocked,
+    ),
+    BackupUploadStep.remoteConflict => (
+      UiLevel.act,
+      BackupNowTexts.remoteConflict,
+      BackupUploadResultCodes.remoteConflict,
+    ),
+  };
+  return ActionResult(
+    actionRunId: actionRunId,
+    id: SettingsActionId.backupRunNow,
+    level: level,
+    headline: headline,
+    reasonCode: code,
     retryable: false,
   );
 }

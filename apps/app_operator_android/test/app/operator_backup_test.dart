@@ -166,7 +166,7 @@ void main() {
         OperatorOpsStatusRepository(r, backup: b).watchBackup(),
         emitsError(isA<StateError>()),
       );
-      expect(() => b.run('x', const <String, String>{}), throwsStateError);
+      await expectLater(b.run('x', const <String, String>{}), throwsStateError);
       await expectLater(
         OperatorOpsStatusRepository(r).watchBackup(),
         emitsError(isA<UnsupportedError>()),
@@ -218,7 +218,7 @@ void main() {
       expect(vm.noticeText, BackupScreenTexts.noStampNotice);
       expect(vm.lastBackupText, BackupScreenTexts.never);
       expect(
-        b.run('x', const <String, String>{}).reasonCode,
+        (await b.run('x', const <String, String>{})).reasonCode,
         SnapshotCodes.noStamp,
       );
       expect(_ls(b.dir), isEmpty);
