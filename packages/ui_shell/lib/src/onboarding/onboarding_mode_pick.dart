@@ -86,14 +86,18 @@ class _OnboardingModePickState extends ConsumerState<OnboardingModePick> {
     final ActionResult? r = _result;
     final String? code = r?.reasonCode;
     final String? next = vm.nextDeepLink;
+    final ThemeData th = Theme.of(context);
+    final TextStyle? quiet = th.textTheme.bodyMedium?.copyWith(
+      color: th.colorScheme.onSurfaceVariant,
+    );
 
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
         Padding(
           key: const Key('o00b-headline'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(vm.headline),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Text(vm.headline, style: th.textTheme.titleMedium),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -145,12 +149,22 @@ class _OnboardingModePickState extends ConsumerState<OnboardingModePick> {
         Padding(
           key: const Key('o00b-record-gap'),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Text(vm.recordGapNotice),
+          child: Text(vm.recordGapNotice, style: quiet),
         ),
         Padding(
           key: const Key('o00b-honesty'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text(vm.honestyText),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 기대치 문장 — 결정에 쓰는 숫자라 옅은 면에 따로 묶는다.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: th.colorScheme.surfaceContainer,
+              borderRadius: const BorderRadius.all(Radius.circular(12)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(vm.honestyText),
+            ),
+          ),
         ),
         if (next != null)
           Padding(
@@ -183,10 +197,21 @@ class _ModeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ThemeData th = Theme.of(context);
+    final ColorScheme cs = th.colorScheme;
+    final TextStyle? quiet = th.textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+    );
     return Card(
       key: ValueKey<String>('o00b-card-$index'),
       margin: const EdgeInsets.all(4),
+      // 고른 카드 = 청록 테두리 + 옅은 청록 면.
+      color: picked
+          ? Color.alphaBlend(
+              cs.primaryContainer.withValues(alpha: 0.45),
+              th.cardTheme.color ?? cs.surface,
+            )
+          : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -197,13 +222,15 @@ class _ModeCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Expanded(child: Text(option.title)),
+                  Expanded(
+                    child: Text(option.title, style: th.textTheme.titleMedium),
+                  ),
                   if (picked)
                     Icon(
                       Icons.check_circle,
@@ -215,9 +242,9 @@ class _ModeCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(option.body),
               const SizedBox(height: 8),
-              Text(option.prepLine),
+              Text(option.prepLine, style: quiet),
               const SizedBox(height: 8),
-              Text(option.honestyLine),
+              Text(option.honestyLine, style: quiet),
             ],
           ),
         ),

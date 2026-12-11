@@ -3255,6 +3255,9 @@ void main() {
         300,
         scrollable: list,
       );
+      // 화면 끝에 걸친 채 멈출 수 있다(글자 크기에 따라) — 버튼 전체를 화면 안으로.
+      await tester.ensureVisible(find.byKey(const Key('s71-goal-link')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('s71-goal-link')));
       await settle();
       final Finder goal = find.byType(GoalPathScreen);
