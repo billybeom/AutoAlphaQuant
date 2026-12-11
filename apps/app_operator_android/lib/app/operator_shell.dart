@@ -189,6 +189,7 @@ import '../platform/platform.dart' show AndroidSealedBox;
 import '../safety/biometric_sign_field.dart';
 import '../safety/golden_selftest_field.dart';
 import '../safety/recovery_checksum_field.dart';
+import '../safety/x1_receive_scan_field.dart';
 import '../safety/x1_recovery_code_field.dart';
 import '../safety/x1_reissue_field.dart';
 import '../secret/github_archive_connect_field.dart';
@@ -228,6 +229,8 @@ import 'operator_self_report.dart';
 import 'operator_settings_actions.dart';
 import 'operator_settings_repository.dart';
 import 'operator_view.dart';
+import 'operator_x1_scan.dart'
+    show OperatorX1ReceiveScan, operatorX1ReceiveScanOf;
 import 'secure_screen.dart';
 
 /// 실행 묶음(조립 앱이 주입).
@@ -415,10 +418,14 @@ final Provider<OperatorResumeGateRepository> operatorResumeGateProvider =
 
 /// 🆕 E16j-b — X1 기기 이전 읽기(한 인스턴스 · 쓰기 = 안전 동작 인스턴스 `run` X1 id 6 · 슬롯 = 이 폰에 원천 없음 → 자리 부재).
 final Provider<OperatorMigrationRepository> operatorMigrationProvider =
-    Provider<OperatorMigrationRepository>(
-      (Ref ref) =>
-          OperatorMigrationRepository(ref.watch(operatorRuntimeProvider)),
-    );
+    Provider<OperatorMigrationRepository>((Ref ref) {
+      final OperatorRuntime rt = ref.watch(operatorRuntimeProvider);
+      // 🆕 D9f2b2b(R349 · 374 ⓒ) — 받기 스캔 칸 = 받기 흐름 + 플랫폼 스캐너 둘 다 있을 때만(없으면 받기 준비 화면 0 · 막힘 문장).
+      return OperatorMigrationRepository(
+        rt,
+        planReceiveScanSlot: operatorX1ReceiveScanOf(rt) != null,
+      );
+    });
 
 /// 🆕 E16j-a(R227) — X5 정정 마법사 읽기(한 인스턴스 · 대상 · 이력 · X1 안내 링크 = 레지스트리에 본문이 있을 때만 ·
 /// 쓰기 = 안전 동작 인스턴스 — 단계 · 아무것도 안 하기 · 저널 · 정정 · 새 기준점).
@@ -710,8 +717,8 @@ ShellSlotBuilder operatorSlotBuilder(
 };
 
 /// 🆕 E16t3c(R244) — X1 슬롯 빌더(01 §42 K274) — `SECRET_X1_RECOVERY_CODE` = 옛 종이 코드 + 새 복구 카드(비상 흐름 없음 = 자리 부재) ·
-/// `SECRET_X1_REISSUE` = 재발급 값(지문만) · 티켓 QR 표시 · 스캔 = 옛 폰 4~9단계 · 새 폰 받기(D9 · 계약 창) 전이라 자리 부재
-/// (크기 0 · 키 `x1-slot-absent`).
+/// `SECRET_X1_REISSUE` = 재발급 값(지문만) · 티켓 QR 표시 = 옛 폰 4~9단계(D9f2c) 전이라 자리 부재(크기 0 · 키 `x1-slot-absent`) ·
+/// 🆕 D9f2b2b(R349 · 374 ⓒ · 307) `X1_TICKET_QR_SCAN` = 새 폰 받기 스캔 칸(받기 흐름 + 플랫폼 스캐너 · 하나라도 없으면 자리 부재).
 SafetyX1SlotBuilder operatorX1Slot(OperatorRuntime rt) => (String slotId) {
   final SupabaseX1Emergency? e = rt.x1Emergency;
   if (slotId == X1SlotIds.recoveryCode && e != null) {
@@ -725,6 +732,15 @@ SafetyX1SlotBuilder operatorX1Slot(OperatorRuntime rt) => (String slotId) {
   }
   if (slotId == X1SlotIds.reissueSecret) {
     return X1ReissueField(handoff: rt.secrets, secure: rt.secure);
+  }
+  final OperatorX1ReceiveScan? scan = operatorX1ReceiveScanOf(rt);
+  if (slotId == X1SlotIds.ticketQrScan && scan != null) {
+    return X1ReceiveScanField(
+      scan: scan,
+      handoff: rt.secrets,
+      janitor: rt.clipboard,
+      secure: rt.secure,
+    );
   }
   return const SizedBox.shrink(key: Key('x1-slot-absent'));
 };

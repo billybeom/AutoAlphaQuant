@@ -606,6 +606,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
       deviceProbe: () => ops.deviceRisk(clock.nowUtc()),
       // 🆕 R159 — O-04 ③ 생체 서명(프레임워크 BiometricPrompt).
       biometricSign: ops.biometricSign,
+      // 🆕 D9f2b2b(R349) — X1 넘김 QR 읽기(받기 스캔 칸).
+      qrScan: ops.scanQr,
       deviceId: deviceId,
       humanDecision: human,
       // 🆕 R167 — 골든 기기 실행기(자산 = 엔진 패키지 · 읽기 · 실행 = 처음 부를 때 · 백그라운드 isolate) ·

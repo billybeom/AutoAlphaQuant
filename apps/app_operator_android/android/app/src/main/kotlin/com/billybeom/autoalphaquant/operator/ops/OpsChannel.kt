@@ -11,6 +11,7 @@
 // 🆕 E11p3d-5g(R142) — `deviceId`: 기기 id(백업 제외 자리 · 처음 한 번 만든다 · 덮어쓰지 않는다 — `DeviceId`).
 // 🆕 E11p3d-2c(R136) — `deviceRisk`: H-03 기기 측정(저장공간 · 배터리 상태 · 충전 횟수 · 온도 · 보안 패치) — 값만 · 임계 · 판정 = 엔진.
 // 🆕 리뷰 3차 G-2(미결 237) — `appBuild`: 이 앱 설치 판(versionName · versionCode · lastUpdateTime) — 골든 기록 지문 재료 · 값만.
+// 🆕 D9f2b2b(R349) — `scanQr`: X1 새 폰 받기 넘김 QR 읽기(Google 코드 스캐너 · 카메라 권한 0 · 결과 = 상태 + 글자 · `QrScanner`).
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -210,6 +211,8 @@ internal object OpsChannel {
                 val cancel = call.argument<String>("cancel") ?: return r.error("bad_args", null, null)
                 BiometricGate.authenticate(activityRef?.get(), title, subtitle, cancel) { r.success(it) }
             }
+            // 🆕 D9f2b2b(R349) — X1 넘김 QR 읽기(결과 = status · text — 글자는 Dart 로 한 번 넘기고 끝).
+            "scanQr" -> QrScanner.scan(activityRef?.get()) { r.success(it) }
             else -> r.notImplemented()
         }
     }

@@ -526,6 +526,25 @@ void main() {
       expect(withRun.restore, isNotNull);
     });
 
+    // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ · 307) — 받기 스캔 칸 글자(운영 앱 플랫폼 칸 · 사실 문장).
+    test('🔴 스캔 칸 글자 — 표식 못 씀 = 서버 · 원장 바뀐 것 없음 · 끝나지 않음 = 같은 QR 다시 · 307 = 연결 확인 · 그만둠 = 받은 것 0', () {
+      expect(X1ScreenTexts.receiveMarkerFailed, contains('서버 · 원장 바뀐 것 없음'));
+      expect(X1ScreenTexts.receiveMarkerFailed, contains('받지 않았습니다'));
+      // 클레임 뒤일 수 있다 — «바뀐 것 없음» 을 말하지 않고 같은 QR 로 잇는다(서버 «같은 기기» 갈래).
+      expect(X1ScreenTexts.receiveUnfinished, contains('같은 QR'));
+      expect(X1ScreenTexts.receiveUnfinished, isNot(contains('바뀐 것')));
+      expect(X1ScreenTexts.receiveNoGithub, contains('받지 않았습니다'));
+      expect(X1ScreenTexts.receiveGithubConnectButton, '연결 확인');
+      expect(
+        X1ScreenTexts.receiveGithubFirst,
+        contains('«${X1ScreenTexts.receiveGithubConnectButton}»'),
+      );
+      expect(X1ScreenTexts.receiveGithubFirst, contains('Fine-grained'));
+      expect(X1ScreenTexts.scanCanceled, contains('받은 것도 바뀐 것도 없습니다'));
+      expect(X1ScreenTexts.scanUnavailable, contains('다시 누르십시오'));
+      expect(X1ScreenTexts.scanButton, contains('QR'));
+    });
+
     // 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 받다 꺼짐 = 이 폰 받기가 클레임 앞까지 갔고(표식) 놓은 live 는 있는데 복구 행 0.
     test('🔴 live 있음 ∧ 받기 표식 = 받다 꺼짐 머리 · 비상 이전 안내 고지 · 같은 코드 · 칸 0(놓은 원장을 지우는 길 0)', () {
       final X1RecoveryVm vm = x1RecoveryVmOf(

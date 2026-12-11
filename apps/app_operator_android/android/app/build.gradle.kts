@@ -146,3 +146,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ) — X1 새 폰 받기 넘김 QR 읽기: Google 코드 스캐너(카메라 화면 = Google Play 서비스 · 이 앱
+// 카메라 권한 0 · Flutter 플러그인 0 · 판 고정).
+dependencies {
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+}
