@@ -39,6 +39,15 @@ export 'src/supabase/viewer_auth_session.dart'
 // 🆕 R277(E11m-b · 설계 13 §8 R277) — 뷰어 `CommandApi`(뷰어 4종 INSERT · `command_status` 읽기 · 큐 없음).
 export 'src/supabase/viewer_command_api.dart'
     show ViewerCommandApi, ViewerCommandFailure, ViewerCommandFailureKind;
+// 🆕 R354(01 §8 미결 400 ⓐ · 계약 v1.51 K485 · K486) — 뷰어 명령 열기 판정(운영 폰 «지금 실행 모드» · 닫힘 까닭 = 계약 다섯 줄).
+export 'src/supabase/viewer_command_gate.dart'
+    show
+        ViewerCommandClosed,
+        ViewerCommandClosedReason,
+        ViewerCommandGate,
+        ViewerCommandOpen,
+        viewerCommandClosedOf,
+        viewerCommandGateOf;
 // 🆕 R311(E11m-c 둘째 조각 · 01 §8 미결 247 ⓐ) — 뷰어 페어링 클라이언트(QR 의 티켓 → Edge Function `viewer-pair` → 세션 `adopt`).
 export 'src/supabase/viewer_pairing_client.dart'
     show ViewerPairingClient, ViewerPairingOutcome, ViewerPairingResult;

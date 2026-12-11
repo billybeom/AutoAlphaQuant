@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:read_model_client/read_model_client.dart';
 import 'package:ui_shell/ui_shell.dart' show ShellBandOverlay, ShellRoot;
 
+import 'support/viewer_commands.dart';
 import 'support/viewer_sources.dart';
 
 const ReadModelSourceFailure _network = ReadModelSourceFailure(
@@ -40,6 +41,7 @@ Future<_GateFeed> _pump(WidgetTester tester) async {
         ...viewerAppOverrides(
           ViewerReadModels(source: StallSource(), mode: viewerReadMode),
           clock: const ViewerDeviceClock(),
+          commands: stallCommands(),
         ),
         viewerGateProvider.overrideWith((Ref ref) => gate.stream),
       ],
