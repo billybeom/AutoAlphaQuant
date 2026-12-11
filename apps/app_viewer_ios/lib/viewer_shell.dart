@@ -168,10 +168,11 @@ List<Override> viewerShellOverrides({required Clock clock}) => <Override>[
 ];
 
 /// 셸 운영 칸 — 킬스위치 칸 = 막힌 표지(252) · 그 밖 칸 = 빈 자리.
-Widget viewerOpsSlot(String slotId) => switch (slotId) {
-  OpsSlotIds.killSwitch => const ViewerKillSwitchBlocked(),
-  _ => const SizedBox.shrink(key: Key('v01-slot-none')),
-};
+///
+/// 🔵 칸 id = 글자(열거 아님) — 전부 받는 갈래(C-12) 대신 같음 비교 하나.
+Widget viewerOpsSlot(String slotId) => slotId == OpsSlotIds.killSwitch
+    ? const ViewerKillSwitchBlocked()
+    : const SizedBox.shrink(key: Key('v01-slot-none'));
 
 /// 킬스위치 칸의 막힌 표지 — 운영 폰이 지금 도는 실행 모드를 모른다(252) · 누를 수 없다.
 class ViewerKillSwitchBlocked extends StatelessWidget {

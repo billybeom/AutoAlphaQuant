@@ -37,23 +37,25 @@ final StreamProvider<ReadModelGate> viewerGateProvider =
     );
 
 /// 읽지 못한 까닭 → 계약 한 줄(01 §8 미결 312 · R345 VA5).
-ViewerGateNotice viewerGateNoticeOf(Object error) => switch (error) {
-  ReadModelRowMissing() => ViewerGateText.notPushed,
-  ReadModelSourceFailure(:final ReadModelSourceFailureKind kind) =>
-    switch (kind) {
-      ReadModelSourceFailureKind.network ||
-      ReadModelSourceFailureKind.server ||
-      ReadModelSourceFailureKind.unsteady ||
-      ReadModelSourceFailureKind.badResponse => ViewerGateText.unreachable,
-      ReadModelSourceFailureKind.notPaired ||
-      ReadModelSourceFailureKind.notSignedIn ||
-      ReadModelSourceFailureKind.unauthorized => ViewerGateText.signedOut,
-      ReadModelSourceFailureKind.revoked => ViewerGateText.revoked,
-      // 창구는 이것을 게이트 값 `incompatible` 로 바꿔 낸다 — 오류로 오면 같은 글자(닫힌 쪽).
-      ReadModelSourceFailureKind.schema => ViewerGateText.incompatible,
-    },
-  _ => ViewerGateText.unreachable,
-};
+///
+/// 🔵 C-12 — 전부 받는 갈래 0: 실패 갈래는 열거값마다(갈래가 늘면 컴파일이 막는다) · 형 판정은 `is` 로.
+ViewerGateNotice viewerGateNoticeOf(Object error) {
+  if (error is ReadModelRowMissing) return ViewerGateText.notPushed;
+  // 모르는 오류 형 = «읽지 못함»(업데이트라고 말하지 않는다 · VA5).
+  if (error is! ReadModelSourceFailure) return ViewerGateText.unreachable;
+  return switch (error.kind) {
+    ReadModelSourceFailureKind.network ||
+    ReadModelSourceFailureKind.server ||
+    ReadModelSourceFailureKind.unsteady ||
+    ReadModelSourceFailureKind.badResponse => ViewerGateText.unreachable,
+    ReadModelSourceFailureKind.notPaired ||
+    ReadModelSourceFailureKind.notSignedIn ||
+    ReadModelSourceFailureKind.unauthorized => ViewerGateText.signedOut,
+    ReadModelSourceFailureKind.revoked => ViewerGateText.revoked,
+    // 창구는 이것을 게이트 값 `incompatible` 로 바꿔 낸다 — 오류로 오면 같은 글자(닫힌 쪽).
+    ReadModelSourceFailureKind.schema => ViewerGateText.incompatible,
+  };
+}
 
 /// viewer 앱 루트(iOS). 조회 + (명령이 열리면) 저널 작성 + 킬스위치 발동.
 class AutoAlphaQuantViewerApp extends StatelessWidget {
