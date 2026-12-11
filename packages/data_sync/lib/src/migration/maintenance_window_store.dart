@@ -93,6 +93,23 @@ int closeOpenWindowsOfRun(Database db, String runId, DateTime atUtc) {
   return n;
 }
 
+/// 🆕 R352(설계 13 §8 R352 · 01 §8 미결 375 ⓑ) — 이 원장에 실려 온 옛 폰 이전(`migration_run` OLD_DEVICE)이 연 열린 창을 닫는다
+/// (바깥 트랜잭션 안 · 새 폰 복구 시작 = 옛 이전의 유지보수가 끝난 때) — 닫은 창 수.
+///
+/// 🔴 까닭 — 옛 폰 1단계(freeze)가 연 창은 4단계 지점에 OPENED 만으로 실려 와 새 폰에서 열린 채 남는다(닫기 = 이전 FAILED 뿐) →
+/// 넘김(P1)이 울리고 새 창은 `alreadyOpen`. 🔵 멈춘 바깥 체크는 새 폰의 첫 핑으로 다시 켜진다(체크를 만들 때 수동 재개 0 —
+/// healthchecks 기본) · 새 폰의 감시 핑 키는 재발급 목록(`watchdogPingKey`)이 승인 2 앞에서 받는다.
+int closeOpenWindowsOfOldRuns(Database db, DateTime atUtc) {
+  if (db.autocommit) throw StateError('closeOpenWindowsOfOldRuns 는 트랜잭션 안에서만');
+  int n = 0;
+  for (final Row r in db.select(
+    "SELECT run_id FROM migration_run WHERE role = 'OLD_DEVICE' ORDER BY started_at, rowid",
+  )) {
+    n += closeOpenWindowsOfRun(db, r['run_id'] as String, atUtc);
+  }
+  return n;
+}
+
 /// 유지보수 창 저장소(live 원장).
 class SqliteMaintenanceWindowStore {
   /// 만든다 — [alerts] 는 같은 원장의 알림 저장소.

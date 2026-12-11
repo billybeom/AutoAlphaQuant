@@ -10,9 +10,12 @@
 //    ⑦ 지점 안 옛 이전(티켓 id `xt-` 뒤 = 이전 id · OLD_DEVICE · PLAN · D-03 확인 결정 행 · 아니면 `X1_TICKET_BACKUP_MISMATCH`) ·
 //       지점에 이 기기 복구가 이미 있으면 `X1_RUN_EXISTS` ⑧ 시작 판정(안내 모드 · 결정 · 신뢰 시각 — 복구 저널과 같은 core 차례)
 //    ⑨ 기기 행 등록(201 · 409) → 🔴 논스 클레임(epoch+1) → 새 epoch > 매니페스트 epoch(아니면 `X1_EPOCH_NOT_ADVANCED` · 놓기 0)
-//    ⑩ live 자리 놓기(검증 다시 · 원자) → 열기 → 한 트랜잭션: 복구 run(결정 = 옛 이전의 D-03 확인) + RESTORED + 리스 세대
-//       (`sync_state` SUPABASE = 새 epoch · 봉인 풂) → 닫기(운영 앱이 다시 연다).
-// 🔴 ⑩ 시작이 거부되면(드묾 — ⑧ 이 먼저 본다) 이번에 놓은 live 파일을 지운다(이 호출이 만든 것만 · 옛 원장을 지우는 길 0 그대로).
+//    ⑩ 🆕 R352(01 §8 미결 395 ⓐ) 놓기 + 저널 시작 = 한 걸음 — 검증한 바이트를 `.partial` 에 쓰고(검증 다시) → 그 `.partial` 을 열어
+//       한 트랜잭션: 복구 run(결정 = 옛 이전의 D-03 확인) + RESTORED + 리스 세대(`sync_state` SUPABASE = 새 epoch · 봉인 풂) +
+//       🆕 옛 이전이 연 유지보수 창 닫기(375 ⓑ) → 닫기(본체까지 내려 씀) → live 자리로 이름 바꾸기(원자 · 운영 앱이 다시 연다).
+//       🔴 live 가 생기는 순간 복구 행이 이미 있다 — 그 사이 꺼짐 = live 0(`.partial` 찌꺼기만 · 다음 받기가 지운다) → 같은 QR 다시.
+//       복구 행 · 리스 세대 · 창 닫기는 해시 모집단(16표) 밖이라 놓인 원장의 체인 = 매니페스트 체인 그대로.
+// 🔴 ⑩ 시작이 거부되면(드묾 — ⑧ 이 먼저 본다) 놓지 않는다(`.partial` 지움 · 옛 원장을 지우는 길 0 그대로).
 // 🔴 클레임 뒤 실패 = 다시 하면 같은 기기 클레임(서버 «같은 기기» 갈래 · epoch 그대로 · 티켓 이미 지움) → 같은 QR 로 이어진다.
 // 🔴 논스 · 페이로드 = 이 호출 안에서만(원장 · 금고 · 로그 · `toString` 0).
 // 🔵 갭 재구성 · 골든 · 승인 = 복구 단계(그대로) · 운영 앱 잇기 · QR 스캔 · core 문 풀기 = D9f2 뒤(R341 나눔).
@@ -50,7 +53,9 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1RestoreResultCodes;
 import 'package:sqlite3/sqlite3.dart';
 
-import '../local/ledger_schema.dart' show openLocalLedger;
+import '../local/ledger_database.dart' show openLedgerDatabase;
+import '../local/ledger_presence.dart' show requireLedgerIdentity;
+import '../local/ledger_schema.dart' show ensureLedgerSchema;
 import '../supabase/supabase_lease.dart'
     show LeaseRpcFailure, LeaseRpcResult, SupabaseLeaseRpc;
 import '../supabase/supabase_x1_emergency.dart' show SupabaseX1Emergency;
@@ -136,6 +141,21 @@ class X1PlanReceivePorts {
 /// 🆕 받기 결과 — 통과 = [runId](새 폰 복구 · RESTORED 끝) · 거부 = [code].
 typedef X1PlanReceiveResult = ({String? runId, String? code});
 
+/// 🆕 R352(01 §8 미결 395) — ⑩ 놓기 걸음의 꺼짐 지점(시험 주입 [SqliteX1PlanReceiver.placeProbe] 이 받는다 · 운영 = 부르지 않음).
+enum X1ReceivePlacePoint {
+  /// 검증한 바이트를 `.partial` 에 썼다(저널 0 · live 0).
+  partialWritten,
+
+  /// `.partial` 안 복구 저널 트랜잭션이 커밋됐다(아직 닫지 않음 — 본체 그대로 · `-wal` 에 커밋).
+  journalCommitted,
+
+  /// `.partial` 을 닫았다(본체까지 내려 씀 · 아직 live 0).
+  partialClosed,
+
+  /// live 자리에 놓였다(이름 바꿈 끝).
+  placed,
+}
+
 const List<String> _sidecars = <String>['', '-wal', '-shm', '-journal'];
 
 /// 🆕 새 폰 받기(이 기기 · 프로세스에 하나 — 겹쳐 누름 = 한 번).
@@ -143,7 +163,8 @@ class SqliteX1PlanReceiver {
   /// 만든다 — [ledgerDir] = 원장 폴더(live 파일 이름 = 계약 `LedgerFile.live`) · [inbox] = 받은 지점 자리(로컬 백업 폴더와 다른 곳) ·
   /// [scratch] = 검증 사본 자리 · [sqliteIntegrity] = 시험 주입 · 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ · 389) [beforeClaim] = 논스 클레임
   /// 바로 앞(클레임 앞 확인을 다 통과한 뒤 · live 없음 포함) 한 번 — 운영 = 원장 밖 «받기가 클레임까지 갔다» 표식 · 🔴 던지면 클레임 0
-  /// (그대로 던진다 — 표식 없이 리스를 옮기지 않는다).
+  /// (그대로 던진다 — 표식 없이 리스를 옮기지 않는다) · 🆕 R352(01 §8 미결 395) [placeProbe] = 시험 주입(⑩ 꺼짐 지점마다 한 번 —
+  /// 시험이 그때의 원장 폴더를 베껴 «거기서 꺼진 폰»을 만든다 · 운영 = null).
   SqliteX1PlanReceiver({
     required this.deviceId,
     required this.ledgerDir,
@@ -154,6 +175,7 @@ class SqliteX1PlanReceiver {
     required this._ports,
     List<String> Function(Database db)? sqliteIntegrity,
     this.beforeClaim,
+    this.placeProbe,
   }) : _integrity = sqliteIntegrity;
 
   final TrustedClock _trusted;
@@ -163,6 +185,9 @@ class SqliteX1PlanReceiver {
 
   /// 🆕 D9f2b2a — 논스 클레임 바로 앞 한 번(없음 = 아무 일 없음 · 던지면 클레임 0).
   final void Function()? beforeClaim;
+
+  /// 🆕 R352 — ⑩ 꺼짐 지점(시험 주입 · 운영 = null).
+  final void Function(X1ReceivePlacePoint point)? placeProbe;
 
   /// 이 기기(새 폰 · `app_device.device_id`).
   final String deviceId;
@@ -271,46 +296,51 @@ class SqliteX1PlanReceiver {
       return no(X1RecoveryResultCodes.epochNotAdvanced);
     }
     final DateTime claimedAt = _clock.nowUtc();
-    // ⑩ 놓기(live 있음 · 검증 = 그 함수가 다시 본다) → 열기 → 복구 시작(한 트랜잭션).
+    // ⑩ 🆕 R352 — 놓기 + 복구 시작 = 한 걸음(검증 = 그 함수가 다시 본다 · 저널 = `.partial` 안 한 트랜잭션 · live = 이름 바꾸기 하나).
+    String? runId;
     final LedgerRestoreResult placed = restoreLiveLedger(
       snap,
       ledgerDir: ledgerDir,
       archive: got.archive,
       scratch: scratch,
       sqliteIntegrity: _integrity,
+      beforePlace: (String partialPath) {
+        final ({String? runId, String? rejectCode}) r = _startJournalIn(
+          partialPath,
+          manifest: snap.manifest,
+          operatingMode: operatingMode,
+          decisionId: decisionId,
+          epoch: epoch,
+          claimedAt: claimedAt,
+        );
+        runId = r.runId;
+        return r.rejectCode;
+      },
     );
     if (placed.rejectCode != null) return no(placed.rejectCode!);
-    return _startJournal(
-      manifest: snap.manifest,
-      operatingMode: operatingMode,
-      decisionId: decisionId,
-      epoch: epoch,
-      claimedAt: claimedAt,
-    );
+    placeProbe?.call(X1ReceivePlacePoint.placed);
+    return (runId: runId, code: null);
   }
 
   bool _liveFilesExist() =>
       <String>[for (final String s in _sidecars) '$_livePath$s']
           .any((String p) => File(p).existsSync());
 
-  void _discardPlaced() {
-    for (final String s in _sidecars) {
-      final File f = File('$_livePath$s');
-      if (f.existsSync()) f.deleteSync();
-    }
-  }
-
-  X1PlanReceiveResult _startJournal({
+  // 🆕 R352 — 놓기 앞 `.partial` 을 열어(검증한 바이트 · 이 앱의 판 보장) 복구 저널을 시작하고 닫는다(🔴 연결을 열어 둔 채 돌아오지 않는다).
+  ({String? runId, String? rejectCode}) _startJournalIn(
+    String partialPath, {
     required BackupManifest manifest,
     required OperatingMode operatingMode,
     required String decisionId,
     required int epoch,
     required DateTime claimedAt,
   }) {
-    Database? db;
-    ({String? runId, String? rejectCode}) r;
+    placeProbe?.call(X1ReceivePlacePoint.partialWritten);
+    final ({String? runId, String? rejectCode}) r;
+    final Database db = openLedgerDatabase(partialPath);
     try {
-      db = openLocalLedger(ledgerDir, RunMode.live, clock: _clock.nowUtc);
+      requireLedgerIdentity(db, LedgerFile.live);
+      ensureLedgerSchema(db, LedgerFile.live, clock: _clock.nowUtc);
       r = SqliteRecoveryJournal(db, deviceId: deviceId, trusted: _trusted)
           .start(
             kind: MigrationKind.plan,
@@ -320,19 +350,16 @@ class SqliteX1PlanReceiver {
             manifest: manifest,
             leaseClaimedAtUtc: claimedAt,
           );
-    } on Object {
-      db?.close();
-      db = null;
-      _discardPlaced();
-      rethrow;
+      if (r.rejectCode == null) {
+        placeProbe?.call(X1ReceivePlacePoint.journalCommitted);
+      }
     } finally {
-      db?.close();
+      db.close();
     }
-    if (r.rejectCode != null) {
-      _discardPlaced();
-      return (runId: null, code: r.rejectCode);
+    if (r.rejectCode == null) {
+      placeProbe?.call(X1ReceivePlacePoint.partialClosed);
     }
-    return (runId: r.runId, code: null);
+    return r;
   }
 
   // 원격 지점(sha = 티켓 · 새것부터) → «같음만» → 받기 → 원격 체크포인트 — 전송 실패 = 던진다 · 체크포인트 꼴 = LedgerHashError.

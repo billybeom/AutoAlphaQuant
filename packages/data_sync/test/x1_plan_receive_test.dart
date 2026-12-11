@@ -6,8 +6,14 @@
 //    ② 🔴 클레임 앞에서 멈춤(클레임 0 · live 0): live 있음 · 티켓 꼴 · 신뢰 시각 모름 · 원격 없음 · «같음만»(체인 · 날 · 옛 이전 id) ·
 //    전송 실패 · 바이트 바뀜 · 체크포인트 꼴 · 없음 · 안내 모드 · 등록 실패
 //    ③ 클레임 거부 = 그 코드 · 실패 = Supabase 사전 글자 · epoch 안 오름 = X1_EPOCH_NOT_ADVANCED · 모두 live 0 · 클레임 실패 뒤 다시 = 통과
-//    ④ 겹쳐 누름 = 한 번 · 놓은 뒤 시작 거부 = 이번에 놓은 파일을 지운다
+//    ④ 겹쳐 누름 = 한 번 · 🆕 R352 놓기 앞 저널 시작 거부 = 놓지 않는다(live · `.partial` 0)
 //    ⑤ 복구 저널 리스 세대 — 봉인 = OK 로 풂 · 파생 상태(FORK) 그대로 · null = 바꿈 0.
+//    ⑦ 🆕 R352(01 §8 미결 395 ⓐ) ⑩ 꺼짐 지점 넷(`.partial` 씀 · 저널 커밋(-wal) · 닫음 · 놓음) — 지점마다 그때의 원장 폴더를 베껴
+//       «거기서 꺼진 폰»을 만든다: 놓기 앞 셋 = live 0 → 같은 QR 다시 = 통과(복구 하나 · 찌꺼기 0 · 남은 -wal 이 실리지 않는다) ·
+//       놓은 뒤 = live 안에 계획 복구(R-01 이어 하기 길) · 다시 받기 = X1_LIVE_EXISTS(클레임 0) → 놓았는데 저널 0 인 막다른 길 0
+//    ⑧ 🆕 R352(01 §8 미결 375 ⓑ) 옛 폰 1단계가 연 유지보수 창 — 지점에 OPENED 로 실려 와도 받은 원장에서는 닫혀 있다(시각 = 복구 시작 ·
+//       새 창 열림 · 부팅 판정 할 일 0) · 복구 시작 = 옛 폰 이전(OLD_DEVICE)의 열린 창만 닫는다(새 폰 판 · 이전 없는 창 · 이미 닫힌 창
+//       그대로) · 계획 · 비상 둘 다 · 거부 = 닫기 0.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
@@ -241,6 +247,7 @@ void main() {
   SqliteX1PlanReceiver receiver({
     List<String> Function(Database db)? integrity,
     void Function()? beforeClaim,
+    void Function(X1ReceivePlacePoint point)? placeProbe,
   }) => SqliteX1PlanReceiver(
     deviceId: _new,
     ledgerDir: newDir.path,
@@ -256,6 +263,7 @@ void main() {
     sqliteIntegrity: integrity,
     // 🆕 D9f2b2a — 표식을 쓴 때의 클레임 수(클레임 바로 앞이면 그 앞 수).
     beforeClaim: beforeClaim ?? () => marks.add(lease.claims.length),
+    placeProbe: placeProbe,
   );
 
   Future<X1PlanReceiveResult> receive([
@@ -407,21 +415,19 @@ void main() {
       expect((await receive()).code, isNull);
     });
 
-    test(
-      '🔴 놓은 뒤 시작 거부(신뢰 시각 잃음) = 그 코드 · 이번에 놓은 live 를 지운다 · 다시 = 통과',
-      () async {
-        // 부름 차례: ③ · ⑧ · 복구 저널 시작 — 셋째부터 모름.
-        trusted.nullFrom = 3;
-        expect((await receive()).code, MigrationStartCodes.trustedTimeUnknown);
-        expect(lease.claims, hasLength(1));
-        expect(liveAny(), isFalse);
-        trusted.nullFrom = null;
-        final X1PlanReceiveResult again = await receive();
-        expect(again.code, isNull);
-        expect(lease.claims, hasLength(2));
-        expect(File(livePath()).existsSync(), isTrue);
-      },
-    );
+    test('🔴 놓기 앞 저널 시작 거부(신뢰 시각 잃음) = 그 코드 · 🆕 R352 놓지 않는다(live · .partial 0) · 다시 = 통과', () async {
+      // 부름 차례: ③ · ⑧ · 복구 저널 시작 — 셋째부터 모름.
+      trusted.nullFrom = 3;
+      expect((await receive()).code, MigrationStartCodes.trustedTimeUnknown);
+      expect(lease.claims, hasLength(1));
+      expect(liveAny(), isFalse);
+      expect(newDir.listSync(), isEmpty);
+      trusted.nullFrom = null;
+      final X1PlanReceiveResult again = await receive();
+      expect(again.code, isNull);
+      expect(lease.claims, hasLength(2));
+      expect(File(livePath()).existsSync(), isTrue);
+    });
   });
 
   group('② 클레임 앞에서 멈춤', () {
@@ -871,6 +877,300 @@ void main() {
         ),
         (decisionId: null, code: X1PlanReceiveCodes.ticketBackupMismatch),
       );
+    });
+  });
+
+  group('⑦ 🆕 R352 ⑩ 꺼짐 지점(01 §8 미결 395 ⓐ)', () {
+    final String liveName = LedgerFile.live.fileName;
+    final String partialName = '$liveName.partial';
+
+    String nameOf(FileSystemEntity e) =>
+        e.path.substring(newDir.path.length + 1);
+
+    /// 받기 한 번을 끝까지 돌리며 지점마다 그때의 원장 폴더를 베낀다(이름 → 바이트 · `-shm` 빼고 — 꺼지면 공유 메모리는 다시 만든다).
+    Future<
+      ({String runId, Map<X1ReceivePlacePoint, Map<String, Uint8List>> at})
+    >
+    receiveCopying() async {
+      final Map<X1ReceivePlacePoint, Map<String, Uint8List>> at =
+          <X1ReceivePlacePoint, Map<String, Uint8List>>{};
+      final X1PlanReceiveResult r = await receiver(
+        placeProbe: (X1ReceivePlacePoint p) {
+          at[p] = <String, Uint8List>{
+            for (final FileSystemEntity e in newDir.listSync())
+              if (e is File && !e.path.endsWith('-shm'))
+                nameOf(e): e.readAsBytesSync(),
+          };
+        },
+      ).receive(ticket.toPayload(), operatingMode: OperatingMode.autoTrade);
+      expect(r.code, isNull);
+      return (runId: r.runId!, at: at);
+    }
+
+    /// 그 지점에서 꺼진 폰 — 원장 폴더 = 그때 베낀 것 그대로.
+    void crashAt(Map<String, Uint8List> files) {
+      for (final FileSystemEntity e in newDir.listSync()) {
+        e.deleteSync(recursive: true);
+      }
+      files.forEach(
+        (String name, Uint8List b) =>
+            File('${newDir.path}/$name').writeAsBytesSync(b, flush: true),
+      );
+    }
+
+    test('🔴 지점 = 넷 차례대로 · 폴더 = .partial → .partial + -wal(커밋) → .partial(닫음 · 곁 0) → live 만', () async {
+      final Map<X1ReceivePlacePoint, Map<String, Uint8List>> at =
+          (await receiveCopying()).at;
+      expect(at.keys, X1ReceivePlacePoint.values);
+      Set<String> names(X1ReceivePlacePoint p) => at[p]!.keys.toSet();
+      expect(names(X1ReceivePlacePoint.partialWritten), <String>{partialName});
+      expect(names(X1ReceivePlacePoint.journalCommitted), <String>{
+        partialName,
+        '$partialName-wal',
+      });
+      expect(names(X1ReceivePlacePoint.partialClosed), <String>{partialName});
+      expect(names(X1ReceivePlacePoint.placed), <String>{liveName});
+      // 놓기 = 이름만 바뀜(닫은 `.partial` 바이트 그대로).
+      expect(
+        at[X1ReceivePlacePoint.placed]![liveName],
+        at[X1ReceivePlacePoint.partialClosed]![partialName],
+      );
+    });
+
+    for (final X1ReceivePlacePoint p in <X1ReceivePlacePoint>[
+      X1ReceivePlacePoint.partialWritten,
+      X1ReceivePlacePoint.journalCommitted,
+      X1ReceivePlacePoint.partialClosed,
+    ]) {
+      test(
+        '🔴 놓기 앞 꺼짐(${p.name}) = live 0 · 같은 QR 다시 = 통과 · 복구 하나(남은 -wal 안 실림) · 찌꺼기 0',
+        () async {
+          crashAt((await receiveCopying()).at[p]!);
+          expect(liveAny(), isFalse);
+          final X1PlanReceiveResult again = await receive();
+          expect(again.code, isNull);
+          expect(lease.claims, hasLength(2));
+          expect(newDir.listSync().map(nameOf).toSet(), <String>{liveName});
+          final Database l = openLocalLedger(newDir.path, RunMode.live);
+          try {
+            final ResultSet runs = l.select(
+              "SELECT run_id, operator_epoch, decision_id FROM migration_run WHERE role = 'NEW_DEVICE'",
+            );
+            expect(runs, hasLength(1));
+            expect(runs.single.values, <Object?>[
+              again.runId,
+              _epoch + 1,
+              'D03-p1',
+            ]);
+            expect(latestRecoveryOf(l, _new)!.runId, again.runId);
+            expect(migrationInProgressOf(l, _new), isTrue);
+          } finally {
+            l.close();
+          }
+        },
+      );
+    }
+
+    test(
+      '🔴 놓은 뒤 꺼짐 = live 안에 계획 복구(이어 하기) · 다시 받기 = X1_LIVE_EXISTS(원격 · 클레임 0)',
+      () async {
+        final ({
+          String runId,
+          Map<X1ReceivePlacePoint, Map<String, Uint8List>> at,
+        })
+        first = await receiveCopying();
+        crashAt(first.at[X1ReceivePlacePoint.placed]!);
+        final Database l = openLocalLedger(newDir.path, RunMode.live);
+        try {
+          final RecoveryRun run = latestRecoveryOf(l, _new)!;
+          expect(run.runId, first.runId);
+          expect(run.kind, MigrationKind.plan);
+          expect(run.operatorEpoch, _epoch + 1);
+          expect(migrationInProgressOf(l, _new), isTrue);
+        } finally {
+          l.close();
+        }
+        final int reads = remote.reads;
+        expect((await receive()).code, X1RestoreResultCodes.liveExists);
+        expect(remote.reads, reads);
+        expect(lease.claims, hasLength(1));
+      },
+    );
+  });
+
+  group('⑧ 🆕 R352 옛 폰 유지보수 창(01 §8 미결 375 ⓑ)', () {
+    SqliteMaintenanceWindowStore windowsOf(Database l) =>
+        SqliteMaintenanceWindowStore(
+          l,
+          trusted: trusted,
+          alerts: SqliteAlertSink(l, clock: clock),
+        );
+
+    List<(String, DateTime)> eventsOf(Database l, String windowId) =>
+        <(String, DateTime)>[
+          for (final WindowEventRow e in windowEventRowsOf(l, windowId))
+            (e.event, e.atUtc),
+        ];
+
+    test('🔴 지점에 OPENED 로 실려 온 옛 창 = 받은 원장에서 닫힘(시각 = 복구 시작) · 부팅 판정 할 일 0 · 새 창 열림', () async {
+      // 옛 폰 1단계가 연 창 = 옛 원장에서 아직 열림(지점 = 4단계라 그대로 싣는다).
+      final Row opened = db.select(
+        "SELECT window_id, at FROM maintenance_window WHERE run_id = ? AND event = 'OPENED'",
+        <Object?>[oldRun],
+      ).single;
+      final String windowId = opened['window_id'] as String;
+      expect(windowsOf(db).openWindowId(), windowId);
+      final X1PlanReceiveResult r = await receive();
+      expect(r.code, isNull);
+      final Database l = openLocalLedger(newDir.path, RunMode.live);
+      try {
+        expect(eventsOf(l, windowId), <(String, DateTime)>[
+          ('OPENED', DateTime.parse(opened['at'] as String).toUtc()),
+          ('CLOSED', _t4),
+        ]);
+        final SqliteMaintenanceWindowStore w = windowsOf(l);
+        expect(w.openWindowId(), isNull);
+        expect(
+          w.tick(overdueAfter: const Duration(hours: 72), booting: true),
+          isEmpty,
+        );
+        expect(
+          w
+              .open(
+                checkSlugs: const <String>[],
+                runMode: RunMode.live,
+                operatingMode: OperatingMode.autoTrade,
+              )
+              .rejectCode,
+          isNull,
+        );
+      } finally {
+        l.close();
+      }
+    });
+
+    group('복구 시작 = 옛 폰 이전의 열린 창만', () {
+      late Database l;
+      final BackupManifest m = BackupManifest(
+        sha256: _hex('a'),
+        chainHash: _hex('b'),
+        authoredDate: '2026-11-02',
+        schemaVersion: 1,
+        hashFormatVersion: 1,
+        operatorEpoch: 3,
+        writerDeviceId: _old,
+      );
+      final DateTime later = _t4.add(const Duration(minutes: 5));
+
+      setUp(() {
+        l = openLocalLedger(
+          (Directory('${dir.path}/windows')..createSync()).path,
+          RunMode.live,
+          clock: () => _t4,
+        );
+        void run(String id, String role, String dev) => l.execute(
+          'INSERT INTO migration_run (run_id, kind, role, device_id, operator_epoch, decision_id, started_at) '
+          "VALUES (?, 'PLAN', ?, ?, 1, NULL, '2026-11-03T00:00:00.000Z')",
+          <Object?>[id, role, dev],
+        );
+        void ev(String w, String event, String? runId, DateTime at) =>
+            l.execute(
+              'INSERT INTO maintenance_window (event_id, window_id, run_id, event, checks_json, at) '
+              'VALUES (?, ?, ?, ?, ?, ?)',
+              <Object?>[
+                '$w:$event',
+                w,
+                runId,
+                event,
+                event == 'OPENED' ? '[]' : null,
+                at.toIso8601String(),
+              ],
+            );
+        run('mig-o1', 'OLD_DEVICE', _old);
+        run('mig-o2', 'OLD_DEVICE', 'dev-older');
+        run('mig-x', 'NEW_DEVICE', 'dev-x');
+        ev('mw-a', 'OPENED', 'mig-o1', _t3); // 옛 이전 · 열림
+        ev('mw-b', 'OPENED', 'mig-o2', _t1); // 옛 이전 · 이미 닫힘
+        ev('mw-b', 'CLOSED', null, _t3);
+        ev('mw-c', 'OPENED', 'mig-x', _t3); // 새 폰 판이 연 창
+        ev('mw-d', 'OPENED', null, _t3); // 이전 밖 창
+        ev('mw-e', 'OPENED', 'mig-o2', later); // 옛 이전 · 열린 시각이 시작보다 뒤
+      });
+      tearDown(() => l.close());
+
+      ({String? runId, String? rejectCode}) start({
+        MigrationKind kind = MigrationKind.plan,
+        int epoch = 4,
+      }) => SqliteRecoveryJournal(l, deviceId: _new, trusted: trusted).start(
+        kind: kind,
+        operatingMode: OperatingMode.autoTrade,
+        decisionId: 'D03-w',
+        operatorEpoch: epoch,
+        manifest: m,
+        leaseClaimedAtUtc: _t4,
+      );
+
+      void untouched() {
+        expect(eventsOf(l, 'mw-a'), <(String, DateTime)>[('OPENED', _t3)]);
+        expect(eventsOf(l, 'mw-e'), <(String, DateTime)>[('OPENED', later)]);
+      }
+
+      for (final MigrationKind kind in MigrationKind.values) {
+        test(
+          '🔴 ${kind.wire} = 옛 이전 열린 창 닫음(시각 = 시작 · 열린 시각 아래로 0) · 새 폰 판 · 이전 밖 · 이미 닫힘 그대로',
+          () {
+            expect(start(kind: kind).rejectCode, isNull);
+            expect(eventsOf(l, 'mw-a'), <(String, DateTime)>[
+              ('OPENED', _t3),
+              ('CLOSED', _t4),
+            ]);
+            expect(eventsOf(l, 'mw-b'), <(String, DateTime)>[
+              ('OPENED', _t1),
+              ('CLOSED', _t3),
+            ]);
+            expect(eventsOf(l, 'mw-c'), <(String, DateTime)>[('OPENED', _t3)]);
+            expect(eventsOf(l, 'mw-d'), <(String, DateTime)>[('OPENED', _t3)]);
+            expect(eventsOf(l, 'mw-e'), <(String, DateTime)>[
+              ('OPENED', later),
+              ('CLOSED', later),
+            ]);
+          },
+        );
+      }
+
+      test('🔴 거부(이미 있음 · epoch 안 오름 · 신뢰 시각 모름) = 닫기 0', () {
+        expect(
+          start(epoch: 3).rejectCode,
+          X1RecoveryResultCodes.epochNotAdvanced,
+        );
+        untouched();
+        trusted.nullFrom = 1;
+        expect(start().rejectCode, MigrationStartCodes.trustedTimeUnknown);
+        trusted.nullFrom = null;
+        untouched();
+        l.execute(
+          'INSERT INTO migration_run (run_id, kind, role, device_id, operator_epoch, decision_id, started_at) '
+          "VALUES ('mig-n', 'PLAN', 'NEW_DEVICE', ?, 4, NULL, '2026-11-03T00:00:00.000Z')",
+          <Object?>[_new],
+        );
+        expect(start().rejectCode, X1JournalResultCodes.runExists);
+        untouched();
+      });
+
+      test('트랜잭션 밖 = 던짐(옛 이전이 없는 원장도)', () {
+        expect(() => closeOpenWindowsOfOldRuns(l, _t4), throwsStateError);
+        untouched();
+        final Database empty = openLocalLedger(
+          (Directory('${dir.path}/windows_empty')..createSync()).path,
+          RunMode.live,
+          clock: () => _t4,
+        );
+        try {
+          expect(() => closeOpenWindowsOfOldRuns(empty, _t4), throwsStateError);
+        } finally {
+          empty.close();
+        }
+      });
     });
   });
 }
