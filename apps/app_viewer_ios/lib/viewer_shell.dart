@@ -69,8 +69,9 @@ import 'package:ui_shell/ui_shell.dart'
         shellPlatformProvider,
         shellRouteBodiesProvider;
 
-/// 기기 시계 — 화면의 «언제 받았나» 표시용(read_model_client 세션 · 명령 창구와 같은 원천 · `DateTime.now`).
-/// 🔵 신뢰 시각(서버 시각 기준점)은 아직 없다 — 01 §8 미결 392. 카운트다운은 엔진 값을 그대로 그린다(README §3).
+/// 기기 벽시계(`DateTime.now`) — 🆕 R351 신뢰 시각(`ViewerServerClock`)의 감시값(잠듦 · 시계 바꿈을 본다 · 시각 원천 아님 · 392).
+/// 🔵 화면 시계 칸 = `ViewerFreshnessClock`(`viewerAssembly`) — 이 시계를 화면 칸에 바로 넣지 않는다(시험만). 카운트다운은 엔진 값을
+/// 그대로 그린다(README §3).
 final class ViewerDeviceClock implements Clock {
   /// 만든다.
   const ViewerDeviceClock();

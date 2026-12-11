@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ============================================================================
-# check_boundaries_selftest.sh — 경계 검사 [8][9] 자가 시험(🆕 설계 13 §8 R53 I6 · E11i)
+# check_boundaries_selftest.sh — 경계 검사 [6][8][9] 자가 시험(🆕 설계 13 §8 R53 I6 · E11i · 🆕 R351 [6])
 #
 # 무엇을 하나: 저장소 사본(추적 + 추적 안 된 새 파일 · .gitignore 제외)을 임시 폴더에 만들고,
 #   경우를 하나씩 꾸며 tool/check_boundaries.sh 를 돌린다 — 통과해야 할 것은 통과하고, 실패해야 할 것은
 #   그 항목 번호로 실패하는지 본다. 성공 = exit 0.
-# 언제 부르나: check_boundaries.sh 의 [8][9] 를 고칠 때 손으로(CI 잡에는 아직 없다).
+# 언제 부르나: check_boundaries.sh 의 [6][8][9] 를 고칠 때 손으로(CI 잡에는 아직 없다).
 #   bash tool/check_boundaries_selftest.sh
 # 🔴 저장소 파일은 건드리지 않는다(사본만 고친다).
 # ============================================================================
@@ -18,6 +18,8 @@ BAD=0
 VP="$WORK/apps/app_viewer_ios/pubspec.yaml"
 RP="$WORK/packages/read_model_client/pubspec.yaml"
 RL="$WORK/packages/read_model_client/lib/src/version_gate.dart"
+VL="$WORK/apps/app_viewer_ios/lib/viewer_shell.dart"
+WL="$WORK/apps/app_viewer_web/lib/main.dart"
 
 run() { ( cd "$WORK" && bash tool/check_boundaries.sh </dev/null 2>&1 ); }
 expect_pass() { local out; out=$(run); if [ $? -ne 0 ]; then echo "✗ $1: 통과해야 하는데 실패"; echo "$out" | grep '🔴' | head -5; BAD=1; else echo "✓ $1"; fi; }
@@ -72,6 +74,32 @@ backup "$RP"
 sed -i 's#^dev_dependencies:#  decimal: ^3.0.0\n\ndev_dependencies:#' "$RP"
 expect_fail 'J read_model_client 호스티드 decimal ([9] pubspec)' '[9] read_model_client: pubspec'
 restore "$RP"
+
+# 🆕 R351 [6] — viewer 앱 lib 의 J-3 폼 import(배럴 밖 라이브러리 · 그 안쪽) · 주석 줄 · 배럴은 통과.
+backup "$VL"
+printf "\nimport 'package:ui_journal/journal_draft.dart';\n" >> "$VL"
+expect_fail 'K viewer(iOS) 가 J-3 폼 import ([6])' '[6] app_viewer_ios'
+restore "$VL"
+
+backup "$VL"
+printf "\nimport \"package:ui_journal/src/journal_draft/journal_draft_form.dart\";\n" >> "$VL"
+expect_fail 'K2 그 안쪽(src/journal_draft/)으로 바로 ([6])' '[6] app_viewer_ios'
+restore "$VL"
+
+backup "$WL"
+printf "\nimport 'package:ui_journal/journal_draft.dart';\n" >> "$WL"
+expect_fail 'K3 viewer(웹) 도 같다 ([6])' '[6] app_viewer_web'
+restore "$WL"
+
+backup "$VL"
+printf "\n// import 'package:ui_journal/journal_draft.dart'; 는 operator 만\n/// 'package:ui_journal/journal_draft.dart' 설명\n" >> "$VL"
+expect_pass 'L 주석 줄의 J-3 폼 import 는 실패 아님'
+restore "$VL"
+
+backup "$VL"
+printf "\nimport 'package:ui_journal/ui_journal.dart' show JournalReadView;\n" >> "$VL"
+expect_pass 'M 배럴(ui_journal.dart) import 는 실패 아님'
+restore "$VL"
 
 if [ $BAD -ne 0 ]; then echo "== 자가 시험 실패"; exit 1; fi
 echo "== 자가 시험 통과"
