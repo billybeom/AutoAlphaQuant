@@ -146,30 +146,29 @@ void main() {
   });
 
   // 🆕 R358(미결 342 ⓑ) — QR 카드 = 발급 처리기가 있을 때만(사실 없음 = 부재 그대로).
-  test('🔴 QR 카드 — 사실 없음 = 부재 · 있음 = 엔진 카드(티켓 없음 = 발급 버튼 · 살아 있음 = QR 자리 + 만료)', () {
-    expect(_vm().pairing, isNull);
-    final PairingTicketCard none = _vm(
-      pairing: DevicePairingFacts(nowUtc: _now),
-    ).pairing!;
-    expect(none.issueAction, kPairingIssueAction);
-    expect(none.qrSlotId, isNull);
-    final PairingTicketCard live = _vm(
-      pairing: DevicePairingFacts(
-        nowUtc: _now,
-        ticketExpiresAtUtc: _now.add(const Duration(minutes: 15)),
-      ),
-    ).pairing!;
-    expect(live.issueAction, isNull);
-    expect(live.qrSlotId, SettingsSlotIds.pairingQrDisplay);
-    expect(live.expiresText, '09:15 까지 유효');
-    // 표본 JSON 키 꼴 그대로(카드가 있어도 VM 키 = 표본 키).
-    final Map<String, Object?> ours = jsonDecode(
-      jsonEncode(
-        _vm(
-          pairing: DevicePairingFacts(nowUtc: _now),
-        ).toJson(),
-      ),
-    ) as Map<String, Object?>;
-    expect(ours['pairing'], _fx('device_access')['pairing']);
-  });
+  test(
+    '🔴 QR 카드 — 사실 없음 = 부재 · 있음 = 엔진 카드(티켓 없음 = 발급 버튼 · 살아 있음 = QR 자리 + 만료)',
+    () {
+      expect(_vm().pairing, isNull);
+      final PairingTicketCard none = _vm(
+        pairing: DevicePairingFacts(nowUtc: _now),
+      ).pairing!;
+      expect(none.issueAction, kPairingIssueAction);
+      expect(none.qrSlotId, isNull);
+      final PairingTicketCard live = _vm(
+        pairing: DevicePairingFacts(
+          nowUtc: _now,
+          ticketExpiresAtUtc: _now.add(const Duration(minutes: 15)),
+        ),
+      ).pairing!;
+      expect(live.issueAction, isNull);
+      expect(live.qrSlotId, SettingsSlotIds.pairingQrDisplay);
+      expect(live.expiresText, '09:15 까지 유효');
+      // 표본 JSON 키 꼴 그대로(카드가 있어도 VM 키 = 표본 키).
+      final Map<String, Object?> ours = jsonDecode(
+        jsonEncode(_vm(pairing: DevicePairingFacts(nowUtc: _now)).toJson()),
+      ) as Map<String, Object?>;
+      expect(ours['pairing'], _fx('device_access')['pairing']);
+    },
+  );
 }

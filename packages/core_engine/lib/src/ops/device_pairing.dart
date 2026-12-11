@@ -124,7 +124,8 @@ abstract final class PairingTicketCardTexts {
   static const String headlineIssue = '조회 전용 기기를 하나 더 연결합니다.';
 
   /// 머리 — QR 을 보이는 동안.
-  static const String headlineShowing = '조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.';
+  static const String headlineShowing =
+      '조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.';
 
   /// 발급 버튼.
   static const String issueLabel = 'QR 만들기';

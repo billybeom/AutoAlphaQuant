@@ -375,18 +375,24 @@ void main() {
       expect(js(c), card('device_access'));
       expect(js(c), card('device_access_no_viewers'));
       expect(c.issueAction, kPairingIssueAction);
-      expect(kPairingIssueAction.id, SettingsActionId.devicePairingTicketCreate);
+      expect(
+        kPairingIssueAction.id,
+        SettingsActionId.devicePairingTicketCreate,
+      );
       expect(kPairingIssueAction.args, isEmpty);
     });
 
-    test('🔴 지금 < 쥔 티켓 만료 = 표본 device_access_ticket(QR 자리 + «09:15 까지 유효» · 버튼 0)', () {
-      final PairingTicketCard c = pairingTicketCardOf(
-        DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: _exp),
-      );
-      expect(js(c), card('device_access_ticket'));
-      expect(c.qrSlotId, SettingsSlotIds.pairingQrDisplay);
-      expect(c.issueAction, isNull);
-    });
+    test(
+      '🔴 지금 < 쥔 티켓 만료 = 표본 device_access_ticket(QR 자리 + «09:15 까지 유효» · 버튼 0)',
+      () {
+        final PairingTicketCard c = pairingTicketCardOf(
+          DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: _exp),
+        );
+        expect(js(c), card('device_access_ticket'));
+        expect(c.qrSlotId, SettingsSlotIds.pairingQrDisplay);
+        expect(c.issueAction, isNull);
+      },
+    );
 
     test('🔴 지금 ≥ 만료 = 카드를 닫는다(발급 버튼 · 자리 · 만료 0) — 만료 순간 그 자체도 닫힘', () {
       for (final DateTime now in <DateTime>[
@@ -412,23 +418,22 @@ void main() {
       expect(c.expiresText, '09:15 까지 유효');
     });
 
-    test('🔴 잠김 = 표본 device_access_locked(머리만 — 티켓이 살아 있어도 버튼 · 자리 · 만료 0 · K35)', () {
-      for (final DateTime? exp in <DateTime?>[null, _exp]) {
-        final PairingTicketCard c = pairingTicketCardOf(
-          DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: exp),
-          locked: true,
-        );
-        expect(js(c), card('device_access_locked'), reason: '$exp');
-      }
-    });
+    test(
+      '🔴 잠김 = 표본 device_access_locked(머리만 — 티켓이 살아 있어도 버튼 · 자리 · 만료 0 · K35)',
+      () {
+        for (final DateTime? exp in <DateTime?>[null, _exp]) {
+          final PairingTicketCard c = pairingTicketCardOf(
+            DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: exp),
+            locked: true,
+          );
+          expect(js(c), card('device_access_locked'), reason: '$exp');
+        }
+      },
+    );
 
     test('🔴 버튼 XOR 자리 · 자리 ⇔ 만료(모든 갈래)', () {
       for (final bool locked in <bool>[false, true]) {
-        for (final DateTime? exp in <DateTime?>[
-          null,
-          _exp,
-          before,
-        ]) {
+        for (final DateTime? exp in <DateTime?>[null, _exp, before]) {
           final PairingTicketCard c = pairingTicketCardOf(
             DevicePairingFacts(nowUtc: before, ticketExpiresAtUtc: exp),
             locked: locked,
@@ -439,7 +444,8 @@ void main() {
             reason: '$locked $exp',
           );
           expect(c.qrSlotId != null, c.expiresText != null);
-          if (!locked) expect(c.issueAction != null || c.qrSlotId != null, isTrue);
+          if (!locked)
+            expect(c.issueAction != null || c.qrSlotId != null, isTrue);
         }
       }
     });
