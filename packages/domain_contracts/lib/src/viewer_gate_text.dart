@@ -117,3 +117,30 @@ abstract final class ViewerCommandGateText {
     serverNotReady,
   ];
 }
+
+/// 🆕 v1.52(01 §60 · K497 · 01 §8 미결 402 · R351 W6) 뷰어 신뢰 시각의 까닭 한 줄 — 게이트는 이미 섰다 · 본문은 그대로.
+/// 🔴 판정 원천 = read_model_client `ViewerServerClock`(R351 — 기준점 · 기한 · 두 시계 어긋남 · 수치 = 운영 폰 E11k-a 그대로) ·
+///    조립(다음 뷰어 카드)은 갈래만 고른다(문장을 짓지 않는다). 🔴 이 글자는 판정을 바꾸지 않는다 — 모름 = 신선도 «오래됨»(닫힌 쪽)이
+///    이미 섰고, 기기 시계 차이는 기준점이 고친다(차이 = 판정 조건 아님 · 392 결정).
+/// 🔵 [serverTimeUnknown] = 모름 셋(① 기준점 없음 ② 기한 넘음 ③ 기기가 잠듦 · 시계 바꿈)을 한 줄로 — 셋 다 할 일이 같다(다음 읽기가 푼다).
+/// 🔵 [deviceClockOff] = 기준점이 선 채로 기기 시계가 서버와 크게 다를 때 — 문턱 = 조립 몫 · 권고 = 있는 값 `kViewerTimeMaxAge`(새 수치 0).
+/// 🔴 «업데이트» 0 · 주소 · 키 · 시각 · 차이 숫자 · 상태 코드 0.
+abstract final class ViewerClockText {
+  /// 서버 시각 모름 — 신선도를 모두 «오래됨»으로 둔 까닭(«오래된 데이터» 배너 곁 한 줄). 다음 읽기가 기준점을 세우면 풀린다.
+  static const ViewerGateNotice serverTimeUnknown = ViewerGateNotice._(
+    UiLevel.info,
+    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 풀립니다.',
+  );
+
+  /// 기기 시계가 서버와 크게 다름 — 신선도는 서버 시각으로 보므로 화면은 맞다 · 기기 설정을 고치라는 안내만.
+  static const ViewerGateNotice deviceClockOff = ViewerGateNotice._(
+    UiLevel.info,
+    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록의 신선도는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추십시오.',
+  );
+
+  /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
+  static const List<ViewerGateNotice> all = <ViewerGateNotice>[
+    serverTimeUnknown,
+    deviceClockOff,
+  ];
+}

@@ -469,7 +469,8 @@ void main() {
       // 🆕 v1.33(01 §42 · K274) — migration_codes.dart 에 `X1SlotIds` 4 가 더해졌다(104 → 108 · C-67 ⑭).
       // 🆕 v1.35(01 §44 · K291) — repair_codes.dart 에 `RepairInputResultCodes` 1 이 더해졌다(108 → 109 · C-68 ②).
       // 🆕 v1.50(01 §58 K476) — migration_codes.dart 에 `X1PlanStepResultCodes` 4 가 더해졌다(109 → 113 · C-82).
-      expect(n, 113);
+      // 🆕 v1.52(01 §60 K494) — migration_codes.dart 에 `X1PlanReceiveResultCodes` 3 이 더해졌다(113 → 116 · C-84).
+      expect(n, 116);
     });
   });
 }

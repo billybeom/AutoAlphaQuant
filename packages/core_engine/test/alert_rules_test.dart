@@ -50,6 +50,10 @@ void main() {
         'ADVICE_DUE_SOON',
         'ADVICE_ISSUED',
         'BACKUP_STALE',
+        // 🆕 미결 409(계약 v1.52 · 01 §60) — 바깥 백업 올리기 거부 3(잠정 P1).
+        'BACKUP_UPLOAD_CONFLICT',
+        'BACKUP_UPLOAD_SECRET_BLOCKED',
+        'BACKUP_UPLOAD_TOO_LARGE',
         'DATA_SOURCE_DOWN',
         'DEFENSIVE_FLOOR_BREACHED',
         'FINANCIAL_INCOME_CAP_EXCEEDED',
@@ -98,6 +102,13 @@ void main() {
         ],
         <AlertLevel>[AlertLevel.p2, AlertLevel.p2],
       );
+      // 🆕 미결 409(계약 v1.52 · 01 §60) — 바깥 백업 올리기 거부 3 = 잠정 P1(`BACKUP_STALE` 과 같은 층 · 사다리 없음).
+      expect(AlertCodes.backupUpload, hasLength(3));
+      for (final String c in AlertCodes.backupUpload) {
+        expect(alertLevelOf(c), AlertLevel.p1, reason: c);
+        expect(alertHasLadder(c), isFalse, reason: c);
+      }
+      expect(alertLevelOf(AlertCodes.backupStale), AlertLevel.p1);
       expect(
         kAlertLevels.keys.where((String c) => !AlertCodes.values.contains(c)),
         isEmpty,

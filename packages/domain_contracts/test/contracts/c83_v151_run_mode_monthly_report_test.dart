@@ -39,16 +39,20 @@ final List<RegExp> _leak = <RegExp>[
 
 void main() {
   group('C-83 계약 v1.51 묶음 (01 §59)', () {
-    test('C-83 ① 판 · 표본 — 1.51.0 · 415(개정 1 · 나머지 버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.51.0');
-      expect(FixturePaths.all, hasLength(415));
-      expect(allFixtureFilesOnDisk(), hasLength(415));
-      for (final String path in FixturePaths.all) {
-        final Map<String, Object?> meta =
-            _env(path)['meta']! as Map<String, Object?>;
-        expect(meta['contract_version'], contractVersion, reason: path);
-      }
-    });
+    // 🔵 v1.52(01 §60) — 판 글자 · 수 고정 = 최신 창 시험(C-84 ①)만.
+    test(
+      'C-83 ① 판 · 표본 — 1.51.0 이상 · 415 이상(개정 1 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
+      () {
+        expect(contractVersion.compareTo('1.51.0'), greaterThanOrEqualTo(0));
+        expect(FixturePaths.all.length, greaterThanOrEqualTo(415));
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+        for (final String path in FixturePaths.all) {
+          final Map<String, Object?> meta =
+              _env(path)['meta']! as Map<String, Object?>;
+          expect(meta['contract_version'], contractVersion, reason: path);
+        }
+      },
+    );
 
     test('C-83 ② 배치 D `operator_run_mode` — 한 행(id = 1) · 실행 모드 3값 check · 리스 세대 필수 · RLS · 읽기 정책 = K311', () {
       final String ddl = _batchD();
@@ -176,14 +180,14 @@ void main() {
         AlertCodes.monthlyReportPublished,
         AlertCodes.monthlyReportReviewPending,
       });
-      expect(AlertCodes.values, hasLength(42));
+      // 🔵 v1.52(01 §60) — 전량 고정 = 최신 창 시험(C-84 ④ · 45).
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(42));
       expect(AlertCodes.values, containsAll(AlertCodes.monthlyReport));
       for (final String c in AlertCodes.monthlyReport) {
         expect(ContractCodes.byDomain['alert_code'], contains(c));
         expect(ContractCodes.domainsOf(c), <String>{'alert_code'}, reason: c);
       }
       final String src = _lib('labels/alert_codes.dart');
-      expect(src, contains('42종'));
       expect(src, contains('01 §59'));
     });
 

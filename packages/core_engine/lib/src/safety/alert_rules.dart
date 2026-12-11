@@ -85,6 +85,11 @@ const Map<String, AlertLevel> kAlertLevels = <String, AlertLevel>{
   //    낸 곳 = data_sync `raiseMonthlyReportPublishAlert`(그 달 이름 · daily_data 앞머리).
   AlertCodes.monthlyReportPublished: AlertLevel.p2,
   AlertCodes.monthlyReportReviewPending: AlertLevel.p2,
+  // 🆕 미결 409(계약 v1.52 · 01 §60 · 13 §8 R359) 바깥 백업 올리기 거부 3 — 잠정 P1(04 §5-1c 등재 = v1.52 · 04 §5-3 등급 행 = 제안 ·
+  //    `BACKUP_STALE` 과 같은 층 · 사다리 없음) · 낸 곳 = data_sync `DailyArchiveRun`(매일 아카이브 돌기만) · 🔴 바깥 지점마다 코드당 한 번.
+  AlertCodes.backupUploadTooLarge: AlertLevel.p1,
+  AlertCodes.backupUploadSecretBlocked: AlertLevel.p1,
+  AlertCodes.backupUploadConflict: AlertLevel.p1,
 };
 
 /// 코드의 등급 — 🔴 모르는 코드 = [ArgumentError](지어내지 않는다 · 잡 규약상 fail 핑).

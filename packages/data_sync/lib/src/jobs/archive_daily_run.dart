@@ -8,8 +8,12 @@
 //    건너뜀 · 전송 실패 = 보고 · 다음 깨어남에 다시 — FORK 를 빨리 본다) ④ 경보 = 무결성 · `DERIVED_FORK`(로컬 · 원격 · 바뀐 때만) ·
 //    `BACKUP_STALE` = 원격 **뒤** 판정(앞에서 재면 주말 뒤 첫 깨어남에 거짓 P1).
 // 🔴 `BACKUP_STALE` 기준(Z9) = 실전 ∧ 올리기 켬 → 바깥에 있는 마지막 지점(백업 폴더 `remote_point.json` · 없음 = 첫 스탬프) ·
-//    그 밖 = GITHUB `last_ok_at`(없음 = 첫 스탬프) — 지점이 바깥에 못 가면(크기 · 시크릿 · 충돌) 아카이브가 올라가도 26h 뒤 P1
-//    (닫힌 쪽 · 올리기 거부 전용 코드 = 🆕 미결 409 · 계약 1.52 · core 등급 표와 한 PR).
+//    그 밖 = GITHUB `last_ok_at`(없음 = 첫 스탬프) — 지점이 바깥에 못 가면(크기 · 시크릿 · 충돌) 아카이브가 올라가도 26h 뒤 P1(닫힌 쪽).
+// 🆕 계약 v1.52(01 §60 K495 · K496 · 01 §8 미결 409) — 그 거부 **그 순간** = 전용 알림 셋([backupUploadAlertCodeOf] · P1 · S09):
+//    스냅숏 `BACKUP_TOO_LARGE` · `BACKUP_SECRET_BLOCKED` · `BACKUP_REMOTE_CONFLICT` + 아카이브 기록 줄 시크릿 막음(할 일이 같다 →
+//    시크릿 코드). 🔴 경보 피로 = 같은 코드는 **바깥 지점이 새로 생길 때까지 한 번** — 기준점 = `BACKUP_STALE` 과 같은 «마지막 바깥 시각»
+//    (그 뒤에 같은 출처 · 같은 코드 행이 이미 있으면 0 · 기준점 없음 = 한 번 냈으면 0 · 고칠 수 없는 크기를 날마다 울리지 않는다).
+//    «지금 백업» · X1 4단계 = 화면 결과 줄(알림 0) · 모의 · 올리기 끔 = 스냅숏 거부 0(아카이브 시크릿 막음만).
 // 🔴 실패 = 로컬 · 원격 모두 `Exception` 만 받아 보고에 적는다(오류 = 던진다 · 프로그램 잘못) — 경보는 그래도 판정한다(조용한 실패 0).
 
 import 'dart:io';
@@ -24,12 +28,29 @@ import '../local/ledger_archive_writer.dart';
 import '../local/ledger_hash_stamper.dart'
     show LedgerHashStamper, ledgerLinesByDay;
 import '../migration/ledger_backup_points.dart' show remoteBackupPointOf;
-import '../migration/ledger_backup_remote.dart' show ArchiveRemote;
+import '../migration/ledger_backup_remote.dart'
+    show ArchiveRemote, BackupRemoteCodes;
 import 'archive_remote_sync_job.dart';
 import 'daily_archive_job.dart';
 
 /// 아카이브 경보 출처(`alert_event.source` — Supabase 짝 `derived_supabase`).
 const String kArchiveAlertSource = 'derived_github';
+
+/// 🆕 계약 v1.52(01 §60 K496 · 01 §8 미결 409) — 원격 보고 → 바깥 백업 올리기 거부 알림 코드(없음 = null · 순수).
+/// 🔴 화면 결과 축(`BackupUploadResultCodes`)과 다른 글자 · 받는 것 = 크기 · 시크릿 · 충돌만(되돌림 · 읽기 실패 · sha 어긋남 · 끔 = 0 —
+///    지점 만들기 · 받기 몫 · 설정 · 닫힌 쪽 `BACKUP_STALE`). 아카이브 기록 줄 시크릿 막음 = 시크릿 코드(할 일이 같다).
+String? backupUploadAlertCodeOf(ArchivePushReport? report) {
+  if (report == null) return null;
+  if (report.skipped == ArchivePushSkip.secretBlocked) {
+    return AlertCodes.backupUploadSecretBlocked;
+  }
+  return switch (report.snapshotReject) {
+    BackupRemoteCodes.tooLarge => AlertCodes.backupUploadTooLarge,
+    BackupRemoteCodes.secretBlocked => AlertCodes.backupUploadSecretBlocked,
+    BackupRemoteCodes.remoteConflict => AlertCodes.backupUploadConflict,
+    _ => null,
+  };
+}
 
 /// 로컬 몫을 돌리지 않은 까닭.
 enum ArchiveLocalSkip {
@@ -57,6 +78,7 @@ class DailyArchiveRunReport {
     this.remote,
     this.remoteFailed = false,
     this.backup,
+    this.uploadRejectAlert,
   });
 
   /// 기기 id · epoch 가 없어 아무것도 안 했다.
@@ -83,12 +105,16 @@ class DailyArchiveRunReport {
   /// 원격 뒤 백업 나이(스탬프 0 = null).
   final BackupAge? backup;
 
+  /// 🆕 v1.52(미결 409) — 이번에 낼 바깥 백업 올리기 거부 알림(거부 없음 · 이번 바깥 지점 뒤 이미 냄 = null).
+  final String? uploadRejectAlert;
+
   /// 낼 알림 코드(출처 [kArchiveAlertSource]).
   Set<String> get alerts => <String>{
     ...?local?.integrity.alerts,
     if ((local?.forkRaised ?? false) || (remote?.forkRaised ?? false))
       kDerivedForkAlertCode,
     if (backup?.stale ?? false) AlertCodes.backupStale,
+    if (uploadRejectAlert case final String code) code,
   };
 
   @override
@@ -197,7 +223,7 @@ class DailyArchiveRun {
         return DailyArchiveRunReport(
           localFailed: true,
           connected: remote != null,
-          backup: _backupAge(backupUpload, backupDir),
+          backup: _backupAge(_lastRemoteAt(backupUpload, backupDir)),
         );
       }
     }
@@ -228,14 +254,33 @@ class DailyArchiveRun {
         failed = true;
       }
     }
+    final DateTime? lastRemoteAt = _lastRemoteAt(backupUpload, backupDir);
     return DailyArchiveRunReport(
       local: local,
       localSkipped: skip,
       connected: port != null,
       remote: pushed,
       remoteFailed: failed,
-      backup: _backupAge(backupUpload, backupDir),
+      backup: _backupAge(lastRemoteAt),
+      uploadRejectAlert: _uploadRejectAlert(pushed, lastRemoteAt),
     );
+  }
+
+  // 🆕 v1.52(01 §60 K496 · 미결 409) — 올리기 거부 알림 · 🔴 경보 피로: 마지막 바깥 시각([since]) 뒤에 같은 출처 · 같은 코드 행이
+  // 이미 있으면 0(기준점 없음 = 한 번이라도 냈으면 0 · 읽지 못한 시각 = 낸 것으로 본다 — 되풀이보다 한 번 덜 우는 쪽).
+  String? _uploadRejectAlert(ArchivePushReport? pushed, DateTime? since) {
+    final String? code = backupUploadAlertCodeOf(pushed);
+    if (code == null) return null;
+    final ResultSet raised = _db.select(
+      'SELECT raised_at FROM alert_event WHERE code = ? AND source = ?',
+      <Object?>[code, kArchiveAlertSource],
+    );
+    for (final Row r in raised) {
+      final Object? v = r['raised_at'];
+      final DateTime? at = v is String ? DateTime.tryParse(v) : null;
+      if (since == null || at == null || !at.isBefore(since)) return null;
+    }
+    return code;
   }
 
   // 로컬 몫을 돌릴까(null = 돌린다).
@@ -270,26 +315,29 @@ class DailyArchiveRun {
     ).isNotEmpty;
   }
 
+  // 🔴 마지막 바깥 시각(Z9 · 원격 뒤에 잰다) — 실전 ∧ 올리기 켬 = 바깥 지점 · 그 밖 = GITHUB `last_ok_at`(없음 = null).
+  //    `BACKUP_STALE` 나이와 🆕 v1.52 올리기 거부 알림 한 번(409)이 같은 기준점을 쓴다.
+  DateTime? _lastRemoteAt(bool? backupUpload, Directory backupDir) {
+    if (!mode.isSim && backupUpload == true) {
+      final String? name = remoteBackupPointOf(backupDir);
+      return name == null ? null : backupSnapshotTimeOf(name);
+    }
+    final ResultSet ok = _db.select(
+      'SELECT last_ok_at FROM sync_state WHERE target = ?',
+      <Object?>[DerivedTarget.github.syncTarget],
+    );
+    final Object? v = ok.isEmpty ? null : ok.first['last_ok_at'];
+    return v is String ? DateTime.parse(v) : null;
+  }
+
   // 🔴 원격 뒤 백업 나이(Z9).
-  BackupAge? _backupAge(bool? backupUpload, Directory backupDir) {
+  BackupAge? _backupAge(DateTime? from) {
     final ResultSet first = _db.select(
       'SELECT created_at FROM ledger_daily_hash ORDER BY authored_date LIMIT 1',
     );
     final DateTime? firstAt = first.isEmpty
         ? null
         : DateTime.parse(first.first['created_at'] as String);
-    final DateTime? from;
-    if (!mode.isSim && backupUpload == true) {
-      final String? name = remoteBackupPointOf(backupDir);
-      from = name == null ? null : backupSnapshotTimeOf(name);
-    } else {
-      final ResultSet ok = _db.select(
-        'SELECT last_ok_at FROM sync_state WHERE target = ?',
-        <Object?>[DerivedTarget.github.syncTarget],
-      );
-      final Object? v = ok.isEmpty ? null : ok.first['last_ok_at'];
-      from = v is String ? DateTime.parse(v) : null;
-    }
     return backupAgeOf(
       nowUtc: clock.nowUtc(),
       lastRemoteOkAtUtc: from,
