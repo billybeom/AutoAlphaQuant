@@ -132,10 +132,10 @@ void main() {
         const ViewerCommandOpen(RunMode.live),
       );
       expect(
-        <String>[
-          for (final http.BaseRequest r in seen)
-            if (r.method == 'GET') r.url.pathSegments.last,
-        ],
+        seen
+            .where((http.BaseRequest r) => r.method == 'GET')
+            .map((http.BaseRequest r) => r.url.pathSegments.last)
+            .toList(),
         <String>['operator_run_mode', 'operator_lease'],
       );
       final ViewerWiring stale = viewerWiringOf(
