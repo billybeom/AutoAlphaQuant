@@ -292,7 +292,8 @@ void main() {
     bool archived = true,
   }) async {
     final Object? daily = await archive.runDaily();
-    if (archived) expect(daily, isNotNull);
+    // 금고 없음 = 일일 아카이브 0(null) · 있음 = 보고 하나.
+    expect(daily, archived ? isNotNull : isNull);
     clock.now = kst(2027, 1, 14, 10, 0);
     final SafetyActionResult s = await a.run(SafetyActionId.x1PlanStart);
     expect(s.reasonCode, isNull);
