@@ -12,6 +12,8 @@
 // 🆕 E11p3d-2c(R136) — `deviceRisk`: H-03 기기 측정(저장공간 · 배터리 상태 · 충전 횟수 · 온도 · 보안 패치) — 값만 · 임계 · 판정 = 엔진.
 // 🆕 리뷰 3차 G-2(미결 237) — `appBuild`: 이 앱 설치 판(versionName · versionCode · lastUpdateTime) — 골든 기록 지문 재료 · 값만.
 // 🆕 D9f2b2b(R349) — `scanQr`: X1 새 폰 받기 넘김 QR 읽기(Google 코드 스캐너 · 카메라 권한 0 · 결과 = 상태 + 글자 · `QrScanner`).
+// 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ) — `stopService`: X1 옛 폰 8단계 엔진 서비스 종료(FGS 만 내린다 · 엔진(EngineHost)은 프로세스에 남는다 —
+//    화면이 그 단계를 끝까지 적는다 · 알람 지우기 = Dart 가 먼저 `arm([])` · 다시 열면 FGS 가 다시 뜬다 = 미결 414).
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -137,6 +139,10 @@ internal object OpsChannel {
                 if (!EngineService.running) {
                     EngineService.wake(ctx, Wake(Wake.START, null, null, System.currentTimeMillis()))
                 }
+                r.success(null)
+            }
+            "stopService" -> {
+                ctx.stopService(Intent(ctx, EngineService::class.java))
                 r.success(null)
             }
             "arm" -> {

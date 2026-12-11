@@ -3,10 +3,16 @@
 import 'package:app_operator_android/platform/platform.dart';
 import 'package:core_engine/core_engine.dart'
     show BiometricOutcome, DeviceRiskFacts;
+import 'package:core_engine/testing.dart' show MemorySecretVault;
+import 'package:data_sync/data_sync.dart' show SupabaseAuth, SupabaseLeaseRpc;
 import 'package:domain_contracts/domain_contracts.dart'
     show BiometricPromptText, BiometricPurpose;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../engine/support.dart';
 
 const MethodChannel _ch = MethodChannel(OperatorChannelNames.ops);
 
@@ -227,6 +233,46 @@ void main() {
         reason: '$bad',
       );
     }
+  });
+
+  test('🆕 D9f2c(R355) — stopService = 인자 0 · 그 이름 하나', () async {
+    await AndroidOps().stopService();
+    expect(calls.single.method, 'stopService');
+    expect(calls.single.arguments, isNull);
+  });
+
+  test('🆕 D9f2c(R355) — X1 옛 폰 플랫폼 몫: 기기 id 없음 = null · 8단계 = 알람 비우기(빈 목록) 다음 서비스 내리기 · '
+      '🔴 은퇴 = 서버 부름 0(만들 때)', () async {
+    final List<http.Request> sent = <http.Request>[];
+    final http.Client net = MockClient((http.Request r) async {
+      sent.add(r);
+      return http.Response('', 599);
+    });
+    final MemorySecretVault vault = MemorySecretVault(<String, String>{});
+    final SupabaseLeaseRpc rpc = SupabaseLeaseRpc(
+      net,
+      vault,
+      SupabaseAuth(net, vault, clock: FakeClock(kst(2027, 1, 14, 10, 0))),
+    );
+    expect(
+      operatorX1PlanPlatform(rpc: rpc, ops: AndroidOps(), deviceId: null),
+      isNull,
+    );
+    final p = operatorX1PlanPlatform(
+      rpc: rpc,
+      ops: AndroidOps(),
+      deviceId: 'dev-a',
+    )!;
+    expect(calls, isEmpty);
+    await p.stopService();
+    expect(calls.map((MethodCall c) => c.method), <String>[
+      'arm',
+      'stopService',
+    ]);
+    expect(calls.first.arguments, <String, Object?>{
+      'items': <Map<String, Object?>>[],
+    });
+    expect(sent, isEmpty);
   });
 
   test('🆕 D9f2b2b(R349) — 넘김 QR 읽기 = 인자 0 · 상태 세 값 · 읽음만 글자 · 🔴 모르는 꼴 = 던진다(읽은 것을 지어내지 않는다) · '

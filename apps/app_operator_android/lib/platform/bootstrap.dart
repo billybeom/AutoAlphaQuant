@@ -69,6 +69,7 @@ import '../app/operator_runtime.dart';
 import '../app/operator_survival.dart'
     show OperatorSurvivalProbe, SurvivalAlarm;
 import '../app/operator_view.dart' show OperatorView;
+import '../app/operator_x1_plan.dart' show OperatorX1PlanPlatform;
 import '../app/operator_x1_receive.dart'
     show OperatorX1PlanReceive, operatorX1ReceivePorts;
 import '../app/secure_screen.dart' show SecureScreen;
@@ -399,6 +400,23 @@ SupabaseX1Emergency? operatorX1Emergency({
     ? null
     : SupabaseX1Emergency(rpc, sim, deviceId: deviceId, clock: clock);
 
+/// 🆕 D9f2c(R355 · 미결 374 ⓐ) — X1 옛 폰 7 · 8 · 9단계 · 재발급 플랫폼 몫(기기 id 없음 = null) — 은퇴 · 티켓 · 재발급 = [rpc]
+/// `device_retire`(첫 클레임 · 비상 · 받기와 같은 것) · 8단계 = 알람 비우기([AndroidOps.arm] 빈 목록) 다음 FGS 내리기
+/// ([AndroidOps.stopService] · 엔진은 프로세스에 남는다 · 다시 열면 FGS 가 다시 뜬다 = 미결 414).
+OperatorX1PlanPlatform? operatorX1PlanPlatform({
+  required SupabaseLeaseRpc rpc,
+  required AndroidOps ops,
+  required String? deviceId,
+}) => deviceId == null
+    ? null
+    : OperatorX1PlanPlatform(
+        retire: rpc.retire,
+        stopService: () async {
+          await ops.arm(const <AlarmItem>[]);
+          await ops.stopService();
+        },
+      );
+
 /// 🆕 D9f2a(R344 · 미결 374 ⓒ) — X1 계획 이전 새 폰 받기(기기 id 없음 = null) — 원장 폴더 [ledgerDir] = 엔진 원장 폴더 ·
 /// [rpc] = 첫 클레임 · 비상과 같은 것 · 원격 = o_08 저장소 이름 파일 [repo] + 금고 [vault] 토큰(받을 때마다 다시 읽는다).
 OperatorX1PlanReceive? operatorX1PlanReceive({
@@ -642,6 +660,12 @@ Future<OperatorRuntime?> openOperatorRuntime({
         markerDirectory: files.markerDirectory,
         trusted: trusted,
         clock: clock,
+      ),
+      // 🆕 D9f2c(R355) — X1 옛 폰 7 · 8 · 9단계 · 재발급(같은 리스 RPC · 8단계 = 알람 비우기 + FGS 내리기).
+      x1PlanPlatform: operatorX1PlanPlatform(
+        rpc: leaseRpc,
+        ops: ops,
+        deviceId: deviceId,
       ),
       deviceLedger: deviceLedger,
       supabaseRoundTrip: operatorRoundTrip(

@@ -95,6 +95,26 @@ abstract final class X1ScreenTexts {
   static String ticketLine(String backupDay, String chain8) =>
       '백업 $backupDay · 체인 $chain8';
 
+  // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓑ ⓕ) — 넘김 QR 칸(운영 앱 플랫폼 칸 · 표본 없음 = 사실 문장 · 🔴 QR 에 실린 글자는 어디에도 싣지 않는다).
+  /// QR 그림 읽어 주기 이름(실린 글자가 아니다).
+  static const String ticketQrLabel = '넘김 QR';
+
+  /// 재발급 버튼(같은 `device_retire` · 새 논스 · 만료를 덮는다).
+  static const String ticketReissueButton = 'QR 다시 받기';
+
+  /// 이 폰 메모리에 티켓이 없다(앱을 다시 열었다 — 🔴 티켓은 원장 · 금고에 남기지 않는다).
+  static const String ticketNotHeld = 'QR 은 앱을 다시 열면 사라집니다 — «QR 다시 받기»를 누르십시오';
+
+  /// 만료(이 폰 시각으로 가린다 · 판정 = 서버).
+  static const String ticketExpired = 'QR 유효 시간이 지났습니다 — «QR 다시 받기»를 누르십시오';
+
+  /// 재발급 접수.
+  static const String ticketReissued = '새 QR 을 받았습니다 — 새 폰에서 이 QR 을 읽으십시오';
+
+  /// 재발급이 끝나지 않음(던짐 — 서버에 닿았는지 모른다 · 다시 = 새 논스).
+  static const String ticketReissueUnfinished =
+      'QR 을 다시 받지 못했습니다 — 연결을 확인하고 다시 누르십시오';
+
   /// 단계 이름(차례 = [PlanStep]).
   static const List<String> planStepNames = <String>[
     '주문 동결',
@@ -466,6 +486,13 @@ abstract final class X1ScreenTexts {
     BackupResultCodes.sqliteIntegrity ||
     BackupResultCodes.chainInvalid => '받은 백업을 읽을 수 없습니다',
     BackupResultCodes.schemaSkew => '이 앱 판으로는 이 백업을 열 수 없습니다',
+    // 🆕 D9f2c(R355 · 01 §8 미결 381 ⓑ) — 옛 폰 4 · 7 · 9단계 · 재발급 바깥 재료(표본 `x1/x1_plan_step_results` 에서 «(합성)»만 뺀 것).
+    X1PlanStepResultCodes.backupPushFailed =>
+      '백업을 바깥 저장소에 올리지 못했습니다 — 지점은 이 폰에 남아 있습니다 · 다시 하십시오',
+    X1PlanStepResultCodes.backupNotUploaded => '이번 백업이 바깥 저장소에 없습니다 — 다시 하십시오',
+    X1PlanStepResultCodes.backupNotConfirmed => '바깥 저장소의 백업이 이 폰의 백업과 다릅니다',
+    X1PlanStepResultCodes.retireNotMigrated =>
+      '서버에 기기 은퇴 기능이 아직 없습니다 — 서버 이주 SQL 을 붙인 뒤 다시 하십시오',
     _ => '진행하지 않았습니다',
   };
 }
@@ -1374,6 +1401,9 @@ const Set<String> _retryable = <String>{
   X1StepBlockCodes.openOrders,
   // 🆕 D9f2a(R344) — 받기 전송 실패(바뀐 것 0 · 같은 QR 로 다시).
   X1ReceiveLocalCodes.backupFetchFailed,
+  // 🆕 D9f2c(R355 · 381 ⓑ · 표본 retryable) — 4단계 전송 실패 · 원격 없음(지점은 이 폰에 남는다 · 다시).
+  X1PlanStepResultCodes.backupPushFailed,
+  X1PlanStepResultCodes.backupNotUploaded,
   X1StepBlockCodes.unknownOrders,
   X1StepBlockCodes.reconNotZero,
   SafetyCommonResultCodes.trustedTimeUnknown,

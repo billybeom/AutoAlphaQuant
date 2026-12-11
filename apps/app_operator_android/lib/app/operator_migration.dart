@@ -11,6 +11,8 @@
 // 🔴 막힘(지어내지 않는다 — 오류): 새 폰 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
+// 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ ⓑ) — 옛 폰 4~9단계 = `OperatorX1Plan`(재료 · 티켓 보관 · 문 = 같은 값) · 재료 없음 = «아직 열리지 않았다» ·
+//    🔴 문 = core `kX1PlanOpenThrough` 그대로(풀기 = 발주자 두 폰 실기기 시험 뒤 따로) · 화면 = 메모리 티켓이 바뀌면 다시 읽는다.
 
 import 'dart:async';
 import 'dart:math' show Random;
@@ -64,6 +66,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'operator_runtime.dart';
 import 'operator_view.dart';
+import 'operator_x1_plan.dart' show OperatorX1Plan;
 import 'operator_x1_receive.dart' show OperatorX1PlanReceive, x1ReceiveClaimed;
 import 'view_stream.dart';
 
@@ -104,9 +107,13 @@ class OperatorMigrationRepository implements MigrationRepository {
     this._rt, {
     this.tick = const Duration(minutes: 1),
     this.planReceiveScanSlot = false,
+    this.plan,
   });
 
   final OperatorRuntime _rt;
+
+  /// 🆕 D9f2c — 옛 폰 티켓 보관(메모리 티켓 = 카드 · QR 칸 재료 · 바뀌면 다시 읽는다 · 없음 = 저널 칸만).
+  final OperatorX1Plan? plan;
 
   /// 다시 읽는 주기.
   final Duration tick;
@@ -123,18 +130,56 @@ class OperatorMigrationRepository implements MigrationRepository {
     clock: _rt.clock,
   );
 
+  X1PlanWizardVm _wizard(OperatorView v) =>
+      _screens(v.db, v).planWizard(held: plan?.held.value);
+
   @override
   Stream<X1PlanWizardVm> watchPlanWizard() => followView<X1PlanWizardVm>(
     view: _rt.view,
-    changes: (OperatorView v) => watchLedgerQuery<X1PlanWizardVm>(
-      v.db,
-      kX1WatchedTables,
-      () => _screens(v.db, v).planWizard(),
+    changes: (OperatorView v) => _withHeld(
+      watchLedgerQuery<X1PlanWizardVm>(
+        v.db,
+        kX1WatchedTables,
+        () => _wizard(v),
+      ),
+      () => _wizard(v),
     ),
-    now: (OperatorView v) => _screens(v.db, v).planWizard(),
+    now: _wizard,
     tick: tick,
     noView: () => StateError('기기 이전: 화면 상태 없음(온보딩 전)'),
   );
+
+  // 🆕 D9f2c — 원장 바뀜 + 메모리 티켓 바뀜(9단계 · 재발급 — 원장 쓰기 0)을 한 흐름으로.
+  Stream<X1PlanWizardVm> _withHeld(
+    Stream<X1PlanWizardVm> ledger,
+    X1PlanWizardVm Function() read,
+  ) {
+    final Listenable? held = plan?.held;
+    if (held == null) return ledger;
+    late final StreamController<X1PlanWizardVm> c;
+    StreamSubscription<X1PlanWizardVm>? sub;
+    void reread() {
+      if (c.isClosed) return;
+      try {
+        c.add(read());
+      } on Object catch (e, st) {
+        c.addError(e, st);
+      }
+    }
+
+    c = StreamController<X1PlanWizardVm>(
+      onListen: () {
+        sub = ledger.listen(c.add, onError: c.addError);
+        held.addListener(reread);
+      },
+      onCancel: () async {
+        held.removeListener(reread);
+        await sub?.cancel();
+        await c.close();
+      },
+    );
+    return c.stream;
+  }
 
   // 🆕 D9f2a(R344) — live 원장은 읽을 때마다 다시 찾는다(받기 = 이 화면에 머문 채 live 가 생긴다) · 받기 접수 = 바뀜 원천을
   //    live 로 갈아 끼운다(새 원천이 곧바로 한 번 읽는다).
@@ -260,11 +305,17 @@ class _OperatorGoldenSelfTest implements GoldenSelfTest {
 
 /// X1 안전 동작(operator · `OperatorSafetyActions.run` 이 X1 id 를 넘긴다).
 class OperatorMigrationActions {
-  /// 만든다 — [random] = 명령 id 원천(안전 동작과 같은 것).
-  OperatorMigrationActions(this._rt, this._random);
+  /// 만든다 — [random] = 명령 id 원천(안전 동작과 같은 것) · 🆕 D9f2c [plan] = 옛 폰 4~9단계 재료 · 티켓 보관 · 문(없음 = core 문 ·
+  /// 4단계부터 «아직 열리지 않았다»).
+  OperatorMigrationActions(this._rt, this._random, {this.plan});
 
   final OperatorRuntime _rt;
   final Random _random;
+
+  /// 🆕 D9f2c — 옛 폰 4~9단계(같은 인스턴스가 티켓을 쥔다).
+  final OperatorX1Plan? plan;
+
+  bool _open(PlanStep step) => plan?.open(step) ?? x1PlanStepOpen(step);
 
   static Future<SafetyActionResult> _closed(String what) =>
       Future<SafetyActionResult>.error(
@@ -366,14 +417,17 @@ class OperatorMigrationActions {
     final String? device = _rt.deviceId;
     if (device == null) throw StateError('기기 이전: 이 기기 id 없음');
     final String run = _commandId(args);
-    final SqliteX1PlanStepper s = SqliteX1PlanStepper(
-      v.db,
-      deviceId: device,
-      runMode: v.flags.runMode,
-      trusted: _rt.trusted,
-      clock: _rt.clock,
-      watchdog: _rt.watchdogRemote,
-    );
+    final OperatorX1Plan? p = plan;
+    final SqliteX1PlanStepper s =
+        p?.stepper(v, device) ??
+        SqliteX1PlanStepper(
+          v.db,
+          deviceId: device,
+          runMode: v.flags.runMode,
+          trusted: _rt.trusted,
+          clock: _rt.clock,
+          watchdog: _rt.watchdogRemote,
+        );
     if (id == SafetyActionId.x1PlanStart) {
       if (v.flags.runMode != RunMode.live) {
         return _result(id, run, MigrationStartCodes.liveOnly);
@@ -394,12 +448,22 @@ class OperatorMigrationActions {
     if (id == SafetyActionId.x1PlanAbort) {
       return _result(id, run, s.abort(runId, step));
     }
-    if (!x1PlanStepOpen(step)) return _closed('X1 ${step.wire}');
-    return _result(
-      id,
-      run,
-      await s.step(runId, step, operatingMode: v.flags.operatingMode),
-    );
+    if (!_open(step)) return _closed('X1 ${step.wire}');
+    if (step.index < PlanStep.backupChecksum.index) {
+      return _result(
+        id,
+        run,
+        await s.step(runId, step, operatingMode: v.flags.operatingMode),
+      );
+    }
+    // 🆕 D9f2c — 4~9단계 = 재료가 모일 때만(없음 = 진행기 부름 0 · 쓰기 0).
+    final ({String? code})? r = p == null
+        ? null
+        : await p.step(v, device, runId, step);
+    if (r == null) {
+      return _closed('X1 ${step.wire}(백업 원격 · 금고 · 은퇴 · TTL 재료 없음)');
+    }
+    return _result(id, run, r.code);
   }
 
   Future<SafetyActionResult> _recoveryStep(Map<String, String> args) async {

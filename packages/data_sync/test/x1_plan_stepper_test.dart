@@ -767,6 +767,94 @@ void main() {
       },
     );
 
+    test('🆕 D9f2c(374 ⓑ) 화면 카드 = 메모리 티켓(같은 run) > 저널 칸(⑨ 만료 + ④ 날 · 체인) · 다른 run 티켓 = 저널 · 칸 깨짐 = 카드 0 · '
+        '끝나기 전 = 카드 0 · 🔴 화면에 페이로드 · 논스 0 · 마지막 run = latestRunId', () async {
+      X1PlanWizardVm wizard({({String runId, TransferTicket ticket})? held}) =>
+          SqliteX1Screens(
+            db,
+            deviceId: _dev,
+            runMode: RunMode.live,
+            operatingMode: OperatingMode.autoTrade,
+            trusted: trusted,
+            clock: clock,
+          ).planWizard(held: held);
+
+      final SqliteX1PlanStepper s = stepper();
+      final String run = await toStep(s, PlanStep.serviceStopped);
+      expect(s.latestRunId(), run);
+      expect(wizard().ticket, isNull, reason: '끝나기 전');
+      // 🔴 끝나기 전 = 같은 run 메모리 티켓이 넘어와도 카드 0(9단계가 끝나야 QR 이 선다).
+      final TransferTicket early = TransferTicket.parse(
+        '{"id":"xt-early","sha256":"${'a' * 64}","chain":"${'b' * 64}",'
+        '"date":"2026-11-02","nonce":"${'n' * 43}","exp":"2026-11-03T01:40:00.000Z"}',
+      );
+      expect(
+        wizard(held: (runId: run, ticket: early)).ticket,
+        isNull,
+        reason: '끝나기 전 · 메모리 티켓',
+      );
+      final DateTime exp9 = DateTime.utc(2026, 11, 3, 1, 40);
+      retire.next = LeaseRpcResult.answered(
+        code: null,
+        epoch: _epoch,
+        expiresAtUtc: exp9,
+      );
+      expect(await go(s, run, PlanStep.ticketIssued), isNull);
+      final Map<String, Object?> b = detailOf(run, PlanStep.backupChecksum);
+      final String chain8 = (b['chain']! as String).substring(0, 8);
+
+      // 저널 칸만(앱을 다시 열었다 — 메모리 티켓 없음).
+      final X1TicketCard j = wizard().ticket!;
+      expect(j.ticketSlotId, X1SlotIds.ticketQrDisplay);
+      expect(j.expiresText, '10:40 까지 유효');
+      expect(j.lines, <String>['백업 ${b['date']} · 체인 $chain8']);
+
+      // 재발급(저널 쓰기 0) → 메모리 티켓 = 새 만료 → 카드 = 메모리.
+      retire.next = LeaseRpcResult.answered(
+        code: null,
+        epoch: _epoch,
+        expiresAtUtc: DateTime.utc(2026, 11, 3, 2, 55),
+      );
+      expect(await s.reissueTicket(run), isNull);
+      final TransferTicket t = s.ticket!;
+      final X1TicketCard h = wizard(held: (runId: run, ticket: t)).ticket!;
+      expect(h.expiresText, '11:55 까지 유효');
+      expect(h.lines, j.lines);
+      expect('${h.expiresText}${h.lines}', isNot(contains(t.nonce)));
+      // 다른 run 의 메모리 티켓 = 쓰지 않는다(저널 칸).
+      expect(
+        wizard(held: (runId: 'run-other', ticket: t)).ticket!.expiresText,
+        j.expiresText,
+      );
+
+      // 칸 깨짐 = 카드 0(지어내지 않는다).
+      for (final String bad in <String>[
+        '{"ticket_id":"x"}',
+        '{"ticket_id":"x","expires_at":"아님"}',
+        'not-json',
+      ]) {
+        db.execute(
+          "UPDATE migration_step SET detail_json = ? WHERE step = ? AND state = 'DONE'",
+          <Object?>[bad, PlanStep.ticketIssued.wire],
+        );
+        expect(wizard().ticket, isNull, reason: bad);
+      }
+      db.execute(
+        "UPDATE migration_step SET detail_json = ? WHERE step = ? AND state = 'DONE'",
+        <Object?>[
+          '{"ticket_id":"x","expires_at":"${exp9.toIso8601String()}"}',
+          PlanStep.ticketIssued.wire,
+        ],
+      );
+      expect(wizard().ticket, isNotNull);
+      db.execute(
+        "UPDATE migration_step SET detail_json = '{\"name\":\"x\",\"chain\":\"abc\",\"date\":\"2026-11-02\"}' "
+        "WHERE step = ? AND state = 'DONE'",
+        <Object?>[PlanStep.backupChecksum.wire],
+      );
+      expect(wizard().ticket, isNull, reason: '체인 8자 미만');
+    });
+
     test('그만둔 이전 재발급 = X1_STEP_OUT_OF_ORDER(호출 0)', () async {
       final SqliteX1PlanStepper s = stepper();
       final String run = await toReconZero(s);
@@ -821,6 +909,26 @@ void main() {
         'X1_BACKUP_NOT_CONFIRMED',
         'X1_RETIRE_NOT_MIGRATED',
       });
+    });
+
+    test('🆕 381 ⓐ(R355) 넷 = 계약 X1PlanStepResultCodes 전량(이름마다 같은 글자 · 엔진 집합 = 계약 values)', () {
+      expect(
+        X1PlanStepCodes.backupPushFailed,
+        X1PlanStepResultCodes.backupPushFailed,
+      );
+      expect(
+        X1PlanStepCodes.backupNotUploaded,
+        X1PlanStepResultCodes.backupNotUploaded,
+      );
+      expect(
+        X1PlanStepCodes.backupNotConfirmed,
+        X1PlanStepResultCodes.backupNotConfirmed,
+      );
+      expect(
+        X1PlanStepCodes.retireNotMigrated,
+        X1PlanStepResultCodes.retireNotMigrated,
+      );
+      expect(X1PlanStepCodes.values, X1PlanStepResultCodes.values);
     });
   });
 }

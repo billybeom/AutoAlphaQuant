@@ -5,6 +5,7 @@
 // 🆕 E11p3d-5g(R142) — 기기 id(`deviceId` · 백업 제외 자리 · 꼴 = UUID v4 소문자 · 꼴이 틀리면 거부 — 정체성을 지어내지 않는다).
 // 🆕 E11p3d-2c(R136) — H-03 기기 측정(`deviceRisk` · 값만 · 임계 · 판정 · 문구 = 엔진 `deviceRiskVmOf`).
 // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ) — X1 넘김 QR 읽기(`scanQr` · Google 코드 스캐너 · 카메라 권한 0 · 읽은 글자 = 부른 곳에 한 번).
+// 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ) — X1 옛 폰 8단계 서비스 종료(`stopService` · FGS 만 · 엔진 = 프로세스에 남는다).
 
 import 'package:core_engine/core_engine.dart'
     show BiometricOutcome, DeviceRiskFacts, biometricOutcomeOfWire;
@@ -366,6 +367,9 @@ class AndroidOps {
 
   /// FGS 를 띄운다(이미 돌면 아무 일 없음).
   Future<void> startService() => _ch.invokeMethod<void>('startService');
+
+  /// 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ) — X1 옛 폰 8단계: FGS 를 내린다(엔진은 프로세스에 남는다 · 알람 지우기 = 먼저 [arm] 빈 목록).
+  Future<void> stopService() => _ch.invokeMethod<void>('stopService');
 
   /// 알람 계획을 통째로 바꾼다 — 정확하게 걸렸으면 true.
   Future<bool> arm(List<AlarmItem> items) async =>
