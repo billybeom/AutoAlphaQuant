@@ -11,6 +11,8 @@
 // 🔴 표지(킬스위치 칸) = 계약 `RunModeText` «운영 폰 실행 모드 · 실전»(가운데 점 = 조립 몫 — 계약 주석) · 닫힘 = 그 계약 한 줄 ·
 //    첫 값 전 = `ModeMarkerText.unknown`(R347 막힌 표지 그대로).
 // 🔴 이 앱은 조립만 한다 — 판정은 `read_model_client` · 글자는 계약(금지 2항 · 코드 → 문구 매핑 0).
+// 🆕 R357(01 §8 미결 413 ⓐ) 판정 스트림 = 뿌리(`viewer_run_mode.dart`)가 실행 모드 읽기(`watchRunMode`) 하나를 이 칸의 화면 모드와
+//    견준 것(`viewerCommandGateFor`) — 화면 모드가 운영 폰 실행 모드를 따르므로 평소 = 열림 · 모드가 바뀌면 칸째 새로 짓는다.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show CommandApi, ModeMarkerText, RunMode, RunModeText, ViewerGateNotice;
@@ -33,7 +35,7 @@ typedef ViewerCommands = ({
   Stream<ViewerCommandGate> Function() gate,
 });
 
-/// 명령 판정 — 값만 온다(못 읽음 = 닫힘 값 · `watchCommandGate`) · 조립(`viewerCommandOverrides`)이 넣는다.
+/// 명령 판정 — 값만 온다(못 읽음 = 닫힘 값 · 🆕 R357 뿌리가 실행 모드 읽기를 견준 것) · 조립(`viewerCommandOverrides`)이 넣는다.
 final StreamProvider<ViewerCommandGate> viewerCommandGateProvider =
     StreamProvider<ViewerCommandGate>(
       (Ref ref) => throw UnimplementedError(

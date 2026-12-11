@@ -39,7 +39,10 @@ Future<_GateFeed> _pump(WidgetTester tester) async {
     ProviderScope(
       overrides: <Override>[
         ...viewerAppOverrides(
-          ViewerReadModels(source: StallSource(), mode: viewerReadMode),
+          ViewerReadModels(
+            source: StallSource(),
+            mode: viewerScreenModeBeforeKnown,
+          ),
           clock: const ViewerDeviceClock(),
           commands: stallCommands(),
         ),
