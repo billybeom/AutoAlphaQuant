@@ -24,25 +24,28 @@ class OperatorStub extends StatelessWidget {
   Widget build(BuildContext context) {
     final LedgerOpenRefused? refused = this.refused;
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text('AutoAlphaQuant / operator'),
-              if (refused != null)
-                for (final String line in <String>[
-                  LedgerOpenRefusalText.title,
-                  LedgerOpenRefusalText.keepData,
-                  refused.guide.todo,
-                  refused.code,
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Text(line, textAlign: TextAlign.center),
-                  ),
-            ],
+      // AppBar 가 없는 화면 — 위 상태 바 · 아래 내비게이션 바 둘 다 피한다(Android 15+ edge-to-edge).
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Text('AutoAlphaQuant / operator'),
+                if (refused != null)
+                  for (final String line in <String>[
+                    LedgerOpenRefusalText.title,
+                    LedgerOpenRefusalText.keepData,
+                    refused.guide.todo,
+                    refused.code,
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(line, textAlign: TextAlign.center),
+                    ),
+              ],
+            ),
           ),
         ),
       ),

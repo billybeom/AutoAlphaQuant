@@ -554,6 +554,52 @@ void main() {
     expect(fakeJournal.calls.last['rebalanceEventId'], equals(reId));
   });
 
+  // ─── ③f filter sheet clears the system navigation bar ───────────────────
+
+  testWidgets('③f filter sheet list pads past the system navigation bar', (
+    WidgetTester tester,
+  ) async {
+    // Android 15+ edge-to-edge: gesture/3-button bar = bottom view padding.
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+
+    await _pump(
+      tester,
+      result: journal30,
+      safety: _normalSafety(),
+      rangePresets: rangePresets4,
+      filterCatalog: filterCatalog,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(JournalLabels.filter));
+    await tester.pumpAndSettle();
+
+    final ListView sheetList = tester.widget<ListView>(
+      find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.byType(ListView),
+      ),
+    );
+    expect(sheetList.padding, const EdgeInsets.fromLTRB(16, 16, 16, 16 + 48));
+
+    // The apply button, scrolled to the end, sits above the bar.
+    final Finder sheetScroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text(JournalLabels.filterApply),
+      120,
+      scrollable: sheetScroll,
+    );
+    await tester.drag(sheetScroll, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text(JournalLabels.filterApply)).bottom,
+      lessThanOrEqualTo(844 - 48),
+    );
+  });
+
   // ─── ③e A14 — filter reset clears rebalanceEventId ──────────────────────
 
   testWidgets('③e filter reset clears rebalanceEventId too', (
