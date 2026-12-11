@@ -74,6 +74,7 @@ import '../secret/secret_handoff.dart' show ClipboardJanitor, SecretHandoff;
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_onboarding.dart' show OnboardingProbe;
 import 'operator_view.dart';
+import 'operator_x1_plan.dart' show OperatorX1PlanPlatform;
 import 'operator_x1_receive.dart' show OperatorX1PlanReceive;
 import 'secure_screen.dart';
 import 'view_stream.dart';
@@ -112,6 +113,7 @@ class OperatorRuntime {
     this.firstClaim,
     this.x1Emergency,
     this.x1PlanReceive,
+    this.x1PlanPlatform,
     this.deviceLedger,
     this.supabaseRoundTrip,
     this.leaseRemote,
@@ -213,6 +215,10 @@ class OperatorRuntime {
 
   /// 🆕 D9f2a(R344 · 미결 374 ⓒ) — X1 계획 이전 새 폰 받기(없음 = 기기 id 없음 · 플랫폼 밖 → 받기 준비 화면 0 · 막힘 문장 그대로).
   final OperatorX1PlanReceive? x1PlanReceive;
+
+  /// 🆕 D9f2c(R355 · 미결 374 ⓐ) — X1 옛 폰 7 · 8 · 9단계 · 재발급 플랫폼 몫(`device_retire` · 알람 비우기 + FGS 내리기 · 없음 = 기기 id
+  /// 없음 · 플랫폼 밖 → 4단계부터 재료 없음 = «아직 열리지 않았다»).
+  final OperatorX1PlanPlatform? x1PlanPlatform;
 
   /// 🆕 R248 — R-01 기기 원장 읽기(`app_device` · `operator_lease` · 같은 로그인 세션 · 읽기만 · 없음 = 로그인 구현 없음 ·
   /// 플랫폼 밖 → O-00 «기존 계정에서 다시 시작하기» 링크 없음).

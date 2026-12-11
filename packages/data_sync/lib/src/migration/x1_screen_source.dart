@@ -144,8 +144,13 @@ class SqliteX1Screens {
         lease: SqliteLeaseGate(db, mode: _runMode, clock: _clock),
       );
 
-  /// 🔴 옛 폰 마법사(`x1Migration`).
-  X1PlanWizardVm planWizard({String? lockedLabel}) {
+  /// 🔴 옛 폰 마법사(`x1Migration`) — 🆕 D9f2c(R355 · 01 §8 미결 374 ⓑ) [held] = 부르는 쪽 메모리의 티켓(진행기 ⑨ · 재발급 —
+  /// 그 이전 run 일 때만 쓴다) · 없으면 저널 칸(⑨ 만료 + ④ 날 · 체인)으로 카드만 낸다(🔴 앱 재시작 뒤에도 카드 · QR 칸 · 재발급 길이
+  /// 남는다 — 페이로드 · 논스는 원장에 없다).
+  X1PlanWizardVm planWizard({
+    String? lockedLabel,
+    ({String runId, TransferTicket ticket})? held,
+  }) {
     final Database? db = _db;
     final String? id = deviceId;
     final DateTime now = _clock.nowUtc();
@@ -185,9 +190,57 @@ class SqliteX1Screens {
         progress: progress,
         stepFacts: active ? migrationPlanFactsOf(db) : null,
         windowOpenedAtUtc: active ? _openWindowAt(db, runId!) : null,
+        ticket: active && progress.complete
+            ? _ticketFactsOf(db, runId!, held)
+            : null,
         lockedLabel: lockedLabel,
       ),
     );
+  }
+
+  // 🆕 D9f2c — 티켓 카드 재료: 메모리 티켓(같은 run) > 저널 칸(⑨ `expires_at` + ④ `date` · `chain`) · 못 읽음 = null(카드 0).
+  static X1TicketFacts? _ticketFactsOf(
+    Database db,
+    String runId,
+    ({String runId, TransferTicket ticket})? held,
+  ) {
+    if (held != null && held.runId == runId) {
+      final TransferTicket t = held.ticket;
+      return X1TicketFacts(
+        expiresAtUtc: t.expiresAtUtc,
+        backupAuthoredDate: t.authoredDate,
+        chainHash: t.chainHash,
+      );
+    }
+    final Object? issued = _doneDetail(db, runId, PlanStep.ticketIssued);
+    final Object? backup = _doneDetail(db, runId, PlanStep.backupChecksum);
+    if (issued is! Map<String, Object?> || backup is! Map<String, Object?>) {
+      return null;
+    }
+    final Object? exp = issued['expires_at'];
+    final Object? date = backup['date'];
+    final Object? chain = backup['chain'];
+    final DateTime? at = exp is String ? DateTime.tryParse(exp) : null;
+    if (at == null || date is! String || chain is! String) return null;
+    if (chain.length < 8) return null;
+    return X1TicketFacts(
+      expiresAtUtc: at.toUtc(),
+      backupAuthoredDate: date,
+      chainHash: chain,
+    );
+  }
+
+  static Object? _doneDetail(Database db, String runId, PlanStep step) {
+    final ResultSet r = db.select(
+      "SELECT detail_json FROM migration_step WHERE run_id = ? AND step = ? AND state = 'DONE'",
+      <Object?>[runId, step.wire],
+    );
+    if (r.isEmpty) return null;
+    try {
+      return jsonDecode(r.single['detail_json'] as String? ?? 'null');
+    } on FormatException {
+      return null;
+    }
   }
 
   /// 🔴 새 폰 복구(`x1MigrationPlan` · `x1MigrationEmergency`) — [observation] · [ladder] = 운영 설정(없음 = 게이트 · RECOVERY_FULL 판정 0) ·
@@ -334,6 +387,9 @@ class SqliteX1PlanStepper {
 
   /// 🆕 이 진행기가 마지막으로 낸 이전 티켓(⑨ · [reissueTicket] · 없으면 null) — 🔴 메모리만(원장 · 로그 0).
   TransferTicket? get ticket => _ticket;
+
+  /// 🆕 D9f2c(R355) — 이 기기의 마지막 이전 run(없음 = null · 저널 깨짐 = 던진다) — 재발급이 어느 이전인지 고를 때.
+  String? latestRunId() => _journal.latestRunId();
 
   SqliteLeaseGate get _lease =>
       SqliteLeaseGate(_db, mode: _runMode, clock: _clock);

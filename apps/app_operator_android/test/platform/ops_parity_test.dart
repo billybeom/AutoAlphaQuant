@@ -68,6 +68,7 @@ void main() {
       'biometricSign',
       'clearFgs',
       'scanQr',
+      'stopService',
     ]) {
       expect(c, contains('"$m" ->'), reason: m);
     }
@@ -211,6 +212,25 @@ void main() {
     for (final String k in <String>['title', 'subtitle', 'cancel']) {
       expect(c, contains('call.argument<String>("$k")'), reason: k);
     }
+  });
+
+  test('🆕 D9f2c(R355 · 374 ⓐ) stopService = 엔진 서비스만 내린다(엔진 · 알람 손대지 않음 — 알람 = Dart 가 먼저 arm 빈 목록) · '
+      'EngineService 가 엔진을 부수지 않는다(화면이 8단계를 끝까지 적는다)', () {
+    final String c = _read('$_kt/ops/OpsChannel.kt');
+    final int at = c.indexOf('"stopService" ->');
+    final String body = c.substring(at, c.indexOf('\n            }', at));
+    expect(
+      body,
+      contains('ctx.stopService(Intent(ctx, EngineService::class.java))'),
+    );
+    expect(body, contains('r.success(null)'));
+    expect(body, isNot(contains('AlarmPlanner')));
+    expect(body, isNot(contains('EngineHost')));
+    final String svc = _read('$_kt/ops/EngineService.kt');
+    final int d = svc.indexOf('override fun onDestroy()');
+    final String destroy = svc.substring(d, svc.indexOf('\n    }', d));
+    expect(destroy, isNot(contains('destroy(')));
+    expect(destroy, isNot(contains('EngineHost')));
   });
 
   test('🔴 D9f2b2b(R349) 넘김 QR 읽기 — 상태 세 값 = Dart 가 읽는 값 · 응답 키 · QR 만 · Google 코드 스캐너(판 고정) · '

@@ -19,6 +19,7 @@
 | `data_sync` | Claude (M4·X1·X4·X5) | ● 읽기+쓰기 | **—** 🆕 operator 전용(설계 13 §8 R53 · 지도 D1) | — |
 | 🆕 `read_model_client` | Claude (M4-7·M4-8) | — | ● **읽기 전용**(읽기 모델 · 버전 게이트 · 뒤에 명령 INSERT 4종 · 🆕 R351 신뢰 시각 = 읽기 응답 `Date`) | — |
 | 🆕 `http`(외부) | — | ● 🆕 E11p3a(healthchecks 어댑터의 `http.Client`) | ● 🆕 R347(읽기 · 세션 원천에 넣을 `http.Client` 를 조립이 만든다 — `read_model_client` 와 같은 범위 · 새 패키지 0 · 🆕 R351 표에 반영 · 01 §8 미결 393) | — |
+| 🆕 `qr`(외부 · **4.0.1 고정** · BSD-3-Clause · 순수 Dart · 의존 `meta` 하나) | — | ● 🆕 D9f2c(R355 · 01 §8 미결 374 ⓕ · 342 ⓓ) — X1 넘김 QR · S06 페어링 QR **인코더만**(그림 = 이 앱 `lib/safety/qr_code_view.dart` `CustomPainter` · 플랫폼 채널 0) · 🔴 `ui_*` 금지(경계 [C-3] — 조립 앱만) | — | — |
 | `ui_journal` | 다른 AI (M6) | ● | ⚠️ **`J-3` 사전 저널 폼 제외**(T-3) · 🆕 v1.2 `J-3R` 읽기 뷰(`JournalReadView`)는 **포함** · 🆕 v1.7 `J-4` blind 리뷰(`JournalBlindReview` · **배럴 쪽** — 명령 주입 `journalBlindReviewCommandApiProvider` 는 `blind_review.dart` 안 · 뷰어 허용 4종의 `BLIND_REVIEW_SCORE` · 01 §16)는 **포함** · 🆕 v1.8 보유현황 `H6-1`~`H6-3`(`HoldingsOverview`·`HoldingDetail`·`HoldingsAllocation` · **배럴 쪽** · 01 §17)은 **포함**(본문 = Android·iOS · 뷰어 = 종목 손익 토글·시스템 밖 섹션 부재 — K15·K14 ⓑ · 엔진 데이터) | — |
 | `ui_analytics` | 다른 AI (M7) | ● | ⚠️ **`S7-4` 입금 플래너 제외**(T-4 · 🆕 v1.4) · 🆕 `S7-6c` 초안 = 주입 null(T-4 · v1.6) | — |
 | `ui_shell` | 다른 AI (M8·X3) | ● | ● | — |

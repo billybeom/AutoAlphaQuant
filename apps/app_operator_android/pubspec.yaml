@@ -52,6 +52,11 @@ dependencies:
   flutter_riverpod: ^2.5.0
   # 🆕 E11p3a(설계 e11p-map Q8) — 조립이 healthchecks 어댑터에 `http.Client` 를 넣는다(data_sync 와 같은 범위).
   http: ^1.6.0
+  # 🆕 D9f2c(설계 13 §8 R355 · 01 §8 미결 374 ⓑ ⓕ · 342 ⓓ 권고) — X1 넘김 티켓 QR 그리기(인코더만 · 그림 = 이 앱 `CustomPainter`
+  #    `lib/safety/qr_code_view.dart` · S06 페어링 QR 이 같은 것을 쓴다). 🔴 순수 Dart(플랫폼 코드 · 채널 0) · 사용권 BSD-3-Clause ·
+  #    의존 = `meta` 하나 · 판 고정(pubspec.lock 을 커밋하지 않는다 — 비밀이 실리는 그림이라 판을 사람이 올린다) ·
+  #    ui_* 금지(경계 [C-3]) — 조립 앱만.
+  qr: 4.0.1
   # 🆕 E11p3a — 조립이 원장 연결(`Database`)을 직접 다룬다(data_sync 와 같은 범위 · 엔진 원장 = 이 앱만).
   sqlite3: ^3.7.1
   # 🔴 엔진 — trading_runtime이 core_engine·broker_gateway를 전이로 끌고 온다.

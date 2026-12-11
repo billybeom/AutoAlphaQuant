@@ -73,6 +73,7 @@ import 'operator_rule_change.dart' show operatorRuleChangeGateSourceOf;
 import 'operator_runtime.dart';
 import 'operator_self_audit_resolve.dart' show operatorHeldCommandsConfirm;
 import 'operator_view.dart';
+import 'operator_x1_plan.dart' show OperatorX1Plan;
 
 /// 🆕 R265(H1-6) — 서약 원장 = 화면 원장(화면 상태 없음 = 모의 파일).
 Database _pledgeDb(OperatorRuntime rt) => rt.view.value?.db ?? rt.files.sim;
@@ -132,14 +133,16 @@ class OperatorPledgeRepository implements PledgeRepository {
 
 /// 안전 동작(operator) — 지금 = 서약 첫 판 · 편집.
 class OperatorSafetyActions implements SafetyActions {
-  /// 만든다 — [random] = 명령 id 원천(기본 = `Random.secure()`).
+  /// 만든다 — [random] = 명령 id 원천(기본 = `Random.secure()`) · 🆕 D9f2c [x1Plan] = X1 옛 폰 4~9단계 재료 · 티켓 보관(없음 = 4단계부터
+  /// «아직 열리지 않았다»).
   OperatorSafetyActions(
     this._rt, {
     Random? random,
     OperatorKillResumeDraft? draft,
+    OperatorX1Plan? x1Plan,
   }) : _random = random ?? Random.secure(),
        draft = draft ?? OperatorKillResumeDraft() {
-    _x1 = OperatorMigrationActions(_rt, _random);
+    _x1 = OperatorMigrationActions(_rt, _random, plan: x1Plan);
   }
 
   /// 🆕 E16j-b — X1 기기 이전 동작 6(`run` 화이트리스트 · K273).
