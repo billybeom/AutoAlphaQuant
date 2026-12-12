@@ -86,10 +86,18 @@ MockClient _backend(
   return http.Response('[]', 200, headers: headers);
 });
 
-/// 조립(`main` 과 같은 길) → 칸 넷의 시계.
+/// 조립(`main` 과 같은 길 — 🆕 R357 원천 한 벌 → 화면 모드 칸) → 칸 넷의 시계.
 (ProviderContainer, List<Clock>) _assembled(http.Client client) {
+  final ViewerLink link = viewerLinkOf(
+    client,
+    _PairedVault(),
+    serverClock: ViewerServerClock(wall: _Wall(_wallAt)),
+  );
   final ProviderContainer c = ProviderContainer(
-    overrides: viewerAssembly(client, _PairedVault(), wall: _Wall(_wallAt)),
+    overrides: viewerScopeOf(link)(
+      viewerScreenModeBeforeKnown,
+      () => const Stream<ViewerCommandGate>.empty(),
+    ),
   );
   return (
     c,

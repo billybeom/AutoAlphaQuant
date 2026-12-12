@@ -15,6 +15,11 @@
 // 🔴 서버 칸 없음 = 질의 오류 `schema`(표 · 열이 서버에 없다 — 이주 SQL 전) · 그 밖 실패(망 · 서버 · 세션 · 폐기 · 나눠 읽기 · 응답
 //    꼴) = 못 읽음. 폐기 · 연결 없음의 까닭은 읽기 게이트(`ViewerGateText`)가 이미 그린다 — 여기는 «명령을 보낼 수 없다» 한 줄.
 // 🔴 행 꼴이 아님(여럿 · 모르는 모드 글자 · 세대가 정수 아님) = 못 읽음(지어내지 않는다).
+// 🆕 R357(01 §8 미결 413 ⓐ · 발주자 위임 — 권고대로) 판정 두 단 — ① 운영 폰 지금 실행 모드 읽기(`viewerRunModeReadOf` · 화면 모드와
+//    견주기 전 · 안다 = 행 있음 ∧ 꼴 ∧ 세대 같음) ② 화면 모드와 견줌(`viewerCommandGateFor` · 같으면 열림 · 다르면 «다른 모드»).
+//    뷰어 화면 모드 = ① 이 안다고 한 실행 모드(`viewerScreenModeAfter`) — 첫 앎 전 = 실전(지금까지와 같다) · 앎 뒤 모름 = 마지막으로
+//    안 모드 그대로(망이 잠깐 끊길 때마다 화면을 실전으로 되돌려 다시 세우지 않는다 — 그동안 명령은 그 까닭으로 닫힌다 · 거짓 0).
+//    기각(R345 VA4 그대로) = 가장 최근 push 된 읽기 모델 행의 모드 · 사람이 고르는 모드 · 빌드 값 — 화면 모드의 원천은 이 판정뿐이다.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -106,18 +111,62 @@ final class ViewerCommandClosed extends ViewerCommandGate {
   String toString() => 'ViewerCommandClosed(${reason.name})';
 }
 
-/// «안다» 판정(순수) — [runModeRows] = `operator_run_mode` 행 · [leaseRows] = 그 **뒤에** 읽은 `operator_lease` 행.
-ViewerCommandGate viewerCommandGateOf(
-  RunMode screenMode, {
+/// 🆕 R357 운영 폰 지금 실행 모드 읽기(화면 모드와 견주기 전) — [ViewerRunModeKnown] 이거나 [ViewerRunModeUnknown].
+sealed class ViewerRunModeRead {
+  const ViewerRunModeRead();
+}
+
+/// 안다 — 행 있음 ∧ 꼴 맞음 ∧ 그 행 세대 = 지금 리스 세대 → 운영 폰 지금 실행 모드 = [runMode].
+final class ViewerRunModeKnown extends ViewerRunModeRead {
+  /// 만든다.
+  const ViewerRunModeKnown(this.runMode);
+
+  /// 운영 폰 지금 실행 모드.
+  final RunMode runMode;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewerRunModeKnown && other.runMode == runMode;
+
+  @override
+  int get hashCode => runMode.hashCode;
+
+  @override
+  String toString() => 'ViewerRunModeKnown(${runMode.wire})';
+}
+
+/// 모른다 — [reason] = 명령을 막을 까닭(행 없음 · 세대 다름 · 못 읽음 · 서버 칸 없음 — «다른 모드»는 화면 모드와 견준 뒤에만 선다).
+final class ViewerRunModeUnknown extends ViewerRunModeRead {
+  /// 만든다 — [reason] 이 «다른 모드»면 안 된다(견주기 전 판정).
+  const ViewerRunModeUnknown(this.reason)
+    : assert(reason != ViewerCommandClosedReason.otherRunMode);
+
+  /// 까닭.
+  final ViewerCommandClosedReason reason;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewerRunModeUnknown && other.reason == reason;
+
+  @override
+  int get hashCode => reason.hashCode;
+
+  @override
+  String toString() => 'ViewerRunModeUnknown(${reason.name})';
+}
+
+/// 🆕 R357 운영 폰 지금 실행 모드 읽기(순수) — [runModeRows] = `operator_run_mode` 행 · [leaseRows] = 그 **뒤에** 읽은
+/// `operator_lease` 행. 차례 = 행 없음 → 못 읽음(꼴 아님) → 세대 다름(리스 행 없음 포함) → 안다(R354 G4 그대로).
+ViewerRunModeRead viewerRunModeReadOf({
   required List<ReadModelRow> runModeRows,
   required List<ReadModelRow> leaseRows,
 }) {
   if (runModeRows.isEmpty) {
-    return const ViewerCommandClosed(
+    return const ViewerRunModeUnknown(
       ViewerCommandClosedReason.runModeNotPushed,
     );
   }
-  if (runModeRows.length != 1 || leaseRows.length > 1) return _unreachable;
+  if (runModeRows.length != 1 || leaseRows.length > 1) return _unknown;
   final ReadModelRow row = runModeRows.single;
   final RunMode? running = _runModeOf(row[OperatorRunModeColumns.runMode]);
   final Object? written = row[OperatorRunModeColumns.leaseEpoch];
@@ -127,25 +176,60 @@ ViewerCommandGate viewerCommandGateOf(
   if (running == null ||
       written is! int ||
       (leaseRows.isNotEmpty && current is! int)) {
-    return _unreachable;
+    return _unknown;
   }
   if (written != current) {
-    return const ViewerCommandClosed(ViewerCommandClosedReason.runModeStale);
+    return const ViewerRunModeUnknown(ViewerCommandClosedReason.runModeStale);
   }
-  if (running != screenMode) {
-    return const ViewerCommandClosed(ViewerCommandClosedReason.otherRunMode);
-  }
-  return ViewerCommandOpen(running);
+  return ViewerRunModeKnown(running);
 }
+
+/// 🆕 R357 원천이 읽지 못한 까닭 → 모름 — 질의 오류 `schema` = 서버 칸 없음 · 그 밖(형 불문) = 못 읽음.
+ViewerRunModeUnknown viewerRunModeUnknownOf(Object error) =>
+    error is ReadModelSourceFailure &&
+        error.kind == ReadModelSourceFailureKind.schema
+    ? const ViewerRunModeUnknown(ViewerCommandClosedReason.serverNotReady)
+    : _unknown;
+
+/// 🆕 R357 화면 모드와 견줌 — 안다 ∧ 같은 모드 = 열림 · 안다 ∧ 다른 모드 = «다른 모드» · 모른다 = 그 까닭.
+ViewerCommandGate viewerCommandGateFor(
+  RunMode screenMode,
+  ViewerRunModeRead read,
+) => switch (read) {
+  ViewerRunModeKnown(:final RunMode runMode) =>
+    runMode == screenMode
+        ? ViewerCommandOpen(runMode)
+        : const ViewerCommandClosed(ViewerCommandClosedReason.otherRunMode),
+  ViewerRunModeUnknown(:final ViewerCommandClosedReason reason) =>
+    ViewerCommandClosed(reason),
+};
+
+/// «안다» 판정(순수) — [runModeRows] = `operator_run_mode` 행 · [leaseRows] = 그 **뒤에** 읽은 `operator_lease` 행
+/// (🆕 R357 = [viewerRunModeReadOf] → [viewerCommandGateFor]).
+ViewerCommandGate viewerCommandGateOf(
+  RunMode screenMode, {
+  required List<ReadModelRow> runModeRows,
+  required List<ReadModelRow> leaseRows,
+}) => viewerCommandGateFor(
+  screenMode,
+  viewerRunModeReadOf(runModeRows: runModeRows, leaseRows: leaseRows),
+);
 
 /// 원천이 읽지 못한 까닭 → 닫힘 — 질의 오류 `schema` = 서버 칸 없음 · 그 밖(형 불문) = 못 읽음.
 ViewerCommandClosed viewerCommandClosedOf(Object error) =>
-    error is ReadModelSourceFailure &&
-        error.kind == ReadModelSourceFailureKind.schema
-    ? const ViewerCommandClosed(ViewerCommandClosedReason.serverNotReady)
-    : _unreachable;
+    ViewerCommandClosed(viewerRunModeUnknownOf(error).reason);
 
-const ViewerCommandClosed _unreachable = ViewerCommandClosed(
+/// 🆕 R357 첫 앎 전 화면 모드 = 실전(R345 VA4 의 닫힌 쪽 — 모의 기간이면 게이트가 «올리기 전»을 그린다 · 사실 그대로).
+const RunMode viewerScreenModeBeforeKnown = RunMode.live;
+
+/// 🆕 R357 다음 화면 모드 — 안다 = 그 실행 모드 · 모른다 = [current] 그대로(첫 앎 전이면 [viewerScreenModeBeforeKnown] 을 넘긴다).
+RunMode viewerScreenModeAfter(RunMode current, ViewerRunModeRead read) =>
+    switch (read) {
+      ViewerRunModeKnown(:final RunMode runMode) => runMode,
+      ViewerRunModeUnknown() => current,
+    };
+
+const ViewerRunModeUnknown _unknown = ViewerRunModeUnknown(
   ViewerCommandClosedReason.runModeUnreachable,
 );
 

@@ -73,7 +73,7 @@ import 'package:ui_shell/ui_shell.dart'
 import 'viewer_commands.dart' show ViewerCommandMarker, viewerBlindReviewBody;
 
 /// 기기 벽시계(`DateTime.now`) — 🆕 R351 신뢰 시각(`ViewerServerClock`)의 감시값(잠듦 · 시계 바꿈을 본다 · 시각 원천 아님 · 392).
-/// 🔵 화면 시계 칸 = `ViewerFreshnessClock`(`viewerAssembly`) — 이 시계를 화면 칸에 바로 넣지 않는다(시험만). 카운트다운은 엔진 값을
+/// 🔵 화면 시계 칸 = `ViewerFreshnessClock`(🆕 R357 `viewerScopeOf`) —이 시계를 화면 칸에 바로 넣지 않는다(시험만). 카운트다운은 엔진 값을
 /// 그대로 그린다(README §3).
 final class ViewerDeviceClock implements Clock {
   /// 만든다.

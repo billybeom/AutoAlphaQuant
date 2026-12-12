@@ -41,6 +41,48 @@ ViewerCommandGate _of(
   List<ReadModelRow> lease,
 ) => viewerCommandGateOf(screen, runModeRows: mode, leaseRows: lease);
 
+/// 꼴 아님(행 표 · 리스 표) — 판정 · 🆕 R357 실행 모드 읽기 둘 다 «못 읽음».
+final Map<String, (List<ReadModelRow>, List<ReadModelRow>)>
+_malformed = <String, (List<ReadModelRow>, List<ReadModelRow>)>{
+  '행 둘': (
+    <ReadModelRow>[_mode('LIVE', 7), _mode('LIVE', 7)],
+    <ReadModelRow>[_lease(7)],
+  ),
+  '리스 둘': (
+    <ReadModelRow>[_mode('LIVE', 7)],
+    <ReadModelRow>[_lease(7), _lease(7)],
+  ),
+  '모르는 모드': (<ReadModelRow>[_mode('PAPER', 7)], <ReadModelRow>[_lease(7)]),
+  '소문자 모드': (<ReadModelRow>[_mode('live', 7)], <ReadModelRow>[_lease(7)]),
+  '모드 null': (<ReadModelRow>[_mode(null, 7)], <ReadModelRow>[_lease(7)]),
+  '행 세대 글자': (<ReadModelRow>[_mode('LIVE', '7')], <ReadModelRow>[_lease(7)]),
+  '행 세대 실수': (<ReadModelRow>[_mode('LIVE', 7.5)], <ReadModelRow>[_lease(7)]),
+  '행 세대 null': (<ReadModelRow>[_mode('LIVE', null)], <ReadModelRow>[_lease(7)]),
+  '리스 세대 글자': (<ReadModelRow>[_mode('LIVE', 7)], <ReadModelRow>[_lease('7')]),
+  '리스 세대 null': (
+    <ReadModelRow>[_mode('LIVE', 7)],
+    <ReadModelRow>[_lease(null)],
+  ),
+  '리스 세대 칸 없음': (
+    <ReadModelRow>[_mode('LIVE', 7)],
+    <ReadModelRow>[<String, Object?>{}],
+  ),
+  '행 칸 없음': (<ReadModelRow>[<String, Object?>{}], <ReadModelRow>[_lease(7)]),
+};
+
+/// 🆕 R357 «모름» 까닭 넷(«다른 모드»는 견준 뒤의 까닭 — 모름이 아니다).
+const List<ViewerCommandClosedReason> _unknownReasons =
+    <ViewerCommandClosedReason>[
+      ViewerCommandClosedReason.runModeNotPushed,
+      ViewerCommandClosedReason.runModeStale,
+      ViewerCommandClosedReason.runModeUnreachable,
+      ViewerCommandClosedReason.serverNotReady,
+    ];
+
+/// 🆕 R357 실행 모드 읽기(화면 모드와 견주기 전).
+ViewerRunModeRead _read(List<ReadModelRow> mode, List<ReadModelRow> lease) =>
+    viewerRunModeReadOf(runModeRows: mode, leaseRows: lease);
+
 /// 배치 D 원문.
 final String _batchD = File('../domain_contracts/ddl/batch_d_supabase.sql')
     .readAsStringSync();
@@ -131,53 +173,8 @@ void main() {
     });
 
     test('꼴 아님 = 못 읽음(지어내지 않는다)', () {
-      final Map<String, (List<ReadModelRow>, List<ReadModelRow>)>
-      cases = <String, (List<ReadModelRow>, List<ReadModelRow>)>{
-        '행 둘': (
-          <ReadModelRow>[_mode('LIVE', 7), _mode('LIVE', 7)],
-          <ReadModelRow>[_lease(7)],
-        ),
-        '리스 둘': (
-          <ReadModelRow>[_mode('LIVE', 7)],
-          <ReadModelRow>[_lease(7), _lease(7)],
-        ),
-        '모르는 모드': (
-          <ReadModelRow>[_mode('PAPER', 7)],
-          <ReadModelRow>[_lease(7)],
-        ),
-        '소문자 모드': (<ReadModelRow>[_mode('live', 7)], <ReadModelRow>[_lease(7)]),
-        '모드 null': (<ReadModelRow>[_mode(null, 7)], <ReadModelRow>[_lease(7)]),
-        '행 세대 글자': (
-          <ReadModelRow>[_mode('LIVE', '7')],
-          <ReadModelRow>[_lease(7)],
-        ),
-        '행 세대 실수': (
-          <ReadModelRow>[_mode('LIVE', 7.5)],
-          <ReadModelRow>[_lease(7)],
-        ),
-        '행 세대 null': (
-          <ReadModelRow>[_mode('LIVE', null)],
-          <ReadModelRow>[_lease(7)],
-        ),
-        '리스 세대 글자': (
-          <ReadModelRow>[_mode('LIVE', 7)],
-          <ReadModelRow>[_lease('7')],
-        ),
-        '리스 세대 null': (
-          <ReadModelRow>[_mode('LIVE', 7)],
-          <ReadModelRow>[_lease(null)],
-        ),
-        '리스 세대 칸 없음': (
-          <ReadModelRow>[_mode('LIVE', 7)],
-          <ReadModelRow>[<String, Object?>{}],
-        ),
-        '행 칸 없음': (
-          <ReadModelRow>[<String, Object?>{}],
-          <ReadModelRow>[_lease(7)],
-        ),
-      };
       for (final MapEntry<String, (List<ReadModelRow>, List<ReadModelRow>)> e
-          in cases.entries) {
+          in _malformed.entries) {
         expect(
           _of(RunMode.live, e.value.$1, e.value.$2),
           _unreachable,
@@ -273,6 +270,203 @@ void main() {
         'ViewerCommandOpen(SIM_INTERNAL)',
       );
       expect(_other.toString(), 'ViewerCommandClosed(otherRunMode)');
+    });
+  });
+
+  group('🆕 R357 실행 모드 읽기 · 화면 모드(01 §8 413 ⓐ)', () {
+    test('«안다» = 행 있음 ∧ 꼴 ∧ 세대 같음 — 화면 모드와 견주기 전(모드 셋 다)', () {
+      for (final RunMode m in RunMode.values) {
+        expect(
+          _read(<ReadModelRow>[_mode(m.wire, 7)], <ReadModelRow>[_lease(7)]),
+          ViewerRunModeKnown(m),
+          reason: m.wire,
+        );
+      }
+    });
+
+    test('모름 = 그 까닭 — 행 없음 · 세대 다름 · 리스 행 없음 · 꼴 아님', () {
+      for (final List<ReadModelRow> lease in <List<ReadModelRow>>[
+        <ReadModelRow>[],
+        <ReadModelRow>[_lease(7)],
+        <ReadModelRow>[_lease('x'), _lease(8)],
+      ]) {
+        expect(
+          _read(<ReadModelRow>[], lease),
+          const ViewerRunModeUnknown(
+            ViewerCommandClosedReason.runModeNotPushed,
+          ),
+          reason: '$lease',
+        );
+      }
+      for (final List<ReadModelRow> lease in <List<ReadModelRow>>[
+        <ReadModelRow>[_lease(8)],
+        <ReadModelRow>[_lease(6)],
+        <ReadModelRow>[],
+      ]) {
+        expect(
+          _read(<ReadModelRow>[_mode('SIM_BROKER', 7)], lease),
+          const ViewerRunModeUnknown(ViewerCommandClosedReason.runModeStale),
+          reason: '$lease',
+        );
+      }
+      for (final MapEntry<String, (List<ReadModelRow>, List<ReadModelRow>)> e
+          in _malformed.entries) {
+        expect(
+          _read(e.value.$1, e.value.$2),
+          const ViewerRunModeUnknown(
+            ViewerCommandClosedReason.runModeUnreachable,
+          ),
+          reason: e.key,
+        );
+      }
+    });
+
+    test(
+      '판정 = 읽기 × 화면 모드(짝 다) — 안다 ∧ 같은 모드 = 열림 · 안다 ∧ 다른 모드 = 다른 모드 · 모름 = 그 까닭',
+      () {
+        for (final RunMode screen in RunMode.values) {
+          for (final RunMode running in RunMode.values) {
+            expect(
+              viewerCommandGateFor(screen, ViewerRunModeKnown(running)),
+              screen == running ? ViewerCommandOpen(running) : _other,
+              reason: '${screen.wire} ${running.wire}',
+            );
+          }
+          for (final ViewerCommandClosedReason r in _unknownReasons) {
+            expect(
+              viewerCommandGateFor(screen, ViewerRunModeUnknown(r)),
+              ViewerCommandClosed(r),
+              reason: '${screen.wire} ${r.name}',
+            );
+          }
+        }
+      },
+    );
+
+    test('행 → 판정(viewerCommandGateOf) = 행 → 읽기 → 견줌(두 길이 같다)', () {
+      final List<(List<ReadModelRow>, List<ReadModelRow>)> rows =
+          <(List<ReadModelRow>, List<ReadModelRow>)>[
+            (<ReadModelRow>[_mode('LIVE', 7)], <ReadModelRow>[_lease(7)]),
+            (
+              <ReadModelRow>[_mode('SIM_INTERNAL', 3)],
+              <ReadModelRow>[_lease(3)],
+            ),
+            (<ReadModelRow>[], <ReadModelRow>[_lease(7)]),
+            (<ReadModelRow>[_mode('LIVE', 7)], <ReadModelRow>[_lease(8)]),
+            ..._malformed.values,
+          ];
+      for (final RunMode screen in RunMode.values) {
+        for (final (List<ReadModelRow>, List<ReadModelRow>) r in rows) {
+          expect(
+            _of(screen, r.$1, r.$2),
+            viewerCommandGateFor(screen, _read(r.$1, r.$2)),
+            reason: '${screen.wire} $r',
+          );
+        }
+      }
+    });
+
+    test('읽지 못한 까닭 → 모름 — schema = 서버 칸 없음 · 그 밖 = 못 읽음 · 닫힘과 같은 까닭', () {
+      for (final ReadModelSourceFailureKind k
+          in ReadModelSourceFailureKind.values) {
+        final ReadModelSourceFailure f = ReadModelSourceFailure(
+          k,
+          statusCode: 404,
+        );
+        expect(
+          viewerRunModeUnknownOf(f).reason,
+          k == ReadModelSourceFailureKind.schema
+              ? ViewerCommandClosedReason.serverNotReady
+              : ViewerCommandClosedReason.runModeUnreachable,
+          reason: k.name,
+        );
+        expect(
+          viewerCommandClosedOf(f),
+          ViewerCommandClosed(viewerRunModeUnknownOf(f).reason),
+          reason: k.name,
+        );
+      }
+      expect(
+        viewerRunModeUnknownOf(StateError('x')),
+        const ViewerRunModeUnknown(
+          ViewerCommandClosedReason.runModeUnreachable,
+        ),
+      );
+    });
+
+    test('🔴 화면 모드 — 첫 앎 전 = 실전 · 안다 = 그 모드(지금 무엇이든) · 앎 뒤 모름 = 지금 그대로(실전으로 되돌리지 않는다)', () {
+      expect(viewerScreenModeBeforeKnown, RunMode.live);
+      for (final RunMode now in RunMode.values) {
+        for (final RunMode running in RunMode.values) {
+          expect(
+            viewerScreenModeAfter(now, ViewerRunModeKnown(running)),
+            running,
+            reason: '${now.wire} → ${running.wire}',
+          );
+        }
+        for (final ViewerCommandClosedReason r in _unknownReasons) {
+          expect(
+            viewerScreenModeAfter(now, ViewerRunModeUnknown(r)),
+            now,
+            reason: '${now.wire} ${r.name}',
+          );
+        }
+      }
+    });
+
+    test('같음 · 해시 · 글자(값 비교 — 같은 읽기는 다시 내지 않는다) · «다른 모드»는 모름의 까닭이 아니다', () {
+      expect(
+        const ViewerRunModeKnown(RunMode.live),
+        ViewerRunModeKnown(RunMode.values.byName('live')),
+      );
+      expect(
+        const ViewerRunModeKnown(RunMode.live).hashCode,
+        ViewerRunModeKnown(RunMode.values.byName('live')).hashCode,
+      );
+      expect(
+        const ViewerRunModeKnown(RunMode.live),
+        isNot(const ViewerRunModeKnown(RunMode.simInternal)),
+      );
+      const ViewerRunModeUnknown stale = ViewerRunModeUnknown(
+        ViewerCommandClosedReason.runModeStale,
+      );
+      expect(
+        stale,
+        ViewerRunModeUnknown(
+          ViewerCommandClosedReason.values.byName('runModeStale'),
+        ),
+      );
+      expect(
+        stale.hashCode,
+        ViewerRunModeUnknown(
+          ViewerCommandClosedReason.values.byName('runModeStale'),
+        ).hashCode,
+      );
+      expect(
+        stale,
+        isNot(
+          const ViewerRunModeUnknown(
+            ViewerCommandClosedReason.runModeUnreachable,
+          ),
+        ),
+      );
+      expect(stale, isNot(const ViewerRunModeKnown(RunMode.live)));
+      expect(const ViewerRunModeKnown(RunMode.live), isNot(stale));
+      expect(
+        const ViewerRunModeKnown(RunMode.simBroker).toString(),
+        'ViewerRunModeKnown(SIM_BROKER)',
+      );
+      expect(
+        const ViewerRunModeUnknown(ViewerCommandClosedReason.serverNotReady)
+            .toString(),
+        'ViewerRunModeUnknown(serverNotReady)',
+      );
+      expect(
+        () => ViewerRunModeUnknown(
+          ViewerCommandClosedReason.values.byName('otherRunMode'),
+        ),
+        throwsA(isA<AssertionError>()),
+      );
     });
   });
 
@@ -509,5 +703,123 @@ void main() {
       };
       expect(await first(), _stale);
     });
+
+    test(
+      '🆕 R357 실행 모드 읽기 = 견주기 전 값(모의도 «안다») · 같은 차례 · 모름 = 그 까닭 · 오류를 내지 않는다',
+      () async {
+        modeRows = <ReadModelRow>[_mode('SIM_INTERNAL', 7)];
+        expect(
+          await make().watchRunMode().first,
+          const ViewerRunModeKnown(RunMode.simInternal),
+        );
+        expect(paths(), <String>[
+          '/rest/v1/operator_run_mode',
+          '/rest/v1/operator_lease',
+        ]);
+        leaseRows = <ReadModelRow>[_lease(8)];
+        expect(
+          await make().watchRunMode().first,
+          const ViewerRunModeUnknown(ViewerCommandClosedReason.runModeStale),
+        );
+        leaseRows = <ReadModelRow>[_lease(7)];
+        modeResponse = FakePostgrest.error(404, 'PGRST205');
+        expect(
+          await make().watchRunMode().first,
+          const ViewerRunModeUnknown(ViewerCommandClosedReason.serverNotReady),
+        );
+        modeResponse = null;
+        modeThrows = true;
+        final List<Object> errors = <Object>[];
+        expect(
+          await make().watchRunMode().handleError(errors.add).first,
+          const ViewerRunModeUnknown(
+            ViewerCommandClosedReason.runModeUnreachable,
+          ),
+        );
+        expect(errors, isEmpty);
+      },
+    );
+
+    test(
+      '🆕 R357 주기 — 운영 폰이 모드를 바꾸면 그 모드 · 같은 읽기는 다시 내지 않는다 · 못 읽음 뒤 다시 안다',
+      () async {
+        final PollClock clock = PollClock();
+        await clock.run(() async {
+          final List<ViewerRunModeRead> got = <ViewerRunModeRead>[];
+          final List<Object> errors = <Object>[];
+          final StreamSubscription<ViewerRunModeRead> sub = make(
+            poll: clock.interval,
+          ).watchRunMode().listen(got.add, onError: errors.add);
+          Future<void> tick() async {
+            final int before = server.requests.length;
+            clock.active.single.fire();
+            await _until(() => clock.active.isNotEmpty);
+            expect(server.requests.length, greaterThan(before));
+          }
+
+          await _until(() => clock.active.isNotEmpty);
+          expect(got, <ViewerRunModeRead>[
+            const ViewerRunModeKnown(RunMode.live),
+          ]);
+          // 같은 행 = 0.
+          await tick();
+          expect(got, hasLength(1));
+          // 운영 폰이 모의로 바꿨다.
+          modeRows = <ReadModelRow>[_mode('SIM_INTERNAL', 7)];
+          await tick();
+          // 못 읽음 둘 = 한 번 → 다시 읽힘 = 모의.
+          modeThrows = true;
+          await tick();
+          await tick();
+          modeThrows = false;
+          await tick();
+          expect(got, <ViewerRunModeRead>[
+            const ViewerRunModeKnown(RunMode.live),
+            const ViewerRunModeKnown(RunMode.simInternal),
+            const ViewerRunModeUnknown(
+              ViewerCommandClosedReason.runModeUnreachable,
+            ),
+            const ViewerRunModeKnown(RunMode.simInternal),
+          ]);
+          expect(errors, isEmpty);
+          final int seen = server.requests.length;
+          await sub.cancel();
+          expect(clock.active, isEmpty, reason: '취소 = 예약 0');
+          expect(server.requests, hasLength(seen));
+        });
+      },
+    );
+
+    test(
+      '🆕 R357 판정 구독 = 실행 모드 읽기를 화면 모드와 견준 것 · 읽기가 바뀌어도 판정이 같으면 다시 내지 않는다',
+      () async {
+        final PollClock clock = PollClock();
+        await clock.run(() async {
+          final List<ViewerCommandGate> got = <ViewerCommandGate>[];
+          final StreamSubscription<ViewerCommandGate> sub = make(
+            poll: clock.interval,
+          ).watchCommandGate(RunMode.live).listen(got.add);
+          Future<void> tick() async {
+            clock.active.single.fire();
+            await _until(() => clock.active.isNotEmpty);
+          }
+
+          await _until(() => clock.active.isNotEmpty);
+          // 모의(안쪽) → 모의(증권사) = 읽기 둘 · 실전 화면의 판정 = «다른 모드» 하나.
+          modeRows = <ReadModelRow>[_mode('SIM_INTERNAL', 7)];
+          await tick();
+          modeRows = <ReadModelRow>[_mode('SIM_BROKER', 7)];
+          await tick();
+          modeRows = <ReadModelRow>[_mode('LIVE', 7)];
+          await tick();
+          expect(got, <ViewerCommandGate>[
+            const ViewerCommandOpen(RunMode.live),
+            _other,
+            const ViewerCommandOpen(RunMode.live),
+          ]);
+          await sub.cancel();
+        });
+      },
+    );
   });
 }

@@ -28,6 +28,8 @@
 // 🔴 실패 = `ReadModelSourceFailure` 하나 — 토큰 · 주소 · 키 · 행 값 0 · `FormatException` 0(게이트 업데이트 안내로 새지 않게).
 // 🆕 R354(01 §8 미결 400 ⓐ · 계약 v1.51 K485) 운영 폰 «지금 실행 모드» 판정 구독(`watchCommandGate`) — 읽기 모델 표가 아닌 배치 D
 //    `operator_run_mode` → `operator_lease` 를 같은 주기 · 멈춤 · 취소 · 403 · 폐기 확인 길로 읽는다(차례 · 판정 = `viewer_command_gate.dart`).
+// 🆕 R357(01 §8 미결 413 ⓐ) 같은 읽기를 화면 모드와 견주기 전 값으로도 낸다(`watchRunMode`) — 뷰어 조립이 이 하나를 듣고 화면 모드를
+//    따르게 하며 명령 판정도 그 값으로 견준다(한 주기 읽기 한 벌 · `watchCommandGate` = 그 위 견줌).
 
 import 'dart:async';
 import 'dart:convert';
@@ -48,10 +50,12 @@ import '../read_model_source.dart'
 import 'viewer_command_gate.dart'
     show
         ViewerCommandGate,
-        viewerCommandClosedOf,
-        viewerCommandGateOf,
+        ViewerRunModeRead,
+        viewerCommandGateFor,
         viewerLeaseEpochColumn,
-        viewerLeaseTable;
+        viewerLeaseTable,
+        viewerRunModeReadOf,
+        viewerRunModeUnknownOf;
 import 'viewer_rest.dart';
 
 /// 배치 D 표 이름(계약 `ddl/batch_d_supabase.sql` — 시험이 원문과 대조).
@@ -120,25 +124,24 @@ final class ViewerReadSource implements ReadModelSource {
     return (rows: pair[0], envelope: pair[1]);
   }
 
-  /// 🆕 R354(01 §8 미결 400 ⓐ · K485) 운영 폰 «지금 실행 모드» 판정을 구독한다 — [screenMode] = 화면 모드.
+  /// 🆕 R357(01 §8 미결 413 ⓐ) 운영 폰 «지금 실행 모드» 읽기를 구독한다 — 화면 모드와 견주기 전(화면 모드를 정하는 쪽이 듣는다).
   ///
   /// 한 주기 = `operator_run_mode` → `operator_lease`(차례 = `viewer_command_gate.dart` 머리 · 행 0 = 폐기 확인 뒤 리스를 묻지 않는다) ·
-  /// 주기 · 멈춤 · 취소 = [watch] 와 같은 길. 🔴 값만 낸다(오류 0) — 읽지 못함 = 닫힘 값(`schema` = 서버 칸 없음 · 그 밖 = 못 읽음) ·
-  /// 판정이 바뀔 때만 낸다.
-  Stream<ViewerCommandGate> watchCommandGate(RunMode screenMode) =>
+  /// 주기 · 멈춤 · 취소 = [watch] 와 같은 길. 🔴 값만 낸다(오류 0) — 읽지 못함 = 모름 값(`schema` = 서버 칸 없음 · 그 밖 = 못 읽음) ·
+  /// 읽기가 바뀔 때만 낸다.
+  Stream<ViewerRunModeRead> watchRunMode() =>
       _poll((bool Function() wanted, _) => _readRunMode(wanted))
           .transform(
             StreamTransformer<
               List<List<ReadModelRow>>,
-              ViewerCommandGate
+              ViewerRunModeRead
             >.fromHandlers(
               handleData:
                   (
                     List<List<ReadModelRow>> read,
-                    EventSink<ViewerCommandGate> sink,
+                    EventSink<ViewerRunModeRead> sink,
                   ) => sink.add(
-                    viewerCommandGateOf(
-                      screenMode,
+                    viewerRunModeReadOf(
                       runModeRows: read[0],
                       leaseRows: read[1],
                     ),
@@ -146,9 +149,19 @@ final class ViewerReadSource implements ReadModelSource {
               handleError: (
                 Object e,
                 StackTrace _,
-                EventSink<ViewerCommandGate> sink,
-              ) => sink.add(viewerCommandClosedOf(e)),
+                EventSink<ViewerRunModeRead> sink,
+              ) => sink.add(viewerRunModeUnknownOf(e)),
             ),
+          )
+          .distinct();
+
+  /// 🆕 R354(01 §8 미결 400 ⓐ · K485) 운영 폰 «지금 실행 모드» 판정을 구독한다 — [screenMode] = 화면 모드.
+  ///
+  /// 🆕 R357 = [watchRunMode] 를 [screenMode] 와 견준 것(`viewerCommandGateFor`) — 주기 · 멈춤 · 취소 · 값만 · 판정이 바뀔 때만 = 그대로.
+  Stream<ViewerCommandGate> watchCommandGate(RunMode screenMode) =>
+      watchRunMode()
+          .map(
+            (ViewerRunModeRead read) => viewerCommandGateFor(screenMode, read),
           )
           .distinct();
 

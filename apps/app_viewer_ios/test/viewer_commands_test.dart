@@ -23,7 +23,10 @@ Future<GateFeed> _pumpJ4(WidgetTester tester, {ReadModelSource? source}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: viewerAppOverrides(
-        ViewerReadModels(source: source ?? StallSource(), mode: viewerReadMode),
+        ViewerReadModels(
+          source: source ?? StallSource(),
+          mode: viewerScreenModeBeforeKnown,
+        ),
         clock: const ViewerDeviceClock(),
         commands: feed.commands,
       ),
