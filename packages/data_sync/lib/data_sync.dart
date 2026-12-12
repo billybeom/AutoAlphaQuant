@@ -156,6 +156,9 @@ export 'src/migration/migration_journal_store.dart';
 export 'src/migration/migration_lease_gate.dart';
 export 'src/migration/recovery_gate_store.dart';
 export 'src/migration/recovery_journal_store.dart';
+// 🆕 D9g1(R360) — X1 비상 복원 엔진 몫(문 닫힘 · 322 손상 원장 격리 · 회수 epoch · 선언 행 · 엔진 로컬 코드 넷 = 계약 등록 427).
+export 'src/migration/x1_emergency_codes.dart';
+export 'src/migration/x1_emergency_restore.dart';
 // 🆕 E16t3c(설계 13 §8 R244) — X1-3 비상 앞쪽 복원 전 기록(sim `command_inbox`) · 재발급 기록.
 export 'src/migration/x1_emergency_store.dart';
 // 🆕 D9e2(R340) — 옛 폰 4~9단계 바깥 재료 · 거부 코드 · 키 삭제가 남기는 금고 이름.
