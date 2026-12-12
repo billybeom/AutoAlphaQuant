@@ -8,14 +8,20 @@
 // 🔴 답을 받지 못한 폐기 = «확인하지 못했다»(서버에서는 끊겼을 수 있다 · 서버 폐기는 멱등이라 다시 눌러도 안전) — «끊지 못했다»고 말하지 않는다.
 // 🔴 `DEVICE_ALREADY_REVOKED`(표본 ar_s06_06) = 서버가 «이미 끊김»을 성공과 가르지 않는다(K363 멱등) → 이 글자를 짓지 않는다
 //    (01 §8 247 ⓑ 착수 판단 · 13 §8 R323).
+// 🆕 미결 342 ⓑ(설계 13 §8 R358) — S06 QR 카드(`PairingTicketCard` · 표본 `m9/device_access*`) = [pairingTicketCardOf]:
+//    잠김 밖 = 발급 버튼 XOR QR 자리(`PAIRING_QR_DISPLAY`) · 만료 = 서버 만료의 한국 시각 · 지금 ≥ 만료 = 카드를 닫는다(발급 버튼) ·
+//    잠김 = 머리만(K35). 🔴 지금 = 조립이 넘긴 신뢰 시각(모르면 이 폰 시각 — 가리기만 · 유효 판정 = 서버가 클레임 때).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
         ActionResult,
         LeaseRpcResultCodes,
         PairingRpcResultCodes,
+        PairingTicketCard,
+        SettingsActionCall,
         SettingsActionId,
         SettingsResultCodes,
+        SettingsSlotIds,
         UiLevel;
 
 /// 페어링 동작이 서버 답을 받지 못한(· 망에 나가지 않은) 까닭 — 조립이 클라이언트 실패를 이 갈래로 옮긴다.
@@ -111,6 +117,69 @@ String pairingExpiryClockText(DateTime expiresAtUtc) {
 /// QR 카드 만료 글자(«09:15 까지 유효» · `PairingTicketCard.expiresText` 원천 · 표본 `m9/device_access_ticket`).
 String pairingExpiresText(DateTime expiresAtUtc) =>
     '${pairingExpiryClockText(expiresAtUtc)} 까지 유효';
+
+/// 🆕 R358 — S06 QR 카드 글자(엔진 · 표본 `m9/device_access` · `device_access_ticket` · `device_access_locked`).
+abstract final class PairingTicketCardTexts {
+  /// 머리 — 티켓 없음 · 잠김(표본 그대로 — 조회 전용 0대여도 같은 문장).
+  static const String headlineIssue = '조회 전용 기기를 하나 더 연결합니다.';
+
+  /// 머리 — QR 을 보이는 동안.
+  static const String headlineShowing =
+      '조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.';
+
+  /// 발급 버튼.
+  static const String issueLabel = 'QR 만들기';
+
+  /// QR 칸 읽어 주기 이름(실린 글자가 아니다).
+  static const String qrLabel = '조회 기기 연결 QR';
+
+  /// QR 칸 — 이 폰 메모리에 티켓이 없거나 만료가 지났다(카드가 닫히기 전 잠깐 · 앱을 다시 열었다).
+  static const String qrGone = 'QR 유효 시간이 지났거나 QR 이 없습니다. «QR 만들기»로 새로 만드세요.';
+}
+
+/// 🆕 R358 — S06 QR 카드 사실(조립 → 엔진).
+class DevicePairingFacts {
+  /// 만든다 — [nowUtc] = 신뢰 시각(모르면 이 폰 시각 · 가리기만) · [ticketExpiresAtUtc] = 이 폰 메모리에 쥔 티켓의 서버 만료(없음 = null).
+  const DevicePairingFacts({required this.nowUtc, this.ticketExpiresAtUtc});
+
+  /// 지금(UTC).
+  final DateTime nowUtc;
+
+  /// 쥔 티켓의 서버 만료(UTC · 없음 = null).
+  final DateTime? ticketExpiresAtUtc;
+}
+
+/// 🆕 R358 — 「QR 만들기」 동작(`devicePairingTicketCreate{}` · 처리기 = 조립 앱).
+const SettingsActionCall kPairingIssueAction = SettingsActionCall(
+  id: SettingsActionId.devicePairingTicketCreate,
+  args: <String, String>{},
+  label: PairingTicketCardTexts.issueLabel,
+);
+
+/// 🆕 R358 — 🔴 S06 QR 카드: [locked] = 머리만(K35 — 버튼 · 자리 · 만료 0) · 지금 < 쥔 티켓 만료 = QR 자리 + 만료 글자(버튼 0) ·
+/// 그 밖(티켓 없음 · 만료가 지남) = 발급 버튼(자리 · 만료 0).
+PairingTicketCard pairingTicketCardOf(
+  DevicePairingFacts f, {
+  bool locked = false,
+}) {
+  if (locked) {
+    return const PairingTicketCard(
+      headline: PairingTicketCardTexts.headlineIssue,
+    );
+  }
+  final DateTime? exp = f.ticketExpiresAtUtc;
+  if (exp != null && f.nowUtc.toUtc().isBefore(exp.toUtc())) {
+    return PairingTicketCard(
+      headline: PairingTicketCardTexts.headlineShowing,
+      qrSlotId: SettingsSlotIds.pairingQrDisplay,
+      expiresText: pairingExpiresText(exp),
+    );
+  }
+  return const PairingTicketCard(
+    headline: PairingTicketCardTexts.headlineIssue,
+    issueAction: kPairingIssueAction,
+  );
+}
 
 void _exactlyOne(Object? a, Object? b, Object? c) {
   final int n = <Object?>[a, b, c].where((Object? x) => x != null).length;

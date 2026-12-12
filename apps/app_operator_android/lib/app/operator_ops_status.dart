@@ -12,6 +12,8 @@
 //    원장 쓰기 0 · 전에는 `check()` 가 원격 성공을 `sync_state` 에 적어 이 감시를 다시 울려 lease_renew 를 끝없이 불렀다) ·
 //    다시 냄 = 들을 때 · 1분 · 리스 표(`sync_state`) · 화면 상태 변경(새 원장으로 감시를 옮긴다) ·
 //    바뀐 값만 · 화면 상태 없음 · 기기 id 없음 = 오류(지어내지 않는다).
+//    🆕 미결 342 ⓑ(설계 13 §8 R358) — QR 카드 = 페어링 처리기([pairing] · 없음 = 카드 부재)의 메모리 티켓 만료 + 지금(신뢰 시각 · 모르면 이
+//    폰 시각 — 가리기만) → 엔진 `pairingTicketCardOf` · 다시 냄 += 티켓이 바뀔 때(발급 · 만료 · 버림 — 처리기 타이머가 만료 순간에 버린다).
 // 🆕 E11p3d-5f(R140) — 연결(S07) = 엔진 `connectionsVmOf` · 사실 = 키 검증 기록(S02 와 같은 원천) · healthchecks 목록(감시 보드와
 //    같은 5분 캐시 · 키 없음 = «연결 안 됨» · 그 밖 실패 = «읽지 못했습니다») · 링크 = 셸 레지스트리에 본문이 있을 때만([hasBody]) ·
 //    다시 냄 = 들을 때 · 1분 · sim 진척 표(키 검증) · 화면 상태 변경 · 바뀐 값만.
@@ -25,6 +27,7 @@ import 'package:core_engine/core_engine.dart'
         AnnualReviewIndexFacts,
         ConnectionsFacts,
         DeviceAccessFacts,
+        DevicePairingFacts,
         DeviceRiskFacts,
         HealthchecksReach,
         LeaseVerdict,
@@ -62,6 +65,7 @@ import 'package:trading_runtime/trading_runtime.dart'
 
 import '../engine/lease_wiring.dart' show operatorLeaseGate;
 import 'operator_backup.dart';
+import 'operator_pairing.dart' show OperatorPairing, operatorPairingNowUtc;
 import 'operator_runtime.dart';
 import 'operator_settings_repository.dart';
 import 'operator_view.dart';
@@ -78,9 +82,13 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     this.riskTick = const Duration(minutes: 5),
     this.hasBody = _noBody,
     this.backup,
+    this.pairing,
   });
 
   final OperatorRuntime _rt;
+
+  /// 🆕 미결 342 ⓑ(R358) — S06 QR 카드 원천(셸 `operatorPairingProvider` 와 같은 인스턴스 · 없음 = 카드 부재).
+  final OperatorPairing? pairing;
 
   /// 🆕 E11q-c2(R201) — M9 S09 백업(없음 = 원천 없음 · 시험 · 화면 없는 조립).
   final OperatorBackup? backup;
@@ -334,21 +342,35 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
       clock: _rt.clock,
       remote: _rt.leaseRemote,
     ).recorded();
+    // 🆕 R358 — 만료가 지난 티켓은 여기서도 버린다(처리기 타이머가 늦어도 카드는 지금 닫힌다).
+    final OperatorPairing? p = pairing;
+    DevicePairingFacts? card;
+    if (p != null) {
+      final DateTime now = operatorPairingNowUtc(_rt);
+      card = DevicePairingFacts(
+        nowUtc: now,
+        ticketExpiresAtUtc: p.liveAt(now)?.expiresAtUtc,
+      );
+    }
     return deviceAccessVmOf(
       DeviceAccessFacts(
         deviceId: id,
         runMode: v.flags.runMode,
         lease: lease,
         hasBody: hasBody,
+        pairing: card,
       ),
       nowUtc: _rt.clock.nowUtc(),
     );
   }
 
-  /// 🆕 R146 — S06 기기 · 접근.
+  /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다.
   @override
-  Stream<DeviceAccessVm> watchDeviceAccess() =>
-      _followView(deviceAccess, const <String>{'sync_state'});
+  Stream<DeviceAccessVm> watchDeviceAccess() => _followView(
+    deviceAccess,
+    const <String>{'sync_state'},
+    also: pairing?.ticket,
+  );
 
   /// 읽기 하나를 따라간다 — 들을 때 · [tick] · 화면 상태 원장의 [tables](화면 상태가 바뀌면 새 원장으로 옮긴다) ·
   /// 화면 상태 변경 · 🆕 R201 [also](장부 밖 계기 — 백업 폴더) · 바뀐 값만 · 읽기 실패 = 오류 한 번(다음 계기에 다시 읽는다).

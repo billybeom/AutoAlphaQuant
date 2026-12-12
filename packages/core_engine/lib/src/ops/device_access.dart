@@ -5,7 +5,8 @@
 // 🔴 리스 = 로컬 판정(주문을 막는 그 판정의 «기록된 사실» 판 — data_sync `SqliteLeaseGate.recorded` · 🆕 리뷰 3차 C-3 · 01 §8 미결 236 ⓒ ·
 //    R267 · 화면 읽기가 원격 RPC 를 부르지 않는다) 그대로 · 모름 = «확인 대기»(원격 실물 전 · 최근 원격 성공 기록 없음 — 주문 직전 잡이
 //    다시 판정) · 세대 · 남은 시간 = Supabase 리스 · 신뢰 시각 전 → 없음.
-// 🔴 QR 페어링 카드 = 원천 전 → 부재(«발급 버튼 XOR QR 자리» 를 지어낼 수 없다) · 기기 이전 링크 = 본문이 있을 때만 · 잠김 = 생체 가드 전 → 없음.
+// 🔴 QR 페어링 카드 = 조립에 발급 처리기가 있을 때만([DeviceAccessFacts.pairing] · 없음 = 부재 — «발급 버튼 XOR QR 자리»를 지어내지
+//    않는다 · 🆕 R358 짓기 = `device_pairing.dart` [pairingTicketCardOf]) · 기기 이전 링크 = 본문이 있을 때만 · 잠김 = 생체 가드 전 → 없음.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -19,6 +20,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate,
         UiLevel;
 
+import 'device_pairing.dart' show DevicePairingFacts, pairingTicketCardOf;
 import 'lease_gate.dart' show LeaseVerdict;
 import 'ledger_views.dart' show kstDateText;
 
@@ -39,7 +41,11 @@ class DeviceAccessFacts {
     required this.runMode,
     required this.lease,
     required this.hasBody,
+    this.pairing,
   });
+
+  /// 🆕 R358 — QR 페어링 카드 사실(없음 = 발급 처리기 없음 → 카드 부재).
+  final DevicePairingFacts? pairing;
 
   /// 이 기기 id(백업 제외 자리 · 화면 미참조).
   final String deviceId;
@@ -120,6 +126,10 @@ DeviceAccessVm deviceAccessVmOf(
             deepLink: AppRoutes.x1Migration,
           )
         : null,
+    pairing: switch (f.pairing) {
+      final DevicePairingFacts p => pairingTicketCardOf(p),
+      null => null,
+    },
     emptyLabel: kDeviceAccessNoViewers,
     asOf: AsOf(
       observedAt: nowUtc.toUtc(),

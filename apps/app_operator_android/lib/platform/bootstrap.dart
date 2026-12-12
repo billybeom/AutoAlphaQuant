@@ -16,6 +16,7 @@
 // 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못한 것([LedgerOpenRefused])을 다른 실패와 가른다: 실행 묶음 = 까닭을 알리고 null ·
 //    깨어남 = FGS BLOCKED + 화면 알림([LedgerRefusal]) 뒤 그대로 던진다 · 🔴 여는 길 · 쓰기 · 사건 기록 0(원장이 없다).
 // 🆕 리뷰 3차 H1(설계 13 §8 R261) — 호스트가 서면 실행 묶음에 깨어남 창구(`host.wakeNow`)를 단다 · FGS 상태 = 이 기기 id 의 표시 hold 포함.
+// 🆕 미결 342 ⓐ(설계 13 §8 R358) — S06 조회 기기 페어링 클라이언트(`operatorPairingRpc` · 같은 로그인 세션 · 기기 id 없음 = 없음).
 
 import 'dart:io' show Platform;
 
@@ -41,6 +42,7 @@ import 'package:data_sync/data_sync.dart'
         HealthchecksOnboarding,
         OfrClient,
         P0sHumanDecision,
+        PairingRpc,
         SupabaseAuth,
         SupabaseCommandOpen,
         SupabaseDeviceLedger,
@@ -49,6 +51,7 @@ import 'package:data_sync/data_sync.dart'
         SupabaseLeaseRpc,
         SupabaseLedgerStampRead,
         SupabaseOpsPush,
+        SupabasePairingRpc,
         SupabaseReadModelPush,
         SupabaseRoundTrip,
         SupabaseRoundTripState,
@@ -417,6 +420,16 @@ OperatorX1PlanPlatform? operatorX1PlanPlatform({
         },
       );
 
+/// 🆕 미결 342 ⓐ(설계 13 §8 R358) — S06 조회 기기 페어링 클라이언트(기기 id 없음 = null — 발급 · 폐기 둘 다 이 기기 id · 쥔 epoch 로
+/// 부른다) · [auth] = 리스 RPC 와 같은 로그인 세션 · [vault] = 연결 값(주소 · 공개 키) · 🔴 논스 · QR 한 벌 = 메모리만(클라이언트 안 ·
+/// 저장 0).
+PairingRpc? operatorPairingRpc({
+  required http.Client http,
+  required SecretVault vault,
+  required SupabaseAuth auth,
+  required String? deviceId,
+}) => deviceId == null ? null : SupabasePairingRpc(http, vault, auth);
+
 /// 🆕 D9f2a(R344 · 미결 374 ⓒ) — X1 계획 이전 새 폰 받기(기기 id 없음 = null) — 원장 폴더 [ledgerDir] = 엔진 원장 폴더 ·
 /// [rpc] = 첫 클레임 · 비상과 같은 것 · 원격 = o_08 저장소 이름 파일 [repo] + 금고 [vault] 토큰(받을 때마다 다시 읽는다).
 OperatorX1PlanReceive? operatorX1PlanReceive({
@@ -665,6 +678,13 @@ Future<OperatorRuntime?> openOperatorRuntime({
       x1PlanPlatform: operatorX1PlanPlatform(
         rpc: leaseRpc,
         ops: ops,
+        deviceId: deviceId,
+      ),
+      // 🆕 R358(미결 342 ⓐ) — S06 조회 기기 페어링(같은 로그인 세션 · 발급 = 생체 뒤 · 폐기 · 처리기 = 셸 `operatorPairingProvider`).
+      pairingRpc: operatorPairingRpc(
+        http: http.Client(),
+        vault: AndroidSecretVault(),
+        auth: supabaseAuth,
         deviceId: deviceId,
       ),
       deviceLedger: deviceLedger,
