@@ -1,4 +1,4 @@
-// 알림 코드 42종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 45종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -190,6 +190,22 @@ abstract final class AlertCodes {
   static const String monthlyReportReviewPending =
       'MONTHLY_REPORT_REVIEW_PENDING';
 
+  // ── 🆕 v1.52 바깥 백업 올리기 거부 3 (01 §60 · 01 §8 미결 409 · 13 §8 R353 Z9 · 04 §5-1c 등재 = 이 판) ──────────────
+  // 🔵 낸 곳 = 매일 아카이브 돌기(data_sync `DailyArchiveRun` · 원천 `derived_github`)의 스냅숏 거부 그 순간 · «지금 백업» · X1 4단계 =
+  //    화면 결과 줄(알림 0). 🔵 세 코드 = 할 일이 달라 글이 다르다(크기 = 혼자 못 고침 · 시크릿 = 붙여 넣은 키 확인 · 충돌 = 다른 쓰는 곳 확인).
+  // 🔴 경보 피로 — 같은 코드는 **바깥 지점이 새로 생길 때까지 한 번**(날이 바뀌어도 다시 0 · 26h 뒤 `BACKUP_STALE` 이 따로 닫는다).
+  //    목적지 = `S09` `settingsBackup`(R356 `BACKUP_STALE` 과 같은 곳). 🔴 [BackupUploadResultCodes] 와 다른 축(글자 겹침 0 · C-82 ②).
+  /// 잠정 P1 · 원장 백업 스냅숏이 아카이브 저장소의 한 파일 상한(플랫폼 사실)을 넘어 올리지 못했다(`BACKUP_TOO_LARGE`).
+  static const String backupUploadTooLarge = 'BACKUP_UPLOAD_TOO_LARGE';
+
+  /// 잠정 P1 · 시크릿 스캔이 바깥 올리기를 막았다(스냅숏 `BACKUP_SECRET_BLOCKED` · 아카이브 기록 줄 막음 — 할 일이 같다).
+  /// 🔴 찾은 글자 · 건수 0(본문 = 고정 글자).
+  static const String backupUploadSecretBlocked =
+      'BACKUP_UPLOAD_SECRET_BLOCKED';
+
+  /// 잠정 P1 · 원격에 같은 이름 · 다른 매니페스트가 있어 덮지 않았다(`BACKUP_REMOTE_CONFLICT` · force 0).
+  static const String backupUploadConflict = 'BACKUP_UPLOAD_CONFLICT';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -276,7 +292,14 @@ abstract final class AlertCodes {
     monthlyReportReviewPending,
   };
 
-  /// 전량 42종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2).
+  /// 🆕 v1.52 바깥 백업 올리기 거부 3종(01 §60 · 미결 409 — 바깥 지점마다 코드당 한 번).
+  static const Set<String> backupUpload = <String>{
+    backupUploadTooLarge,
+    backupUploadSecretBlocked,
+    backupUploadConflict,
+  };
+
+  /// 전량 45종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -290,5 +313,6 @@ abstract final class AlertCodes {
     ...killSwitch,
     ...readModelPush,
     ...monthlyReport,
+    ...backupUpload,
   };
 }

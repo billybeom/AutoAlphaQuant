@@ -6,7 +6,9 @@
 //    아카이브가 올라가도 선다 · 기록이 새로우면 없다) ④ 연결 없음 = 로컬만 · 나이는 첫 스탬프 기준 ⑤ 전송 실패 = 보고 · 다음 깨어남에
 //    다시 ⑥ 🔴 로컬 실패 = 원격 0 · 경보는 판정(조용한 실패 0) ⑦ 사람 몫 막힘(LEDGER_INTEGRITY · GITHUB FORK · 봉인) + 체크포인트 뒤 =
 //    로컬 0(검사 행이 깨어남마다 불어나지 않는다) · 풀리면 아카이브 ⑧ 무결성 불일치 = 경보 · 다음 깨어남 = 막힘으로 로컬 0
-//    ⑨ 원격 FORK = DERIVED_FORK 한 번 ⑩ 하루 상한 1 미만 = ArgumentError.
+//    ⑨ 원격 FORK = DERIVED_FORK 한 번 ⑩ 하루 상한 1 미만 = ArgumentError
+//    ⑪ 🆕 계약 v1.52(01 §8 미결 409) 올리기 거부 그 순간 알림(크기 · 시크릿 · 충돌 → 코드 셋 · 순수) · 🔴 경보 피로 = 바깥 지점이 새로
+//    생길 때까지 코드당 한 번(날이 바뀌어도 0 · 새 지점 뒤 다시 거부 = 다시 · 다른 코드 행은 막지 않음 · 기준점 없음 = 한 번 뒤 0).
 
 import 'dart:convert';
 import 'dart:io';
@@ -384,6 +386,163 @@ void main() {
     expect(b.remote!.skipped, ArchivePushSkip.fork);
     expect(b.alerts, isEmpty);
   });
+
+  // ── 🆕 계약 v1.52(01 §60 K495 · K496 · 01 §8 미결 409) 바깥 백업 올리기 거부 알림 ──
+  test('🆕 409 거부 → 알림 코드(순수) — 크기 · 시크릿(스냅숏 · 아카이브 줄) · 충돌만 · 끔 · 되돌림 · 읽기 · sha · 보고 없음 = null', () {
+    String? of(ArchivePushReport? r) => backupUploadAlertCodeOf(r);
+    expect(of(null), isNull);
+    expect(of(const ArchivePushReport()), isNull);
+    expect(
+      of(const ArchivePushReport(skipped: ArchivePushSkip.secretBlocked)),
+      AlertCodes.backupUploadSecretBlocked,
+    );
+    expect(
+      of(const ArchivePushReport(snapshotReject: BackupRemoteCodes.tooLarge)),
+      AlertCodes.backupUploadTooLarge,
+    );
+    expect(
+      of(
+        const ArchivePushReport(
+          snapshotReject: BackupRemoteCodes.secretBlocked,
+        ),
+      ),
+      AlertCodes.backupUploadSecretBlocked,
+    );
+    expect(
+      of(
+        const ArchivePushReport(
+          snapshotReject: BackupRemoteCodes.remoteConflict,
+        ),
+      ),
+      AlertCodes.backupUploadConflict,
+    );
+    for (final String? quiet in <String?>[
+      BackupRemoteCodes.uploadOff,
+      BackupResultCodes.rollback,
+      BackupResultCodes.unreadable,
+      X1RestoreResultCodes.shaMismatch,
+      BackupRemoteCodes.remoteMissing,
+    ]) {
+      expect(
+        of(ArchivePushReport(snapshotReject: quiet)),
+        isNull,
+        reason: '$quiet',
+      );
+    }
+    for (final ArchivePushSkip s in ArchivePushSkip.values) {
+      if (s == ArchivePushSkip.secretBlocked) continue;
+      expect(of(ArchivePushReport(skipped: s)), isNull, reason: s.label);
+    }
+    expect(AlertCodes.backupUpload, <String>{
+      AlertCodes.backupUploadTooLarge,
+      AlertCodes.backupUploadSecretBlocked,
+      AlertCodes.backupUploadConflict,
+    });
+  });
+
+  test('🆕 409 경보 피로 — 스냅숏 시크릿 = 알림 한 번 · 바깥 지점이 새로 생길 때까지 날이 바뀌어도 다시 0 · 새 지점 뒤 다시 거부 = 다시 한 번', () async {
+    final SqliteAlertSink sink = SqliteAlertSink(db, clock: clock);
+    int raised() =>
+        db.select(
+              'SELECT COUNT(*) AS n FROM alert_event WHERE code = ? AND source = ?',
+              <Object?>[
+                AlertCodes.backupUploadSecretBlocked,
+                kArchiveAlertSource,
+              ],
+            ).single['n']
+            as int;
+    void plant(String table) => db.execute(
+      'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+      "VALUES (?, ?, NULL, 0, 'OK')",
+      <Object?>[table, 'ghp_${'a' * 36}'],
+    );
+    plant('x');
+    final DailyArchiveRunReport a = await go();
+    expect(a.remote!.pushedDays, <String>['2026-11-02']);
+    expect(a.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
+    expect(a.uploadRejectAlert, AlertCodes.backupUploadSecretBlocked);
+    expect(a.alerts, <String>{AlertCodes.backupUploadSecretBlocked});
+    expect(remoteBackupPointOf(backups), isNull);
+    await sink.emit(kArchiveAlertSource, a.alerts);
+    expect(raised(), 1);
+
+    // 다음 날(한국 날이 바뀜 — 하루 1건 묶음으로는 못 막는다) · 같은 거부 · 바깥 지점 그대로 = 0.
+    clock.at = _t1.add(const Duration(days: 1));
+    final DailyArchiveRunReport b = await go();
+    expect(b.remote!.pushedDays, <String>['2026-11-03']);
+    expect(b.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
+    expect(b.uploadRejectAlert, isNull);
+    expect(b.alerts, isEmpty);
+    await sink.emit(kArchiveAlertSource, b.alerts);
+    expect(raised(), 1);
+
+    // 고쳤다 → 새 지점이 바깥에 간다(알림 0).
+    db.execute("DELETE FROM read_model_push WHERE table_name = 'x'");
+    clock.at = _t1.add(const Duration(days: 2));
+    final DailyArchiveRunReport c = await go();
+    expect(c.remote!.snapshotReject, isNull);
+    expect(remoteBackupPointOf(backups), backupSnapshotNameOf(clock.at));
+    expect(c.uploadRejectAlert, isNull);
+    expect(c.alerts, isEmpty);
+
+    // 다시 생겼다 = 그 지점 뒤 첫 거부 → 다시 한 번.
+    plant('z');
+    clock.at = _t1.add(const Duration(days: 3));
+    final DailyArchiveRunReport d = await go();
+    expect(d.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
+    expect(d.uploadRejectAlert, AlertCodes.backupUploadSecretBlocked);
+    await sink.emit(kArchiveAlertSource, d.alerts);
+    expect(raised(), 2);
+  });
+
+  test('🆕 409 충돌 = BACKUP_UPLOAD_CONFLICT(아카이브는 올림) · 26h 뒤 BACKUP_STALE 과 함께 · 다른 코드 행은 막지 않는다', () async {
+    stampEarly();
+    // 다른 코드(크기)의 옛 행 — 충돌 알림을 막지 않는다(같은 코드만 본다).
+    await SqliteAlertSink(
+      db,
+      clock: _Clock(_t1),
+    ).emit(kArchiveAlertSource, <String>{AlertCodes.backupUploadTooLarge});
+    clock.at = _t1.add(const Duration(days: 3));
+    remote.files[backupRemoteManifestPath(backupSnapshotNameOf(clock.at))] = _b(
+      '{"other":true}\n',
+    );
+    final DailyArchiveRunReport r = await go();
+    expect(r.remote!.pushedDays, hasLength(4));
+    expect(r.remote!.snapshotReject, BackupRemoteCodes.remoteConflict);
+    expect(r.uploadRejectAlert, AlertCodes.backupUploadConflict);
+    expect(r.alerts, <String>{
+      AlertCodes.backupStale,
+      AlertCodes.backupUploadConflict,
+    });
+  });
+
+  test(
+    '🆕 409 아카이브 줄 시크릿 막음(올리기 끔이어도) = 시크릿 코드 · 기준점 없음(성공 기록 0) = 한 번 낸 뒤 다시 0',
+    () async {
+      await go(connected: false);
+      final File cp = root
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((File f) => f.path.endsWith('checkpoint.json'));
+      final String secret = RegExp(r'"([0-9a-f]{64})"')
+          .firstMatch(cp.readAsStringSync())!
+          .group(1)!;
+      vault = MemorySecretVault(<String, String>{
+        'github.archive_token': secret,
+      });
+      final SqliteAlertSink sink = SqliteAlertSink(db, clock: clock);
+      final DailyArchiveRunReport a = await go(upload: false);
+      expect(a.remote!.skipped, ArchivePushSkip.secretBlocked);
+      expect(a.uploadRejectAlert, AlertCodes.backupUploadSecretBlocked);
+      expect(github(), isEmpty, reason: '성공 기록 0 = 기준점 없음');
+      await sink.emit(kArchiveAlertSource, a.alerts);
+      clock.at = _t1.add(const Duration(hours: 2));
+      final DailyArchiveRunReport b = await go(upload: false);
+      expect(b.remote!.skipped, ArchivePushSkip.secretBlocked);
+      expect(b.uploadRejectAlert, isNull);
+      expect(b.alerts, isEmpty);
+    },
+  );
 
   test('하루 상한 1 미만 = ArgumentError', () {
     expect(

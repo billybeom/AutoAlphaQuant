@@ -307,9 +307,9 @@ abstract final class KillCancelOutcomeCodes {
   };
 }
 
-/// 🆕 v1.26(01 §35 · K182) — `M5-5` RECON 해제 거부(도메인 `recon_clear_result` · 🔵 **엔진 예고** — 엔진 «저널 함께 쓰기» 판
-/// (01 §8 미결 206)이 지금의 예외(ds `order_ledger.dart` `clearReconBlock` — 원인 코드 밖 = `ArgumentError` · 막힘 없음 =
-/// `StateError`)를 이 코드로 바꾼다 · 글자 같음 시험 = 엔진 PR). 공용 `JOURNAL_ID_TAKEN`(`SafetyCommonResultCodes`) ·
+/// 🆕 v1.26(01 §35 · K182) — `M5-5` RECON 해제 거부(도메인 `recon_clear_result` · 🔵 **생산 있음**(🆕 v1.52 정정 · 01 §60 K498 ·
+/// 01 §8 미결 372 꼬리 — 옛 «엔진 예고» 글자를 걷는다) — 판정 = core `safety/recon_clear.dart` `reconClearRejectCode` · 쓰기 =
+/// ds `order_ledger.dart` `clearReconWithJournal`(«저널 함께 쓰기» 판 · E11q-c4 · 01 §8 미결 206)). 공용 `JOURNAL_ID_TAKEN`(`SafetyCommonResultCodes`) ·
 /// `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
 abstract final class ReconClearResultCodes {
   /// 풀 RECON_MISMATCH 가 서 있지 않다.
@@ -328,8 +328,9 @@ abstract final class ReconClearResultCodes {
   };
 }
 
-/// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **엔진 예고** —
-/// 생산 = 01 §8 미결 226). 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
+/// 🆕 v1.37(01 §46 · K319 · 01 §8 미결 224 ⓑ) — `M5-13` 보관 명령 일괄 확정 거부(도메인 `held_review_result` · 🔵 **생산 있음**
+/// (🆕 v1.52 정정 · 01 §60 K498 · 01 §8 미결 372 꼬리) — 판정 = core `ops/self_audit_resolve.dart` `heldReviewRejectOf`(01 §8 미결 226 · R280)).
+/// 확정 = 엔진 완성 `SafetyActionCall`(`heldCommandsConfirm` · `{review_id}`)을 그대로 넘긴 것만 받는다.
 /// 공용 `BIOMETRIC_UNAVAILABLE`(`SettingsResultCodes`)은 따로 — 다시 적지 않는다.
 /// 🆕 v1.43(K383) — 거부 차례 = 인자 꼴 → 무결성 점검 → 묶음 스냅숏 → 다시 처리할 수 있나 → **생체**(맨 끝) → 확정 트랜잭션 안에서 앞 넷을
 ///    한 번 더(생체를 묻는 사이 바뀐 묶음을 확정하지 않는다).

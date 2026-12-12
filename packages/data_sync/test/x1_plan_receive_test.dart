@@ -683,8 +683,10 @@ void main() {
       expect(lease.claims, hasLength(1));
     });
 
-    test('새 코드 셋 = 전량 · X1_ 머리', () {
+    test('새 코드 셋 = 전량 · X1_ 머리 · 🆕 계약 v1.52(376) = 계약 사전 셋 = core 받기 코드', () {
       expect(X1PlanReceiveCodes.values, hasLength(3));
+      expect(X1PlanReceiveCodes.values, X1PlanReceiveResultCodes.values);
+      expect(X1PlanReceiveCodes.values, X1ReceiveLocalCodes.values);
       for (final String c in X1PlanReceiveCodes.values) {
         expect(c, startsWith('X1_'));
       }

@@ -283,7 +283,7 @@ abstract final class ContractCodes {
     'ledger_integrity_result': LedgerIntegrityResultCodes.values,
     // 🆕 v1.25(01 §34 · K151) — 킬스위치 미체결 취소 결과(엔진 wire 1:1 · 사전 도메인 사이 겹침 0 — 같은 글자는 열거 와이어뿐)
     'kill_cancel_outcome': KillCancelOutcomeCodes.values,
-    // 🆕 v1.26(01 §35 · K182) — RECON 해제 거부(엔진 예고 · 공용 2 따로)
+    // 🆕 v1.26(01 §35 · K182) — RECON 해제 거부(공용 2 따로 · 생산 = core `reconClearRejectCode` — v1.52 K498 «엔진 예고» 걷음)
     'recon_clear_result': ReconClearResultCodes.values,
     // 🆕 v1.28(01 §37 · K200) — S04 읽기 행 코드(엔진 글자 1:1 · 화면 미참조)
     'allocation_row': AllocationRowCodes.values,
@@ -355,6 +355,9 @@ abstract final class ContractCodes {
     //    (엔진 글자 1:1 · 🔴 타입 이름 ≠ 엔진 · 있는 글자 재사용 = 새 등재 0 · 사전 도메인 사이 겹침 0)
     'backup_upload_result': BackupUploadResultCodes.values,
     'x1_plan_step_result': X1PlanStepResultCodes.values,
+    // 🆕 v1.52(01 §60 · K494 · 미결 376) — X1 새 폰 받기 거부 3(엔진 core `X1ReceiveLocalCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
+    //    사전 도메인 사이 겹침 0)
+    'x1_plan_receive_result': X1PlanReceiveResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).

@@ -11,13 +11,22 @@ import 'dart:convert' show jsonEncode;
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
-    show LedgerFile, OperatingMode, RunMode, X1RecoveryResultCodes;
+    show
+        DecisionReasonCodes,
+        LedgerFile,
+        OperatingMode,
+        RunMode,
+        X1RecoveryResultCodes;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../local/lease_store.dart' show kLeaseSyncTarget;
+import '../local/ops_config_source.dart'
+    show OpsConfigCodes, openingConfigHashOf;
 import '../market/market_store.dart' show inLedgerTransaction;
 import 'maintenance_window_store.dart' show closeOpenWindowsOfOldRuns;
 import 'migration_journal_store.dart' show MigrationStoreCodes;
+import 'x1_emergency_codes.dart'
+    show X1EmergencyRestoreCodes, kX1EmergencyDeclaredReason;
 
 /// 복구 거부 코드(글자 = 계약 `X1RecoveryResultCodes` 참조 · 미결 212).
 abstract final class RecoveryCodes {
@@ -174,11 +183,18 @@ class SqliteRecoveryJournal {
   ///
   /// 🆕 D9f1(R341) [leaseClaimedAtUtc] = 이 기기가 방금 [operatorEpoch] 리스를 얻었다(계획 이전 논스 클레임) → 같은 트랜잭션에
   /// `sync_state` SUPABASE 행 = 그 epoch · 마지막 원격 성공 = 그 시각 · 🔴 봉인(복원한 옛 폰 행)만 OK 로 푼다(봉인 해제 = X1 재클레임 ·
-  /// R71 L4 — 파생 상태 FORK · PUSH_* 는 그대로) · null = 리스 행 바꿈 0(비상 · 앞 그대로).
+  /// R71 L4 — 파생 상태 FORK · PUSH_* 는 그대로) · null = 리스 행 바꿈 0(비상 · 앞 그대로) · 🆕 D9g1(R360) 비상 복원 = 회수 epoch ·
+  /// 서버 REVOKED 시각(R267 «복원 원장의 쥔 epoch = 회수 epoch» — 기동 클레임은 같은 기기라 epoch 그대로 이어받는다).
   ///
   /// 🆕 R352(01 §8 미결 375 ⓑ) — 같은 트랜잭션에 이 원장에 실려 온 옛 폰 이전(OLD_DEVICE)이 연 열린 유지보수 창을 닫는다
   /// (`closeOpenWindowsOfOldRuns` · 시각 = 복구 시작 시각 · 계획 · 비상 둘 다 — 이 기기가 원장을 넘겨받는 때 옛 이전의 유지보수는 끝났다) ·
   /// 거부 = 닫기 0.
+  ///
+  /// 🆕 D9g1(R360 · 01 §8 미결 322) [emergencyDeclared] = 비상 복원([kind] = 비상만 · 아니면 [ArgumentError]) — 같은 트랜잭션에
+  /// 비상 선언 결정 1행(`decision_log` · kind `SAFETY` · 결정 id = [decisionId] · 사유 코드 계약 `X1_EMERGENCY_DECLARED` · 시각 = 복구 시작
+  /// 신뢰 시각 · 설정 = 개시 판(없음 = `OPS_CONFIG_NO_OPENING`)). 🔴 «이미 있음» = 같은 결정 id(선언 행 · 그 결정의 복구)만 —
+  /// 지점에 실려 온 이 기기의 지난 복구(전에 이 폰이 받은 원장)는 막지 않는다(새 복구가 시작 시각 차례로 마지막이 된다 · 같은 폰 비상 복원).
+  /// 🔴 선언 행은 해시 모집단 안(`created_at` 귀속) — 그 한국 날이 이미 스탬프돼 있으면 `X1_RESTORE_DAY_STAMPED`(찍힌 체인을 바꾸지 않는다).
   ({String? runId, String? rejectCode}) start({
     required MigrationKind kind,
     required OperatingMode operatingMode,
@@ -186,7 +202,11 @@ class SqliteRecoveryJournal {
     required int operatorEpoch,
     required BackupManifest manifest,
     DateTime? leaseClaimedAtUtc,
+    bool emergencyDeclared = false,
   }) {
+    if (emergencyDeclared && kind != MigrationKind.emergency) {
+      throw ArgumentError.value(kind, 'kind', '비상 선언은 비상 복구에만');
+    }
     final DateTime? now = _trusted.trustedNowUtc();
     final String? reject = migrationStartRejectCode(
       kind: kind,
@@ -200,7 +220,16 @@ class SqliteRecoveryJournal {
       return (runId: null, rejectCode: RecoveryCodes.epochNotAdvanced);
     }
     return inLedgerTransaction(_db, () {
-      if (_db.select(
+      String? configHash;
+      if (emergencyDeclared) {
+        final String? declared = emergencyDeclarationRejectOf(
+          _db,
+          decisionId: decisionId!,
+          trustedNowUtc: now!,
+        );
+        if (declared != null) return (runId: null, rejectCode: declared);
+        configHash = openingConfigHashOf(_db, RunMode.live);
+      } else if (_db.select(
         "SELECT 1 FROM migration_run WHERE device_id = ? AND role = 'NEW_DEVICE'",
         <Object?>[deviceId],
       ).isNotEmpty) {
@@ -253,8 +282,54 @@ class SqliteRecoveryJournal {
           ],
         );
       }
+      if (emergencyDeclared) {
+        _db.execute(
+          'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, '
+          "reason, reason_code, config_hash) VALUES (?, ?, ?, ?, 'SAFETY', ?, ?, ?, ?)",
+          <Object?>[
+            decisionId,
+            at,
+            kstDateText(now),
+            RunMode.live.wire,
+            P0sStrategyIds.deposit,
+            kX1EmergencyDeclaredReason,
+            DecisionReasonCodes.x1EmergencyDeclared,
+            configHash,
+          ],
+        );
+      }
       closeOpenWindowsOfOldRuns(_db, now);
       return (runId: id, rejectCode: null);
     });
   }
+}
+
+/// 🆕 D9g1(R360) — 비상 선언 행을 [db](복원할 live 원장 · 받은 지점 사본도)에 넣을 수 있나 — 거부 = 코드 · 통과 = null(읽기만).
+///
+/// 차례: 같은 결정 id 가 이미 있음(선언 행 · 그 결정의 복구) = `X1_RUN_EXISTS` → 개시 판 없음 = `OPS_CONFIG_NO_OPENING` →
+/// [trustedNowUtc] 의 한국 날이 이미 스탬프됨 = `X1_RESTORE_DAY_STAMPED`. 🔴 복원기(놓기 앞 · 격리 앞)와 복구 시작(트랜잭션 안)이 같은 함수를 본다.
+String? emergencyDeclarationRejectOf(
+  Database db, {
+  required String decisionId,
+  required DateTime trustedNowUtc,
+}) {
+  if (db.select('SELECT 1 FROM decision_log WHERE decision_id = ?', <Object?>[
+        decisionId,
+      ]).isNotEmpty ||
+      db.select(
+        "SELECT 1 FROM migration_run WHERE decision_id = ? AND role = 'NEW_DEVICE'",
+        <Object?>[decisionId],
+      ).isNotEmpty) {
+    return MigrationStoreCodes.runExists;
+  }
+  if (openingConfigHashOf(db, RunMode.live) == null) {
+    return OpsConfigCodes.noOpening;
+  }
+  final Object? stamped = db
+      .select('SELECT MAX(authored_date) AS d FROM ledger_daily_hash')
+      .single['d'];
+  if (stamped is String && kstDateText(trustedNowUtc).compareTo(stamped) <= 0) {
+    return X1EmergencyRestoreCodes.dayStamped;
+  }
+  return null;
 }

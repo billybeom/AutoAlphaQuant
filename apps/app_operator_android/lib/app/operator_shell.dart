@@ -34,6 +34,8 @@
 // 🆕 E11q-d1 — M8 문서 다섯 길: D-02 런북 목록 · 상세 · D-03 긴급 카드 · B-01 핸드북 목차 = 레지스트리 · B-02 `handbook://` 쪽 =
 //    셸 라우터가 직접(같은 창구) · 원천 = 엔진 원고 번들(원장 · 키 0 — 온보딩 전에도 열린다) · 🔴 M4-12 ① 핸드북 override 의무 = 지킴
 //    (비-null 단언 시험) · 긴급 카드 인쇄 = 이 폰에 인쇄 원천 없음 → 엔진이 슬롯 이름을 비운다(버튼 부재).
+// 🆕 미결 342(설계 13 §8 R358) — M9 S06 조회 기기 연결 = 페어링 처리기 한 인스턴스([operatorPairingProvider] — 실행 묶음 `pairingRpc`
+//    없음 = null): 설정 동작(발급 · 폐기) · S06 VM(QR 카드) · 설정 슬롯 `PAIRING_QR_DISPLAY`(QR 칸)가 같은 것을 쓴다(티켓 = 메모리 하나).
 // 🆕 E11q-d2 — M8 D-01 장애 배너 = `OperatorIncidentRepository`(화면 원장의 열린 사건 → 엔진 `incidentBannerVmOf` · 온보딩 전 =
 //    sim 원장 · 조치 링크 = 레지스트리에 본문이 있을 때만) · 🔴 M4-12 ① «장애 override 의무» = 지킴(비-null 단언 시험 — R104 d6 닫음).
 
@@ -69,6 +71,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1SlotIds,
         RunModeIsSim,
         SettingsActions,
+        SettingsSlotIds,
         StepState;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,6 +191,7 @@ import 'package:ui_shell/ui_shell.dart';
 import '../platform/platform.dart' show AndroidSealedBox;
 import '../safety/biometric_sign_field.dart';
 import '../safety/golden_selftest_field.dart';
+import '../safety/pairing_qr_field.dart';
 import '../safety/recovery_checksum_field.dart';
 import '../safety/x1_receive_scan_field.dart';
 import '../safety/x1_recovery_code_field.dart';
@@ -218,6 +222,8 @@ import 'operator_migration.dart';
 import 'operator_onboarding.dart';
 import 'operator_ops_status.dart';
 import 'operator_ops_summary.dart';
+import 'operator_pairing.dart'
+    show OperatorPairing, operatorPairingNowUtc, operatorPairingOf;
 import 'operator_performance.dart';
 import 'operator_pledge.dart';
 import 'operator_postmortem.dart';
@@ -288,6 +294,17 @@ final Provider<OperatorBackup> operatorBackupProvider =
       return b;
     });
 
+/// 🆕 미결 342 ⓐ(R358) — S06 조회 기기 페어링 처리기(한 인스턴스 — 설정 동작 · S06 VM · QR 칸이 같은 메모리 티켓을 쓴다 · 실행 묶음
+/// `pairingRpc` 없음 = null → 카드 · 버튼 · QR 칸 부재).
+final Provider<OperatorPairing?> operatorPairingProvider =
+    Provider<OperatorPairing?>((Ref ref) {
+      final OperatorPairing? p = operatorPairingOf(
+        ref.watch(operatorRuntimeProvider),
+      );
+      if (p != null) ref.onDispose(p.dispose);
+      return p;
+    });
+
 /// 🆕 R113 — 운영 상태(셸 · 설정 = 한 인스턴스 — 바깥 목록 캐시를 같이 쓴다).
 final Provider<OperatorOpsStatusRepository> operatorOpsStatusProvider =
     Provider<OperatorOpsStatusRepository>((Ref ref) {
@@ -297,6 +314,8 @@ final Provider<OperatorOpsStatusRepository> operatorOpsStatusProvider =
         hasBody: bodies.byPattern.containsKey,
         // 🆕 R201 — S09 백업.
         backup: ref.watch(operatorBackupProvider),
+        // 🆕 R358 — S06 QR 카드(같은 처리기 인스턴스).
+        pairing: ref.watch(operatorPairingProvider),
       );
     });
 
@@ -602,6 +621,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
         // 🆕 R308 — o_08 GitHub 데이터 저장소 연결(이름 = 금고 밖 파일 · 토큰 = 금고).
         github: rt.githubArchiveOnboarding,
         githubRepo: rt.githubArchiveRepo,
+        // 🆕 R358(미결 342) — S06 QR 발급 · 연결 끊기(같은 처리기 인스턴스 · 없음 = 구현 없음).
+        pairing: ref.watch(operatorPairingProvider),
       );
     });
 
@@ -619,6 +640,7 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
 /// 🆕 R115 — 온보딩 슬롯 빌더(M4-11 ①) — 엔진에 있는 키 세트의 시크릿 칸 · 🆕 R157 O-04 ② 서약(M5-8) · 🆕 R159 ③ 생체 서명 ·
 /// 🆕 R167 ④ 골든벡터 셀프테스트 · 🆕 R206 o_07 ② Supabase 연결 칸 · 🆕 R216 ③ 로그인 칸 · 🆕 R229 ⑤ 복구 카드 체크섬 ·
 /// 🆕 R307 o_10 healthchecks 두 키 칸 · o_09 진행 중 칸(보낸 시각 · 다시 보내기) · 🆕 R308 o_08 저장소 이름 · 토큰 칸 ·
+/// 🆕 R358 설정 S06 `PAIRING_QR_DISPLAY` 조회 기기 연결 QR 칸(처리기 없음 = 자리 부재) ·
 /// 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
 ///
 /// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음).
@@ -711,6 +733,22 @@ ShellSlotBuilder operatorSlotBuilder(
               ? null
               : (OnboardingAction a) => actions.run(a.id, args: a.args),
           onSettled: ref.read(operatorOnboardingProvider).poke,
+        );
+      },
+    );
+  }
+  // 🆕 R358(미결 342 ⓒⓓ) — S06 조회 기기 연결 QR 칸(처리기의 메모리 티켓 · 캡처 막기 · 처리기 없음 = 자리 부재).
+  if (slotId == SettingsSlotIds.pairingQrDisplay) {
+    return Consumer(
+      builder: (BuildContext _, WidgetRef ref, Widget? _) {
+        final OperatorPairing? p = ref.watch(operatorPairingProvider);
+        if (p == null) {
+          return const SizedBox.shrink(key: Key('m4-slot-absent'));
+        }
+        return PairingQrField(
+          ticket: p.ticket,
+          secure: rt.secure,
+          now: () => operatorPairingNowUtc(rt),
         );
       },
     );

@@ -1197,6 +1197,11 @@ abstract final class FixturePaths {
   /// 🆕 v1.33 — 결과 14행(`SafetyActionResult` · 동작 6 · 거부 사전 합집합).
   static const String x1X1ActionResults = 'x1/x1_action_results.json';
 
+  /// 🆕 v1.52(01 §60 K494 · 01 §8 미결 376) — 새 폰 받기 거부 결과 3행(`SafetyActionResult` · `X1_RECOVERY_STEP` · BLOCKED ·
+  /// `X1PlanReceiveResultCodes` 셋 전수 · 넘김 0 · 다시 = `X1_BACKUP_FETCH_FAILED` 하나 · 글자 = core `X1ScreenTexts.rejected`).
+  static const String x1X1PlanReceiveResults =
+      'x1/x1_plan_receive_results.json';
+
   /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
   /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
   static const String x1X1PlanStepResults = 'x1/x1_plan_step_results.json';
@@ -1666,6 +1671,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1PlanReceiveResults,
     x1X1PlanStepResults,
     x2ResumeGateClear,
     x2ResumeGateConservativeDefer,

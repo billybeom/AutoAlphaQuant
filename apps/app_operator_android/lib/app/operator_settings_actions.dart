@@ -39,7 +39,7 @@
 //    🔴 FAILED = 사람이 고칠 사유만(토큰 거절 · 저장소 없음 · 공개 · 빈 저장소 · 쓰기 권한 — 입력 · 망 · 서버 · 과속 · 응답 꼴 = 진척
 //    그대로) · 🔴 VERIFIED 는 내리지 않는다 · 저장소 이름 = 금고 밖(이름 파일 — 금고 값 = 백업 시크릿 스캔의 정확 값).
 // 🆕 미결 247 ⓑ(설계 13 §8 R323) — M9 S06 동작 2(`devicePairingTicketCreate{}` · `deviceTokenRevoke{device_id}`) = [OperatorPairing]
-//    (없음 = 구현 없음 · 조립 = 다음 조각 — VM 카드 · QR 슬롯 · 뷰어 목록과 함께).
+//    (없음 = 구현 없음) · 🆕 미결 342(R358) 조립 = 셸 `operatorPairingProvider`(S06 VM 카드 · QR 슬롯과 같은 인스턴스 — 뷰어 목록 = 미결 423).
 
 import 'dart:async';
 
@@ -221,7 +221,7 @@ class OperatorSettingsActions implements SettingsActions {
   /// 🆕 R308 — o_08 저장소 이름 자리(금고 밖 파일 · 없음 = 구현 없음).
   final GithubArchiveRepoFile? githubRepo;
 
-  /// 🆕 미결 247 ⓑ(R323) — S06 페어링 발급 · 폐기(없음 = 구현 없음).
+  /// 🆕 미결 247 ⓑ(R323) — S06 페어링 발급 · 폐기(없음 = 구현 없음 · 🆕 R358 조립 = 셸 `operatorPairingProvider` 같은 인스턴스).
   final OperatorPairing? pairing;
 
   /// 🆕 리뷰 3차 H1-1(설계 13 §8 R261 · 01 §8 미결 235 ⓐ) — 엔진 깨어남 창구(실행 묶음 `wakeNow` · 없음 = 깨어남 0 — 시험 ·

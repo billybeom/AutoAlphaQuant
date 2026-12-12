@@ -391,12 +391,22 @@
 //    `GithubArchiveResultCodes` +1 `GITHUB_HEAD_MOVING`(10) · `routeParamKeyOf` 잘못된 % 꼴 = 원문(FormatException) · 소비 규칙 문언(248 ⓒ) ·
 //    배치 D 리스 절 머리 주석(380) · 🆕 C-83 · 픽스처 415(개정 1 · 나머지 버전 줄만) — 🆕 tool/gen_v151_run_mode_fixtures.py.
 //    🔴 뷰어 조립(명령 버튼 열기 · 실행 모드 읽기) = 다음 카드(R351 뷰어 lib 0줄) · 376 · 381 = 다음 창 · DTO 칸 · 라우트 · 수치 0.
+// 🆕 '1.52.0'(X1 새 폰 받기 거부 등재 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자 · 01 §60 · 13 §8 R359 · 발주자 위임 2026-11-14 —
+//    권고대로 · K493~K499) — 미결 376 · 409 · 402 · 372 꼬리(289 · 296 · 343 = v1.50 에 이미 닫힘 확인) 한 창(계약 + core · data_sync 한 PR):
+//    🆕 `X1PlanReceiveResultCodes` 3(`x1_plan_receive_result` · core `X1ReceiveLocalCodes` · data_sync `X1PlanReceiveCodes` = 이 상수 ·
+//    대조 시험 둘) + 결과 표본 `x1/x1_plan_receive_results`(3 · 글자 = core `X1ScreenTexts.rejected`) · `AlertCodes` +3 `BACKUP_UPLOAD_TOO_LARGE` ·
+//    `BACKUP_UPLOAD_SECRET_BLOCKED` · `BACKUP_UPLOAD_CONFLICT`(P1 잠정 · 묶음 `backupUpload` · 전량 45 · 목적지 S09 · 낸 곳 = data_sync
+//    `DailyArchiveRun` · 🔴 경보 피로 = 바깥 지점마다 코드당 한 번) · 🆕 `ViewerClockText` 둘(서버 시각 모름 · 기기 시계 차이 — 그리는 조건 =
+//    다음 뷰어 카드) · 주석 정정(`LeaseHandoverResultCodes` · `ReconClearResultCodes` · `HeldReviewResultCodes` «엔진 예고» 걷음) · 🆕 C-84 ·
+//    픽스처 415 → 416(신설 1 · 나머지 버전 줄만) — 🆕 tool/gen_v152_x1_receive_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 엔진 · 표본 글자를 함께 바꾸는 따로 한 창) · 뷰어 · read_model_client · 운영 앱 셸 ·
+//    `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.51.0';
+const String contractVersion = '1.52.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

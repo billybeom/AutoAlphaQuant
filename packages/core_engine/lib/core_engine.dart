@@ -648,15 +648,19 @@ export 'src/ops/device_access.dart'
         kDeviceAccessMigrationLabel,
         kDeviceAccessNoViewers,
         kDeviceAccessStaleAfter;
-// 🆕 미결 247 ⓑ — M9 S06 뷰어 페어링 동작 결과 글자 · 만료 글자(설계 13 §8 R323).
+// 🆕 미결 247 ⓑ — M9 S06 뷰어 페어링 동작 결과 글자 · 만료 글자(설계 13 §8 R323) · 🆕 미결 342 ⓑ QR 카드(R358).
 export 'src/ops/device_pairing.dart'
     show
+        DevicePairingFacts,
         DevicePairingTexts,
         PairingCallFailure,
+        PairingTicketCardTexts,
+        kPairingIssueAction,
         pairingExpiresText,
         pairingExpiryClockText,
         pairingIssueResultOf,
-        pairingRevokeResultOf;
+        pairingRevokeResultOf,
+        pairingTicketCardOf;
 // 🆕 E11p3d-2c — H-03 물리 리스크 점검(측정 = 조립 앱 · 임계 · 판정 · 문구 = 엔진 · 설계 13 §8 R136).
 export 'src/ops/device_risk.dart'
     show
