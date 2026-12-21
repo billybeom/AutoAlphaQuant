@@ -167,34 +167,44 @@ void main() {
     };
   }
 
+  Map<String, Object?> hcRow(String slug) => <String, Object?>{
+    'name': slug,
+    'slug': slug,
+    'status': 'new',
+    'uuid': '${'a' * 8}-${'b' * 4}-4${'c' * 3}-8${'d' * 3}-${'e' * 12}',
+  };
+
+  http.Response hcPing(List<String> seg) {
+    hcCalls.add('PING ${seg[1]}');
+    return http.Response('OK', seg[0] == _newPing ? 200 : 404);
+  }
+
+  http.Response hcPause() {
+    hcCalls.add('PAUSE');
+    return json(hcRow('sim-auto-$kOnboardingTestCheck'));
+  }
+
+  http.Response hcEnsure(String body) {
+    final String slug =
+        (jsonDecode(body) as Map<String, Object?>)['slug']! as String;
+    hcCalls.add('ENSURE $slug');
+    return json(hcRow(slug), 201);
+  }
+
   Future<http.Response> healthchecks(http.Request r) async {
     final List<String> seg = r.url.pathSegments
         .where((String s) => s.isNotEmpty)
         .toList();
-    if (r.url.host == 'hc-ping.com') {
-      hcCalls.add('PING ${seg[1]}');
-      return http.Response('OK', seg[0] == _newPing ? 200 : 404);
-    }
-    Map<String, Object?> row(String slug) => <String, Object?>{
-      'name': slug,
-      'slug': slug,
-      'status': 'new',
-      'uuid': '${'a' * 8}-${'b' * 4}-4${'c' * 3}-8${'d' * 3}-${'e' * 12}',
+    return switch ((r.url.host, r.method, seg.last)) {
+      ('hc-ping.com', _, _) => hcPing(seg),
+      (_, 'GET', _) => json(<String, Object?>{
+        'checks': <Object?>[
+          for (final String s in r.url.queryParameters.values) hcRow(s),
+        ],
+      }),
+      (_, _, 'pause') => hcPause(),
+      _ => hcEnsure(r.body),
     };
-    if (r.method == 'GET') {
-      final String? slug = r.url.queryParameters['slug'];
-      return json(<String, Object?>{
-        'checks': <Object?>[if (slug != null) row(slug)],
-      });
-    }
-    if (seg.last == 'pause') {
-      hcCalls.add('PAUSE');
-      return json(row('sim-auto-$kOnboardingTestCheck'));
-    }
-    final String slug =
-        (jsonDecode(r.body) as Map<String, Object?>)['slug']! as String;
-    hcCalls.add('ENSURE $slug');
-    return json(row(slug), 201);
   }
 
   OperatorRuntime runtime({bool settings = true}) => OperatorRuntime(
@@ -339,9 +349,11 @@ void main() {
 
       expect(x.turn(), isNull);
       for (final row in SqliteX1EmergencyStore(files.sim).reissues(_run)) {
-        final String? fp = row.fingerprint;
-        if (fp == null) continue;
-        expect(await x1VaultFingerprints(rt, row.item), contains(fp));
+        expect(row.fingerprint, isNotNull, reason: row.item.wire);
+        expect(
+          await x1VaultFingerprints(rt, row.item),
+          contains(row.fingerprint),
+        );
       }
       // 🔴 감시 확인은 온보딩 진척을 적지 않는다 · GitHub = o_08 그대로(만료일이 새로 적힌다).
       final SqliteOnboardingProgressStore p = SqliteOnboardingProgressStore(
@@ -532,12 +544,13 @@ void main() {
         await pump(t, rt);
         expect(t.widget<X1ReissueField>(find.byType(X1ReissueField)).item, i);
         expect(find.byType(field), findsOneWidget, reason: i.wire);
-        if (i == ReissueItem.kisAppKey) {
-          expect(
-            t.widget<KisKeySetField>(find.byType(KisKeySetField)).set,
-            KisKeySet.live,
-          );
-        }
+        // 🔴 KIS 칸 = 실전 위탁 하나(차례가 지나면 0).
+        expect(
+          t
+              .widgetList<KisKeySetField>(find.byType(KisKeySetField))
+              .map((KisKeySetField f) => f.set),
+          i == ReissueItem.kisAppKey ? <KisKeySet>[KisKeySet.live] : isEmpty,
+        );
         expect(
           SqliteX1EmergencyStore(files.sim).recordReissue(
             runId: _run,

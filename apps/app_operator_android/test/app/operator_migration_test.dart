@@ -985,7 +985,13 @@ void main() {
 
       test('🔴 R367 — 셸 배선: 문 한 원천을 화면 읽기 · 안전 동작이 같이 본다(운영 = 닫힘 · 갈아 끼움 = 열림) · 손상 live 시작', () async {
         damage();
-        for (final bool open in <bool>[false, true]) {
+        for (final (bool open, List<Override> door) in <(bool, List<Override>)>[
+          (false, const <Override>[]),
+          (
+            true,
+            <Override>[operatorX1EmergencyDoorProvider.overrideWithValue(true)],
+          ),
+        ]) {
           final ({
             OperatorRuntime rt,
             SupabaseX1Emergency flow,
@@ -993,10 +999,7 @@ void main() {
           })
           g = rig();
           final ProviderContainer c = ProviderContainer(
-            overrides: <Override>[
-              ...operatorShellOverrides(g.rt),
-              if (open) operatorX1EmergencyDoorProvider.overrideWithValue(true),
-            ],
+            overrides: <Override>[...operatorShellOverrides(g.rt), ...door],
           );
           addTearDown(c.dispose);
           expect(c.read(operatorMigrationProvider).emergencyRestoreOpen, open);
