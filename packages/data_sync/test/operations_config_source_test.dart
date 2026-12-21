@@ -30,6 +30,9 @@ void main() {
     expect(c.raw.containsKey('self_report_cash_tolerance_krw'), isTrue);
     expect(c.selfReportCashToleranceKrw, isNull);
     expect(c.maintenanceOverdue, const Duration(hours: 72));
+    // 🆕 미결 423(R363 · SPEC 02 §4 v2.49 잠정) — S06 조회 기기 목록 다시 읽기 간격.
+    expect(c.viewerListRefreshSeconds, 60);
+    expect(c.viewerListRefresh, const Duration(seconds: 60));
     // 🆕 R150 — 재개 사다리 = SPEC 권고값(core 참조 값과 같다 · 동작 0 변경).
     expect(
       c.resumeLadder!.gapLadderTradingDays,
@@ -45,6 +48,7 @@ void main() {
         'intervention',
         'resume',
         'migration',
+        'devices',
       ]),
     );
   });

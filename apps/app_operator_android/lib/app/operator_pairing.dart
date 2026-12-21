@@ -15,7 +15,13 @@
 //    «묶음» · 새 칸 0) · 생체 = 실행 묶음 `biometricSign`(`BiometricPurpose.viewerPairing` · 창구 없음 = 늘 거절 → 표본 ar_s06_03).
 // 🆕 R358 — 만료 = [now](신뢰 시각 · 모르면 이 폰 시각 — 가리기만)가 서버 만료에 닿으면 티켓을 버린다(한 번 타이머 · [ticket] 을 듣는
 //    S06 VM 이 곧바로 카드를 닫는다) · [dispose] = 타이머 · 알림 끝.
-// 🔵 뷰어 목록(342 ⓒ · 폐기 버튼이 화면에 닿는 자리) = 다음 조각(미결 423).
+// 🆕 미결 423(설계 13 §8 R363 · 342 ⓒ 이어받음) — 조회 전용 기기 목록(원격 `app_device` role viewer · [PairingRpc.viewers]):
+//    🔴 처리기 메모리만(원장 · `sync_state` · 금고 · 디스크 쓰기 0 — R267 되울림 교훈) · 읽는 때 = [ensureViewers](S06 VM 이 부른다 ·
+//    기다리지 않는다 — VM 은 쥔 목록으로 곧바로) 첫 번 · 끊기 뒤(결과 무엇이든) · 티켓이 끝날 때(만료 · 버림 — 마지막 클레임을 줍는다) ·
+//    티켓이 살아 있는 동안 · 읽기 실패 뒤 = [viewerRefresh] 마다(운영 설정 `devices.viewer_list_refresh_seconds` 잠정 · 없음 = 주기 0) ·
+//    그 밖 = 다시 읽지 않는다(목록을 바꾸는 길 = 이 폰의 끊기 · QR 클레임 · S06 스트림은 프로세스 내내 산다 → 쉼 없는 읽기 0).
+//    🔴 되울림 0: 다음 주기 = 읽기가 끝난 뒤에 거는 한 번 타이머 · 끝 알림 = 보이는 것(행 · 실패)이 바뀔 때만 · 알림은 읽기를 부르지 않는다.
+//    겹침 = 읽기 하나 · 읽는 중 끊기 · 티켓 끝 = 끝난 뒤 한 번 더(앞선 답을 믿지 않는다) · 실패 = 앞 목록을 그대로 쥔다(캐시).
 
 import 'dart:async';
 
@@ -27,15 +33,24 @@ import 'package:core_engine/core_engine.dart'
         pairingRevokeResultOf;
 import 'package:data_sync/data_sync.dart'
     show
+        DeviceLedgerFailure,
         LeaseRpcFailure,
         PairingIssueOutcome,
         PairingRpc,
         PairingRpcResult,
         PairingTicket,
-        SqliteLeaseGate;
+        SqliteLeaseGate,
+        ViewerDevice,
+        ViewerDevicesRead;
 import 'package:domain_contracts/domain_contracts.dart'
     show ActionResult, BiometricPurpose, PairingTicketLimits;
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show
+        ChangeNotifier,
+        ValueListenable,
+        ValueNotifier,
+        listEquals,
+        visibleForTesting;
 
 import 'operator_runtime.dart';
 import 'operator_view.dart';
@@ -43,11 +58,21 @@ import 'operator_view.dart';
 /// `deviceTokenRevoke` 인자 키(계약 `SettingsActions` 문서 — `{device_id}`).
 const String kPairingRevokeDeviceArg = 'device_id';
 
+/// 🆕 미결 423(R363) — 조회 전용 기기 목록의 마지막 상태(처리기 메모리) · `rows` = 마지막으로 읽은 행(원천 차례 · 아직 = null) ·
+/// `readAtUtc` = 그 행을 읽은 시각 · `failure` = 마지막 읽기 실패(성공 = null · 실패해도 `rows` 는 앞 것 그대로).
+typedef OperatorViewerList = ({
+  List<ViewerDevice>? rows,
+  DateTime? readAtUtc,
+  PairingCallFailure? failure,
+});
+
 /// 🆕 S06 페어링 동작(operator).
 class OperatorPairing {
   /// 만든다 — [rpc] = 페어링 클라이언트 · [deviceId] = 이 기기 id(없음 = null) · [epoch] = 쥔 원격 리스 epoch(0 = 없음) ·
   /// [ticketTtlMinutes] = 운영 설정 티켓 수명(미결 182 · 못 읽음 = null) · [confirm] = 발급 앞 생체 확인(참 = 통과) ·
-  /// 🆕 R358 [now] = 만료를 가리는 지금(신뢰 시각 · 모르면 이 폰 시각 · 없음 = 만료 타이머 0 — 읽는 쪽이 [liveAt] 로 가린다).
+  /// 🆕 R358 [now] = 만료를 가리는 지금(신뢰 시각 · 모르면 이 폰 시각 · 없음 = 만료 타이머 0 — 읽는 쪽이 [liveAt] 로 가린다) ·
+  /// 🆕 R363 [viewerRefresh] = 조회 기기 목록 다시 읽기 간격(없음 = 주기 0 · 0 이하 = [ArgumentError]) · [viewerNow] = 읽은 시각
+  /// (기준 고지와 같은 시계 · 없음 = 이 폰 시각).
   OperatorPairing({
     required this._rpc,
     required this._deviceId,
@@ -55,7 +80,15 @@ class OperatorPairing {
     required int? ticketTtlMinutes,
     required this._confirm,
     this._now,
-  }) : _ttl = ticketTtlMinutes;
+    this._viewerRefresh,
+    this._viewerNow,
+  }) : _ttl = ticketTtlMinutes {
+    final Duration? every = _viewerRefresh;
+    if (every != null && every <= Duration.zero) {
+      throw ArgumentError.value(every, 'viewerRefresh', '0 보다 커야');
+    }
+    _ticket.addListener(_onTicket);
+  }
 
   final PairingRpc _rpc;
   final String? Function() _deviceId;
@@ -63,8 +96,18 @@ class OperatorPairing {
   final int? _ttl;
   final Future<bool> Function() _confirm;
   final DateTime Function()? _now;
+  final Duration? _viewerRefresh;
+  final DateTime Function()? _viewerNow;
   Timer? _expiry;
   bool _disposed = false;
+
+  // 🆕 R363 — 조회 기기 목록.
+  final _ViewerList _viewers = _ViewerList();
+  Future<void>? _reading;
+  Timer? _cycle;
+  bool _looked = false;
+  bool _again = false;
+  PairingTicket? _seen;
 
   final ValueNotifier<PairingTicket?> _ticket = ValueNotifier<PairingTicket?>(
     null,
@@ -88,14 +131,127 @@ class OperatorPairing {
   /// 쥔 티켓을 버린다(화면을 떠남 · 잠김).
   void clear() => _drop();
 
-  /// 🆕 R358 — 끝(프로세스 · 셸이 내려갈 때) — 타이머 · 알림을 닫는다.
+  /// 🆕 R358 — 끝(프로세스 · 셸이 내려갈 때) — 타이머 · 알림을 닫는다 · 🆕 R363 목록 주기 · 알림도.
   void dispose() {
     if (_disposed) return;
     _disposed = true;
     _expiry?.cancel();
     _expiry = null;
+    _cycle?.cancel();
+    _cycle = null;
+    _ticket.removeListener(_onTicket);
     _ticket.dispose();
+    _viewers.dispose();
   }
+
+  /// 🆕 R363 — 조회 전용 기기 목록의 마지막 상태(아직 = null · 알림 = 보이는 것이 바뀔 때만).
+  ValueListenable<OperatorViewerList?> get viewers => _viewers;
+
+  /// 🆕 R363 — S06 VM 이 부른다: 처음이면 읽기를 시작한다(🔴 부르는 쪽은 기다리지 않는다) · 읽는 중이면 그 읽기 · 그 밖 = 곧바로 끝.
+  Future<void> ensureViewers() {
+    if (_disposed) return Future<void>.value();
+    if (!_looked) {
+      _looked = true;
+      _start();
+    }
+    return _reading ?? Future<void>.value();
+  }
+
+  /// 🆕 R363 — 시험용: 읽는 중인 목록 읽기(끝난 뒤 한 번 더 포함)가 다 끝날 때까지.
+  @visibleForTesting
+  Future<void> viewersSettled() async {
+    while (_reading != null) {
+      await _reading;
+    }
+  }
+
+  // 🆕 R363 — 티켓이 생기면 주기를 건다(클레임 기다림) · 끝나면(만료 · 버림 · 새 발급 앞) 한 번 다시 읽는다.
+  void _onTicket() {
+    final PairingTicket? t = _ticket.value;
+    final PairingTicket? was = _seen;
+    _seen = t;
+    if (t != null && was == null) {
+      _armCycle();
+    } else if (t == null && was != null) {
+      _kick();
+    }
+  }
+
+  // 🆕 R363 — 다시 읽기(S06 을 본 적 없음 = 0 · 읽는 중 = 끝난 뒤 한 번 더).
+  void _kick() {
+    if (_disposed || !_looked) return;
+    if (_reading != null) {
+      _again = true;
+      return;
+    }
+    _start();
+  }
+
+  void _start() {
+    _cycle?.cancel();
+    _cycle = null;
+    _reading = _readViewers().whenComplete(() {
+      _reading = null;
+      if (_disposed) return;
+      if (_again) {
+        _again = false;
+        _start();
+        return;
+      }
+      _armCycle();
+    });
+  }
+
+  // 🆕 R363 — 다음 주기(한 번 타이머 · 읽기가 끝난 뒤에만) = 간격이 있고 · 티켓이 살아 있거나 마지막 읽기가 실패했을 때.
+  void _armCycle() {
+    _cycle?.cancel();
+    _cycle = null;
+    final Duration? every = _viewerRefresh;
+    if (_disposed || !_looked || _reading != null || every == null) return;
+    if (_ticket.value == null && _viewers.value?.failure == null) return;
+    _cycle = Timer(every, () {
+      _cycle = null;
+      _kick();
+    });
+  }
+
+  Future<void> _readViewers() async {
+    ViewerDevicesRead r;
+    try {
+      r = await _rpc.viewers();
+    } on Exception {
+      r = const ViewerDevicesRead.failed(DeviceLedgerFailure.badResponse);
+    }
+    // 🔴 끝난 뒤 늦게 온 답은 아무것도 쓰지 않는다.
+    if (_disposed) return;
+    final OperatorViewerList? was = _viewers.value;
+    final List<ViewerDevice>? rows = r.devices;
+    final DeviceLedgerFailure? f = r.failure;
+    if (rows != null && f == null) {
+      _viewers.put((
+        rows: rows,
+        readAtUtc: (_viewerNow?.call() ?? DateTime.now()).toUtc(),
+        failure: null,
+      ));
+      return;
+    }
+    _viewers.put((
+      rows: was?.rows,
+      readAtUtc: was?.readAtUtc,
+      failure: _listFailureOf(f ?? DeviceLedgerFailure.badResponse),
+    ));
+  }
+
+  static PairingCallFailure _listFailureOf(DeviceLedgerFailure f) =>
+      switch (f) {
+        DeviceLedgerFailure.config => PairingCallFailure.notConfigured,
+        DeviceLedgerFailure.notSignedIn ||
+        DeviceLedgerFailure.unauthorized => PairingCallFailure.notSignedIn,
+        DeviceLedgerFailure.tokenRefresh ||
+        DeviceLedgerFailure.network ||
+        DeviceLedgerFailure.server => PairingCallFailure.unreachable,
+        DeviceLedgerFailure.badResponse => PairingCallFailure.unreadable,
+      };
 
   // 🔴 끝난 뒤 늦게 온 답 · 타이머는 아무것도 쓰지 않는다.
   void _drop() {
@@ -198,6 +354,8 @@ class OperatorPairing {
     }
     return _revoking[target] ??= _revoke(actionRunId, target).whenComplete(() {
       _revoking.remove(target);
+      // 🆕 R363 — 끊기 뒤(결과 무엇이든) 목록을 다시 읽는다(서버가 판정 — 답을 잃었어도 끊겼을 수 있다).
+      _kick();
     });
   }
 
@@ -256,6 +414,9 @@ OperatorPairing? operatorPairingOf(OperatorRuntime rt) {
       ).epoch();
     },
     ticketTtlMinutes: rt.operations?.ticketTtlMinutes,
+    // 🆕 R363 — 조회 기기 목록 간격 = 운영 설정 잠정(없음 = 주기 0) · 읽은 시각 = 기준 고지와 같은 시계.
+    viewerRefresh: rt.operations?.viewerListRefresh,
+    viewerNow: rt.clock.nowUtc,
     confirm: () async {
       final BiometricAsk? ask = rt.biometricSign;
       if (ask == null) return false;
@@ -263,4 +424,24 @@ OperatorPairing? operatorPairingOf(OperatorRuntime rt) {
     },
     now: () => operatorPairingNowUtc(rt),
   );
+}
+
+/// 🆕 R363 — 목록 알림: 보이는 것(행 · 실패)이 같으면 값만 조용히 바꾼다(읽은 시각) — 같은 목록을 다시 읽어도 S06 은 다시 그리지 않는다.
+final class _ViewerList extends ChangeNotifier
+    implements ValueListenable<OperatorViewerList?> {
+  OperatorViewerList? _value;
+
+  @override
+  OperatorViewerList? get value => _value;
+
+  void put(OperatorViewerList next) {
+    final OperatorViewerList? prev = _value;
+    _value = next;
+    if (prev != null &&
+        prev.failure == next.failure &&
+        listEquals(prev.rows, next.rows)) {
+      return;
+    }
+    notifyListeners();
+  }
 }

@@ -19,6 +19,8 @@
 //    다시 냄 = 들을 때 · 1분 · sim 진척 표(키 검증) · 화면 상태 변경 · 바뀐 값만.
 // 🆕 E11p3d-2c(R136) — 기기 리스크(H-03) = 플랫폼 측정(`OperatorRuntime.deviceProbe`) → 엔진 `deviceRiskVmOf` ·
 //    들을 때 · [riskTick] 마다 다시 잰다 · 바뀐 값만 · 측정 실패 = 오류 한 번(다음 주기에 다시 잰다) · 측정기 없음(플랫폼 밖) = 원천 없음.
+// 🆕 미결 423(설계 13 §8 R363) — S06 조회 전용 기기 행 = 페어링 처리기가 쥔 마지막 목록(원격 읽기 · 주기 · 캐시 = 처리기 ·
+//    🔴 VM 은 기다리지 않고 쓰기 0 — `sync_state` 를 건드리면 이 스트림이 다시 울린다 · R267) · 다시 냄 += 목록이 보이게 바뀔 때.
 
 import 'dart:async';
 
@@ -45,6 +47,7 @@ import 'package:data_sync/data_sync.dart'
         HealthchecksErrorKind,
         LedgerDiagnosticsSource,
         SqliteJobRunLog,
+        ViewerDevice,
         modeStartedAtUtc,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -65,7 +68,8 @@ import 'package:trading_runtime/trading_runtime.dart'
 
 import '../engine/lease_wiring.dart' show operatorLeaseGate;
 import 'operator_backup.dart';
-import 'operator_pairing.dart' show OperatorPairing, operatorPairingNowUtc;
+import 'operator_pairing.dart'
+    show OperatorPairing, OperatorViewerList, operatorPairingNowUtc;
 import 'operator_runtime.dart';
 import 'operator_settings_repository.dart';
 import 'operator_view.dart';
@@ -351,7 +355,11 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
         nowUtc: now,
         ticketExpiresAtUtc: p.liveAt(now)?.expiresAtUtc,
       );
+      // 🆕 미결 423(R363) — 조회 기기 목록 = 처리기가 쥔 마지막 목록 · 원격 읽기는 처리기 몫(🔴 여기서 기다리지 않는다 · 쓰기 0 ·
+      //    처음 한 번만 시작 — 다시 읽기 = 처리기 계기).
+      unawaited(p.ensureViewers());
     }
+    final OperatorViewerList? list = p?.viewers.value;
     return deviceAccessVmOf(
       DeviceAccessFacts(
         deviceId: id,
@@ -359,18 +367,40 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
         lease: lease,
         hasBody: hasBody,
         pairing: card,
+        viewers: p == null
+            ? null
+            : (
+                rows: list?.rows
+                    ?.map(
+                      (ViewerDevice d) => (
+                        deviceId: d.deviceId,
+                        label: d.label,
+                        status: d.status,
+                        pairedAtUtc: d.pairedAtUtc,
+                        lastSeenAtUtc: d.lastSeenAtUtc,
+                      ),
+                    )
+                    .toList(),
+                readAtUtc: list?.readAtUtc,
+                failure: list?.failure,
+              ),
       ),
       nowUtc: _rt.clock.nowUtc(),
     );
   }
 
-  /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다.
+  /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다 · 🆕 R363 조회 기기 목록이 바뀌어도.
   @override
-  Stream<DeviceAccessVm> watchDeviceAccess() => _followView(
-    deviceAccess,
-    const <String>{'sync_state'},
-    also: pairing?.ticket,
-  );
+  Stream<DeviceAccessVm> watchDeviceAccess() {
+    final OperatorPairing? p = pairing;
+    return _followView(
+      deviceAccess,
+      const <String>{'sync_state'},
+      also: p == null
+          ? null
+          : Listenable.merge(<Listenable>[p.ticket, p.viewers]),
+    );
+  }
 
   /// 읽기 하나를 따라간다 — 들을 때 · [tick] · 화면 상태 원장의 [tables](화면 상태가 바뀌면 새 원장으로 옮긴다) ·
   /// 화면 상태 변경 · 🆕 R201 [also](장부 밖 계기 — 백업 폴더) · 바뀐 값만 · 읽기 실패 = 오류 한 번(다음 계기에 다시 읽는다).

@@ -7,6 +7,14 @@
 //    다시 판정) · 세대 · 남은 시간 = Supabase 리스 · 신뢰 시각 전 → 없음.
 // 🔴 QR 페어링 카드 = 조립에 발급 처리기가 있을 때만([DeviceAccessFacts.pairing] · 없음 = 부재 — «발급 버튼 XOR QR 자리»를 지어내지
 //    않는다 · 🆕 R358 짓기 = `device_pairing.dart` [pairingTicketCardOf]) · 기기 이전 링크 = 본문이 있을 때만 · 잠김 = 생체 가드 전 → 없음.
+// 🆕 미결 423(설계 13 §8 R363 · 342 ⓒ 이어받음) — 조회 전용 기기 행 = [DeviceAccessFacts.viewers](원격 `app_device` role viewer ·
+//    조립 처리기가 쥔 마지막 목록): ACTIVE = «연결됨» OK + 「연결 끊기」(`deviceTokenRevoke{device_id}` · 확인 글자 = 표본 꼴) ·
+//    REVOKED = «연결 끊김» INFO · 버튼 0 · PENDING · RETIRED = 행 0(페어링된 뷰어가 아니다 — 첫 클레임 전 자기 행 · X1) ·
+//    차례 = 이 폰 → ACTIVE → REVOKED(각각 원천 차례 = 연결 시각 새것 먼저) · 접속 글자 = 서버 `last_seen_at` 이 있으면 그 시각(표본 꼴) ·
+//    없으면 «연결 시각 …»(뷰어 쪽에서 `last_seen_at` 을 적는 곳 0 · 미결 437 — «30일째 접속 없음» 경고 = 원천 전 닫음).
+//    0대 줄 = 읽은 목록(지금 · 캐시)에 ACTIVE 0 · 모름(아직 · 실패 + 캐시 0) = 줄 닫음 · 원천 없음 = 줄 그대로(R358 전과 같다).
+//    🔴 읽기 실패 = 계약 칸 없음 → 기준 고지([AsOf.label]) 꼬리(조치가 다르면 다르게 — 연결 · 로그인 / 네트워크) · 전용 칸 = 미결 436
+//    (계약 1.53 후보) · 🔴 이름 있는 새 형 = core 배럴 몫(R361 병합 뒤) → 칸 꼴 = 레코드 · 실패 갈래 = [PairingCallFailure] 재사용.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -17,10 +25,13 @@ import 'package:domain_contracts/domain_contracts.dart'
         DeviceRow,
         LinkAction,
         RunMode,
+        SettingsActionCall,
+        SettingsActionId,
         TradeDate,
         UiLevel;
 
-import 'device_pairing.dart' show DevicePairingFacts, pairingTicketCardOf;
+import 'device_pairing.dart'
+    show DevicePairingFacts, PairingCallFailure, pairingTicketCardOf;
 import 'lease_gate.dart' show LeaseVerdict;
 import 'ledger_views.dart' show kstDateText;
 
@@ -42,10 +53,30 @@ class DeviceAccessFacts {
     required this.lease,
     required this.hasBody,
     this.pairing,
+    this.viewers,
   });
 
   /// 🆕 R358 — QR 페어링 카드 사실(없음 = 발급 처리기 없음 → 카드 부재).
   final DevicePairingFacts? pairing;
+
+  /// 🆕 미결 423(R363) — 조회 전용 기기 목록 사실(없음 = 원천 없음 → 0대 줄 그대로 · R358 전과 같다).
+  /// `rows` = 마지막으로 읽은 행(차례 = 원천 · 아직 못 읽음 = null) · `readAtUtc` = 그 행을 읽은 시각 · `failure` = 마지막 읽기 실패
+  /// (성공 · 아직 = null — 실패해도 앞 행을 그대로 쥔다 = 캐시). 행 `status` = 서버 원문(PENDING · ACTIVE · RETIRED · REVOKED).
+  final ({
+    List<
+      ({
+        String deviceId,
+        String label,
+        String status,
+        DateTime pairedAtUtc,
+        DateTime? lastSeenAtUtc,
+      })
+    >?
+    rows,
+    DateTime? readAtUtc,
+    PairingCallFailure? failure,
+  })?
+  viewers;
 
   /// 이 기기 id(백업 제외 자리 · 화면 미참조).
   final String deviceId;
@@ -61,6 +92,52 @@ class DeviceAccessFacts {
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+// 🆕 R363 — 조회 전용 기기 행 글자(엔진 · 표본 `m9/device_access` 꼴).
+const String _viewerRole = '조회 전용';
+const String _viewerActive = '연결됨';
+const String _viewerRevoked = '연결 끊김';
+const String _viewerUnnamed = '이름 없는 조회 기기';
+const String _viewerRevokeLabel = '연결 끊기';
+const String _viewerRevokeArg = 'device_id';
+const String _statusActive = 'ACTIVE';
+const String _statusRevoked = 'REVOKED';
+
+String _viewerRevokeConfirm(String label) =>
+    '$label의 조회 연결을 지금 끊습니다. 즉시 조회가 차단되고, 다시 쓰려면 QR 로 새로 연결해야 합니다.';
+
+/// 한국 시각 «MM-DD HH:MM»(해가 다르면 «YYYY-MM-DD HH:MM»).
+String _kstStamp(DateTime atUtc, DateTime nowUtc) {
+  final DateTime k = atUtc.toUtc().add(const Duration(hours: 9));
+  final DateTime n = nowUtc.toUtc().add(const Duration(hours: 9));
+  final String day = '${_two(k.month)}-${_two(k.day)}';
+  final String clock = '${_two(k.hour)}:${_two(k.minute)}';
+  return k.year == n.year ? '$day $clock' : '${k.year}-$day $clock';
+}
+
+/// 읽기 실패 한 줄(조치가 다르면 다르게).
+String _viewerFailText(PairingCallFailure f) => switch (f) {
+  PairingCallFailure.notConfigured ||
+  PairingCallFailure.notSignedIn => '설정에서 Supabase 연결과 로그인을 확인하세요.',
+  PairingCallFailure.unreachable ||
+  PairingCallFailure.unreadable ||
+  PairingCallFailure.noLease ||
+  PairingCallFailure.noTicketTtl ||
+  PairingCallFailure.biometric => '네트워크를 확인하세요. 잠시 뒤 다시 읽습니다.',
+};
+
+/// 🆕 R363 — 기준 고지 꼬리(실패만 · 성공 · 아직 = null) · [heldAtUtc] = 쥔 행을 읽은 시각(행 없음 = null).
+String? _viewerAsOfTail(
+  PairingCallFailure? f,
+  DateTime? heldAtUtc,
+  DateTime nowUtc,
+) {
+  if (f == null) return null;
+  final String head = heldAtUtc != null
+      ? '조회 기기 목록은 ${_kstStamp(heldAtUtc, nowUtc)} 에 읽은 것입니다. 지금은 읽지 못했습니다.'
+      : '조회 기기 목록을 읽지 못했습니다.';
+  return '$head ${_viewerFailText(f)}';
+}
 
 /// 리스 칸 셋(누가 · 상태 · 색) + 이 폰 행 상태(글자 · 색).
 (String, String, UiLevel, String, UiLevel) _leaseOf(
@@ -106,6 +183,58 @@ DeviceAccessVm deviceAccessVmOf(
     f.runMode,
   );
   final DateTime k = nowUtc.toUtc().add(const Duration(hours: 9));
+  // 🆕 R363 — 조회 전용 기기 행(ACTIVE → REVOKED · 그 밖 상태 = 행 0).
+  final List<DeviceRow> active = <DeviceRow>[];
+  final List<DeviceRow> revoked = <DeviceRow>[];
+  for (final (
+        :String deviceId,
+        :String label,
+        :String status,
+        :DateTime pairedAtUtc,
+        :DateTime? lastSeenAtUtc,
+      )
+      in f.viewers?.rows ?? const <Never>[]) {
+    final String name = label.trim().isEmpty ? _viewerUnnamed : label.trim();
+    final String seen = lastSeenAtUtc != null
+        ? _kstStamp(lastSeenAtUtc, nowUtc)
+        : '연결 시각 ${_kstStamp(pairedAtUtc, nowUtc)}';
+    if (status == _statusActive) {
+      active.add(
+        DeviceRow(
+          deviceId: deviceId,
+          label: name,
+          roleLabel: _viewerRole,
+          statusLabel: _viewerActive,
+          lastSeenText: seen,
+          level: UiLevel.ok,
+          revokeAction: SettingsActionCall(
+            id: SettingsActionId.deviceTokenRevoke,
+            args: <String, String>{_viewerRevokeArg: deviceId},
+            label: _viewerRevokeLabel,
+          ),
+          revokeConfirmText: _viewerRevokeConfirm(name),
+        ),
+      );
+    } else if (status == _statusRevoked) {
+      revoked.add(
+        DeviceRow(
+          deviceId: deviceId,
+          label: name,
+          roleLabel: _viewerRole,
+          statusLabel: _viewerRevoked,
+          lastSeenText: seen,
+          level: UiLevel.info,
+        ),
+      );
+    }
+  }
+  // 0대 줄: 원천 없음 = 그대로 · 읽은 목록(지금 · 캐시) = ACTIVE 0 일 때만 · 모름 = 닫음.
+  final bool known = f.viewers == null || f.viewers!.rows != null;
+  final String? tail = _viewerAsOfTail(
+    f.viewers?.failure,
+    f.viewers?.rows == null ? null : f.viewers?.readAtUtc,
+    nowUtc,
+  );
   return DeviceAccessVm(
     devices: <DeviceRow>[
       DeviceRow(
@@ -116,6 +245,8 @@ DeviceAccessVm deviceAccessVmOf(
         lastSeenText: '지금',
         level: phoneLevel,
       ),
+      ...active,
+      ...revoked,
     ],
     leaseHolderLabel: holder,
     leaseStateLabel: state,
@@ -130,13 +261,15 @@ DeviceAccessVm deviceAccessVmOf(
       final DevicePairingFacts p => pairingTicketCardOf(p),
       null => null,
     },
-    emptyLabel: kDeviceAccessNoViewers,
+    emptyLabel: known && active.isEmpty ? kDeviceAccessNoViewers : null,
     asOf: AsOf(
       observedAt: nowUtc.toUtc(),
       tradeDate: TradeDate(kstDateText(nowUtc)),
       source: AsOfSource.localSqlite,
       staleAfter: kDeviceAccessStaleAfter,
-      label: '기기 기준 ${kstDateText(nowUtc)} ${_two(k.hour)}:${_two(k.minute)}',
+      label:
+          '기기 기준 ${kstDateText(nowUtc)} ${_two(k.hour)}:${_two(k.minute)}'
+          '${tail == null ? '' : ' · $tail'}',
     ),
   );
 }

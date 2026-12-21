@@ -118,6 +118,21 @@ final class OperationsConfig {
   /// `uploadLedgerBackup` — 참일 때만 올린다).
   bool? get backupUpload => _bool(const <String>['migration', 'backup_upload']);
 
+  /// 🆕 미결 423(설계 13 §8 R363 · SPEC 02 §4 v2.49 · 잠정 — 첫 3개월 로그로 재조정) — S06 조회 전용 기기 목록을 다시 읽는 간격(초) ·
+  /// 없음 · null = null(주기 0 — 첫 읽기 · 끊기 뒤에만 읽는다 · 지어내지 않음).
+  int? get viewerListRefreshSeconds =>
+      _int(const <String>['devices', 'viewer_list_refresh_seconds']);
+
+  /// 🆕 R363 — 🔴 S06 조회 기기 목록 간격(없음 = null · 0 이하 = [ArgumentError]).
+  Duration? get viewerListRefresh {
+    final int? s = viewerListRefreshSeconds;
+    if (s == null) return null;
+    if (s <= 0) {
+      throw ArgumentError.value(s, 'viewer_list_refresh_seconds', '0 보다 커야');
+    }
+    return Duration(seconds: s);
+  }
+
   /// 🔴 창 넘김(없음 = null · 0 이하 = [ArgumentError] — core 판정이 0 보다 커야 한다).
   Duration? get maintenanceOverdue {
     final int? h = maintenanceOverdueHours;

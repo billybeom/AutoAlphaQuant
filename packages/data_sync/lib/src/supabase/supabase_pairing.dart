@@ -16,6 +16,8 @@
 // 🔴 해석기를 리스 RPC([SupabaseLeaseRpc])와 나누지 않은 까닭 = 성공의 꼴이 다르다(폐기 성공 = `expires_at` null · 리스 해석기는 그것을
 //    꼴 아님으로 읽는다) — 실패 갈래 글자는 같은 [LeaseRpcFailure] 를 쓴다(같은 꼴 = 같은 글자).
 // 🔴 논스 · QR 한 벌 · 토큰 · 주소 · 키는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다 · 저장 0(메모리 · QR 위젯에만).
+// 🆕 미결 423(설계 13 §8 R363) — 조회 전용 기기 목록 = [PairingRpc.viewers](읽기만 · 같은 http · 금고 · 로그인으로 기기 원장 읽기
+//    `SupabaseDeviceLedger.viewers` 하나 — 실행 묶음 `pairingRpc` 칸 그대로라 부트스트랩 · 실행 묶음 0줄) · RLS `device_select_own` · SQL 0.
 
 import 'dart:async';
 import 'dart:convert';
@@ -36,6 +38,8 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:http/http.dart' as http;
 
 import 'supabase_auth.dart';
+import 'supabase_device_ledger.dart'
+    show SupabaseDeviceLedger, ViewerDevicesRead;
 import 'supabase_json.dart';
 import 'supabase_lease.dart' show LeaseRpcFailure;
 import 'supabase_server_time.dart';
@@ -149,6 +153,9 @@ abstract interface class PairingRpc {
     required int epoch,
     required String targetDeviceId,
   });
+
+  /// 🆕 미결 423(R363) — 이 소유자의 조회 전용 기기 목록(읽기만 · 쓰기 0 · 리스 · 생체 0 — 보기는 권한을 바꾸지 않는다).
+  Future<ViewerDevicesRead> viewers();
 }
 
 /// 🆕 운영 폰 뷰어 페어링 클라이언트(계약 이름 · 인자 · 반환 칸 그대로).
@@ -169,6 +176,17 @@ class SupabasePairingRpc implements PairingRpc {
 
   /// 한 번의 상한.
   final Duration timeout;
+
+  /// 🆕 R363 — 조회 전용 기기 목록 읽기(같은 연결 · 같은 로그인 · 같은 상한).
+  late final SupabaseDeviceLedger _ledger = SupabaseDeviceLedger(
+    _http,
+    _vault,
+    _auth,
+    timeout: timeout,
+  );
+
+  @override
+  Future<ViewerDevicesRead> viewers() => _ledger.viewers();
 
   @override
   Future<PairingIssueOutcome> issueTicket({
