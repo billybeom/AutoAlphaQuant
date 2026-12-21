@@ -195,11 +195,17 @@ final class ViewerWorld {
             'stale_label': null,
           },
         }, version: _version),
-        // 설정 행 — 셸이 읽는 깃발 결속 + 게이트 판 3칸.
-        if (r.table.name ==
-            ReadModelTables.configView.name) ...<String, Object?>{
+        ...?_configStamp(r.table),
+      };
+    }
+  }
+
+  /// 설정 행에 더 싣는 열 — 셸이 읽는 깃발 결속 + 게이트 판 3칸(다른 표 = null).
+  Map<String, Object?>? _configStamp(ReadModelTable t) =>
+      t.name == ReadModelTables.configView.name
+      ? <String, Object?>{
           ..._bindingColumns(
-            r.table,
+            t,
             'FeatureFlags',
             const FeatureFlags(
               satelliteEnabled: false,
@@ -213,10 +219,8 @@ final class ViewerWorld {
           'schema_version': schema,
           'hash_format_version': hashFormatVersion,
           'contract_version': contractVersion,
-        },
-      };
-    }
-  }
+        }
+      : null;
 
   /// 앱 한 벌(`main` 과 같은 길).
   Widget app() => viewerApp(
@@ -303,7 +307,7 @@ final class ViewerWorld {
         'content-range': rows.isEmpty
             ? '*/0'
             : '0-${rows.length - 1}/${rows.length}',
-        if (!dateless) 'date': httpDate(serverNow),
+        'date': ?(dateless ? null : httpDate(serverNow)),
       },
     );
   });
