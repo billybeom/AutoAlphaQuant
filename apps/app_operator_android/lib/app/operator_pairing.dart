@@ -22,6 +22,11 @@
 //    그 밖 = 다시 읽지 않는다(목록을 바꾸는 길 = 이 폰의 끊기 · QR 클레임 · S06 스트림은 프로세스 내내 산다 → 쉼 없는 읽기 0).
 //    🔴 되울림 0: 다음 주기 = 읽기가 끝난 뒤에 거는 한 번 타이머 · 끝 알림 = 보이는 것(행 · 실패)이 바뀔 때만 · 알림은 읽기를 부르지 않는다.
 //    겹침 = 읽기 하나 · 읽는 중 끊기 · 티켓 끝 = 끝난 뒤 한 번 더(앞선 답을 믿지 않는다) · 실패 = 앞 목록을 그대로 쥔다(캐시).
+// 🆕 미결 438 ⓐ(설계 13 §8 R365) — 클레임 뒤 QR 닫기: 서버 `pairing_claim` 은 뷰어 행을 ACTIVE 로 넣고(`paired_at` = 서버 now())
+//    그 소유자의 티켓을 지운다(한 번 쓰는 티켓) → 목록 읽기에 쥔 티켓의 발급 시각(서버 = 만료 − 수명 · `pairing_ticket_issue`
+//    now() + 수명 — 기기 시계 0) 이후에 연결된 행(ACTIVE · 그 사이 끊겼으면 REVOKED)이 보이면 그 티켓은 이미 쓰였다 → 티켓을 버린다
+//    (S06 카드가 닫히고 같은 읽기의 새 행이 «연결됨» 으로 보인다 · 그 버림은 다시 읽기를 부르지 않는다 — 방금 읽었다).
+//    판정 = 성공한 읽기만 · 지금 쥔 티켓의 발급 시각으로만(발급 앞에 떠난 읽기의 답도 안전) · 결과 글자 = 계약 창(438 ⓑ).
 
 import 'dart:async';
 
@@ -108,6 +113,8 @@ class OperatorPairing {
   bool _looked = false;
   bool _again = false;
   PairingTicket? _seen;
+  // 🆕 R365 — 쥔 티켓의 발급 시각(서버 시계 · 만료 − 수명) · 티켓 없음 = null.
+  DateTime? _issuedAt;
 
   final ValueNotifier<PairingTicket?> _ticket = ValueNotifier<PairingTicket?>(
     null,
@@ -233,6 +240,11 @@ class OperatorPairing {
         readAtUtc: (_viewerNow?.call() ?? DateTime.now()).toUtc(),
         failure: null,
       ));
+      // 🆕 R365 — 쥔 티켓이 이미 쓰였으면(발급 뒤 연결된 행) 버린다 · 이 버림은 다시 읽기를 부르지 않는다(방금 읽었다).
+      if (_claimedIn(rows)) {
+        _seen = null;
+        _drop();
+      }
       return;
     }
     _viewers.put((
@@ -253,15 +265,32 @@ class OperatorPairing {
         DeviceLedgerFailure.badResponse => PairingCallFailure.unreadable,
       };
 
+  // 🆕 R365 — 클레임이 만드는 상태(ACTIVE) · 그 뒤 끊김(REVOKED) — PENDING · RETIRED 는 클레임 흔적이 아니다.
+  static const Set<String> _claimedStatuses = <String>{'ACTIVE', 'REVOKED'};
+
+  // 🆕 R365 — 지금 쥔 티켓의 발급 시각 이후(같은 시각 포함 · 서버 시계끼리)에 연결된 조회 기기 행이 있는가
+  //    (발급 시각은 [_hold] 가 티켓과 함께 쥐고 [_drop] 이 함께 버린다 — 없음 = 쥔 티켓 없음).
+  bool _claimedIn(List<ViewerDevice> rows) {
+    final DateTime? since = _issuedAt;
+    if (since == null) return false;
+    return rows.any(
+      (ViewerDevice d) =>
+          _claimedStatuses.contains(d.status) && !d.pairedAtUtc.isBefore(since),
+    );
+  }
+
   // 🔴 끝난 뒤 늦게 온 답 · 타이머는 아무것도 쓰지 않는다.
   void _drop() {
     _expiry?.cancel();
     _expiry = null;
+    _issuedAt = null;
     if (!_disposed) _ticket.value = null;
   }
 
-  void _hold(PairingTicket t) {
+  // 🆕 R365 [issuedAt] = 서버 발급 시각(만료 − 수명).
+  void _hold(PairingTicket t, DateTime issuedAt) {
     if (_disposed) return;
+    _issuedAt = issuedAt;
     _ticket.value = t;
     _arm(t);
   }
@@ -331,7 +360,8 @@ class OperatorPairing {
     final PairingTicket? t = o.ticket;
     final PairingRpcResult r = o.result;
     if (t != null && r.ok) {
-      _hold(t);
+      // 🆕 R365 — 서버 만료 = 서버 now() + 수명 → 발급 시각 = 만료 − 수명(기기 시계 0).
+      _hold(t, t.expiresAtUtc.subtract(Duration(minutes: ttl)));
       return pairingIssueResultOf(
         actionRunId: run,
         expiresAtUtc: t.expiresAtUtc,
