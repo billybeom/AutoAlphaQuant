@@ -354,6 +354,8 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
       card = DevicePairingFacts(
         nowUtc: now,
         ticketExpiresAtUtc: p.liveAt(now)?.expiresAtUtc,
+        // 🆕 미결 438 ⓑ(R368) — 방금 이 QR 로 연결됨(원래 만료까지만 머리 한 줄 · 가리기 = 엔진).
+        claimedUntilUtc: p.claimed.value?.untilUtc,
       );
       // 🆕 미결 423(R363) — 조회 기기 목록 = 처리기가 쥔 마지막 목록 · 원격 읽기는 처리기 몫(🔴 여기서 기다리지 않는다 · 쓰기 0 ·
       //    처음 한 번만 시작 — 다시 읽기 = 처리기 계기).
@@ -389,7 +391,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     );
   }
 
-  /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다 · 🆕 R363 조회 기기 목록이 바뀌어도.
+  /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다 · 🆕 R363 조회 기기 목록이 바뀌어도 · 🆕 R368 연결 결과가 생기거나 걷혀도.
   @override
   Stream<DeviceAccessVm> watchDeviceAccess() {
     final OperatorPairing? p = pairing;
@@ -398,7 +400,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
       const <String>{'sync_state'},
       also: p == null
           ? null
-          : Listenable.merge(<Listenable>[p.ticket, p.viewers]),
+          : Listenable.merge(<Listenable>[p.ticket, p.viewers, p.claimed]),
     );
   }
 

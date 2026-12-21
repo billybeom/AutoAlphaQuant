@@ -328,7 +328,8 @@ abstract class DeviceRow with _$DeviceRow {
 @freezed
 abstract class PairingTicketCard with _$PairingTicketCard {
   const factory PairingTicketCard({
-    /// 카드 머리 한 줄 — 엔진.
+    /// 카드 머리 한 줄 — 엔진(🆕 v1.54 · 01 §62 K507 — QR 로 연결된 뒤 그 QR 의 원래 만료까지 = 연결 결과 한 줄 ·
+    /// 표본 `m9/device_access_claimed`).
     required String headline,
 
     /// 엔진이 완성한 `devicePairingTicketCreate{}`(«QR 만들기»). null = 버튼 부재.

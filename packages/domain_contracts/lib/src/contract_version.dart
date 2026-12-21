@@ -407,12 +407,19 @@
 //    받은 명령 처리기 던짐 · 목적지 `journalTimeline`) · 묶음 `viewerCommand` · 전량 47 · 낸 곳 = 운영 앱 명령 소비 보고(`command_consume`) ·
 //    🔴 경보 피로 = 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 = 0 · 🆕 C-85 · 픽스처 416 그대로(버전 줄만) — 🆕 tool/gen_v153_viewer_command_alert_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 다음 창) · 뷰어 · read_model_client · `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
+// 🆕 '1.54.0'(X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리 · 01 §62 · 13 §8 R368 · 발주자 위임 2026-11-14 — 권고대로 · K506~) — 미결 427 ·
+//    438 ⓑ 한 창(계약 + core + 운영 앱 한 PR): 🆕 `X1EmergencyRestoreResultCodes` 5(`x1_emergency_restore_result` · core
+//    `X1EmergencyRestoreCodes` = 이 상수 · 대조 시험) + 결과 표본 `x1/x1_emergency_restore_results`(5 · 글자 = core `X1ScreenTexts.rejected`) ·
+//    S06 QR 카드 연결 결과 표본 `m9/device_access_claimed`(`pairing.headline` 만 다름 · DTO 칸 0 · 원래 QR 만료까지만) · 🆕 C-86 ·
+//    픽스처 416 → 418(신설 2 · 나머지 버전 줄만) — 🆕 tool/gen_v154_x1_emergency_restore_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · S06 목록 읽기 실패 칸(436 — DTO 칸 + 화면 카드) ·
+//    비상 복원 문(닫힌 그대로) · 뷰어 · read_model_client · `ui_*` · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.53.0';
+const String contractVersion = '1.54.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

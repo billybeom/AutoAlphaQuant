@@ -1036,6 +1036,9 @@ abstract final class FixturePaths {
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
+  /// 🆕 v1.54 — `S06` QR 연결 결과(`device_access` 에서 `pairing.headline` 만 결과 판 · 원래 QR 만료까지만 · 01 §62 K507).
+  static const String m9DeviceAccessClaimed = 'm9/device_access_claimed.json';
+
   /// 🆕 v1.20 — `S06` 잠김(폐기·발급·QR·X1 링크를 비운 판 + `lockedLabel`).
   static const String m9DeviceAccessLocked = 'm9/device_access_locked.json';
 
@@ -1201,6 +1204,11 @@ abstract final class FixturePaths {
   /// `X1PlanReceiveResultCodes` 셋 전수 · 넘김 0 · 다시 = `X1_BACKUP_FETCH_FAILED` 하나 · 글자 = core `X1ScreenTexts.rejected`).
   static const String x1X1PlanReceiveResults =
       'x1/x1_plan_receive_results.json';
+
+  /// 🆕 v1.54(01 §62 · K506 · 미결 427) — 비상 복원 거부 결과 `SafetyActionResult` 5행(`X1_RECOVERY_STEP` · BLOCKED ·
+  /// `X1EmergencyRestoreResultCodes` 다섯 전수 · 넘김 0 · 다시 0 · 글자 = core `X1ScreenTexts.rejected`).
+  static const String x1X1EmergencyRestoreResults =
+      'x1/x1_emergency_restore_results.json';
 
   /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
   /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
@@ -1626,6 +1634,7 @@ abstract final class FixturePaths {
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,
+    m9DeviceAccessClaimed,
     m9DeviceAccessLocked,
     m9DeviceAccessNoViewers,
     m9DeviceAccessStale,
@@ -1671,6 +1680,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1EmergencyRestoreResults,
     x1X1PlanReceiveResults,
     x1X1PlanStepResults,
     x2ResumeGateClear,
