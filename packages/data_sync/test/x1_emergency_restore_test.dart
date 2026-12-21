@@ -94,9 +94,11 @@ const Map<String, String> _secrets = <String, String>{
   'supabase.refresh_token': 'refresh-token-test-0246',
 };
 
+// 🆕 D9g2(R361 GH1 · 미결 306) — 재발급 끝 = GitHub 토큰까지 넷.
 const Map<ReissueItem, String?> _reissueAll = <ReissueItem, String?>{
   ReissueItem.kisAppKey: '0123abcd',
   ReissueItem.watchdogPingKey: '4567cdef',
+  ReissueItem.githubPat: '89ab0123',
   ReissueItem.supabaseSession: null,
 };
 
@@ -621,6 +623,23 @@ void main() {
           withSim: freshSim(
             reissued: const <ReissueItem, String?>{
               ReissueItem.kisAppKey: '0123abcd',
+              ReissueItem.supabaseSession: null,
+            },
+          ),
+        ),
+        X1EmergencyRestoreCodes.reissueIncomplete,
+      );
+      expect(remote.reads, 0);
+      untouched(before);
+    });
+
+    test('🆕 R361 GH1 — GitHub 토큰만 남음 = X1_REISSUE_INCOMPLETE · 원격 0(옛 폰 토큰 펜싱 구멍)', () async {
+      expect(
+        await code(
+          withSim: freshSim(
+            reissued: const <ReissueItem, String?>{
+              ReissueItem.kisAppKey: '0123abcd',
+              ReissueItem.watchdogPingKey: '4567cdef',
               ReissueItem.supabaseSession: null,
             },
           ),

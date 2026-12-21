@@ -1,7 +1,8 @@
 // 🆕 E16t3c(R244) — X1-3 비상 앞쪽 복원 전 기록 재료(01 §8 미결 218 ⓒ ⓓ · 06 X1-3).
 //
-// 🔵 잡는 것: ① 판 이름 꼴 `rec-{한국 날}-{순번}` ② 재발급 적용 = KIS(늘) + 감시 핑 키 + Supabase 로그인(이 앱이 쥐는 것만)
-//    ③ 저장 차례로 다시 세우기 = 받음 · 남음 · 끝 ④ 어긋난 기록(같은 항목 둘 · 해당 없음 · 지문 꼴) = FormatException(저널 깨짐).
+// 🔵 잡는 것: ① 판 이름 꼴 `rec-{한국 날}-{순번}` ② 재발급 적용 = KIS(늘) + 감시 핑 키 + 🆕 GitHub 토큰(D9g2 R361 · 미결 306) +
+//    Supabase 로그인(이 앱이 쥐는 것만) ③ 저장 차례로 다시 세우기 = 받음 · 남음 · 끝 ④ 어긋난 기록(같은 항목 둘 · 해당 없음 · 지문 꼴)
+//    = FormatException(저널 깨짐).
 import 'package:core_engine/core_engine.dart';
 import 'package:test/test.dart';
 
@@ -13,22 +14,27 @@ void main() {
     expect(() => x1EmergencyRunIdOf(at, 0), throwsArgumentError);
   });
 
-  test('🔴 적용 = KIS 늘 + 감시 핑 키 + Supabase 로그인 · 나머지 = 해당 없음', () {
-    final ReissueChecklist c = reissueChecklistOf(const <X1ReissueRecord>[]);
-    expect(c.applicable, <ReissueItem>{
-      ReissueItem.kisAppKey,
-      ReissueItem.watchdogPingKey,
-      ReissueItem.supabaseSession,
-    });
-    expect(c.notApplicable, <ReissueItem>[
-      ReissueItem.messengerToken,
-      ReissueItem.githubPat,
-      ReissueItem.googleAccess,
-    ]);
-    expect(kX1ReissueUsedServices.contains(ReissueItem.kisAppKey), isFalse);
-  });
+  test(
+    '🔴 적용 = KIS 늘 + 감시 핑 키 + 🆕 GitHub 토큰 + Supabase 로그인 · 나머지 = 해당 없음',
+    () {
+      final ReissueChecklist c = reissueChecklistOf(const <X1ReissueRecord>[]);
+      expect(c.applicable, <ReissueItem>{
+        ReissueItem.kisAppKey,
+        ReissueItem.watchdogPingKey,
+        ReissueItem.githubPat,
+        ReissueItem.supabaseSession,
+      });
+      expect(c.notApplicable, <ReissueItem>[
+        ReissueItem.messengerToken,
+        ReissueItem.googleAccess,
+      ]);
+      // 🆕 D9g2(R361 GH1) — GitHub 토큰 = 값이 있는 항목(지문 필수 · 확인만 아님).
+      expect(ReissueItem.githubPat.hasSecret, isTrue);
+      expect(kX1ReissueUsedServices.contains(ReissueItem.kisAppKey), isFalse);
+    },
+  );
 
-  test('저장 차례로 다시 세운다 · 셋 다 받으면 끝', () {
+  test('저장 차례로 다시 세운다 · 넷 다 받으면 끝', () {
     final ReissueChecklist one = reissueChecklistOf(<X1ReissueRecord>[
       X1ReissueRecord(
         item: ReissueItem.kisAppKey,
@@ -40,6 +46,7 @@ void main() {
     expect(one.entries[ReissueItem.kisAppKey]!.fingerprint, '0123abcd');
     expect(one.remaining, <ReissueItem>[
       ReissueItem.watchdogPingKey,
+      ReissueItem.githubPat,
       ReissueItem.supabaseSession,
     ]);
     final ReissueChecklist all = reissueChecklistOf(<X1ReissueRecord>[
@@ -59,7 +66,33 @@ void main() {
         atUtc: at,
       ),
     ]);
-    expect(all.complete, isTrue);
+    // 🆕 D9g2(R361 GH1) — GitHub 토큰이 남으면 끝이 아니다(비상 복원 `X1_REISSUE_INCOMPLETE`).
+    expect(all.complete, isFalse);
+    expect(all.remaining, <ReissueItem>[ReissueItem.githubPat]);
+    final ReissueChecklist four = reissueChecklistOf(<X1ReissueRecord>[
+      X1ReissueRecord(
+        item: ReissueItem.supabaseSession,
+        fingerprint: null,
+        atUtc: at,
+      ),
+      X1ReissueRecord(
+        item: ReissueItem.kisAppKey,
+        fingerprint: '0123abcd',
+        atUtc: at,
+      ),
+      X1ReissueRecord(
+        item: ReissueItem.watchdogPingKey,
+        fingerprint: '9999ffff',
+        atUtc: at,
+      ),
+      X1ReissueRecord(
+        item: ReissueItem.githubPat,
+        fingerprint: 'abcd0123',
+        atUtc: at,
+      ),
+    ]);
+    expect(four.complete, isTrue);
+    expect(four.entries[ReissueItem.githubPat]!.fingerprint, 'abcd0123');
   });
 
   test('🔴 어긋난 기록 = FormatException', () {
@@ -76,10 +109,19 @@ void main() {
           atUtc: at,
         ),
       ],
+      // 해당 없음(메신저 토큰 — 🆕 R361 뒤 GitHub 토큰은 적용 항목).
+      <X1ReissueRecord>[
+        X1ReissueRecord(
+          item: ReissueItem.messengerToken,
+          fingerprint: '0123abcd',
+          atUtc: at,
+        ),
+      ],
+      // GitHub 토큰 = 값이 있는 항목 — 지문 없음 = 어긋남.
       <X1ReissueRecord>[
         X1ReissueRecord(
           item: ReissueItem.githubPat,
-          fingerprint: '0123abcd',
+          fingerprint: null,
           atUtc: at,
         ),
       ],

@@ -5,7 +5,7 @@
 //    ② 시작 = 기기 행 → `lease_revoke`(옛 코드 평문 · 새 해시) → sim `command_inbox` 회수 행(서버 REVOKED 시각 · epoch · 결정 · 새 해시) ·
 //    평문 버림 · 같은 폰 두 번째 = X1_RUN_EXISTS ③ 서버 거부 = 거부 행(감사) · 상태 0 · 새 카드 그대로(같은 해시로 다시) ④ 망 = 기록 0 ·
 //    카드 그대로 · 연결 · 로그인 없음 = 계약 글자 ⑤ 🔴 평문 = 원장 어느 칸에도 0 ⑥ 재발급: 회수 판 아님 = FENCING_NOT_STARTED · 해당 없음 ·
-//    KEY_REUSED · 신뢰 시각 모름 · 두 번 = 거부 · 받음 = 한 행(지문만) ⑦ 화면: sim 기록 → 펜싱 카드 · 재발급 6행 · live 있음 = 시작 0 ·
+//    KEY_REUSED · 신뢰 시각 모름 · 두 번 = 거부 · 받음 = 한 행(지문만) · 🆕 GitHub 토큰 = 적용 항목(R361 · 미결 306) ⑦ 화면: sim 기록 → 펜싱 카드 · 재발급 6행 · live 있음 = 시작 0 ·
 //    어긋난 기록 = 저널 깨짐.
 // 🔴 실 Supabase 호출 0(MockClient) · 시험 값은 이어 붙여 만든다.
 
@@ -364,9 +364,14 @@ void main() {
           put(ReissueItem.kisAppKey, '0123abcd', at: t, run: 'rec-other'),
           X1FencingResultCodes.notStarted,
         );
+        // 🆕 D9g2(R361 GH1) — GitHub 토큰은 적용 항목이 됐다 → 해당 없음 예 = 메신저 토큰.
         expect(
-          put(ReissueItem.githubPat, '0123abcd', at: t),
+          put(ReissueItem.messengerToken, '0123abcd', at: t),
           X1ReissueResultCodes.notApplicable,
+        );
+        expect(
+          put(ReissueItem.githubPat, null, at: t),
+          X1ReissueResultCodes.fingerprintRequired,
         );
         expect(
           put(ReissueItem.kisAppKey, null, at: t),
@@ -431,12 +436,22 @@ void main() {
       expect(rows.first['ingested_at'], t.toIso8601String());
       expect(rows.first['decision_id'], 'rec-2026-12-08-1');
       final X1EmergencyFacts f = s.facts()!;
-      expect(f.checklist.remaining, <ReissueItem>[ReissueItem.watchdogPingKey]);
+      expect(f.checklist.remaining, <ReissueItem>[
+        ReissueItem.watchdogPingKey,
+        ReissueItem.githubPat,
+      ]);
       expect(
         f.checklist.entries[ReissueItem.supabaseSession]!.fingerprint,
         isNull,
       );
       expect(put(ReissueItem.watchdogPingKey, '9999aaaa'), isNull);
+      // 🆕 D9g2(R361 GH1) — GitHub 토큰이 남으면 끝이 아니다 · 옛 지문과 같으면 KEY_REUSED · 새 값 = 받음 → 끝.
+      expect(s.facts()!.checklist.complete, isFalse);
+      expect(
+        put(ReissueItem.githubPat, 'ffff0000'),
+        X1ReissueResultCodes.keyReused,
+      );
+      expect(put(ReissueItem.githubPat, '89abcdef'), isNull);
       expect(s.facts()!.checklist.complete, isTrue);
     });
 

@@ -1024,7 +1024,6 @@ void main() {
       expect(kis.reissueSlotId, isNull);
       for (final String na in <String>[
         X1ReissueItemCodes.messengerToken,
-        X1ReissueItemCodes.githubPat,
         X1ReissueItemCodes.googleAccess,
       ]) {
         expect(by[na]!.stateLabel, X1ScreenTexts.reissueNotApplicable);
@@ -1036,6 +1035,12 @@ void main() {
       expect(w.reissueSlotId, X1SlotIds.reissueSecret);
       expect(w.recordAction, isNotNull);
       expect(w.level, UiLevel.act);
+      // 🆕 D9g2(R361 GH1 · 미결 306) — GitHub 토큰 = 적용 항목 «남음»(시크릿 차례는 감시 핑 키 다음 · 지금은 동작 · 자리 0).
+      final X1ReissueRow gh = by[X1ReissueItemCodes.githubPat]!;
+      expect(gh.stateLabel, X1ScreenTexts.reissueRemaining);
+      expect(gh.level, UiLevel.info);
+      expect(gh.recordAction, isNull);
+      expect(gh.reissueSlotId, isNull);
       final X1ReissueRow sb = by[X1ReissueItemCodes.supabaseSession]!;
       expect(sb.reissueSlotId, isNull);
       expect(sb.recordAction, isNotNull);
@@ -1059,6 +1064,21 @@ void main() {
       expect(w.level, UiLevel.info);
       expect(w.recordAction, isNull);
       expect(w.reissueSlotId, isNull);
+      // 🆕 D9g2(R361 GH1) — KIS · 감시 핑 키를 받으면 시크릿 차례 = GitHub 토큰(값 자리 + 기록 동작).
+      final X1RecoveryVm next = vmOf(
+        e: emergency(<X1ReissueRecord>[
+          got(ReissueItem.kisAppKey),
+          got(ReissueItem.watchdogPingKey),
+        ]),
+        trusted: _now,
+        fencing: cfg,
+      );
+      final X1ReissueRow gh = next.reissue
+          .where((X1ReissueRow r) => r.reissueSlotId != null)
+          .single;
+      expect(gh.code, X1ReissueItemCodes.githubPat);
+      expect(gh.recordAction?.args['item'], X1ReissueItemCodes.githubPat);
+      expect(gh.level, UiLevel.act);
     });
 
     test('신뢰 시각 모름 = 대기 · 줄 · 코드 · 🔴 펜싱 설정 없음 = 끝 시각 0 · 막힘 줄', () {
@@ -1082,9 +1102,11 @@ void main() {
     });
 
     test('🔴 머리 = 펜싱 × 재발급 · 통과 ∧ 끝 = 복원 막힘(D9 사실) · 동작 0', () {
+      // 🆕 D9g2(R361 GH1) — 끝 = GitHub 토큰까지 넷.
       final List<X1ReissueRecord> all = <X1ReissueRecord>[
         got(ReissueItem.kisAppKey),
         got(ReissueItem.watchdogPingKey),
+        got(ReissueItem.githubPat),
         got(ReissueItem.supabaseSession),
       ];
       final DateTime after = revoked.add(const Duration(hours: 24));
