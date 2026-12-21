@@ -133,15 +133,9 @@ class _Net {
         200,
       );
     }
-    if (r.url.path == '/rest/v1/app_device') {
-      reads.add(r);
-      final http.Response Function()? f = fail;
-      final String body = jsonEncode(rows);
-      final Completer<void>? g = gate;
-      if (g != null) await g.future;
-      return f?.call() ?? http.Response.bytes(utf8.encode(body), 200);
-    }
-    rpc.add(r);
+    final bool listRead = r.url.path == '/rest/v1/app_device';
+    (listRead ? reads : rpc).add(r);
+    if (listRead) return _listReply();
     if (r.url.path.endsWith('pairing_revoke')) {
       final Object? target =
           (jsonDecode(r.body) as Map<String, Object?>)['p_target_device_id'];
@@ -159,6 +153,15 @@ class _Net {
       DateTime.now().toUtc().add(const Duration(minutes: 10)).toIso8601String(),
     );
   });
+
+  // 목록 답 = 요청 순간의 행(붙잡혀 있으면 놓일 때까지 기다린다).
+  Future<http.Response> _listReply() async {
+    final http.Response Function()? f = fail;
+    final String body = jsonEncode(rows);
+    final Completer<void>? g = gate;
+    if (g != null) await g.future;
+    return f?.call() ?? http.Response.bytes(utf8.encode(body), 200);
+  }
 
   SupabasePairingRpc rpcOf(Clock clock) => SupabasePairingRpc(
     client,

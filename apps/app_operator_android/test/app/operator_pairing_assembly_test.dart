@@ -104,11 +104,9 @@ class _Net {
         200,
       );
     }
-    if (r.url.path == '/rest/v1/app_device') {
-      reads.add(r);
-      return http.Response('[]', 200);
-    }
-    rpc.add(r);
+    final bool listRead = r.url.path == '/rest/v1/app_device';
+    (listRead ? reads : rpc).add(r);
+    if (listRead) return http.Response('[]', 200);
     if (down) throw http.ClientException('down');
     return r.url.path.endsWith('pairing_revoke')
         ? _row(null, 7, null)
