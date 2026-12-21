@@ -15,6 +15,7 @@ import '../orders/order_draft.dart'
     show OrderIntentDraft, OrderTypes, P0sStrategyIds;
 import '../orders/order_ports.dart' show AdviceSink, OrderBroker, OrderLedger;
 import '../risk/limits.dart' show InstrumentKind, LimitConfig, LimitState;
+import '../safety/saf309.dart' show PotAccountGate, TaxAccountType;
 import 'fake_lease_gate.dart' show FakeLeaseGate;
 import 'fake_order_ledger.dart' show FakeOrderLedger;
 
@@ -34,6 +35,16 @@ final LimitConfig kLimitConfig = LimitConfig(
   maxOrderValueKrw: Decimal.parse('20000000'),
   maxDailyLossPct: 0.03,
   orderTypeWhitelist: const <String>{OrderTypes.limit, OrderTypes.market},
+);
+
+/// 🆕 R342 — 정상 등록 목록(별칭 → 유형 · POT 받침 계좌 `isa` · `pension` 모두 절세계좌) 위의 실전 SAF-309 게이트.
+const PotAccountGate kPotGateOk = PotAccountGate(
+  runMode: RunMode.live,
+  accountTypes: <String, TaxAccountType>{
+    'isa': TaxAccountType.isa,
+    'pension': TaxAccountType.pensionSavings,
+    'general': TaxAccountType.taxable,
+  },
 );
 
 /// 초안 하나(ETF · 지정가 기본).
@@ -108,6 +119,7 @@ ExecutionContext ctxOf(
   AdviceSink? advice,
   LimitConfig? limitConfig,
   LeaseGate? lease,
+  PotAccountGate potGate = kPotGateOk,
 }) => ExecutionContext(
   ledger: ledger,
   broker: broker,
@@ -116,5 +128,6 @@ ExecutionContext ctxOf(
   operatingMode: mode,
   configHash: 'cfg-test',
   lease: lease ?? FakeLeaseGate(),
+  potGate: potGate,
   advice: advice,
 );

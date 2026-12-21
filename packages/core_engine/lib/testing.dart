@@ -34,4 +34,4 @@ export 'src/testing/fake_secret_vault.dart'
 export 'src/testing/fake_watchdog_remote.dart' show FakeWatchdogRemote;
 // 🆕 E11o-b — 주문 경로 공용 받침(옛 test/order_path_fixture.dart · 골든 GV-13 도 쓴다 · 설계 13 §8 R163).
 export 'src/testing/order_path_fixture.dart'
-    show ctxOf, draftOf, kExec, kLimitConfig, ledgerOf, portfolioOk;
+    show ctxOf, draftOf, kExec, kLimitConfig, kPotGateOk, ledgerOf, portfolioOk;

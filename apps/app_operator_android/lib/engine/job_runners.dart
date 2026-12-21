@@ -26,6 +26,7 @@ import 'package:trading_runtime/trading_runtime.dart'
         runJob,
         watchdogCheckName;
 
+import 'account_types.dart' show AccountTypesSource, registeredAccountTypes;
 import 'data_job_runners.dart' show JobParts, kAssembledRunners;
 import 'fgs_status_source.dart' show UnknownTrustedClock;
 import 'lease_wiring.dart' show LeaseRemoteOf;
@@ -54,6 +55,7 @@ class JobContext {
     this.operations,
     this.leaseRemote,
     this.commandsBlocked = false,
+    this.accountTypes = registeredAccountTypes,
   });
 
   /// 🆕 E11p3c-1 — 이 모드의 원장(기동 판정이 고른 파일).
@@ -98,6 +100,9 @@ class JobContext {
   /// 🆕 E11m-a(설계 13 §8 R274 A5 · R272 Y6 ⓑ) — 이 깨어남의 회차 앞 명령 소비가 리스를 쥐고도 명령 표를 못 읽었다(또는 던졌다) ·
   /// 🔴 true = 주문 잡(`kr_order` · `kr_order_close`)을 실패로 남긴다(뷰어 킬스위치가 주문 전에 닿는다는 보장 · 늦은 끝 안 = 다음 깨어남에 다시).
   final bool commandsBlocked;
+
+  /// 🆕 R342 — 발주자 등록 계좌 목록(SAF-309 · 주문 잡만 읽는다 · 기본 = 실물 자산 · 못 읽음 = 전부 확인 안 됨).
+  final AccountTypesSource accountTypes;
 }
 
 /// 🔴 회차를 잡 규약으로 감싼다 — 세션일 · 달력 · 마감 = 회차 값.

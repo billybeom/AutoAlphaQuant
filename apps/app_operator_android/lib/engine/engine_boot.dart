@@ -8,6 +8,8 @@
 //    · 자격증명 환경 = 기본 «어긋남 없음»(없음은 실행기 미조립으로 드러난다) · 🆕 E11p3b-4 조립 앱 = `kisKeySetFits`(R95).
 //    · 실키 검증 = 기본 false(live × 자동 매매면 `LIVE_AWAITING_KEYS` hold) · 🆕 R196(207 ⓑ) 조립 앱 = [registryLiveKeysVerified]
 //      (그 원장의 키 검증 기록 — P0S 실전 세트 둘 다 통과 · simToAuto 커밋이 모의 파일 기록을 옮긴다).
+//    · 🆕 R342(01 §8 미결 304) 계좌 유형 = 기본 실물 자산(발주자 등록 목록) · POT 별칭 = 지금 설정 — SAF-309 거부는 기동 거부가 아니라
+//      주문 배치 hold([EngineReady.orderHold]) — 막는 자리 = `kr_order` 앞(그 잡이 같은 재료로 스스로 다시 판정한다).
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -33,6 +35,12 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, ExecPolicy, LedgerFile, OperatingMode, RunMode;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import 'account_types.dart'
+    show
+        AccountTypesSource,
+        accountTypesOrNone,
+        currentPotAlias,
+        registeredAccountTypes;
 import 'fgs_status_source.dart' show UnknownTrustedClock;
 import 'lease_wiring.dart' show LeaseRemoteOf, operatorLeaseGate;
 import 'ledger_files.dart';
@@ -48,6 +56,7 @@ class BootInputs {
     this.deviceId,
     this.trusted = const UnknownTrustedClock(),
     this.leaseRemote,
+    this.accountTypes = registeredAccountTypes,
   });
 
   /// 지금 설정의 SAF-405 승인(행 없음 = null) — 기본 = 원장 개시 판의 `config_versions.approved`(R192).
@@ -67,6 +76,9 @@ class BootInputs {
 
   /// 🆕 E11k-e3(R229 F8) — 원격 리스 원천(live · simBroker 만 끼운다 · 없음 = 실물 전과 같다).
   final LeaseRemoteOf? leaseRemote;
+
+  /// 🆕 R342 — 발주자 등록 계좌 목록(SAF-309 · 기본 = 실물 자산 · 못 읽음 = 전부 확인 안 됨).
+  final AccountTypesSource accountTypes;
 
   static bool _noMismatch(RunMode mode) => true;
   static Future<bool> _notVerified(Database db) async => false;
@@ -130,6 +142,7 @@ final class EngineReady extends EngineBoot {
     required this.execPolicy,
     required this.holds,
     required this.repaired,
+    this.orderHold,
   });
 
   /// 이 모드의 원장.
@@ -149,6 +162,9 @@ final class EngineReady extends EngineBoot {
 
   /// 기동은 하되 배치를 멈추는 hold(주문 잡이 스스로 본다).
   final Set<String> holds;
+
+  /// 🆕 R342 — 주문 배치(`kr_order`)만 멈추는 SAF-309 거부 코드(없음 = null · 화면 표시 = 다음 계약 창 · 01 §8 미결 377).
+  final String? orderHold;
 
   /// 반쯤 끝난 커밋을 고쳤나.
   final bool repaired;
@@ -211,6 +227,8 @@ Future<EngineBoot> bootEngine(
     approved: inputs.approvedOf(db, resolved.runMode),
     credentialEnvironmentOk: inputs.credentialEnvironmentOk(resolved.runMode),
     liveKeysVerified: facts.liveKeysVerified,
+    potAlias: currentPotAlias(db, resolved.runMode),
+    accountTypes: await accountTypesOrNone(inputs.accountTypes),
   );
   // 🆕 E16t2a(R141 V2) — X1 거부(기기 id ∧ live 일 때만)를 기동 판정 뒤에 이어 붙인다(겹침 없음).
   final List<String> x1 = X1Wiring.of(
@@ -246,5 +264,6 @@ Future<EngineBoot> bootEngine(
     execPolicy: resolved.execPolicy,
     holds: gate.holds,
     repaired: repaired,
+    orderHold: gate.orderHold,
   );
 }

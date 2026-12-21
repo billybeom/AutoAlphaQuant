@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_operator_android/engine/account_types.dart';
 import 'package:app_operator_android/engine/data_job_runners.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
@@ -29,6 +30,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteFetch,
         QuoteKind,
         ReconReport,
+        TaxAccountType,
         TierBCard,
         orderTargetToJson,
         p0sRegimeConfigHash;
@@ -56,6 +58,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         MarketDataSource,
         OperatingMode,
         RunMode,
+        Saf309Codes,
         SafetyHoldCodes,
         SelfReportBalance,
         SelfReportLine,
@@ -450,7 +453,9 @@ void main() {
 
     // 🆕 리뷰 3차 A-1(R265) — 실전 잡 = 실전 원장(커밋의 live 몫: 모드 행 · 실전 개시 판 · 키 검증 기록) · dryRun.
     //    (옛 시험은 모의 원장을 실전 모드로 돌려 «모의 개시 판»을 빌렸다 — 실물 커밋 → 잡 = `operator_handover_test` A-1.)
-    JobContext liveCtx() => JobContext(
+    JobContext liveCtx({
+      Future<Map<String, TaxAccountType>> Function()? accountTypes,
+    }) => JobContext(
       db: live,
       runMode: RunMode.live,
       operatingMode: OperatingMode.autoTrade,
@@ -461,6 +466,12 @@ void main() {
       runLog: SqliteJobRunLog(live),
       clock: clock,
       operations: _ops,
+      accountTypes:
+          accountTypes ??
+          () async => const <String, TaxAccountType>{
+            'general': TaxAccountType.isa,
+            'pension': TaxAccountType.pensionSavings,
+          },
     );
 
     void verify(String kind, String ref) =>
@@ -519,6 +530,110 @@ void main() {
       expect(r.status, JobStatus.success, reason: '${r.error}');
       expect(made.toSet(), <String>{'general', 'pension'});
       expect(made, hasLength(2));
+    });
+
+    group('🆕 R342 SAF-309 POT 계좌(01 §8 미결 304)', () {
+      setUp(() {
+        verify('KIS_LIVE', 'kis.live');
+        verify('KIS_ISA', 'kis.isa');
+      });
+
+      Future<JobRun<Object?>> at(
+        String job,
+        int h,
+        int m, {
+        Future<Map<String, TaxAccountType>> Function()? types,
+      }) {
+        clock.now = kst(2026, 12, 22, h, m);
+        return run(
+          job,
+          '2026-12-22',
+          c: liveCtx(accountTypes: types),
+          p: liveParts(),
+        );
+      }
+
+      test('회차 문맥 기본 원천 = 실물 자산(엔진이 따로 넣지 않아도 막이가 꺼지지 않는다)', () {
+        expect(identical(ctx().accountTypes, registeredAccountTypes), isTrue);
+      });
+
+      test('정상 설정(POT 계좌 = 절세계좌) = 실전 세 잡 그대로 성공', () async {
+        for (final (String job, int h, int m) in <(String, int, int)>[
+          ('daily_reconcile', 7, 10),
+          ('kr_order', 9, 15),
+          ('kr_order_close', 15, 50),
+        ]) {
+          final JobRun<Object?> r = await at(job, h, m);
+          expect(r.status, JobStatus.success, reason: '$job ${r.error}');
+        }
+      });
+
+      for (final (
+            String name,
+            Future<Map<String, TaxAccountType>> Function() types,
+            String code,
+          )
+          in <(String, Future<Map<String, TaxAccountType>> Function(), String)>[
+            (
+              '과세 계좌',
+              () async => const <String, TaxAccountType>{
+                'general': TaxAccountType.taxable,
+                'pension': TaxAccountType.pensionSavings,
+                'isa': TaxAccountType.isa,
+              },
+              Saf309Codes.denyTaxableAccount,
+            ),
+            (
+              '유형 없음(목록에 그 별칭이 없다)',
+              () async => const <String, TaxAccountType>{
+                'isa': TaxAccountType.isa,
+              },
+              Saf309Codes.denyUnverifiedFailClosed,
+            ),
+            (
+              '자산 읽기 실패(예외)',
+              () async => throw const FormatException('꼴 틀림'),
+              Saf309Codes.denyUnverifiedFailClosed,
+            ),
+            (
+              '자산 읽기 실패(Error)',
+              () => throw StateError('자산 없음'),
+              Saf309Codes.denyUnverifiedFailClosed,
+            ),
+          ]) {
+        test('🔴 실전 · $name = kr_order 만 막힘 · 대사 · 마감 확인은 돈다', () async {
+          final JobRun<Object?> recon = await at(
+            'daily_reconcile',
+            7,
+            10,
+            types: types,
+          );
+          expect(recon.status, JobStatus.success, reason: '${recon.error}');
+          made.clear();
+          final JobRun<Object?> order = await at(
+            'kr_order',
+            9,
+            15,
+            types: types,
+          );
+          expect(order.status, JobStatus.failed);
+          expect(order.error, isA<ModeGuardRejected>());
+          expect((order.error! as ModeGuardRejected).code, code);
+          expect(made, isEmpty);
+          expect(hb.pings.last.status, PingStatus.fail);
+          expect(
+            live.select('SELECT COUNT(*) AS n FROM order_intents').first['n'],
+            0,
+          );
+          final JobRun<Object?> close = await at(
+            'kr_order_close',
+            15,
+            50,
+            types: types,
+          );
+          expect(close.status, JobStatus.success, reason: '${close.error}');
+        });
+      }
     });
 
     test('🆕 리뷰 3차 A-1(R265) — 실전 모드 잡은 실전 개시 판만 — 모의 원장(모의 개시 판만)을 실전 모드로 = 개시 없음 · 회차 실패', () async {
