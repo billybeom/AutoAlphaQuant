@@ -10,6 +10,9 @@
 // 🆕 E11p3c-4(R102) — 깨어남 끝에 FGS 상태를 넘긴다(준비 = 엔진 재료 · 거부 = BLOCKED + 거부 코드 · 온보딩 미완 = 넘기지 않음).
 // 🆕 E11m-a(설계 13 §8 R274) — 회차 **앞**에서 뷰어 명령을 한 번 소비한다(킬스위치가 같은 깨어남의 주문 잡보다 먼저) ·
 //    리스는 쥐었는데 명령 표를 못 읽었으면(또는 소비가 던졌으면) 이 깨어남의 주문 잡은 실패로 남는다(`JobContext.commandsBlocked`).
+// 🆕 R362(01 §8 미결 248 ⓐ) — 깨어남 사이 명령만 당기는 길([OperatorEngine.pullCommands] · 회차 · 감시 창 · FGS 0 · 주기 = 플랫폼).
+// 🆕 R362(01 §8 미결 414) — 기동 거부가 X1 DEMOTED 이고 이 기기가 8단계(서비스 종료)를 끝냈으면 = 은퇴 → 플랫폼에 알람 · FGS 를
+//    내리라고 알린다(`retire` · 판정 = data_sync 이전 저널 · 다시 연 프로세스에서도 첫 깨어남이 다시 내린다).
 
 import 'package:core_engine/core_engine.dart'
     show JobHeartbeat, OperationsConfig, WatchdogRemote;
@@ -24,8 +27,9 @@ import 'package:data_sync/data_sync.dart'
         importSeedBundle,
         modeStartedAtUtc,
         seedBundleImported;
+import 'package:data_sync/data_sync.dart' show MigrationBootCodes;
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, LedgerFile, TradeDate;
+    show Clock, LedgerFile, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show FgsStatus, JobCalendars, JobOccurrence, JobRun, JobSpec, kJobTable;
@@ -33,9 +37,11 @@ import 'package:trading_runtime/trading_runtime.dart'
 import 'engine_boot.dart';
 import 'fgs_status_source.dart' show fgsStatusForReady, fgsStatusForRejected;
 import 'job_runners.dart';
+import 'lease_wiring.dart' show operatorLeaseGate;
 import 'ledger_files.dart';
 import 'system_clock.dart';
 import 'wake_plan.dart';
+import 'x1_wiring.dart' show X1Wiring;
 
 /// 원장 묶음을 연다(처음 깨어날 때 한 번).
 typedef LedgerFilesOpener = LedgerFiles Function();
@@ -54,6 +60,24 @@ typedef CommandConsumeHook = Future<CommandConsumeReport?> Function(
   EngineReady ready,
 );
 
+/// 🆕 R362(248 ⓐ) — 명령만 당긴 한 번의 결과(시험 · 진단).
+class EngineCommandPull {
+  /// 만든다.
+  const EngineCommandPull({this.boot, this.commands, this.commandsError});
+
+  /// 기동 판정(당기지 않음 = null — 갈고리 없음 · 이 엔진이 아직 깨어나지 않음 · 원장을 열지 못함).
+  final EngineBoot? boot;
+
+  /// 소비 보고(준비 아님 · 소비 자리 아님 = null).
+  final CommandConsumeReport? commands;
+
+  /// 소비가 던진 것(없음 = null · 🔵 주문 잡은 깨어남이 다시 당겨 판정한다 — 이 길은 회차를 돌리지 않는다).
+  final Object? commandsError;
+
+  /// 받은 명령이 원장을 바꿨나(집행) — 플랫폼이 깨어남 한 번을 잇는다(FGS · 화면 · push).
+  bool get changed => (commands?.executed ?? 0) > 0;
+}
+
 /// 깨어남 한 번의 결과(시험 · 진단 — 정본 기록은 `job_run`).
 class EngineWakeReport {
   /// 만든다.
@@ -65,6 +89,7 @@ class EngineWakeReport {
     this.windowError,
     this.commands,
     this.commandsError,
+    this.retired = false,
   });
 
   /// 기동 판정.
@@ -87,6 +112,9 @@ class EngineWakeReport {
 
   /// 🆕 E11m-a — 소비가 던진 것(🔴 이 깨어남의 주문 잡 = 실패로 남김 · 없음 = null).
   final Object? commandsError;
+
+  /// 🆕 R362(414) — 은퇴(X1 DEMOTED ∧ 8단계 끝)라 플랫폼에 알람 · FGS 내리기를 알렸나.
+  final bool retired;
 
   /// 🆕 E11m-a — 이 깨어남의 주문 잡을 막았나(명령 표를 못 읽음 · 소비가 던짐).
   bool get ordersBlockedByCommands =>
@@ -112,7 +140,11 @@ class OperatorEngine {
     this._watchdog,
     this._operations,
     this._commands,
+    this._retire,
   }) : _cals = calendars;
+
+  /// 🆕 R362(414) — 은퇴한 기기의 알람 · FGS 내리기(조립 = 플랫폼 호스트 `retire` · 없음 = 알림 0).
+  final Future<void> Function()? _retire;
 
   /// 🆕 E11m-a(R274) — 회차 앞 명령 소비(없음 = 소비 0 · 막음 0).
   final CommandConsumeHook? _commands;
@@ -142,6 +174,9 @@ class OperatorEngine {
   /// 🆕 E16t3b(R149 AA1) — 운영 설정(넘김 시간 · 없음 = 창 깨어남 건너뜀).
   final OperationsConfig? _operations;
   LedgerFiles? _files;
+
+  /// 🆕 R362 — 이 엔진이 기동 판정까지 간 적이 있나(명령만 당기기 = 그 뒤에만 · 원장 열기 · 시드 = 깨어남 몫).
+  bool _booted = false;
 
   static Map<String, JobRunner> _defaultRunners(JobContext c) =>
       composeJobRunners(c);
@@ -176,6 +211,7 @@ class OperatorEngine {
       clock: _clock,
       inputs: _bootInputs,
     );
+    _booted = true;
     final EngineReady ready;
     switch (boot) {
       case EngineOnboardingIncomplete():
@@ -186,7 +222,10 @@ class OperatorEngine {
         return EngineWakeReport(boot: boot);
       case EngineRejected():
         await _fgs?.call(fgsStatusForRejected(boot));
-        return EngineWakeReport(boot: boot);
+        // 🆕 R362(414) — 은퇴면 알람 · FGS 를 내린다(실패 = 다음 깨어남에 다시 · 거부는 거부).
+        final bool retired = _retiredBy(boot, files);
+        if (retired) await _quietly(() async => _retire?.call());
+        return EngineWakeReport(boot: boot, retired: retired);
       case EngineReady():
         ready = boot;
     }
@@ -277,6 +316,56 @@ class OperatorEngine {
       commands: commands,
       commandsError: commandsError,
     );
+  }
+
+  /// 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당긴다(회차 · 감시 창 · FGS · 시드 0) — 이 엔진이 한 번이라도 기동 판정까지 간 뒤에만 ·
+  /// 기동 판정이 준비일 때만 소비 갈고리 · 던지지 않는다(원장 거부 · 판정 실패 = 당기지 않음 — 알리기는 깨어남 몫).
+  /// 🔴 주문 잡 앞 보장(R274 A5)은 깨어남이 따로 당겨 지킨다 — 이 길의 결과로 주문을 막거나 풀지 않는다.
+  Future<EngineCommandPull> pullCommands() async {
+    final CommandConsumeHook? consume = _commands;
+    final LedgerFiles? files = _files;
+    if (consume == null || files == null || !_booted) {
+      return const EngineCommandPull();
+    }
+    final EngineBoot boot;
+    try {
+      boot = await bootEngine(files, clock: _clock, inputs: _bootInputs);
+    } on Object {
+      return const EngineCommandPull();
+    }
+    if (boot is! EngineReady) return EngineCommandPull(boot: boot);
+    try {
+      return EngineCommandPull(boot: boot, commands: await consume(boot));
+    } on Object catch (e) {
+      return EngineCommandPull(boot: boot, commandsError: e);
+    }
+  }
+
+  // 🆕 R362(414) — 은퇴 = 실전 원장 ∧ 기동 거부 `X1_DEMOTED` ∧ 이 기기 이전 저널의 8단계(서비스 종료) 끝 — 판정 = data_sync.
+  bool _retiredBy(EngineRejected boot, LedgerFiles files) {
+    if (_retire == null ||
+        boot.runMode != RunMode.live ||
+        !boot.triggered.contains(MigrationBootCodes.demoted)) {
+      return false;
+    }
+    final Database? live = files.liveIfExists();
+    if (live == null) return false;
+    try {
+      return X1Wiring.of(
+        live,
+        runMode: RunMode.live,
+        deviceId: _bootInputs.deviceId,
+        trusted: _bootInputs.trusted,
+        lease: operatorLeaseGate(
+          live,
+          mode: RunMode.live,
+          clock: _clock,
+          remote: _bootInputs.leaseRemote,
+        ),
+      ).serviceRetired();
+    } on Object {
+      return false;
+    }
   }
 
   // 🔴 알리기의 실패가 판정을 바꾸지 않게(거부는 거부 · 온보딩은 온보딩) — 다음 깨어남이 다시 알린다.

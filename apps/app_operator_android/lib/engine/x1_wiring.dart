@@ -11,6 +11,7 @@ import 'package:data_sync/data_sync.dart'
         MigrationAwareLeaseGate,
         SqliteLeaseGate,
         SqliteMigrationJournal,
+        migrationServiceStoppedOf,
         recoveryBackupGapDaysOf,
         x1StartupOf;
 import 'package:domain_contracts/domain_contracts.dart' show RunMode;
@@ -63,6 +64,12 @@ class X1Wiring {
   List<String> bootRefusals() {
     final SqliteMigrationJournal? j = journal;
     return j == null ? const <String>[] : x1StartupOf(_db, j).refusals;
+  }
+
+  /// 🆕 R362(01 §8 미결 414) — 은퇴 표식(8단계 서비스 종료 끝 · 꺼짐 = 거짓) — 판정 = data_sync `migrationServiceStoppedOf`.
+  bool serviceRetired() {
+    final SqliteMigrationJournal? j = journal;
+    return j != null && migrationServiceStoppedOf(j);
   }
 
   /// 🔴 주문용 리스(꺼짐 = [base] 그대로 · 켜짐 = 동결 중 INVALID).

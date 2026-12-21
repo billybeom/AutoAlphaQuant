@@ -32,6 +32,18 @@ String? migrationBootRefusalOf(SqliteMigrationJournal journal) {
   return p != null && p.pastNoReturn ? MigrationBootCodes.demoted : null;
 }
 
+/// 🆕 R362(01 §8 미결 414) — 이 기기가 X1 계획 이전 8단계(서비스 종료)를 끝냈나 = 은퇴 표식(운영 앱이 FGS · 알람을 다시 걸지 않는다).
+///
+/// 🔴 8단계 끝남만 참 — DEMOTED(5단계)만으로는 아니다(6~9단계 = 화면이 이어 가는 동안 FGS 가 프로세스를 붙든다 · 8단계 차례 그대로) ·
+///    저널 깨짐 = 거짓(그 거부 `X1_JOURNAL_BROKEN` 은 사람이 볼 일 — FGS 를 내리지 않는다) · 이전 없음 = 거짓.
+bool migrationServiceStoppedOf(SqliteMigrationJournal journal) {
+  try {
+    return journal.latestProgress()?.isDone(PlanStep.serviceStopped) ?? false;
+  } on Object {
+    return false;
+  }
+}
+
 /// 🔴 주문용 리스 — 동결 중이면 INVALID · 저널 깨짐 = INVALID · 그 밖 = 바탕 리스.
 class MigrationAwareLeaseGate implements LeaseGate {
   /// 만든다.
