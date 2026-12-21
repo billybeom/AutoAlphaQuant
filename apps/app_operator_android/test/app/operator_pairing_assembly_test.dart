@@ -84,11 +84,13 @@ http.Response _row(Object? code, Object? epoch, Object? exp) => http.Response(
   200,
 );
 
-/// 가짜 Supabase(로그인 · RPC) — RPC 를 적는다 · [down] = 망 실패.
+/// 가짜 Supabase(로그인 · RPC) — RPC 를 적는다 · [down] = 망 실패 · 🆕 R363 조회 기기 목록 읽기(GET `app_device`) = [reads] 에 따로
+/// (빈 목록 — 목록 자체는 `operator_viewer_list_test.dart`).
 class _Net {
   bool down = false;
   String Function() exp = () => _exp;
   final List<http.Request> rpc = <http.Request>[];
+  final List<http.Request> reads = <http.Request>[];
 
   late final http.Client client = MockClient((http.Request r) async {
     if (r.url.path.startsWith('/auth/')) {
@@ -101,6 +103,10 @@ class _Net {
         }),
         200,
       );
+    }
+    if (r.url.path == '/rest/v1/app_device') {
+      reads.add(r);
+      return http.Response('[]', 200);
     }
     rpc.add(r);
     if (down) throw http.ClientException('down');

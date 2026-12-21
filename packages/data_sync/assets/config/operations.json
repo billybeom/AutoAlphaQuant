@@ -24,6 +24,9 @@
   "intervention": {
     "cooling_hours": 24
   },
+  "devices": {
+    "viewer_list_refresh_seconds": 60
+  },
   "resume": {
     "gap_ladder_trading_days": [2, 5, 10],
     "backup_gap_days": 7
