@@ -18,6 +18,7 @@ DeviceAccessVm _vm({
   RunMode run = RunMode.simInternal,
   bool Function(String) hasBody = _none,
   DevicePairingFacts? pairing,
+  _Viewers? viewers,
 }) => deviceAccessVmOf(
   DeviceAccessFacts(
     deviceId: _id,
@@ -25,8 +26,37 @@ DeviceAccessVm _vm({
     lease: lease,
     hasBody: hasBody,
     pairing: pairing,
+    viewers: viewers,
   ),
   nowUtc: _now,
+);
+
+// 🆕 미결 423(R363) — 조회 기기 목록 사실 꼴(레코드 — 이름 있는 형 = 배럴 몫).
+typedef _Row = ({
+  String deviceId,
+  String label,
+  String status,
+  DateTime pairedAtUtc,
+  DateTime? lastSeenAtUtc,
+});
+typedef _Viewers = ({
+  List<_Row>? rows,
+  DateTime? readAtUtc,
+  PairingCallFailure? failure,
+});
+
+_Row _row(
+  String id,
+  String status, {
+  String label = '태블릿',
+  DateTime? paired,
+  DateTime? seen,
+}) => (
+  deviceId: id,
+  label: label,
+  status: status,
+  pairedAtUtc: paired ?? DateTime.utc(2026, 11, 30, 22, 55),
+  lastSeenAtUtc: seen,
 );
 
 Map<String, Object?> _fx(String name) {
@@ -171,4 +201,177 @@ void main() {
       expect(ours['pairing'], _fx('device_access')['pairing']);
     },
   );
+
+  // 🆕 미결 423(R363) — 조회 전용 기기 행 · 0대 줄 · 읽기 실패 꼬리.
+  Map<String, Object?> fxRow(String id) =>
+      (_fx('device_access')['devices']! as List<Object?>).firstWhere(
+            (Object? r) => (r! as Map<String, Object?>)['device_id'] == id,
+          )!
+          as Map<String, Object?>;
+
+  test('🔴 읽은 목록 = 이 폰 → ACTIVE → REVOKED(원천 차례) · PENDING · RETIRED 행 0 · ACTIVE 만 끊기 버튼 · 글자 = 표본 꼴', () {
+    final DeviceAccessVm vm = _vm(
+      viewers: (
+        rows: <_Row>[
+          _row('vw-gone', 'REVOKED', label: '예전 휴대폰'),
+          _row('vw-a', 'ACTIVE'),
+          _row('vw-p', 'PENDING', label: '자기 행'),
+          _row('vw-b', 'ACTIVE', label: '  업무용 노트북(웹) '),
+          _row('vw-r', 'RETIRED'),
+        ],
+        readAtUtc: _now,
+        failure: null,
+      ),
+    );
+    expect(vm.devices.map((DeviceRow r) => r.deviceId), <String>[
+      _id,
+      'vw-a',
+      'vw-b',
+      'vw-gone',
+    ]);
+    final DeviceRow a = vm.devices[1];
+    final Map<String, Object?> fa = fxRow('dev_vw_01');
+    expect(a.label, '태블릿');
+    expect(a.roleLabel, fa['role_label']);
+    expect(a.statusLabel, fa['status_label']);
+    expect(a.level, UiLevel.ok);
+    final SettingsActionCall act = a.revokeAction!;
+    final Map<String, Object?> fAct =
+        fa['revoke_action']! as Map<String, Object?>;
+    expect(act.id, SettingsActionId.deviceTokenRevoke);
+    expect(act.id.wire, fAct['id']);
+    expect(act.args, <String, String>{'device_id': 'vw-a'});
+    expect(act.label, fAct['label']);
+    expect(a.revokeConfirmText, fa['revoke_confirm_text']);
+    // 라벨 앞뒤 공백 = 걷음 · 확인 글자에 그 이름.
+    expect(vm.devices[2].label, '업무용 노트북(웹)');
+    expect(
+      vm.devices[2].revokeConfirmText,
+      startsWith('업무용 노트북(웹)의 조회 연결을 지금 끊습니다.'),
+    );
+    final DeviceRow gone = vm.devices[3];
+    final Map<String, Object?> fg = fxRow('dev_vw_03');
+    expect(gone.statusLabel, fg['status_label']);
+    expect(gone.roleLabel, fg['role_label']);
+    expect(gone.level, UiLevel.info);
+    expect(gone.revokeAction, isNull);
+    expect(gone.revokeConfirmText, isNull);
+    // ACTIVE 가 있으면 0대 줄 0 · 실패 아님 = 기준 고지 꼬리 0.
+    expect(vm.emptyLabel, isNull);
+    expect(vm.asOf.label, '기기 기준 2026-12-01 09:00');
+    // 계약 꼴(JSON 왕복 · 행 키 = 표본 키).
+    final Map<String, Object?> j =
+        jsonDecode(jsonEncode(vm.toJson())) as Map<String, Object?>;
+    expect(DeviceAccessVm.fromJson(j), vm);
+    final List<Object?> rows = j['devices']! as List<Object?>;
+    expect((rows[1]! as Map<String, Object?>).keys.toSet(), fa.keys.toSet());
+  });
+
+  test('🔴 접속 글자 = 서버 접속 시각(표본 꼴) · 없으면 «연결 시각 …» · 해가 다르면 연도 · 빈 이름 = 이름 없는 조회 기기', () {
+    final DeviceAccessVm vm = _vm(
+      viewers: (
+        rows: <_Row>[
+          _row('s', 'ACTIVE', seen: DateTime.utc(2026, 11, 30, 22, 55)),
+          _row('p', 'ACTIVE'),
+          _row(
+            'y',
+            'REVOKED',
+            label: '   ',
+            paired: DateTime.utc(2025, 12, 31, 14, 59),
+          ),
+        ],
+        readAtUtc: _now,
+        failure: null,
+      ),
+    );
+    expect(vm.devices[1].lastSeenText, '12-01 07:55');
+    expect(vm.devices[2].lastSeenText, '연결 시각 12-01 07:55');
+    expect(vm.devices[3].lastSeenText, '연결 시각 2025-12-31 23:59');
+    expect(vm.devices[3].label, '이름 없는 조회 기기');
+    expect(vm.devices[3].statusLabel, '연결 끊김');
+  });
+
+  test('🔴 0대 줄 — 원천 없음 = 그대로 · 읽은 목록에 ACTIVE 0 = 줄 · 아직 못 읽음 = 닫음', () {
+    final String? noViewers =
+        _fx('device_access_no_viewers')['empty_label'] as String?;
+    expect(noViewers, kDeviceAccessNoViewers);
+    expect(_vm().emptyLabel, noViewers);
+    expect(
+      _vm(viewers: (rows: <_Row>[], readAtUtc: _now, failure: null)).emptyLabel,
+      noViewers,
+    );
+    final DeviceAccessVm onlyGone = _vm(
+      viewers: (
+        rows: <_Row>[_row('g', 'REVOKED')],
+        readAtUtc: _now,
+        failure: null,
+      ),
+    );
+    expect(onlyGone.devices, hasLength(2));
+    expect(onlyGone.emptyLabel, noViewers);
+    final DeviceAccessVm pending = _vm(
+      viewers: (rows: null, readAtUtc: null, failure: null),
+    );
+    expect(pending.devices, hasLength(1));
+    expect(pending.emptyLabel, isNull);
+    expect(pending.asOf.label, '기기 기준 2026-12-01 09:00');
+  });
+
+  test('🔴 읽기 실패 — 캐시 있음 = 행 그대로(끊기 = 서버 판정) + 기준 고지 꼬리(읽은 시각) · 캐시 없음 = 행 · 줄 0 + 꼬리 · 조치가 다르면 다른 글자', () {
+    const String network = '네트워크를 확인하세요. 잠시 뒤 다시 읽습니다.';
+    const String login = '설정에서 Supabase 연결과 로그인을 확인하세요.';
+    final DeviceAccessVm held = _vm(
+      viewers: (
+        rows: <_Row>[_row('vw-a', 'ACTIVE')],
+        readAtUtc: _now.subtract(const Duration(minutes: 5)),
+        failure: PairingCallFailure.unreachable,
+      ),
+    );
+    expect(held.devices, hasLength(2));
+    expect(held.devices[1].revokeAction, isNotNull);
+    expect(held.emptyLabel, isNull);
+    expect(
+      held.asOf.label,
+      '기기 기준 2026-12-01 09:00 · 조회 기기 목록은 12-01 08:55 에 읽은 것입니다. '
+      '지금은 읽지 못했습니다. $network',
+    );
+    final DeviceAccessVm heldEmpty = _vm(
+      viewers: (
+        rows: <_Row>[],
+        readAtUtc: _now,
+        failure: PairingCallFailure.unreadable,
+      ),
+    );
+    expect(heldEmpty.emptyLabel, kDeviceAccessNoViewers);
+    expect(heldEmpty.asOf.label, contains('12-01 09:00 에 읽은 것입니다'));
+    for (final (PairingCallFailure f, String says)
+        in <(PairingCallFailure, String)>[
+          (PairingCallFailure.unreachable, network),
+          (PairingCallFailure.unreadable, network),
+          (PairingCallFailure.notSignedIn, login),
+          (PairingCallFailure.notConfigured, login),
+        ]) {
+      final DeviceAccessVm vm = _vm(
+        viewers: (rows: null, readAtUtc: null, failure: f),
+      );
+      expect(vm.devices, hasLength(1), reason: f.name);
+      expect(vm.emptyLabel, isNull, reason: f.name);
+      expect(
+        vm.asOf.label,
+        '기기 기준 2026-12-01 09:00 · 조회 기기 목록을 읽지 못했습니다. $says',
+        reason: f.name,
+      );
+    }
+    // 읽은 시각이 없으면 «읽은 것» 꼴을 짓지 않는다.
+    expect(
+      _vm(
+        viewers: (
+          rows: <_Row>[],
+          readAtUtc: null,
+          failure: PairingCallFailure.unreachable,
+        ),
+      ).asOf.label,
+      contains('조회 기기 목록을 읽지 못했습니다.'),
+    );
+  });
 }

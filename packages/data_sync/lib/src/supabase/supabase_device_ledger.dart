@@ -8,6 +8,10 @@
 // 🔴 실패는 종류만(«모름» 쪽 — 엔진이 게이트 UNKNOWN · 분기 0 으로 그린다) · 로그인 전 = [DeviceLedgerFailure.notSignedIn]
 //    (엔진 = 로그인 자리) · 세션은 금고에 있는데 토큰을 못 받음 = 로그인 전이 아니다(망 · 서버 — 로그인 칸을 다시 보이지 않는다).
 // 🔴 토큰 · 주소 · 키는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다.
+// 🆕 미결 423(설계 13 §8 R363 · 342 ⓒ 이어받음 · 05 S06) — 운영 폰 S06 조회 전용 기기 목록 = [SupabaseDeviceLedger.viewers]
+//    (`GET /rest/v1/app_device?select=…&role=eq.viewer&order=paired_at.desc,device_id.asc` · 소유자 = 자기 기기 행 전부 ·
+//    RLS `device_select_own` 그대로 · SQL · 정책 0 추가 · 쓰기 0) · 상태 네 값을 다 받는다(무엇을 그릴지 = 엔진) · 꼴 아님 = 한 행이라도
+//    badResponse(반쪽 목록을 «다»로 내지 않는다).
 
 import 'dart:async';
 
@@ -94,6 +98,85 @@ const String kDeviceLedgerDeviceColumns =
 /// 읽는 열(리스).
 const String kDeviceLedgerLeaseColumns = 'device_id,epoch,expires_at';
 
+/// 🆕 미결 423(R363) — 조회 전용 기기 읽는 열(배치 D 이름 그대로 · `role` = 거르기에만).
+const String kViewerDeviceColumns =
+    'device_id,label,status,paired_at,last_seen_at';
+
+/// 🆕 미결 423(R363) — 조회 전용 기기 한 행(`app_device` role viewer · 🔴 토큰 없음).
+final class ViewerDevice {
+  /// 만든다.
+  const ViewerDevice({
+    required this.deviceId,
+    required this.label,
+    required this.status,
+    required this.pairedAtUtc,
+    this.lastSeenAtUtc,
+  });
+
+  /// 기기 id(🔴 화면 글자 0 — 끊기 인자에만).
+  final String deviceId;
+
+  /// 표시 라벨(뷰어가 클레임 때 보낸 이름 · 서버 btrim).
+  final String label;
+
+  /// 상태(PENDING · ACTIVE · RETIRED · REVOKED).
+  final String status;
+
+  /// 연결 시각(서버 `paired_at` · UTC).
+  final DateTime pairedAtUtc;
+
+  /// 마지막 접속(서버가 적을 때만 · 🔴 뷰어 쪽에서 적는 곳 0 — 미결 437 · 없음 = null).
+  final DateTime? lastSeenAtUtc;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewerDevice &&
+      other.deviceId == deviceId &&
+      other.label == label &&
+      other.status == status &&
+      other.pairedAtUtc == pairedAtUtc &&
+      other.lastSeenAtUtc == lastSeenAtUtc;
+
+  @override
+  int get hashCode =>
+      Object.hash(deviceId, label, status, pairedAtUtc, lastSeenAtUtc);
+
+  @override
+  String toString() => 'ViewerDevice($status)';
+}
+
+/// 🆕 미결 423(R363) — 조회 전용 기기 목록 읽기 한 번의 결과(🔴 토큰 없음).
+class ViewerDevicesRead {
+  /// 읽었다(차례 = 서버 — 연결 시각 새것 먼저).
+  const ViewerDevicesRead.ok(List<ViewerDevice> this.devices)
+    : failure = null,
+      statusCode = null;
+
+  /// 못 읽었다.
+  const ViewerDevicesRead.failed(
+    DeviceLedgerFailure this.failure, {
+    this.statusCode,
+  }) : devices = null;
+
+  /// 읽은 행(실패 = null · 고칠 수 없음).
+  final List<ViewerDevice>? devices;
+
+  /// 실패 종류(읽었으면 null).
+  final DeviceLedgerFailure? failure;
+
+  /// HTTP 상태(있으면).
+  final int? statusCode;
+
+  /// 읽었다.
+  bool get ok => failure == null;
+
+  @override
+  String toString() => failure == null
+      ? 'ViewerDevicesRead(조회 기기 ${devices!.length})'
+      : 'ViewerDevicesRead(${failure!.name}'
+            '${statusCode == null ? '' : ' · HTTP $statusCode'})';
+}
+
 /// R-01 기기 원장 읽기(읽기만).
 class SupabaseDeviceLedger {
   /// 만든다 — 연결 칸 = [vault] · 접근 토큰 = [auth].
@@ -146,16 +229,17 @@ class SupabaseDeviceLedger {
     }
   }
 
-  /// 한 표 읽기 — (본문 배열 | 실패).
+  /// 한 표 읽기 — (본문 배열 | 실패) · 🆕 R363 [filter] = 거르기 · 차례(PostgREST 꼴 그대로 · 없음 = 열만).
   Future<(List<Object?>?, DeviceLedgerRead?)> _table(
     (Uri, String) cfg,
     String table,
     String columns,
-    String token,
-  ) async {
+    String token, {
+    Map<String, String> filter = const <String, String>{},
+  }) async {
     final Uri uri = cfg.$1.replace(
       pathSegments: <String>['rest', 'v1', table],
-      queryParameters: <String, String>{'select': columns},
+      queryParameters: <String, String>{'select': columns, ...filter},
     );
     http.Response? r = await _get(uri, cfg.$2, token);
     if (r != null && (r.statusCode == 401 || r.statusCode == 403)) {
@@ -238,6 +322,28 @@ class SupabaseDeviceLedger {
     );
   }
 
+  /// 🆕 R363 — 조회 전용 기기 한 행(꼴 아님 = null).
+  static ViewerDevice? _viewer(Object? row) {
+    if (row is! Map<String, Object?>) return null;
+    final Object? id = row['device_id'];
+    final Object? label = row['label'];
+    final Object? status = row['status'];
+    final Object? seen = row['last_seen_at'];
+    if (id is! String || id.isEmpty || label is! String) return null;
+    if (status is! String || !_statuses.contains(status)) return null;
+    final DateTime? pairedAt = _time(row['paired_at']);
+    if (pairedAt == null) return null;
+    final DateTime? seenAt = seen == null ? null : _time(seen);
+    if (seen != null && seenAt == null) return null;
+    return ViewerDevice(
+      deviceId: id,
+      label: label,
+      status: status,
+      pairedAtUtc: pairedAt,
+      lastSeenAtUtc: seenAt,
+    );
+  }
+
   static RestartLease? _lease(Object? row) {
     if (row is! Map<String, Object?>) return null;
     final Object? id = row['device_id'];
@@ -288,5 +394,37 @@ class SupabaseDeviceLedger {
       }
     }
     return DeviceLedgerRead.ok(RestartLedger(devices: devices, lease: lease));
+  }
+
+  /// 🆕 미결 423(R363) — 🔴 조회 전용 기기 목록(읽기만 · `role = viewer` · 연결 시각 새것 먼저 · 한 행이라도 꼴 아님 = badResponse).
+  Future<ViewerDevicesRead> viewers() async {
+    ViewerDevicesRead failed(DeviceLedgerRead r) =>
+        ViewerDevicesRead.failed(r.failure!, statusCode: r.statusCode);
+    final (Uri, String)? cfg = await _config();
+    if (cfg == null) {
+      return const ViewerDevicesRead.failed(DeviceLedgerFailure.config);
+    }
+    final String? token = await _auth.accessToken();
+    if (token == null) return failed(await _noToken());
+    final (List<Object?>? rows, DeviceLedgerRead? fail) = await _table(
+      cfg,
+      'app_device',
+      kViewerDeviceColumns,
+      token,
+      filter: const <String, String>{
+        'role': 'eq.viewer',
+        'order': 'paired_at.desc,device_id.asc',
+      },
+    );
+    if (fail != null) return failed(fail);
+    final List<ViewerDevice> out = <ViewerDevice>[];
+    for (final Object? row in rows!) {
+      final ViewerDevice? d = _viewer(row);
+      if (d == null) {
+        return const ViewerDevicesRead.failed(DeviceLedgerFailure.badResponse);
+      }
+      out.add(d);
+    }
+    return ViewerDevicesRead.ok(List<ViewerDevice>.unmodifiable(out));
   }
 }

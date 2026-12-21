@@ -14,6 +14,7 @@ Map<String, Object?> _full() => <String, Object?>{
     'derived_resync_daily_cap': 3,
     'backup_upload': false,
   },
+  'devices': <String, Object?>{'viewer_list_refresh_seconds': 60},
   'other': <String, Object?>{'kept': true},
 };
 
@@ -162,6 +163,36 @@ void main() {
       }).selfReportCashToleranceKrw,
       throwsFormatException,
     );
+  });
+
+  test('🆕 미결 423(R363) S06 조회 기기 목록 간격 = devices.viewer_list_refresh_seconds(초 · 없음 · null = null · 꼴 틀림 = FormatException · 0 이하 = ArgumentError)', () {
+    final OperationsConfig c = OperationsConfig.fromJson(_full());
+    expect(c.viewerListRefreshSeconds, 60);
+    expect(c.viewerListRefresh, const Duration(seconds: 60));
+    final OperationsConfig empty = OperationsConfig.fromJson(
+      <String, Object?>{},
+    );
+    expect(empty.viewerListRefreshSeconds, isNull);
+    expect(empty.viewerListRefresh, isNull);
+    final OperationsConfig nul = OperationsConfig.fromJson(<String, Object?>{
+      'devices': <String, Object?>{'viewer_list_refresh_seconds': null},
+    });
+    expect(nul.viewerListRefresh, isNull);
+    OperationsConfig of(Object? v) =>
+        OperationsConfig.fromJson(<String, Object?>{
+          'devices': <String, Object?>{'viewer_list_refresh_seconds': v},
+        });
+    expect(() => of('60').viewerListRefreshSeconds, throwsFormatException);
+    expect(() => of(1.5).viewerListRefresh, throwsFormatException);
+    expect(
+      () =>
+          OperationsConfig.fromJson(<String, Object?>{'devices': 60})
+              .viewerListRefresh,
+      throwsFormatException,
+    );
+    expect(() => of(0).viewerListRefresh, throwsArgumentError);
+    expect(() => of(-5).viewerListRefresh, throwsArgumentError);
+    expect(of(1).viewerListRefresh, const Duration(seconds: 1));
   });
 
   test('🔴 키 없음 · 값 null = null(기능 꺼짐 · 지어내지 않음)', () {
