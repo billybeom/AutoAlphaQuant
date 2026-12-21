@@ -90,7 +90,7 @@ ProviderContainer _container(
 ]) {
   final ProviderContainer c = ProviderContainer(
     overrides: viewerAppOverrides(
-      ViewerReadModels(source: source, mode: viewerReadMode),
+      ViewerReadModels(source: source, mode: viewerScreenModeBeforeKnown),
       clock: const ViewerDeviceClock(),
       commands: commands ?? stallCommands(),
     ),
@@ -108,7 +108,7 @@ Future<void> _pumpBody(
   await tester.pumpWidget(
     ProviderScope(
       overrides: viewerAppOverrides(
-        ViewerReadModels(source: source, mode: viewerReadMode),
+        ViewerReadModels(source: source, mode: viewerScreenModeBeforeKnown),
         clock: const ViewerDeviceClock(),
         commands: commands ?? stallCommands(),
       ),

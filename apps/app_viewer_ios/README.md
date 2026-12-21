@@ -63,15 +63,16 @@ flutter create --platforms=ios --project-name=app_viewer_ios --org=com.billybeom
 
 | 파일 | 하는 일 |
 |---|---|
-| `lib/main.dart` | `http.Client` 하나 → `viewerAssembly`(🆕 R354 `viewerWiringOf` = 세션 → `ViewerRest` 하나 → 읽기 원천 · 창구 묶음 · 명령 창구 · 명령 판정) → `viewerAppOverrides` → 앱 |
-| `lib/viewer_assembly.dart` | 읽기 화면 모드 = 실전(`viewerReadMode` · R345 VA4) · 세션 보관소 = 실물 0(`ViewerEmptyVault` · 386) · 칸 한 벌(🆕 R354 명령 한 벌 포함) |
+| `lib/main.dart` | `http.Client` 하나 → `viewerApp`(🆕 R357 원천 한 벌 `viewerLinkOf` = 세션 → `ViewerRest` 하나 → 읽기 원천 · 뿌리 `ViewerRunModeRoot` = 실행 모드 읽기 → 모드마다 칸 `viewerScopeOf` → 🆕 R354 `viewerWiringOf` = 창구 묶음 · 명령 창구 · 명령 판정 → `viewerAppOverrides`) → 앱 |
+| `lib/viewer_assembly.dart` | 🆕 R357 읽기 화면 모드 = 운영 폰 «지금 실행 모드»(01 §8 미결 413 ⓐ · 첫 앎 전 = 실전 = R345 VA4 의 닫힌 쪽) · 원천 한 벌(`ViewerLink` · 모드가 바뀌어도 그대로) · 모드마다 한 벌(`viewerWiringOf` · `viewerScopeOf`) · 세션 보관소 = 실물 0(`ViewerEmptyVault` · 386) · 칸 한 벌(🆕 R354 명령 한 벌 포함) |
+| `lib/viewer_run_mode.dart` | 🆕 R357 뿌리 `ViewerRunModeRoot` — 실행 모드 읽기 하나(15초 · `watchRunMode`)를 듣고 화면 모드(`viewerScreenModeAfter`)가 바뀌면 앱 칸(`ProviderScope`)을 그 모드 열쇠로 새로 짓는다(읽기 22표 · 명령 창구 · 명령 판정 · 셸 · 보던 화면이 함께 처음부터 · 세션은 그대로) · 첫 읽기 전 = 도는 표시(`v00-mode-loading` · 실전 칸을 먼저 세우지 않는다) · 앎 뒤 모름 = 모드 그대로(판정만 그 까닭으로 닫힘) · 명령 판정 = 같은 읽기를 그 칸 모드와 견준 것(요청 수 = R354 와 같다) |
 | `lib/viewer_commands.dart` | 🆕 R354(01 §8 미결 400 ⓑ · 394 ⓐ) 명령 판정 칸 · J-4 blind 채점 자리(판정 «안다» 일 때만 본문 · 닫힘 = 계약 `ViewerCommandGateText` 한 줄 · 첫 값 전 = 도는 표시) · 킬스위치 칸 표지(열림 = «운영 폰 실행 모드 · 실전» · 닫힘 = 그 한 줄 · 첫 값 전 = «모드 모름» · 누를 것 0) |
 | `lib/viewer_app.dart` | 게이트 → 계약 `ViewerGateText` 한 줄(첫 값 전 오류 · `incompatible`) · 배너 + 셸(`degraded` · 앞 값 뒤 오류) · 셸(`ok`) |
-| `lib/viewer_shell.dart` | 라우트 본문(읽기 화면 + 🆕 R354 J-4 = 판정 자리) · 시계 칸(🆕 R351 조립 = `viewerAssembly` 의 신뢰 시각) · 링크 열기 · 셸 명령 칸(알림 확인 · 미리보기 = null · 킬스위치 칸 = 판정 표지) |
+| `lib/viewer_shell.dart` | 라우트 본문(읽기 화면 + 🆕 R354 J-4 = 판정 자리) · 시계 칸(🆕 R351 조립 = 신뢰 시각 · 🆕 R357 `viewerScopeOf` 가 모드마다 같은 시계 하나를 넣는다) · 링크 열기 · 셸 명령 칸(알림 확인 · 미리보기 = null · 킬스위치 칸 = 판정 표지) |
 | `lib/viewer_read_models.dart` | 화면 패키지 저장소 칸 22 ← `ViewerReadModels` |
 
-- 🔴 **명령은 판정이 «안다» 일 때만 열립니다**(🆕 R354 · 01 §8 미결 400 · 계약 v1.51 K485): 배치 D `operator_run_mode` 한 행을 먼저, 리스(`operator_lease.epoch`)를 **그 뒤에** 읽어 행 있음 ∧ 세대 같음 ∧ 화면 모드(실전) = 그 실행 모드일 때만 J-4 blind 채점 본문을 세웁니다. 그 밖 = 계약 한 줄 다섯(행 없음 · 세대 다름 · 다른 모드 · 못 읽음 · 서버 칸 없음). 모의 기간에는 «다른 모드»로 닫힌 것이 사실 그대로입니다. 판정이 틀려도 소비기가 실행 모드 · 세대 불일치를 거부합니다(원장에 닿지 않음).
-- 🔴 **아직 없는 명령**: 저널 작성(T-3 · 폼 = 운영 폰 전용) · 킬스위치 발동(01 §8 미결 412 — `ui_safety` T-1 가드 · 뷰어 킬스위치 판정 창구 0) · 안내 수신함 만료 확인(394 — 읽기 원천 0 · 운영 폰 전용 명령) · 성과 탐색 공시 열람 기록(01 §8 미결 411 — 명령 본문 `viewedAt` 시각 원천 미정 · 화면 시계로 짓지 않음 · R351 W7).
+- 🔴 **명령은 판정이 «안다» 일 때만 열립니다**(🆕 R354 · 01 §8 미결 400 · 계약 v1.51 K485): 배치 D `operator_run_mode` 한 행을 먼저, 리스(`operator_lease.epoch`)를 **그 뒤에** 읽어 행 있음 ∧ 세대 같음 ∧ 화면 모드 = 그 실행 모드일 때만 J-4 blind 채점 본문을 세웁니다. 그 밖 = 계약 한 줄 다섯(행 없음 · 세대 다름 · 다른 모드 · 못 읽음 · 서버 칸 없음). 🆕 R357 화면 모드 = 판정이 «안다» 고 한 실행 모드라 모의 기간에도 읽기 · 명령이 모의 표로 섭니다(«다른 모드» = 모드가 바뀌는 틈 · 곧 새 칸). 모름 = 마지막으로 안 모드 그대로 + 그 까닭 한 줄(첫 앎 전 = 실전). 판정이 틀려도 소비기가 실행 모드 · 세대 불일치를 거부합니다(원장에 닿지 않음).
+- 🔴 **아직 없는 명령**: 저널 작성(T-3 · 폼 = 운영 폰 전용) · 킬스위치 발동(01 §8 412 🏁 = **v1 에 안 넣는다** — 발주자 결정 2026-12-21 · 매매 멈춤 · 해제 = 운영 폰만 · 뷰어 칸 = 명령 판정 표지(누르지 못함) · 길 0 · v2 에서 다시 열면 R357 VR9 권고(T-1 원래 꼴 · 발동 전용 진입 라이브러리)부터) · 안내 수신함 만료 확인(394 — 읽기 원천 0 · 운영 폰 전용 명령) · 성과 탐색 공시 열람 기록(01 §8 미결 411 — 🆕 R357 판단 = `viewedAt` = 기기 시계(계약상 참고값 · 집계 달 = 엔진 수신 시각) · 그 라우트를 등록하는 카드에서 그 라우트 칸만 · 화면 시계로 짓지 않음 · R351 W7).
 - 🔴 **페어링(V-01 QR) · 키체인 보관소는 아직 없습니다** — 새 의존(01 §8 미결 386 · 발주자 판단) 뒤 R345c. 그 전에는 «연결 정보가 없거나 만료» 한 줄만 그립니다(망 요청 0).
 - 🔵 시계 = 🆕 R351 신뢰 시각(`ViewerFreshnessClock` ← `ViewerServerClock` · `read_model_client` · 01 §8 미결 392) — 읽기 응답(2xx)의 `Date` 위쪽 끝 + 단조 시계(운영 폰 E11k-a 와 같은 규칙 · 상수). 닻이 없거나 10분 넘었거나 잠듦 · 시계 바꿈을 보면 **모름** = 화면 신선도 판정이 «오래된 데이터» 쪽(닫힌 쪽 · 새 글자 0). 기기 시계(`ViewerDeviceClock`)는 감시값만 — 화면 칸에 바로 넣지 않습니다. 이 시각은 신선도 표시에만 씁니다(돈 · 안전 판정 0).
 - 🔵 기계 경계: `tool/check_boundaries.sh` [6](🆕 R351 · J-3 폼 import 0) · [7](플래너) · [8](전이 의존) + `test/viewer_lib_guard_test.dart` — J-3 폼 · 플래너 · `ui_safety` · 엔진 import 0 · 사용자 글자 리터럴 0.

@@ -10,12 +10,11 @@
 //    "엔진이 멈췄다" 판정은 push된 상태값이 아니라 `AsOf.observedAt` 신선도에서 파생한다(01 §1-3) — 화면 패키지 몫.
 //    페어링(V-01 QR) · 키체인 보관소 = 새 의존(01 §8 미결 386) → R345c.
 //    🆕 R351 — 신선도의 «지금» = 신뢰 시각(읽기 응답 `Date` 기준점 · 01 §8 미결 392) · 기기 시계 = 감시값.
+//    🆕 R357(01 §8 미결 413) — 화면 모드 = 운영 폰 «지금 실행 모드»(첫 앎 전 = 실전 · 바뀌면 앱 칸을 새로 짓는다 · `viewerApp`).
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'viewer_app.dart';
 import 'viewer_assembly.dart';
 import 'viewer_shell.dart' show ViewerDeviceClock;
 
@@ -23,13 +22,10 @@ void main() {
   // 🔵 앱이 살아 있는 동안 하나(프로세스와 함께 사라진다).
   final http.Client client = http.Client();
   runApp(
-    ProviderScope(
-      overrides: viewerAssembly(
-        client,
-        const ViewerEmptyVault(),
-        wall: const ViewerDeviceClock(),
-      ),
-      child: const AutoAlphaQuantViewerApp(),
+    viewerApp(
+      client,
+      const ViewerEmptyVault(),
+      wall: const ViewerDeviceClock(),
     ),
   );
 }
