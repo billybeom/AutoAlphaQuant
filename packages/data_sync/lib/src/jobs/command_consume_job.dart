@@ -8,6 +8,8 @@
 // 🔴 ack 보내기 실패 = 다음 당김이 같은 id 로 다시(서버 = 건너뜀) — 로컬 «보낸 ack» 표 0 · 종단 ack 가 서버에 들어가야 당김에서 빠진다.
 // 🔴 리스 = 쥔 기기만(`LeaseVerdict.valid`) · 아니면 당기지 않는다(소비 주체 아님 · 뷰어 = `command_status` 가 NO_OPERATOR 판정).
 // 🔴 [CommandConsumeReport.blocksOrders] = 리스는 쥐었는데 명령 표를 못 읽음 — 주문 잡은 이 깨어남에 돌지 않는다(R274 A5 · R272 Y6 ⓑ).
+//    🆕 R362(01 §8 미결 248 ⓑ) — 뷰어 킬스위치를 받았는데 처리기가 던졌어도 같다(수신함 0 · ack 0 → 다음 당김에 다시 · 그 사이 주문 0 —
+//    «킬스위치가 다음 주문 전에 닿는다»는 A5 보장을 처리기 실패로 깨지 않게 · 🟡 안전 결 초안 · 실전 전 발주자 한 줄 알림).
 // 🔴 행 값 · 본문 · 토큰은 어떤 문자열에도 나오지 않는다(보고 = 수만).
 
 import 'package:core_engine/core_engine.dart'
@@ -75,6 +77,7 @@ class CommandConsumeReport {
     this.refused = 0,
     this.localFailed = 0,
     this.killSwitchExecuted = 0,
+    this.killSwitchFailed = 0,
     this.acks,
   });
 
@@ -90,17 +93,23 @@ class CommandConsumeReport {
   /// 이번에 집행된 킬스위치 발동 수(FGS · 화면 상태 = 같은 깨어남 뒤 칸이 다시 읽는다).
   final int killSwitchExecuted;
 
+  /// 🆕 R362(248 ⓑ) — 처리기가 던진 킬스위치 발동 수([localFailed] 의 부분 · 다음 당김에 다시).
+  final int killSwitchFailed;
+
   /// `command_ack` 보내기(보낼 행이 없었으면 null).
   final OpsTablePush? acks;
 
-  /// 🔴 주문 잡을 이 깨어남에 돌리지 않는다 — 리스는 쥐었는데 명령 표를 못 읽음(뷰어 킬스위치가 주문 전에 닿는다는 보장).
-  bool get blocksOrders => stop == CommandConsumeStop.pullFailed;
+  /// 🔴 주문 잡을 이 깨어남에 돌리지 않는다 — 리스는 쥐었는데 명령 표를 못 읽음 · 🆕 R362 받은 킬스위치를 집행하지 못함
+  /// (뷰어 킬스위치가 주문 전에 닿는다는 보장).
+  bool get blocksOrders =>
+      stop == CommandConsumeStop.pullFailed || killSwitchFailed > 0;
 
   @override
   String toString() =>
       'CommandConsumeReport(${stop?.name ?? 'OK'}'
       '${pullFailure == null ? '' : ' ${pullFailure!.name}'} · 받음 $pulled · 집행 $executed · 보관 $held · '
-      '거부 $refused · 소비 0 $skipped · 꼴 아님 $malformed · 실패 $localFailed · ack ${acks ?? '-'})';
+      '거부 $refused · 소비 0 $skipped · 꼴 아님 $malformed · 실패 $localFailed'
+      '${killSwitchFailed == 0 ? '' : '(킬스위치 $killSwitchFailed)'} · ack ${acks ?? '-'})';
 }
 
 class _Inbox {
@@ -191,7 +200,7 @@ class CommandConsumeJob {
       );
     }
     int malformed = 0, skipped = 0, executed = 0, held = 0, refused = 0;
-    int failed = 0, kills = 0;
+    int failed = 0, kills = 0, killsFailed = 0;
     final List<Map<String, Object?>> acks = <Map<String, Object?>>[];
     final Set<String> seen = <String>{};
     for (final Map<String, Object?> row in rows) {
@@ -237,12 +246,14 @@ class CommandConsumeJob {
         } on Object {
           // 처리기가 던짐 = 수신함 0(한 트랜잭션) → ack 0 · 다음 당김에 다시.
           failed++;
+          if (route is RemoteKillSwitch) killsFailed++;
           continue;
         }
         after = _inbox(c.commandId);
       }
       if (after == null) {
         failed++;
+        if (route is RemoteKillSwitch) killsFailed++;
         continue;
       }
       if (after.state == CommandState.heldForIntegrity) held++;
@@ -279,6 +290,7 @@ class CommandConsumeJob {
       refused: refused,
       localFailed: failed,
       killSwitchExecuted: kills,
+      killSwitchFailed: killsFailed,
       acks: sent,
     );
   }

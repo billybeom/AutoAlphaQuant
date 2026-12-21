@@ -3,6 +3,8 @@
 // 🔴 조립만 한다 — 알람 시각 = `nextOccurrence` · 문구 = `buildFgsNotice` · 갱신 = `shouldRepostFgs`(trading_runtime).
 // 🔴 깨어나면: 주입된 [WakeHandler] 를 부르고(실제 잡 실행 = E11p3 조립) → 알람을 다시 건다 → CPU 붙잡기를 놓는다.
 //    처리가 실패해도 재무장 · 놓기는 한다(다음 회차를 잃지 않게).
+// 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당기기(`pullNow`)도 같은 줄(원장 단일 쓰기) · 받은 명령이 집행되면 깨어남 한 번을 잇는다.
+// 🆕 R362(01 §8 미결 414) — 은퇴한 기기(`retire`) = 알람 비우기 → FGS 내리기 · 이 프로세스에서는 재무장 = 빈 목록.
 
 import 'dart:async';
 
@@ -22,6 +24,9 @@ import 'android_ops.dart';
 
 /// 깨어남 처리기(E11p3 가 잡 실행기를 넣는다).
 typedef WakeHandler = Future<void> Function(WakeEvent e);
+
+/// 🆕 R362 — 명령만 당기기 한 번(조립 = 엔진 `pullCommands`) — 받은 명령이 원장을 바꿨으면 true(호스트가 깨어남 한 번을 잇는다).
+typedef CommandPullHandler = Future<bool> Function();
 
 /// 알람 계획 — 잡마다 다음 회차 1개(예정 시각 순).
 class AlarmPlan {
@@ -115,7 +120,9 @@ class OperatorEngineHost {
     List<JobSpec> specs = kJobTable,
     List<AlarmItem> Function()? extraAlarms,
     Future<void> Function(WakeEvent e)? onAlarmProbe,
+    CommandPullHandler? onPull,
   }) : _ops = ops,
+       _pull = onPull,
        _extra = extraAlarms,
        _probe = onAlarmProbe,
        _cals = calendars,
@@ -140,6 +147,14 @@ class OperatorEngineHost {
   /// 🆕 R306 — 깨어남마다 처리기보다 먼저 부르는 실측기(o_11 · 던져도 처리기 · 재무장은 그대로 간다 · 없음 = 0).
   final Future<void> Function(WakeEvent e)? _probe;
 
+  /// 🆕 R362 — 명령만 당기기(없음 = 당김 0).
+  final CommandPullHandler? _pull;
+
+  bool _retired = false;
+
+  /// 🆕 R362(414) — 은퇴를 알았나(이 프로세스 · 재무장 = 빈 목록).
+  bool get retired => _retired;
+
   /// FGS 알림(엔진 상태가 바뀔 때 부른다).
   final FgsPresenter fgs;
 
@@ -162,8 +177,12 @@ class OperatorEngineHost {
     );
   }
 
-  /// 알람을 다시 건다.
+  /// 알람을 다시 건다 — 🆕 R362(414) 은퇴한 기기 = 빈 목록(실측 알람도 0).
   Future<AlarmPlan> rearm() async {
+    if (_retired) {
+      lastExact = await _ops.arm(const <AlarmItem>[]);
+      return lastPlan = const AlarmPlan(<AlarmItem>[], <String>[]);
+    }
     final AlarmPlan p = alarmPlanFor(
       nowUtc: _now(),
       calendars: _cals,
@@ -220,6 +239,38 @@ class OperatorEngineHost {
 
   /// 줄에 있으나 아직 시작 안 한 화면 깨어남(없음 = null).
   Future<void>? _queuedApp;
+
+  /// 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당기기 한 번을 **같은 줄**에 넣는다(깨어남과 겹치지 않게 · 원장 단일 쓰기) — 끝나면 완료 ·
+  /// 던지지 않는다 · 재무장 · CPU 놓기 0(Kotlin 이 붙잡아 건넨 깨어남이 아니다).
+  /// 🔴 합치기 — 줄에 아직 시작 안 한 당김 · 화면 깨어남이 있으면 그것을 돌려준다(깨어남도 회차 앞에서 당긴다).
+  /// 🔴 받은 명령이 집행됐으면(킬스위치 등) 깨어남 한 번을 잇는다(FGS · 화면 상태 · push — 폰 버튼 뒤 `wakeNow` 와 같은 결 · 기다리지
+  ///    않는다 — 같은 줄 안에서 기다리면 줄이 막힌다).
+  Future<void> pullNow() {
+    final Future<void>? queued = _queuedPull ?? _queuedApp;
+    if (queued != null) return queued;
+    final Future<void> mine = _chain(() async {
+      _queuedPull = null;
+      bool changed = false;
+      try {
+        changed = await _pull?.call() ?? false;
+      } on Object {
+        // 당김 실패의 기록 · 경보 = 소비 일 · 조립 몫.
+      }
+      if (changed) unawaited(wakeNow());
+    });
+    return _queuedPull = mine;
+  }
+
+  /// 줄에 있으나 아직 시작 안 한 당김(없음 = null).
+  Future<void>? _queuedPull;
+
+  /// 🆕 R362(01 §8 미결 414) — 은퇴한 기기(X1 8단계 끝 · 판정 = 엔진) — 알람을 비우고 FGS 를 내린다 · 이 프로세스의 재무장 = 빈 목록.
+  /// 🔴 부를 때마다 둘 다 한다(화면이 다시 떠 Kotlin 이 FGS 를 다시 띄웠어도 내린다 · 멱등) · 엔진은 프로세스에 남는다(화면이 쓴다).
+  Future<void> retire() async {
+    _retired = true;
+    await _ops.arm(const <AlarmItem>[]);
+    await _ops.stopService();
+  }
 
   /// 깨어남 한 건 — 처리기 → 재무장 → 놓기(실패해도 뒤 둘은 한다).
   Future<void> handleWake(WakeEvent e) async {
