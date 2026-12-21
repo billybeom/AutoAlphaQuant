@@ -5,6 +5,7 @@
 //    늘 열려 있는 sim 원장의 `command_inbox` 에 덧붙인다(O-04 ⑤ 첫 클레임 기록 R229 F5 선례 · 스키마 0 · 해시 · 지문만).
 // 🔴 REVOKED 시각 = 서버가 `lease_revoke` 에서 돌려준 즉시 만료 시각(서버 `now()` — 기기 시계 0) · 펜싱 대기 끝 = 그 시각 + 펜싱 설정.
 // 🔴 재발급 적용 항목 = 이 앱이 값을 쥐거나 로그인하는 서비스만(코드 사실) — 새 폰은 복원 전에 옛 폰 금고를 볼 수 없다.
+//    🆕 D9g2(R361) — 옛 지문 = 회수 **앞** 이 폰 금고 지문(운영 앱이 `lease_revoke` 앞에 스냅숏 · 미결 428) · 판정 = 아래 체크리스트.
 // 🔴 수치 새로 정함 0 — 펜싱 마진 · 잔존 = 운영 설정(`operations.migration` 잠정 값) 읽기만.
 
 import '../ops/ledger_views.dart' show kstDateText;
@@ -19,10 +20,12 @@ const String kX1ReissueRecordKind = 'X1_REISSUE_RECORD';
 /// 🔴 재발급 적용 항목(KIS 앱키는 [ReissueChecklist.start] 가 늘 넣는다) — 이 앱이 값을 쥐거나 로그인하는 서비스만.
 ///
 /// 감시 핑 키 = 바깥 감시 healthchecks(`healthchecks.ping_key` · 온보딩 o_10 필수) · Supabase 로그인 = 리스 · 신뢰 시각(o_07 필수 ·
-/// 확인만). 메신저 토큰 · 구글 접근 = 이 앱에 값을 쥐는 자리 0 · 깃허브 토큰 = 아카이브 · 백업 올리기(E11n · D9) 전이라 값을
-/// 쥐는 자리 0 → 셋 다 «해당 없음»(그 자리가 생기면 여기에 더한다).
+/// 확인만) · 🆕 D9g2(R361 GH1 · 미결 306) 깃허브 토큰 = 아카이브 · 백업 저장소(o_08 R308 · 새 폰 307 입구 R349 가 금고
+/// `github.archive_token` 을 쥔다 — 비상 뒤 옛 폰 토큰이 저장소에 계속 쓰는 펜싱 구멍을 닫는다). 메신저 토큰 · 구글 접근 = 이 앱에
+/// 값을 쥐는 자리 0 → 둘 다 «해당 없음»(그 자리가 생기면 여기에 더한다).
 const Set<ReissueItem> kX1ReissueUsedServices = <ReissueItem>{
   ReissueItem.watchdogPingKey,
+  ReissueItem.githubPat,
   ReissueItem.supabaseSession,
 };
 

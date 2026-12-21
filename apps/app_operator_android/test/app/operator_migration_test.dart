@@ -5,9 +5,12 @@
 // 🔴 읽기 = 화면 상태 원장(옛 폰) · live 원장(새 폰 — 없으면 막힘 문장) · 안전 상태 hold = 동결 중만.
 // 🆕 E16t3c(R244) — 비상 앞쪽: 시작 = 옛 종이 코드(슬롯 칸 · 한 번 쓰고 비움) + 새 카드 → 기기 행 → `lease_revoke`(MockClient · 실 호출 0) →
 //    sim 회수 행(결정 id `X1EMG-`) → 화면 = 펜싱 · 재발급 6행 · 재발급 = 값 → 지문만 · 이 폰 금고 옛 지문 = KEY_REUSED · live 있음 = 시작 0.
+// 🆕 D9g2(R361 GH2 ~ GH6 · 미결 428) — 옛 지문 = 회수 앞 금고 스냅숏(표식 폴더 · 결정 id · 지문만): 회수 뒤 이은 GitHub 토큰 = 받음 ·
+//    회수 앞 토큰 = KEY_REUSED(금고가 덮여도) · 표식 폴더 없음 = 지금 금고 · 못 씀 · 금고 못 읽음 = 회수 0 · 다시 시작 = 덮지 않음.
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory, File, FileSystemException;
 import 'dart:math';
 
 import 'package:app_operator_android/app/operator_migration.dart';
@@ -24,6 +27,7 @@ import 'package:core_engine/core_engine.dart'
         OperationsConfig,
         ReissueItem,
         SecretId,
+        SecretVaultError,
         TrustedClock,
         X1ScreenTexts,
         kX1D03Card,
@@ -393,19 +397,69 @@ void main() {
     );
   });
 
+  test('🆕 R361 GH5 — 스냅숏 읽기: 표식 폴더 없음 · 파일 없음 · 다른 판 · 꼴 틀림 = null · 같은 판 = 항목 → 지문', () {
+    final String m = tempLedgerDir().path;
+    expect(x1EmergencyPriorOf(null, 'X1EMG-a'), isNull);
+    expect(x1EmergencyPriorOf(m, 'X1EMG-a'), isNull);
+    writeX1EmergencyPrior(
+      m,
+      decisionId: 'X1EMG-a',
+      prior: <ReissueItem, Set<String>>{
+        ReissueItem.githubPat: <String>{'89abcdef', '0123abcd'},
+        ReissueItem.kisAppKey: <String>{},
+      },
+    );
+    expect(
+      jsonDecode(File('$m/$kX1EmergencyPriorFile').readAsStringSync()),
+      <String, Object?>{
+        'decision_id': 'X1EMG-a',
+        'prior': <String, Object?>{
+          'GITHUB_PAT': <String>['0123abcd', '89abcdef'],
+          'KIS_APP_KEY': <String>[],
+        },
+      },
+    );
+    expect(x1EmergencyPriorOf(m, 'X1EMG-a'), <ReissueItem, Set<String>>{
+      ReissueItem.githubPat: <String>{'0123abcd', '89abcdef'},
+      ReissueItem.kisAppKey: <String>{},
+    });
+    expect(x1EmergencyPriorOf(m, 'X1EMG-b'), isNull);
+    for (final String bad in <String>[
+      '{',
+      '[]',
+      '{"decision_id":"X1EMG-a"}',
+      '{"decision_id":"X1EMG-a","prior":{"NOPE":[]}}',
+      '{"decision_id":"X1EMG-a","prior":{"GITHUB_PAT":["XYZ"]}}',
+      '{"decision_id":"X1EMG-a","prior":{"GITHUB_PAT":"0123abcd"}}',
+    ]) {
+      File('$m/$kX1EmergencyPriorFile').writeAsStringSync(bad);
+      expect(x1EmergencyPriorOf(m, 'X1EMG-a'), isNull, reason: bad);
+    }
+  });
+
   group('🆕 E16t3c 비상 앞쪽', () {
     final String url = 'https://${'q' * 12}${'7' * 8}.supabase.co';
     final String pub = 'sb_${'publishable'}_${'K' * 12}${'4' * 10}';
     final String oldKis = 'PS${'k' * 34}';
 
+    // 🆕 D9g2(R361) — [markers] = 표식 폴더(원장 묶음을 그 폴더로 다시 연다 · 스냅숏 자리) · [github] = 회수 앞 금고 GitHub 토큰.
     ({OperatorRuntime rt, SupabaseX1Emergency flow, List<http.Request> calls})
-    rig() {
+    rig({String? markers, String? github}) {
+      if (markers != null) {
+        files.close();
+        files = LedgerFiles.open(
+          tempLedgerDir().path,
+          clock: clock,
+          markerDirectory: markers,
+        );
+      }
       final List<http.Request> calls = <http.Request>[];
       final MemorySecretVault vault = MemorySecretVault(<String, String>{
         'supabase.project_url': url,
         'supabase.publishable_key': pub,
         'supabase.refresh_token': 'ref-${'R' * 10}-0',
         'kis.live.app_key': oldKis,
+        'github.archive_token': ?github,
       });
       final http.Client net = MockClient((http.Request r) async {
         calls.add(r);
@@ -618,5 +672,180 @@ void main() {
         expect(g.calls, isEmpty);
       },
     );
+
+    group('🆕 D9g2(R361 GH2 ~ GH6 · 미결 428) 옛 지문 = 회수 앞 금고 스냅숏', () {
+      // 🔴 시험 값 = 이어 붙인 합성 글자(실토큰 꼴 0).
+      final String t0 = 'tok-before-${'o' * 16}';
+      final String t1 = 'tok-after-${'n' * 16}';
+      final String t2 = 'tok-third-${'z' * 16}';
+
+      MemorySecretVault vaultOf(OperatorRuntime r) =>
+          r.vault! as MemorySecretVault;
+
+      Future<String> start(
+        ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g,
+      ) async {
+        g.flow.confirmCard(newCode(g.flow));
+        g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+        final SafetyActionResult ok = await actions(g.rt)
+            .run(SafetyActionId.x1EmergencyStart);
+        expect((ok.level, ok.reasonCode), (UiLevel.ok, null));
+        return files.sim.select(
+              'SELECT command_id FROM command_inbox WHERE kind = ?',
+              <Object?>[kX1EmergencyRevokeKind],
+            ).single['command_id']
+            as String;
+      }
+
+      Future<String?> reissue(
+        OperatorRuntime r,
+        String runId,
+        String value,
+      ) async {
+        r.secrets.attachX1Reissue(_Draft(value));
+        return (await actions(r).run(
+          SafetyActionId.x1ReissueRecord,
+          args: <String, String>{'run_id': runId, 'item': 'GITHUB_PAT'},
+        )).reasonCode;
+      }
+
+      Iterable<http.Request> revokes(List<http.Request> calls) =>
+          calls.where((http.Request q) => q.url.path.endsWith('/lease_revoke'));
+
+      test('🔴 새 폰 — 회수 뒤 이은 GitHub 토큰(307) = 새 값으로 받는다 · 스냅숏 = 회수 행 결정 id + 회수 앞 지문(값 0) · 다시 시작 = 덮지 않음', () async {
+        final String markers = tempLedgerDir().path;
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig(markers: markers);
+        final String runId = await start(g);
+        final File f = File('$markers/$kX1EmergencyPriorFile');
+        final String text = f.readAsStringSync();
+        final Map<String, Object?> j = jsonDecode(text) as Map<String, Object?>;
+        expect(
+          j['decision_id'],
+          files.sim.select(
+            'SELECT decision_id FROM command_inbox WHERE kind = ?',
+            <Object?>[kX1EmergencyRevokeKind],
+          ).single['decision_id'],
+        );
+        expect(j['prior'], <String, Object?>{
+          'KIS_APP_KEY': <String>[secretFingerprint(oldKis)],
+          'WATCHDOG_PING_KEY': <String>[],
+          'GITHUB_PAT': <String>[],
+        });
+        expect(text, isNot(contains(oldKis)));
+        expect(File('${f.path}.tmp').existsSync(), isFalse);
+
+        // 307 입구 = 복원 앞에 토큰을 금고에 잇는다(회수 뒤) → 같은 값 = 새 값(🔴 앞 = 늘 KEY_REUSED · 미결 428).
+        await vaultOf(g.rt).write(SecretId('github.archive_token'), t1);
+        expect(await reissue(g.rt, runId, t1), isNull);
+        expect(
+          files.sim.select(
+            'SELECT payload_digest FROM command_inbox WHERE command_id = ?',
+            <Object?>['$runId:GITHUB_PAT'],
+          ).single['payload_digest'],
+          secretFingerprint(t1),
+        );
+        // 회수 앞 금고의 KIS 옛 앱키 = 그대로 KEY_REUSED(한 규칙 GH4).
+        g.rt.secrets.attachX1Reissue(_Draft(oldKis));
+        expect(
+          (await actions(g.rt).run(
+            SafetyActionId.x1ReissueRecord,
+            args: <String, String>{'run_id': runId, 'item': 'KIS_APP_KEY'},
+          )).reasonCode,
+          X1ReissueResultCodes.keyReused,
+        );
+
+        // 회수 판이 있으면 다시 시작 = X1_RUN_EXISTS · 스냅숏은 그대로.
+        g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+        expect(
+          (await actions(g.rt).run(SafetyActionId.x1EmergencyStart)).reasonCode,
+          X1JournalResultCodes.runExists,
+        );
+        expect(f.readAsStringSync(), text);
+      });
+
+      test('🔴 회수 앞부터 있던 토큰 = KEY_REUSED — 같은 폰이 o_08 로 새 토큰을 다시 이어 금고가 덮여도 옛 토큰은 스냅숏이 잡는다 · 새 토큰 = 받음', () async {
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig(markers: tempLedgerDir().path, github: t0);
+        final String runId = await start(g);
+        await vaultOf(g.rt).write(SecretId('github.archive_token'), t1);
+        expect(await reissue(g.rt, runId, t0), X1ReissueResultCodes.keyReused);
+        expect(await reissue(g.rt, runId, t1), isNull);
+      });
+
+      test(
+        '표식 폴더 없음 = 스냅숏 0 · 옛 지문 = 지금 금고(오늘 규칙 · GH5 — 더 느슨해지는 길 0)',
+        () async {
+          final ({
+            OperatorRuntime rt,
+            SupabaseX1Emergency flow,
+            List<http.Request> calls,
+          })
+          g = rig();
+          final String runId = await start(g);
+          await vaultOf(g.rt).write(SecretId('github.archive_token'), t1);
+          expect(
+            await reissue(g.rt, runId, t1),
+            X1ReissueResultCodes.keyReused,
+          );
+          expect(await reissue(g.rt, runId, t2), isNull);
+        },
+      );
+
+      test(
+        '🔴 스냅숏을 못 씀 · 금고 못 읽음 = 던진다 · 회수 부름 0 · 회수 행 0 · 옛 코드 칸 비움',
+        () async {
+          final String markers = tempLedgerDir().path;
+          // tmp 자리에 폴더 → 쓰기 실패.
+          Directory('$markers/$kX1EmergencyPriorFile.tmp').createSync();
+          final ({
+            OperatorRuntime rt,
+            SupabaseX1Emergency flow,
+            List<http.Request> calls,
+          })
+          g = rig(markers: markers);
+          g.flow.confirmCard(newCode(g.flow));
+          final _Draft old = _Draft('ABCD-EFGH-JKLM-NPQR-STUV');
+          g.rt.secrets.attachX1RecoveryCode(old);
+          await expectLater(
+            actions(g.rt).run(SafetyActionId.x1EmergencyStart),
+            throwsA(isA<FileSystemException>()),
+          );
+          expect(old.value, isNull);
+          expect(revokes(g.calls), isEmpty);
+          expect(
+            files.sim.select(
+              'SELECT 1 FROM command_inbox WHERE kind = ?',
+              <Object?>[kX1EmergencyRevokeKind],
+            ),
+            isEmpty,
+          );
+          expect(File('$markers/$kX1EmergencyPriorFile').existsSync(), isFalse);
+
+          Directory('$markers/$kX1EmergencyPriorFile.tmp').deleteSync();
+          vaultOf(g.rt).failReadsOf.add('github.archive_token');
+          g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+          await expectLater(
+            actions(g.rt).run(SafetyActionId.x1EmergencyStart),
+            throwsA(isA<SecretVaultError>()),
+          );
+          expect(revokes(g.calls), isEmpty);
+          expect(File('$markers/$kX1EmergencyPriorFile').existsSync(), isFalse);
+        },
+      );
+    });
   });
 }
