@@ -144,9 +144,14 @@ class OperatorRuntime {
     // 🆕 D9f2b2a(설계 13 §8 R348 · 01 §8 미결 374 ⓔ) — 받기 접수 = 놓은 원장으로 엔진 깨어남 한 번(기동 판정이 live 를 다시 찾는다 ·
     //    다음 알람을 기다리지 않는다 · 기다리지 않는다).
     x1PlanReceive?.received.addListener(_wakeAfterReceive);
+    // 🆕 D9g3(설계 13 §8 R364 DG10 · 01 §8 미결 429) — 비상 복원 접수도 같은 깨어남(놓은 live 로 기동 판정 · 화면 상태를 다시 세운다).
+    x1EmergencyRestored.addListener(_wakeAfterReceive);
   }
 
   void _wakeAfterReceive() => unawaited(wakeNow());
+
+  /// 🆕 D9g3(R364 DG10) — X1 비상 복원이 접수될 때마다 하나 오른다(엔진 깨어남 · 복구 화면이 live 원장을 다시 찾는 신호 · 원장 쓰기 0).
+  final ValueNotifier<int> x1EmergencyRestored = ValueNotifier<int>(0);
 
   /// 🆕 E11p3d-2(R109) — 시장 달력(감시 보드 · 엔진과 같은 동결 달력).
   final JobCalendars calendars;

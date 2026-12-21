@@ -12,6 +12,10 @@
 //    티켓 끝 = 한 번 더 · 끝(dispose) 뒤 늦은 답 = 알림 0 · 같은 목록 = 알림 0(읽은 시각만) · 간격 0 이하 = ArgumentError
 // ⑨ 운영 설정 배선 — `devices.viewer_list_refresh_seconds` 있음 = 실패 뒤 다시 · 없음 = 주기 0
 // ⑩ 위젯 — 조립 셸 S06 행 → 「연결 끊기」 펼침 → 확인 → 서버 한 번 → 행 «연결 끊김» · 버튼 사라짐
+// 🆕 미결 438 ⓐ(설계 13 §8 R365) — 클레임 뒤 QR 닫기:
+// ⑪ 처리기 단위 — 발급 시각(서버 = 만료 − 수명)과 같은 순간 이후에 연결된 행 = 티켓 버림 · 그 버림은 다시 읽기를 부르지 않는다 ·
+//    1µs 앞 = 그대로 · REVOKED = 쓰인 티켓 · PENDING · RETIRED = 아님 · 읽기 실패 = 그대로 → 되살아나면 닫힘 · 새 발급 = 새 발급 시각으로만
+// ⑫ 위젯 — 「QR 만들기」 → QR → 뷰어 클레임 → 다음 주기 읽기에서 QR 닫힘 · 「QR 만들기」 다시 · 새 행 «연결됨»
 
 import 'dart:async';
 import 'dart:convert';
@@ -34,7 +38,7 @@ import 'package:core_engine/core_engine.dart'
         kDeviceAccessNoViewers;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
-    show SupabaseAuth, SupabasePairingRpc, kViewerDeviceColumns;
+    show SupabaseAuth, SupabasePairingRpc, ViewerDevice, kViewerDeviceColumns;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         ActionResult,
@@ -116,6 +120,8 @@ class _Net {
 
   final MemorySecretVault vault;
   List<Map<String, Object?>> rows = _server();
+  // 🆕 R365 — 발급 답의 만료 시각(없음 = 지금 + 10분).
+  String? issueExpires;
   http.Response Function()? fail;
   Completer<void>? gate;
   final List<http.Request> reads = <http.Request>[];
@@ -150,9 +156,27 @@ class _Net {
     return _row(
       null,
       7,
-      DateTime.now().toUtc().add(const Duration(minutes: 10)).toIso8601String(),
+      issueExpires ??
+          DateTime.now()
+              .toUtc()
+              .add(const Duration(minutes: 10))
+              .toIso8601String(),
     );
   });
+
+  // 🆕 R365 — 뷰어가 QR 로 연결했다(서버가 행을 넣는다 · `paired_at` = 서버 시각).
+  void claim(String status, DateTime pairedAt) {
+    rows = <Map<String, Object?>>[
+      ...rows,
+      <String, Object?>{
+        'device_id': 'vw-new',
+        'label': '새 태블릿',
+        'status': status,
+        'paired_at': pairedAt.toUtc().toIso8601String(),
+        'last_seen_at': null,
+      },
+    ];
+  }
 
   // 목록 답 = 요청 순간의 행(붙잡혀 있으면 놓일 때까지 기다린다).
   Future<http.Response> _listReply() async {
@@ -728,6 +752,192 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       c.dispose();
     });
+  });
+
+  group('⑪ 클레임 뒤 QR 닫기(처리기 단위 · R365)', () {
+    // 발급 시각(서버) = 만료 − 수명 15분.
+    const String exp = '2026-12-08T00:15:00.000123Z';
+    final DateTime issuedAt = DateTime.utc(2026, 12, 8, 0, 0, 0, 0, 123);
+    const Duration every = Duration(milliseconds: 40);
+    Future<void> wait() =>
+        Future<void>.delayed(const Duration(milliseconds: 250));
+
+    Future<OperatorPairing> issued() async {
+      net.issueExpires ??= exp;
+      final OperatorPairing p = OperatorPairing(
+        rpc: net.rpcOf(_Wall()),
+        deviceId: () => _devId,
+        epoch: () => 7,
+        ticketTtlMinutes: 15,
+        confirm: () async => true,
+        viewerRefresh: every,
+      );
+      addTearDown(p.dispose);
+      await p.ensureViewers();
+      expect(
+        (await p.issue('ar-1', const <String, String>{})).level,
+        UiLevel.ok,
+      );
+      expect(p.ticket.value, isNotNull);
+      return p;
+    }
+
+    List<String> ids(OperatorPairing p) =>
+        p.viewers.value!.rows!.map((ViewerDevice d) => d.deviceId).toList();
+
+    test(
+      '🔴 발급 시각과 같은 순간에 연결된 ACTIVE = 티켓 버림 · 새 행 · 그 버림은 다시 읽기를 부르지 않는다',
+      () async {
+        final OperatorPairing p = await issued();
+        final List<int> drops = <int>[];
+        p.ticket.addListener(() => drops.add(net.reads.length));
+        net.claim('ACTIVE', issuedAt);
+        await _until(() => p.ticket.value == null);
+        await p.viewersSettled();
+        await wait();
+        expect(drops, hasLength(1));
+        expect(net.reads, hasLength(drops.single));
+        expect(ids(p), contains('vw-new'));
+        expect(net.rpc, hasLength(1));
+      },
+    );
+
+    test('발급 1µs 앞에 연결된 행 = 티켓 그대로(간격마다 계속 읽는다)', () async {
+      final OperatorPairing p = await issued();
+      net.claim('ACTIVE', issuedAt.subtract(const Duration(microseconds: 1)));
+      final int n = net.reads.length;
+      await _until(() => net.reads.length >= n + 3);
+      await p.viewersSettled();
+      expect(ids(p), contains('vw-new'));
+      expect(p.ticket.value, isNotNull);
+    });
+
+    test(
+      'REVOKED(연결 뒤 곧 끊김) = 쓰인 티켓 · PENDING · RETIRED = 클레임 흔적 아님',
+      () async {
+        Future<bool> closedBy(String status) async {
+          net = _Net();
+          final OperatorPairing p = await issued();
+          net.claim(status, issuedAt.add(const Duration(seconds: 1)));
+          final int n = net.reads.length;
+          await _until(
+            () => p.ticket.value == null || net.reads.length >= n + 3,
+          );
+          await p.viewersSettled();
+          expect(ids(p), contains('vw-new'));
+          return p.ticket.value == null;
+        }
+
+        expect(await closedBy('REVOKED'), isTrue);
+        expect(await closedBy('PENDING'), isFalse);
+        expect(await closedBy('RETIRED'), isFalse);
+        expect(await closedBy('ACTIVE'), isTrue);
+      },
+    );
+
+    test('읽기 실패 = 티켓 그대로 → 되살아난 읽기에서 닫힘', () async {
+      final OperatorPairing p = await issued();
+      net.claim('ACTIVE', issuedAt.add(const Duration(minutes: 1)));
+      net.fail = () => http.Response('', 502);
+      final int n = net.reads.length;
+      await _until(() => net.reads.length >= n + 3);
+      expect(p.viewers.value!.failure, PairingCallFailure.unreachable);
+      expect(p.ticket.value, isNotNull);
+      net.fail = null;
+      await _until(() => p.ticket.value == null);
+      expect(p.ticket.value, isNull);
+      expect(ids(p), contains('vw-new'));
+    });
+
+    test('새 발급 = 새 발급 시각으로만 — 앞 티켓 뒤 · 새 티켓 앞에 연결된 행은 새 티켓을 닫지 않는다', () async {
+      final OperatorPairing p = await issued();
+      net.issueExpires = '2026-12-08T00:20:00.000Z';
+      expect(
+        (await p.issue('ar-2', const <String, String>{})).level,
+        UiLevel.ok,
+      );
+      net.claim('ACTIVE', DateTime.utc(2026, 12, 8, 0, 3));
+      final int n = net.reads.length;
+      await _until(() => net.reads.length >= n + 3);
+      await p.viewersSettled();
+      expect(ids(p), contains('vw-new'));
+      expect(p.ticket.value!.expiresAtUtc, DateTime.utc(2026, 12, 8, 0, 20));
+    });
+  });
+
+  group('⑫ 위젯 — S06 QR 카드가 클레임 뒤 닫힌다(R365)', () {
+    testWidgets(
+      '🔴 「QR 만들기」 → QR → 뷰어 클레임 → 다음 주기 읽기에서 QR 닫힘 · 「QR 만들기」 다시 · 새 행 «연결됨»',
+      (WidgetTester tester) async {
+        net.issueExpires = '2026-12-08T00:15:00.000Z';
+        final OperatorRuntime rt = runtime(every: 1);
+        final ProviderContainer c = ProviderContainer(
+          overrides: operatorShellOverrides(rt),
+        );
+        files.sim.execute(
+          'INSERT INTO onboarding_choice (id, operating_mode, chosen_at, committed_at) VALUES (1, ?, ?, ?)',
+          <Object?>[
+            OperatingMode.autoTrade.wire,
+            clock.nowUtc().toIso8601String(),
+            clock.nowUtc().toIso8601String(),
+          ],
+        );
+        tester.view.physicalSize = const Size(390, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: const AutoAlphaQuantOperatorApp(shell: true),
+          ),
+        );
+        await tester.pump();
+        writeSimMode(files.sim, clock);
+        final EngineBoot b = await tester.runAsync(
+          () => bootEngine(files, clock: clock),
+        ) as EngineBoot;
+        rt.view.value = operatorViewOf(b, files);
+        files.sim.execute(
+          "INSERT INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) VALUES ('SUPABASE', NULL, 'OK', 7, '2026-12-08T00:00:00.000Z')",
+        );
+        await tester.pump();
+        await tester.pump();
+        c.read(shellLinkOpenerProvider).open(AppRoutes.settingsDevices);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await _settle(tester);
+        final Finder issue = find.byKey(const Key('m9s06-issue'));
+        expect(issue, findsOneWidget);
+        await tester.ensureVisible(issue);
+        await tester.tap(issue);
+        await _settle(tester);
+        expect(find.byKey(const Key('pairing-qr-code')), findsOneWidget);
+        expect(find.byKey(const Key('m9s06-issue')), findsNothing);
+        expect(find.text('새 태블릿'), findsNothing);
+        net.claim('ACTIVE', DateTime.utc(2026, 12, 8, 0, 0, 30));
+        for (
+          int i = 0;
+          i < 40 &&
+              find.byKey(const Key('pairing-qr-code')).evaluate().isNotEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('pairing-qr-code')), findsNothing);
+        expect(find.byKey(const Key('m9s06-issue')), findsOneWidget);
+        expect(find.text('새 태블릿'), findsOneWidget);
+        expect(find.text('연결됨'), findsNWidgets(2));
+        expect(net.rpc, hasLength(1));
+        await tester.pumpWidget(const SizedBox.shrink());
+        c.dispose();
+      },
+    );
   });
 }
 

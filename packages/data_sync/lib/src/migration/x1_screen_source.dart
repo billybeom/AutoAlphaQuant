@@ -247,7 +247,9 @@ class SqliteX1Screens {
   /// 🆕 E16t3c [sim] = 비상 앞쪽 기록 원장(없음 = 기록 0) · [fencing] = 펜싱 설정(없음 = 끝 시각을 셀 수 없다) ·
   /// [emergencyRunnable] = 비상 시작 흐름 조립 있음 · 🆕 D9f2a(R344) [planReceiveRunnable] = 새 폰 받기 조립 있음(받기 흐름 + 스캔 칸 —
   /// 복구 없음 · live 없음이면 스캔 칸 · live 있음이면 `X1_LIVE_EXISTS`) · 🆕 D9f2b2a(R348) [planReceiveClaimed] = 이 폰 받기가 클레임
-  /// 앞까지 갔다(원장 밖 표식 — live 있음 ∧ 복구 없음이면 받다 꺼짐 안내).
+  /// 앞까지 갔다(원장 밖 표식 — live 있음 ∧ 복구 없음이면 받다 꺼짐 안내) · 🆕 D9g3(R364 DG4 · DG5) [emergencyRestoreRunnable] = 비상 복원
+  /// 조립 있음 · [emergencyRestoreOpen] = 문(기본 = core 상수 · 시험만 true) · [liveDamaged] · [liveRefused] = 이 폰 live 를 여는 길이 붙인
+  /// 거부(손상 · 손상 아님 — 그때 이 원천의 원장 = null).
   X1RecoveryVm recovery(
     MigrationKind routeKind, {
     required ExchangeCalendar kr,
@@ -261,6 +263,10 @@ class SqliteX1Screens {
     bool emergencyRunnable = false,
     bool planReceiveRunnable = false,
     bool planReceiveClaimed = false,
+    bool emergencyRestoreRunnable = false,
+    bool emergencyRestoreOpen = kX1EmergencyRestoreOpen,
+    bool liveDamaged = false,
+    bool liveRefused = false,
   }) {
     final Database? db = _db;
     final String? id = deviceId;
@@ -336,6 +342,10 @@ class SqliteX1Screens {
         trustedNowUtc: _trusted.trustedNowUtc(),
         planReceiveRunnable: planReceiveRunnable,
         planReceiveClaimed: planReceiveClaimed,
+        emergencyRestoreOpen: emergencyRestoreOpen,
+        emergencyRestoreRunnable: emergencyRestoreRunnable,
+        liveDamaged: liveDamaged,
+        liveRefused: liveRefused,
       ),
     );
   }
