@@ -70,6 +70,8 @@ void main() {
         'RESUME_COMPLETED',
         'STALE_ORDERS_HELD',
         'STOPPED_RELEASE_ELIGIBLE',
+        // 🆕 미결 433(계약 v1.53 · 01 §61) — 뷰어 명령 받지 못함(잠정 P1).
+        'VIEWER_COMMAND_PULL_BLOCKED',
         'WATCHDOG_LATE',
       ]);
       expect(of(AlertLevel.p2), <String>[
@@ -82,6 +84,8 @@ void main() {
         'REBALANCE_D7',
         'RESUME_DATA_GAP',
         'SELF_AUDIT_DUE',
+        // 🆕 미결 433(계약 v1.53 · 01 §61) — 뷰어 명령 처리 못 함(잠정 P2).
+        'VIEWER_COMMAND_HANDLER_FAILED',
       ]);
       // 계약 코드 전부 등급이 있다 · 🆕 v1.18(앱 01 §27 · K-z) — 제안 6 = 계약 등재 → 표 밖 0.
       // 🆕 E16f3a — 등재 대기 제안 1 = `DERIVED_FORK`(R130 L6) · E3d 제안 4(R177) — 🆕 계약 v1.27(01 §36 K188) 등재 → 표 밖 0.
@@ -109,6 +113,16 @@ void main() {
         expect(alertHasLadder(c), isFalse, reason: c);
       }
       expect(alertLevelOf(AlertCodes.backupStale), AlertLevel.p1);
+      // 🆕 미결 433(계약 v1.53 · 01 §61) — 뷰어 명령 소비 2 = 받지 못함 P1(그 깨어남 주문 잡 막음) · 처리 못 함 P2 · 사다리 없음.
+      expect(AlertCodes.viewerCommand, hasLength(2));
+      expect(alertLevelOf(AlertCodes.viewerCommandPullBlocked), AlertLevel.p1);
+      expect(
+        alertLevelOf(AlertCodes.viewerCommandHandlerFailed),
+        AlertLevel.p2,
+      );
+      for (final String c in AlertCodes.viewerCommand) {
+        expect(alertHasLadder(c), isFalse, reason: c);
+      }
       expect(
         kAlertLevels.keys.where((String c) => !AlertCodes.values.contains(c)),
         isEmpty,

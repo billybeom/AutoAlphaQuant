@@ -401,12 +401,18 @@
 //    픽스처 415 → 416(신설 1 · 나머지 버전 줄만) — 🆕 tool/gen_v152_x1_receive_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 엔진 · 표본 글자를 함께 바꾸는 따로 한 창) · 뷰어 · read_model_client · 운영 앱 셸 ·
 //    `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
+// 🆕 '1.53.0'(뷰어 명령 소비 알림 2 · 01 §61 · 13 §8 R366 · 발주자 위임 2026-11-14 — 권고대로 · K500~) — 미결 433 한 창(계약 + core 등급 ·
+//    글자 + 운영 앱 발행 한 PR · 434 ⓐ 운영 설정 등재 같은 PR · 계약 밖): `AlertCodes` +2 `VIEWER_COMMAND_PULL_BLOCKED`(잠정 P1 · 리스를
+//    쥐었는데 명령 표를 구조적으로 못 읽음 = 그 깨어남 주문 잡 막음 · 목적지 `settingsConnections`) · `VIEWER_COMMAND_HANDLER_FAILED`(잠정 P2 ·
+//    받은 명령 처리기 던짐 · 목적지 `journalTimeline`) · 묶음 `viewerCommand` · 전량 47 · 낸 곳 = 운영 앱 명령 소비 보고(`command_consume`) ·
+//    🔴 경보 피로 = 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 = 0 · 🆕 C-85 · 픽스처 416 그대로(버전 줄만) — 🆕 tool/gen_v153_viewer_command_alert_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 다음 창) · 뷰어 · read_model_client · `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.52.0';
+const String contractVersion = '1.53.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

@@ -1039,7 +1039,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BD. 🆕 계약 v1.52 (2026-12-12 · 새 폰 받기 거부 결과 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자) — 이름 5
 
-`contractVersion` = **`1.52.0`**. 상태 = 🔄 PR [#435](https://github.com/billybeom/AutoAlphaQuant/pull/435) 열림(R359). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §60 · 13 §8 R359 · 01 §8 미결 376 · 409 · 402 · 372).
+`contractVersion` = **`1.52.0`**. 상태 = ✅ 병합 PR [#435](https://github.com/billybeom/AutoAlphaQuant/pull/435) squash `cce9b7ca`(R359). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §60 · 13 §8 R359 · 01 §8 미결 376 · 409 · 402 · 372).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1048,3 +1048,14 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BD-3 | 🆕 `ViewerClockText`(`serverTimeUnknown` · `deviceClockOff` · `all`) | `viewer_gate_text.dart` · 뷰어 «시각 모름 · 시계 차이» 까닭 한 줄(INFO · 사전 아님 · byDomain 0) |
 | BD-4 | 🆕 `FixturePaths.x1X1PlanReceiveResults`(`x1/x1_plan_receive_results.json`) | `fixtures/fixture_paths.dart` · 새 폰 받기 거부 결과 3행 |
 | BD-5 | 🆕 엔진 data_sync `backupUploadAlertCodeOf` · `DailyArchiveRunReport.uploadRejectAlert` | data_sync `jobs/archive_daily_run.dart`(순수 매핑 + 바깥 지점마다 한 번) |
+
+## BE. 🆕 계약 v1.53 (2026-12-22 · 뷰어 명령 소비 알림 둘) — 이름 4
+
+`contractVersion` = **`1.53.0`**. 상태 = 🔄 PR [#444](https://github.com/billybeom/AutoAlphaQuant/pull/444) 열림(R366). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §61 · 13 §8 R366 · 01 §8 미결 433 · 434).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BE-1 | 🆕 `AlertCodes.viewerCommandPullBlocked`(`VIEWER_COMMAND_PULL_BLOCKED`) · `viewerCommandHandlerFailed`(`VIEWER_COMMAND_HANDLER_FAILED`) · 묶음 `viewerCommand` | `labels/alert_codes.dart` · 뷰어 명령 받지 못함(P1 · 연결 관리) · 처리 못 함(P2 · 일지) · 낸 곳 · 코드 · 한국 날 하나 |
+| BE-2 | 🆕 엔진 운영 앱 `commandConsumeAlerts` · `commandConsumeAlertCodes` · `kCommandPullBlockingFailures` · `kCommandConsumeAlertSource`(`command_consume`) | 운영 앱 `engine/command_wiring.dart`(순수 매핑 + 적기 · R362 `commandAckAlerts` 를 넓힘) |
+| BE-3 | 🆕 엔진 core `OperationsConfig.commandPullForegroundSeconds` · `commandPullForeground` | core `ops/operations_config.dart` · 운영 설정 `commands.pull_foreground_seconds`(434 ⓐ · 계약 밖 · SPEC 02 §4 v2.50) |
+| BE-4 | 🆕 엔진 운영 앱 `operatorPullForeground` | 운영 앱 `platform/bootstrap.dart` · 실 기기 앞 화면 당김 간격(없음 · 실패 = `kCommandPullForeground` 2분) |

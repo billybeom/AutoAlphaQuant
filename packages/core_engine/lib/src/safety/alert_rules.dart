@@ -90,6 +90,11 @@ const Map<String, AlertLevel> kAlertLevels = <String, AlertLevel>{
   AlertCodes.backupUploadTooLarge: AlertLevel.p1,
   AlertCodes.backupUploadSecretBlocked: AlertLevel.p1,
   AlertCodes.backupUploadConflict: AlertLevel.p1,
+  // 🆕 미결 433(계약 v1.53 · 01 §61 · 13 §8 R366) 뷰어 명령 소비 2 — 받지 못함 = 잠정 P1(리스를 쥐었는데 명령 표를 못 읽으면 그 깨어남
+  //    주문 잡이 돌지 않는다 · R274 A5) · 처리 못 함 = 잠정 P2(v1 = 일지 메모 · blind 채점 · 돈 · 주문 0) · 사다리 없음 ·
+  //    낸 곳 = 운영 앱 명령 소비 보고(`command_consume`) · 🔴 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 = 0.
+  AlertCodes.viewerCommandPullBlocked: AlertLevel.p1,
+  AlertCodes.viewerCommandHandlerFailed: AlertLevel.p2,
 };
 
 /// 코드의 등급 — 🔴 모르는 코드 = [ArgumentError](지어내지 않는다 · 잡 규약상 fail 핑).

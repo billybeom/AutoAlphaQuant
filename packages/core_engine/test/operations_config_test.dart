@@ -15,6 +15,7 @@ Map<String, Object?> _full() => <String, Object?>{
     'backup_upload': false,
   },
   'devices': <String, Object?>{'viewer_list_refresh_seconds': 60},
+  'commands': <String, Object?>{'pull_foreground_seconds': 120},
   'other': <String, Object?>{'kept': true},
 };
 
@@ -193,6 +194,33 @@ void main() {
     expect(() => of(0).viewerListRefresh, throwsArgumentError);
     expect(() => of(-5).viewerListRefresh, throwsArgumentError);
     expect(of(1).viewerListRefresh, const Duration(seconds: 1));
+  });
+
+  test('🆕 미결 434 ⓐ(R366) 앞 화면 명령 당김 간격 = commands.pull_foreground_seconds(초 · 없음 · null = null · 꼴 틀림 = FormatException · 0 이하 = ArgumentError)', () {
+    final OperationsConfig c = OperationsConfig.fromJson(_full());
+    expect(c.commandPullForegroundSeconds, 120);
+    expect(c.commandPullForeground, const Duration(minutes: 2));
+    final OperationsConfig empty = OperationsConfig.fromJson(
+      <String, Object?>{},
+    );
+    expect(empty.commandPullForegroundSeconds, isNull);
+    expect(empty.commandPullForeground, isNull);
+    OperationsConfig of(Object? v) =>
+        OperationsConfig.fromJson(<String, Object?>{
+          'commands': <String, Object?>{'pull_foreground_seconds': v},
+        });
+    expect(of(null).commandPullForeground, isNull);
+    expect(() => of('120').commandPullForegroundSeconds, throwsFormatException);
+    expect(() => of(1.5).commandPullForeground, throwsFormatException);
+    expect(
+      () =>
+          OperationsConfig.fromJson(<String, Object?>{'commands': 120})
+              .commandPullForeground,
+      throwsFormatException,
+    );
+    expect(() => of(0).commandPullForeground, throwsArgumentError);
+    expect(() => of(-5).commandPullForeground, throwsArgumentError);
+    expect(of(1).commandPullForeground, const Duration(seconds: 1));
   });
 
   test('🔴 키 없음 · 값 null = null(기능 꺼짐 · 지어내지 않음)', () {

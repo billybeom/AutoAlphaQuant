@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 45(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 45(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3 · v1.53 뷰어 명령 소비 2) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(45));
+    expect(kAlertTexts, hasLength(47));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -165,6 +165,27 @@ void main() {
       kAlertTexts[AlertCodes.backupUploadConflict]!.action,
       contains('덮어쓰지 않습니다'),
     );
+    // 🆕 미결 433(계약 v1.53 · 01 §61) — 뷰어 명령 소비 2 = 할 일이 달라 글 · 목적지가 다르다(받지 못함 = 연결 관리 · 처리 못 함 = 일지) ·
+    //    K344 push 거부와 조치가 다르다 · 받지 못함 = 주문이 돌지 않을 수 있음을 말한다 · 처리 못 함 = 주문 말 0(v1 = 일지 · 채점) ·
+    //    명령 내용 · id · 숫자 · 코드 · 줄표 0.
+    final AlertText pull = kAlertTexts[AlertCodes.viewerCommandPullBlocked]!;
+    final AlertText handler =
+        kAlertTexts[AlertCodes.viewerCommandHandlerFailed]!;
+    expect(pull.deepLink, AppRoutes.settingsConnections);
+    expect(handler.deepLink, AppRoutes.journalTimeline);
+    expect(pull.title, isNot(handler.title));
+    expect(pull.action, isNot(handler.action));
+    expect(pull.action, isNot(kAlertTexts['READ_MODEL_PUSH_REJECTED']!.action));
+    expect(pull.body, contains('주문은 돌지 않습니다'));
+    expect(pull.body, isNot(contains('주문은 막지 않습니다')));
+    expect(handler.body, isNot(contains('주문')));
+    expect(handler.body, contains('다시 시도합니다'));
+    for (final AlertText t in <AlertText>[pull, handler]) {
+      expect(
+        '${t.title}${t.body}${t.action}',
+        isNot(contains(RegExp(r'\d|VIEWER_|COMMAND|command| — '))),
+      );
+    }
   });
 
   test('픽스처 글자 — 그대로 쓴 9코드 · 빈 문장 · 상세 없음 문장', () {

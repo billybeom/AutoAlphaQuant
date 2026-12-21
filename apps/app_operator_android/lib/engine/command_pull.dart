@@ -8,13 +8,15 @@
 // 🔴 안전 보장은 그대로 주문 잡 앞 한 번(R274 A5) — 이 주기는 뷰어가 보는 «보냄 · 수신 대기» 시간만 줄인다.
 // 🔵 Doze(충전 아님 · 화면 꺼짐)에서는 Dart 타이머가 CPU 와 함께 멈춘다 — 깨어난 뒤 밀린 틱이 돈다(최선 노력 · 알람 0 · Kotlin 0줄).
 // 🔵 주기 값 = 운영 설정 잠정 값(발주자 위임 — 권고대로 · 2분 = 앞 화면 신뢰 시각 갱신과 같은 값 · T/3 = core `kLeaseRenewEvery`).
+// 🆕 R366(01 §8 미결 434 ⓐ · SPEC 02 §4 v2.50) — 앞 화면 간격 = 운영 설정 `commands.pull_foreground_seconds`(실 기기 bootstrap 이 읽는다 ·
+//    없음 · 실패 = [kCommandPullForeground]) · 뒤 간격 = 리스 갱신 T/3 그대로(설정 아님 — 당김이 곧 리스 원격 확인).
 
 import 'dart:async';
 
 import 'package:core_engine/core_engine.dart' show kLeaseRenewEvery;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 
-/// 🔴 앞 화면 당김 주기(잠정 · 2분).
+/// 🔴 앞 화면 당김 주기(잠정 · 2분 · 운영 설정이 없거나 못 읽을 때 — 🆕 R366).
 const Duration kCommandPullForeground = Duration(minutes: 2);
 
 /// 🔴 뒤(FGS) 당김 주기 = 리스 갱신 주기 T/3(잠정 · core 상수).

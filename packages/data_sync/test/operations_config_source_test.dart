@@ -33,6 +33,9 @@ void main() {
     // 🆕 미결 423(R363 · SPEC 02 §4 v2.49 잠정) — S06 조회 기기 목록 다시 읽기 간격.
     expect(c.viewerListRefreshSeconds, 60);
     expect(c.viewerListRefresh, const Duration(seconds: 60));
+    // 🆕 미결 434 ⓐ(R366 · SPEC 02 §4 v2.50 잠정) — 운영 앱 앞 화면 명령 당김 간격(뒤 = 리스 갱신 T/3 core 상수).
+    expect(c.commandPullForegroundSeconds, 120);
+    expect(c.commandPullForeground, const Duration(minutes: 2));
     // 🆕 R150 — 재개 사다리 = SPEC 권고값(core 참조 값과 같다 · 동작 0 변경).
     expect(
       c.resumeLadder!.gapLadderTradingDays,

@@ -3,6 +3,8 @@
 import 'dart:io';
 
 import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/engine/command_pull.dart'
+    show CommandPullCadence, kCommandPullBackground, kCommandPullForeground;
 import 'package:app_operator_android/engine/kis_sessions.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
@@ -470,4 +472,65 @@ void main() {
       expect(own.trustedNowUtc(), isNotNull);
     });
   });
+
+  group('🆕 R366(434 ⓐ) — 앞 화면 명령 당김 간격 = 운영 설정', () {
+    test('🔴 실 기기 주기 = 넘긴 앞 화면 간격 · 안 넘기면 앱 상수 · 뒤 = T/3 그대로', () {
+      final CommandPullCadence c = operatorPullCadence(
+        () async {},
+        foreground: const Duration(seconds: 45),
+      );
+      final CommandPullCadence d = operatorPullCadence(() async {});
+      addTearDown(c.stop);
+      addTearDown(d.stop);
+      expect(c.foreground, const Duration(seconds: 45));
+      expect(c.background, kCommandPullBackground);
+      expect(d.foreground, kCommandPullForeground);
+    });
+
+    test(
+      '🔴 실은 자산(rootBundle) = commands.pull_foreground_seconds 120 → 2분',
+      () async {
+        expect(await operatorPullForeground(), const Duration(minutes: 2));
+      },
+    );
+
+    test(
+      '🔴 값 = 그 간격 · 없음 · 자산 없음 · 꼴 틀림 · 0 이하 = 앱 상수(주기를 끄지 않는다 · 던지지 않는다)',
+      () async {
+        expect(
+          await operatorPullForeground(
+            _TextBundle('{"commands": {"pull_foreground_seconds": 45}}'),
+          ),
+          const Duration(seconds: 45),
+        );
+        for (final String? text in <String?>[
+          '{}',
+          '{"commands": {"pull_foreground_seconds": null}}',
+          null,
+          '[]',
+          '{"commands": {"pull_foreground_seconds": "45"}}',
+          '{"commands": {"pull_foreground_seconds": 0}}',
+          '{"commands": {"pull_foreground_seconds": -3}}',
+        ]) {
+          expect(
+            await operatorPullForeground(_TextBundle(text)),
+            kCommandPullForeground,
+            reason: '$text',
+          );
+        }
+      },
+    );
+  });
+}
+
+/// 🆕 R366 — 운영 설정 글 하나만 주는 자산 묶음(없음 = 던짐).
+class _TextBundle extends CachingAssetBundle {
+  _TextBundle(this.text);
+  final String? text;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final String t = text ?? (throw StateError('자산 없음: $key'));
+    return ByteData.sublistView(Uint8List.fromList(t.codeUnits));
+  }
 }

@@ -133,6 +133,22 @@ final class OperationsConfig {
     return Duration(seconds: s);
   }
 
+  /// 🆕 미결 434 ⓐ(설계 13 §8 R366 · R362 CP6 · SPEC 02 §4 v2.50 · 잠정 — 첫 3개월 로그 · 실기기 실측으로 재조정) — 운영 앱 앞 화면
+  /// 뷰어 명령 당김 간격(초) · 없음 · null = null(앱 상수 2분 · 지어내지 않음). 🔵 뒤(FGS) 간격 = 리스 갱신 T/3(core 상수 ·
+  /// 설정 아님 — 당김이 곧 리스 원격 확인이라 따로 두면 어긋난다).
+  int? get commandPullForegroundSeconds =>
+      _int(const <String>['commands', 'pull_foreground_seconds']);
+
+  /// 🆕 R366 — 🔴 앞 화면 명령 당김 간격(없음 = null · 0 이하 = [ArgumentError]).
+  Duration? get commandPullForeground {
+    final int? s = commandPullForegroundSeconds;
+    if (s == null) return null;
+    if (s <= 0) {
+      throw ArgumentError.value(s, 'pull_foreground_seconds', '0 보다 커야');
+    }
+    return Duration(seconds: s);
+  }
+
   /// 🔴 창 넘김(없음 = null · 0 이하 = [ArgumentError] — core 판정이 0 보다 커야 한다).
   Duration? get maintenanceOverdue {
     final int? h = maintenanceOverdueHours;

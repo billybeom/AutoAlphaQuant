@@ -40,20 +40,18 @@ final List<RegExp> _leak = <RegExp>[
 
 void main() {
   group('C-84 계약 v1.52 묶음 (01 §60)', () {
-    test(
-      'C-84 ① 판 · 표본 — 1.52.0 · 416(신설 1 · 나머지 버전 줄만) · 새 1 = 등재 · 봉투 판 = 계약 판',
-      () {
-        expect(contractVersion, '1.52.0');
-        expect(FixturePaths.all, hasLength(416));
-        expect(allFixtureFilesOnDisk(), hasLength(416));
-        expect(FixturePaths.all, contains(FixturePaths.x1X1PlanReceiveResults));
-        for (final String path in FixturePaths.all) {
-          final Map<String, Object?> meta =
-              _env(path)['meta']! as Map<String, Object?>;
-          expect(meta['contract_version'], contractVersion, reason: path);
-        }
-      },
-    );
+    // 🔵 v1.53(01 §61) — 판 글자 · 수 고정 = 최신 창 시험(C-85 ①)만.
+    test('C-84 ① 판 · 표본 — 1.52.0 이상 · 416 이상(신설 1 · 나머지 버전 줄만) · 새 1 = 등재 · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.52.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(416));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      expect(FixturePaths.all, contains(FixturePaths.x1X1PlanReceiveResults));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
 
     test('C-84 ② 받기 사전 — 셋 · 한 도메인 · 진행기 · 복원 · 리스 넘김 사전과 다른 축', () {
       expect(X1PlanReceiveResultCodes.values, <String>{
@@ -122,7 +120,8 @@ void main() {
         AlertCodes.backupUploadSecretBlocked,
         AlertCodes.backupUploadConflict,
       });
-      expect(AlertCodes.values, hasLength(45));
+      // 🔵 v1.53(01 §61) — 전량 고정 = 최신 창 시험(C-85 ② · 47).
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(45));
       expect(AlertCodes.values, containsAll(AlertCodes.backupUpload));
       for (final String c in AlertCodes.backupUpload) {
         expect(_domainsOf(c), <String>['alert_code'], reason: c);
@@ -140,7 +139,6 @@ void main() {
         isEmpty,
       );
       final String src = _lib('labels/alert_codes.dart');
-      expect(src, contains('45종'));
       expect(src, contains('01 §60'));
       expect(src, contains('바깥 지점이 새로 생길 때까지 한 번'));
     });

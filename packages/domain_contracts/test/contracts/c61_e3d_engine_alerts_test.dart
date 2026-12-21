@@ -69,7 +69,8 @@ void main() {
       expect(before.intersection(added), isEmpty);
       // 🔵 v1.39(01 §48) — 뒤 판 묶음(킬스위치 확인 · push)은 C-72 ⑦ 이 고정한다.
       // 🔵 v1.51(01 §59) — 월간 리포트 묶음 +2.
-      // 🔵 v1.52(01 §60) — 바깥 백업 올리기 거부 묶음 +3(전량 고정 = C-84 ④).
+      // 🔵 v1.52(01 §60) — 바깥 백업 올리기 거부 묶음 +3.
+      // 🔵 v1.53(01 §61) — 뷰어 명령 소비 묶음 +2(전량 고정 = C-85 ②).
       expect(<String>{
         ...before,
         ...added,
@@ -77,6 +78,7 @@ void main() {
         ...AlertCodes.readModelPush,
         ...AlertCodes.monthlyReport,
         ...AlertCodes.backupUpload,
+        ...AlertCodes.viewerCommand,
       }, AlertCodes.values);
     });
 
