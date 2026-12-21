@@ -524,6 +524,35 @@ void main() {
         lastAcks().map((Map<String, Object?> a) => a['command_id']),
         <String>[view],
       );
+      // 🆕 R362(248 ⓑ) — 뷰어 킬스위치 처리기가 던짐 = 주문 잡 막음(A5 — 킬스위치가 다음 주문 전에 닿는다) · 보고에 수.
+      expect((r.killSwitchFailed, r.blocksOrders), (1, true));
+      expect('$r', contains('(킬스위치 1)'));
+      expect(r.stop, isNull);
+    });
+
+    test('🆕 R362 킬스위치 아닌 처리기가 던짐 = 실패 수만 · 주문 막음 0(그 명령은 주문과 무관)', () async {
+      db.execute(
+        "CREATE TRIGGER t_fail BEFORE INSERT ON command_inbox WHEN NEW.kind = 'DISCLOSURE_VIEW' "
+        "BEGIN SELECT RAISE(ABORT, 'x'); END",
+      );
+      final String kill = _id();
+      final String view = _id();
+      reader.rows = <Map<String, Object?>>[
+        _row('KILL_SWITCH_ACTIVATE', id: kill),
+        _row(
+          'DISCLOSURE_VIEW',
+          id: view,
+          payload: DisclosureViewEvent(
+            surfaceCode: DisclosureSurfaceCodes.values.first,
+            viewedAt: DateTime.utc(2026, 12, 10, 0, 58),
+          ).toJson(),
+        ),
+      ];
+      final CommandConsumeReport r = await run();
+      expect((r.localFailed, r.executed, r.killSwitchFailed), (1, 1, 0));
+      expect(r.blocksOrders, isFalse);
+      expect(inbox(view), isNull);
+      expect('$r', isNot(contains('킬스위치')));
     });
 
     test('ack 보내기 실패 = 갈래 lag(수신함은 남음) · 다음 당김 = 같은 id 로 다시', () async {

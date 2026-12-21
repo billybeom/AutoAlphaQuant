@@ -272,6 +272,51 @@ void main() {
       },
     );
 
+    test('🆕 R362 — 조립 엔진: 8단계(서비스 종료) 끝 = retire 를 부른다(414) · 당김 건넴 = 같은 엔진 · 깨어나기 전 · 거부 = 당김 0(248 ⓐ)', () async {
+      final Directory root = tempLedgerDir();
+      final FakeClock clock = FakeClock(DateTime.now().toUtc());
+      final LedgerFiles f = openFiles(root, clock);
+      addTearDown(f.close);
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+      final Database live = writeLiveMode(root, clock);
+      demoted(live, uuid);
+      int m = 0;
+      void step(String s, String state) => live.execute(
+        "INSERT INTO migration_step (run_id, step, state, detail_json, at) VALUES ('mig-1', ?, ?, NULL, ?)",
+        <Object?>[
+          s,
+          state,
+          '2026-11-15T02:${(m++).toString().padLeft(2, '0')}:00.000Z',
+        ],
+      );
+      step('DEMOTED', 'DONE');
+      for (final String s in <String>[
+        'KEYS_DELETED',
+        'RETIRED',
+        'SERVICE_STOPPED',
+      ]) {
+        step(s, 'ENTERED');
+        step(s, 'DONE');
+      }
+      live.close();
+      CommandPullHandler? pull;
+      int retired = 0;
+      final WakeHandler h = engineWakeHandler(
+        ops: AndroidOps(),
+        calendars: calendars(),
+        runtime: OperatorRuntime(files: f, clock: clock, deviceId: uuid),
+        onPull: (CommandPullHandler p) => pull = p,
+        retire: () async => retired++,
+      );
+      expect(pull, isNotNull, reason: '조립 때 건넨다');
+      expect(await pull!(), isFalse, reason: '깨어나기 전 = 당김 0');
+      await h(start());
+      expect(retired, 1);
+      expect(await pull!(), isFalse, reason: '기동 거부 = 소비 0');
+      await h(start());
+      expect(retired, 2, reason: '깨어날 때마다(다시 띄운 FGS 를 내린다)');
+    });
+
     test('🔴 실행 묶음 없음 = 플랫폼 기기 id · 못 얻으면 X1 꺼짐(SAF-405 만)', () async {
       Future<String?> headline({Object? deviceId}) async {
         final Directory root = tempLedgerDir();

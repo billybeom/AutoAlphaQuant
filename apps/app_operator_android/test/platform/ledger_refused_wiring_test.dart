@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_view.dart';
+import 'package:app_operator_android/engine/command_pull.dart'
+    show CommandPullCadence;
 import 'package:app_operator_android/engine/engine_boot.dart' show bootEngine;
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
@@ -680,6 +682,41 @@ void main() {
       expect(host, isNotNull);
       expect(native.posted.last, isNot(refusedNotice));
     });
+
+    test(
+      '🆕 R362(248 ⓐ) — 조립 처리기 = 당김 주기를 호스트 줄(pullNow)에 단다 · 처리기를 넣으면 주기 0',
+      () async {
+        seed(live: true);
+        final LedgerFiles files = openFiles(engineDir, clock);
+        addTearDown(files.close);
+        final OperatorRuntime rt = OperatorRuntime(files: files, clock: clock);
+        final List<Future<void> Function()> given = <Future<void> Function()>[];
+        CommandPullCadence cadence(Future<void> Function() pull) {
+          given.add(pull);
+          return CommandPullCadence(pull);
+        }
+
+        final OperatorEngineHost? host = await startOperatorPlatform(
+          runtime: rt,
+          refusal: refusal,
+          platform: AndroidOps(),
+          pullCadence: cadence,
+        );
+        expect(host, isNotNull);
+        expect(given, hasLength(1));
+        await rt.wakeNow();
+        await expectLater(given.single(), completes);
+        given.clear();
+        await startOperatorPlatform(
+          runtime: rt,
+          refusal: refusal,
+          platform: AndroidOps(),
+          onWake: (WakeEvent _) async {},
+          pullCadence: cadence,
+        );
+        expect(given, isEmpty, reason: '엔진 없음 = 당김 0');
+      },
+    );
 
     test('Android 가 아니면 null(채널을 부르지 않는다)', () async {
       expect(await startOperatorPlatform(refusal: refusal), isNull);

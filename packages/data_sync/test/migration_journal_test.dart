@@ -513,6 +513,41 @@ void main() {
       },
     );
 
+    test('🆕 R362(414) 은퇴 표식 = 8단계(서비스 종료) 끝만 — 이전 없음 · DEMOTED · 7단계 끝 · 8단계 들어감 = 아직', () {
+      expect(migrationServiceStoppedOf(journal), isFalse);
+      final String run = start().runId!;
+      walk(run, PlanStep.demoted);
+      expect(migrationBootRefusalOf(journal), MigrationBootCodes.demoted);
+      expect(migrationServiceStoppedOf(journal), isFalse);
+      for (final PlanStep s in <PlanStep>[
+        PlanStep.keysDeleted,
+        PlanStep.retired,
+      ]) {
+        expect(journal.enter(run, s), isNull, reason: s.wire);
+        expect(journal.done(run, s, _clean), isNull, reason: s.wire);
+      }
+      expect(migrationServiceStoppedOf(journal), isFalse);
+      expect(journal.enter(run, PlanStep.serviceStopped), isNull);
+      expect(migrationServiceStoppedOf(journal), isFalse);
+      expect(journal.done(run, PlanStep.serviceStopped, _clean), isNull);
+      expect(migrationServiceStoppedOf(journal), isTrue);
+      // 다른 기기 저널(새 폰 역할) = 이 기기의 표식이 아니다.
+      expect(
+        migrationServiceStoppedOf(journalOn(db, device: 'dev-new')),
+        isFalse,
+      );
+    });
+
+    test('🆕 R362(414) 저널이 깨짐 = 은퇴 표식 거짓(FGS 를 내리지 않는다 · 거부는 사람이 볼 일)', () {
+      final String run = start().runId!;
+      db.execute(
+        "INSERT INTO migration_step (run_id, step, state, detail_json, at) VALUES (?, 'SERVICE_STOPPED', 'DONE', NULL, 'x')",
+        <Object?>[run],
+      );
+      expect(migrationBootRefusalOf(journal), MigrationBootCodes.journalBroken);
+      expect(migrationServiceStoppedOf(journal), isFalse);
+    });
+
     test(
       '🔴 저널이 깨짐 = INVALID · 기동 거부 X1_JOURNAL_BROKEN · 바탕이 던짐 = UNKNOWN',
       () async {

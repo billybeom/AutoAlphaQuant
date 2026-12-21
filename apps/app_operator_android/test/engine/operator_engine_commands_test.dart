@@ -1,6 +1,7 @@
 // E11m-a — 회차 앞 명령 소비(설계 13 §8 R274 A5 · R272 Y6) — 실 SQLite · 가짜 핑 · 가짜 소비.
 //
 // 지키는 것: 소비 = 준비일 때만 · 회차 **앞** · 못 읽음 · 던짐 = 이 깨어남의 주문 잡을 막는 표식(다른 잡은 그대로) · 보고에 실린다.
+// 🆕 R362(248 ⓐ) 명령만 당기기 `pullCommands` = 한 번 깨어난 엔진만 · 준비일 때만 · 회차 · 핑 0 · 던지지 않는다 · 집행 = changed.
 
 import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
@@ -148,6 +149,101 @@ void main() {
       expect((r.commands, r.ordersBlockedByCommands), (null, false));
       expect(contexts.single.commandsBlocked, isFalse);
     }
+  });
+
+  group('🆕 R362(248 ⓐ) — 명령만 당기기', () {
+    test('🔴 깨어난 적 없음 · 갈고리 없음 = 당김 0(원장 열기 · 시드 = 깨어남 몫)', () async {
+      int calls = 0;
+      final OperatorEngine e = engine((EngineReady _) async {
+        calls++;
+        return null;
+      });
+      final EngineCommandPull none = await e.pullCommands();
+      expect(
+        (none.boot, none.commands, none.changed, calls),
+        (null, null, false, 0),
+      );
+      expect(e.files, isNull, reason: '원장을 열지 않았다');
+      final OperatorEngine bare = engine(null);
+      await ready(bare);
+      expect((await bare.pullCommands()).boot, isNull);
+    });
+
+    test('🔴 원장은 열었는데 깨어남이 기동 판정 전에 실패 = 당김 0(시드 · 판정 = 깨어남 몫)', () async {
+      int calls = 0;
+      final LedgerFiles f = openFiles(tempLedgerDir(), clock);
+      toClose.add(f);
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+      final OperatorEngine e = OperatorEngine(
+        openFiles: () => f,
+        calendars: calendars(),
+        heartbeat: hb,
+        clock: clock,
+        ledgerOpened: () => throw StateError('opened'),
+        commands: (EngineReady _) async {
+          calls++;
+          return null;
+        },
+      );
+      await expectLater(e.wake(), throwsStateError);
+      expect(e.files, isNotNull);
+      final EngineCommandPull r = await e.pullCommands();
+      expect((r.boot, calls), (null, 0));
+    });
+
+    test('온보딩 전 = 기동 판정만 · 소비 0', () async {
+      int calls = 0;
+      final OperatorEngine e = engine((EngineReady _) async {
+        calls++;
+        return null;
+      });
+      await e.wake();
+      final EngineCommandPull r = await e.pullCommands();
+      expect(r.boot, isA<EngineOnboardingIncomplete>());
+      expect((r.commands, r.commandsError, calls), (null, null, 0));
+    });
+
+    test('🔴 준비 = 소비 한 번 · 회차 · 핑 0 · 집행 있음 = changed · 없음 = 그대로', () async {
+      CommandConsumeReport report = const CommandConsumeReport(
+        pulled: 1,
+        executed: 1,
+      );
+      final OperatorEngine e = engine((EngineReady _) async {
+        seq.add('consume');
+        return report;
+      });
+      await ready(e);
+      seq.clear();
+      contexts.clear();
+      final int pings = hb.pings.length;
+      final EngineCommandPull r = await e.pullCommands();
+      expect(seq, <String>['consume']);
+      expect(contexts, isEmpty, reason: '회차 0');
+      expect(hb.pings.length, pings, reason: '핑 0');
+      expect(r.boot, isA<EngineReady>());
+      expect((r.commands, r.changed), (report, true));
+      report = const CommandConsumeReport(pulled: 1);
+      expect((await e.pullCommands()).changed, isFalse);
+    });
+
+    test('🔴 소비가 던짐 = 보고에 던진 것 · 당김은 던지지 않는다 · 다음 깨어남 = 다시 당겨 판정', () async {
+      bool boom = true;
+      final OperatorEngine e = engine((EngineReady _) async {
+        if (boom) throw StateError('consume');
+        return null;
+      });
+      await ready(e);
+      final EngineCommandPull r = await e.pullCommands();
+      expect(r.commandsError, isA<StateError>());
+      expect(r.changed, isFalse);
+      boom = false;
+      contexts.clear();
+      final EngineWakeReport w = await e.wake();
+      expect(
+        (w.ordersBlockedByCommands, contexts.single.commandsBlocked),
+        (false, false),
+      );
+    });
   });
 
   test('리스 거부 · 모름 · 기기 없음 보고 = 주문 막음 0(주문 잡이 자기 리스 판정으로 막는다)', () async {

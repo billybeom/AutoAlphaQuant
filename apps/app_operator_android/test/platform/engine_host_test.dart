@@ -1,4 +1,5 @@
 // E11p2 · P8 · P9 · P10 — 엔진 호스트 조립 · 알람 계획 · FGS «전이 때만» · 깨어남 직렬 처리.
+// 🆕 R362 — 명령만 당기기 `pullNow`(같은 줄 · 합치기 · 집행 → 깨어남 잇기) · 은퇴 `retire`(알람 비우기 → FGS 내리기 · 재무장 = 빈 목록).
 
 import 'dart:async';
 
@@ -140,6 +141,7 @@ void main() {
       WakeHandler? onWake,
       List<AlarmItem> Function()? extra,
       Future<void> Function(WakeEvent e)? probe,
+      CommandPullHandler? pull,
     }) => OperatorEngineHost(
       ops: AndroidOps(),
       calendars: _cals,
@@ -148,6 +150,7 @@ void main() {
       onWake: onWake,
       extraAlarms: extra,
       onAlarmProbe: probe,
+      onPull: pull,
     );
 
     group('🆕 R306 — o_11 5분 실측이 얹히는 자리', () {
@@ -393,6 +396,147 @@ void main() {
           });
           await pumpEventQueue();
           expect(seen, <String>['a', 'app', 'b']);
+        },
+      );
+    });
+
+    group('🆕 R362(248 ⓐ) — 명령만 당기기 pullNow', () {
+      test(
+        '🔴 같은 줄 — 앞 알람 깨어남이 끝난 뒤 당김 · 재무장 · CPU 놓기 0 · 집행 없음 = 깨어남 0',
+        () async {
+          final List<String> seen = <String>[];
+          final Completer<void> gate = Completer<void>();
+          final OperatorEngineHost h = host(
+            onWake: (WakeEvent e) async {
+              seen.add('start ${e.reason.wire}');
+              if (e.reason == WakeReason.alarm) await gate.future;
+              seen.add('end ${e.reason.wire}');
+            },
+            pull: () async {
+              seen.add('pull');
+              return false;
+            },
+          );
+          await h.start();
+          native.log.clear();
+          await _wakeFromNative(<String, Object?>{
+            'reason': 'alarm',
+            'tag': 'a',
+            'firedAtMs': 1,
+          });
+          final Future<void> p = h.pullNow();
+          await pumpEventQueue();
+          expect(seen, <String>['start alarm'], reason: '깨어남 처리 중엔 기다린다');
+          gate.complete();
+          await p;
+          await pumpEventQueue();
+          expect(seen, <String>['start alarm', 'end alarm', 'pull']);
+          expect(native.log, <String>['arm', 'idle'], reason: '알람 깨어남 몫뿐');
+        },
+      );
+
+      test('🔴 합치기 — 아직 시작 안 한 당김 · 화면 깨어남에 합친다(깨어남도 회차 앞에서 당긴다)', () async {
+        int pulls = 0;
+        final List<String> seen = <String>[];
+        final Completer<void> gate = Completer<void>();
+        final OperatorEngineHost h = host(
+          onWake: (WakeEvent e) async {
+            seen.add(e.reason.wire);
+            if (e.reason == WakeReason.alarm) await gate.future;
+          },
+          pull: () async {
+            pulls++;
+            return false;
+          },
+        );
+        await h.start();
+        await _wakeFromNative(<String, Object?>{
+          'reason': 'alarm',
+          'tag': 'a',
+          'firedAtMs': 1,
+        });
+        final Future<void> p1 = h.pullNow();
+        final Future<void> p2 = h.pullNow();
+        expect(identical(p1, p2), isTrue);
+        gate.complete();
+        await p1;
+        expect(pulls, 1);
+        // 줄에 화면 깨어남이 기다리면 당김 = 그 깨어남.
+        await _wakeFromNative(<String, Object?>{
+          'reason': 'alarm',
+          'tag': 'b',
+          'firedAtMs': 2,
+        });
+        seen.clear();
+        final Future<void> w = h.wakeNow();
+        final Future<void> p3 = h.pullNow();
+        expect(identical(w, p3), isTrue);
+        await w;
+        expect(pulls, 1, reason: '당김은 깨어남에 합쳐졌다');
+      });
+
+      test('🔴 받은 명령이 집행됨 = 깨어남 한 번을 잇는다(까닭 app · FGS · 화면 · push)', () async {
+        final List<String> seen = <String>[];
+        final OperatorEngineHost h = host(
+          onWake: (WakeEvent e) async => seen.add(e.reason.wire),
+          pull: () async {
+            seen.add('pull');
+            return true;
+          },
+        );
+        await h.pullNow();
+        await pumpEventQueue();
+        expect(seen, <String>['pull', 'app']);
+        expect(native.log, isEmpty, reason: '재무장 · 놓기 0');
+      });
+
+      test('🔴 당김이 던져도 끝난다(던지지 않는다) · 뒤 당김은 돈다 · 당김 없음 = 0', () async {
+        int calls = 0;
+        final OperatorEngineHost h = host(
+          pull: () async {
+            calls++;
+            if (calls == 1) throw StateError('x');
+            return false;
+          },
+        );
+        await h.pullNow();
+        await h.pullNow();
+        expect(calls, 2);
+        await host().pullNow();
+        expect(native.log, isEmpty);
+      });
+    });
+
+    group('🆕 R362(414) — 은퇴 retire', () {
+      test(
+        '🔴 알람 비우기 → FGS 내리기 · 이 프로세스의 재무장 = 빈 목록(얹은 실측 알람도 0) · 다시 불러도 둘 다',
+        () async {
+          final OperatorEngineHost h = host(
+            extra: () => <AlarmItem>[
+              AlarmItem(tag: 'o11', atUtc: now.add(const Duration(minutes: 5))),
+            ],
+          );
+          await h.start();
+          expect(native.armed.last! as List<Object?>, isNotEmpty);
+          expect(h.retired, isFalse);
+          native.log.clear();
+          native.armed.clear();
+          await h.retire();
+          expect(native.log, <String>['arm', 'stopService']);
+          expect(native.armed.single, isEmpty);
+          expect(h.retired, isTrue);
+          final AlarmPlan p = await h.rearm();
+          expect(p.items, isEmpty);
+          expect(p.unplannable, isEmpty);
+          expect(native.armed.last, isEmpty);
+          await h.retire();
+          expect(native.log, <String>[
+            'arm',
+            'stopService',
+            'arm',
+            'arm',
+            'stopService',
+          ]);
         },
       );
     });

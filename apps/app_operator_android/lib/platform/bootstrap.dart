@@ -17,6 +17,9 @@
 //    깨어남 = FGS BLOCKED + 화면 알림([LedgerRefusal]) 뒤 그대로 던진다 · 🔴 여는 길 · 쓰기 · 사건 기록 0(원장이 없다).
 // 🆕 리뷰 3차 H1(설계 13 §8 R261) — 호스트가 서면 실행 묶음에 깨어남 창구(`host.wakeNow`)를 단다 · FGS 상태 = 이 기기 id 의 표시 hold 포함.
 // 🆕 미결 342 ⓐ(설계 13 §8 R358) — S06 조회 기기 페어링 클라이언트(`operatorPairingRpc` · 같은 로그인 세션 · 기기 id 없음 = 없음).
+// 🆕 미결 248 ⓐ(설계 13 §8 R362) — 깨어남 사이 뷰어 명령 당김: 엔진 하나를 깨어남 · 당김이 함께 쓰고(`engineWakeHandler` `onPull`) ·
+//    호스트 줄 `pullNow` · 주기 = `CommandPullCadence`(앞 화면 2분 + 올 때 1회 · 뒤 T/3 · 앱 생명주기 — 실 기기만 · 시험 = 주입).
+// 🆕 미결 414(설계 13 §8 R362) — 은퇴(X1 DEMOTED ∧ 8단계 끝)한 기기 = 엔진이 호스트 `retire` 를 부른다(알람 비우기 · FGS 내리기).
 
 import 'dart:io' show Platform;
 
@@ -61,6 +64,8 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, RunMode, TradeDate;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
@@ -76,6 +81,7 @@ import '../app/operator_x1_plan.dart' show OperatorX1PlanPlatform;
 import '../app/operator_x1_receive.dart'
     show OperatorX1PlanReceive, operatorX1ReceivePorts;
 import '../app/secure_screen.dart' show SecureScreen;
+import '../engine/command_pull.dart' show CommandPullCadence;
 import '../engine/command_wiring.dart' show commandConsumeHookOf;
 import '../engine/data_job_runners.dart' show JobParts;
 import '../engine/engine_boot.dart' show BootInputs, registryLiveKeysVerified;
@@ -101,14 +107,31 @@ import 'operator_channels.dart';
 /// 🆕 미결 275(R299) — 화면이 보는 «원장을 열지 못했다»(없음 = null · 다음 깨어남이 열면 걷는다).
 typedef LedgerRefusal = ValueNotifier<LedgerOpenRefused?>;
 
+/// 🆕 R362 — 호스트 `pullNow` → 명령 당김 주기(시험 = 가짜 시계 주입).
+typedef CommandPullCadenceOf = CommandPullCadence Function(
+  Future<void> Function() pull,
+);
+
+/// 🆕 R362(248 ⓐ) — 실 기기의 명령 당김 주기: 지금 생명주기로 시작(앞 = 바로 한 번 + 2분 · 그 밖 · 모름 = 뒤 T/3) · 바뀌면 따라간다.
+/// 🔵 앱이 살아 있는 동안 하나 — 떼어 낼 일이 없다(프로세스와 함께 사라진다).
+CommandPullCadence operatorPullCadence(Future<void> Function() pull) {
+  final CommandPullCadence c = CommandPullCadence(pull);
+  final AppLifecycleState? now = WidgetsBinding.instance.lifecycleState;
+  c.onLifecycle(now);
+  AppLifecycleListener(onStateChange: c.onLifecycle);
+  return c;
+}
+
 /// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃) · 🆕 R299 [refusal] = 원장을 열지 못했다는 것을 화면에 알리는 자리 ·
-/// [platform] = 시험용 채널(넣으면 Android 로 본다).
+/// [platform] = 시험용 채널(넣으면 Android 로 본다) · 🆕 R362 [pullCadence] = 명령 당김 주기(없음 = 실 기기만 [operatorPullCadence] ·
+/// 시험 채널 = 주기 0 · [onWake] 를 넣으면 엔진이 없어 당김 0).
 Future<OperatorEngineHost?> startOperatorPlatform({
   WakeHandler? onWake,
   void Function(String link)? onLink,
   OperatorRuntime? runtime,
   LedgerRefusal? refusal,
   AndroidOps? platform,
+  CommandPullCadenceOf? pullCadence,
 }) async {
   if (platform == null && !Platform.isAndroid) return null;
   final AndroidOps ops = platform ?? AndroidOps();
@@ -117,6 +140,8 @@ Future<OperatorEngineHost?> startOperatorPlatform({
     us: frozenExchangeCalendar(Market.us),
   );
   late final OperatorEngineHost host;
+  // 🆕 R362 — 엔진 처리기가 건네는 명령 당김(엔진 없음 = null · 당김 0).
+  CommandPullHandler? pull;
   // 🆕 R306 — o_11 5분 실측(실행 묶음이 있을 때만) · 알람 = 호스트 목록에 얹고 깨어남마다 먼저 본다.
   final OperatorSurvivalProbe? survival = runtime == null
       ? null
@@ -140,7 +165,10 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           fgs: () => host.fgs,
           runtime: runtime,
           refusal: refusal,
+          onPull: (CommandPullHandler p) => pull = p,
+          retire: () => host.retire(),
         ),
+    onPull: () async => await pull?.call() ?? false,
     onLink: onLink,
     extraAlarms: survival == null ? null : () => survivalAlarmItems(survival),
     onAlarmProbe: survival == null
@@ -153,6 +181,10 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   await host.start();
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
   runtime?.attachWake(host.wakeNow);
+  // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄).
+  final CommandPullCadenceOf? cadenceOf =
+      pullCadence ?? (platform == null ? operatorPullCadence : null);
+  if (pull != null && cadenceOf != null) cadenceOf(host.pullNow);
   if (survival != null) runtime!.attachSurvival(survival.start);
   await tellLedgerRefused(fgs: host.fgs, runtime: runtime, refusal: refusal);
   return host;
@@ -185,7 +217,7 @@ Future<void> tellLedgerRefused({
 }
 
 /// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 셋(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음) — [fgs] = 호스트의 표면
-/// (호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다).
+/// (호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다) · 🆕 R362 [onPull] · [retire] = [engineWakeHandler] 그대로.
 WakeHandler hostWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -193,6 +225,8 @@ WakeHandler hostWakeHandler({
   OperatorRuntime? runtime,
   LedgerRefusal? refusal,
   AnchoredTrustedClock? trusted,
+  void Function(CommandPullHandler pull)? onPull,
+  Future<void> Function()? retire,
 }) => engineWakeHandler(
   ops: ops,
   calendars: calendars,
@@ -203,6 +237,8 @@ WakeHandler hostWakeHandler({
   runtime: runtime,
   refusal: refusal,
   trusted: trusted,
+  onPull: onPull,
+  retire: retire,
 );
 
 /// 🆕 R306 — o_11 5분 실측기(읽기 = 플랫폼 자가진단의 두 칸).
@@ -228,6 +264,8 @@ List<AlarmItem> survivalAlarmItems(OperatorSurvivalProbe p) => <AlarmItem>[
 ///
 /// 🆕 E11k-a(R197 T6) — 신뢰 시각 = 실행 묶음의 것(화면과 하나) · 묶음이 없으면(엔진만 뜬 프로세스) [trusted] · 그것도
 /// 없으면 여기서 하나 만든다. 깨어날 때마다 조립 · 잡 앞에서 한 번 잰다(잠든 사이 기준점이 낡았다 · 실패 = 모름 그대로).
+/// 🆕 R362(248 ⓐ) [onPull] = 같은 엔진의 명령만 당기기를 건넨다(조립 = 처음 부른 쪽 · 신뢰 시각 = 모를 때만 잰다 — 앞 화면은 갱신기가
+/// 2분마다 잰다 · 뒤는 당김이 잰다) · 🆕 R362(414) [retire] = 은퇴한 기기의 알람 · FGS 내리기(조립 = 호스트 `retire`).
 WakeHandler engineWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -237,6 +275,8 @@ WakeHandler engineWakeHandler({
   OperatorRuntime? runtime,
   LedgerRefusal? refusal,
   AnchoredTrustedClock? trusted,
+  void Function(CommandPullHandler pull)? onPull,
+  Future<void> Function()? retire,
 }) {
   OperatorEngine? engine;
   final TrustedClock clock;
@@ -251,23 +291,30 @@ WakeHandler engineWakeHandler({
     clock = own;
     refresh = own.refresh;
   }
+  Future<OperatorEngine> engineOf() async => engine ??= await _assemble(
+    ops,
+    calendars,
+    fgs,
+    // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
+    (LedgerOpenRefused refused) async {
+      refusal?.value = refused;
+      runtime?.onLedgerRefused();
+      await ledgerRefused?.call(refused);
+    },
+    () => refusal?.value = null,
+    fgsClear,
+    runtime,
+    clock,
+    retire,
+  );
+  onPull?.call(() async {
+    if (refresh != null && clock.trustedNowUtc() == null) await refresh();
+    final EngineCommandPull r = await (await engineOf()).pullCommands();
+    return r.changed;
+  });
   return (WakeEvent event) async {
     if (refresh != null) await refresh();
-    final OperatorEngine e = engine ??= await _assemble(
-      ops,
-      calendars,
-      fgs,
-      // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
-      (LedgerOpenRefused refused) async {
-        refusal?.value = refused;
-        runtime?.onLedgerRefused();
-        await ledgerRefused?.call(refused);
-      },
-      () => refusal?.value = null,
-      fgsClear,
-      runtime,
-      clock,
-    );
+    final OperatorEngine e = await engineOf();
     final ({bool booting, String? bootId}) b = wakeBootOf(event);
     final EngineWakeReport r = await e.wake(
       booting: b.booting,
@@ -286,6 +333,7 @@ Future<OperatorEngine> _assemble(
   Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
   TrustedClock trusted,
+  Future<void> Function()? retire,
 ) async {
   // 🔴 화면과 같은 원장(실행 묶음이 있으면 그 연결) — 없으면 엔진이 연다(시험 · 화면 없는 조립).
   // 🆕 미결 326(R346) — 화면 조립과 같은 여는 법([operatorLedgerFiles] — 원장 밖 표식 폴더까지).
@@ -339,6 +387,8 @@ Future<OperatorEngine> _assemble(
         calendars: cals,
       ),
     ),
+    // 🆕 R362(414) — 은퇴한 기기의 알람 · FGS 내리기(호스트 `retire`).
+    retire: retire,
   );
 }
 
