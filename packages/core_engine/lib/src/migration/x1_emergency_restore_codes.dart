@@ -1,0 +1,37 @@
+// 🆕 D9g3(설계 13 §8 R364 DG2 · DG3 · R360 G5 · G6 · 01 §8 미결 427 · 429 · 430) — X1 비상 복원 문 · 엔진 로컬 거부 코드(D9g1 은 data_sync 에
+// 두었다 → 화면 VM · 거부 글자가 보도록 core 로 옮김 · data_sync `x1_emergency_codes.dart` 가 다시 내보낸다).
+//
+// 🔴 새 코드 = 엔진 로컬 상수 먼저(376 · R340 F9 선례) — 계약 등록 = 다음 계약 창(1.53 · 01 §8 미결 427).
+// 🔴 문 [kX1EmergencyRestoreOpen] = 닫힘 그대로(R360 G12 — 여는 조건 = D9g2 · D9g3 · 375 ⓐ · 계약 1.53 등록 · 439 같은 폰 길 · 발주자 두 폰
+//    실기기 훈련) · 이 파일은 열지 않는다.
+
+/// 🔴 비상 복원 문(닫힘 — 시험만 복원기 `open: true` · 화면 사실 `emergencyRestoreOpen: true` 로 길을 본다).
+const bool kX1EmergencyRestoreOpen = false;
+
+/// 비상 복원 거부 코드(엔진 로컬 — 계약 등록 = 미결 427).
+abstract final class X1EmergencyRestoreCodes {
+  /// 비상 복원 문이 닫혀 있다(읽기 · 쓰기 · 망 0).
+  static const String closed = 'X1_EMERGENCY_RESTORE_CLOSED';
+
+  /// 재발급 체크리스트가 끝나지 않았다(남은 항목 = 화면 재발급 행).
+  static const String reissueIncomplete = 'X1_REISSUE_INCOMPLETE';
+
+  /// 이 폰의 live 원장이 열리지 않았는데 손상은 아니다(앱보다 새 판 · 이주 · 남의 파일 · 그 밖) — 🔴 건드리지 않는다.
+  static const String liveRefused = 'X1_LIVE_REFUSED';
+
+  /// 복원할 날(신뢰 시각의 한국 날)이 받은 지점에 이미 스탬프돼 있다 — 선언 행을 넣으면 찍힌 체인이 깨진다(시계 · 다음 날 다시).
+  static const String dayStamped = 'X1_RESTORE_DAY_STAMPED';
+
+  /// 🆕 D9g3(R364 DG8 · 미결 430) — 재발급으로 기록한 새 값(지문)이 이 폰 금고에 없다(금고에 회수 앞 옛 값이 남았거나 다른 값을
+  /// 넣었다) — 복원 · 이후 아카이브가 옛 토큰 · 키로 가지 않게 복원 앞에서 막는다(망 0).
+  static const String reissueNotInVault = 'X1_REISSUE_NOT_IN_VAULT';
+
+  /// 전량.
+  static const Set<String> values = <String>{
+    closed,
+    reissueIncomplete,
+    liveRefused,
+    dayStamped,
+    reissueNotInVault,
+  };
+}

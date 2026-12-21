@@ -482,6 +482,10 @@ void main() {
       Database? live,
       DateTime? trusted,
       MigrationKind kind = MigrationKind.emergency,
+      bool restoreRunnable = false,
+      bool? restoreOpen,
+      bool damaged = false,
+      bool refused = false,
     }) =>
         SqliteX1Screens(
           live,
@@ -496,6 +500,10 @@ void main() {
           sim: sim,
           fencing: cfg,
           emergencyRunnable: true,
+          emergencyRestoreRunnable: restoreRunnable,
+          emergencyRestoreOpen: restoreOpen ?? kX1EmergencyRestoreOpen,
+          liveDamaged: damaged,
+          liveRefused: refused,
         );
 
     test('🔴 기록 0 = 시작 전 VM · 기록 = 펜싱 카드 · 재발급 6행 · 받기 갈래 = 기록 무시', () {
@@ -559,6 +567,65 @@ void main() {
       final X1RecoveryVm broken = read(trusted: _revoked);
       expect(broken.reasonCode, X1BootRefusalCodes.journalBroken);
       expect(broken.startAction, isNull);
+    });
+
+    test('🆕 D9g3(R364 DG4 · DG5) — 복원 사실 칸을 그대로 잇는다: 기본 = 문 닫힘 · 열림 ∧ 조립 = 복원 행(run_id = 회수 판) · 손상 · 거부', () {
+      // 시작 전 · 손상 = 문 닫힘이면 막힘 · 손상 아닌 거부 = 막힘.
+      final X1RecoveryVm damaged = read(damaged: true);
+      expect(damaged.reasonCode, X1EmergencyRestoreCodes.closed);
+      expect(damaged.startAction, isNull);
+      expect(
+        read(damaged: true, restoreOpen: true).startAction?.id,
+        SafetyActionId.x1EmergencyStart,
+      );
+      expect(
+        read(refused: true).reasonCode,
+        X1EmergencyRestoreCodes.liveRefused,
+      );
+      const String run = 'rec-2026-12-08-1';
+      final SqliteX1EmergencyStore s = SqliteX1EmergencyStore(sim)
+        ..recordRevoked(
+          runId: run,
+          decisionId: 'X1EMG-1',
+          operatorEpoch: 5,
+          revokedAtUtc: _revoked,
+          newCodeHash: 'sha256:${'a' * 32}:${'b' * 64}',
+        );
+      for (final ReissueItem i in <ReissueItem>[
+        ReissueItem.kisAppKey,
+        ReissueItem.watchdogPingKey,
+        ReissueItem.githubPat,
+        ReissueItem.supabaseSession,
+      ]) {
+        expect(
+          s.recordReissue(
+            runId: run,
+            item: i,
+            fingerprint: i.hasSecret ? '0123abc${i.index}' : null,
+            priorFingerprints: const <String>{},
+            trustedNowUtc: _revoked,
+          ),
+          isNull,
+          reason: i.name,
+        );
+      }
+      final DateTime after = _revoked.add(const Duration(hours: 24));
+      // 기본(문 = core 상수 닫힘) = 조립이 있어도 막힘 그대로.
+      final X1RecoveryVm closed = read(trusted: after, restoreRunnable: true);
+      expect(closed.headline, X1ScreenTexts.emergencyRestoreBlocked);
+      expect(closed.steps, isEmpty);
+      final X1RecoveryVm bare = read(trusted: after, restoreOpen: true);
+      expect(bare.headline, X1ScreenTexts.emergencyRestoreUnassembled);
+      final X1RecoveryVm turn = read(
+        trusted: after,
+        restoreOpen: true,
+        restoreRunnable: true,
+      );
+      expect(turn.headline, X1ScreenTexts.emergencyRestoreTurn);
+      expect(turn.steps.single.actions.single.args, <String, String>{
+        'run_id': run,
+        'step': RecoveryStep.restored.wire,
+      });
     });
   });
 }

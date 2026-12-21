@@ -257,6 +257,9 @@ export 'src/migration/x1_emergency.dart'
         kX1ReissueUsedServices,
         reissueChecklistOf,
         x1EmergencyRunIdOf;
+// 🆕 D9g3(R364 DG2) — 비상 복원 문 · 엔진 로컬 거부 코드(data_sync 에서 옮김 · 계약 등록 = 미결 427).
+export 'src/migration/x1_emergency_restore_codes.dart'
+    show X1EmergencyRestoreCodes, kX1EmergencyRestoreOpen;
 export 'src/migration/x1_screens.dart'
     show
         X1PlanWizardFacts,

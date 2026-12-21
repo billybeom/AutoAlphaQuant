@@ -12,7 +12,12 @@
 // 🆕 D9g2(R361 GH2 ~ GH6 · 01 §8 미결 428) — 옛 지문 = 회수 **앞** 금고: 비상 시작이 `lease_revoke` 를 부르기 앞에 재발급 칸 지문을
 //    표식 폴더 파일 하나에 결정 id 와 함께 둔다(🔴 지문만 · 쓰지 못함 = 회수 0) → 회수 뒤 이은 값(새 폰 307 GitHub 토큰) = 새 값 ·
 //    회수 앞부터 있던 값 = `KEY_REUSED` · 스냅숏이 없거나 다른 판 = 지금 금고(더 느슨해지는 길 0).
-// 🔴 막힘(지어내지 않는다 — 오류): 새 폰 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
+// 🆕 D9g3(설계 13 §8 R364 DG1 ~ DG13 · 01 §8 미결 429 · 322 · 430) — 비상 복원 조립: 마지막 비상 회수 판의 RESTORED 단계 = data_sync
+//    `SqliteX1EmergencyRestorer`(문 → 430 금고 확인 → 복원기 · 재료 = 런타임 — `bootstrap.dart` 0줄) · 손상 live(`LedgerOpenRefused`)에서
+//    던지지 않는다(화면 = 원장 0 + 손상 · 거부 사실 · 비상 시작 = 손상이면 문 열림일 때만 · 손상 아닌 거부 = `X1_LIVE_REFUSED`) · 🔴 live 를
+//    쥔 채 복원기를 부르지 않는다(멀쩡한 live = `X1_LIVE_EXISTS` · 거부 cause 만 넘긴다) · 접수 = 런타임 알림 → 엔진 깨어남 · 화면 다시 읽기 ·
+//    🔴 문 = core `kX1EmergencyRestoreOpen` 닫힘 그대로.
+// 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
 // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ ⓑ) — 옛 폰 4~9단계 = `OperatorX1Plan`(재료 · 티켓 보관 · 문 = 같은 값) · 재료 없음 = «아직 열리지 않았다» ·
@@ -20,7 +25,7 @@
 
 import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode;
-import 'dart:io' show File;
+import 'dart:io' show Directory, File;
 import 'dart:math' show Random;
 
 import 'package:broker_gateway/broker_gateway.dart'
@@ -29,6 +34,7 @@ import 'package:broker_gateway/broker_gateway.dart'
 import 'package:core_engine/core_engine.dart'
     show
         BiometricOutcome,
+        FencingConfig,
         GoldenRunResult,
         GoldenSelfTest,
         MigrationGateCodes,
@@ -40,19 +46,25 @@ import 'package:core_engine/core_engine.dart'
         ReissueItem,
         SecretId,
         SecretVault,
+        X1EmergencyRestoreCodes,
         issueKillCommand,
+        kX1EmergencyRestoreOpen,
         secretFingerprint,
         x1ActionResultOf,
         x1PlanStepOpen;
 import 'package:data_sync/data_sync.dart'
     show
+        ArchiveRemote,
         GithubArchiveRemote,
         HealthchecksClient,
+        LedgerOpenRefusal,
         SqliteRecoveryGate,
+        SqliteX1EmergencyRestorer,
         SqliteX1EmergencyStore,
         SqliteX1PlanStepper,
         SqliteX1Screens,
         SupabaseX1Emergency,
+        X1EmergencyRestoreResult,
         kX1WatchedTables,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -68,8 +80,12 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1RecoveryVm,
         X1RestoreResultCodes;
 import 'package:flutter/foundation.dart' show Listenable;
+import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import '../engine/ledger_files.dart' show LedgerOpenRefused;
+import 'operator_archive.dart'
+    show OperatorArchiveRemoteOf, operatorArchiveRemote;
 import 'operator_runtime.dart';
 import 'operator_view.dart';
 import 'operator_x1_plan.dart' show OperatorX1Plan;
@@ -78,6 +94,39 @@ import 'view_stream.dart';
 
 /// 🆕 E16t3c — 새 폰 비상 앞쪽 화면을 다시 낼 sim 표(회수 · 재발급 기록).
 const Set<String> kX1EmergencyWatchedTables = <String>{'command_inbox'};
+
+/// 🆕 D9g3(R364 DG9) — 비상 복원이 받은 원격 지점을 내려받는 자리(원장 폴더 아래 · 끝나면 비운다).
+const String kX1EmergencyInboxDir = 'x1_emergency_inbox';
+
+/// 🆕 D9g3(R364 DG9) — 비상 복원 검증 사본 자리(원장 폴더 아래 · 끝나면 비운다).
+const String kX1EmergencyScratchDir = 'x1_emergency_scratch';
+
+/// 🆕 D9g3(R364 DG4 · DG9) — 이 앱에 비상 복원 조립이 있나(기기 id · 펜싱 설정 · o_08 저장소 이름 자리 · 금고 — 망 0 · 연결 자체 =
+/// 누를 때 이름 파일 + 금고 토큰으로 본다).
+bool x1EmergencyRestoreAssembled(OperatorRuntime rt) =>
+    rt.deviceId != null &&
+    rt.operations?.fencing != null &&
+    rt.githubArchiveRepo != null &&
+    rt.vault != null;
+
+/// 🆕 D9g3(R364 DG5) — 열지 못한 live 가 손상인가(여는 길이 붙인 이름표만 · 던진 글은 읽지 않는다).
+bool _damagedLive(LedgerOpenRefused r) {
+  final Object c = r.cause;
+  return c is LedgerOpenRefusal && c.damaged;
+}
+
+/// 🆕 D9g3(R364 DG9) — 비상 복원 몸통(운영 = [SqliteX1EmergencyRestorer.restore] · 시험 = 결과를 갈아 끼운다 — 몸통 시험 = data_sync).
+typedef X1EmergencyRestoreBody = Future<X1EmergencyRestoreResult> Function(
+  SqliteX1EmergencyRestorer restorer,
+  OperatingMode operatingMode,
+  LedgerOpenRefusal? liveRefusal,
+);
+
+Future<X1EmergencyRestoreResult> _restoreBody(
+  SqliteX1EmergencyRestorer restorer,
+  OperatingMode operatingMode,
+  LedgerOpenRefusal? liveRefusal,
+) => restorer.restore(operatingMode: operatingMode, liveRefusal: liveRefusal);
 
 /// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 세 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
 /// `github.archive_token`) · 값이 없는 항목 = 빈 목록.
@@ -256,44 +305,70 @@ class OperatorMigrationRepository implements MigrationRepository {
   //    live 로 갈아 끼운다(새 원천이 곧바로 한 번 읽는다).
   Stream<X1RecoveryVm> _recovery(MigrationKind kind) {
     final OperatorX1PlanReceive? receive = _rt.x1PlanReceive;
-    X1RecoveryVm read() =>
-        SqliteX1Screens(
-          _rt.files.liveIfExists(),
-          deviceId: _rt.deviceId,
-          runMode: RunMode.live,
-          operatingMode:
-              _rt.view.value?.flags.operatingMode ?? OperatingMode.autoTrade,
-          trusted: _rt.trusted,
-          clock: _rt.clock,
-        ).recovery(
-          kind,
-          kr: _rt.calendars.kr,
-          observation: _rt.operations?.migrationObservation,
-          ladder: _rt.operations?.resumeLadder,
-          goldenRunnable: _rt.golden != null,
-          biometricRunnable: _rt.biometricSign != null,
-          // 🆕 E16t3c — 비상 앞쪽 기록(sim) · 펜싱 설정(운영 설정 잠정 값).
-          sim: _rt.files.sim,
-          fencing: _rt.operations?.fencing,
-          emergencyRunnable: _rt.x1Emergency != null,
-          // 🆕 D9f2a — 받기 준비 = 받기 흐름 + 스캔 칸(갈래 · 복구 없음 · live 없음 판정 = 엔진).
-          planReceiveRunnable: planReceiveScanSlot && receive != null,
-          // 🆕 D9f2b2a(R348 · 374 ⓔ) — 이 폰 받기가 클레임 앞까지 갔다(live 있음 ∧ 복구 없음 = 받다 꺼짐 안내 · 판정 = 엔진).
-          planReceiveClaimed: x1ReceiveClaimed(_rt.files.markerDirectory),
-        );
+    // 🆕 D9g3(R364 DG5) — 열지 못한 live = 원장 0 + 손상 · 거부 사실(던지지 않는다 · 쥔 연결 0).
+    ({Database? db, LedgerOpenRefused? refused}) live() {
+      try {
+        return (db: _rt.files.liveIfExists(), refused: null);
+      } on LedgerOpenRefused catch (e) {
+        return (db: null, refused: e);
+      }
+    }
+
+    X1RecoveryVm read() {
+      final ({Database? db, LedgerOpenRefused? refused}) l = live();
+      final LedgerOpenRefused? refused = l.refused;
+      final bool damaged = refused != null && _damagedLive(refused);
+      return SqliteX1Screens(
+        l.db,
+        deviceId: _rt.deviceId,
+        runMode: RunMode.live,
+        operatingMode:
+            _rt.view.value?.flags.operatingMode ?? OperatingMode.autoTrade,
+        trusted: _rt.trusted,
+        clock: _rt.clock,
+      ).recovery(
+        kind,
+        kr: _rt.calendars.kr,
+        observation: _rt.operations?.migrationObservation,
+        ladder: _rt.operations?.resumeLadder,
+        goldenRunnable: _rt.golden != null,
+        biometricRunnable: _rt.biometricSign != null,
+        // 🆕 E16t3c — 비상 앞쪽 기록(sim) · 펜싱 설정(운영 설정 잠정 값).
+        sim: _rt.files.sim,
+        fencing: _rt.operations?.fencing,
+        emergencyRunnable: _rt.x1Emergency != null,
+        // 🆕 D9f2a — 받기 준비 = 받기 흐름 + 스캔 칸(갈래 · 복구 없음 · live 없음 판정 = 엔진).
+        planReceiveRunnable: planReceiveScanSlot && receive != null,
+        // 🆕 D9f2b2a(R348 · 374 ⓔ) — 이 폰 받기가 클레임 앞까지 갔다(live 있음 ∧ 복구 없음 = 받다 꺼짐 안내 · 판정 = 엔진).
+        planReceiveClaimed: x1ReceiveClaimed(_rt.files.markerDirectory),
+        // 🆕 D9g3(R364 DG4 · DG5) — 복원 조립 · 손상 · 거부(문 = core 상수 그대로).
+        emergencyRestoreRunnable: x1EmergencyRestoreAssembled(_rt),
+        liveDamaged: damaged,
+        liveRefused: refused != null && !damaged,
+      );
+    }
+
     // 🆕 E16t3c — 복원 전 = sim 회수 · 재발급 기록이 바뀔 때 + [tick](펜싱 대기 끝은 시간만 흘러도 온다).
     Stream<X1RecoveryVm> changes() {
-      final Database? live = _rt.files.liveIfExists();
-      return live == null
+      final Database? db = live().db;
+      return db == null
           ? watchLedgerQuery<X1RecoveryVm>(
               _rt.files.sim,
               kX1EmergencyWatchedTables,
               read,
             )
-          : watchLedgerQuery<X1RecoveryVm>(live, kX1WatchedTables, read);
+          : watchLedgerQuery<X1RecoveryVm>(db, kX1WatchedTables, read);
     }
 
-    return _ticking(changes, read, reload: receive?.received);
+    // 🆕 D9g3(R364 DG10) — 받기 접수 · 비상 복원 접수 = 바뀜 원천을 다시 연다(놓은 live).
+    return _ticking(
+      changes,
+      read,
+      reload: Listenable.merge(<Listenable?>[
+        receive?.received,
+        _rt.x1EmergencyRestored,
+      ]),
+    );
   }
 
   /// 바뀐 값 + [tick] 마다 다시 읽기(같은 값은 한 번만) · 🆕 D9f2a [reload] 가 울리면 바뀜 원천을 다시 연다(열자마자 한 번 읽는다).
@@ -377,11 +452,29 @@ class _OperatorGoldenSelfTest implements GoldenSelfTest {
 /// X1 안전 동작(operator · `OperatorSafetyActions.run` 이 X1 id 를 넘긴다).
 class OperatorMigrationActions {
   /// 만든다 — [random] = 명령 id 원천(안전 동작과 같은 것) · 🆕 D9f2c [plan] = 옛 폰 4~9단계 재료 · 티켓 보관 · 문(없음 = core 문 ·
-  /// 4단계부터 «아직 열리지 않았다»).
-  OperatorMigrationActions(this._rt, this._random, {this.plan});
+  /// 4단계부터 «아직 열리지 않았다») · 🆕 D9g3(R364 DG9) [restoreOpen] = 비상 복원 문(운영 = core 닫힘 상수 · 시험만 true) ·
+  /// [restoreRemote] = 원격 원천(기본 = o_08 이름 파일 + 금고 토큰) · [restoreHttp] = 한 번마다 새 HTTP(끝나면 닫는다) ·
+  /// [restoreBody] = 시험만(갈아 끼운 복원 몸통).
+  OperatorMigrationActions(
+    this._rt,
+    this._random, {
+    this.plan,
+    this._restoreOpen = kX1EmergencyRestoreOpen,
+    OperatorArchiveRemoteOf? restoreRemote,
+    this._restoreHttp = http.Client.new,
+    X1EmergencyRestoreBody restoreBody = _restoreBody,
+  }) : _restoreRemote =
+           restoreRemote ??
+           operatorArchiveRemote(repo: _rt.githubArchiveRepo, vault: _rt.vault),
+       _restore = restoreBody;
 
   final OperatorRuntime _rt;
   final Random _random;
+  final bool _restoreOpen;
+  final OperatorArchiveRemoteOf _restoreRemote;
+  final http.Client Function() _restoreHttp;
+  final X1EmergencyRestoreBody _restore;
+  Future<SafetyActionResult>? _restoreInFlight;
 
   /// 🆕 D9f2c — 옛 폰 4~9단계(같은 인스턴스가 티켓을 쥔다).
   final OperatorX1Plan? plan;
@@ -426,8 +519,19 @@ class OperatorMigrationActions {
     final String? code = _rt.secrets.x1RecoveryCodeDraft();
     // 🔴 평문은 이 한 번에만 — 통과 · 거부 모두 칸을 비운다.
     _rt.secrets.clearX1RecoveryCode();
-    if (_rt.files.liveIfExists() != null) {
-      return _result(id, run, X1RestoreResultCodes.liveExists);
+    // 🆕 D9g3(R364 DG6 · 미결 322) — 열지 못한 live: 손상 아닌 거부 = `X1_LIVE_REFUSED`(회수 0 · 앱 갱신이 답) · 손상 = 문 열림일 때만
+    //    시작(문 닫힘 = 회수 0 — 회수 뒤 받침 없는 막다른 길을 만들지 않는다 · R360 G11).
+    try {
+      if (_rt.files.liveIfExists() != null) {
+        return _result(id, run, X1RestoreResultCodes.liveExists);
+      }
+    } on LedgerOpenRefused catch (e) {
+      if (!_damagedLive(e)) {
+        return _result(id, run, X1EmergencyRestoreCodes.liveRefused);
+      }
+      if (!_restoreOpen) {
+        return _result(id, run, X1EmergencyRestoreCodes.closed);
+      }
     }
     final String decisionId = 'X1EMG-$run';
     // 🆕 D9g2(R361 GH2) — 회수가 아직 없을 때만(회수 판이 있으면 흐름이 `X1_RUN_EXISTS` · 스냅숏을 덮지 않는다) 회수 **앞** 금고
@@ -571,14 +675,26 @@ class OperatorMigrationActions {
 
   Future<SafetyActionResult> _recoveryStep(Map<String, String> args) async {
     const SafetyActionId id = SafetyActionId.x1RecoveryStep;
+    final RecoveryStep? step = RecoveryStep.values
+        .where((RecoveryStep s) => s.wire == args['step'])
+        .firstOrNull;
+    // 🆕 D9g3(R364 DG7) — 마지막 비상 회수 판의 RESTORED = 비상 복원(live 0 · 손상 — 🔴 live 를 쥐기 전에 가른다).
+    if (step == RecoveryStep.restored) {
+      final String? emergencyRun = SqliteX1EmergencyStore(_rt.files.sim)
+          .latest()
+          ?.runId;
+      if (emergencyRun != null && args['run_id'] == emergencyRun) {
+        return _restoreInFlight ??= _emergencyRestore(
+          args,
+          emergencyRun,
+        ).whenComplete(() => _restoreInFlight = null);
+      }
+    }
     final String? device = _rt.deviceId;
     final Database? live = _rt.files.liveIfExists();
     if (device == null || live == null) {
       throw StateError('X1 복구: 이 기기 id · live 원장 없음');
     }
-    final RecoveryStep? step = RecoveryStep.values
-        .where((RecoveryStep s) => s.wire == args['step'])
-        .firstOrNull;
     if (step == null) throw ArgumentError.value(args, 'args', 'step 필요');
     final String run = _commandId(args);
     final SqliteRecoveryGate gate = SqliteRecoveryGate(
@@ -631,5 +747,91 @@ class OperatorMigrationActions {
           gate.confirmBiometric(decisionId: 'X1BIO-$run', config: obs),
         );
     }
+  }
+
+  /// 🆕 D9g3(R364 DG7 · DG8 · DG9 · DG10) — 비상 복원 한 번(겹쳐 누름 = 같은 Future).
+  ///
+  /// 차례 = 문(닫힘 = 읽기 · 쓰기 · 망 0) → 이 폰 live(멀쩡 = `X1_LIVE_EXISTS` · 손상 아닌 거부 = `X1_LIVE_REFUSED` · 🔴 쥔 채 부르지 않음) →
+  /// 조립(기기 id · 펜싱 설정 없음 = 막힘 오류) → 430 금고 확인(망 0) → 원격 연결(없음 = 막힘 오류) → 복원기 · 결과 글자 = 엔진 ·
+  /// 접수 = 런타임 알림 한 번(엔진 깨어남 · 화면 다시 읽기).
+  Future<SafetyActionResult> _emergencyRestore(
+    Map<String, String> args,
+    String emergencyRun,
+  ) async {
+    const SafetyActionId id = SafetyActionId.x1RecoveryStep;
+    final String run = _commandId(args);
+    if (!_restoreOpen) {
+      return _result(id, run, X1EmergencyRestoreCodes.closed);
+    }
+    LedgerOpenRefused? refused;
+    try {
+      if (_rt.files.liveIfExists() != null) {
+        return _result(id, run, X1RestoreResultCodes.liveExists);
+      }
+    } on LedgerOpenRefused catch (e) {
+      refused = e;
+    }
+    if (refused != null && !_damagedLive(refused)) {
+      return _result(id, run, X1EmergencyRestoreCodes.liveRefused);
+    }
+    final String? device = _rt.deviceId;
+    final FencingConfig? fencing = _rt.operations?.fencing;
+    if (device == null || fencing == null) {
+      return _closed('X1 비상 복원(기기 id · 펜싱 설정 없음)');
+    }
+    if (!await _vaultHoldsReissued(emergencyRun)) {
+      return _result(id, run, X1EmergencyRestoreCodes.reissueNotInVault);
+    }
+    final String dir = _rt.files.directory;
+    final Directory inbox = Directory('$dir/$kX1EmergencyInboxDir');
+    final Directory scratch = Directory('$dir/$kX1EmergencyScratchDir');
+    final Object? cause = refused?.cause;
+    final http.Client client = _restoreHttp();
+    final X1EmergencyRestoreResult r;
+    try {
+      final ArchiveRemote? remote = await _restoreRemote(client);
+      if (remote == null) {
+        throw UnsupportedError(
+          'X1 비상 복원(이 폰에 GitHub 저장소 연결 없음 — 미결 307): 이 앱에서 아직 열리지 않았다',
+        );
+      }
+      r = await _restore(
+        SqliteX1EmergencyRestorer(
+          deviceId: device,
+          ledgerDir: dir,
+          sim: _rt.files.sim,
+          inbox: inbox,
+          scratch: scratch,
+          trusted: _rt.trusted,
+          clock: _rt.clock,
+          remote: remote,
+          fencing: fencing,
+          open: _restoreOpen,
+        ),
+        _rt.view.value?.flags.operatingMode ?? OperatingMode.autoTrade,
+        cause is LedgerOpenRefusal ? cause : null,
+      );
+    } finally {
+      client.close();
+      _wipe(inbox);
+      _wipe(scratch);
+    }
+    if (r.code == null) _rt.x1EmergencyRestored.value++;
+    return _result(id, r.runId ?? run, r.code);
+  }
+
+  /// 🆕 D9g3(R364 DG8 · 미결 430) — 지문 칸이 있는 재발급 항목마다 «기록한 새 지문 ∈ 이 폰 금고 지문»(망 0) · 금고 못 읽음 = 던진다
+  /// (복원 0 · 대조 없이 넘기지 않는다).
+  Future<bool> _vaultHoldsReissued(String runId) async {
+    for (final r in SqliteX1EmergencyStore(_rt.files.sim).reissues(runId)) {
+      final String? fp = r.fingerprint;
+      if (fp == null || x1PriorSecretIdsOf(r.item).isEmpty) continue;
+      if (!(await _vaultFingerprints(r.item)).contains(fp)) return false;
+    }
+    return true;
+  }
+
+  static void _wipe(Directory d) {
+    if (d.existsSync()) d.deleteSync(recursive: true);
   }
 }

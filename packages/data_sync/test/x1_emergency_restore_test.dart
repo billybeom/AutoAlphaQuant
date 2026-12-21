@@ -422,7 +422,8 @@ void main() {
         expect(r.quarantinedTo, isNull);
         expect(remote.reads, 0);
         untouched(before);
-        expect(X1EmergencyRestoreCodes.values, hasLength(4));
+        // 🆕 D9g3(R364 DG3) — 다섯째 = X1_REISSUE_NOT_IN_VAULT(운영 앱 430 확인 · 문 · 코드 = core 로 옮김 · 여기서는 다시 내보냄).
+        expect(X1EmergencyRestoreCodes.values, hasLength(5));
         expect(closed.toString(), 'SqliteX1EmergencyRestorer($_new)');
       },
     );

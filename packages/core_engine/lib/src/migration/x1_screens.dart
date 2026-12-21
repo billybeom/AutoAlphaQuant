@@ -34,6 +34,8 @@ import 'migration_plan.dart'
 import 'recovery_steps.dart' show RecoveryStep;
 import 'reissue_checklist.dart' show ReissueChecklist, ReissueItem;
 import 'x1_emergency.dart' show X1EmergencyFacts;
+import 'x1_emergency_restore_codes.dart'
+    show X1EmergencyRestoreCodes, kX1EmergencyRestoreOpen;
 
 /// 🔴 옛 폰에서 지금 열린 마지막 단계(그 뒤 = 막힘 행 · 동작 = 그만두기만).
 ///
@@ -277,6 +279,18 @@ abstract final class X1ScreenTexts {
   /// 펜싱 통과 · 재발급 끝 · 복원 막힘 머리.
   static const String emergencyRestoreBlocked = '복원은 아직 열리지 않았습니다';
 
+  // 🆕 D9g3(설계 13 §8 R364 DG3 · DG4 · 표본 없음 = 사실 문장 · 하십시오체 · 줄표 0).
+  /// 펜싱 통과 · 재발급 끝 · 문 열림 · 복원 조립 있음 머리.
+  static const String emergencyRestoreTurn = '검증된 백업으로 복원할 차례입니다';
+
+  /// 복원 차례 고지.
+  static const String emergencyRestoreNotice =
+      '백업 저장소에서 가장 새 백업을 받아 네 가지로 확인한 뒤 이 폰에 놓습니다. '
+      '이 폰에 손상된 원장이 있으면 지우지 않고 따로 옮겨 둡니다.';
+
+  /// 문 열림 · 복원 조립 없음 머리(기기 id · 펜싱 설정 · 저장소 이름 · 금고 중 없는 것이 있다).
+  static const String emergencyRestoreUnassembled = '복원하려면 백업 저장소 연결이 필요합니다';
+
   /// 펜싱 카드 머리(대기).
   static const String fencingHeadline = '옛 폰 권한 만료 대기';
 
@@ -493,6 +507,15 @@ abstract final class X1ScreenTexts {
     X1PlanStepResultCodes.backupNotConfirmed => '바깥 저장소의 백업이 이 폰의 백업과 다릅니다',
     X1PlanStepResultCodes.retireNotMigrated =>
       '서버에 기기 은퇴 기능이 아직 없습니다 — 서버 이주 SQL 을 붙인 뒤 다시 하십시오',
+    // 🆕 D9g3(R364 DG3) — 비상 복원 엔진 로컬 코드(계약 등록 = 미결 427 · 하십시오체 · 줄표 0).
+    X1EmergencyRestoreCodes.closed => emergencyRestoreBlocked,
+    X1EmergencyRestoreCodes.reissueIncomplete => '키 재발급을 모두 기록한 뒤 복원하십시오',
+    X1EmergencyRestoreCodes.liveRefused =>
+      '이 폰의 원장은 손상이 아니라 앱 판이 맞지 않아 열리지 않았습니다. 앱을 갱신하십시오',
+    X1EmergencyRestoreCodes.dayStamped =>
+      '오늘 날짜가 받은 백업에 이미 찍혀 있습니다. 내일 다시 하십시오',
+    X1EmergencyRestoreCodes.reissueNotInVault =>
+      '재발급한 새 값이 이 폰 금고에 없습니다. 새 값을 넣은 뒤 다시 하십시오',
     _ => '진행하지 않았습니다',
   };
 }
@@ -879,6 +902,10 @@ class X1RecoveryFacts {
     this.trustedNowUtc,
     this.planReceiveRunnable = false,
     this.planReceiveClaimed = false,
+    this.emergencyRestoreOpen = kX1EmergencyRestoreOpen,
+    this.emergencyRestoreRunnable = false,
+    this.liveDamaged = false,
+    this.liveRefused = false,
   });
 
   /// 들어온 라우트의 갈래(복구가 있으면 복구 갈래가 이긴다).
@@ -932,6 +959,18 @@ class X1RecoveryFacts {
   /// 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 이 폰의 계획 받기가 클레임 바로 앞까지 갔다(원장 밖 표식 — 받기가 live 없음을 본 뒤에만
   /// 쓴다) · 복구 없음 ∧ live 있음 ∧ 이것 = 받다 꺼짐(놓았는데 복구 행 0).
   final bool planReceiveClaimed;
+
+  /// 🆕 D9g3(R364 DG4) — 비상 복원 문(기본 = core 문 상수 · 닫힘 — 시험만 true 로 길을 본다).
+  final bool emergencyRestoreOpen;
+
+  /// 🆕 D9g3(R364 DG4 · DG9) — 이 앱에 비상 복원 조립이 있다(기기 id · 펜싱 설정 · 저장소 이름 파일 · 금고 — 연결 자체는 누를 때 본다).
+  final bool emergencyRestoreRunnable;
+
+  /// 🆕 D9g3(R364 DG5 · 미결 322) — 이 폰 live 원장이 손상으로 열리지 않았다(여는 길이 붙인 이름표 · 원장 0 으로 읽는다).
+  final bool liveDamaged;
+
+  /// 🆕 D9g3(R364 DG5) — 이 폰 live 원장이 손상이 아닌 까닭으로 열리지 않았다(앱보다 새 판 · 이주 · 남의 파일 — 건드리지 않는다).
+  final bool liveRefused;
 }
 
 X1StepRow _recoveryRow(
@@ -1163,7 +1202,8 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
 /// 🆕 D9f2b2a(R348 · 374 ⓔ) — live 있음 ∧ 이 폰 받기가 클레임 앞까지 갔음 = 받다 꺼짐(이 폰이 놓은 live · 복구 행 0) → 같은 코드 · 머리 ·
 /// 고지 = 비상 이전 안내(🔴 놓은 원장을 지우는 길 0 그대로).
 X1RecoveryVm _planReceiveVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
-  if (f.liveExists) {
+  // 🆕 D9g3(R364 DG5) — 열리지 않은 live 도 «live 있음»(받기 = live 파일이 없을 때만).
+  if (f.liveExists || f.liveDamaged || f.liveRefused) {
     final bool cut = f.planReceiveClaimed;
     return X1RecoveryVm(
       headline: cut
@@ -1201,6 +1241,24 @@ X1RecoveryVm _emergencyVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
         headline: X1ScreenTexts.rejected(X1RestoreResultCodes.liveExists),
         level: UiLevel.blocked,
         reasonCode: X1RestoreResultCodes.liveExists,
+        kindLabel: kindLabel,
+        reissue: const <X1ReissueRow>[],
+        steps: const <X1StepRow>[],
+        lockedLabel: f.lockedLabel,
+        asOf: asOf,
+      );
+    }
+    // 🆕 D9g3(R364 DG5 · DG6) — 손상 아닌 거부 = 막힘(앱 갱신이 답) · 손상 = 문 열림일 때만 시작(문 닫힘 = 회수 뒤 받침 없는 길 0).
+    final String? refusedCode = f.liveRefused
+        ? X1EmergencyRestoreCodes.liveRefused
+        : f.liveDamaged && !f.emergencyRestoreOpen
+        ? X1EmergencyRestoreCodes.closed
+        : null;
+    if (refusedCode != null) {
+      return X1RecoveryVm(
+        headline: X1ScreenTexts.rejected(refusedCode),
+        level: UiLevel.blocked,
+        reasonCode: refusedCode,
         kindLabel: kindLabel,
         reissue: const <X1ReissueRow>[],
         steps: const <X1StepRow>[],
@@ -1250,6 +1308,13 @@ X1RecoveryVm _emergencyVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
   final bool passed = v?.passed ?? false;
   final String? fencingCode = v == null ? X1FencingResultCodes.waiting : v.code;
   final bool reissued = e.checklist.complete;
+  // 🆕 D9g3(R364 DG4) — 복원 차례 = 펜싱 통과 ∧ 재발급 끝 ∧ 문 열림 ∧ 조립 있음 ∧ 손상 아닌 거부 아님.
+  final bool restoreTurn =
+      passed &&
+      reissued &&
+      f.emergencyRestoreOpen &&
+      f.emergencyRestoreRunnable &&
+      !f.liveRefused;
   final (String headline, UiLevel level, String? code) = switch ((
     passed,
     reissued,
@@ -1265,6 +1330,21 @@ X1RecoveryVm _emergencyVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
       fencingCode,
     ),
     (true, false) => (X1ScreenTexts.emergencyReissue, UiLevel.act, null),
+    (true, true) when restoreTurn => (
+      X1ScreenTexts.emergencyRestoreTurn,
+      UiLevel.act,
+      null,
+    ),
+    (true, true) when f.emergencyRestoreOpen && f.liveRefused => (
+      X1ScreenTexts.rejected(X1EmergencyRestoreCodes.liveRefused),
+      UiLevel.blocked,
+      X1EmergencyRestoreCodes.liveRefused,
+    ),
+    (true, true) when f.emergencyRestoreOpen => (
+      X1ScreenTexts.emergencyRestoreUnassembled,
+      UiLevel.blocked,
+      null,
+    ),
     (true, true) => (
       X1ScreenTexts.emergencyRestoreBlocked,
       UiLevel.blocked,
@@ -1278,8 +1358,21 @@ X1RecoveryVm _emergencyVm(X1RecoveryFacts f, String kindLabel, AsOf asOf) {
     kindLabel: kindLabel,
     fencing: _fencingCard(v),
     reissue: x1ReissueRowsOf(e.runId, e.checklist, act: act),
-    steps: const <X1StepRow>[],
-    noticeText: passed && reissued ? X1ScreenTexts.planBlockedNotice : null,
+    // 🆕 D9g3(R364 DG4) — 복원 차례 = 복원 단계 행 하나(동작 = 계약 `x1RecoveryStep` · run_id = 비상 회수 판 · step = RESTORED).
+    steps: <X1StepRow>[
+      if (restoreTurn)
+        _recoveryRow(
+          RecoveryStep.restored,
+          state: X1ScreenTexts.stateTurn,
+          level: UiLevel.act,
+          action: act ? _recoveryStep(e.runId, RecoveryStep.restored) : null,
+        ),
+    ],
+    noticeText: restoreTurn
+        ? X1ScreenTexts.emergencyRestoreNotice
+        : passed && reissued
+        ? X1ScreenTexts.planBlockedNotice
+        : null,
     lockedLabel: f.lockedLabel,
     asOf: asOf,
   );

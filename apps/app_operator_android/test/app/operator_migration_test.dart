@@ -7,11 +7,14 @@
 //    sim 회수 행(결정 id `X1EMG-`) → 화면 = 펜싱 · 재발급 6행 · 재발급 = 값 → 지문만 · 이 폰 금고 옛 지문 = KEY_REUSED · live 있음 = 시작 0.
 // 🆕 D9g2(R361 GH2 ~ GH6 · 미결 428) — 옛 지문 = 회수 앞 금고 스냅숏(표식 폴더 · 결정 id · 지문만): 회수 뒤 이은 GitHub 토큰 = 받음 ·
 //    회수 앞 토큰 = KEY_REUSED(금고가 덮여도) · 표식 폴더 없음 = 지금 금고 · 못 씀 · 금고 못 읽음 = 회수 0 · 다시 시작 = 덮지 않음.
+// 🆕 D9g3(R364 DG5 ~ DG10 · 미결 429 · 322 · 430) — 손상 live = 던지지 않음(화면 · 시작 = 문 닫힘이면 회수 0) · 손상 아닌 거부 = X1_LIVE_REFUSED ·
+//    마지막 비상 회수 판의 RESTORED = 문 → live → 조립 → 430 금고 확인(망 0) → 원격 → 복원 몸통(갈아 끼움) · 자리 비움 · 접수 = 깨어남 알림 한 번.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException;
 import 'dart:math';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:app_operator_android/app/operator_migration.dart';
 import 'package:app_operator_android/app/operator_pledge.dart';
@@ -27,8 +30,10 @@ import 'package:core_engine/core_engine.dart'
         OperationsConfig,
         ReissueItem,
         SecretId,
+        RecoveryStep,
         SecretVaultError,
         TrustedClock,
+        X1EmergencyRestoreCodes,
         X1ScreenTexts,
         kX1D03Card,
         kX1EmergencyRevokeKind,
@@ -36,14 +41,36 @@ import 'package:core_engine/core_engine.dart'
         secretFingerprint;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
-    show SupabaseAuth, SupabaseLeaseRpc, SupabaseX1Emergency;
+    show
+        ArchiveRemote,
+        GithubArchiveRepoFile,
+        LedgerOpenRefusal,
+        SqliteX1EmergencyRestorer,
+        SqliteX1EmergencyStore,
+        SupabaseAuth,
+        SupabaseLeaseRpc,
+        SupabaseX1Emergency,
+        X1EmergencyRestoreResult;
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
 
 import '../engine/support.dart';
+
+/// 🆕 D9g3(R364) — 원격 원천 자리(복원 몸통을 갈아 끼우므로 읽히면 안 된다).
+class _NoRemote implements ArchiveRemote {
+  @override
+  Future<Uint8List?> read(String path) => throw StateError('읽으면 안 된다');
+  @override
+  Future<List<String>> list(String dir) => throw StateError('읽으면 안 된다');
+  @override
+  Future<void> commit(
+    Map<String, Uint8List> files, {
+    required String message,
+  }) => throw StateError('쓰면 안 된다');
+}
 
 class _Trusted implements TrustedClock {
   _Trusted(this.at);
@@ -444,7 +471,12 @@ void main() {
 
     // 🆕 D9g2(R361) — [markers] = 표식 폴더(원장 묶음을 그 폴더로 다시 연다 · 스냅숏 자리) · [github] = 회수 앞 금고 GitHub 토큰.
     ({OperatorRuntime rt, SupabaseX1Emergency flow, List<http.Request> calls})
-    rig({String? markers, String? github}) {
+    rig({
+      String? markers,
+      String? github,
+      OperationsConfig? ops,
+      GithubArchiveRepoFile? repo,
+    }) {
       if (markers != null) {
         files.close();
         files = LedgerFiles.open(
@@ -507,6 +539,8 @@ void main() {
         deviceId: 'dev-new',
         vault: vault,
         x1Emergency: flow,
+        operations: ops,
+        githubArchiveRepo: repo,
       );
       return (rt: r, flow: flow, calls: calls);
     }
@@ -846,6 +880,433 @@ void main() {
           expect(File('$markers/$kX1EmergencyPriorFile').existsSync(), isFalse);
         },
       );
+    });
+
+    group('🆕 D9g3(R364) 비상 복원 조립 · 손상 live', () {
+      const String rec = 'rec-2027-02-10-1';
+      final OperationsConfig ops = OperationsConfig.fromJson(<String, Object?>{
+        'migration': <String, Object?>{'fencing_margin_minutes': 10},
+      });
+      final Map<String, String> restored = <String, String>{
+        'run_id': rec,
+        'step': RecoveryStep.restored.wire,
+      };
+
+      /// live 를 만든 뒤 [spoil] 로 망가뜨리고 같은 폴더를 다시 연다(손상 = SQLite 파일이 아님 · 거부 = 낮은 판).
+      void spoilLive(void Function(File f) spoil) {
+        live();
+        final String dir = files.directory;
+        files.close();
+        spoil(File('$dir/${LedgerFile.live.fileName}'));
+        files = LedgerFiles.open(dir, clock: clock);
+      }
+
+      void damage() => spoilLive(
+        (File f) =>
+            f.writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true),
+      );
+
+      void refuse() => spoilLive((File f) {
+        final Database db = sqlite3.open(f.path);
+        try {
+          db.execute('UPDATE schema_version SET version = 0');
+        } finally {
+          db.close();
+        }
+      });
+
+      int revokeRows() => files.sim.select(
+        'SELECT 1 FROM command_inbox WHERE kind = ?',
+        <Object?>[kX1EmergencyRevokeKind],
+      ).length;
+
+      /// 비상 회수 행 하나.
+      void recordRun() => SqliteX1EmergencyStore(files.sim).recordRevoked(
+        runId: rec,
+        decisionId: 'X1EMG-1',
+        operatorEpoch: 3,
+        revokedAtUtc: DateTime.utc(2027, 2, 9),
+        newCodeHash: 'sha256:${'a' * 32}:${'b' * 64}',
+      );
+
+      /// 비상 회수 행 + 재발급 KIS 새 지문 [kis].
+      void recordRunWithKis(String kis) {
+        recordRun();
+        expect(
+          SqliteX1EmergencyStore(files.sim).recordReissue(
+            runId: rec,
+            item: ReissueItem.kisAppKey,
+            fingerprint: kis,
+            priorFingerprints: const <String>{},
+            trustedNowUtc: DateTime.utc(2027, 2, 10),
+          ),
+          isNull,
+        );
+      }
+
+      test('🔴 손상 live = 화면이 던지지 않는다 · 문 닫힘 = X1_EMERGENCY_RESTORE_CLOSED · 시작 0 · 시작 동작 = 회수 0 · 망 0', () async {
+        damage();
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig();
+        final X1RecoveryVm vm = await first(
+          OperatorMigrationRepository(g.rt).watchEmergencyRecovery(),
+        );
+        expect(vm.reasonCode, X1EmergencyRestoreCodes.closed);
+        expect(vm.headline, X1ScreenTexts.emergencyRestoreBlocked);
+        expect(vm.startAction, isNull);
+        g.flow.confirmCard(newCode(g.flow));
+        final _Draft old = _Draft('ABCD-EFGH-JKLM-NPQR-STUV');
+        g.rt.secrets.attachX1RecoveryCode(old);
+        expect(
+          (await actions(g.rt).run(SafetyActionId.x1EmergencyStart)).reasonCode,
+          X1EmergencyRestoreCodes.closed,
+        );
+        expect(old.value, isNull);
+        expect(g.calls, isEmpty);
+        expect(revokeRows(), 0);
+      });
+
+      test('🔴 손상 live · 문 열림 = 시작이 회수까지 간다(복원기가 옮겨 둘 자리)', () async {
+        damage();
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig();
+        g.flow.confirmCard(newCode(g.flow));
+        g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+        final SafetyActionResult r = await OperatorMigrationActions(
+          g.rt,
+          Random(7),
+          restoreOpen: true,
+        ).run(SafetyActionId.x1EmergencyStart, const <String, String>{});
+        expect((r.level, r.reasonCode), (UiLevel.ok, null));
+        expect(revokeRows(), 1);
+      });
+
+      test(
+        '🔴 손상 아닌 거부(낮은 판) = X1_LIVE_REFUSED(화면 · 시작 · 문 열림이어도) · 회수 0 · 망 0',
+        () async {
+          refuse();
+          final ({
+            OperatorRuntime rt,
+            SupabaseX1Emergency flow,
+            List<http.Request> calls,
+          })
+          g = rig();
+          final X1RecoveryVm vm = await first(
+            OperatorMigrationRepository(g.rt).watchEmergencyRecovery(),
+          );
+          expect(vm.reasonCode, X1EmergencyRestoreCodes.liveRefused);
+          expect(vm.startAction, isNull);
+          g.flow.confirmCard(newCode(g.flow));
+          for (final bool open in <bool>[false, true]) {
+            final _Draft old = _Draft('ABCD-EFGH-JKLM-NPQR-STUV');
+            g.rt.secrets.attachX1RecoveryCode(old);
+            expect(
+              (await OperatorMigrationActions(
+                    g.rt,
+                    Random(7),
+                    restoreOpen: open,
+                  ).run(
+                    SafetyActionId.x1EmergencyStart,
+                    const <String, String>{},
+                  ))
+                  .reasonCode,
+              X1EmergencyRestoreCodes.liveRefused,
+              reason: '$open',
+            );
+            expect(old.value, isNull);
+          }
+          expect(g.calls, isEmpty);
+          expect(revokeRows(), 0);
+        },
+      );
+
+      test('조립 판정 = 기기 id · 펜싱 설정 · 저장소 이름 자리 · 금고(망 0)', () {
+        final GithubArchiveRepoFile repo = GithubArchiveRepoFile(
+          '${tempLedgerDir().path}/repo.json',
+        );
+        expect(x1EmergencyRestoreAssembled(rig().rt), isFalse);
+        expect(x1EmergencyRestoreAssembled(rig(ops: ops).rt), isFalse);
+        expect(x1EmergencyRestoreAssembled(rig(repo: repo).rt), isFalse);
+        expect(
+          x1EmergencyRestoreAssembled(rig(ops: ops, repo: repo).rt),
+          isTrue,
+        );
+      });
+
+      group('RESTORED = 비상 복원', () {
+        late List<
+          (SqliteX1EmergencyRestorer, OperatingMode, LedgerOpenRefusal?)
+        >
+        bodyCalls;
+        late int remoteCalls;
+        late X1EmergencyRestoreResult answer;
+        Completer<void>? gate;
+        setUp(() {
+          bodyCalls =
+              <
+                (SqliteX1EmergencyRestorer, OperatingMode, LedgerOpenRefusal?)
+              >[];
+          remoteCalls = 0;
+          answer = (runId: 'run-r364', code: null, quarantinedTo: null);
+          gate = null;
+        });
+
+        OperatorMigrationActions acts(
+          OperatorRuntime r, {
+          bool open = true,
+          bool remote = true,
+        }) => OperatorMigrationActions(
+          r,
+          Random(7),
+          restoreOpen: open,
+          restoreRemote: (http.Client c) async {
+            remoteCalls++;
+            return remote ? _NoRemote() : null;
+          },
+          restoreHttp: () =>
+              MockClient((http.Request q) async => throw StateError('망 0')),
+          restoreBody:
+              (
+                SqliteX1EmergencyRestorer x,
+                OperatingMode m,
+                LedgerOpenRefusal? refusal,
+              ) async {
+                bodyCalls.add((x, m, refusal));
+                // 복원기가 쓰는 자리를 흉내 — 끝나면 비워져야 한다.
+                Directory('${files.directory}/$kX1EmergencyInboxDir')
+                    .createSync(recursive: true);
+                Directory('${files.directory}/$kX1EmergencyScratchDir')
+                    .createSync(recursive: true);
+                await gate?.future;
+                return answer;
+              },
+        );
+
+        void noDirs() {
+          for (final String d in <String>[
+            kX1EmergencyInboxDir,
+            kX1EmergencyScratchDir,
+          ]) {
+            expect(
+              Directory('${files.directory}/$d').existsSync(),
+              isFalse,
+              reason: d,
+            );
+          }
+        }
+
+        test(
+          '🔴 문 닫힘(운영 기본) = X1_EMERGENCY_RESTORE_CLOSED · 원격 · 몸통 0',
+          () async {
+            recordRunWithKis(secretFingerprint('PS${'k' * 34}'));
+            final OperatorRuntime r = rig(ops: ops).rt;
+            final SafetyActionResult res = await OperatorMigrationActions(
+              r,
+              Random(7),
+            ).run(SafetyActionId.x1RecoveryStep, restored);
+            expect(res.reasonCode, X1EmergencyRestoreCodes.closed);
+            expect(res.headline, X1ScreenTexts.emergencyRestoreBlocked);
+            expect((remoteCalls, bodyCalls.length), (0, 0));
+            expect(r.x1EmergencyRestored.value, 0);
+          },
+        );
+
+        test('🔴 접수 = 몸통 한 번(기기 · 원장 폴더 · 모드 · 거부 0) · 자리 비움 · 깨어남 알림 한 번 · 결과 글자 = 엔진', () async {
+          recordRunWithKis(secretFingerprint('PS${'k' * 34}'));
+          final OperatorRuntime r = rig(ops: ops).rt;
+          int wakes = 0;
+          r.attachWake(() async => wakes++);
+          final SafetyActionResult res = await acts(r)
+              .run(SafetyActionId.x1RecoveryStep, restored);
+          expect((res.level, res.reasonCode), (UiLevel.ok, null));
+          expect(
+            res.headline,
+            X1ScreenTexts.accepted(SafetyActionId.x1RecoveryStep),
+          );
+          final (
+            SqliteX1EmergencyRestorer x,
+            OperatingMode m,
+            LedgerOpenRefusal? f,
+          ) = bodyCalls.single;
+          expect(x.toString(), 'SqliteX1EmergencyRestorer(dev-new)');
+          expect(x.open, isTrue);
+          expect(m, OperatingMode.autoTrade);
+          expect(f, isNull);
+          expect(remoteCalls, 1);
+          noDirs();
+          expect(r.x1EmergencyRestored.value, 1);
+          // 🔴 접수 = 엔진 깨어남 한 번(런타임이 알림을 듣는다 · 기다리지 않는다).
+          await Future<void>.delayed(Duration.zero);
+          expect(wakes, 1);
+        });
+
+        test('🔴 손상 live = 몸통에 거부 cause 를 넘긴다(손상 · 복원기가 옮겨 둔다)', () async {
+          recordRun();
+          damage();
+          final OperatorRuntime r = rig(ops: ops).rt;
+          expect(
+            (await acts(
+              r,
+            ).run(SafetyActionId.x1RecoveryStep, restored)).reasonCode,
+            isNull,
+          );
+          expect(bodyCalls.single.$3?.damaged, isTrue);
+        });
+
+        test('멀쩡한 live = X1_LIVE_EXISTS · 몸통 0', () async {
+          recordRun();
+          live();
+          final OperatorRuntime r = rig(ops: ops).rt;
+          expect(
+            (await acts(
+              r,
+            ).run(SafetyActionId.x1RecoveryStep, restored)).reasonCode,
+            X1RestoreResultCodes.liveExists,
+          );
+          expect(bodyCalls, isEmpty);
+        });
+
+        test('손상 아닌 거부 = X1_LIVE_REFUSED · 몸통 0', () async {
+          recordRun();
+          refuse();
+          final OperatorRuntime r = rig(ops: ops).rt;
+          expect(
+            (await acts(
+              r,
+            ).run(SafetyActionId.x1RecoveryStep, restored)).reasonCode,
+            X1EmergencyRestoreCodes.liveRefused,
+          );
+          expect(bodyCalls, isEmpty);
+        });
+
+        test('🔴 430 — 재발급 새 지문이 이 폰 금고에 없음 = X1_REISSUE_NOT_IN_VAULT · 원격 · 몸통 0 · 확인만 항목은 안 본다', () async {
+          recordRunWithKis(secretFingerprint('PS${'n' * 34}'));
+          expect(
+            SqliteX1EmergencyStore(files.sim).recordReissue(
+              runId: rec,
+              item: ReissueItem.supabaseSession,
+              fingerprint: null,
+              priorFingerprints: const <String>{},
+              trustedNowUtc: DateTime.utc(2027, 2, 10),
+            ),
+            isNull,
+          );
+          final OperatorRuntime r = rig(ops: ops).rt;
+          final SafetyActionResult res = await acts(r)
+              .run(SafetyActionId.x1RecoveryStep, restored);
+          expect(res.reasonCode, X1EmergencyRestoreCodes.reissueNotInVault);
+          expect(
+            res.headline,
+            X1ScreenTexts.rejected(X1EmergencyRestoreCodes.reissueNotInVault),
+          );
+          expect((remoteCalls, bodyCalls.length), (0, 0));
+          // 금고에 새 값을 넣으면 통과.
+          await r.vault!.write(SecretId('kis.live.app_key'), 'PS${'n' * 34}');
+          expect(
+            (await acts(
+              r,
+            ).run(SafetyActionId.x1RecoveryStep, restored)).reasonCode,
+            isNull,
+          );
+          expect(bodyCalls, hasLength(1));
+        });
+
+        test(
+          '🔴 조립 없음 — 펜싱 설정 없음 = 막힘 오류 · 원격 연결 없음 = 막힘 오류(자리 비움) · 몸통 0',
+          () async {
+            recordRun();
+            await expectLater(
+              acts(rig().rt).run(SafetyActionId.x1RecoveryStep, restored),
+              throwsUnsupportedError,
+            );
+            await expectLater(
+              acts(
+                rig(ops: ops).rt,
+                remote: false,
+              ).run(SafetyActionId.x1RecoveryStep, restored),
+              throwsUnsupportedError,
+            );
+            expect(remoteCalls, 1);
+            expect(bodyCalls, isEmpty);
+            noDirs();
+          },
+        );
+
+        test('몸통 거부 = 그 글자 · 깨어남 0 · 자리 비움', () async {
+          recordRun();
+          answer = (
+            runId: null,
+            code: X1EmergencyRestoreCodes.dayStamped,
+            quarantinedTo: null,
+          );
+          final OperatorRuntime r = rig(ops: ops).rt;
+          final SafetyActionResult res = await acts(r)
+              .run(SafetyActionId.x1RecoveryStep, restored);
+          expect(res.reasonCode, X1EmergencyRestoreCodes.dayStamped);
+          expect(
+            res.headline,
+            X1ScreenTexts.rejected(X1EmergencyRestoreCodes.dayStamped),
+          );
+          expect(r.x1EmergencyRestored.value, 0);
+          noDirs();
+        });
+
+        test('🔴 겹쳐 누름 = 같은 한 번(몸통 1) · 끝나면 다시 누를 수 있다', () async {
+          recordRun();
+          final OperatorRuntime r = rig(ops: ops).rt;
+          final OperatorMigrationActions a = acts(r);
+          gate = Completer<void>();
+          final Future<SafetyActionResult> one = a.run(
+            SafetyActionId.x1RecoveryStep,
+            restored,
+          );
+          final Future<SafetyActionResult> two = a.run(
+            SafetyActionId.x1RecoveryStep,
+            restored,
+          );
+          await Future<void>.delayed(Duration.zero);
+          gate!.complete();
+          expect(identical(await one, await two), isTrue);
+          expect(bodyCalls, hasLength(1));
+          gate = null;
+          await a.run(SafetyActionId.x1RecoveryStep, restored);
+          expect(bodyCalls, hasLength(2));
+        });
+
+        test('다른 판의 RESTORED = 앞 길 그대로(live 없음 = StateError · 몸통 0)', () async {
+          recordRun();
+          await expectLater(
+            acts(rig(ops: ops).rt).run(
+              SafetyActionId.x1RecoveryStep,
+              <String, String>{'run_id': 'rec-x', 'step': 'RESTORED'},
+            ),
+            throwsStateError,
+          );
+          expect(bodyCalls, isEmpty);
+        });
+
+        test('🔴 접수 알림 = 화면이 live 를 다시 찾는다(놓은 원장 = X1_LIVE_EXISTS)', () async {
+          final OperatorRuntime r = rig(ops: ops).rt;
+          final StreamIterator<X1RecoveryVm> it = StreamIterator<X1RecoveryVm>(
+            OperatorMigrationRepository(r).watchEmergencyRecovery(),
+          );
+          addTearDown(it.cancel);
+          expect(await it.moveNext(), isTrue);
+          expect(it.current.startAction?.id, SafetyActionId.x1EmergencyStart);
+          live();
+          r.x1EmergencyRestored.value++;
+          expect(await it.moveNext(), isTrue);
+          expect(it.current.reasonCode, X1RestoreResultCodes.liveExists);
+        });
+      });
     });
   });
 }
