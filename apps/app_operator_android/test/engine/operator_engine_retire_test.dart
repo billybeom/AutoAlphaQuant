@@ -20,8 +20,12 @@ void main() {
 
   final FakeClock clock = FakeClock(kst(2026, 11, 16, 9, 30));
 
-  /// 옛 폰 'dev-1' 계획 이전을 [through] 단계 끝까지(마지막 = 들어감만이면 [lastEnteredOnly]).
-  void walk(Database db, String through, {bool lastEnteredOnly = false}) {
+  /// 옛 폰 'dev-1' 계획 이전을 [through] 앞 단계까지 끝내고 [through] 는 [last] 상태들만(기본 = 들어감 → 끝남).
+  void walk(
+    Database db,
+    String through, {
+    List<String> last = const <String>['ENTERED', 'DONE'],
+  }) {
     db.execute(
       'INSERT INTO migration_run (run_id, kind, role, device_id, operator_epoch, decision_id, started_at) '
       "VALUES ('mig-1', 'PLAN', 'OLD_DEVICE', 'dev-1', 1, 'd', '2026-11-15T01:00:00.000Z')",
@@ -36,7 +40,7 @@ void main() {
         '2026-11-15T01:${(m++).toString().padLeft(2, '0')}:00.000Z',
       ],
     );
-    for (final String s in <String>[
+    const List<String> all = <String>[
       'FREEZE',
       'ORDERS_CLEARED',
       'RECON_ZERO',
@@ -45,11 +49,15 @@ void main() {
       'KEYS_DELETED',
       'RETIRED',
       'SERVICE_STOPPED',
-    ]) {
+    ];
+    final int at = all.indexOf(through);
+    expect(at, isNonNegative, reason: through);
+    for (final String s in all.sublist(0, at)) {
       step(s, 'ENTERED');
-      if (s == through && lastEnteredOnly) return;
       step(s, 'DONE');
-      if (s == through) return;
+    }
+    for (final String state in last) {
+      step(through, state);
     }
   }
 
@@ -103,14 +111,14 @@ void main() {
   );
 
   test('🔴 DEMOTED 끝 · 7단계(RETIRED) 끝 · 8단계 들어감만 = 아직(FGS 그대로)', () async {
-    for (final (String through, bool enteredOnly) in <(String, bool)>[
-      ('DEMOTED', false),
-      ('RETIRED', false),
-      ('SERVICE_STOPPED', true),
+    for (final (String through, List<String> last) in <(String, List<String>)>[
+      ('DEMOTED', <String>['ENTERED', 'DONE']),
+      ('RETIRED', <String>['ENTERED', 'DONE']),
+      ('SERVICE_STOPPED', <String>['ENTERED']),
     ]) {
       final r = rig();
       await r.engine.wake();
-      walk(r.files.liveIfExists()!, through, lastEnteredOnly: enteredOnly);
+      walk(r.files.liveIfExists()!, through, last: last);
       final EngineWakeReport w = await r.engine.wake();
       expect((w.boot as EngineRejected).triggered, <String>[
         'X1_DEMOTED',
