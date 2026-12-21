@@ -348,6 +348,37 @@ void main() {
       expect(native.service, isFalse);
     });
 
+    test('은퇴한 기기 — 실제 조립(startOperatorPlatform)에서도 같다', () async {
+      seed();
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      final OperatorEngineHost? h = await startOperatorPlatform(
+        runtime: OperatorRuntime(
+          files: files,
+          clock: clock,
+          trusted: offline(),
+        ),
+        refusal: refusal,
+        platform: AndroidOps(),
+      );
+      await h!.wakeNow();
+      expect(native.posts, 1);
+      breakStatus();
+      await h.wakeNow();
+      expect(text(), contains(EngineWakeText.stale), reason: '은퇴 전 = 말한다');
+      await h.retire();
+      native.last = remembered(level: UiLevel.ok);
+      final int before = native.posts;
+      mendStatus();
+      await h.wakeNow();
+      expect(native.posts, before + 1, reason: '표면이 살아 있다(대조)');
+      await h.retire();
+      breakStatus();
+      await h.wakeNow();
+      expect(native.posts, before + 1);
+      expect(native.service, isFalse);
+    });
+
     test('화면 상태만 바꾸지 못함 = FGS 는 이미 새것 → 말하지 않는다', () async {
       seed();
       final LedgerFiles files = openFiles(engineDir, clock);
@@ -436,6 +467,28 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
       expect(text(), contains(LedgerOpenRefusalText.keepData));
+    });
+
+    test('실행 묶음은 섰지만 실전 원장이 거부됨 = 방금 말한 거부를 덮지 않는다', () async {
+      seed();
+      writeLiveMode(engineDir, clock).close();
+      sql(LedgerFile.live, 'PRAGMA application_id = 1');
+      native
+        ..last = remembered(level: UiLevel.ok)
+        ..fails.add('arm');
+      final LedgerFiles files = openFiles(engineDir, clock);
+      addTearDown(files.close);
+      await expectLater(
+        startOperatorPlatform(
+          runtime: OperatorRuntime(files: files, clock: clock),
+          refusal: refusal,
+          platform: AndroidOps(),
+        ),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(refusal.value?.file, LedgerFile.live);
+      expect(text(), contains(LedgerOpenRefusalText.keepData));
+      expect(native.posts, 1);
     });
 
     test('앞 프로세스의 거부 — 이번에 열렸으면 덮는다 · 열어 보지 못했으면 그대로', () async {
