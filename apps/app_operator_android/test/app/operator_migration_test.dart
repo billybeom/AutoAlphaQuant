@@ -20,6 +20,7 @@ import 'package:app_operator_android/app/operator_migration.dart';
 import 'package:app_operator_android/app/operator_pledge.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_safety.dart';
+import 'package:app_operator_android/app/operator_shell.dart';
 import 'package:app_operator_android/app/operator_view.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/secret/secret_handoff.dart'
@@ -27,6 +28,7 @@ import 'package:app_operator_android/secret/secret_handoff.dart'
 import 'package:core_engine/core_engine.dart'
     show
         BiometricOutcome,
+        LedgerOpenKind,
         OperationsConfig,
         ReissueItem,
         SecretId,
@@ -36,6 +38,7 @@ import 'package:core_engine/core_engine.dart'
         X1EmergencyRestoreCodes,
         X1ScreenTexts,
         kX1D03Card,
+        kX1EmergencyRestoreOpen,
         kX1EmergencyRevokeKind,
         kX1ReissueRecordKind,
         secretFingerprint;
@@ -52,10 +55,11 @@ import 'package:data_sync/data_sync.dart'
         SupabaseX1Emergency,
         X1EmergencyRestoreResult;
 import 'package:domain_contracts/domain_contracts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
+import 'package:sqlite3/sqlite3.dart' show Database, SqliteException, sqlite3;
 
 import '../engine/support.dart';
 
@@ -556,7 +560,7 @@ void main() {
         SupabaseX1Emergency flow,
         List<http.Request> calls,
       })
-      g = rig();
+      g = rig(markers: tempLedgerDir().path);
       final OperatorMigrationRepository repo = OperatorMigrationRepository(
         g.rt,
       );
@@ -613,22 +617,21 @@ void main() {
         'item': 'KIS_APP_KEY',
       });
 
-      // 이 폰 금고의 옛 앱키와 같은 값 = KEY_REUSED · 칸 비움 · 행 0.
-      final _Draft v = _Draft(oldKis);
-      g.rt.secrets.attachX1Reissue(v);
+      // 🆕 R367(439) — 기록 = 금고의 지금 값: 회수 앞 옛 앱키 그대로 = KEY_REUSED · 행 0.
+      final SecretId kisId = SecretId('kis.live.app_key');
       expect(
         (await a.run(record.id, args: record.args)).reasonCode,
         X1ReissueResultCodes.keyReused,
       );
-      expect(v.value, isNull);
-      // 칸 비어 있음 = 지문 필요.
+      // 금고 칸 비어 있음 = 지문 필요.
+      await g.rt.vault!.delete(kisId);
       expect(
         (await a.run(record.id, args: record.args)).reasonCode,
         X1ReissueResultCodes.fingerprintRequired,
       );
-      // 새 값 = 받음 · 지문만.
+      // 새 값이 금고에 있음 = 받음 · 지문만.
       final String fresh = 'PS${'n' * 34}';
-      v.value = fresh;
+      await g.rt.vault!.write(kisId, fresh);
       expect((await a.run(record.id, args: record.args)).reasonCode, isNull);
       final List<Map<String, Object?>> rows = <Map<String, Object?>>[
         for (final r in files.sim.select(
@@ -645,7 +648,7 @@ void main() {
       ]);
       expect(dump, isNot(contains(fresh)));
       expect(dump, isNot(contains('ABCDEFGHJKLMNPQRSTUV')));
-      // 확인만 항목(값 칸 무시) · 신뢰 시각 모름 = 거부.
+      // 확인만 항목(금고를 보지 않는다) · 신뢰 시각 모름 = 거부.
       trusted.at = null;
       expect(
         (await a.run(
@@ -655,7 +658,6 @@ void main() {
         SafetyCommonResultCodes.trustedTimeUnknown,
       );
       trusted.at = DateTime.utc(2027, 2, 10, 1);
-      v.value = 'ignored';
       expect(
         (await a.run(
           SafetyActionId.x1ReissueRecord,
@@ -663,7 +665,6 @@ void main() {
         )).reasonCode,
         isNull,
       );
-      expect(v.value, isNull);
       final X1RecoveryVm after = await first(repo.watchEmergencyRecovery());
       expect(
         after.reissue
@@ -741,7 +742,7 @@ void main() {
         String runId,
         String value,
       ) async {
-        r.secrets.attachX1Reissue(_Draft(value));
+        await vaultOf(r).write(SecretId('github.archive_token'), value);
         return (await actions(r).run(
           SafetyActionId.x1ReissueRecord,
           args: <String, String>{'run_id': runId, 'item': 'GITHUB_PAT'},
@@ -789,7 +790,6 @@ void main() {
           secretFingerprint(t1),
         );
         // 회수 앞 금고의 KIS 옛 앱키 = 그대로 KEY_REUSED(한 규칙 GH4).
-        g.rt.secrets.attachX1Reissue(_Draft(oldKis));
         expect(
           (await actions(g.rt).run(
             SafetyActionId.x1ReissueRecord,
@@ -816,28 +816,23 @@ void main() {
         g = rig(markers: tempLedgerDir().path, github: t0);
         final String runId = await start(g);
         await vaultOf(g.rt).write(SecretId('github.archive_token'), t1);
+        // 옛 토큰을 도로 넣음 = 스냅숏이 잡는다.
         expect(await reissue(g.rt, runId, t0), X1ReissueResultCodes.keyReused);
         expect(await reissue(g.rt, runId, t1), isNull);
       });
 
-      test(
-        '표식 폴더 없음 = 스냅숏 0 · 옛 지문 = 지금 금고(오늘 규칙 · GH5 — 더 느슨해지는 길 0)',
-        () async {
-          final ({
-            OperatorRuntime rt,
-            SupabaseX1Emergency flow,
-            List<http.Request> calls,
-          })
-          g = rig();
-          final String runId = await start(g);
-          await vaultOf(g.rt).write(SecretId('github.archive_token'), t1);
-          expect(
-            await reissue(g.rt, runId, t1),
-            X1ReissueResultCodes.keyReused,
-          );
-          expect(await reissue(g.rt, runId, t2), isNull);
-        },
-      );
+      test('표식 폴더 없음 = 스냅숏 0 · 옛 지문 = 지금 금고(GH5) → 금고에 있는 값은 늘 KEY_REUSED(R367 — 재발급 칸이 스냅숏을 먼저 둔다)', () async {
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig();
+        final String runId = await start(g);
+        for (final String t in <String>[t1, t2]) {
+          expect(await reissue(g.rt, runId, t), X1ReissueResultCodes.keyReused);
+        }
+      });
 
       test(
         '🔴 스냅숏을 못 씀 · 금고 못 읽음 = 던진다 · 회수 부름 0 · 회수 행 0 · 옛 코드 칸 비움',
@@ -968,6 +963,86 @@ void main() {
         expect(old.value, isNull);
         expect(g.calls, isEmpty);
         expect(revokeRows(), 0);
+      });
+
+      test('🔴 R367 — 문 기본값 = core 닫힘 상수(읽기 · 동작) · 손상 live · 문 열림 = 화면이 시작 · 복구 코드 칸을 준다', () async {
+        expect(kX1EmergencyRestoreOpen, isFalse);
+        damage();
+        final OperatorRuntime r = rig(ops: ops).rt;
+        expect(
+          OperatorMigrationRepository(r).emergencyRestoreOpen,
+          kX1EmergencyRestoreOpen,
+        );
+        final X1RecoveryVm vm = await first(
+          OperatorMigrationRepository(
+            r,
+            emergencyRestoreOpen: true,
+          ).watchEmergencyRecovery(),
+        );
+        expect(vm.startAction?.id, SafetyActionId.x1EmergencyStart);
+        expect(vm.recoveryCodeSlotId, X1SlotIds.recoveryCode);
+      });
+
+      test('🔴 R367 — 셸 배선: 문 한 원천을 화면 읽기 · 안전 동작이 같이 본다(운영 = 닫힘 · 갈아 끼움 = 열림) · 손상 live 시작', () async {
+        damage();
+        for (final bool open in <bool>[false, true]) {
+          final ({
+            OperatorRuntime rt,
+            SupabaseX1Emergency flow,
+            List<http.Request> calls,
+          })
+          g = rig();
+          final ProviderContainer c = ProviderContainer(
+            overrides: <Override>[
+              ...operatorShellOverrides(g.rt),
+              if (open) operatorX1EmergencyDoorProvider.overrideWithValue(true),
+            ],
+          );
+          addTearDown(c.dispose);
+          expect(c.read(operatorMigrationProvider).emergencyRestoreOpen, open);
+          g.flow.confirmCard(newCode(g.flow));
+          g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+          expect(
+            (await c
+                    .read(operatorSafetyActionsProvider)
+                    .run(SafetyActionId.x1EmergencyStart))
+                .reasonCode,
+            open ? isNull : X1EmergencyRestoreCodes.closed,
+          );
+          expect(revokeRows(), open ? 1 : 0);
+        }
+      });
+
+      test('🔴 R367 — 거부 화면 비상 링크 = 문 ∧ 실계좌 ∧ 손상 · 하나라도 아니면 0', () {
+        LedgerOpenRefused of(
+          LedgerFile f,
+          LedgerOpenKind k, {
+          bool bad = true,
+        }) => LedgerOpenRefused(
+          f,
+          LedgerOpenRefusal(
+            k,
+            'x',
+            cause: bad
+                ? SqliteException(extendedResultCode: 26, message: 'x')
+                : null,
+          ),
+        );
+        final LedgerOpenRefused damaged = of(
+          LedgerFile.live,
+          LedgerOpenKind.openFailed,
+        );
+        expect(x1EmergencyLinkShown(damaged, door: true), isTrue);
+        expect(x1EmergencyLinkShown(damaged, door: false), isFalse);
+        expect(x1EmergencyLinkShown(null, door: true), isFalse);
+        for (final LedgerOpenRefused r in <LedgerOpenRefused>[
+          of(LedgerFile.sim, LedgerOpenKind.openFailed),
+          of(LedgerFile.live, LedgerOpenKind.openFailed, bad: false),
+          of(LedgerFile.live, LedgerOpenKind.newerThanApp),
+          LedgerOpenRefused(LedgerFile.live, StateError('x')),
+        ]) {
+          expect(x1EmergencyLinkShown(r, door: true), isFalse, reason: r.code);
+        }
       });
 
       test('🔴 손상 live · 문 열림 = 시작이 회수까지 간다(복원기가 옮겨 둘 자리)', () async {

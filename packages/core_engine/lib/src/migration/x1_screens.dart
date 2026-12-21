@@ -335,11 +335,33 @@ abstract final class X1ScreenTexts {
   /// 새 카드 확인됨.
   static const String newCardConfirmed = '새 복구 카드를 확인했습니다';
 
-  /// 재발급 값 칸 이름.
-  static const String reissueInputLabel = '새로 받은 값';
+  // 🆕 R367(미결 439) — 재발급 칸 = 확인을 통과한 새 값을 이 폰 금고에 먼저 넣고, 기록은 금고 값의 지문으로 한다(하십시오체 · 줄표 0).
+  /// 재발급 칸 안내([item] = 지금 차례).
+  static String reissueStoreGuide(ReissueItem item) {
+    final String what = switch (item) {
+      ReissueItem.kisAppKey => '실전 위탁 계좌의 새 앱키, 시크릿, 계좌번호를',
+      ReissueItem.watchdogPingKey => 'healthchecks.io 의 API 키와 새로 만든 핑 키를',
+      ReissueItem.githubPat => '백업 저장소 이름과 새로 만든 토큰을',
+      ReissueItem.messengerToken ||
+      ReissueItem.supabaseSession ||
+      ReissueItem.googleAccess => '새로 받은 값을',
+    };
+    return '$what 붙여 넣고 «$reissueStoreButton»을 누르십시오. '
+        '확인을 통과한 값만 이 폰 금고에 저장합니다.';
+  }
 
-  /// 재발급 값 칸 안내.
-  static const String reissueInputGuide = '값은 지문만 남기고 저장하지 않습니다';
+  /// 재발급 칸 버튼.
+  static const String reissueStoreButton = '확인하고 저장';
+
+  /// 새 값이 이미 금고에 있다(기록할 차례).
+  static const String reissueStored =
+      '새 값이 이 폰 금고에 있습니다. «$reissueRecord»을 누르십시오.';
+
+  /// 칸이 덜 찼다(망 0 · 저장 0).
+  static const String reissueIncomplete = '빈 칸이 있습니다. 새로 받은 값을 모두 붙여 넣으십시오.';
+
+  /// 확인이 끝나지 않았다(그 밖의 오류).
+  static const String reissueUnfinished = '확인을 끝내지 못했습니다. 다시 하십시오.';
 
   /// 복원 카드 머리.
   static const String restored = '백업을 복원했습니다';
@@ -1421,10 +1443,7 @@ List<X1ReissueRow> x1ReissueRowsOf(
   ReissueChecklist c, {
   required bool act,
 }) {
-  final List<ReissueItem> remaining = c.remaining;
-  final ReissueItem? secretTurn = remaining
-      .where((ReissueItem i) => i.hasSecret)
-      .firstOrNull;
+  final ReissueItem? secretTurn = c.secretTurn;
   X1ReissueRow row(
     ReissueItem i,
     String state,

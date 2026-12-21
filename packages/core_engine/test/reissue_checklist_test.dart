@@ -54,6 +54,34 @@ void main() {
     expect(code, ReissueCodes.notApplicable);
   });
 
+  test('🆕 R367 — 값 칸 차례 = 남은 시크릿 항목 가운데 첫 하나 · 확인 항목은 건너뜀 · 다 받으면 없음', () {
+    ReissueChecklist c = ReissueChecklist.start(<ReissueItem>{
+      ReissueItem.githubPat,
+      ReissueItem.supabaseSession,
+    });
+    final List<ReissueItem?> turns = <ReissueItem?>[c.secretTurn];
+    for (final (ReissueItem i, String fp) in <(ReissueItem, String)>[
+      (ReissueItem.kisAppKey, 'cccc3333'),
+      (ReissueItem.githubPat, 'dddd4444'),
+    ]) {
+      c = c
+          .accept(
+            i,
+            fingerprint: fp,
+            priorFingerprints: _prior,
+            trustedNowUtc: _t,
+          )
+          .$1!;
+      turns.add(c.secretTurn);
+    }
+    expect(turns, <ReissueItem?>[
+      ReissueItem.kisAppKey,
+      ReissueItem.githubPat,
+      null,
+    ]);
+    expect(c.remaining, <ReissueItem>[ReissueItem.supabaseSession]);
+  });
+
   test('🔴 옛 값과 같은 지문 = KEY_REUSED · 다른 지문 = 받음', () {
     final ReissueChecklist c = ReissueChecklist.start(const <ReissueItem>{});
     final (ReissueChecklist? r, String? reused) = c.accept(
