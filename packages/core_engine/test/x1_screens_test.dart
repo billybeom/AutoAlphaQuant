@@ -1162,6 +1162,217 @@ void main() {
       );
     });
 
+    group('🆕 D9g3(R364 DG4 · DG5) 비상 복원 차례 · 손상 · 거부', () {
+      final List<X1ReissueRecord> all = <X1ReissueRecord>[
+        got(ReissueItem.kisAppKey),
+        got(ReissueItem.watchdogPingKey),
+        got(ReissueItem.githubPat),
+        got(ReissueItem.supabaseSession),
+      ];
+      final DateTime after = revoked.add(const Duration(hours: 24));
+
+      X1RecoveryVm restoreVm({
+        X1EmergencyFacts? e,
+        DateTime? trusted,
+        bool open = true,
+        bool runnable = true,
+        bool damaged = false,
+        bool refused = false,
+        bool live = false,
+        String? locked,
+        bool emergencyRunnable = true,
+      }) => x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.emergency,
+          nowUtc: _now,
+          emergency: e,
+          emergencyRunnable: emergencyRunnable,
+          liveExists: live,
+          fencing: cfg,
+          trustedNowUtc: trusted,
+          lockedLabel: locked,
+          emergencyRestoreOpen: open,
+          emergencyRestoreRunnable: runnable,
+          liveDamaged: damaged,
+          liveRefused: refused,
+        ),
+      );
+
+      test('🔴 문 = core 상수 닫힘 · 사실 칸 기본 = 문 상수 · 조립 0 · 손상 0 · 거부 0', () {
+        expect(kX1EmergencyRestoreOpen, isFalse);
+        final X1RecoveryFacts f = X1RecoveryFacts(
+          routeKind: MigrationKind.emergency,
+          nowUtc: _now,
+        );
+        expect(f.emergencyRestoreOpen, kX1EmergencyRestoreOpen);
+        expect(
+          (f.emergencyRestoreRunnable, f.liveDamaged, f.liveRefused),
+          (false, false, false),
+        );
+        // 기본 사실(문 닫힘) = 조립이 있어도 오늘 막힘 그대로.
+        final X1RecoveryVm closed = x1RecoveryVmOf(
+          X1RecoveryFacts(
+            routeKind: MigrationKind.emergency,
+            nowUtc: _now,
+            emergency: emergency(all),
+            emergencyRunnable: true,
+            fencing: cfg,
+            trustedNowUtc: after,
+            emergencyRestoreRunnable: true,
+          ),
+        );
+        expect(closed.headline, X1ScreenTexts.emergencyRestoreBlocked);
+        expect(closed.level, UiLevel.blocked);
+        expect(closed.noticeText, X1ScreenTexts.planBlockedNotice);
+        expect(closed.steps, isEmpty);
+      });
+
+      test('🔴 복원 차례 = 펜싱 통과 ∧ 재발급 끝 ∧ 문 열림 ∧ 조립 · 단계 행 하나(RESTORED · 동작 = 비상 회수 판)', () {
+        final X1RecoveryVm vm = restoreVm(e: emergency(all), trusted: after);
+        expect(vm.headline, X1ScreenTexts.emergencyRestoreTurn);
+        expect(vm.level, UiLevel.act);
+        expect(vm.reasonCode, isNull);
+        expect(vm.noticeText, X1ScreenTexts.emergencyRestoreNotice);
+        final X1StepRow row = vm.steps.single;
+        expect(row.code, RecoveryStep.restored.wire);
+        expect(row.stateLabel, X1ScreenTexts.stateTurn);
+        expect(row.level, UiLevel.act);
+        expect(row.actions.single.id, SafetyActionId.x1RecoveryStep);
+        expect(row.actions.single.args, <String, String>{
+          'run_id': rec,
+          'step': RecoveryStep.restored.wire,
+        });
+        expect(row.actions.single.label, X1ScreenTexts.stepRun);
+        expect(vm.restore, isNull);
+        expect(vm.startAction, isNull);
+        // 손상 live 도 복원 차례(복원기가 옮겨 둔다).
+        expect(
+          restoreVm(e: emergency(all), trusted: after, damaged: true).steps,
+          hasLength(1),
+        );
+        // 잠김 = 행은 보이되 동작 0.
+        final X1RecoveryVm locked = restoreVm(
+          e: emergency(all),
+          trusted: after,
+          locked: '잠김',
+        );
+        expect(locked.steps.single.actions, isEmpty);
+      });
+
+      test('🔴 차례가 아니면 행 0 — 펜싱 대기 · 재발급 남음 · 조립 없음(저장소 연결 문장) · 손상 아닌 거부', () {
+        expect(
+          restoreVm(e: emergency(all), trusted: _now).headline,
+          X1ScreenTexts.emergencyFencingOnly,
+        );
+        expect(restoreVm(e: emergency(all), trusted: _now).steps, isEmpty);
+        final X1RecoveryVm left = restoreVm(
+          e: emergency(<X1ReissueRecord>[got(ReissueItem.kisAppKey)]),
+          trusted: after,
+        );
+        expect(left.headline, X1ScreenTexts.emergencyReissue);
+        expect(left.steps, isEmpty);
+        final X1RecoveryVm bare = restoreVm(
+          e: emergency(all),
+          trusted: after,
+          runnable: false,
+        );
+        expect(bare.headline, X1ScreenTexts.emergencyRestoreUnassembled);
+        expect(bare.level, UiLevel.blocked);
+        expect(bare.reasonCode, isNull);
+        expect(bare.steps, isEmpty);
+        expect(bare.noticeText, X1ScreenTexts.planBlockedNotice);
+        final X1RecoveryVm refused = restoreVm(
+          e: emergency(all),
+          trusted: after,
+          refused: true,
+        );
+        expect(refused.level, UiLevel.blocked);
+        expect(refused.reasonCode, X1EmergencyRestoreCodes.liveRefused);
+        expect(
+          refused.headline,
+          X1ScreenTexts.rejected(X1EmergencyRestoreCodes.liveRefused),
+        );
+        expect(refused.steps, isEmpty);
+      });
+
+      test('🔴 시작 전 · 손상 = 문 닫힘이면 막힘(X1_EMERGENCY_RESTORE_CLOSED · 시작 0) · 문 열림 = 시작 · 손상 아닌 거부 = 늘 막힘', () {
+        final X1RecoveryVm closed = restoreVm(open: false, damaged: true);
+        expect(closed.level, UiLevel.blocked);
+        expect(closed.reasonCode, X1EmergencyRestoreCodes.closed);
+        expect(closed.headline, X1ScreenTexts.emergencyRestoreBlocked);
+        expect(closed.startAction, isNull);
+        expect(closed.recoveryCodeSlotId, isNull);
+        final X1RecoveryVm open = restoreVm(damaged: true);
+        expect(open.startAction?.id, SafetyActionId.x1EmergencyStart);
+        expect(open.recoveryCodeSlotId, X1SlotIds.recoveryCode);
+        for (final bool o in <bool>[true, false]) {
+          final X1RecoveryVm r = restoreVm(open: o, refused: true);
+          expect(
+            r.reasonCode,
+            X1EmergencyRestoreCodes.liveRefused,
+            reason: '$o',
+          );
+          expect(r.startAction, isNull);
+        }
+        // 멀쩡한 live = 그대로 X1_LIVE_EXISTS(손상 · 거부 사실보다 먼저).
+        expect(
+          restoreVm(live: true, damaged: true).reasonCode,
+          X1RestoreResultCodes.liveExists,
+        );
+        // 손상 아님 · 거부 아님 = 오늘 시작 그대로.
+        expect(
+          restoreVm(open: false).startAction?.id,
+          SafetyActionId.x1EmergencyStart,
+        );
+      });
+
+      test('🔴 새 폰 받기 = 열리지 않은 live 도 «live 있음»(손상 · 거부 = 스캔 칸 0)', () {
+        for (final (bool d, bool r) in <(bool, bool)>[
+          (true, false),
+          (false, true),
+        ]) {
+          final X1RecoveryVm vm = x1RecoveryVmOf(
+            X1RecoveryFacts(
+              routeKind: MigrationKind.plan,
+              nowUtc: _now,
+              planReceiveRunnable: true,
+              liveDamaged: d,
+              liveRefused: r,
+            ),
+          );
+          expect(
+            vm.reasonCode,
+            X1RestoreResultCodes.liveExists,
+            reason: '$d $r',
+          );
+          expect(vm.scanSlotId, isNull);
+        }
+      });
+
+      test('🔴 거부 글자 다섯 = 하십시오체 · 줄표 0 · 일반 문장 아님', () {
+        expect(X1EmergencyRestoreCodes.values, hasLength(5));
+        expect(
+          X1EmergencyRestoreCodes.values,
+          contains(X1EmergencyRestoreCodes.reissueNotInVault),
+        );
+        final String generic = X1ScreenTexts.rejected('NOPE_R364');
+        for (final String c in X1EmergencyRestoreCodes.values) {
+          final String t = X1ScreenTexts.rejected(c);
+          expect(t, isNot(generic), reason: c);
+          expect(t.contains('—'), isFalse, reason: c);
+          expect(RegExp(r'(니다|십시오)$').hasMatch(t), isTrue, reason: c);
+        }
+        for (final String t in <String>[
+          X1ScreenTexts.emergencyRestoreTurn,
+          X1ScreenTexts.emergencyRestoreNotice,
+          X1ScreenTexts.emergencyRestoreUnassembled,
+        ]) {
+          expect(t.contains('—'), isFalse, reason: t);
+          expect(RegExp(r'니다\.?$').hasMatch(t), isTrue, reason: t);
+        }
+      });
+    });
+
     test('복구 기록이 있으면 복구 갈래가 이긴다(비상 기록 무시)', () {
       final X1RecoveryVm vm = x1RecoveryVmOf(
         X1RecoveryFacts(
