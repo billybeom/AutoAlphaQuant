@@ -16,6 +16,7 @@ import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeReport,
         CommandConsumeStop,
+        CommandOpenFailure,
         CommandOpenReader,
         CommandOpenResult,
         OpsPushFailure,
@@ -43,12 +44,18 @@ import 'support.dart';
 class _Reader implements CommandOpenReader {
   int calls = 0;
   List<Map<String, Object?>> rows = <Map<String, Object?>>[];
+
+  /// 🆕 R366 — 당김 실패(없음 = 받음).
+  CommandOpenFailure? failure;
   @override
   Future<CommandOpenResult> open({
     int limit = CommandReadLimits.openMax,
   }) async {
     calls++;
-    return CommandOpenResult.rows(rows);
+    final CommandOpenFailure? f = failure;
+    return f == null
+        ? CommandOpenResult.rows(rows)
+        : CommandOpenResult.failed(f);
   }
 }
 
@@ -201,7 +208,7 @@ void main() {
         OpsPushOutcome.failed,
         reason: OpsPushResultCodes.values.first,
       );
-      await commandAckAlerts(files.sim, clock: clock, report: r);
+      await commandConsumeAlerts(files.sim, clock: clock, report: r);
       final (String, String, String) one = (
         AlertCodes.readModelPushRejected,
         'P1',
@@ -209,10 +216,10 @@ void main() {
       );
       expect(alerts(files.sim), <(String, String, String)>[one]);
       clock.now = clock.now.add(const Duration(minutes: 2));
-      await commandAckAlerts(files.sim, clock: clock, report: r);
+      await commandConsumeAlerts(files.sim, clock: clock, report: r);
       expect(alerts(files.sim), hasLength(1), reason: '실패 경보 한 번만');
       clock.now = kst(2026, 12, 9, 9, 0);
-      await commandAckAlerts(files.sim, clock: clock, report: r);
+      await commandConsumeAlerts(files.sim, clock: clock, report: r);
       expect(alerts(files.sim), <(String, String, String)>[one, one]);
     });
 
@@ -253,7 +260,7 @@ void main() {
     });
 
     test('시크릿 차단 = SECRET_BLOCKED(원인 확인 · 글이 다르다)', () async {
-      await commandAckAlerts(
+      await commandConsumeAlerts(
         files.sim,
         clock: clock,
         report: acked(
@@ -276,7 +283,7 @@ void main() {
           acked(OpsPushOutcome.notTried),
           const CommandConsumeReport(stop: CommandConsumeStop.pullFailed),
         ]) {
-          await commandAckAlerts(files.sim, clock: clock, report: r);
+          await commandConsumeAlerts(files.sim, clock: clock, report: r);
         }
         expect(alerts(files.sim), isEmpty);
       },
@@ -285,10 +292,150 @@ void main() {
     test('🔴 적기가 던져도 던지지 않는다(소비 결과 · 주문 잡 판정 그대로)', () async {
       files.sim.execute('ALTER TABLE alert_event RENAME TO alert_event_x');
       await expectLater(
-        commandAckAlerts(
+        commandConsumeAlerts(
           files.sim,
           clock: clock,
           report: acked(OpsPushOutcome.failed, reason: 'x'),
+        ),
+        completes,
+      );
+    });
+  });
+
+  group('🆕 R366(433) — 뷰어 명령 소비 알림 둘(계약 v1.53)', () {
+    List<(String, String, String)> alerts(
+      Database db,
+    ) => <(String, String, String)>[
+      for (final row in db.select(
+        'SELECT code, level, source FROM alert_event ORDER BY raised_at, code',
+      ))
+        (
+          row['code'] as String,
+          row['level'] as String,
+          row['source'] as String,
+        ),
+    ];
+    CommandConsumeReport pullFailed(CommandOpenFailure f) =>
+        CommandConsumeReport(
+          stop: CommandConsumeStop.pullFailed,
+          pullFailure: f,
+        );
+    const (String, String, String) blocked = (
+      AlertCodes.viewerCommandPullBlocked,
+      'P1',
+      kCommandConsumeAlertSource,
+    );
+    const (String, String, String) handler = (
+      AlertCodes.viewerCommandHandlerFailed,
+      'P2',
+      kCommandConsumeAlertSource,
+    );
+
+    test('🔴 사람이 손봐야 풀리는 당김 실패 넷 = 받지 못함 · 망 · 서버 오류 = 0 · 리스 · 기기 멈춤 = 0', () {
+      for (final CommandOpenFailure f in CommandOpenFailure.values) {
+        expect(
+          commandConsumeAlertCodes(pullFailed(f)),
+          kCommandPullBlockingFailures.contains(f)
+              ? <String>{AlertCodes.viewerCommandPullBlocked}
+              : isEmpty,
+          reason: f.name,
+        );
+      }
+      expect(kCommandPullBlockingFailures, <CommandOpenFailure>{
+        CommandOpenFailure.config,
+        CommandOpenFailure.notSignedIn,
+        CommandOpenFailure.unauthorized,
+        CommandOpenFailure.badResponse,
+      });
+      for (final CommandConsumeStop stop in CommandConsumeStop.values.where(
+        (CommandConsumeStop s) => s != CommandConsumeStop.pullFailed,
+      )) {
+        expect(
+          commandConsumeAlertCodes(CommandConsumeReport(stop: stop)),
+          isEmpty,
+          reason: stop.name,
+        );
+      }
+      expect(
+        commandConsumeAlertCodes(const CommandConsumeReport(executed: 2)),
+        isEmpty,
+      );
+    });
+
+    test(
+      '🔴 받지 못함 = P1 · 낸 곳 command_consume · 2분 뒤 다시 = 그대로 한 건 · 다음 날 = 한 건 더',
+      () async {
+        final CommandConsumeReport r = pullFailed(
+          CommandOpenFailure.unauthorized,
+        );
+        await commandConsumeAlerts(files.sim, clock: clock, report: r);
+        expect(alerts(files.sim), <(String, String, String)>[blocked]);
+        clock.now = clock.now.add(const Duration(minutes: 2));
+        await commandConsumeAlerts(files.sim, clock: clock, report: r);
+        expect(alerts(files.sim), hasLength(1), reason: '같은 한국 날 한 번만');
+        clock.now = kst(2026, 12, 9, 9, 0);
+        await commandConsumeAlerts(files.sim, clock: clock, report: r);
+        expect(alerts(files.sim), <(String, String, String)>[blocked, blocked]);
+      },
+    );
+
+    test('🔴 처리기 던짐 = P2 처리 못 함 · ack 거부와 함께면 낸 곳이 달라 둘 다', () async {
+      await commandConsumeAlerts(
+        files.sim,
+        clock: clock,
+        report: const CommandConsumeReport(pulled: 2, localFailed: 1),
+      );
+      expect(alerts(files.sim), <(String, String, String)>[handler]);
+      await commandConsumeAlerts(
+        files.sim,
+        clock: clock,
+        report: CommandConsumeReport(
+          pulled: 2,
+          localFailed: 1,
+          acks: OpsTablePush(
+            'command_ack',
+            OpsPushOutcome.failed,
+            rows: 1,
+            reason: OpsPushResultCodes.values.first,
+          ),
+        ),
+      );
+      expect(
+        alerts(files.sim).map(((String, String, String) a) => a.$3).toSet(),
+        <String>{kCommandConsumeAlertSource, kSharedPushAlertSource},
+      );
+      expect(alerts(files.sim), hasLength(2), reason: '처리 못 함 = 같은 날 한 건');
+    });
+
+    test(
+      '🔴 조립 — 리스를 쥐었는데 401/403 = 주문 잡 막음 + 받지 못함 한 건 · 망 오류 = 막음만(알림 0)',
+      () async {
+        epoch(files.sim, 3);
+        final CommandConsumeHook h = hook(
+          r: reader,
+          p: _Pusher(),
+          remote: (Database _) => _Remote(LeaseVerdict.valid),
+        )!;
+        reader.failure = CommandOpenFailure.network;
+        final CommandConsumeReport? n = await h(ready(files.sim, RunMode.live));
+        expect(n!.stop, CommandConsumeStop.pullFailed);
+        expect(n.blocksOrders, isTrue);
+        expect(alerts(files.sim), isEmpty, reason: '일시 실패 = 알림 0');
+        reader.failure = CommandOpenFailure.unauthorized;
+        final CommandConsumeReport? u = await h(ready(files.sim, RunMode.live));
+        expect(u!.pullFailure, CommandOpenFailure.unauthorized);
+        expect(u.blocksOrders, isTrue);
+        expect(alerts(files.sim), <(String, String, String)>[blocked]);
+      },
+    );
+
+    test('🔴 적기가 던져도 던지지 않는다', () async {
+      files.sim.execute('ALTER TABLE alert_event RENAME TO alert_event_x');
+      await expectLater(
+        commandConsumeAlerts(
+          files.sim,
+          clock: clock,
+          report: pullFailed(CommandOpenFailure.config),
         ),
         completes,
       );

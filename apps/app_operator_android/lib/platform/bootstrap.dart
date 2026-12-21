@@ -63,7 +63,7 @@ import 'package:data_sync/data_sync.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show Clock, RunMode, TradeDate;
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:http/http.dart' as http;
@@ -81,7 +81,8 @@ import '../app/operator_x1_plan.dart' show OperatorX1PlanPlatform;
 import '../app/operator_x1_receive.dart'
     show OperatorX1PlanReceive, operatorX1ReceivePorts;
 import '../app/secure_screen.dart' show SecureScreen;
-import '../engine/command_pull.dart' show CommandPullCadence;
+import '../engine/command_pull.dart'
+    show CommandPullCadence, kCommandPullForeground;
 import '../engine/command_wiring.dart' show commandConsumeHookOf;
 import '../engine/data_job_runners.dart' show JobParts;
 import '../engine/engine_boot.dart' show BootInputs, registryLiveKeysVerified;
@@ -112,14 +113,28 @@ typedef CommandPullCadenceOf = CommandPullCadence Function(
   Future<void> Function() pull,
 );
 
-/// 🆕 R362(248 ⓐ) — 실 기기의 명령 당김 주기: 지금 생명주기로 시작(앞 = 바로 한 번 + 2분 · 그 밖 · 모름 = 뒤 T/3) · 바뀌면 따라간다.
-/// 🔵 앱이 살아 있는 동안 하나 — 떼어 낼 일이 없다(프로세스와 함께 사라진다).
-CommandPullCadence operatorPullCadence(Future<void> Function() pull) {
-  final CommandPullCadence c = CommandPullCadence(pull);
+/// 🆕 R362(248 ⓐ) — 실 기기의 명령 당김 주기: 지금 생명주기로 시작(앞 = 바로 한 번 + [foreground] · 그 밖 · 모름 = 뒤 T/3) ·
+/// 바뀌면 따라간다. 🔵 앱이 살아 있는 동안 하나 — 떼어 낼 일이 없다(프로세스와 함께 사라진다).
+CommandPullCadence operatorPullCadence(
+  Future<void> Function() pull, {
+  Duration foreground = kCommandPullForeground,
+}) {
+  final CommandPullCadence c = CommandPullCadence(pull, foreground: foreground);
   final AppLifecycleState? now = WidgetsBinding.instance.lifecycleState;
   c.onLifecycle(now);
   AppLifecycleListener(onStateChange: c.onLifecycle);
   return c;
+}
+
+/// 🆕 R366(01 §8 미결 434 ⓐ · SPEC 02 §4 v2.50) — 운영 설정의 앞 화면 명령 당김 간격(`commands.pull_foreground_seconds`) ·
+/// 🔴 없음 · 자산 실패 · 꼴 틀림 · 0 이하 = 앱 상수 [kCommandPullForeground](주기를 끄지 않는다 · 던지지 않는다).
+Future<Duration> operatorPullForeground([AssetBundle? bundle]) async {
+  try {
+    final OperationsConfig c = await loadOperationsConfig(bundle ?? rootBundle);
+    return c.commandPullForeground ?? kCommandPullForeground;
+  } on Object {
+    return kCommandPullForeground;
+  }
 }
 
 /// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃) · 🆕 R299 [refusal] = 원장을 열지 못했다는 것을 화면에 알리는 자리 ·
@@ -181,9 +196,13 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   await host.start();
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
   runtime?.attachWake(host.wakeNow);
-  // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄).
-  final CommandPullCadenceOf? cadenceOf =
-      pullCadence ?? (platform == null ? operatorPullCadence : null);
+  // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄) · 🆕 R366(434 ⓐ) 실 기기 앞 화면 간격 = 운영 설정.
+  CommandPullCadenceOf? cadenceOf = pullCadence;
+  if (cadenceOf == null && platform == null && pull != null) {
+    final Duration foreground = await operatorPullForeground();
+    cadenceOf = (Future<void> Function() p) =>
+        operatorPullCadence(p, foreground: foreground);
+  }
   if (pull != null && cadenceOf != null) cadenceOf(host.pullNow);
   if (survival != null) runtime!.attachSurvival(survival.start);
   await tellLedgerRefused(fgs: host.fgs, runtime: runtime, refusal: refusal);

@@ -1,4 +1,4 @@
-// 알림 코드 45종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 47종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60 · 🆕 v1.53 뷰어 명령 소비 2 — 01 §61) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -206,6 +206,19 @@ abstract final class AlertCodes {
   /// 잠정 P1 · 원격에 같은 이름 · 다른 매니페스트가 있어 덮지 않았다(`BACKUP_REMOTE_CONFLICT` · force 0).
   static const String backupUploadConflict = 'BACKUP_UPLOAD_CONFLICT';
 
+  // ── 🆕 v1.53 뷰어 명령 소비 2 (01 §61 · 01 §8 미결 433 · 13 §8 R362 CP9 · CP10 · R366 · 04 §5-1c 등재 = 이 판) ──────────
+  // 🔵 낸 곳 = 운영 앱 명령 소비(엔진 깨어남 · 명령만 당기는 주기 R362)의 보고 그 순간(낸 곳 `command_consume`). 🔵 두 코드 = 할 일이
+  //    달라 글이 다르다(받지 못함 = 연결 · 로그인 확인 / 처리 못 함 = 폰에서 직접) — K344 `READ_MODEL_PUSH_REJECTED`(«주문은 막지 않습니다»)와
+  //    조치가 달라 묶지 않는다. 🔴 경보 피로 — 낸 곳 · 코드 · 한국 날 하나(같은 날 다시 0) · 망 · 서버 오류(일시) = 알림 0(주문 잡 실패가 따로).
+  /// 잠정 P1 · 리스를 쥐었는데 뷰어 명령 표를 구조적으로 읽지 못했다(연결 칸 · 로그인 · 401/403 · 함수 없음 · 응답 꼴 — 사람이 손봐야
+  /// 풀린다). 이 깨어남의 주문 잡은 돌지 않는다(R274 A5) — 주문 시각까지 이어지면 그 회차 주문이 0. 목적지 = `settingsConnections`.
+  static const String viewerCommandPullBlocked = 'VIEWER_COMMAND_PULL_BLOCKED';
+
+  /// 잠정 P2 · 받은 뷰어 명령을 이 폰의 처리기가 처리하지 못했다(던짐 · 수신함 0 · ack 0 · 다음 당김에 다시). v1 = 일지 메모 ·
+  /// blind 채점(뷰어 킬스위치 발동 = v1 없음 · 01 §8 412) — 목적지 = `journalTimeline`(폰에서 직접 적기). 🔴 명령 내용 · id 0.
+  static const String viewerCommandHandlerFailed =
+      'VIEWER_COMMAND_HANDLER_FAILED';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -299,7 +312,13 @@ abstract final class AlertCodes {
     backupUploadConflict,
   };
 
-  /// 전량 45종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3).
+  /// 🆕 v1.53 뷰어 명령 소비 2종(01 §61 · 미결 433 — 낸 곳 · 코드 · 한국 날 하나).
+  static const Set<String> viewerCommand = <String>{
+    viewerCommandPullBlocked,
+    viewerCommandHandlerFailed,
+  };
+
+  /// 전량 47종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3 · 🆕 v1.53 +2).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -314,5 +333,6 @@ abstract final class AlertCodes {
     ...readModelPush,
     ...monthlyReport,
     ...backupUpload,
+    ...viewerCommand,
   };
 }

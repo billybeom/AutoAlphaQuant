@@ -8,14 +8,18 @@
 // 🆕 R362(01 §8 미결 248 ⓑ) — ack 보내기의 사람이 볼 실패(`command_ack` 은 `op_push` 표 — 행 틀림 · 표 모름 · 응답 꼴 · 시크릿 차단) =
 //    K344 P1(미결 243 ⓒ · 244 ⓓ 와 같은 결 · 낸 곳 `shared_push` 공용 · 한국 날 · 코드마다 한 건 → 2분 당김에도 하루 한 번) ·
 //    다음에 다시(망 · 서버 · 로그인 · 리스) = 알림 0(경보 피로) · 🔴 적기가 던져도 소비 결과 · 주문 잡 판정은 그대로.
-//    당김 실패 · 처리기 던짐 = 알림 0(이 판) — 당김 실패가 주문을 막으면 주문 잡 실패 기록 · 바깥 감시 핑이 곧 드러낸다 · 조치가 다른
-//    글(«주문을 미뤘습니다» · «폰에서 직접») = 새 경보 코드 → 계약 1.53 후보(01 §8 미결 433).
+// 🆕 R366(01 §8 미결 433 · 계약 v1.53 · 01 §61) — 당김 구조 실패 · 처리기 던짐 = 조치가 다른 알림 둘(낸 곳 `command_consume` · 코드 ·
+//    한국 날 하나): 리스를 쥐었는데 명령 표를 **사람이 손봐야 풀리는** 까닭으로 못 읽음(연결 칸 · 로그인 · 401/403 · 함수 없음 · 응답 꼴)
+//    = `VIEWER_COMMAND_PULL_BLOCKED`(P1 · 연결 관리) · 망 · 서버 오류 = 0(일시 — 막힌 주문은 주문 잡 실패 기록 · 바깥 감시 핑이 드러낸다) ·
+//    받은 명령 처리기가 던짐 = `VIEWER_COMMAND_HANDLER_FAILED`(P2 · 일지에서 직접 · 다음 당김에 다시) · 🔴 적기가 던져도 결과 · 판정 그대로.
 
 import 'package:core_engine/core_engine.dart' show LeaseVerdict, TrustedClock;
 import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeJob,
         CommandConsumeReport,
+        CommandConsumeStop,
+        CommandOpenFailure,
         CommandOpenReader,
         OpsPusher,
         OpsTablePush,
@@ -23,7 +27,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteLeaseGate,
         kSharedPushAlertSource,
         sharedPushAlertCodes;
-import 'package:domain_contracts/domain_contracts.dart' show Clock;
+import 'package:domain_contracts/domain_contracts.dart' show AlertCodes, Clock;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart' show JobCalendars;
 
@@ -78,24 +82,57 @@ CommandConsumeHook? commandConsumeHookOf({
             }
           },
         );
-    await commandAckAlerts(ready.db, clock: clock, report: r);
+    await commandConsumeAlerts(ready.db, clock: clock, report: r);
     return r;
   };
 }
 
-/// 🆕 R362(248 ⓑ) — ack 보내기의 사람이 볼 실패 → K344 P1 을 그 원장에 적는다(없음 · 다음에 다시 = 0 · 던지지 않는다).
-Future<void> commandAckAlerts(
+/// 🆕 R366(433) — 명령 소비 알림의 낸 곳(낸 곳 · 코드 · 한국 날 하나 — 2분 당김에도 하루 한 번).
+const String kCommandConsumeAlertSource = 'command_consume';
+
+/// 🆕 R366(433) — 사람이 손봐야 풀리는 당김 실패(망 · 서버 오류 = 일시 → 알림 0).
+const Set<CommandOpenFailure> kCommandPullBlockingFailures =
+    <CommandOpenFailure>{
+      CommandOpenFailure.config,
+      CommandOpenFailure.notSignedIn,
+      CommandOpenFailure.unauthorized,
+      CommandOpenFailure.badResponse,
+    };
+
+/// 🆕 R366(433) — 이 보고가 낼 명령 소비 알림 코드(없음 = 빈 집합 · K344 ack = [commandConsumeAlerts] 가 따로).
+Set<String> commandConsumeAlertCodes(CommandConsumeReport report) => <String>{
+  if (report.stop == CommandConsumeStop.pullFailed &&
+      kCommandPullBlockingFailures.contains(report.pullFailure))
+    AlertCodes.viewerCommandPullBlocked,
+  if (report.localFailed > 0) AlertCodes.viewerCommandHandlerFailed,
+};
+
+/// 🆕 R362(248 ⓑ) — ack 보내기의 사람이 볼 실패 → K344 P1 · 🆕 R366(433) 당김 구조 실패 · 처리기 던짐 → 명령 소비 알림을 그 원장에
+/// 적는다(없음 · 다음에 다시 = 0 · 낸 곳마다 따로 적어 하나가 던져도 다른 쪽은 남는다 · 던지지 않는다).
+Future<void> commandConsumeAlerts(
   Database db, {
   required Clock clock,
   required CommandConsumeReport report,
 }) async {
   final OpsTablePush? acks = report.acks;
-  if (acks == null) return;
-  final Set<String> codes = sharedPushAlertCodes(ops: <OpsTablePush>[acks]);
-  if (codes.isEmpty) return;
-  try {
-    await SqliteAlertSink(db, clock: clock).emit(kSharedPushAlertSource, codes);
-  } on Object {
-    // 알림을 못 적은 것뿐이다(다음 당김이 다시 — 같은 날이면 한 건).
+  final Set<String> shared = acks == null
+      ? const <String>{}
+      : sharedPushAlertCodes(ops: <OpsTablePush>[acks]);
+  final Set<String> own = commandConsumeAlertCodes(report);
+  if (shared.isEmpty && own.isEmpty) return;
+  final SqliteAlertSink sink = SqliteAlertSink(db, clock: clock);
+  if (shared.isNotEmpty) {
+    try {
+      await sink.emit(kSharedPushAlertSource, shared);
+    } on Object {
+      // 알림을 못 적은 것뿐이다(다음 당김이 다시 — 같은 날이면 한 건).
+    }
+  }
+  if (own.isNotEmpty) {
+    try {
+      await sink.emit(kCommandConsumeAlertSource, own);
+    } on Object {
+      // 위와 같다.
+    }
   }
 }
