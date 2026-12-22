@@ -1,4 +1,4 @@
-// test/golden/m9s06_golden_test.dart -- M9 S06 devices golden (4 names x light/dark = 8 PNG).
+// test/golden/m9s06_golden_test.dart -- M9 S06 devices golden (6 names x light/dark = 12 PNG).
 //
 // --update-goldens targets this file only:
 //   flutter test --update-goldens test/golden/m9s06_golden_test.dart
@@ -48,6 +48,14 @@ void main() {
     FixturePaths.m9DeviceAccessLocked,
     DeviceAccessVm.fromJson,
   );
+  final DeviceAccessVm listFailed = singleFixture(
+    FixturePaths.m9DeviceAccessListFailed,
+    DeviceAccessVm.fromJson,
+  );
+  final DeviceAccessVm listHeld = singleFixture(
+    FixturePaths.m9DeviceAccessListHeld,
+    DeviceAccessVm.fromJson,
+  );
 
   final List<_Flow> flows = <_Flow>[
     _Flow(
@@ -76,6 +84,20 @@ void main() {
       vm: locked,
       bottom: const Key('m9s06-asof'),
       head: const Key('m9s06-locked'),
+      steps: (WidgetTester t) async {},
+    ),
+    _Flow(
+      name: 'm9s06_list_failed',
+      vm: listFailed,
+      bottom: const Key('m9s06-asof'),
+      head: const Key('m9s06-pairing'),
+      steps: (WidgetTester t) async {},
+    ),
+    _Flow(
+      name: 'm9s06_list_held',
+      vm: listHeld,
+      bottom: const Key('m9s06-asof'),
+      head: const Key('m9s06-pairing'),
       steps: (WidgetTester t) async {},
     ),
   ];

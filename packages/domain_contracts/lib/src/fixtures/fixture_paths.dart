@@ -1039,6 +1039,14 @@ abstract final class FixturePaths {
   /// 🆕 v1.54 — `S06` QR 연결 결과(`device_access` 에서 `pairing.headline` 만 결과 판 · 원래 QR 만료까지만 · 01 §62 K507).
   static const String m9DeviceAccessClaimed = 'm9/device_access_claimed.json';
 
+  /// 🆕 v1.55 — `S06` 목록을 한 번도 읽지 못함(`device_access_no_viewers` 에서 `emptyLabel` null + `listNotice` WATCH · 01 §63 K512).
+  static const String m9DeviceAccessListFailed =
+      'm9/device_access_list_failed.json';
+
+  /// 🆕 v1.55 — `S06` 앞서 읽은 목록 + 지금은 못 읽음(`device_access` 에서 `listNotice` 만 ACT · 행 그대로 · 01 §63 K512).
+  static const String m9DeviceAccessListHeld =
+      'm9/device_access_list_held.json';
+
   /// 🆕 v1.20 — `S06` 잠김(폐기·발급·QR·X1 링크를 비운 판 + `lockedLabel`).
   static const String m9DeviceAccessLocked = 'm9/device_access_locked.json';
 
@@ -1635,6 +1643,8 @@ abstract final class FixturePaths {
     m9CredentialsSimUnregistered,
     m9DeviceAccess,
     m9DeviceAccessClaimed,
+    m9DeviceAccessListFailed,
+    m9DeviceAccessListHeld,
     m9DeviceAccessLocked,
     m9DeviceAccessNoViewers,
     m9DeviceAccessStale,

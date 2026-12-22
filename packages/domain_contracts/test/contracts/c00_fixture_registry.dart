@@ -1137,6 +1137,9 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m9DeviceAccess: FixtureBinding(_deviceAccessVm),
   // 🆕 v1.54(01 §62 K507 · 미결 438 ⓑ) — QR 연결 결과 머리.
   FixturePaths.m9DeviceAccessClaimed: FixtureBinding(_deviceAccessVm),
+  // 🆕 v1.55(01 §63 K512 · 미결 436) — 조회 기기 목록 읽기 실패 칸 두 판.
+  FixturePaths.m9DeviceAccessListFailed: FixtureBinding(_deviceAccessVm),
+  FixturePaths.m9DeviceAccessListHeld: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessLocked: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessNoViewers: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessStale: FixtureBinding(_deviceAccessVm),
