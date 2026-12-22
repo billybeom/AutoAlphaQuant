@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.53.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.54.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -626,12 +626,19 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    받은 명령 처리기 던짐 · 목적지 `journalTimeline`) · 묶음 `viewerCommand` · 전량 47 · 낸 곳 = 운영 앱 명령 소비 보고(`command_consume`) ·
 //    🔴 경보 피로 = 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 = 0 · 🆕 C-85 · 픽스처 416 그대로(버전 줄만) — 🆕 tool/gen_v153_viewer_command_alert_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 다음 창) · 뷰어 · read_model_client · `ui_*` · DTO 칸 · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
+// 🆕 '1.54.0'(X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리 · 01 §62 · 13 §8 R368 · 발주자 위임 2026-11-14 — 권고대로 · K506~) — 미결 427 ·
+//    438 ⓑ 한 창(계약 + core + 운영 앱 한 PR): 🆕 `X1EmergencyRestoreResultCodes` 5(`x1_emergency_restore_result` · core
+//    `X1EmergencyRestoreCodes` = 이 상수 · 대조 시험) + 결과 표본 `x1/x1_emergency_restore_results`(5 · 글자 = core `X1ScreenTexts.rejected`) ·
+//    S06 QR 카드 연결 결과 표본 `m9/device_access_claimed`(`pairing.headline` 만 다름 · DTO 칸 0 · 원래 QR 만료까지만) · 🆕 C-86 ·
+//    픽스처 416 → 418(신설 2 · 나머지 버전 줄만) — 🆕 tool/gen_v154_x1_emergency_restore_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · S06 목록 읽기 실패 칸(436 — DTO 칸 + 화면 카드) ·
+//    비상 복원 문(닫힌 그대로) · 뷰어 · read_model_client · `ui_*` · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.53.0';
+const String contractVersion = '1.54.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -7241,7 +7248,8 @@ abstract class DeviceRow with _$DeviceRow {
 @freezed
 abstract class PairingTicketCard with _$PairingTicketCard {
   const factory PairingTicketCard({
-    /// 카드 머리 한 줄 — 엔진.
+    /// 카드 머리 한 줄 — 엔진(🆕 v1.54 · 01 §62 K507 — QR 로 연결된 뒤 그 QR 의 원래 만료까지 = 연결 결과 한 줄 ·
+    /// 표본 `m9/device_access_claimed`).
     required String headline,
 
     /// 엔진이 완성한 `devicePairingTicketCreate{}`(«QR 만들기»). null = 버튼 부재.
@@ -13927,6 +13935,9 @@ abstract final class FixturePaths {
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
+  /// 🆕 v1.54 — `S06` QR 연결 결과(`device_access` 에서 `pairing.headline` 만 결과 판 · 원래 QR 만료까지만 · 01 §62 K507).
+  static const String m9DeviceAccessClaimed = 'm9/device_access_claimed.json';
+
   /// 🆕 v1.20 — `S06` 잠김(폐기·발급·QR·X1 링크를 비운 판 + `lockedLabel`).
   static const String m9DeviceAccessLocked = 'm9/device_access_locked.json';
 
@@ -14092,6 +14103,11 @@ abstract final class FixturePaths {
   /// `X1PlanReceiveResultCodes` 셋 전수 · 넘김 0 · 다시 = `X1_BACKUP_FETCH_FAILED` 하나 · 글자 = core `X1ScreenTexts.rejected`).
   static const String x1X1PlanReceiveResults =
       'x1/x1_plan_receive_results.json';
+
+  /// 🆕 v1.54(01 §62 · K506 · 미결 427) — 비상 복원 거부 결과 `SafetyActionResult` 5행(`X1_RECOVERY_STEP` · BLOCKED ·
+  /// `X1EmergencyRestoreResultCodes` 다섯 전수 · 넘김 0 · 다시 0 · 글자 = core `X1ScreenTexts.rejected`).
+  static const String x1X1EmergencyRestoreResults =
+      'x1/x1_emergency_restore_results.json';
 
   /// 🆕 v1.50(01 §58 K476 · 01 §8 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행(`SafetyActionResult` · `X1_PLAN_STEP` ·
   /// BLOCKED · `X1PlanStepResultCodes` 넷 전수 · 넘김 0 · 재시도 0).
@@ -14517,6 +14533,7 @@ abstract final class FixturePaths {
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,
+    m9DeviceAccessClaimed,
     m9DeviceAccessLocked,
     m9DeviceAccessNoViewers,
     m9DeviceAccessStale,
@@ -14562,6 +14579,7 @@ abstract final class FixturePaths {
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,
+    x1X1EmergencyRestoreResults,
     x1X1PlanReceiveResults,
     x1X1PlanStepResults,
     x2ResumeGateClear,
@@ -16194,6 +16212,9 @@ abstract final class ContractCodes {
     // 🆕 v1.52(01 §60 · K494 · 미결 376) — X1 새 폰 받기 거부 3(엔진 core `X1ReceiveLocalCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
     //    사전 도메인 사이 겹침 0)
     'x1_plan_receive_result': X1PlanReceiveResultCodes.values,
+    // 🆕 v1.54(01 §62 · K506 · 미결 427) — X1 비상 복원 거부 5(엔진 core `X1EmergencyRestoreCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
+    //    사전 도메인 사이 겹침 0)
+    'x1_emergency_restore_result': X1EmergencyRestoreResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).
@@ -16496,6 +16517,37 @@ abstract final class X1PlanReceiveResultCodes {
     ticketUnreadable,
     ticketBackupMismatch,
     backupFetchFailed,
+  };
+}
+
+/// 🆕 v1.54(01 §62 · K506 · 01 §8 미결 427 · 13 §8 R368) — 비상 복원(회수 · 펜싱 · 재발급 뒤 바깥 백업으로 복원)의 거부(도메인
+/// `x1_emergency_restore_result` · 엔진 = core `migration/x1_emergency_restore_codes.dart` `X1EmergencyRestoreCodes` 5 **전수** ·
+/// data_sync 가 그 이름을 다시 내보낸다).
+/// 🔴 타입 이름 ≠ 엔진(`X1EmergencyRestoreCodes` · K80 결) · 엔진은 이 상수를 가리킨다(대조 시험 = core `x1_screens_test`).
+/// 🔴 비상 복원 거부 전집 = 이 사전 ∪ `X1RestoreResultCodes.liveExists`(이 폰 live 가 멀쩡함) ∪ 비상 시작 · 펜싱 · 재발급 · 복원 검증 사전.
+/// 🔴 결과 글자 = 표본 `x1/x1_emergency_restore_results`(엔진 core `X1ScreenTexts.rejected` 글자 그대로 · 행동 바뀜 0 · 문 닫힌 그대로).
+abstract final class X1EmergencyRestoreResultCodes {
+  /// 비상 복원 문이 닫혀 있다(읽기 · 쓰기 · 망 0).
+  static const String closed = 'X1_EMERGENCY_RESTORE_CLOSED';
+
+  /// 재발급 체크리스트가 끝나지 않았다.
+  static const String reissueIncomplete = 'X1_REISSUE_INCOMPLETE';
+
+  /// 이 폰의 live 원장이 열리지 않았는데 손상은 아니다(앱보다 새 판 · 이주 · 남의 파일) — 🔴 건드리지 않는다.
+  static const String liveRefused = 'X1_LIVE_REFUSED';
+
+  /// 복원할 날이 받은 지점에 이미 스탬프돼 있다(다음 날 다시).
+  static const String dayStamped = 'X1_RESTORE_DAY_STAMPED';
+
+  /// 재발급으로 기록한 새 값(지문)이 이 폰 금고에 없다(망 0).
+  static const String reissueNotInVault = 'X1_REISSUE_NOT_IN_VAULT';
+
+  static const Set<String> values = <String>{
+    closed,
+    reissueIncomplete,
+    liveRefused,
+    dayStamped,
+    reissueNotInVault,
   };
 }
 

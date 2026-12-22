@@ -507,7 +507,7 @@ abstract final class X1ScreenTexts {
     X1PlanStepResultCodes.backupNotConfirmed => '바깥 저장소의 백업이 이 폰의 백업과 다릅니다',
     X1PlanStepResultCodes.retireNotMigrated =>
       '서버에 기기 은퇴 기능이 아직 없습니다 — 서버 이주 SQL 을 붙인 뒤 다시 하십시오',
-    // 🆕 D9g3(R364 DG3) — 비상 복원 엔진 로컬 코드(계약 등록 = 미결 427 · 하십시오체 · 줄표 0).
+    // 🆕 D9g3(R364 DG3) — 비상 복원 코드(🆕 계약 v1.54 등록 · 표본 `x1/x1_emergency_restore_results` · 하십시오체 · 줄표 0).
     X1EmergencyRestoreCodes.closed => emergencyRestoreBlocked,
     X1EmergencyRestoreCodes.reissueIncomplete => '키 재발급을 모두 기록한 뒤 복원하십시오',
     X1EmergencyRestoreCodes.liveRefused =>

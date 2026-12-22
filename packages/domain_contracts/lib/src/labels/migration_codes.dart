@@ -113,6 +113,37 @@ abstract final class X1PlanReceiveResultCodes {
   };
 }
 
+/// 🆕 v1.54(01 §62 · K506 · 01 §8 미결 427 · 13 §8 R368) — 비상 복원(회수 · 펜싱 · 재발급 뒤 바깥 백업으로 복원)의 거부(도메인
+/// `x1_emergency_restore_result` · 엔진 = core `migration/x1_emergency_restore_codes.dart` `X1EmergencyRestoreCodes` 5 **전수** ·
+/// data_sync 가 그 이름을 다시 내보낸다).
+/// 🔴 타입 이름 ≠ 엔진(`X1EmergencyRestoreCodes` · K80 결) · 엔진은 이 상수를 가리킨다(대조 시험 = core `x1_screens_test`).
+/// 🔴 비상 복원 거부 전집 = 이 사전 ∪ `X1RestoreResultCodes.liveExists`(이 폰 live 가 멀쩡함) ∪ 비상 시작 · 펜싱 · 재발급 · 복원 검증 사전.
+/// 🔴 결과 글자 = 표본 `x1/x1_emergency_restore_results`(엔진 core `X1ScreenTexts.rejected` 글자 그대로 · 행동 바뀜 0 · 문 닫힌 그대로).
+abstract final class X1EmergencyRestoreResultCodes {
+  /// 비상 복원 문이 닫혀 있다(읽기 · 쓰기 · 망 0).
+  static const String closed = 'X1_EMERGENCY_RESTORE_CLOSED';
+
+  /// 재발급 체크리스트가 끝나지 않았다.
+  static const String reissueIncomplete = 'X1_REISSUE_INCOMPLETE';
+
+  /// 이 폰의 live 원장이 열리지 않았는데 손상은 아니다(앱보다 새 판 · 이주 · 남의 파일) — 🔴 건드리지 않는다.
+  static const String liveRefused = 'X1_LIVE_REFUSED';
+
+  /// 복원할 날이 받은 지점에 이미 스탬프돼 있다(다음 날 다시).
+  static const String dayStamped = 'X1_RESTORE_DAY_STAMPED';
+
+  /// 재발급으로 기록한 새 값(지문)이 이 폰 금고에 없다(망 0).
+  static const String reissueNotInVault = 'X1_REISSUE_NOT_IN_VAULT';
+
+  static const Set<String> values = <String>{
+    closed,
+    reissueIncomplete,
+    liveRefused,
+    dayStamped,
+    reissueNotInVault,
+  };
+}
+
 /// 이전 저널 저장 거부(도메인 `x1_journal_result` · 엔진 data_sync `migration/migration_journal_store.dart:22-31` 3).
 abstract final class X1JournalResultCodes {
   /// 이 파일에 진행 중인 이전이 이미 있다.
