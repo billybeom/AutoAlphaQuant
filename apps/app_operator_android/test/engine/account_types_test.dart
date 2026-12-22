@@ -132,7 +132,11 @@ void main() {
       () async {
         final EngineReady r = await boot('general');
         expect(r.orderHold, Saf309Codes.denyTaxableAccount);
-        expect(r.holds, <String>{SafetyHoldCodes.liveAwaitingKeys});
+        // 🆕 R378 — 화면 · 상시 알림 칸 = 계약 코드.
+        expect(r.holds, <String>{
+          SafetyHoldCodes.liveAwaitingKeys,
+          SafetyHoldCodes.potAccountUnconfirmed,
+        });
       },
     );
 
@@ -147,6 +151,7 @@ void main() {
         await boot('isa', i: inputs(types: () => throw StateError('자산 없음'))),
       ]) {
         expect(r.orderHold, Saf309Codes.denyUnverifiedFailClosed);
+        expect(r.holds, contains(SafetyHoldCodes.potAccountUnconfirmed));
       }
     });
   });

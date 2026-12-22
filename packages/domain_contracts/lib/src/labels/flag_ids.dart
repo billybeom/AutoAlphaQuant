@@ -94,7 +94,7 @@ abstract final class FlagIds {
 /// 🔴 `trading_block.flag_id` 가 **아니다** — 안전 상태의 hold 사유다.
 /// 🆕 v1.35(01 §44 · K295 · 미결 219 닫음) — 짝 문장 = `SafetyState.holdLabels`(같은 차례 · 같은 길이) · 화면은 이 코드를 보지 않는다.
 ///    엔진 생산: `MIGRATION_IN_PROGRESS` = ds 안전 읽기 모델(미결 212 ② ✅) · `LIVE_AWAITING_KEYS` = 기동 게이트 → `SafetyState` 싣기 +
-///    짝 문장 = 미결 220 ⓓ.
+///    짝 문장 = 미결 220 ⓓ · 🆕 v1.56 `POT_ACCOUNT_UNCONFIRMED` = 기동 게이트(미결 377).
 abstract final class SafetyHoldCodes {
   /// 실키 검증 전 보류.
   ///
@@ -110,9 +110,16 @@ abstract final class SafetyHoldCodes {
   ///    엔진 생산(`SafetyState.holds` 에 싣기) = 엔진 숙제(01 §8 미결 212 ② — ✅ R225 #312).
   static const String migrationInProgress = 'MIGRATION_IN_PROGRESS';
 
-  /// 전량 2종.
+  /// 🆕 v1.56(01 §64 · 13 §8 R378 · 미결 377) — 실전에서 POT 계좌가 절세계좌로 확인되지 않음(SAF-309).
+  ///
+  /// 🔴 멈추는 것은 **주문 배치뿐**이다(대사 · 마감 확인 · 판정 잡은 그대로 돈다) · 막는 정본은 이 글자가 아니라 주문 잡 앞 판정이다
+  ///    (엔진 `orderHoldOf` · 거부 글자 = `Saf309Codes.deny*`). 과세 계좌 · 확인 안 됨 = 할 일이 같아 한 코드다.
+  static const String potAccountUnconfirmed = 'POT_ACCOUNT_UNCONFIRMED';
+
+  /// 전량 3종.
   static const Set<String> values = <String>{
     liveAwaitingKeys,
     migrationInProgress,
+    potAccountUnconfirmed,
   };
 }

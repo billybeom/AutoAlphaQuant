@@ -160,10 +160,11 @@ final class EngineReady extends EngineBoot {
   /// 집행 정책.
   final ExecPolicy execPolicy;
 
-  /// 기동은 하되 배치를 멈추는 hold(주문 잡이 스스로 본다).
+  /// 기동은 하되 멈추는 hold(화면 · 상시 알림 표시용 — 주문 잡은 스스로 다시 본다 · 🆕 R378 SAF-309 주문 hold 포함).
   final Set<String> holds;
 
-  /// 🆕 R342 — 주문 배치(`kr_order`)만 멈추는 SAF-309 거부 코드(없음 = null · 화면 표시 = 다음 계약 창 · 01 §8 미결 377).
+  /// 🆕 R342 — 주문 배치(`kr_order`)만 멈추는 SAF-309 거부 코드(없음 = null · 까닭 글자 · 화면 표시 = [holds] 의
+  /// `POT_ACCOUNT_UNCONFIRMED` · R378).
   final String? orderHold;
 
   /// 반쯤 끝난 커밋을 고쳤나.

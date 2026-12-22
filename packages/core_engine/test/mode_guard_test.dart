@@ -174,6 +174,48 @@ void main() {
       expect(_gate(keys: false, op: _adv).holds, isEmpty);
       expect(_gate(keys: false, run: _si).holds, isEmpty);
     });
+
+    test('🆕 R378 POT 계좌 확인 안 됨 = 표시 hold — 주문 잡 판정(`orderHold`)과 늘 짝 · 실키 대기와 함께 · 안내 모드도 · 모의 = 0', () {
+      const Map<String, TaxAccountType> none = <String, TaxAccountType>{};
+      for (final RunMode run in RunMode.values) {
+        for (final OperatingMode op in OperatingMode.values) {
+          for (final (String? alias, Map<String, TaxAccountType> types)
+              in <(String?, Map<String, TaxAccountType>)>[
+                ('isa', _types),
+                ('general', _types),
+                ('isa', none),
+                (null, _types),
+              ]) {
+            final ModeStartupGate g = _gate(
+              run: run,
+              op: op,
+              potAlias: alias,
+              types: types,
+            );
+            final bool held =
+                run == _lv && !(alias == 'isa' && types == _types);
+            expect(
+              g.holds,
+              held ? <String>{SafetyHoldCodes.potAccountUnconfirmed} : isEmpty,
+              reason: '${run.wire} · ${op.wire} · $alias',
+            );
+            expect(g.orderHold != null, held);
+          }
+        }
+      }
+      final ModeStartupGate both = _gate(keys: false, types: none);
+      expect(both.start, isTrue);
+      expect(both.triggered, isEmpty);
+      expect(both.holds, <String>{
+        SafetyHoldCodes.liveAwaitingKeys,
+        SafetyHoldCodes.potAccountUnconfirmed,
+      });
+      expect(
+        kSafetyHoldLabels.keys,
+        containsAll(both.holds),
+        reason: '화면 사전이 다 안다(모르는 코드 = 안전 상태 조립이 던진다)',
+      );
+    });
   });
 
   group('주문 잡 앞 판정(R81 V4)', () {

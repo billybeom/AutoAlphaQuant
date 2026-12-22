@@ -1,7 +1,7 @@
 // 🆕 R342 — SAF-309 POT 절세계좌 게이트 두 자리(설계 13 §8 R342 · 01 §8 미결 304 · SPEC 04 §1 Level 3).
 //
 // 🔵 잡는 것: ① 진리표 16행을 두 자리에서 — 기동(`modeStartupGate`) · 주문 직전(`runOrderBatch` → 순서기 3.5)
-//    ② 거부 = 기동 거부 · 화면 hold 가 아니라 주문 배치 hold ③ L1 앞 · 거부 글자 = 코드 그대로 ④ POT 아닌 주문 영향 0
+//    ② 거부 = 기동 거부가 아니라 주문 배치 hold(🆕 R378 화면 hold 칸 = 계약 코드 하나) ③ L1 앞 · 거부 글자 = 코드 그대로 ④ POT 아닌 주문 영향 0
 //    ⑤ 계좌 = 그 주문이 나갈 계좌 ⑥ 🔴 우회 길 0(소스 훑기 — 브로커 제출 · 순서기를 부르는 곳).
 
 import 'dart:convert';
@@ -183,14 +183,14 @@ void main() {
       expect(g.pot.code, Saf309Codes.okTaxAdvantaged);
     });
 
-    test('🔴 거부 = 주문 배치 hold — 기동은 한다(대사 · 판정 잡) · 화면 hold 칸(`SafetyHoldCodes`)에 섞지 않는다', () {
+    test('🔴 거부 = 주문 배치 hold — 기동은 한다(대사 · 판정 잡) · 🆕 R378 화면 hold 칸 = 계약 코드(SAF309 글자 0)', () {
       final ModeStartupGate g = _boot(
         RunMode.live,
         types: _isaAs(TaxAccountType.taxable),
       );
       expect(g.start, isTrue);
       expect(g.triggered, isEmpty);
-      expect(g.holds, isEmpty);
+      expect(g.holds, <String>{SafetyHoldCodes.potAccountUnconfirmed});
       expect(g.orderHold, Saf309Codes.denyTaxableAccount);
     });
 
@@ -202,6 +202,7 @@ void main() {
       ]) {
         expect(g.start, isTrue);
         expect(g.orderHold, Saf309Codes.denyUnverifiedFailClosed);
+        expect(g.holds, <String>{SafetyHoldCodes.potAccountUnconfirmed});
       }
     });
 

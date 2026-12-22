@@ -197,48 +197,58 @@ void main() {
       },
     );
 
-    test(
-      '🔴 hold · 기동 거부 = 엔진 줄(배치 멈춤 · 거부 코드) · 램프 = ramp_state(DST 하향)',
-      () async {
-        writeSimMode(files.sim, clock);
-        final OperatorRuntime rt = runtime();
-        rt.view.value = viewOf(
-          files.sim,
-          holds: const <String>{SafetyHoldCodes.migrationInProgress},
-        );
-        final OperationsVm held = await OperatorSettingsRepository(rt)
+    test('🔴 hold · 기동 거부 = 엔진 줄(배치 멈춤 · 🆕 R378 주문만 멈춤 · 거부 코드) · 램프 = ramp_state(DST 하향)', () async {
+      writeSimMode(files.sim, clock);
+      final OperatorRuntime rt = runtime();
+      rt.view.value = viewOf(
+        files.sim,
+        holds: const <String>{SafetyHoldCodes.liveAwaitingKeys},
+      );
+      final OperationsVm held = await OperatorSettingsRepository(rt)
+          .operations();
+      expect(
+        (held.control.stateLabel, held.control.level),
+        (OperationsTexts.heldBatches, UiLevel.watch),
+      );
+      expect(held.mode.holdLabel, isNotNull);
+      for (final String orderOnly in <String>[
+        SafetyHoldCodes.migrationInProgress,
+        SafetyHoldCodes.potAccountUnconfirmed,
+      ]) {
+        rt.view.value = viewOf(files.sim, holds: <String>{orderOnly});
+        final OperationsVm vm = await OperatorSettingsRepository(rt)
             .operations();
         expect(
-          (held.control.stateLabel, held.control.level),
-          (OperationsTexts.heldBatches, UiLevel.watch),
+          (vm.control.stateLabel, vm.control.level),
+          (OperationsTexts.heldOrders, UiLevel.watch),
+          reason: orderOnly,
         );
-        expect(held.mode.holdLabel, isNotNull);
-        rt.view.value = viewOf(files.sim, rejected: const <String>['SAF-405']);
-        final OperationsVm no = await OperatorSettingsRepository(rt)
-            .operations();
-        expect(
-          (no.control.stateLabel, no.control.level),
-          ('멈춤 — 기동 판정이 시작을 거부했습니다(SAF-405)', UiLevel.blocked),
-        );
-        final Database live = writeLiveMode(dir, clock);
-        addTearDown(live.close);
-        live.execute(
-          'INSERT OR REPLACE INTO ramp_state(id, level, pre_dst_level, updated_at) VALUES (1, 2, 3, ?)',
-          <Object?>[clock.nowUtc().toIso8601String()],
-        );
-        rt.view.value = viewOf(live, run: RunMode.live);
-        final OperationsVm ramp = await OperatorSettingsRepository(rt)
-            .operations();
-        expect(
-          (ramp.ramp.levelLabel, ramp.ramp.level, ramp.ramp.dstNoticeText),
-          (
-            'L2 · 15% — DST 주간이라 한 단계 낮춤(원래 L3)',
-            UiLevel.watch,
-            OperationsTexts.rampDstNotice,
-          ),
-        );
-      },
-    );
+        expect(vm.mode.holdLabel, isNotNull, reason: orderOnly);
+      }
+      rt.view.value = viewOf(files.sim, rejected: const <String>['SAF-405']);
+      final OperationsVm no = await OperatorSettingsRepository(rt).operations();
+      expect(
+        (no.control.stateLabel, no.control.level),
+        ('멈춤 — 기동 판정이 시작을 거부했습니다(SAF-405)', UiLevel.blocked),
+      );
+      final Database live = writeLiveMode(dir, clock);
+      addTearDown(live.close);
+      live.execute(
+        'INSERT OR REPLACE INTO ramp_state(id, level, pre_dst_level, updated_at) VALUES (1, 2, 3, ?)',
+        <Object?>[clock.nowUtc().toIso8601String()],
+      );
+      rt.view.value = viewOf(live, run: RunMode.live);
+      final OperationsVm ramp = await OperatorSettingsRepository(rt)
+          .operations();
+      expect(
+        (ramp.ramp.levelLabel, ramp.ramp.level, ramp.ramp.dstNoticeText),
+        (
+          'L2 · 15% — DST 주간이라 한 단계 낮춤(원래 L3)',
+          UiLevel.watch,
+          OperationsTexts.rampDstNotice,
+        ),
+      );
+    });
 
     test('🔴 잡 기록이 생기면 다시 낸다(job_run)', () async {
       writeSimMode(files.sim, clock);

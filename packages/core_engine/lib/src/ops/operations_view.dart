@@ -37,7 +37,8 @@ import '../mode/live_observation.dart'
     show LiveObservationBlock, LiveObservationReport;
 import '../mode/live_promotion.dart' show LivePromotionCodes;
 import '../onboarding/onboarding_choice.dart' show onboardingModeChoiceVmOf;
-import '../safety/safety_text.dart' show kSafetyHoldLabels, rampLevelOf;
+import '../safety/safety_text.dart'
+    show kOrderOnlyHolds, kSafetyHoldLabels, rampLevelOf;
 import '../sim/sim_trial.dart' show SimTrialReport;
 import 'lease_gate.dart' show kLeaseInvalidCode;
 import 'ledger_views.dart' show kstDateText;
@@ -91,6 +92,9 @@ abstract final class OperationsTexts {
   /// 🆕 hold — 기동은 했지만 배치를 멈춘 동안(사유 = 모드 카드 줄).
   static const String heldBatches = '돌고 있음 — 위 사유가 풀릴 때까지 배치를 돌리지 않습니다';
 
+  /// 🆕 R378(미결 377) — 주문만 멈춘 hold(`kOrderOnlyHolds`) — 대사 · 판정 잡은 도니 «배치를 돌리지 않습니다» 라 하지 않는다.
+  static const String heldOrders = '돌고 있습니다. 위 사유가 풀릴 때까지 새 주문만 내지 않습니다.';
+
   /// 🆕 기동 거부 — 잡을 하나도 돌리지 않는다(사유 = 엔진 거부 코드 차례 그대로).
   static String rejected(List<String> codes) =>
       '멈춤 — 기동 판정이 시작을 거부했습니다(${codes.join(' · ')})';
@@ -122,7 +126,7 @@ class OperationsFacts {
   /// 지금 운영 방식(화면 상태).
   final OperatingMode operatingMode;
 
-  /// 마지막 기동 판정의 hold(`SafetyHoldCodes` · 기동은 하되 배치를 멈춤).
+  /// 마지막 기동 판정의 hold(`SafetyHoldCodes` · 기동은 하되 배치 · 🆕 R378 또는 주문만 멈춤).
   final Set<String> holds;
 
   /// 마지막 기동 판정이 거부했으면 그 사유(엔진 차례 · 빈 = 기동함).
@@ -300,8 +304,10 @@ EngineControl _control(OperationsFacts f) {
     );
   }
   if (f.holds.isNotEmpty) {
-    return const EngineControl(
-      stateLabel: OperationsTexts.heldBatches,
+    return EngineControl(
+      stateLabel: kOrderOnlyHolds.containsAll(f.holds)
+          ? OperationsTexts.heldOrders
+          : OperationsTexts.heldBatches,
       level: UiLevel.watch,
     );
   }

@@ -86,11 +86,12 @@ void main() {
   });
 
   group('ⓓ hold 짝 문장 — 엔진 사전 = 계약 코드 · 표본 문장', () {
-    test('사전 키 = SafetyHoldCodes 전량 · 차례 = 키 · 이전', () {
+    test('사전 키 = SafetyHoldCodes 전량 · 차례 = 키 · 이전 · 🆕 R378 POT 계좌', () {
       expect(kSafetyHoldLabels.keys.toSet(), SafetyHoldCodes.values);
       expect(kSafetyHoldLabels.keys.toList(), <String>[
         SafetyHoldCodes.liveAwaitingKeys,
         SafetyHoldCodes.migrationInProgress,
+        SafetyHoldCodes.potAccountUnconfirmed,
       ]);
     });
 
