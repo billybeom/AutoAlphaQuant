@@ -292,6 +292,7 @@ void main() {
     expect(measured, 1);
     await pulls.single();
     expect(reader.calls, 2, reason: '당김도 같은 묶음으로');
+    expect(measured, 2, reason: '신뢰 시각을 아직 모르면 당김이 먼저 잰다');
   });
 
   test('🔴 앱을 다시 앞으로(당김) — FGS 가 살아 있으면 깨어남이 오지 않는다 → 당김이 다시 연다', () async {
