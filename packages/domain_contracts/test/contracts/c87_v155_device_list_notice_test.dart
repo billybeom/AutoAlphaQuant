@@ -3,7 +3,7 @@
 //
 // 정의: 「조회 기기 목록을 지금 읽지 못했을 때만 `DeviceAccessVm.listNotice`(글자 + 등급)가 온다 — 앞서 읽은 행은 그대로 온다 ·
 //        기준 고지(`as_of.label`)는 기준 시각만 말한다 · 다시 읽기 = 다시 듣기(동작 id 0)」.
-//   ① 판 · 표본(1.55.0 · 420 · 신설 2) ② 칸(8벌 전부 `list_notice` 키 · 실패 두 판만 값 · 왕복 · 없는 키 = null)
+//   ① 판 · 표본(1.55.0 이상 · 420 이상 · 신설 2) ② 칸(8벌 전부 `list_notice` 키 · 실패 두 판만 값 · 왕복 · 없는 키 = null)
 //   ③ 한 번도 못 읽음 ④ 앞서 읽은 목록 ⑤ 글자 규칙 ⑥ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core + 운영 앱 + `ui_settings` 한 PR — 뷰어 · read_model_client · 창구 · 라우트 · 동작 id · DDL 0줄.
 
@@ -39,20 +39,18 @@ const List<String> _failed = <String>[
 
 void main() {
   group('C-87 계약 v1.55 (01 §63)', () {
-    test(
-      'C-87 ① 판 · 표본 — 1.55.0 · 420(신설 2 · 개정 6 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
-      () {
-        expect(contractVersion, '1.55.0');
-        expect(FixturePaths.all, hasLength(420));
-        expect(allFixtureFilesOnDisk(), hasLength(420));
-        expect(FixturePaths.all, containsAll(_failed));
-        for (final String path in FixturePaths.all) {
-          final Map<String, Object?> meta =
-              _env(path)['meta']! as Map<String, Object?>;
-          expect(meta['contract_version'], contractVersion, reason: path);
-        }
-      },
-    );
+    // 🔵 v1.56(01 §64) — 판 글자 · 수 고정 = 최신 창 시험(C-88 ①)만.
+    test('C-87 ① 판 · 표본 — 1.55.0 이상 · 420 이상(신설 2 · 개정 6 · 나머지 버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.55.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(420));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      expect(FixturePaths.all, containsAll(_failed));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
 
     test('C-87 ② 칸 — S06 8벌 전부 `list_notice` 키 · 실패 두 판만 값 · 왕복 = 같은 글자 · 없는 키(앞 판) = null', () {
       for (final String path in <String>[..._quiet, ..._failed]) {

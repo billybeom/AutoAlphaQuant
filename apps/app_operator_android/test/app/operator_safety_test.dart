@@ -8,7 +8,13 @@ import 'package:app_operator_android/app/operator_view.dart';
 import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:core_engine/core_engine.dart'
-    show TrustedClock, kSafetyHoldLabels;
+    show
+        P0sHumanInputs,
+        P0sOpsConfig,
+        P0sStrategyIds,
+        TaxAccountType,
+        TrustedClock,
+        kSafetyHoldLabels;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         BlockFlag,
@@ -83,12 +89,32 @@ void main() {
       f,
     )!;
     expect(rejected.holds, isEmpty);
-    // 승인 · 실키 미검증 = 준비 + LIVE_AWAITING_KEYS.
+    // 승인 · 실키 미검증 = 준비 + LIVE_AWAITING_KEYS(🆕 R378 POT 계좌는 절세계좌 — 그 hold 는 `operator_pot_hold_test`).
+    writeLiveOpening(
+      live,
+      clock,
+      P0sOpsConfig.of(
+        P0sHumanInputs(
+          aSymbol: '999990',
+          accountByStrategy: const <String, String>{
+            P0sStrategyIds.sleeveA: 'isa',
+            P0sStrategyIds.sleeveB: 'pension',
+            P0sStrategyIds.sleeveC: 'general',
+            P0sStrategyIds.pot: 'isa',
+          },
+        ),
+      ),
+    );
     final OperatorView v = operatorViewOf(
       await bootEngine(
         f,
         clock: clock,
-        inputs: BootInputs(approvedOf: (Database _, RunMode m) => 1),
+        inputs: BootInputs(
+          approvedOf: (Database _, RunMode m) => 1,
+          accountTypes: () async => const <String, TaxAccountType>{
+            'isa': TaxAccountType.isa,
+          },
+        ),
       ),
       f,
     )!;

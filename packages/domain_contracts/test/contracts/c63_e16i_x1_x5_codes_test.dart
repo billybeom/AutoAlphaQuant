@@ -440,14 +440,18 @@ void main() {
       );
     });
 
-    test('C-63 ⑨ hold — SafetyHoldCodes 2 · MIGRATION_IN_PROGRESS', () {
-      expect(SafetyHoldCodes.migrationInProgress, 'MIGRATION_IN_PROGRESS');
-      expect(SafetyHoldCodes.values, <String>{
-        'LIVE_AWAITING_KEYS',
-        'MIGRATION_IN_PROGRESS',
-      });
-      expect(ContractCodes.byDomain['safety_hold'], SafetyHoldCodes.values);
-    });
+    test(
+      'C-63 ⑨ hold — SafetyHoldCodes 3(🆕 v1.56 +1) · MIGRATION_IN_PROGRESS',
+      () {
+        expect(SafetyHoldCodes.migrationInProgress, 'MIGRATION_IN_PROGRESS');
+        expect(SafetyHoldCodes.values, <String>{
+          'LIVE_AWAITING_KEYS',
+          'MIGRATION_IN_PROGRESS',
+          'POT_ACCOUNT_UNCONFIRMED', // 🆕 v1.56(01 §64 · C-88)
+        });
+        expect(ContractCodes.byDomain['safety_hold'], SafetyHoldCodes.values);
+      },
+    );
 
     test('C-63 ⑩ 글자 꼴 — 새 두 파일 상수 = 대문자 · 숫자 · _ 만(문구 · 수치 0)', () {
       final RegExp constRe = RegExp(r"static const String \w+ = '([^']*)';");

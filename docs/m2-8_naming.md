@@ -1074,7 +1074,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BG. 🆕 계약 v1.55 (2026-12-22 · S06 조회 기기 목록 읽기 실패 칸) — 이름 4
 
-`contractVersion` = **`1.55.0`**. 상태 = 🔄 PR [#451](https://github.com/billybeom/AutoAlphaQuant/pull/451) 열림(R376). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §63 · 13 §8 R376 · 01 §8 미결 436).
+`contractVersion` = **`1.55.0`**. 상태 = ✅ 병합 PR [#451](https://github.com/billybeom/AutoAlphaQuant/pull/451) squash `a5356c41`(R376). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §63 · 13 §8 R376 · 01 §8 미결 436).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1082,3 +1082,12 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BG-2 | 🆕 `DeviceAccessVm.listNotice`(JSON `list_notice`) | `dto/ops.dart` · null = 읽었거나 아직(칸 부재) |
 | BG-3 | 🆕 `FixturePaths.m9DeviceAccessListFailed`(`m9/device_access_list_failed.json`) · `m9DeviceAccessListHeld`(`m9/device_access_list_held.json`) | `fixtures/fixture_paths.dart` · 한 번도 못 읽음 · 앞서 읽은 목록 |
 | BG-4 | 🆕 엔진 운영 앱 `OperatorPairing.retryViewers` | 운영 앱 `app/operator_pairing.dart` · S06 을 다시 들을 때 — 마지막 읽기가 실패였으면 한 번 다시 읽는다 |
+
+## BH. 🆕 계약 v1.56 (2026-12-22 · 실전 POT 계좌 확인 안 됨 = 주문 hold 표시) — 이름 2
+
+`contractVersion` = **`1.56.0`**. 상태 = 🔄 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) 열림(R378). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §64 · 13 §8 R378 · 01 §8 미결 377).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BH-1 | 🆕 `SafetyHoldCodes.potAccountUnconfirmed`(`POT_ACCOUNT_UNCONFIRMED`) | `labels/flag_ids.dart` · 실전에서 POT 계좌가 절세계좌로 확인되지 않아 주문 배치만 멈춤(막는 정본 = 주문 잡 앞 SAF-309 · 거부 코드 `SAF309_*` 와 다른 축) |
+| BH-2 | 🆕 엔진 core `kOrderOnlyHolds` | core `safety/safety_text.dart` · 주문만 멈추는 hold 코드 집합(이전 · POT 계좌) — S05 엔진 줄이 «새 주문만» 과 «배치» 를 가른다 |

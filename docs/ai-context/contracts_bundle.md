@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.55.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.56.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -645,7 +645,14 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.55.0';
+// 🆕 '1.56.0'(실전 POT 계좌 확인 안 됨 = 주문 hold 표시 · 01 §64 · 13 §8 R378 · 발주자 위임 2026-11-14 — 권고대로 · K515~) — 미결 377 한 창
+//    (계약 + core 한 PR): `SafetyHoldCodes` += `POT_ACCOUNT_UNCONFIRMED`(3종 · 도메인 `safety_hold` 그대로) · 짝 문장 = core
+//    `kSafetyHoldLabels` · 싣는 자리 = core `modeStartupGate` 한 곳(실전에서 주문 배치가 막히는 조건과 같다) → 홈 배너 · S05 · 상시 알림이
+//    같은 문장 · 거부 코드 `SAF309_*` 는 화면에 오지 않는다 · 🆕 C-88 · 픽스처 420 → 420(개정 1 = `safety_states_holds` 셋째 행 ·
+//    나머지 버전 줄만) — 🆕 tool/gen_v156_pot_account_hold_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` ·
+//    뷰어 · read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.56.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -9512,6 +9519,7 @@ abstract class SafetyState with _$SafetyState {
 
     /// 🆕 v1.19(01 §28 · K21 · 엔진 E15b R82 W7) — 기동은 하되 배치를 멈추는 hold 사유(값 ⊆ `SafetyHoldCodes` ·
     /// 읽을 때 파생 = 엔진 `ModeStartupGate.holds`). 빈 = hold 없음. 🔴 기동 거부(`ModeStartupCodes`)는 여기 오지 않는다.
+    /// 🆕 v1.56(01 §64 · 미결 377) — 주문 배치만 멈춘 까닭(`POT_ACCOUNT_UNCONFIRMED`)도 여기 온다(대사 · 판정 잡은 그대로 돈다).
     /// 🆕 v1.35(01 §44 · K295 · 미결 219) — 🔴 **화면 미참조**(코드 축 · 표시는 [holdLabels]).
     @Default(<String>[]) List<String> holds,
 
@@ -12963,7 +12971,8 @@ abstract final class FixturePaths {
   static const String resumeReport1 = 'resume_report_1.json';
   static const String safetyStates = 'safety_states.json';
 
-  /// 🆕 v1.35(01 §44 · K295) — `SafetyState` hold 짝 문장 2행(`LIVE_AWAITING_KEYS` · `MIGRATION_IN_PROGRESS` — `holds[i]` ↔ `holdLabels[i]`).
+  /// 🆕 v1.35(01 §44 · K295) — `SafetyState` hold 짝 문장(`holds[i]` ↔ `holdLabels[i]`) — `LIVE_AWAITING_KEYS` · `MIGRATION_IN_PROGRESS` ·
+  /// 🆕 v1.56(01 §64) `POT_ACCOUNT_UNCONFIRMED` 셋째 행.
   static const String safetyStatesHolds = 'safety_states_holds.json';
 
   /// 🆕 v1.1 — `ConfigRepository.watchSleeves()` 의 입력(P0S — 새틀라이트 행 없음).
@@ -15628,7 +15637,7 @@ abstract final class FlagIds {
 /// 🔴 `trading_block.flag_id` 가 **아니다** — 안전 상태의 hold 사유다.
 /// 🆕 v1.35(01 §44 · K295 · 미결 219 닫음) — 짝 문장 = `SafetyState.holdLabels`(같은 차례 · 같은 길이) · 화면은 이 코드를 보지 않는다.
 ///    엔진 생산: `MIGRATION_IN_PROGRESS` = ds 안전 읽기 모델(미결 212 ② ✅) · `LIVE_AWAITING_KEYS` = 기동 게이트 → `SafetyState` 싣기 +
-///    짝 문장 = 미결 220 ⓓ.
+///    짝 문장 = 미결 220 ⓓ · 🆕 v1.56 `POT_ACCOUNT_UNCONFIRMED` = 기동 게이트(미결 377).
 abstract final class SafetyHoldCodes {
   /// 실키 검증 전 보류.
   ///
@@ -15644,10 +15653,17 @@ abstract final class SafetyHoldCodes {
   ///    엔진 생산(`SafetyState.holds` 에 싣기) = 엔진 숙제(01 §8 미결 212 ② — ✅ R225 #312).
   static const String migrationInProgress = 'MIGRATION_IN_PROGRESS';
 
-  /// 전량 2종.
+  /// 🆕 v1.56(01 §64 · 13 §8 R378 · 미결 377) — 실전에서 POT 계좌가 절세계좌로 확인되지 않음(SAF-309).
+  ///
+  /// 🔴 멈추는 것은 **주문 배치뿐**이다(대사 · 마감 확인 · 판정 잡은 그대로 돈다) · 막는 정본은 이 글자가 아니라 주문 잡 앞 판정이다
+  ///    (엔진 `orderHoldOf` · 거부 글자 = `Saf309Codes.deny*`). 과세 계좌 · 확인 안 됨 = 할 일이 같아 한 코드다.
+  static const String potAccountUnconfirmed = 'POT_ACCOUNT_UNCONFIRMED';
+
+  /// 전량 3종.
   static const Set<String> values = <String>{
     liveAwaitingKeys,
     migrationInProgress,
+    potAccountUnconfirmed,
   };
 }
 ```

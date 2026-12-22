@@ -339,6 +339,15 @@ const Map<String, String> kSafetyHoldLabels = <String, String>{
   SafetyHoldCodes.liveAwaitingKeys: '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.',
   SafetyHoldCodes.migrationInProgress:
       '기기 이전 중입니다 — 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 돕니다.',
+  // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold(과세 · 확인 안 됨 둘 다 맞는 문장 · 할 일 = 온보딩 o_03 과 같다).
+  SafetyHoldCodes.potAccountUnconfirmed:
+      'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+};
+
+/// 🆕 R378 — 주문만 멈추는 hold(대사 · 판정 잡은 돈다) · 그 밖 = 배치 전부(`S05` 엔진 줄이 가른다).
+const Set<String> kOrderOnlyHolds = <String>{
+  SafetyHoldCodes.migrationInProgress,
+  SafetyHoldCodes.potAccountUnconfirmed,
 };
 
 /// hold 코드 → 짝 문장(모르는 코드 = [ArgumentError] — 지어내지 않는다).
