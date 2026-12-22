@@ -19,10 +19,12 @@ import 'package:core_engine/core_engine.dart'
         P0sOpsConfig,
         ResumeLadder,
         TargetSource,
-        TaxAccountType;
+        TaxAccountType,
+        kResumeAlertSource;
 import 'package:data_sync/data_sync.dart'
     show
         ResumeJob,
+        ResumeJobReport,
         SeasonalTargetSource,
         SqliteLeaseGate,
         SqliteLimitLedgerFacts,
@@ -196,7 +198,10 @@ KrOrderJobs orderJobsOf(
     preGuard: (TradeDate day) async {
       // 🔴 봉인이 먼저 — 재구성 전에는 재개 회차도 열지 않는다.
       x1.checkOrderSeal();
-      await resume.run(day);
+      // 🔴 R383(미결 483 ⓑ) — 회차가 만든 묶음 알림(완료 · 매매 정지 P0 · 되살릴 수 없는 공백)을 여기서 낸다 — `runJob` 은 잡 앞 가드의 보고를
+      //    받지 않는다 · 못 적으면 그 잡 실패(본체 알림과 같은 규칙).
+      final ResumeJobReport r = await resume.run(day);
+      await c.alerts.emit(kResumeAlertSource, r.alerts);
     },
   );
 }
