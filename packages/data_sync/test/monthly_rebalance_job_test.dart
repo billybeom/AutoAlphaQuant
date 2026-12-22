@@ -1496,7 +1496,7 @@ void main() {
       for (final OrderIntentDraft x in r.drafts) {
         db.execute(
           'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
-          "decision_id, symbol, side, order_type, quantity, status, error_message, config_hash, updated_at, mode) VALUES "
+          'decision_id, symbol, side, order_type, quantity, status, error_message, config_hash, updated_at, mode) VALUES '
           "(?, ?, ?, ?, 'KR', ?, ?, ?, ?, ?, 'LIMIT', ?, ?, ?, 'c', 'x', 'LIVE')",
           <Object?>[
             'I-${x.idempotencyKey}',
