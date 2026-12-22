@@ -76,4 +76,46 @@ void main() {
     );
     expect(identical(frozenExchangeCalendar(Market.kr), kr), isTrue);
   });
+
+  test('🔴 2027년 한국 평일 휴장일 = 월력요항의 평일 공휴일 전부 + 연말 휴장일(미결 491 · R388)', () {
+    // 우주항공청 «2027년 월력요항»(2026-06-29)의 평일 공휴일 · 대체공휴일 + 거래소 연말 휴장일(12-31).
+    // 표를 다시 만들 때 라이브러리가 빠뜨리거나 잘못 넣은 날이 있으면 여기서 실패한다.
+    const List<String> official = <String>[
+      '2027-01-01',
+      '2027-02-08',
+      '2027-02-09', // 설날 대체
+      '2027-03-01',
+      '2027-05-03', // 노동절 대체
+      '2027-05-05',
+      '2027-05-13',
+      '2027-07-19', // 제헌절 대체
+      '2027-08-16', // 광복절 대체
+      '2027-09-14',
+      '2027-09-15',
+      '2027-09-16',
+      '2027-10-04', // 개천절 대체
+      '2027-10-11', // 한글날 대체
+      '2027-12-27', // 기독탄신일 대체
+      '2027-12-31', // 연말 휴장일
+    ];
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    final List<String> closed = <String>[
+      for (
+        DateTime d = DateTime.utc(2027);
+        d.year == 2027;
+        d = d.add(const Duration(days: 1))
+      )
+        if (d.weekday <= DateTime.friday) d.toIso8601String().substring(0, 10),
+    ].where((String d) => !kr.isSession(TradeDate(d))).toList();
+    expect(closed, official);
+    // 4월 월말 계획의 다음 세션(계획을 세우고 처음 주문하는 날)은 쉬는 월요일이 아니라 화요일이다.
+    expect(
+      kr.nextSession(const TradeDate('2027-04-30')),
+      const TradeDate('2027-05-04'),
+    );
+    expect(
+      frozenCalendarInfo(Market.kr).closedOverrides.keys,
+      containsAll(<String>['2027-05-03', '2027-07-19']),
+    );
+  });
 }
