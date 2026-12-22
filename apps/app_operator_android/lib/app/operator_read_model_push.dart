@@ -34,9 +34,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_journal/ui_journal.dart'
     show journalLedgerRepositoryProvider;
 import 'package:ui_shell/ui_shell.dart'
-    show shellAlertRepositoryProvider, shellConfigRepositoryProvider;
+    show
+        shellAlertRepositoryProvider,
+        shellConfigRepositoryProvider,
+        shellRouteBodiesProvider;
 
-import 'operator_ops_summary.dart' show OperatorLedgerTrustRepository;
+import 'operator_journal.dart' show OperatorJournalRepository;
+import 'operator_ops_summary.dart'
+    show OperatorHoldingsRepository, OperatorLedgerTrustRepository;
 import 'operator_runtime.dart';
 import 'operator_shell.dart';
 import 'operator_view.dart';
@@ -122,9 +127,17 @@ class OperatorReadModelRepos {
   final ListResult<LedgerDiffRow> Function()? allDiffs;
 }
 
-/// 루트 컨테이너 → 창구 묶음(`operatorShellOverrides` 가 깐 것 그대로).
+/// 루트 컨테이너 → 창구 묶음(`operatorShellOverrides` 가 깐 것 그대로 · 보유 · 일지만 따로).
+///
+/// 🔴 R390(미결 489 · 01 §21-4 W7) — 보유 · 일지는 화면 인스턴스를 나누어 쓰지 않는다: 화면 것은 `L-3` 실사 세션이 열린 동안
+/// «숨김»인데(이 폰의 앵커링 방지) 뷰어는 가리지 않는다. 그래서 세션 장부 없이 따로 만든다 — 원장 플래그 가림은 그대로다.
 OperatorReadModelRepos operatorReadModelReposOf(ProviderContainer c) {
   final LedgerRepository ledger = c.read(journalLedgerRepositoryProvider);
+  final OperatorRuntime rt = c.read(operatorRuntimeProvider);
+  final bool Function(String route) hasBody = c
+      .read(shellRouteBodiesProvider)
+      .byPattern
+      .containsKey;
   return OperatorReadModelRepos(
     config: c.read(shellConfigRepositoryProvider),
     settings: c.read(operatorSettingsRepositoryProvider),
@@ -135,10 +148,10 @@ OperatorReadModelRepos operatorReadModelReposOf(ProviderContainer c) {
     ),
     opsStatus: c.read(operatorOpsStatusProvider),
     opsSummary: c.read(operatorOpsSummaryProvider),
-    holdings: c.read(operatorHoldingsProvider),
+    holdings: OperatorHoldingsRepository(rt, hasBody: hasBody),
     alerts: c.read(shellAlertRepositoryProvider),
     ledger: ledger,
-    journal: c.read(operatorJournalProvider),
+    journal: OperatorJournalRepository(rt, hasBody: hasBody),
     rebalance: c.read(operatorRebalanceProvider),
     allDiffs: ledger is SqliteLedgerRepository ? ledger.recentDiffsAll : null,
   );
