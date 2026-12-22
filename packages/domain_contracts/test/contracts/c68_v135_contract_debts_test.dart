@@ -208,7 +208,7 @@ void main() {
       }
     });
 
-    test('C-68 ⑥ hold 짝 문장 — 전 표본 holds ↔ hold_labels 같은 길이 · 사전 · 새 표본 2 · 키 문장 = S05 한 벌 · 기본값', () {
+    test('C-68 ⑥ hold 짝 문장 — 전 표본 holds ↔ hold_labels 같은 길이 · 사전 · 표본 3행(🆕 v1.56 +1) · 키 문장 = S05 한 벌 · 기본값', () {
       int pairs = 0;
       for (final String path in FixturePaths.all) {
         walkJson(_env(path), (String at, String key, Object? value) {
@@ -239,13 +239,14 @@ void main() {
           pairs += value.length;
         });
       }
-      expect(pairs, 2, reason: '짝 표본 = safety_states_holds 2행(공허 방지).');
+      expect(pairs, 3, reason: '짝 표본 = safety_states_holds 3행(공허 방지).');
       final List<SafetyState> rows = _rows(FixturePaths.safetyStatesHolds)
           .map(SafetyState.fromJson)
           .toList();
       expect(rows.map((SafetyState s) => s.holds).toList(), <List<String>>[
         <String>[SafetyHoldCodes.liveAwaitingKeys],
         <String>[SafetyHoldCodes.migrationInProgress],
+        <String>[SafetyHoldCodes.potAccountUnconfirmed], // 🆕 v1.56(C-88)
       ]);
       final Map<String, Object?> mode =
           _rows(FixturePaths.m9OperationsLiveHoldKeys).single['mode']!

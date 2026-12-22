@@ -97,7 +97,7 @@ void main() {
 
     test('문장 = 표본 safety_states_holds 짝 그대로 · 키 문장 = S05 RunModeCard.holdLabel(m9/operations_live_hold_keys)', () {
       final List<Map<String, Object?>> rows = _rows('safety_states_holds.json');
-      expect(rows, hasLength(2));
+      expect(rows, hasLength(3)); // 🆕 v1.56 +1(POT 계좌)
       for (final Map<String, Object?> r in rows) {
         final List<Object?> holds = r['holds']! as List<Object?>;
         final List<Object?> labels = r['hold_labels']! as List<Object?>;
