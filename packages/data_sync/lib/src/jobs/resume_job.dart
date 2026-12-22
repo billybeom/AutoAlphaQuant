@@ -7,6 +7,8 @@
 // 🔴 잡 본체다 — 핑 · 휴장 · `job_run` = 조립 앱이 `runJob` 으로 감싼다.
 // 🆕 R384(미결 488) — 재개할 것이 없는 날에도 «막혀서 한 건도 못 나간 월말 계획»이 있으면 막힘이 풀린 날 그날 금액으로 다시
 //    계산한다([ResumeJob._replanBlocked] · 회차 · 플래그 · 재개 알림 0 · 주문은 여전히 `kr_order` 가 낸다).
+// 🆕 R389(미결 490 · 492) — 무엇보다 먼저 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 마저 마감한다([ResumeJob._closePastDays]) ·
+//    오늘 만든 재판정 계획은 그날 다시 갈음하지 않는다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -24,8 +26,10 @@ import 'monthly_rebalance_job.dart'
         SqliteRebalancePlanStore,
         blockedPlanDay,
         monthEndOfDecision,
-        planDecisionIdOf;
-import 'resume_reevaluator.dart' show resumeChildDecisionIdOf;
+        planDecisionIdOf,
+        planExpiredOn;
+import 'resume_reevaluator.dart'
+    show isResumeChildOfDay, resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
 
 /// 재개 회차 보고.
@@ -120,6 +124,23 @@ class ResumeJobReport implements DailyJobReport {
 
   @override
   final Set<String> alerts;
+
+  /// 🆕 R389 — 알림을 더한 같은 보고.
+  ResumeJobReport withAlerts(Set<String> more) => ResumeJobReport(
+    resumeRunId: resumeRunId,
+    continued: continued,
+    mode: mode,
+    gapTradingDays: gapTradingDays,
+    lease: lease,
+    stopReasons: stopReasons,
+    items: items,
+    counts: counts,
+    headline: headline,
+    haltReason: haltReason,
+    flagReleased: flagReleased,
+    reevaluationFailures: reevaluationFailures,
+    alerts: <String>{...alerts, ...more},
+  );
 }
 
 /// 재개 실행기(R75 N1).
@@ -135,6 +156,7 @@ class ResumeJob {
     required this._ledger,
     required this._brokers,
     required this._accountByStrategy,
+    required this._fillCosts,
     required this._lease,
     required this._reevaluator,
     required this._ladder,
@@ -151,6 +173,7 @@ class ResumeJob {
   final SqliteOrderLedger _ledger;
   final Map<String, AccountBroker> _brokers;
   final Map<String, String> _accountByStrategy;
+  final FillCostRates _fillCosts;
   final LeaseGate _lease;
   final ResumeReevaluator _reevaluator;
   final ResumeLadder _ladder;
@@ -169,14 +192,54 @@ class ResumeJob {
   bool get _sim => _runMode == RunMode.simInternal;
   bool get _advisory => _operatingMode == OperatingMode.advisory;
 
-  /// 한 번 돈다 — 열린 회차를 잇거나 새 회차를 연다(갭 > 0 ∨ 플래그) · 아니면 할 일 없음.
+  /// 한 번 돈다 — 놓친 마감을 마저 하고(R389) → 열린 회차를 잇거나 새 회차를 연다(갭 > 0 ∨ 플래그) · 아니면 할 일 없음.
   Future<ResumeJobReport> run(TradeDate today) async {
-    final SqliteResumeStore store = SqliteResumeStore(_db, clock: _clock);
     final SqlitePlannedWorkStore planned = SqlitePlannedWorkStore(
       _db,
       carry: _ledger,
       clock: _clock,
     );
+    final Set<String> late = await _closePastDays(planned, today);
+    return (await _round(planned, today)).withAlerts(late);
+  }
+
+  // 🆕 R389(01 §8 미결 492 · 13 §8 R389) — 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 그 날짜로 마저 마감한다(체결 · 실효 → 계획
+  // 정리 · 날짜 차례 · 마칠 것이 없으면 브로커 호출 0). 낼 알림을 돌려준다.
+  //
+  // 🔴 대사 · 재판정보다 먼저다 — 어제 산 것이 보유에 없으면 같은 매수를 다시 계산한다(이중 매수).
+  // 🔴 조회 실패 = 열린 채로 두고 다음 회차가 다시(뒷날도 미룬다 — 날짜 차례). 그동안 월말 계획 · 재판정은 `MonthlyRebalanceJob` 이
+  //    거부한다. UNKNOWN 으로 보내지 않는다 — 주문번호가 있는 UNKNOWN 은 스스로 풀리지 않는다(미결 494).
+  // 🔴 적는 시각 = 지금 — 지난 날로 꾸미면 이미 굳은 그날 원장 해시와 어긋난다.
+  Future<Set<String>> _closePastDays(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async {
+    final Set<String> alerts = <String>{};
+    for (final TradeDate d in SqliteOrderLedger.openDaysBefore(_db, today)) {
+      final FillSyncReport r = await runFillSync(
+        ledger: _ledger,
+        brokers: _brokers,
+        tradeDate: d,
+        nowUtc: _clock.nowUtc(),
+        dayEnd: true,
+        costs: _fillCosts,
+        keepOpenOnFailure: true,
+      );
+      await planned.settle(d);
+      if (r.unresolved.isNotEmpty) alerts.add(AlertCodes.orderOutcomeUnknown);
+      if (r.unavailableAccounts.isNotEmpty) {
+        alerts.add(AlertCodes.dataSourceDown);
+        break;
+      }
+    }
+    return alerts;
+  }
+
+  Future<ResumeJobReport> _round(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async {
+    final SqliteResumeStore store = SqliteResumeStore(_db, clock: _clock);
     ResumeRunRow? r = store.openRun();
     final bool continued = r != null;
     LeaseVerdict? lease;
@@ -279,6 +342,9 @@ class ResumeJob {
           ?_itemOf(w),
       ]);
       for (final ResumeWorkItem item in work) {
+        // 🔴 R389(미결 490) — 오늘 만든 재판정 계획은 아직 낼 차례가 안 왔을 뿐이다 — 또 갈음하면 주문이 0 이 된다(멈출 사유가
+        //    있으면 아래 플래그가 막는다).
+        if (isResumeChildOfDay(item.workId, today)) continue;
         final ResumeItemStep step = judgeResumeItem(
           item: item,
           today: today,
@@ -293,6 +359,8 @@ class ResumeJob {
           case ResumeItemDecided(:final ResumeItemJudgement judgement):
             j = judgement;
           case ResumeItemNeedsReevaluation():
+            // 🔴 R389 — 어제 실효분이 오늘 이월되는 계획은 그대로 둔다(다시 계산하면 두 번 산다).
+            if (_carriesToday(item, today)) continue;
             try {
               j = reevaluatedJudgement(
                 actionNeeded: await _reevaluator.actionNeeded(item, today),
@@ -456,6 +524,12 @@ class ResumeJob {
     "SELECT 1 FROM order_intents WHERE trade_date = ? AND status = 'EXPIRED' LIMIT 1",
     <Object?>[session.yyyyMmDd],
   ).isNotEmpty;
+
+  bool _carriesToday(ResumeWorkItem item, TradeDate today) {
+    final String? decision = _parentOf(item.workId);
+    return decision != null &&
+        planExpiredOn(_db, decision, _kr.nthSessionBefore(today, 1));
+  }
 
   // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만).
   void _apply(

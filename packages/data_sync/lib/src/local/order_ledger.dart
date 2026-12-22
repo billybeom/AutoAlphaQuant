@@ -459,6 +459,18 @@ final class SqliteOrderLedger implements OrderPathLedger {
 
   static const List<String> _openCodes = <String>['SUBMITTED', 'PARTIAL'];
 
+  /// 🆕 R389 — [today] 앞에 접수돼 아직 결과를 적지 못한 주문이 있는 날(날짜 차례 · 비었으면 마칠 마감이 없다).
+  static List<TradeDate> openDaysBefore(Database db, TradeDate today) =>
+      <TradeDate>[
+        for (final Row r in db.select(
+          'SELECT DISTINCT i.trade_date FROM order_intents i '
+          'JOIN broker_orders b ON b.intent_id = i.intent_id '
+          'WHERE i.trade_date < ? AND i.status IN (?, ?) ORDER BY i.trade_date',
+          <Object?>[today.yyyyMmDd, ..._openCodes],
+        ))
+          TradeDate(r['trade_date'] as String),
+      ];
+
   @override
   Future<List<OpenIntent>> openIntents(TradeDate tradeDate) async {
     final List<OpenIntent> out = <OpenIntent>[];

@@ -152,6 +152,7 @@ KrOrderJobs orderJobsOf(
     ledger: ledger,
     brokers: brokers,
     accountByStrategy: cfg.human.accountByStrategy,
+    fillCosts: cfg.fillCosts,
     lease: lease,
     reevaluator: SqliteResumeReevaluator(
       c.db,

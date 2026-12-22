@@ -867,6 +867,92 @@ void main() {
     }, timeout: Timeout.none);
   });
 
+  group('🆕 R389(미결 490 · 492) — 첫 주문날에 폰이 꺼졌다', () {
+    // [orders] 의 앞 다섯 칸(날 계좌 전략 종목 방향).
+    List<String> heads(List<String> orders) =>
+        orders.map((String o) => o.split(' ').take(5).join(' ')).toList();
+    List<String> firstOrdersOn(String day) => heads(
+      _firstOrders
+          .map((String o) => o.replaceFirst('2027-01-04', day))
+          .toList(),
+    );
+    List<String> planStates(_Phone p) => <String>[
+      for (final Row r in p.q(
+        'SELECT state FROM planned_work ORDER BY created_at',
+      ))
+        r['state']! as String,
+    ];
+    void healthy(_Phone p) {
+      expect(p.count('trading_block WHERE cleared_at IS NULL'), 0);
+      expect(p.journal().values.join(' '), isNot(contains('!')));
+      expect(
+        p.alerts().where(
+          (String a) =>
+              a.endsWith(AlertCodes.breakerStopped) ||
+              a.endsWith(AlertCodes.resumeTradingHalted) ||
+              a.endsWith(AlertCodes.orderOutcomeUnknown),
+        ),
+        isEmpty,
+      );
+      expect(
+        p
+            .q('SELECT breaker_level FROM equity_snapshot')
+            .map((Row r) => r['breaker_level']),
+        everyElement('NORMAL'),
+      );
+    }
+
+    test('🔴 주문 앞(08:30)에 꺼지면 다음 날 09:10 에 그날 금액으로 한 벌이 나간다(미결 490)', () async {
+      final _Phone p = await opened();
+      await p.alarmsUntil(kst(2027, 1, 4, 8, 30));
+      await p.offUntil(kst(2027, 1, 5, 6, 30));
+      await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+      // 07:05 회차가 만든 계획을 09:10 · 15:45 회차가 또 갈음하지 않는다.
+      expect(p.plans().keys, <String>[
+        'REBAL-2026-12-30',
+        'REBAL-2026-12-30#RESUME-2027-01-05',
+      ]);
+      expect(planStates(p), <String>['REEVALUATED', 'DONE']);
+      expect(heads(p.orders()), firstOrdersOn('2027-01-05'));
+      expect(p.orders(), everyElement(endsWith(' FILLED')));
+      expect(p.count('broker_orders'), 4);
+      expect(p.count('executions'), 4);
+      healthy(p);
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 주문 뒤(09:30)에 꺼져도 다음 날 첫 회차가 어제 체결을 적고 같은 매수를 다시 내지 않는다(미결 492)',
+      () async {
+        final _Phone p = await opened();
+        await p.alarmsUntil(kst(2027, 1, 4, 9, 30));
+        expect(p.sent(), hasLength(4));
+        expect(p.count('executions'), 0);
+        await p.offUntil(kst(2027, 1, 5, 6, 30));
+        await p.alarmsUntil(kst(2027, 1, 5, 7, 30));
+        expect(p.orders(), _firstOrders);
+        expect(p.count('executions'), 4);
+        expect(planStates(p), <String>['DONE']);
+        await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+        expect(p.orders(), _firstOrders);
+        expect(p.plans().keys, <String>['REBAL-2026-12-30']);
+        expect(p.count('executions'), 4);
+        healthy(p);
+      },
+      timeout: Timeout.none,
+    );
+
+    test('🔴 주문 뒤 이틀(01-06 아침까지) 꺼져도 같다', () async {
+      final _Phone p = await opened();
+      await p.alarmsUntil(kst(2027, 1, 4, 9, 30));
+      await p.offUntil(kst(2027, 1, 6, 6, 30));
+      await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+      expect(p.orders(), _firstOrders);
+      expect(p.count('executions'), 4);
+      expect(planStates(p), <String>['DONE']);
+      healthy(p);
+    }, timeout: Timeout.none);
+  });
+
   test(
     '🔴 미국 월말 시세가 끝내 없으면 계획 · 주문 0(fail-closed) · «시세를 받지 못했다» P1 이 그날 한 건',
     () async {

@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:data_sync/data_sync.dart';
+import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
@@ -32,6 +33,7 @@ void main() {
   late FakeResumeReevaluator reeval;
   late FakeLeaseGate lease;
   late RunMode runMode;
+  late Map<String, AccountBroker> brokers;
 
   Database open(RunMode m) {
     runMode = m;
@@ -44,6 +46,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('aaq_resume_');
     reeval = FakeResumeReevaluator();
     lease = FakeLeaseGate();
+    brokers = <String, AccountBroker>{};
     open(RunMode.simInternal);
   });
   tearDown(() {
@@ -58,8 +61,9 @@ void main() {
     kr: _kr,
     clock: _Clock(),
     ledger: ledger,
-    brokers: const <String, AccountBroker>{},
+    brokers: brokers,
     accountByStrategy: const <String, String>{},
+    fillCosts: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
     lease: lease,
     reevaluator: reeval,
     ladder: ResumeLadder.defaults,
@@ -658,6 +662,260 @@ void main() {
       );
       await job().run(d2);
       expect(reeval.calls, isEmpty);
+    });
+  });
+
+  group('🆕 R389(미결 490 · 492) — 폰이 꺼졌던 날의 마감을 먼저 마저 한다', () {
+    const TradeDate d0 = TradeDate('2026-11-11'); // 이틀 전
+    const TradeDate d1 = TradeDate('2026-11-12'); // 어제(오늘 = 11-13)
+    const String work = 'PW-MONTH-END-2026-10-30';
+    late FakeOrderBroker broker;
+
+    setUp(() {
+      broker = FakeOrderBroker();
+      brokers['main'] = broker;
+    });
+
+    DailyFillRow row(
+      TradeDate day,
+      String odno, {
+      required int filled,
+      OrderSide side = OrderSide.buy,
+      int quantity = 3,
+    }) => DailyFillRow(
+      orderDate: day,
+      odno: odno,
+      isCancelRow: false,
+      symbol: '0085P0',
+      side: side,
+      orderQty: quantity,
+      orderPrice: Decimal.fromInt(100),
+      cumFilledQty: filled,
+      cumFilledAmount: Decimal.fromInt(100 * filled),
+      remainingQty: quantity - filled,
+      cancelConfirmedQty: 0,
+    );
+
+    // 접수까지 된 의도 하나(원장 = 의도 + 브로커 주문) · [filled] = 브로커 쪽 실제 체결(null = 그 행이 없다).
+    void sent(
+      TradeDate day,
+      String odno, {
+      int? filled = 3,
+      OrderSide side = OrderSide.buy,
+      String decision = 'C-REBAL-2026-10-30',
+      String account = 'main',
+    }) {
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) VALUES '
+        "(?, ?, ?, ?, 'KR', ?, ?, ?, '0085P0', ?, 'LIMIT', 3, 100, 'SUBMITTED', 'c', 'x', ?)",
+        <Object?>[
+          'i$odno',
+          'k$odno',
+          '${day.yyyyMmDd}T00:10:00.000Z',
+          day.yyyyMmDd,
+          account,
+          P0sStrategyIds.sleeveC,
+          '$decision@${day.yyyyMmDd}',
+          side.wire,
+          runMode.wire,
+        ],
+      );
+      db.execute(
+        'INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status, filled_qty, remaining_qty) '
+        "VALUES (?, ?, 'x', 'SUBMITTED', 0, 3)",
+        <Object?>['${day.yyyyMmDd}:$odno', 'i$odno'],
+      );
+      if (filled != null) {
+        (broker.fills[day.yyyyMmDd] ??= <DailyFillRow>[]).add(
+          row(day, odno, filled: filled, side: side),
+        );
+      }
+    }
+
+    // 10월말 계획 — 대상 = 채권 하나(+ [gold] = 금 하나 더).
+    void plan({bool gold = false}) {
+      monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+      db.execute(
+        'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+        "VALUES ('REBAL-2026-10-30', 'REBALANCE', 'x', '2026-10-30', '2026-11-30', '{}', ?, 'c')",
+        <Object?>[
+          jsonEncode(<String, Object?>{
+            'targets': <Object?>[
+              for (final String symbol in <String>[
+                '0085P0',
+                if (gold) '411060',
+              ])
+                orderTargetToJson(
+                  OrderTarget(
+                    logicalDecisionId: 'C-REBAL-2026-10-30',
+                    strategyId: P0sStrategyIds.sleeveC,
+                    symbol: symbol,
+                    side: OrderSide.buy,
+                    sizing: const ShareSizing(3),
+                  ),
+                ),
+            ],
+            'execution_day': '2026-11-02',
+            'decision_id': 'MONTH-END-2026-10-30',
+          }),
+        ],
+      );
+    }
+
+    String status(String odno) =>
+        db.select(
+              'SELECT status FROM order_intents WHERE intent_id = ?',
+              <Object?>['i$odno'],
+            ).single['status']
+            as String;
+    String planState([String id = work]) =>
+        db.select('SELECT state FROM planned_work WHERE work_id = ?', <Object?>[
+              id,
+            ]).single['state']
+            as String;
+    int? held() {
+      final ResultSet rs = db.select('SELECT quantity FROM positions');
+      return rs.isEmpty ? null : rs.single['quantity'] as int;
+    }
+
+    test(
+      '🔴 492 — 어제 나간 주문의 체결을 재판정보다 먼저 적는다 · 다 나간 계획 = DONE · 재판정 0',
+      () async {
+        await lastSuccess(d0.yyyyMmDd); // 갭 1(어제)
+        plan();
+        sent(d1, '1');
+        final ResumeJobReport r = await job().run(_today);
+        expect((status('1'), held()), ('FILLED', 3));
+        expect(planState(), 'DONE');
+        expect(reeval.calls, isEmpty);
+        expect((r.haltReason, r.flagReleased), (null, true));
+        // 적은 시각 = 지금(어제 날짜로 꾸미지 않는다 — 어제 원장 해시는 이미 굳었다).
+        expect(
+          db.select('SELECT authored_at FROM executions').single['authored_at'],
+          _now.toIso8601String(),
+        );
+        // 다시 돌아도 한 번뿐.
+        await job().run(_today);
+        expect((count('executions'), held()), (1, 3));
+        expect(broker.fillReads, 1);
+      },
+    );
+
+    test('재개 회차가 없는 날(갭 0)에도 어제 마감을 마저 한다', () async {
+      await lastSuccess(d1.yyyyMmDd);
+      plan();
+      sent(d1, '1');
+      final ResumeJobReport r = await job().run(_today);
+      expect((status('1'), held(), planState()), ('FILLED', 3, 'DONE'));
+      expect(r.resumeRunId, isNull);
+      expect(r.alerts, isEmpty);
+    });
+
+    test('여러 날 = 날짜 차례(산 것을 다음 날 팔았다) · 못 산 것 = 실효', () async {
+      sent(d1, '2', side: OrderSide.sell);
+      sent(d0, '1');
+      sent(d1, '3', filled: 0, decision: 'DEP-2026-11');
+      await job().run(_today);
+      expect(
+        (status('1'), status('2'), status('3')),
+        ('FILLED', 'FILLED', 'EXPIRED'),
+      );
+      expect(held(), isNull);
+    });
+
+    test('마칠 것이 없으면 브로커를 부르지 않는다 · 오늘 나간 주문은 15:45 몫', () async {
+      await job().run(_today);
+      sent(_today, '1');
+      await job().run(_today);
+      expect(broker.fillReads, 0);
+      expect(status('1'), 'SUBMITTED');
+    });
+
+    test(
+      '🔴 체결조회 실패 = 열린 채로 둔다(UNKNOWN 아님 — 스스로 풀리지 않는다) · P1 · 다음 회차가 다시',
+      () async {
+        await lastSuccess(d1.yyyyMmDd);
+        sent(d1, '1');
+        broker.fillsError = StateError('조회 실패');
+        final ResumeJobReport r = await job().run(_today);
+        expect(status('1'), 'SUBMITTED');
+        expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+        broker.fillsError = null;
+        expect((await job().run(_today)).alerts, isEmpty);
+        expect((status('1'), held()), ('FILLED', 3));
+      },
+    );
+
+    test('앞날을 확인하지 못하면 뒷날도 미룬다(날짜 차례 — 산 것을 모르고 판 것부터 적지 않는다)', () async {
+      sent(d0, '1', account: 'gone'); // 그 계좌 브로커가 없다.
+      sent(d1, '2');
+      final ResumeJobReport r = await job().run(_today);
+      expect((status('1'), status('2')), ('SUBMITTED', 'SUBMITTED'));
+      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+    });
+
+    test('🔴 접수했는데 조회에 없는 주문 = UNKNOWN · P0(15:45 마감과 같다)', () async {
+      await lastSuccess(d1.yyyyMmDd);
+      sent(d1, '1', filled: null);
+      final ResumeJobReport r = await job().run(_today);
+      expect(status('1'), 'UNKNOWN');
+      expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
+    });
+
+    test('마감 알림은 재개 회차 알림에 얹힌다(회차 알림을 지우지 않는다)', () async {
+      await lastSuccess(d0.yyyyMmDd);
+      sent(d1, '1', filled: null);
+      final ResumeJobReport r = await job().run(_today);
+      expect(r.resumeRunId, isNotNull);
+      expect(r.alerts, <String>{
+        AlertCodes.orderOutcomeUnknown,
+        kResumeCompletedAlertCode,
+        kResumeDataGapAlertCode,
+      });
+    });
+
+    test('🔴 490 — 오늘 만든 재판정 계획은 그날 다시 갈음하지 않는다 · 다음 날은 한다', () async {
+      const String child = '$work#RESUME-2026-11-13';
+      await lastSuccess(d0.yyyyMmDd);
+      monthlyPlan(child, '2026-11-27');
+      final ResumeJobReport r = await job().run(_today);
+      expect(reeval.calls, isEmpty);
+      expect(planState('PW-$child'), 'PLANNED');
+      expect(r.items, isEmpty);
+      expect((r.haltReason, r.flagReleased), (null, true));
+      const TradeDate next = TradeDate('2026-11-16');
+      await job().run(next);
+      expect(reeval.calls, <(String, TradeDate)>[('PW-$child', next)]);
+    });
+
+    test('🔴 어제 실효돼 오늘 이월될 주문이 있는 계획은 다시 계산하지 않는다 — 이중 매수 0', () async {
+      await lastSuccess(d0.yyyyMmDd);
+      plan(gold: true); // 금은 아직 안 나갔다 → 계획은 끝나지 않는다.
+      sent(d1, '1', filled: 1);
+      final ResumeJobReport r = await job().run(_today);
+      expect((status('1'), held()), ('EXPIRED', 1));
+      expect(reeval.calls, isEmpty);
+      expect(planState(), 'PLANNED');
+      expect(r.haltReason, isNull);
+    });
+
+    test('실효가 이틀 전이면(더는 이월되지 않는다) 남은 몫을 다시 계산한다', () async {
+      await lastSuccess(const TradeDate('2026-11-10').yyyyMmDd);
+      plan(gold: true);
+      sent(d0, '1', filled: 1);
+      await job().run(_today);
+      expect(status('1'), 'EXPIRED');
+      expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
+    });
+
+    test('실효가 이 계획의 주문이 아니면(입금 배분) 계획은 다시 계산한다', () async {
+      await lastSuccess(d0.yyyyMmDd);
+      plan(gold: true);
+      sent(d1, '1', filled: 1, decision: 'DEP-2026-11');
+      await job().run(_today);
+      expect(status('1'), 'EXPIRED');
+      expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
     });
   });
 
