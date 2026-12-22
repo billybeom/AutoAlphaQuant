@@ -746,13 +746,19 @@ void main() {
     () {
       final String m = File('lib/main.dart').readAsStringSync();
       expect(m, contains('final LedgerRefusal refusal = LedgerRefusal(null);'));
+      // 🆕 R375(미결 294 ⓒ) — 첫 열기도 다시 열기도 같은 자리(묶음 하나) · 화면은 붙은 묶음을 따른다.
+      expect(m, contains('OperatorRuntimeSlot(openOperatorRuntime)'));
+      expect(m, contains('..whenOpen(mount.attach)'));
+      expect('await slot.ensure();'.allMatches(m), hasLength(1));
+      expect(m, contains('refusal.value = refused;'));
+      expect(m, contains('OperatorMountView(mount: mount, refusal: refusal)'));
       expect(
         m,
         contains(
-          'onRefused: (LedgerOpenRefused refused) => refusal.value = refused,',
+          'startOperatorPlatform(slot: slot, refusal: refusal, onLink: mount.onLink)',
         ),
       );
-      expect('refusal: refusal,'.allMatches(m), hasLength(2));
+      expect('refusal: refusal'.allMatches(m), hasLength(5));
       expect(m, contains('? OperatorRoot(refusal: refusal)'));
       expect(m, contains(': OperatorStubOf(refusal: refusal),'));
     },

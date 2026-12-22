@@ -101,6 +101,36 @@ void main() {
     expect(r.keeper.running, isTrue);
   });
 
+  // 🆕 R375(미결 294 ⓒ) — 실행 묶음이 늦게(뒤에서) 붙을 수 있다.
+  for (final AppLifecycleState? now in <AppLifecycleState?>[
+    null,
+    AppLifecycleState.resumed,
+    AppLifecycleState.inactive,
+  ]) {
+    test('붙을 때 ${now?.name ?? '모름(막 뜬 프로세스)'} = 바로 켠다', () {
+      final _Rig r = _Rig();
+      r.keeper.begin(now);
+      expect(r.refreshed, 1);
+      expect(r.keeper.running, isTrue);
+    });
+  }
+
+  for (final AppLifecycleState now in <AppLifecycleState>[
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.detached,
+  ]) {
+    test('🔴 붙을 때 ${now.name}(뒤) = 켜지 않는다 → 앞으로 오면 켠다', () {
+      final _Rig r = _Rig();
+      r.keeper.begin(now);
+      expect(r.refreshed, 0);
+      expect(r.timers, isEmpty);
+      r.keeper.onLifecycle(AppLifecycleState.resumed);
+      expect(r.refreshed, 1);
+      expect(r.keeper.running, isTrue);
+    });
+  }
+
   test('꺼진 채 끄기 = 아무 일 없음', () {
     final _Rig r = _Rig();
     r.keeper.stop();
