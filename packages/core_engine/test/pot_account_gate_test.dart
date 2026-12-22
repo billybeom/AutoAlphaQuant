@@ -97,6 +97,21 @@ void main() {
 
   test('진리표 = 16행(두 자리 시험이 빠짐없이 돈다)', () => expect(rows, hasLength(16)));
 
+  // 진리표의 조회 행은 실전뿐이다 — 모의도 «꺼짐 = 대상 아님»(경고 0).
+  for (final RunMode mode in RunMode.values) {
+    for (final TaxAccountType type in TaxAccountType.values) {
+      test('① 기동 · POT 꺼짐 = 대상 아님 · ${type.name} · ${mode.wire}', () {
+        final Saf309Verdict v = PotAccountGate(
+          runMode: mode,
+          accountTypes: _isaAs(type),
+        ).startup(potAlias: 'isa', potEnabled: false);
+        expect(v.decision, Saf309Decision.allow);
+        expect(v.code, Saf309Codes.naQueryNotAnOrder);
+        expect(orderHoldOf(v), isNull);
+      });
+    }
+  }
+
   for (final Map<String, Object?> r in rows) {
     final String name =
         '${r['case']} — ${r['account_type']} · ${r['order']} · ${r['mode']}';
