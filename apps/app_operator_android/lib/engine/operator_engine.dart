@@ -13,6 +13,8 @@
 // 🆕 R362(01 §8 미결 248 ⓐ) — 깨어남 사이 명령만 당기는 길([OperatorEngine.pullCommands] · 회차 · 감시 창 · FGS 0 · 주기 = 플랫폼).
 // 🆕 R362(01 §8 미결 414) — 기동 거부가 X1 DEMOTED 이고 이 기기가 8단계(서비스 종료)를 끝냈으면 = 은퇴 → 플랫폼에 알람 · FGS 를
 //    내리라고 알린다(`retire` · 판정 = data_sync 이전 저널 · 다시 연 프로세스에서도 첫 깨어남이 다시 내린다).
+// 🆕 미결 294 ⓐ(설계 13 §8 R369) — 원장 거부 밖의 던짐(시드 · 기동 판정 · 회차 계획 · 상태 만들기 · 띄우기)도 던지기 앞에 알린다
+//    (`wakeFailed` · 원장이 열렸나 · 이번 판정이 말한 모드) — FGS 가 앞 문구를 지금 상태처럼 말하지 않게 · 알리기가 실패해도 던짐은 그대로.
 
 import 'package:core_engine/core_engine.dart'
     show JobHeartbeat, OperationsConfig, WatchdogRemote;
@@ -29,13 +31,14 @@ import 'package:data_sync/data_sync.dart'
         seedBundleImported;
 import 'package:data_sync/data_sync.dart' show MigrationBootCodes;
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, LedgerFile, RunMode, TradeDate;
+    show Clock, LedgerFile, OperatingMode, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show FgsStatus, JobCalendars, JobOccurrence, JobRun, JobSpec, kJobTable;
 
 import 'engine_boot.dart';
-import 'fgs_status_source.dart' show fgsStatusForReady, fgsStatusForRejected;
+import 'fgs_status_source.dart'
+    show WakeFailure, fgsStatusForReady, fgsStatusForRejected;
 import 'job_runners.dart';
 import 'lease_wiring.dart' show operatorLeaseGate;
 import 'ledger_files.dart';
@@ -54,6 +57,9 @@ typedef FgsSink = Future<void> Function(FgsStatus status);
 
 /// 🆕 미결 275(R299) — 원장을 열지 못했다는 것을 받는 쪽(조립 = 호스트 FGS).
 typedef LedgerRefusedSink = Future<void> Function(LedgerOpenRefused refused);
+
+/// 🆕 미결 294 ⓐ(R369) — 깨어남이 끝까지 가지 못했다는 것을 받는 쪽(원장 거부는 [LedgerRefusedSink] · 조립 = 호스트 FGS).
+typedef WakeFailedSink = Future<void> Function(WakeFailure failure);
 
 /// 🆕 E11m-a — 회차 앞 명령 소비 한 번(조립 = `command_wiring.dart` · null 반환 = 소비 자리 아님(모의 내부 · 플랫폼 밖) → 막음 0).
 typedef CommandConsumeHook = Future<CommandConsumeReport?> Function(
@@ -121,6 +127,12 @@ class EngineWakeReport {
       commandsError != null || (commands?.blocksOrders ?? false);
 }
 
+/// 🆕 미결 294 ⓐ(R369) — 깨어남 한 번이 간 데까지(깨어날 때마다 새로).
+class _WakeProgress {
+  bool opened = false;
+  ({RunMode run, OperatingMode op})? mode;
+}
+
 /// operator 엔진.
 class OperatorEngine {
   /// 만든다.
@@ -135,6 +147,7 @@ class OperatorEngine {
     this._seed,
     this._fgs,
     this._ledgerRefused,
+    this._wakeFailed,
     this._ledgerOpened,
     this._fgsClear,
     this._watchdog,
@@ -161,6 +174,9 @@ class OperatorEngine {
 
   /// 🆕 미결 275(R299) — 원장을 열지 못했을 때(없음 = 알림 0).
   final LedgerRefusedSink? _ledgerRefused;
+
+  /// 🆕 미결 294 ⓐ(R369) — 깨어남이 원장 거부 밖의 까닭으로 던졌을 때(없음 = 알림 0).
+  final WakeFailedSink? _wakeFailed;
 
   /// 🆕 미결 275(R299) — 이 깨어남이 원장을 다 열었을 때(있는 live 까지 · 없음 = 알림 0).
   final void Function()? _ledgerOpened;
@@ -189,21 +205,31 @@ class OperatorEngine {
     if (booting && bootId == null) {
       throw ArgumentError.notNull('bootId');
     }
+    final _WakeProgress at = _WakeProgress();
     try {
-      return await _wake(booting: booting, bootId: bootId);
+      return await _wake(at, booting: booting, bootId: bootId);
     } on LedgerOpenRefused catch (refused) {
       await _quietly(() async => _ledgerRefused?.call(refused));
+      rethrow;
+    } on Object {
+      await _quietly(
+        () async => _wakeFailed?.call(
+          WakeFailure(ledgerOpened: at.opened, mode: at.mode),
+        ),
+      );
       rethrow;
     }
   }
 
-  Future<EngineWakeReport> _wake({
+  Future<EngineWakeReport> _wake(
+    _WakeProgress at, {
     required bool booting,
     required String? bootId,
   }) async {
     final LedgerFiles files = _files ??= _openFiles();
     // 🆕 미결 295(R315) — 있어야 할 원장이 없으면 여기서 거부(«열렸다» 앞 · 시드도 싣지 않는다).
     final Database? live = files.liveForBoot();
+    at.opened = true;
     _ledgerOpened?.call();
     await _ensureSeed(<Database?>[files.sim, live]);
     final EngineBoot boot = await bootEngine(
@@ -221,12 +247,14 @@ class OperatorEngine {
         }
         return EngineWakeReport(boot: boot);
       case EngineRejected():
+        at.mode = (run: boot.runMode, op: boot.operatingMode);
         await _fgs?.call(fgsStatusForRejected(boot));
         // 🆕 R362(414) — 은퇴면 알람 · FGS 를 내린다(실패 = 다음 깨어남에 다시 · 거부는 거부).
         final bool retired = _retiredBy(boot, files);
         if (retired) await _quietly(() async => _retire?.call());
         return EngineWakeReport(boot: boot, retired: retired);
       case EngineReady():
+        at.mode = (run: boot.runMode, op: boot.operatingMode);
         ready = boot;
     }
     // 🆕 E16t3b(R149 AA2 · AA4) — 감시 유지보수 창 깨어남(live · 감시 · 넘김 시간 있을 때만 · 실패 = 회차를 막지 않는다).

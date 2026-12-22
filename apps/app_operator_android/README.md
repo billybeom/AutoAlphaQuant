@@ -37,6 +37,7 @@
 | FGS | `EngineService` · 타입 **`specialUse`**(dataSync 는 Android 15 에서 24h 중 6h 한도 + 부팅 시작 금지) · 🔴 FlutterEngine 을 **소유**(`EngineHost` — 화면은 그 엔진에 붙는다 · Dart isolate 1 = 원장 단일 쓰기) |
 | 정확 알람 | `USE_EXACT_ALARM`(33+) + `SCHEDULE_EXACT_ALARM ≤32` · Dart 가 잡마다 `nextOccurrence` 1개를 통째로 넘김 · `setExactAndAllowWhileIdle` |
 | 부팅 | `BOOT_COMPLETED` · `MY_PACKAGE_REPLACED` · `TIME_SET` · `TIMEZONE_CHANGED` → FGS → Dart 재무장 |
+| 되살림 | 🆕 R369(미결 294) 시스템이 죽은 서비스를 되살리면(`START_STICKY` · 빈 인텐트) 까닭 `revived` 로 깨어남을 보낸다 — 기억한 옛 알림이 다음 알람까지 남지 않게 · 깨어남이 끝까지 가지 못하면 상단 알림 = «마지막 상태를 새로 쓰지 못했습니다»(P0 · 멈춤 · 풀리지 않은 원장 거부는 덮지 않는다) |
 | 알림 채널 | `ops_status`(LOW · 무음) · `ops_p0`(HIGH · 방해금지 관통 요청 — 실제 값은 자가진단) · 본문 = 엔진 `FgsNotice` 그대로 |
 | 실측 | Kotlin 이 깨어날 때마다 `files/aaq_wake_log.jsonl` 에 먼저 적는다 · `tool/measure_survival.sh`(FGS 5분 · 정확 알람 · Doze 흉내) · debug 빌드 전용 `ProbeReceiver` |
 
