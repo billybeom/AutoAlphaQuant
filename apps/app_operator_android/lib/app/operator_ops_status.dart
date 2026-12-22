@@ -392,11 +392,20 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   }
 
   /// 🆕 R146 — S06 기기 · 접근 · 🆕 R358 티켓이 바뀌면(발급 · 만료 · 버림) 다시 낸다 · 🆕 R363 조회 기기 목록이 바뀌어도 · 🆕 R368 연결 결과가 생기거나 걷혀도.
+  /// 🆕 미결 436(R376 · 01 §63 K513) — 앞 목록 읽기가 실패였으면 다시 듣는 것이 «다시 읽기»다: 첫 값은 그 읽기가 끝난 뒤(그 사이 화면은
+  /// 앞 값을 쥐고 버튼을 막는다 · 시간 제한 = 원격 읽기의 것) · 다른 계기(목록 · 티켓 · 장부 · [tick])는 기다리지 않는다.
   @override
   Stream<DeviceAccessVm> watchDeviceAccess() {
     final OperatorPairing? p = pairing;
+    bool first = true;
     return _followView(
-      deviceAccess,
+      () async {
+        if (first) {
+          first = false;
+          await p?.retryViewers();
+        }
+        return deviceAccess();
+      },
       const <String>{'sync_state'},
       also: p == null
           ? null

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.54.0",
+    "contract_version": "1.55.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -29,7 +29,8 @@
       "migration_link": null,
       "pairing": { "headline": "조회 전용 기기를 하나 더 연결합니다.", "issue_action": null, "qr_slot_id": null, "expires_text": null },
       "empty_label": null,
-      "locked_label": "생체 인증을 하지 않아 보기만 됩니다. 이 화면을 다시 열면 인증할 수 있습니다."
+      "locked_label": "생체 인증을 하지 않아 보기만 됩니다. 이 화면을 다시 열면 인증할 수 있습니다.",
+      "list_notice": null
     }
   ]
 }

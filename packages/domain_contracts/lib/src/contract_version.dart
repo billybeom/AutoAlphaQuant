@@ -414,12 +414,19 @@
 //    픽스처 416 → 418(신설 2 · 나머지 버전 줄만) — 🆕 tool/gen_v154_x1_emergency_restore_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · S06 목록 읽기 실패 칸(436 — DTO 칸 + 화면 카드) ·
 //    비상 복원 문(닫힌 그대로) · 뷰어 · read_model_client · `ui_*` · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
+// 🆕 '1.55.0'(S06 조회 기기 목록 읽기 실패 칸 · 01 §63 · 13 §8 R376 · 발주자 위임 2026-11-14 — 권고대로 · K511~) — 미결 436 한 창
+//    (계약 + core + 운영 앱 + `ui_settings` 한 PR): `DeviceAccessVm` += `listNotice?`(🆕 `DeviceListNotice{text, level}`) · 글자 = 지금까지
+//    기준 고지(`AsOf.label`) 꼬리에 붙던 그 글자(꼬리는 걷음 — 한 번만 말한다) · 등급 = 네트워크 WATCH · 연결 · 로그인 ACT ·
+//    다시 읽기 = 다시 듣기(동작 id 0) · 🆕 C-87 · 픽스처 418 → 420(신설 2 = `m9/device_access_list_failed` · `m9/device_access_list_held` ·
+//    개정 6 = `m9/device_access*` 에 `list_notice: null` 한 줄 · 나머지 버전 줄만) — 🆕 tool/gen_v155_device_list_notice_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · 뷰어 · read_model_client(S06 = 폰 전용) · 창구 ·
+//    라우트 · 동작 id · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.54.0';
+const String contractVersion = '1.55.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
