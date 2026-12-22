@@ -8,6 +8,7 @@
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:domain_contracts/testing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -891,5 +892,33 @@ void main() {
     );
 
     expect(find.text(integrityFlag!.checkpointLabel!), findsOneWidget);
+  });
+
+  // ─── ⑨ 빈 화면 글 여백 ────────────────────────────────────────────────────
+
+  testWidgets('⑨ 빈 화면 글이 두 줄이 되어도 양옆 16 안쪽에 선다', (WidgetTester tester) async {
+    final ListResult<TradeJournalEntry> empty = journalFixture(
+      FixturePaths.m6JournalEmpty,
+    );
+    final String label = empty.emptyLabel!;
+    await _pump(
+      tester,
+      result: empty,
+      safety: _normalSafety(),
+      query: JournalTimelineQuery(range: defaultPreset),
+      rangePresets: rangePresets4,
+    );
+
+    final Rect text = tester.getRect(find.text(label));
+    final double width = tester.getSize(find.byType(JournalTimeline)).width;
+    // 전제: 이 글은 한 줄에 다 들어가지 않는다(한 줄이면 여백이 없어도 통과한다).
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text(label))
+          .getMaxIntrinsicWidth(double.infinity),
+      greaterThan(width),
+    );
+    expect(text.left, greaterThanOrEqualTo(16));
+    expect(text.right, lessThanOrEqualTo(width - 16));
   });
 }
