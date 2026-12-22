@@ -397,13 +397,16 @@ void main() {
           keystoreRef: alias.replaceAll('_', '.'),
           passed: passed,
         );
-    // 이 시험의 대응표 = 위탁 · 연금저축뿐 → 필요한 세트 = KIS_LIVE 하나(ISA 기록은 판정 밖).
+    // 이 시험의 대응표 = 위탁 · 연금저축뿐 → 🔵 R387 필요한 세트 = KIS_LIVE · KIS_PENSION 둘(ISA 기록은 판정 밖).
     HandoverWizardVm vm = await wizard(h, r);
     expect(vm.rows[2].step.stateLabel, '아직 확인 전');
     rec('kis_isa', 'KIS_ISA', passed: true);
     vm = await wizard(h, r);
     expect(vm.rows[2].step.stateLabel, '아직 확인 전');
     rec('kis_live', 'KIS_LIVE', passed: true);
+    vm = await wizard(h, r);
+    expect(vm.rows[2].step.stateLabel, '아직 확인 전', reason: '연금저축 키가 빠졌다');
+    rec('kis_pension', 'KIS_PENSION', passed: true);
     vm = await wizard(h, r);
     expect(
       (vm.rows[2].step.state, vm.rows[2].step.stateLabel, vm.rows[2].link),
@@ -826,7 +829,58 @@ void main() {
           accountNo: '87654321',
         ),
       );
+      // 🔵 R387 — 연금저축 = 앞 8자리가 다른 제 계좌 · 제 앱키.
+      await storeKisCredentials(
+        vault,
+        KisKeySet.pension,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: 'PSTESTAPPKEY0000000000002',
+          appSecret: 'TESTSECRETVALUEabcdefghijklmnop5432',
+          accountNo: '65432109',
+          productCode: '22',
+        ),
+      );
     });
+
+    Set<String> called() => <String>{
+      for (final http.Request q in reqs)
+        if (q.url.path.endsWith('/inquire-balance'))
+          '${q.headers['appkey']} ${q.url.queryParameters['CANO']}-'
+              '${q.url.queryParameters['ACNT_PRDT_CD']}',
+    };
+
+    test(
+      '🔴 R387(01 §66) — 확정 조회 = 계좌마다 제 앱키 · 제 번호(위탁 -01 · 연금저축 -22)',
+      () async {
+        final (OperatorHandover h, String sid) = await opened();
+        final ActionResult r = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(r.reasonCode, isNull, reason: r.headline);
+        expect(called(), <String>{
+          'PSTESTAPPKEY0000000000001 87654321-01',
+          'PSTESTAPPKEY0000000000002 65432109-22',
+        });
+      },
+    );
+
+    test(
+      '🔴 R387 — 연금저축 키가 없으면 = PROBE_MISSING · 위탁 키로 대신 부르지 않는다 · 실전 쓰기 0',
+      () async {
+        await deleteKisCredentials(vault, KisKeySet.pension);
+        final (OperatorHandover h, String sid) = await opened();
+        final ActionResult r = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(r.reasonCode, SimToAutoCommitCodes.probeMissing);
+        expect(called(), <String>{'PSTESTAPPKEY0000000000001 87654321-01'});
+        expect(liveRuns(), 0);
+        expect(remote.calls, isEmpty);
+      },
+    );
 
     /// 세션 열고 냉각 뒤(01-09 13:00)까지 + 실행 묶음(🆕 R261 — 커밋 뒤 화면 상태 · 명령 원장을 본다) · 승인 config 는 [approve] 일 때만.
     Future<(OperatorRuntime, OperatorHandover, String)> openedRt({
@@ -981,6 +1035,7 @@ void main() {
       for (final (String kind, String ref) in <(String, String)>[
         ('KIS_LIVE', 'kis.live'),
         ('KIS_ISA', 'kis.isa'),
+        ('KIS_PENSION', 'kis.pension'), // 🆕 R387
       ]) {
         SqliteCredentialRegistry(files.sim, clock: clock).recordVerification(
           alias: ref.replaceAll('.', '_'),
@@ -1230,6 +1285,7 @@ void main() {
           .map((http.Request q) => q.url.queryParameters['ACNT_PRDT_CD'])
           .toList();
       expect(products.toSet(), <String>{'01', '22'});
+      expect(called(), hasLength(2));
       expect(
         files
             .liveIfExists()!
@@ -1290,6 +1346,7 @@ void main() {
         );
         expect(liveRuns(), 0);
         await deleteKisCredentials(vault, KisKeySet.live);
+        await deleteKisCredentials(vault, KisKeySet.pension);
         reqs.clear();
         final ActionResult m = await h.run(
           SettingsActionId.handoverCommit,

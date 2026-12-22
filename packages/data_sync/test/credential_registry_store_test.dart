@@ -121,13 +121,14 @@ void main() {
     ok('kis_live', CredentialKindCodes.kisLive, 'kis.live');
     ok('kis_isa', CredentialKindCodes.kisIsa, 'kis.isa', passed: false);
     ok('kis_paper', CredentialKindCodes.kisPaper, 'kis.paper');
+    ok('kis_pension', CredentialKindCodes.kisPension, 'kis.pension');
     final SimToAutoCarry carry = readSimToAutoCarry(sim);
     expect(
       <String?>[
         for (final SimToAutoCarriedRow r in carry.of('credential_registry'))
           r.values['alias'] as String?,
       ],
-      <String>['kis_isa', 'kis_live'],
+      <String>['kis_isa', 'kis_live', 'kis_pension'], // 🔵 R387 연금저축도 옮긴다
     );
     expect(SimToAutoCarry.tables.last, 'credential_registry');
     // 실전 파일에 낡은 행(거절)이 이미 있다.
@@ -148,6 +149,7 @@ void main() {
       <String>[
         '${CredentialKindCodes.kisIsa}:${CredentialHealthCodes.invalid}',
         '${CredentialKindCodes.kisLive}:${CredentialHealthCodes.ok}',
+        '${CredentialKindCodes.kisPension}:${CredentialHealthCodes.ok}',
       ],
     );
   });

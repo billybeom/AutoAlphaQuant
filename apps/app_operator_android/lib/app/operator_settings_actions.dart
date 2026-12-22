@@ -180,7 +180,11 @@ abstract final class CredentialVerifyText {
 
   /// 🆕 R262(미결 233 ⓐ · 리뷰 3차 A-2) — 실전 칸에 위탁(01)이 아닌 상품코드를 붙여넣었다(서버 0 · 저장 0).
   static const String productNotGeneralLive =
-      '실전 칸에는 위탁(01) 계좌번호를 넣습니다 — 연금저축(22)은 같은 종합계좌라 따로 넣지 않습니다. 계좌번호를 다시 붙여넣으십시오.';
+      '이 칸에는 일반 위탁(끝이 -01) 계좌번호를 넣습니다. 연금저축(-22)은 연금저축 카드에 따로 넣으십시오.';
+
+  /// 🆕 R387(01 §66) — 연금저축 칸에 22 가 아닌 상품코드를 붙여넣었다(서버 0 · 저장 0).
+  static const String productNotPension =
+      '이 칸에는 연금저축(개인연금) 계좌번호를 넣습니다. 끝이 -22 인 번호를 다시 붙여넣으십시오.';
 }
 
 /// 검증용 KIS 클라이언트를 만든다(시험 = 가짜 HTTP).
@@ -897,13 +901,15 @@ class OperatorSettingsActions implements SettingsActions {
     }
     // 🆕 R262(A-2) — 실전 칸에 붙여넣은 키 = 위탁 01 만(칸이 먼저 막는다 · 여기는 다른 원천에도 지키는 두 번째 문) · 서버 0 · 저장 0 ·
     //    기록 0. 금고에 이미 든 키는 엔진이 일반 위탁 = 01 · 연금저축 = 22 로 갈음해 부른다(`liveAccountKeyOf`).
-    if (draft != null &&
-        set == KisKeySet.live &&
-        draft.productCode != kKisGeneralProductCode) {
+    //    🆕 R387(01 §66) — 연금저축 칸 = 22 만(같은 두 번째 문).
+    final String? only = kisOnlyProductOf(set);
+    if (draft != null && only != null && draft.productCode != only) {
       return _result(
         id,
         UiLevel.act,
-        CredentialVerifyText.productNotGeneralLive,
+        set == KisKeySet.pension
+            ? CredentialVerifyText.productNotPension
+            : CredentialVerifyText.productNotGeneralLive,
       );
     }
     final KisRestClient client = clientOf(creds);
@@ -980,7 +986,7 @@ class OperatorSettingsActions implements SettingsActions {
   /// 🆕 R125 — 세트 → 온보딩 단계(모의 = o_02 · 그 밖 = 단계 없음).
   static String? _stepOf(KisKeySet set) => switch (set) {
     KisKeySet.paper => 'o_02',
-    KisKeySet.live || KisKeySet.isa => null,
+    KisKeySet.live || KisKeySet.isa || KisKeySet.pension => null,
   };
 
   /// 🆕 R196 — 세트 환경별 글자(모의 = 기존 표본 글자 그대로 · 실전 = 실전 글자).

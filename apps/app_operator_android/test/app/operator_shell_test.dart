@@ -956,6 +956,10 @@ void main() {
     // 🆕 R196 — 실전 세트 칸 = 키 세트 칸(실전 · ISA) · 대사 전용 = 아직 자리 부재.
     expect((b!('SECRET_KIS_LIVE') as KisKeySetField).set, KisKeySet.live);
     expect((b('SECRET_KIS_ISA') as KisKeySetField).set, KisKeySet.isa);
+    expect(
+      (b('SECRET_KIS_PENSION') as KisKeySetField).set,
+      KisKeySet.pension,
+    ); // 🆕 R387
     expect(b('SECRET_KIS_RECONCILE').key, const Key('m4-slot-absent'));
   });
 

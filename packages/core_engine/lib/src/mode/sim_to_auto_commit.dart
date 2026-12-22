@@ -320,7 +320,7 @@ String simToAutoCommitHeadline(String? code, {Map<String, int>? cash}) {
       '전환 세션이 열려 있지 않거나 기한이 지났습니다 — 처음부터 다시 진행해 주세요.',
     SimToAutoCommitCodes.alreadyCommitted => '이미 실전으로 옮겼습니다.',
     SimToAutoCommitCodes.probeMissing => '연결한 실전 계좌 가운데 조회하지 못한 곳이 있습니다.',
-    SimToAutoCommitCodes.accountDuplicate => '연결한 실전 계좌 두 곳이 같은 계좌를 가리켜 확정하지 않았습니다 — 키 관리에서 실전(위탁 01) · ISA 계좌번호를 다시 확인해 주세요.',
+    SimToAutoCommitCodes.accountDuplicate => '연결한 실전 계좌 두 곳이 같은 계좌를 가리켜 확정하지 않았습니다. 키 관리에서 위탁, ISA, 연금저축 계좌번호를 다시 확인해 주세요.',
     SimToAutoCommitCodes.snapshotStale => '계좌 조회가 오래됐습니다 — 다시 조회한 뒤 확정해 주세요.',
     SimToAutoCommitCodes.holdingsNotZero =>
       '실전 계좌에 보유 종목이 있어 확정하지 않았습니다 — 기존 보유를 넘겨받는 경로로 진행해 주세요.',

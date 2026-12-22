@@ -32,16 +32,20 @@ const List<String> _texts = <String>[
 
 void main() {
   group('C-89 계약 v1.57 (01 §65)', () {
-    test('C-89 ① 판 · 표본 — 1.57.0 · 420(신설 0 · 개정 0 · 버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.57.0');
-      expect(FixturePaths.all, hasLength(420));
-      expect(allFixtureFilesOnDisk(), hasLength(420));
-      for (final String path in FixturePaths.all) {
-        final Map<String, Object?> meta =
-            _env(path)['meta']! as Map<String, Object?>;
-        expect(meta['contract_version'], contractVersion, reason: path);
-      }
-    });
+    // 🔵 v1.58(01 §66) — 판 글자 · 수 고정 = 최신 창 시험(C-90 ①)만.
+    test(
+      'C-89 ① 판 · 표본 — 1.57.0 이상 · 420 이상(신설 0 · 개정 0 · 버전 줄만) · 봉투 판 = 계약 판',
+      () {
+        expect(contractVersion.compareTo('1.57.0'), greaterThanOrEqualTo(0));
+        expect(FixturePaths.all.length, greaterThanOrEqualTo(420));
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+        for (final String path in FixturePaths.all) {
+          final Map<String, Object?> meta =
+              _env(path)['meta']! as Map<String, Object?>;
+          expect(meta['contract_version'], contractVersion, reason: path);
+        }
+      },
+    );
 
     test('C-89 ② 글자 고정 — 머리 1 · 뜻과 할 일 4', () {
       expect(_texts, <String>[

@@ -139,7 +139,7 @@ Future<X1EmergencyRestoreResult> _restoreBody(
   LedgerOpenRefusal? liveRefusal,
 ) => restorer.restore(operatingMode: operatingMode, liveRefusal: liveRefusal);
 
-/// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 세 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
+/// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 네 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
 /// `github.archive_token`) · 값이 없는 항목 = 빈 목록.
 ///
 /// 🆕 D9g2(R361 GH1 · 미결 306) — GitHub 토큰 항목이 core `kX1ReissueUsedServices` 안으로 들어왔다(재발급 «남음») · 옛 지문 =
@@ -156,7 +156,7 @@ List<SecretId> x1PriorSecretIdsOf(ReissueItem item) => switch (item) {
 };
 
 /// 🆕 R367(미결 439) — 재발급한 새 값이 들어갈 이 폰 금고 칸(기록 지문 = 이 칸의 지금 값) · 🔴 KIS = 실전 위탁 앱키 하나(되살리는
-/// 원장 = 실계좌 · ISA · 모의 키는 되살린 뒤 키 화면) · 값 칸이 없는 항목 = null.
+/// 원장 = 실계좌 · ISA · 연금저축 · 모의 키는 되살린 뒤 키 화면) · 값 칸이 없는 항목 = null.
 SecretId? x1ReissueTargetIdOf(ReissueItem item) => switch (item) {
   ReissueItem.kisAppKey => KisCredentialSlots.of(KisKeySet.live).appKey,
   ReissueItem.watchdogPingKey => HealthchecksClient.pingKeyId,

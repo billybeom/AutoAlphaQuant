@@ -207,6 +207,51 @@ void main() {
     });
   });
 
+  test('🆕 R387(01 §66) 연금저축 세트 — 제 칸 넷(`kis.pension.*`) · 실전 환경 · 세트끼리 칸 겹침 0 · 위탁 칸을 건드리지 않는다', () async {
+    expect(KisKeySet.pension.wire, 'KIS_PENSION');
+    expect(KisKeySet.pension.environment, KisEnvironment.live);
+    expect(
+      KisCredentialSlots.of(KisKeySet.pension).all.map((SecretId i) => i.value),
+      <String>[
+        'kis.pension.app_key',
+        'kis.pension.app_secret',
+        'kis.pension.account_no',
+        'kis.pension.product_code',
+      ],
+    );
+    final List<String> names = <String>[
+      for (final KisKeySet s in KisKeySet.values)
+        for (final SecretId i in KisCredentialSlots.of(s).all) i.value,
+    ];
+    expect(names.toSet(), hasLength(names.length));
+    final MemorySecretVault v = MemorySecretVault();
+    KisCredentials live(String account, String product) => KisCredentials(
+      environment: KisEnvironment.live,
+      appKey: 'fakeKey$account${'A' * 20}',
+      appSecret: 'fakeSecret$account${'Z' * 100}',
+      accountNo: account,
+      productCode: product,
+    );
+    await storeKisCredentials(v, KisKeySet.live, live('87654321', '01'));
+    await storeKisCredentials(v, KisKeySet.pension, live('65432109', '22'));
+    Future<(String, String)> got(KisKeySet s) async {
+      final KisCredentials c = ((await readKisCredentials(
+        v,
+        s,
+      )) as KisCredentialsStored).credentials;
+      return (c.accountNo, c.productCode);
+    }
+
+    expect(await got(KisKeySet.live), ('87654321', '01'));
+    expect(await got(KisKeySet.pension), ('65432109', '22'));
+    await deleteKisCredentials(v, KisKeySet.pension);
+    expect(await got(KisKeySet.live), ('87654321', '01'));
+    expect(
+      await readKisCredentials(v, KisKeySet.pension),
+      isA<KisCredentialsMissing>(),
+    );
+  });
+
   group('모드 → 세트 · 기동 판정', () {
     test('🔴 SIM 계열 = 모의 세트 · 🆕 R207 live = 실전 종합계좌 세트(실전 환경)', () {
       expect(kisKeySetFor(RunMode.simInternal), KisKeySet.paper);

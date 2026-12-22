@@ -164,6 +164,46 @@ void main() {
     },
   );
 
+  testWidgets(
+    '🆕 R387(01 §66) — 연금저축 칸 = -22 까지 붙은 번호만 · 거부 = 사유 · 넘김 0 · 받으면 «상품 22»',
+    (WidgetTester tester) async {
+      await pump(
+        tester,
+        other: KisKeySetField(
+          set: KisKeySet.pension,
+          handoff: handoff,
+          janitor: janitor,
+          secure: SecureScreen((bool on) async => secureCalls.add(on)),
+          readClipboard: () async => board,
+        ),
+      );
+      await paste(tester, KisPasteField.appKey, _key);
+      await paste(tester, KisPasteField.appSecret, _secret);
+      for (final String v in <String>['65432109', '65432109-01']) {
+        await paste(tester, KisPasteField.account, v);
+        expect(shown(tester, KisPasteField.account), SecretLabels.empty);
+        expect(
+          find.text(SecretLabels.problem(KisPasteProblem.notPensionProduct)),
+          findsOneWidget,
+          reason: v,
+        );
+        expect(handoff.draftOf(KisKeySet.pension), isNull, reason: v);
+      }
+      await paste(tester, KisPasteField.account, '65432109-22');
+      expect(find.byKey(const Key('m4-secret-account-note')), findsNothing);
+      expect(shown(tester, KisPasteField.account), contains('상품 22'));
+      expect(
+        (
+          handoff.draftOf(KisKeySet.pension)!.accountNo,
+          handoff.draftOf(KisKeySet.pension)!.productCode,
+        ),
+        ('65432109', '22'),
+      );
+      expect(handoff.draftOf(KisKeySet.live), isNull);
+      await tester.pump(const Duration(seconds: 60));
+    },
+  );
+
   testWidgets('🆕 A-2 — 모의 칸 · ISA 칸 상품코드는 그대로 받는다(제한 = 실전 칸만)', (
     WidgetTester tester,
   ) async {

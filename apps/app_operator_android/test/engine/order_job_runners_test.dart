@@ -559,8 +559,9 @@ void main() {
       );
     });
 
-    test('🔴 키 검증 기록 없음 = LIVE_AWAITING_KEYS 로 막힌다 · 실전 브로커 0', () async {
+    test('🔴 키 검증 기록 없음(🔵 R387 위탁 · ISA 만 = 연금저축 없음) = LIVE_AWAITING_KEYS 로 막힌다 · 실전 브로커 0', () async {
       verify('KIS_LIVE', 'kis.live');
+      verify('KIS_ISA', 'kis.isa');
       clock.now = kst(2026, 12, 22, 7, 10);
       final JobRun<Object?> r = await run(
         'daily_reconcile',
@@ -574,9 +575,10 @@ void main() {
       expect(made, isEmpty);
     });
 
-    test('🔴 실전 세트 둘 다 검증 = 가드 통과 → 계좌 별칭마다 실전 브로커(처음 쓸 때 · 한 번)', () async {
+    test('🔴 실전 세트 셋 다 검증 = 가드 통과 → 계좌 별칭마다 실전 브로커(처음 쓸 때 · 한 번)', () async {
       verify('KIS_LIVE', 'kis.live');
       verify('KIS_ISA', 'kis.isa');
+      verify('KIS_PENSION', 'kis.pension');
       clock.now = kst(2026, 12, 22, 7, 10);
       final JobRun<Object?> r = await run(
         'daily_reconcile',
@@ -593,6 +595,7 @@ void main() {
       setUp(() {
         verify('KIS_LIVE', 'kis.live');
         verify('KIS_ISA', 'kis.isa');
+        verify('KIS_PENSION', 'kis.pension');
       });
 
       Future<JobRun<Object?>> at(

@@ -172,7 +172,12 @@ class OperatorSettingsRepository implements SettingsRepository {
         ? const <CredentialHealthRecord>[]
         : credentialRecordsOf(db);
     final List<LiveCredentialFacts> out = <LiveCredentialFacts>[];
-    for (final KisKeySet set in <KisKeySet>[KisKeySet.live, KisKeySet.isa]) {
+    // 🔵 R387(01 §66) — 카드 차례 = 표본 그대로(실전 → ISA → 연금저축).
+    for (final KisKeySet set in <KisKeySet>[
+      KisKeySet.live,
+      KisKeySet.isa,
+      KisKeySet.pension,
+    ]) {
       bool stored = false;
       if (vault != null) {
         stored = await readKisCredentials(vault, set) is KisCredentialsStored;

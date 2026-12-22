@@ -353,6 +353,10 @@ void main() {
       SimToAutoCommitCodes.accountDuplicate,
     );
     expect(h, contains('같은 계좌'));
+    // 🆕 R387 — 어느 칸을 다시 볼지 셋 다 말한다.
+    for (final String w in <String>['위탁', 'ISA', '연금저축']) {
+      expect(h, contains(w));
+    }
     expect(h, isNot(contains('12345678')));
   });
 

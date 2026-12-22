@@ -105,147 +105,197 @@ void main() {
     expect('$e'.contains('5012345X'), false);
   });
 
-  group(
-    '🆕 R207 실전 개시 — 모드 세트(KIS_LIVE) · 계좌 별칭 → 세트(연금저축 22) · 앱키 하나 = 유량 문 하나',
-    () {
-      final String liveKey = 'fakeLiveAppKey${'C' * 22}';
-      final String isaKey = 'fakeIsaAppKey${'D' * 23}';
-      final String liveSecret = 'fakeLiveSecret${'Y' * 166}';
-      const String liveAccount = '87654321';
-      const String isaAccount = '76543210';
+  group('🆕 R207 실전 개시 — 모드 세트(KIS_LIVE) · 계좌 별칭 → 세트(🔵 R387 연금저축 = KIS_PENSION) · 앱키 하나 = 유량 문 하나', () {
+    final String liveKey = 'fakeLiveAppKey${'C' * 22}';
+    final String isaKey = 'fakeIsaAppKey${'D' * 23}';
+    final String liveSecret = 'fakeLiveSecret${'Y' * 166}';
+    const String liveAccount = '87654321';
+    const String isaAccount = '76543210';
+    final String pensionKey = 'fakePensionAppKey${'E' * 19}';
+    const String pensionAccount = '65432109';
 
-      Future<void> putLive({bool isa = true}) async {
-        await storeKisCredentials(
-          vault,
-          KisKeySet.live,
-          KisCredentials(
-            environment: KisEnvironment.live,
-            appKey: liveKey,
-            appSecret: liveSecret,
-            accountNo: liveAccount,
-          ),
-        );
-        if (isa) {
-          await storeKisCredentials(
-            vault,
-            KisKeySet.isa,
-            KisCredentials(
-              environment: KisEnvironment.live,
-              appKey: isaKey,
-              appSecret: liveSecret,
-              accountNo: isaAccount,
-            ),
-          );
-        } else {
-          await deleteKisCredentials(vault, KisKeySet.isa);
-        }
+    Future<void> putPension({
+      String? appKey,
+      String account = pensionAccount,
+      String productCode = '22',
+    }) => storeKisCredentials(
+      vault,
+      KisKeySet.pension,
+      KisCredentials(
+        environment: KisEnvironment.live,
+        appKey: appKey ?? pensionKey,
+        appSecret: liveSecret,
+        accountNo: account,
+        productCode: productCode,
+      ),
+    );
+
+    Future<void> putLive({bool isa = true, bool pension = true}) async {
+      if (pension) {
+        await putPension();
+      } else {
+        await deleteKisCredentials(vault, KisKeySet.pension);
       }
-
-      test('별칭 → 키(P0S 대응 · 앞뒤 공백 무시 · 모르는 별칭 = null)', () {
-        // 🆕 R262(A-2) — general = 위탁 01 고정(금고 값을 쓰지 않는다).
-        expect(liveAccountKeyOf('general'), (
-          set: KisKeySet.live,
-          productCode: '01',
-        ));
-        expect(liveAccountKeyOf('pension'), (
-          set: KisKeySet.live,
-          productCode: '22',
-        ));
-        expect(liveAccountKeyOf(' isa '), (
-          set: KisKeySet.isa,
-          productCode: null,
-        ));
-        expect(liveAccountKeyOf('brokerage'), isNull);
-      });
-
-      test('🔴 live 모드 세트 = 실전 종합계좌 세트 · 실전 환경', () async {
-        await putLive();
-        final KisRestClient m = await s.clientFor(RunMode.live);
-        expect(m.environment, KisEnvironment.live);
-        expect(made.single.appKey, liveKey);
-        expect(made.single.accountNo, liveAccount);
-        expect(made.single.productCode, '01');
-      });
-
-      test('🔴 general = 모드 세트와 같은 클라이언트 · pension = 상품코드 22 · 같은 앱키 = 같은 유량 문 · isa = 다른 문 · 토큰 금고 한 번', () async {
-        await putLive();
-        final KisRestClient m = await s.clientFor(RunMode.live);
-        final KisRestClient g = await s.liveAccountClient('general');
-        final KisRestClient p = await s.liveAccountClient('pension');
-        final KisRestClient i = await s.liveAccountClient('isa');
-        expect(identical(m, g), true);
-        expect(identical(g, p), false);
-        expect(identical(g.gate, p.gate), true);
-        expect(identical(g.gate, i.gate), false);
-        expect(identical(await s.liveAccountClient('pension'), p), true);
-        expect(identical(await s.liveAccountClient('general'), g), true);
-        expect(
-          (p.credentials.accountNo, p.credentials.productCode),
-          (liveAccount, '22'),
-        );
-        expect(
-          (i.credentials.appKey, i.credentials.accountNo, i.environment),
-          (isaKey, isaAccount, KisEnvironment.live),
-        );
-        expect(made, hasLength(3));
-        final List<String> tokenReads = vault.calls
-            .where((String c) => c == 'read:kis.tokens')
-            .toList();
-        expect(tokenReads, hasLength(1));
-      });
-
-      test('🆕 A-2(미결 233 ⓐ) — 실전 칸에 연금저축 상품코드(22)가 저장돼 있어도 general = 위탁 01 · pension = 22 · 두 별칭이 한 계좌로 모이지 않는다', () async {
+      await storeKisCredentials(
+        vault,
+        KisKeySet.live,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: liveKey,
+          appSecret: liveSecret,
+          accountNo: liveAccount,
+        ),
+      );
+      if (isa) {
         await storeKisCredentials(
           vault,
-          KisKeySet.live,
+          KisKeySet.isa,
           KisCredentials(
             environment: KisEnvironment.live,
-            appKey: liveKey,
+            appKey: isaKey,
             appSecret: liveSecret,
-            accountNo: liveAccount,
-            productCode: '22',
+            accountNo: isaAccount,
           ),
         );
-        final KisRestClient g = await s.liveAccountClient('general');
-        final KisRestClient p = await s.liveAccountClient('pension');
-        expect(
-          (g.credentials.accountNo, g.credentials.productCode),
-          (liveAccount, '01'),
-        );
-        expect(
-          (p.credentials.accountNo, p.credentials.productCode),
-          (liveAccount, '22'),
-        );
-        expect(identical(g, p), false);
-        // 같은 앱키 = 같은 유량 문(상품코드만 다르다).
-        expect(identical(g.gate, p.gate), true);
-      });
+      } else {
+        await deleteKisCredentials(vault, KisKeySet.isa);
+      }
+    }
 
-      test('🔴 모르는 별칭 = KisSessionUnavailable(별칭만) · 금고를 읽지 않는다', () async {
-        final Object e = await s
-            .liveAccountClient('brokerage')
-            .then<Object>((_) => 'ok', onError: (Object e) => e);
-        expect(e, isA<KisSessionUnavailable>());
-        expect('$e', contains('brokerage'));
-        expect(vault.calls, isEmpty);
-        expect(made, isEmpty);
-      });
+    test('별칭 → 키(P0S 대응 · 앞뒤 공백 무시 · 모르는 별칭 = null)', () {
+      // 🆕 R262(A-2) — general = 위탁 01 고정(금고 값을 쓰지 않는다).
+      expect(liveAccountKeyOf('general'), (
+        set: KisKeySet.live,
+        productCode: '01',
+      ));
+      expect(liveAccountKeyOf('pension'), (
+        set: KisKeySet.pension,
+        productCode: '22',
+      ));
+      expect(liveAccountKeyOf(' isa '), (
+        set: KisKeySet.isa,
+        productCode: null,
+      ));
+      expect(liveAccountKeyOf('brokerage'), isNull);
+    });
 
-      test('🔴 ISA 칸 없음 = KisSessionUnavailable(세트 · 칸 이름만 · 값 0)', () async {
-        await putLive(isa: false);
-        final Object e = await s
-            .liveAccountClient('isa')
-            .then<Object>((_) => 'ok', onError: (Object e) => e);
-        expect(e, isA<KisSessionUnavailable>());
-        expect('$e', contains('KIS_ISA'));
-        expect('$e', contains('kis.isa.app_key'));
-        for (final String v in <String>[liveKey, liveSecret, liveAccount]) {
-          expect('$e'.contains(v), false);
-        }
-        expect(made, isEmpty);
-      });
-    },
-  );
+    test('🔴 live 모드 세트 = 실전 종합계좌 세트 · 실전 환경', () async {
+      await putLive();
+      final KisRestClient m = await s.clientFor(RunMode.live);
+      expect(m.environment, KisEnvironment.live);
+      expect(made.single.appKey, liveKey);
+      expect(made.single.accountNo, liveAccount);
+      expect(made.single.productCode, '01');
+    });
+
+    test('🔴 general = 모드 세트와 같은 클라이언트 · 🔵 R387 pension · isa = 제 앱키 · 제 유량 문 · 토큰 금고 한 번', () async {
+      await putLive();
+      final KisRestClient m = await s.clientFor(RunMode.live);
+      final KisRestClient g = await s.liveAccountClient('general');
+      final KisRestClient p = await s.liveAccountClient('pension');
+      final KisRestClient i = await s.liveAccountClient('isa');
+      expect(identical(m, g), true);
+      expect(identical(g, p), false);
+      expect(identical(g.gate, p.gate), false);
+      expect(identical(g.gate, i.gate), false);
+      expect(identical(p.gate, i.gate), false);
+      expect(identical(await s.liveAccountClient('pension'), p), true);
+      expect(identical(await s.liveAccountClient('general'), g), true);
+      expect(
+        (
+          p.credentials.appKey,
+          p.credentials.accountNo,
+          p.credentials.productCode,
+        ),
+        (pensionKey, pensionAccount, '22'),
+      );
+      expect(
+        (i.credentials.appKey, i.credentials.accountNo, i.environment),
+        (isaKey, isaAccount, KisEnvironment.live),
+      );
+      expect(made, hasLength(3));
+      final List<String> tokenReads = vault.calls
+          .where((String c) => c == 'read:kis.tokens')
+          .toList();
+      expect(tokenReads, hasLength(1));
+    });
+
+    test('🆕 A-2(미결 233 ⓐ) — 실전 칸에 연금저축 상품코드(22)가 저장돼 있어도 general = 위탁 01 · pension = 22 · 두 별칭이 한 계좌로 모이지 않는다', () async {
+      await storeKisCredentials(
+        vault,
+        KisKeySet.live,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: liveKey,
+          appSecret: liveSecret,
+          accountNo: liveAccount,
+          productCode: '22',
+        ),
+      );
+      // 🔵 R387 — 두 계좌가 같은 종합계좌면 연금저축 칸에도 같은 앱키를 넣는다 = 유량 문 · 토큰은 하나.
+      await putPension(appKey: liveKey, account: liveAccount);
+      final KisRestClient g = await s.liveAccountClient('general');
+      final KisRestClient p = await s.liveAccountClient('pension');
+      expect(
+        (g.credentials.accountNo, g.credentials.productCode),
+        (liveAccount, '01'),
+      );
+      expect(
+        (p.credentials.accountNo, p.credentials.productCode),
+        (liveAccount, '22'),
+      );
+      expect(identical(g, p), false);
+      // 같은 앱키 = 같은 유량 문(상품코드만 다르다).
+      expect(identical(g.gate, p.gate), true);
+    });
+
+    test('🔴 R387(01 §66) — 연금저축 칸 없음 = KisSessionUnavailable(KIS_PENSION) · 위탁 키를 빌리지 않는다 · 위탁은 그대로', () async {
+      await putLive(pension: false);
+      final Object e = await s
+          .liveAccountClient('pension')
+          .then<Object>((_) => 'ok', onError: (Object e) => e);
+      expect(e, isA<KisSessionUnavailable>());
+      expect('$e', contains('KIS_PENSION'));
+      expect(made, isEmpty);
+      expect(
+        (await s.liveAccountClient('general')).credentials.accountNo,
+        liveAccount,
+      );
+    });
+
+    test('🔴 R387 — 연금저축 칸에 01 이 저장돼 있어도 pension = 22 로 부른다(슬리브 B 가 위탁 상품으로 가지 않는다)', () async {
+      await putPension(productCode: '01');
+      final KisRestClient p = await s.liveAccountClient('pension');
+      expect(
+        (p.credentials.accountNo, p.credentials.productCode),
+        (pensionAccount, '22'),
+      );
+    });
+
+    test('🔴 모르는 별칭 = KisSessionUnavailable(별칭만) · 금고를 읽지 않는다', () async {
+      final Object e = await s
+          .liveAccountClient('brokerage')
+          .then<Object>((_) => 'ok', onError: (Object e) => e);
+      expect(e, isA<KisSessionUnavailable>());
+      expect('$e', contains('brokerage'));
+      expect(vault.calls, isEmpty);
+      expect(made, isEmpty);
+    });
+
+    test('🔴 ISA 칸 없음 = KisSessionUnavailable(세트 · 칸 이름만 · 값 0)', () async {
+      await putLive(isa: false);
+      final Object e = await s
+          .liveAccountClient('isa')
+          .then<Object>((_) => 'ok', onError: (Object e) => e);
+      expect(e, isA<KisSessionUnavailable>());
+      expect('$e', contains('KIS_ISA'));
+      expect('$e', contains('kis.isa.app_key'));
+      for (final String v in <String>[liveKey, liveSecret, liveAccount]) {
+        expect('$e'.contains(v), false);
+      }
+      expect(made, isEmpty);
+    });
+  });
 
   test('🔴 금고를 못 열면 그 오류 그대로(«없음»으로 바꾸지 않는다)', () async {
     vault.failReadsOf.add('kis.paper.account_no');

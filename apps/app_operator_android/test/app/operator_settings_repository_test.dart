@@ -252,6 +252,7 @@ void main() {
       <String>[
         CredentialKindCodes.kisLive,
         CredentialKindCodes.kisIsa,
+        CredentialKindCodes.kisPension, // 🔵 R387
         CredentialKindCodes.kisPaper,
       ],
     );
@@ -299,6 +300,13 @@ void main() {
       (got.last.cards[1].healthCode, got.last.cards[1].lastVerifiedText),
       ('NOT_REGISTERED', null),
     );
+    // 🔴 R387 — 위탁 키가 있어도 연금저축 카드는 미등록 그대로 + 제 칸(위탁 키를 빌려 «정상» 이 되지 않는다).
+    final CredentialCardVm pension = got.last.cards[2];
+    expect(
+      (pension.healthCode, pension.lastVerifiedText, pension.credentialSlotId),
+      ('NOT_REGISTERED', null, SettingsSlotIds.secretKisPension),
+    );
+    expect(pension.verifyAction?.args, <String, String>{'kind': 'KIS_PENSION'});
   });
 
   test('🆕 H1-5 = H2-01(미결 233 ⓒ) — 금고를 못 열면 = 키 목록 스트림 오류(«미등록»으로 지어내지 않는다 · K206) · 🆕 R301 설정 홈 = 키 카드만 «읽지 못했습니다» · 다음 계기에 다시 읽는다', () async {
@@ -357,7 +365,7 @@ void main() {
         cardOf(homes.last, 'SET_CREDENTIALS')?.statusLabel,
         cardOf(homes.last, 'SET_CREDENTIALS')?.attentionText,
       ),
-      ('3벌 중 1벌 확인 필요', '1'),
+      ('4벌 중 1벌 확인 필요', '1'),
     );
     expect(homeErrors, isEmpty);
   });
@@ -404,7 +412,7 @@ void main() {
         code: 'SET_CREDENTIALS',
         title: '증권사 키',
         level: UiLevel.act,
-        statusLabel: '3벌 중 1벌 확인 필요',
+        statusLabel: '4벌 중 1벌 확인 필요',
         attentionText: '1',
         route: AppRoutes.settingsCredentials,
       ),
@@ -634,7 +642,7 @@ void main() {
         () => cardOf(got.last, 'SET_CONTRIBUTION')?.statusLabel == '월 20만원',
       );
       expect(cardOf(got.last, 'SET_CONTRIBUTION')?.statusLabel, '월 20만원');
-      // 🆕 R196 — 모의 키 저장 + 통과 기록 → 확인 필요 0 · 실전 2벌 미등록(SIM = INFO).
+      // 🆕 R196 — 모의 키 저장 + 통과 기록 → 확인 필요 0 · 실전 3벌 미등록(SIM = INFO).
       await storeKisCredentials(
         vault,
         KisKeySet.paper,
@@ -647,9 +655,9 @@ void main() {
       );
       progress().record('o_02', StepState.verified);
       await until(
-        () => cardOf(got.last, 'SET_CREDENTIALS')?.statusLabel == '3벌 중 2벌 미등록',
+        () => cardOf(got.last, 'SET_CREDENTIALS')?.statusLabel == '4벌 중 3벌 미등록',
       );
-      expect(cardOf(got.last, 'SET_CREDENTIALS')?.statusLabel, '3벌 중 2벌 미등록');
+      expect(cardOf(got.last, 'SET_CREDENTIALS')?.statusLabel, '4벌 중 3벌 미등록');
       final int n = got.length;
       // 다른 표 · 같은 값 = 다시 내지 않는다.
       progress().record('o_02', StepState.verified);

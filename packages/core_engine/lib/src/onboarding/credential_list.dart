@@ -1,7 +1,7 @@
 // M9 S02 증권사 키 관리 VM 짓기 — 모의 세트 카드(E11p3d-5d · 설계 13 §8 R129 · 앱 01 §29 K6 · K7 · K11 · K29 · K35 · 05 S02).
 //
-// 🔴 카드 = 엔진에 있는 키 세트만 — 모의 `KIS_PAPER` · 🆕 E11q-c1b(R196 · 미결 207 ⓑ · 178 실전 몫) 실전 `KIS_LIVE` · `KIS_ISA`
-//    (조립 앱이 실전 세트 사실을 줄 때만 · 표본 차례 = 실전 → ISA → 모의) · 대사 전용 = X7 창 뒤.
+// 🔴 카드 = 엔진에 있는 키 세트만 — 모의 `KIS_PAPER` · 🆕 E11q-c1b(R196 · 미결 207 ⓑ · 178 실전 몫) 실전 `KIS_LIVE` · `KIS_ISA` ·
+//    🆕 R387 `KIS_PENSION`(조립 앱이 실전 세트 사실을 줄 때만 · 표본 차례 = 실전 → ISA → 연금저축 → 모의) · 대사 전용 = X7 창 뒤.
 // 🔴 🆕 K208(v1.28 · 발주자 위임 — 권고 ⓐ) SIM = 봉인 표시 그대로(`sealLabel` · 머리 줄) · 봉인 = 주문 경로만 — 미등록 · 실패 ·
 //    기록 없음 카드에는 조회 검증(토큰 + 잔고 1회 · 주문 0) 자리를 싣는다(위저드 S3 «실키 등록 · 검증» 의 자리 = S02) ·
 //    통과 카드 = 동작 0(봉인 해제 컨트롤 0).
@@ -62,7 +62,7 @@ class PaperCredentialFacts {
 
 /// 🆕 R196 — 실전 키 세트 사실(값 0).
 class LiveCredentialFacts {
-  /// 사실을 만든다 — [kind] = `KIS_LIVE` · `KIS_ISA`.
+  /// 사실을 만든다 — [kind] = `KIS_LIVE` · `KIS_ISA` · 🆕 R387 `KIS_PENSION`.
   const LiveCredentialFacts({
     required this.kind,
     required this.stored,
@@ -82,8 +82,21 @@ class LiveCredentialFacts {
 /// 🆕 R196 — 실전 세트 카드 글자(표본 `m9/credentials*` 그대로).
 abstract final class LiveCredentialTexts {
   /// 세트 이름.
-  static String kindLabel(String kind) =>
-      kind == CredentialKindCodes.kisIsa ? 'ISA 중개형' : '실전 · 위탁 01 + 연금저축 22';
+  /// 🔵 R387(01 §66) — 연금저축 = 제 카드(증권사 앱에 보이는 이름 «개인연금» 을 함께 적는다) · 모르는 세트 = 던진다(남의 이름을 붙이지 않는다).
+  static String kindLabel(String kind) => switch (kind) {
+    CredentialKindCodes.kisLive => '실전 · 위탁 01',
+    CredentialKindCodes.kisIsa => 'ISA 중개형',
+    CredentialKindCodes.kisPension => '연금저축 22 · 개인연금',
+    _ => throw ArgumentError.value(kind, 'kind', '실전 키 세트가 아니다'),
+  };
+
+  /// 🆕 R387 — 세트의 입력 자리(모르는 세트 = 던진다).
+  static String slotOf(String kind) => switch (kind) {
+    CredentialKindCodes.kisLive => SettingsSlotIds.secretKisLive,
+    CredentialKindCodes.kisIsa => SettingsSlotIds.secretKisIsa,
+    CredentialKindCodes.kisPension => SettingsSlotIds.secretKisPension,
+    _ => throw ArgumentError.value(kind, 'kind', '실전 키 세트가 아니다'),
+  };
 
   /// 용도.
   static const String usage = '주문 · 조회';
@@ -238,9 +251,7 @@ CredentialCardVm _liveCard(
     whyLine: advisory ? LiveCredentialTexts.advisoryWhy : null,
     sealLabel: sim ? LiveCredentialTexts.seal : null,
     credentialSlotId: act && !reverify
-        ? (f.kind == CredentialKindCodes.kisIsa
-              ? SettingsSlotIds.secretKisIsa
-              : SettingsSlotIds.secretKisLive)
+        ? LiveCredentialTexts.slotOf(f.kind)
         : null,
     verifyAction: act
         ? SettingsActionCall(

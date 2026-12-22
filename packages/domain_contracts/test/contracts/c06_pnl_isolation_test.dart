@@ -153,6 +153,8 @@ void main() {
         FixturePaths.m9CredentialsSimSealed,
         // 🆕 v1.28 K208(R196).
         FixturePaths.m9CredentialsSimUnregistered,
+        // 🆕 v1.58(01 §66 · R387).
+        FixturePaths.m9CredentialsSimPension,
         FixturePaths.m9CredentialsAdvisory,
         FixturePaths.m9CredentialsLocked,
         FixturePaths.m9CredentialActionResults,
