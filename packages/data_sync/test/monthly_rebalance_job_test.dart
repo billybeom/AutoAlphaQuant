@@ -30,6 +30,26 @@ class _NoCarry implements CarryLedger {
   }) async => const SplitProgress(planned: 0, filled: 0);
 }
 
+/// 부른 차례를 적고 [onKr] · [onUs] 로 원장을 채우는 가짜.
+class _Refill implements PlanDataRefill {
+  _Refill({this.onKr, this.onUs});
+
+  final void Function()? onKr, onUs;
+  final List<String> calls = <String>[];
+
+  @override
+  Future<void> kr() async {
+    calls.add('kr');
+    onKr?.call();
+  }
+
+  @override
+  Future<void> us() async {
+    calls.add('us');
+    onUs?.call();
+  }
+}
+
 class _Clock implements Clock {
   @override
   DateTime nowUtc() => DateTime.utc(2026, 7, 31, 23);
@@ -115,6 +135,7 @@ void main() {
     List<LedgerHolding> held = const <LedgerHolding>[],
     Map<String, OrderBroker>? cash,
     TierBCard? Function() tierBCard = p0sTierBCard,
+    PlanDataRefill? refill,
   }) => MonthlyRebalanceJob(
     db,
     mode: RunMode.live,
@@ -131,6 +152,7 @@ void main() {
     regimeConfigHash: 'cfg_regime',
     configHash: 'cfg_plan',
     tierBCard: tierBCard,
+    refill: refill,
   );
 
   test(
@@ -817,6 +839,184 @@ void main() {
       );
       expect(resumeChildDecisionIdOf(parent, t), child);
     });
+  });
+
+  group('🆕 R381 계획 종목의 종가가 비면 — 부분 계획 금지(R23 D4 · 미결 481 · 482)', () {
+    const List<String> plan = <String>['0085P0', '133690', '214980', '411060'];
+
+    void drop(String symbol, String day) => db.execute(
+      "DELETE FROM daily_prices WHERE market = 'KR' AND symbol = ? AND trade_date = ?",
+      <Object?>[symbol, day],
+    );
+
+    Matcher gap(String reason) => throwsA(
+      isA<MonthEndDataGapError>().having(
+        (MonthEndDataGapError e) => e.reason,
+        'r',
+        reason,
+      ),
+    );
+
+    List<Object?> wire(MonthlyRebalanceReport r) =>
+        r.targets.map(orderTargetToJson).toList();
+
+    for (final String s in plan) {
+      test('🔴 $s 월말 종가 없음 = 실패(시세) · 아무것도 안 씀', () async {
+        drop(s, '2026-07-31');
+        await expectLater(
+          job().run(_me),
+          gap('종가 없음(2026-07-31): $s MISSING_ROW'),
+        );
+        for (final String t in <String>[
+          'plan_snapshot',
+          'rebalance_event',
+          'decision_log',
+          'planned_work',
+        ]) {
+          expect(_count(db, t), 0, reason: t);
+        }
+      });
+    }
+
+    test('🔴 가진 종목(계획 종목 밖)의 월말 종가 없음도 같은 실패', () async {
+      await expectLater(
+        job(held: const <LedgerHolding>[LedgerHolding('P0S_A', '229200', 7)])
+            .run(_me),
+        gap('종가 없음(2026-07-31): 229200 MISSING_ROW'),
+      );
+      expect(_count(db, 'plan_snapshot'), 0);
+    });
+
+    test('🔴 행은 있는데 원가 종가가 없음 · 전 세션 대비 60% 넘게 뜀 = 실패(D4 판정 그대로)', () async {
+      db.execute(
+        "UPDATE daily_prices SET close_unadj = NULL WHERE symbol = '411060' AND trade_date = '2026-07-31'",
+      );
+      await expectLater(
+        job().run(_me),
+        gap('종가 없음(2026-07-31): 411060 NO_RAW_CLOSE'),
+      );
+      _bar(db, '411060', '2026-07-31', 18000);
+      _bar(db, '411060', '2026-07-30', 90000);
+      await expectLater(
+        job().run(_me),
+        gap('종가 없음(2026-07-31): 411060 PRICE_JUMP'),
+      );
+      expect(_count(db, 'plan_snapshot'), 0);
+    });
+
+    test('빈 종가를 먼저 받아 채우면 평소와 같은 계획', () async {
+      final List<Object?> usual = wire(await job().run(_me));
+      db.execute('DELETE FROM planned_work_transition');
+      db.execute('DELETE FROM planned_work');
+      db.execute('DELETE FROM plan_snapshot');
+      db.execute('DELETE FROM rebalance_event');
+      db.execute('DELETE FROM decision_log');
+      drop('133690', '2026-07-31');
+      drop('411060', '2026-07-31');
+      final _Refill refill = _Refill(
+        onKr: () {
+          _bar(db, '133690', '2026-07-31', 120000);
+          _bar(db, '411060', '2026-07-31', 18000);
+        },
+      );
+      expect(wire(await job(refill: refill).run(_me)), usual);
+      expect(refill.calls, <String>['kr', 'us']);
+    });
+
+    test('🔴 미국 월말 값도 국면을 계산하기 앞에 받는다(481) · 끝내 없으면 실패(시세)', () async {
+      const TradeDate aug = TradeDate('2026-08-31');
+      void krBars() {
+        for (final String s in plan) {
+          _bar(db, s, '2026-08-31', 10000);
+        }
+      }
+
+      await expectLater(
+        job(refill: _Refill(onKr: krBars)).run(aug),
+        gap('월말 국면 준비 안 됨: 2026-08-31'),
+      );
+      final MonthlyRebalanceReport r = await job(
+        refill: _Refill(
+          onKr: krBars,
+          onUs: () => SqliteMarketStore(db).insertBars(
+            'US',
+            MarketSymbols.gspc,
+            const <PriceBar>[
+              PriceBar(
+                tradeDate: '2026-08-31',
+                open: 6000,
+                high: 6000,
+                low: 6000,
+                close: 6000,
+                volume: 1,
+              ),
+            ],
+            source: MarketDataSource.kis,
+            fetchedAt: _seedAt,
+          ),
+        ),
+      ).run(aug);
+      expect((r.created, r.monthEnd), (true, '2026-08-31'));
+    });
+
+    test('이미 있는 계획 · STOPPED = 받으러 가지 않는다', () async {
+      await job().run(_me);
+      final _Refill refill = _Refill();
+      expect((await job(refill: refill).run(_me)).created, isFalse);
+      db.execute('DELETE FROM planned_work_transition');
+      db.execute('DELETE FROM planned_work');
+      db.execute('DELETE FROM plan_snapshot');
+      _snapshot(db, '2026-07-30', 'STOPPED');
+      expect(
+        (await job(refill: refill).run(_me)).skippedReason,
+        'BREAKER_STOPPED',
+      );
+      expect(refill.calls, isEmpty);
+    });
+
+    test(
+      '🔴 재개 재판정(child)도 같다 — 평가 종가가 비면 KR 만 받아 채우고 · 끝내 비면 실패 · child 0',
+      () async {
+        await job().run(_me);
+        void valuation(Iterable<String> symbols) {
+          for (final String s in symbols) {
+            _bar(db, s, '2026-08-04', 10000);
+          }
+        }
+
+        Future<int> replan(PlanDataRefill r) => job(refill: r).replanAsOf(
+          _me,
+          const TradeDate('2026-08-05'),
+          parentWorkId: 'PW-MONTH-END-2026-07-31',
+          childDecisionId: 'PW-MONTH-END-2026-07-31#RESUME-2026-08-05',
+          dueBy: const TradeDate('2026-08-31'),
+        );
+        int children() =>
+            db
+                    .select(
+                      "SELECT COUNT(*) AS n FROM plan_snapshot WHERE plan_id LIKE '%#RESUME-%'",
+                    )
+                    .single['n']
+                as int;
+
+        valuation(plan.where((String s) => s != '411060'));
+        await expectLater(
+          replan(_Refill()),
+          gap('종가 없음(2026-08-04): 411060 MISSING_ROW'),
+        );
+        expect(children(), 0);
+
+        final _Refill refill = _Refill(
+          onKr: () => valuation(<String>['411060']),
+        );
+        expect(await replan(refill), 4);
+        expect(children(), 1);
+        expect(refill.calls, <String>['kr']);
+        // 같은 날 다시 = 있는 child 그대로(받으러 가지 않는다).
+        expect(await replan(refill), 4);
+        expect(refill.calls, <String>['kr']);
+      },
+    );
   });
 
   group('StoredPlanTargetSource(P8)', () {

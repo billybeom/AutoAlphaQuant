@@ -18,6 +18,9 @@
 // 🆕 E3d-4 — SAF-307 · 원화 유동성 월 집계(04 §1 Level 3 v2.46 «307 월간 보고(초과 일수)» · 앱 01 §36 K193 · [P0sWarnSetup] 을
 //    넘길 때만) — 그 달 KR 세션마다 일간 잡과 같은 방식으로 노출을 다시 센다(지금 보유 − 그 뒤 체결 · 그날 종가 · 그날 평가 행 현금 ·
 //    R176 «저장 0 · 재계산»). 기준선 넘은 날 · 원화 유동성 밑 날 · 계측 없는 날 → 보고 한 줄 · 알림 0 · 세 길 모두.
+// 🆕 R381(01 §8 미결 481 · 482 · R23 D4 «계획 대상이 하나라도 결측 = 그날 계획 중단 · 부분 계획 금지») — 🔴 새 계획 · 재개 child 는
+//    빈 시세를 먼저 받고([PlanDataRefill] — 이미 최신이면 부르지 않는다) · 그래도 계획 종목이나 가진 종목의 종가가 비면
+//    [MonthEndDataGapError](아무것도 쓰지 않음). 계획기의 «안 가진 종목의 종가 없음 = 건너뜀»(R48 P4)까지 가지 않는다.
 
 import 'dart:convert';
 
@@ -35,6 +38,7 @@ import '../local/position_replay_sql.dart'
 import '../market/market_store.dart';
 import '../market/regime_store.dart';
 import 'daily_jobs.dart';
+import 'plan_data_refill.dart' show PlanDataRefill;
 import 'seasonal_a_job.dart' show potCashFlowsSinceLiquidation;
 import 'tier_b_step.dart';
 
@@ -48,6 +52,13 @@ class MonthlyRebalanceError implements Exception {
 
   @override
   String toString() => 'MonthlyRebalanceError($reason)';
+}
+
+/// 🆕 R381 — 월말 계획에 쓸 시세가 비어 있다(계획 종목 · 가진 종목의 종가 또는 월말 미국 국면 값) — 🔴 조립 앱이 이 실패에만
+/// `DATA_SOURCE_DOWN`(P1)을 낸다(R23 D4).
+class MonthEndDataGapError extends MonthlyRebalanceError {
+  /// 실패를 만든다.
+  const MonthEndDataGapError(super.reason);
 }
 
 /// 월말 계획 id.
@@ -280,6 +291,7 @@ class MonthlyRebalanceJob {
     this._tierBCard = p0sTierBCard,
     this._incomeWarn,
     this._exposureTally,
+    this._refill,
   }) : _cash = Map<String, OrderBroker>.unmodifiable(cash),
        _pensionOutside = pensionDeclaredOutsideText,
        _config = config ?? p0sMonthEndConfig() {
@@ -305,6 +317,9 @@ class MonthlyRebalanceJob {
   /// 🆕 E3d-4 — 켜면 SAF-307 · 원화 유동성 월 집계를 보고에 싣는다(범주 표 · 문턱 = 일간 잡과 같은 것).
   final P0sWarnSetup? _exposureTally;
 
+  /// 🆕 R381 — 계획 앞에 빈 시세를 메우는 자리(null = 메우지 않는다 · 비었으면 실패는 그대로).
+  final PlanDataRefill? _refill;
+
   List<String> get _planSymbols => <String>{
     for (final (String s, _) in _config.bAssets) s,
     _config.cBondSymbol,
@@ -314,6 +329,38 @@ class MonthlyRebalanceJob {
 
   Map<String, String> _closeTexts(String day, Iterable<String> symbols) =>
       ledgerCloseTextsOf(_db, day, symbols);
+
+  /// 🔴 R23 D4 — [day] 의 계획 종목 · 가진 종목 종가가 하나라도 없으면 [MonthEndDataGapError](판정 = `daily_data` 와 같은
+  /// [judgeKrPlanDay] · 계획이 쓰는 원가 종가까지 본다).
+  void _requireCloses(TradeDate day, List<LedgerHolding> held) {
+    final List<String> symbols = <String>{
+      ..._planSymbols,
+      for (final LedgerHolding h in held) h.symbol,
+    }.toList()..sort();
+    final String d = day.yyyyMmDd;
+    final KrDayVerdict v = judgeKrPlanDay(
+      day,
+      symbols,
+      SqliteMarketStore(_db)
+          .krBars(symbols, from: _kr.nthSessionBefore(day, 1).yyyyMmDd, to: d),
+      _kr,
+    );
+    final Map<String, DataGapCause> bad = <String, DataGapCause>{
+      for (final DataIssue i in v.issues)
+        if (i.cause != DataGapCause.calendarSuspect) i.key: i.cause,
+    };
+    final Map<String, String> raw = _closeTexts(d, symbols);
+    final List<String> why = <String>[
+      for (final String s in symbols)
+        if (bad[s] case final DataGapCause c)
+          '$s ${c.wire}'
+        else if (!raw.containsKey(s))
+          '$s NO_RAW_CLOSE',
+    ];
+    if (why.isNotEmpty) {
+      throw MonthEndDataGapError('종가 없음($d): ${why.join(' · ')}');
+    }
+  }
 
   (DirectionState?, String?) _regimeAt(String day) =>
       monthEndRegimeAt(_db, day);
@@ -540,8 +587,11 @@ class MonthlyRebalanceJob {
     final int monthIndex = original['month_index']! as int;
     // 🆕 R247 — 상한도 «M 의 판정» 그대로(원 계획에 실린 값 · 없으면 상한 없음).
     final P0sRiskCaps caps = P0sRiskCaps.fromJson(original['risk_caps']);
-    final String valuation = _kr.nthSessionBefore(today, 1).yyyyMmDd;
+    final TradeDate valuationDay = _kr.nthSessionBefore(today, 1);
+    final String valuation = valuationDay.yyyyMmDd;
+    await _refill?.kr();
     final List<LedgerHolding> held = await _holdings();
+    _requireCloses(valuationDay, held);
     final String month = d.substring(0, 7);
     final SqliteMarketStore market = SqliteMarketStore(_db);
     final Map<String, List<double>> monthly = <String, List<double>>{
@@ -692,6 +742,10 @@ class MonthlyRebalanceJob {
       );
     }
 
+    // 🆕 R381 — 🔴 판정 · 국면 계산 앞에 빈 시세를 먼저 받는다(국면 행은 덧붙이기만이라 첫 계산이 그대로 남는다).
+    await _refill?.kr();
+    await _refill?.us();
+
     // 🆕 R247 — 계층 B 판정을 계획 앞으로(실패는 잡아 두고 계획 저장 뒤 던진다 · R50 T8).
     TierBStepReport? tierB;
     MonthlyRebalanceError? tierBError;
@@ -706,10 +760,11 @@ class MonthlyRebalanceJob {
     await DailySignalJob(_db, configHash: _regimeConfigHash).run(monthEnd);
     final String? lastUs = SqliteRegimeStore(_db).lastDate();
     if (lastUs == null || !monthEndRegimeReady(d, lastUs, _us)) {
-      throw MonthlyRebalanceError('월말 국면 준비 안 됨: $d');
+      throw MonthEndDataGapError('월말 국면 준비 안 됨: $d');
     }
 
     final List<LedgerHolding> held = await _holdings();
+    _requireCloses(monthEnd, held);
     final String month = d.substring(0, 7);
     final SqliteMarketStore market = SqliteMarketStore(_db);
     final Map<String, List<double>> monthly = <String, List<double>>{

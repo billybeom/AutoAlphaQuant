@@ -33,6 +33,7 @@ export 'src/jobs/monthly_rebalance_job.dart';
 export 'src/jobs/monthly_report_alert_job.dart'; // 🆕 v1.51 — 월간 리포트 발행 알림(P2 · 한 달 한 건 · 01 §59 · 미결 321 · K23)
 export 'src/jobs/ops_mirror_push_job.dart'; // 🆕 미결 244 ⓐ — X2 미러 push 일(op_push · 13 R271)
 export 'src/jobs/ops_push_send.dart'; // 🆕 미결 244 — op_push 한 표 보내기 · 갈래(13 R271 · 🔵 E11m 재사용)
+export 'src/jobs/plan_data_refill.dart'; // 🆕 R381 — 월말 계획 앞에 빈 시세 메우기(미결 481 · 482)
 export 'src/jobs/read_model_push_job.dart'; // 🆕 E11l2c — 읽기 모델 push 일(13 R263 · 01 §8 미결 241)
 export 'src/jobs/resume_job.dart';
 export 'src/jobs/resume_reevaluator.dart';

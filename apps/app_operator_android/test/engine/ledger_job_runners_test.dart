@@ -27,16 +27,20 @@ import 'package:data_sync/data_sync.dart'
     show
         DailyDataReport,
         EquitySnapshotReport,
-        MonthlyRebalanceError,
         FredClient,
+        MarketSymbols,
+        MonthEndDataGapError,
+        MonthlyRebalanceError,
         OfrClient,
         OpsConfigCodes,
         OpsConfigUnavailable,
+        PriceBar,
         SeasonalAReport,
         SeedFile,
         SqliteAlertSink,
         SqliteConfigVersionStore,
         SqliteJobRunLog,
+        SqliteMarketStore,
         SqliteOnboardingStore,
         SqliteSelfAuditResolveSource,
         importSeedBundle,
@@ -444,5 +448,64 @@ void main() {
       log.entriesOf('monthly_rebalance').single.sessionDay,
       const TradeDate('2026-12-30'), // 12-31 = KRX 연말 휴장 → 월말 세션 = 12-30
     );
+  });
+
+  List<String> alerts() => <String>[
+    for (final Row r in files.sim.select(
+      'SELECT source, code FROM alert_event ORDER BY rowid',
+    ))
+      '${r['source']} ${r['code']}',
+  ];
+
+  test(
+    '🔴 R381 — 월말 시세가 비면 계획 앞에 받아 보고 · 그래도 없으면 실패 + DATA_SOURCE_DOWN 하루 한 건',
+    () async {
+      openSim();
+      clock.now = kst(2027, 1, 4, 8, 5);
+      final JobRun<Object?> r = await run('monthly_rebalance', '2027-01-04');
+      expect(r.error, isA<MonthEndDataGapError>());
+      expect(feed.calls, greaterThan(0));
+      clock.now = kst(2027, 1, 4, 9, 10);
+      await run('monthly_rebalance', '2027-01-04');
+      expect(alerts(), <String>['sim-auto-monthly_rebalance DATA_SOURCE_DOWN']);
+    },
+  );
+
+  test('🔴 R381 — 시세가 아닌 까닭의 실패에는 «시세를 받지 못했다»를 내지 않는다', () async {
+    openSim();
+    final SqliteMarketStore store = SqliteMarketStore(files.sim);
+    PriceBar bar(String day) => PriceBar(
+      tradeDate: day,
+      open: 100,
+      high: 100,
+      low: 100,
+      close: 100,
+      closeUnadj: 100,
+      volume: 1,
+    );
+    void put(String market, String symbol, String day) => store.insertBars(
+      market,
+      symbol,
+      <PriceBar>[bar(day)],
+      source: MarketDataSource.kis,
+      fetchedAt: 'x',
+    );
+    for (final String s in cfg.krSymbols) {
+      put('KR', s, '2026-12-29');
+      put('KR', s, '2026-12-30');
+    }
+    put('US', MarketSymbols.gspc, '2026-12-30');
+    // 귀속할 수 없는 보유 = 계획 본체의 다른 실패.
+    files.sim.execute(
+      'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+      "VALUES ('KR', ?, 'P0S_X', 1, 100, '2026-12-29', 'x')",
+      <Object?>[cfg.krSymbols.first],
+    );
+    clock.now = kst(2027, 1, 4, 8, 5);
+    final JobRun<Object?> r = await run('monthly_rebalance', '2027-01-04');
+    expect(r.status, JobStatus.failed);
+    expect(r.error, isA<MonthlyRebalanceError>());
+    expect('${r.error}', contains('귀속 불가 보유: P0S_X'));
+    expect(alerts(), isEmpty);
   });
 }
