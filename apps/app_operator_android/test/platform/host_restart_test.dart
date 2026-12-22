@@ -404,10 +404,10 @@ void main() {
     front.come();
     await until(() => native.count('idle') == 1);
     expect(native.count('diagnose'), 1);
-    expect(
-      native.armed.where((String t) => t.startsWith('o_11@')),
-      hasLength(1),
-    );
+    final int probes = native.armed
+        .where((String t) => t.startsWith('o_11@'))
+        .length;
+    expect(probes, 1);
   });
 
   test('🔴 원장도 아직 못 연 프로세스 — 서면 모아 둔 깨어남이 다시 연다 · 당김도 같은 호스트의 줄', () async {
