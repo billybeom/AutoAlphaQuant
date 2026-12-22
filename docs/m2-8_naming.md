@@ -1085,7 +1085,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BH. 🆕 계약 v1.56 (2026-12-22 · 실전 POT 계좌 확인 안 됨 = 주문 hold 표시) — 이름 2
 
-`contractVersion` = **`1.56.0`**. 상태 = 🔄 PR [#452](https://github.com/billybeom/AutoAlphaQuant/pull/452) 열림(R378). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §64 · 13 §8 R378 · 01 §8 미결 377).
+`contractVersion` = **`1.56.0`**. 상태 = 🔄 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) 열림(R378). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §64 · 13 §8 R378 · 01 §8 미결 377).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
