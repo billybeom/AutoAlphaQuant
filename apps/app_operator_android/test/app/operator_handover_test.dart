@@ -844,10 +844,11 @@ void main() {
     });
 
     Set<String> called() => <String>{
-      for (final http.Request q in reqs)
-        if (q.url.path.endsWith('/inquire-balance'))
-          '${q.headers['appkey']} ${q.url.queryParameters['CANO']}-'
-              '${q.url.queryParameters['ACNT_PRDT_CD']}',
+      for (final http.Request q in reqs.where(
+        (http.Request r) => r.url.path.endsWith('/inquire-balance'),
+      ))
+        '${q.headers['appkey']} ${q.url.queryParameters['CANO']}-'
+            '${q.url.queryParameters['ACNT_PRDT_CD']}',
     };
 
     /// 세션 열고 냉각 뒤(01-09 13:00)까지 + 실행 묶음(🆕 R261 — 커밋 뒤 화면 상태 · 명령 원장을 본다) · 승인 config 는 [approve] 일 때만.
