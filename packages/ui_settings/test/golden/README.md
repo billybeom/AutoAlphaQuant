@@ -108,7 +108,7 @@
 | `m9s06_ticket` | 2 | 〃 | `device_access_ticket.json` · operator · 슬롯 같음(QR 자리 = 테두리 상자) · 390×960 · `m9s06-asof` dy **844** < 960 · 머리 `m9s06-pairing` 0.0 |
 | `m9s06_no_viewers` | 2 | 〃 | `device_access_no_viewers.json` · operator · 슬롯 같음 · 390×960 · `m9s06-asof` dy **412** < 960 · 머리 `m9s06-pairing` 0.0 |
 | `m9s06_locked` | 2 | 〃 | `device_access_locked.json` · operator · 슬롯 같음 · 390×960 · `m9s06-asof` dy **636** < 960 · 머리 `Key('m9s06-locked')` 0.0 |
-| 🆕 `m9s06_list_failed` | 2 | 〃 | `device_access_list_failed.json`(계약 v1.55 · R376 · PR [#450](https://github.com/billybeom/AutoAlphaQuant/pull/450)) · operator · 슬롯 같음 · 390×960 · `m9s06-asof` dy **508** < 960 · 머리 `m9s06-pairing` 0.0 |
+| 🆕 `m9s06_list_failed` | 2 | 〃 | `device_access_list_failed.json`(계약 v1.55 · R376 · PR [#451](https://github.com/billybeom/AutoAlphaQuant/pull/451)) · operator · 슬롯 같음 · 390×960 · `m9s06-asof` dy **508** < 960 · 머리 `m9s06-pairing` 0.0 |
 | 🆕 `m9s06_list_held` | 2 | 〃 | `device_access_list_held.json`(계약 v1.55 · R376) · operator · 슬롯 같음 · 390×960 · `m9s06-asof` dy **948** < 960(높이 값 그대로 — 있던 8장 다시 찍기 0) · 머리 `m9s06-pairing` 0.0 |
 
 - 공통: 뷰어 골든 0(K24 — 뷰어 = 동작 주입 null · 버튼·펼침 부재) · 탭 · 펼침을 찍는 골든 0(펼침 확인 = 위젯 테스트 `devices_test`) · 높이 한 값 `_kM9s06Tall`(최댓값 844 → 40 배수 880 + 80).

@@ -1335,9 +1335,9 @@ void main() {
 
   // -- M9S06-17 retry listens again two cases ---------------------------------
 
-  for (final c in <({String name, DeviceAccessVm next, Matcher notice})>[
-    (name: 'ok', next: access, notice: findsNothing),
-    (name: 'same_failure', next: listHeld, notice: findsOneWidget),
+  for (final c in <({String name, DeviceAccessVm next, List<bool> buttons})>[
+    (name: 'ok', next: access, buttons: <bool>[]),
+    (name: 'same_failure', next: listHeld, buttons: <bool>[true]),
   ]) {
     testWidgets('M9S06-17 list retry ${c.name}', (WidgetTester tester) async {
       final StreamController<DeviceAccessVm> second =
@@ -1379,10 +1379,15 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.byKey(const Key('m9s06-list-notice')), c.notice);
-      for (final OutlinedButton b in tester.widgetList<OutlinedButton>(retry)) {
-        expect(b.onPressed, isNotNull);
-      }
+      expect(
+        find.byKey(const Key('m9s06-list-notice')),
+        findsNWidgets(c.buttons.length),
+      );
+      // ok = no button at all, same failure = one button, enabled again.
+      expect(<bool>[
+        for (final OutlinedButton b in tester.widgetList<OutlinedButton>(retry))
+          b.onPressed != null,
+      ], c.buttons);
       expect(find.byKey(const Key('m9s06-result')), findsNothing);
       expect(actions.ids, isEmpty);
     });
