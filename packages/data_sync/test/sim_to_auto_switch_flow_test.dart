@@ -27,6 +27,7 @@ import 'package:core_engine/core_engine.dart'
         SimTrialCounters,
         SimTrialItemResult,
         SimTrialReport,
+        TaxAccountType,
         TrustedClock,
         WatchdogCheckSpec,
         frozenExchangeCalendar,
@@ -366,6 +367,10 @@ void main() {
           approved: approved,
           credentialEnvironmentOk: true,
           liveKeysVerified: true,
+          potAlias: 'isa',
+          accountTypes: const <String, TaxAccountType>{
+            'isa': TaxAccountType.isa,
+          },
         ).triggered,
         isEmpty,
       );

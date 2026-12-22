@@ -915,6 +915,7 @@ void main() {
         ExecutionContext(
           ledger: ledger,
           lease: FakeLeaseGate(),
+          potGate: kPotGateOk,
           broker: broker,
           limitConfig: limits,
           execPolicy: ExecPolicy.execute,

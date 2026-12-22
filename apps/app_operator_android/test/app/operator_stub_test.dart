@@ -1,9 +1,13 @@
 // 🆕 미결 275(설계 13 §8 R299) — 빈 화면 · 앱 루트가 «원장을 열지 못했다»를 말한다 — 실제 앱 루트 · 실 SQLite.
 //
 // 🔴 잡는 것: 글자 = 계약 것 그대로(🆕 R314 · 경로 · SQL · 까닭 0 · 버튼 0) · 열리면 걷는다 · 온보딩 · 선 셸은 치우지 않는다.
+// 🆕 R367(미결 439) — 비상 길: 문 닫힘(운영) = 링크 0 · 문 열림 ∧ 실계좌 손상 = 링크 → X1 비상 화면(셸 없는 내비게이터 · 셋째 키) ·
+//    되살아나도 하던 화면을 치우지 않음 → 나가면 셸 · 시스템 뒤로 = 그 화면만 · 겹쳐 누름 = 한 장.
 
 import 'dart:io';
 
+import 'package:app_operator_android/app/operator_root.dart'
+    show X1EmergencyHost;
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_shell.dart';
 import 'package:app_operator_android/app/operator_stub.dart';
@@ -12,15 +16,22 @@ import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/main.dart';
 import 'package:core_engine/core_engine.dart'
-    show LedgerOpenKind, kBoundaryX1Headline;
+    show LedgerOpenKind, kBoundaryX1Headline, kX1EmergencyRestoreOpen;
 import 'package:data_sync/data_sync.dart' show LedgerOpenRefusal;
 import 'package:domain_contracts/domain_contracts.dart'
-    show LedgerFile, LedgerOpenRefusalText, OperatingMode;
+    show AppRoutes, LedgerFile, LedgerOpenRefusalText, OperatingMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
-import 'package:ui_shell/ui_shell.dart' show OnboardingStart, ShellRoot;
+import 'package:ui_safety/ui_safety.dart' show X1RecoveryScreen;
+import 'package:ui_shell/ui_shell.dart'
+    show
+        OnboardingStart,
+        ShellLinkPage,
+        ShellRoot,
+        shellLinkOpenerProvider,
+        shellNavigatorKeyProvider;
 
 import '../engine/support.dart';
 
@@ -281,6 +292,159 @@ void main() {
       expect(find.byType(OnboardingStart), findsOneWidget);
       expect(find.byType(OperatorStub), findsNothing);
       await done(tester);
+    });
+
+    group('🆕 R367 비상 길(미결 439)', () {
+      final LedgerOpenRefused damaged = _refused(
+        LedgerFile.live,
+        LedgerOpenKind.openFailed,
+        SqliteException(extendedResultCode: 26, message: 'x'),
+      );
+      final Finder link = find.byKey(const Key('stub-x1-emergency'));
+
+      void openDoor() {
+        container.dispose();
+        container = ProviderContainer(
+          overrides: <Override>[
+            ...operatorShellOverrides(rt),
+            operatorX1EmergencyDoorProvider.overrideWithValue(true),
+          ],
+        );
+      }
+
+      Future<void> settle(WidgetTester tester) async {
+        for (int i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      testWidgets('🔴 운영 = 문 닫힘(core 상수) → 손상이어도 링크 0 · 비상 내비게이터 0', (
+        WidgetTester tester,
+      ) async {
+        expect(
+          container.read(operatorX1EmergencyDoorProvider),
+          kX1EmergencyRestoreOpen,
+        );
+        expect(kX1EmergencyRestoreOpen, isFalse);
+        await pump(tester);
+        refusal.value = damaged;
+        await tester.pump();
+        expect(find.byType(OperatorStub), findsOneWidget);
+        expect(link, findsNothing);
+        expect(find.byType(X1EmergencyHost), findsNothing);
+        await done(tester);
+      });
+
+      testWidgets('🔴 문 열림이어도 손상 아닌 거부 · 모의 장부 = 링크 0', (
+        WidgetTester tester,
+      ) async {
+        openDoor();
+        await pump(tester);
+        for (final LedgerOpenRefused r in <LedgerOpenRefused>[
+          _refused(LedgerFile.live, LedgerOpenKind.newerThanApp),
+          _refused(LedgerFile.live),
+          _refused(
+            LedgerFile.sim,
+            LedgerOpenKind.openFailed,
+            SqliteException(extendedResultCode: 26, message: 'x'),
+          ),
+        ]) {
+          refusal.value = r;
+          await tester.pump();
+          expect(find.byType(OperatorStub), findsOneWidget);
+          expect(link, findsNothing);
+        }
+        await done(tester);
+      });
+
+      testWidgets(
+        '🔴 문 열림 ∧ 실계좌 손상 = 링크(할 일과 코드 사이 · 계약 글자) → X1 비상 화면 · 겹쳐 눌러도 한 장',
+        (WidgetTester tester) async {
+          openDoor();
+          await pump(tester);
+          refusal.value = damaged;
+          await tester.pump();
+          expect(_texts(tester), <String>[
+            _id,
+            LedgerOpenRefusalText.title,
+            LedgerOpenRefusalText.keepData,
+            LedgerOpenRefusalText.damagedLedger.todo,
+            LedgerOpenRefusalText.x1EmergencyLink,
+            'DB_OPEN_FAILED',
+          ]);
+          final TextButton b = tester.widget<TextButton>(link);
+          b.onPressed!();
+          b.onPressed!();
+          await settle(tester);
+          expect(find.byType(X1RecoveryScreen), findsOneWidget);
+          expect(
+            find.byType(ShellLinkPage, skipOffstage: false),
+            findsOneWidget,
+          );
+          // 링크 여는 곳 = 비상 내비게이터(셸이 서 있지 않아도 다음 화면이 열린다).
+          expect(
+            container.read(shellNavigatorKeyProvider),
+            same(container.read(operatorX1EmergencyNavigatorKeyProvider)),
+          );
+          expect(
+            container.read(shellNavigatorKeyProvider).currentState,
+            isNotNull,
+          );
+          container.read(shellLinkOpenerProvider).open(AppRoutes.opsRunbooks);
+          await settle(tester);
+          expect(
+            find.byType(ShellLinkPage, skipOffstage: false),
+            findsNWidgets(2),
+          );
+          expect(tester.takeException(), isNull);
+          await done(tester);
+        },
+      );
+
+      testWidgets('🔴 시스템 뒤로 = 비상 화면만 걷고 빈 화면으로(앱을 닫지 않음) · 다시 열 수 있다', (
+        WidgetTester tester,
+      ) async {
+        openDoor();
+        await pump(tester);
+        refusal.value = damaged;
+        await tester.pump();
+        for (int i = 0; i < 2; i++) {
+          await tester.tap(link);
+          await settle(tester);
+          expect(find.byType(X1RecoveryScreen), findsOneWidget);
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await settle(tester);
+          expect(find.byType(X1RecoveryScreen), findsNothing);
+          expect(link, findsOneWidget);
+          expect(container.read(operatorX1EmergencyPageProvider), isFalse);
+        }
+        await done(tester);
+      });
+
+      testWidgets('🔴 되살아나 화면 상태가 서도 비상 화면을 치우지 않는다 → 나가면 셸 · 내비게이터 = 셸 것', (
+        WidgetTester tester,
+      ) async {
+        openDoor();
+        await pump(tester);
+        refusal.value = damaged;
+        await tester.pump();
+        await tester.tap(link);
+        await settle(tester);
+        refusal.value = null;
+        await ready(tester);
+        expect(find.byType(X1RecoveryScreen), findsOneWidget);
+        expect(find.byType(ShellRoot), findsNothing);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(find.byType(X1EmergencyHost), findsNothing);
+        expect(find.byType(ShellRoot), findsOneWidget);
+        expect(
+          container.read(shellNavigatorKeyProvider),
+          same(container.read(operatorShellNavigatorKeyProvider)),
+        );
+        expect(tester.takeException(), isNull);
+        await done(tester);
+      });
     });
 
     testWidgets('까닭이 없으면 셸 그대로(뼈대) · 알림 자리가 없어도 선다', (

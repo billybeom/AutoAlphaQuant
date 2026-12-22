@@ -12,6 +12,13 @@ const OperatingMode _adv = OperatingMode.advisory;
 const ExecPolicy _ex = ExecPolicy.execute;
 const ExecPolicy _dry = ExecPolicy.dryRun;
 
+/// 🆕 R342 — 발주자 등록 목록(정상 — POT = `isa`).
+const Map<String, TaxAccountType> _types = <String, TaxAccountType>{
+  'isa': TaxAccountType.isa,
+  'pension': TaxAccountType.pensionSavings,
+  'general': TaxAccountType.taxable,
+};
+
 /// 01 §10-2 표 #1~#12(문서 차례 그대로).
 const List<(RunMode, OperatingMode, ExecPolicy, ModeCell)> _table =
     <(RunMode, OperatingMode, ExecPolicy, ModeCell)>[
@@ -37,6 +44,8 @@ ModeStartupGate _gate({
   int? approved = 1,
   bool envOk = true,
   bool keys = true,
+  String? potAlias = 'isa',
+  Map<String, TaxAccountType> types = _types,
 }) => modeStartupGate(
   runMode: run,
   operatingMode: op,
@@ -45,6 +54,8 @@ ModeStartupGate _gate({
   approved: approved,
   credentialEnvironmentOk: envOk,
   liveKeysVerified: keys,
+  potAlias: potAlias,
+  accountTypes: types,
 );
 
 String? _reject(
