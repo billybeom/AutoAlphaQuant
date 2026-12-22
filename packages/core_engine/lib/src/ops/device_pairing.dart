@@ -11,6 +11,8 @@
 // 🆕 미결 342 ⓑ(설계 13 §8 R358) — S06 QR 카드(`PairingTicketCard` · 표본 `m9/device_access*`) = [pairingTicketCardOf]:
 //    잠김 밖 = 발급 버튼 XOR QR 자리(`PAIRING_QR_DISPLAY`) · 만료 = 서버 만료의 한국 시각 · 지금 ≥ 만료 = 카드를 닫는다(발급 버튼) ·
 //    잠김 = 머리만(K35). 🔴 지금 = 조립이 넘긴 신뢰 시각(모르면 이 폰 시각 — 가리기만 · 유효 판정 = 서버가 클레임 때).
+// 🆕 계약 v1.54(01 §62 K507 · 미결 438 ⓑ · 설계 13 §8 R368) — 연결 결과 = 같은 카드의 머리 한 줄(표본 `m9/device_access_claimed` ·
+//    칸 0): QR 로 연결된 뒤 그 QR 의 원래 만료까지만(지나면 보통 머리 — 오래된 «연결됐습니다» 0 · 새 수치 0) · 발급 버튼은 그대로.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -127,6 +129,10 @@ abstract final class PairingTicketCardTexts {
   static const String headlineShowing =
       '조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.';
 
+  /// 🆕 v1.54 — 머리 — 방금 이 QR 로 연결됐다(표본 `m9/device_access_claimed` · 원래 QR 만료까지만).
+  static const String headlineClaimed =
+      '조회 전용 기기가 연결됐습니다. 하나 더 연결하려면 «QR 만들기»를 누르세요.';
+
   /// 발급 버튼.
   static const String issueLabel = 'QR 만들기';
 
@@ -139,14 +145,22 @@ abstract final class PairingTicketCardTexts {
 
 /// 🆕 R358 — S06 QR 카드 사실(조립 → 엔진).
 class DevicePairingFacts {
-  /// 만든다 — [nowUtc] = 신뢰 시각(모르면 이 폰 시각 · 가리기만) · [ticketExpiresAtUtc] = 이 폰 메모리에 쥔 티켓의 서버 만료(없음 = null).
-  const DevicePairingFacts({required this.nowUtc, this.ticketExpiresAtUtc});
+  /// 만든다 — [nowUtc] = 신뢰 시각(모르면 이 폰 시각 · 가리기만) · [ticketExpiresAtUtc] = 이 폰 메모리에 쥔 티켓의 서버 만료(없음 = null) ·
+  /// 🆕 v1.54 [claimedUntilUtc] = 이미 쓰인(뷰어가 연결한) 티켓의 원래 서버 만료(없음 = null).
+  const DevicePairingFacts({
+    required this.nowUtc,
+    this.ticketExpiresAtUtc,
+    this.claimedUntilUtc,
+  });
 
   /// 지금(UTC).
   final DateTime nowUtc;
 
   /// 쥔 티켓의 서버 만료(UTC · 없음 = null).
   final DateTime? ticketExpiresAtUtc;
+
+  /// 🆕 v1.54 — 연결 결과 머리의 끝 = 쓰인 티켓의 원래 서버 만료(UTC · 없음 = null).
+  final DateTime? claimedUntilUtc;
 }
 
 /// 🆕 R358 — 「QR 만들기」 동작(`devicePairingTicketCreate{}` · 처리기 = 조립 앱).
@@ -157,7 +171,7 @@ const SettingsActionCall kPairingIssueAction = SettingsActionCall(
 );
 
 /// 🆕 R358 — 🔴 S06 QR 카드: [locked] = 머리만(K35 — 버튼 · 자리 · 만료 0) · 지금 < 쥔 티켓 만료 = QR 자리 + 만료 글자(버튼 0) ·
-/// 그 밖(티켓 없음 · 만료가 지남) = 발급 버튼(자리 · 만료 0).
+/// 그 밖(티켓 없음 · 만료가 지남) = 발급 버튼(자리 · 만료 0) · 🆕 v1.54 그 머리 = 지금 < 쓰인 티켓의 원래 만료이면 연결 결과 한 줄.
 PairingTicketCard pairingTicketCardOf(
   DevicePairingFacts f, {
   bool locked = false,
@@ -175,8 +189,13 @@ PairingTicketCard pairingTicketCardOf(
       expiresText: pairingExpiresText(exp),
     );
   }
-  return const PairingTicketCard(
-    headline: PairingTicketCardTexts.headlineIssue,
+  final DateTime? until = f.claimedUntilUtc;
+  final bool claimed =
+      until != null && f.nowUtc.toUtc().isBefore(until.toUtc());
+  return PairingTicketCard(
+    headline: claimed
+        ? PairingTicketCardTexts.headlineClaimed
+        : PairingTicketCardTexts.headlineIssue,
     issueAction: kPairingIssueAction,
   );
 }
