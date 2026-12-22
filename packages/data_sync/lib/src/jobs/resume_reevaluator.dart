@@ -10,7 +10,8 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
-import 'monthly_rebalance_job.dart' show MonthlyRebalanceJob;
+import 'monthly_rebalance_job.dart'
+    show MonthlyRebalanceJob, monthEndOfDecision;
 
 /// 재개 child 결정 id(R70 D15 — 실행기 `ResumeJob` 과 같은 꼴).
 String resumeChildDecisionIdOf(String workId, TradeDate today) =>
@@ -57,7 +58,10 @@ class SqliteResumeReevaluator implements ResumeReevaluator {
     String decision,
     TradeDate today,
   ) async {
-    final String monthEnd = _monthEndOf(decision);
+    final String? monthEnd = monthEndOfDecision(decision);
+    if (monthEnd == null) {
+      throw ArgumentError.value(decision, 'decision', '월말 결정이 아니다');
+    }
     final int n = await _monthly.replanAsOf(
       TradeDate(monthEnd),
       today,
@@ -66,16 +70,6 @@ class SqliteResumeReevaluator implements ResumeReevaluator {
       dueBy: item.dueBy,
     );
     return n > 0;
-  }
-
-  // `MONTH-END-{M}` · `PW-MONTH-END-{M}#RESUME-{T}`(child 의 child) → M.
-  static String _monthEndOf(String decision) {
-    final RegExpMatch? m = RegExp(r'MONTH-END-(\d{4}-\d{2}-\d{2})')
-        .firstMatch(decision);
-    if (m == null) {
-      throw ArgumentError.value(decision, 'decision', '월말 결정이 아니다');
-    }
-    return m.group(1)!;
   }
 
   Future<bool> _seasonalNeeded(String decision, TradeDate today) async {

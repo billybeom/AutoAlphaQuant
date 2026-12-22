@@ -7,7 +7,7 @@
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:decimal/decimal.dart';
-import 'package:domain_contracts/domain_contracts.dart';
+import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:test/test.dart';
 
 void main() {
@@ -650,6 +650,105 @@ void main() {
       );
     });
   });
+
+  group(
+    '🆕 R384(미결 488) — 풀리면 다시 낼 막힘인가(isTemporaryOrderBlock · 진짜 거부 글자로)',
+    () {
+      Future<ExecutionOutcome> run(
+        FakeOrderLedger ledger, {
+        LeaseGate? lease,
+        OrderIntentDraft? draft,
+        FakeOrderBroker? broker,
+      }) => executeIntent(
+        draft ?? draftOf(),
+        portfolioOk(),
+        ctxOf(ledger, broker ?? FakeOrderBroker(), lease: lease),
+      );
+
+      test(
+        '풀리는 막힘 = 리스 무효 · 킬스위치(거부 · 직전 건너뜀) · 차단 플래그 · 미해소 UNKNOWN · 원장 확인 불가',
+        () async {
+          final FakeOrderLedger lateKill = ledgerOf();
+          lateKill.failOn = (String m) {
+            if (m == 'insertIntent') lateKill.killSwitch = true;
+            return null;
+          };
+          final FakeOrderLedger lost = ledgerOf();
+          await expectLater(
+            run(
+              lost,
+              broker: FakeOrderBroker(
+                script: <FakeSubmitStep>[const FakeUnknown()],
+              ),
+            ),
+            throwsA(isA<OrderOutcomeUnknown>()),
+          );
+          final List<ExecutionOutcome> outs = <ExecutionOutcome>[
+            await run(ledgerOf(), lease: FakeLeaseGate(LeaseVerdict.invalid)),
+            await run(ledgerOf()..killSwitch = true),
+            await run(lateKill),
+            await run(ledgerOf()..flags.add(FlagIds.reconMismatch)),
+            await run(lost, draft: draftOf(logical: 'NEXT-1')),
+            await run(
+              ledgerOf()
+                ..failOn = (String m) =>
+                    m == 'killSwitchActive' ? StateError('읽기 실패') : null,
+            ),
+          ];
+          expect(outs.map((ExecutionOutcome o) => o.status), <ExecutionStatus>[
+            ExecutionStatus.rejected,
+            ExecutionStatus.rejected,
+            ExecutionStatus.skipped,
+            ExecutionStatus.rejected,
+            ExecutionStatus.rejected,
+            ExecutionStatus.rejected,
+          ]);
+          for (final ExecutionOutcome o in outs) {
+            expect(isTemporaryOrderBlock(o.message), isTrue, reason: o.message);
+          }
+        },
+      );
+
+      test(
+        '🔴 날이 바뀌어도 그대로인 거부 · 사람이 새로 정해야 하는 정지 · 나간 주문 = 다시 낼 막힘이 아니다',
+        () async {
+          final List<ExecutionOutcome> outs = <ExecutionOutcome>[
+            await run(ledgerOf()..breaker = BreakerLevel.stopped),
+            await run(ledgerOf(strategies: <String>{})),
+            await run(
+              ledgerOf(),
+              draft: draftOf(quantity: 200), // 3,483만 > 2,000만(SAF-402)
+            ),
+            await run(
+              ledgerOf(),
+              broker: FakeOrderBroker(
+                script: <FakeSubmitStep>[
+                  const FakeReject('APBK0919', '주문가능금액 부족'),
+                ],
+              ),
+            ),
+            await run(ledgerOf()),
+          ];
+          for (final ExecutionOutcome o in outs) {
+            expect(
+              isTemporaryOrderBlock(o.message),
+              isFalse,
+              reason: o.message,
+            );
+          }
+          expect(isTemporaryOrderBlock(null), isFalse);
+          expect(isTemporaryOrderBlock('DRY_RUN'), isFalse);
+        },
+      );
+
+      test('하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실)만 풀린다 — 다른 한도가 섞이면 아니다', () {
+        expect(isTemporaryOrderBlock('SAF-403: 한도 위반'), isTrue);
+        expect(isTemporaryOrderBlock('SAF-401,SAF-403: 한도 위반'), isTrue);
+        expect(isTemporaryOrderBlock('SAF-402: 한도 위반'), isFalse);
+        expect(isTemporaryOrderBlock('SAF-402,SAF-403: 한도 위반'), isFalse);
+      });
+    },
+  );
 
   test('intent_id = oi- + 멱등키 앞 24자 · 결정적', () {
     final String key = draftOf().idempotencyKey;

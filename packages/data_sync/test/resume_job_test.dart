@@ -6,6 +6,7 @@
 //    ⑦ 재판정 실패 = 항목 그대로 · 유지 · 머리말 꼬리 ⑧ 기한 지남 = EXPIRED ⑨ 크래시 — 열린 회차를 다음 단계부터 ·
 //    R6 끝난 회차 = 전이에서 센다 ⑩ 플래그만 서 있어도 새 회차 ⑪ live — UNKNOWN 남음 = 전제 실패 · 정지 사유 ·
 //    자기 플래그는 정지 사유 아님 ⑫ 원장 읽기 2(UNKNOWN 전체 · 잔류)
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
@@ -442,6 +443,222 @@ void main() {
     expect(r.stopReasons, contains('RECON_MISMATCH'));
     expect(r.haltReason, ResumeReasonCodes.reconMismatch);
     expect(r.flagReleased, isFalse);
+  });
+
+  group('🆕 R384(미결 488) — 막혀서 한 건도 못 나간 월말 계획을 풀린 날 다시 계산한다', () {
+    const TradeDate d1 = TradeDate('2026-11-02'); // 첫 집행일(월)
+    const TradeDate d2 = TradeDate('2026-11-03');
+    const String work = 'PW-MONTH-END-2026-10-30';
+
+    void intent(
+      String id,
+      TradeDate day,
+      String status, {
+      String? error,
+      String decision = 'C-REBAL-2026-10-30',
+      String symbol = '0085P0',
+    }) => db.execute(
+      'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+      'decision_id, symbol, side, order_type, quantity, status, error_message, config_hash, updated_at, mode) VALUES '
+      "(?, ?, 'x', ?, 'KR', 'main', ?, ?, ?, 'BUY', 'LIMIT', 3, ?, ?, 'c', 'x', ?)",
+      <Object?>[
+        id,
+        'k$id',
+        day.yyyyMmDd,
+        P0sStrategyIds.sleeveC,
+        '$decision@${day.yyyyMmDd}',
+        symbol,
+        status,
+        error,
+        runMode.wire,
+      ],
+    );
+
+    // 10월말 계획(대상 1) + 첫 집행일의 의도 하나(기본 = 대사 불일치로 막힘).
+    Future<void> blockedPlan({
+      String status = 'REJECTED',
+      String? error = 'SAF-407: RECON_MISMATCH',
+      TradeDate lastDay = d1,
+    }) async {
+      await lastSuccess(lastDay.yyyyMmDd);
+      monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+      db.execute(
+        'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+        "VALUES ('REBAL-2026-10-30', 'REBALANCE', 'x', '2026-10-30', '2026-11-30', '{}', ?, 'c')",
+        <Object?>[
+          jsonEncode(<String, Object?>{
+            'targets': <Object?>[
+              orderTargetToJson(
+                OrderTarget(
+                  logicalDecisionId: 'C-REBAL-2026-10-30',
+                  strategyId: P0sStrategyIds.sleeveC,
+                  symbol: '0085P0',
+                  side: OrderSide.buy,
+                  sizing: const ShareSizing(3),
+                ),
+              ),
+            ],
+            'execution_day': d1.yyyyMmDd,
+            'decision_id': 'MONTH-END-2026-10-30',
+          }),
+        ],
+      );
+      intent('b1', d1, status, error: error);
+    }
+
+    (String, String?) row() {
+      final Row w = db.select('SELECT * FROM planned_work').single;
+      return (w['state'] as String, w['verdict_code'] as String?);
+    }
+
+    test(
+      '🔴 막힘이 풀린 다음 세션 = 재판정 → REEVALUATED + child · 🔴 재개 회차 · 매매 정지 · 알림 0',
+      () async {
+        await blockedPlan();
+        final ResumeJobReport r = await job().run(d2);
+        expect(reeval.calls, <(String, TradeDate)>[(work, d2)]);
+        expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
+        final Row c = db
+            .select("SELECT * FROM decision_log WHERE kind = 'RESUME'")
+            .single;
+        expect(
+          (c['decision_id'], c['parent_decision_id']),
+          ('$work#RESUME-2026-11-03', 'MONTH-END-2026-10-30'),
+        );
+        expect(r.resumeRunId, isNull);
+        expect(r.alerts, isEmpty);
+        expect(count('resume_run'), 0);
+        expect(flag(), isFalse);
+        // 같은 날 다시(09:10 · 15:45) = 할 일 없음.
+        await job().run(d2);
+        expect(reeval.calls, hasLength(1));
+      },
+    );
+
+    test('막힌 그날 안에는 다시 계산하지 않는다(15:45 마감 회차)', () async {
+      await blockedPlan();
+      await job().run(d1);
+      expect(reeval.calls, isEmpty);
+      expect(row(), ('PLANNED', null));
+    });
+
+    test('재판정 결과 살 것이 없으면 대체 · child 0', () async {
+      await blockedPlan();
+      reeval.fallback = false;
+      await job().run(d2);
+      expect(row(), ('REEVALUATED', 'SUPERSEDED'));
+      expect(count("decision_log WHERE kind = 'RESUME'"), 0);
+    });
+
+    for (final (String name, void Function() block)
+        in <(String, void Function())>[
+          (
+            '차단 플래그',
+            () => db.execute(
+              "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', 'x', 'y')",
+            ),
+          ),
+          ('리스 무효', () => lease.verdict = LeaseVerdict.invalid),
+          (
+            '킬스위치',
+            () => db.execute(
+              "INSERT INTO kill_switch_state(id, activated_at, activated_by) VALUES (1, 'x', 'user')",
+            ),
+          ),
+          (
+            '차단기 정지 STOPPED — 사람이 풀 때까지',
+            () => db.execute(
+              'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, '
+              "drawdown, mode, breaker_level) VALUES ('2026-11-02', 1, 1, 0, 1, 0, 'SIM_INTERNAL', 'STOPPED')",
+            ),
+          ),
+          (
+            '이탈 저널 미작성(그날 다시 판정)',
+            () => db.execute(
+              'INSERT INTO decision_journal(journal_id, trade_date, strategy_id, signal_value, action_taken, is_deviation, '
+              "created_at) VALUES ('j1', '2026-11-02', 'x', '{}', '{}', 1, 'x')",
+            ),
+          ),
+        ]) {
+      test('🔴 아직 막혀 있으면($name) 다시 계산하지 않고 기다린다', () async {
+        await blockedPlan();
+        block();
+        await job().run(d2);
+        expect(reeval.calls, isEmpty);
+        expect(row(), ('PLANNED', null));
+      });
+    }
+
+    test('🔴 앞 세션에 실효된 주문이 있으면(그날 이월이 나간다) 다시 계산하지 않는다 — 이중 주문 0', () async {
+      await blockedPlan();
+      intent('e1', d1, 'EXPIRED', decision: 'DEP-2026-11', symbol: '411060');
+      await job().run(d2);
+      expect(reeval.calls, isEmpty);
+      expect(row(), ('PLANNED', null));
+    });
+
+    test('거래일 2일까지만 되살린다(재개 사다리 NORMAL) — 그 뒤 = 다음 정기 회차로 대체', () async {
+      await blockedPlan(lastDay: const TradeDate('2026-11-03'));
+      await job().run(const TradeDate('2026-11-04')); // 막힌 세션 2
+      expect(reeval.calls, hasLength(1));
+      db.close();
+      dir.deleteSync(recursive: true);
+      dir.createSync();
+      open(RunMode.simInternal);
+      reeval = FakeResumeReevaluator();
+      await blockedPlan(lastDay: const TradeDate('2026-11-04'));
+      await job().run(const TradeDate('2026-11-05')); // 막힌 세션 3
+      expect(reeval.calls, isEmpty);
+      expect(row(), ('SUPERSEDED', 'SUPERSEDED'));
+    });
+
+    test('재판정 실패 = 계획 그대로(다음 회차가 다시) · 🔴 다른 주문은 막지 않는다 · 시세 알림', () async {
+      await blockedPlan();
+      reeval.throwingFor.add(work);
+      final ResumeJobReport r = await job().run(d2);
+      expect(row(), ('PLANNED', null));
+      expect(r.reevaluationFailures, 1);
+      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+      expect(flag(), isFalse);
+      reeval.throwingFor.clear();
+      await job().run(d2);
+      expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
+    });
+
+    test('안내 모드 = 하지 않는다 · 막힘이 아닌 끝(한도 위반) · 나간 주문 = 하지 않는다', () async {
+      await blockedPlan();
+      await job(op: OperatingMode.advisory).run(d2);
+      expect(reeval.calls, isEmpty);
+      for (final (String status, String? error) in <(String, String?)>[
+        ('REJECTED', 'SAF-402: 한도 위반'),
+        ('SUBMITTED', null),
+      ]) {
+        db.execute(
+          'UPDATE order_intents SET status = ?, error_message = ?',
+          <Object?>[status, error],
+        );
+        await job().run(d2);
+        expect(reeval.calls, isEmpty, reason: status);
+      }
+      expect(row(), ('PLANNED', null));
+    });
+
+    test('🔴 이미 child 가 있으면(재판정 뒤 끊김) 옛 계획을 다시 계산하지 않는다', () async {
+      await blockedPlan();
+      db.execute(
+        'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+        "VALUES ('REBAL-2026-10-30#RESUME-2026-11-03', 'REBALANCE', 'y', '2026-11-03', '2026-11-30', '{}', ?, 'c')",
+        <Object?>[
+          jsonEncode(<String, Object?>{
+            'targets': <Object?>[],
+            'execution_day': '2026-11-03',
+            'decision_id': '$work#RESUME-2026-11-03',
+          }),
+        ],
+      );
+      await job().run(d2);
+      expect(reeval.calls, isEmpty);
+    });
   });
 
   test('🆕 E14d2b R5 — 갭 세션 = data_gap 1행(equity_snapshot · 복구 불가 · RESUME_GAP) · 집계 · P2 알림 · 이어가도 한 행', () async {

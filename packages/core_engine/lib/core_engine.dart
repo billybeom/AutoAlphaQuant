@@ -1311,7 +1311,12 @@ export 'src/orders/carry_over.dart'
 // 🆕 E11f3 — 대상 출처 묶음(월말 + 계절 A · 설계 13 §8 R49 Q5).
 export 'src/orders/composite_target_source.dart' show CompositeTargetSource;
 export 'src/orders/execute_intent.dart'
-    show ExecutionContext, ExecutionOutcome, ExecutionStatus, executeIntent;
+    show
+        ExecutionContext,
+        ExecutionOutcome,
+        ExecutionStatus,
+        executeIntent,
+        isTemporaryOrderBlock; // 🆕 R384 — 풀리면 다시 낼 막힘인가(미결 488)
 export 'src/orders/fill_sync.dart'
     show
         FillApplication,
