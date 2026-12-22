@@ -309,9 +309,8 @@ void main() {
         final List<Object> errors = <Object>[];
         final StreamSubscription<int> sub = rereadBeforeStale<int>(
           () {
-            final StreamController<int> c = StreamController<int>();
-            opened.add(c..add(opened.length));
-            return c.stream;
+            opened.add(StreamController<int>()..add(opened.length));
+            return opened.last.stream;
           },
           clock: clock,
           staleAfter: const Duration(hours: 10),

@@ -67,9 +67,7 @@ Stream<T> rereadBeforeStale<T>(
 /// 알림 읽기(operator) — 센터 · 상세의 관측이 기한 전에 새로 선다(탭 배지 `watchInbox` = 관측 칸 없음 → 그대로).
 class OperatorAlertRepository extends SqliteAlertRepository {
   /// 만든다.
-  OperatorAlertRepository(super.db, {required Clock clock})
-    : _wall = clock,
-      super(clock: clock);
+  OperatorAlertRepository(super.db, {required super.clock}) : _wall = clock;
 
   final Clock _wall;
 
@@ -89,9 +87,7 @@ class OperatorAlertRepository extends SqliteAlertRepository {
 /// (대사가 있으면 관측 = 마지막 대사 그대로 — 다시 읽어도 같은 값).
 class OperatorLedgerRepository extends SqliteLedgerRepository {
   /// 만든다.
-  OperatorLedgerRepository(super.db, {required Clock clock})
-    : _wall = clock,
-      super(clock: clock);
+  OperatorLedgerRepository(super.db, {required super.clock}) : _wall = clock;
 
   final Clock _wall;
 
