@@ -5,8 +5,6 @@
 // (날짜로만 정해지는 연습 값) · 바깥 망 0.
 //
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전, Supabase · healthchecks · 파일 백업.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 483). 기대값은 **바른 값 그대로** 두고 «지금은 깨진다»까지 확인한다 →
-//    고치면 그 시험이 실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 
 import 'dart:convert';
 import 'dart:math' show Random;
@@ -433,21 +431,6 @@ const Set<String> _wholePlan = <String>{
   'C-REBAL-2026-12-30 P0S_C 411060 BUY',
 };
 
-/// 아직 고치지 않은 결함 — [want] = **바른 기대**. 지금은 깨져야 하고, 고치면 이 시험이 실패해 풀라고 말한다.
-void knownDefect(String issue, void Function() want) {
-  bool broken = false;
-  try {
-    want();
-  } on TestFailure {
-    broken = true;
-  }
-  expect(
-    broken,
-    isTrue,
-    reason: '미결 $issue — 고쳐진 듯합니다. knownDefect 를 풀고 보통 확인으로 두세요',
-  );
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late OperationsConfig ops;
@@ -676,14 +659,14 @@ void main() {
             .map((Row r) => r.values),
         everyElement(<Object?>['RESUME_INCOMPLETE', 'auto:RESUME']),
       );
-      // 🔴 결함 — 회차는 끝까지 갔는데 «재개 완료»(P1)가 알림함에 없다(가드가 보고의 알림을 버린다 · «매매 정지» P0 도 같은 길).
+      // 재개 결과가 알림함에 있다(R383 · 미결 483 ⓑ) — 다시 판정한 날 한 번 · 놓친 12-30 평가는 소급하지 않는다.
       expect(p.q("SELECT 1 FROM resume_run WHERE phase = 'R8'"), isNotEmpty);
-      knownDefect(
-        '483 ⓑ',
-        () => expect(
-          p.alerts(),
-          contains('2027-01-04 ${AlertCodes.resumeCompleted}'),
-        ),
+      expect(
+        p.alerts().where((String a) => a.contains('RESUME')),
+        unorderedEquals(<String>[
+          '2027-01-04 ${AlertCodes.resumeCompleted}',
+          '2027-01-04 ${AlertCodes.resumeDataGap}',
+        ]),
       );
     }, timeout: Timeout.none);
 
@@ -767,6 +750,43 @@ void main() {
       expect(p.orders(), _firstOrders);
     }, timeout: Timeout.none);
   });
+
+  test(
+    '🔴 재개 재판정이 시세 때문에 막히면 주문 0 · «매매를 멈춰 두었습니다»(P0)가 그날 한 건(R383)',
+    () async {
+      final _Phone p = await opened();
+      await p.alarmsUntil(kst(2026, 12, 30, 18, 0));
+      await p.offUntil(kst(2026, 12, 31, 19, 0));
+      await p.alarmsUntil(kst(2027, 1, 4, 8, 30));
+      expect(p.plans().keys, <String>['REBAL-2026-12-30']);
+      // 재판정이 볼 평가 종가 하나가 없고 시세 창구도 종일 죽어 있다.
+      p.files.sim.execute(
+        "DELETE FROM daily_prices WHERE symbol = '411060' AND trade_date = '2026-12-30'",
+      );
+      p.market.down = (DateTime k, Market m) =>
+          m == Market.kr && k.isBefore(DateTime.utc(2027, 1, 4, 18));
+      await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
+      // 나간 주문 0 — 네 의도 모두 재개 정지로 거부.
+      expect(p.count('broker_orders'), 0);
+      expect(
+        p
+            .q('SELECT error_message FROM order_intents')
+            .map((Row r) => r['error_message']! as String),
+        List<String>.filled(4, 'SAF-407: RESUME_INCOMPLETE'),
+      );
+      // 09:10 · 15:45 두 회차가 멈췄어도 그날 한 건 · 상단 알림이 그 문장으로 바뀌고 확인할 대상(P0)을 가리킨다.
+      final List<String> halted = <String>[
+        for (final Row r in p.q(
+          "SELECT alert_id FROM alert_event WHERE code = 'RESUME_TRADING_HALTED' AND level = 'P0' AND source = 'RESUME'",
+        ))
+          r['alert_id']! as String,
+      ];
+      expect(halted, hasLength(1));
+      expect(p.shown.last.$2.headline, '재개 뒤 매매를 멈춰 두었습니다');
+      expect(p.shown.last.$2.p0AlertId, halted.single);
+    },
+    timeout: Timeout.none,
+  );
 
   test(
     '🔴 미국 월말 시세가 끝내 없으면 계획 · 주문 0(fail-closed) · «시세를 받지 못했다» P1 이 그날 한 건',

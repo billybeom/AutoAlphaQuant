@@ -11,6 +11,7 @@ import 'package:app_operator_android/engine/order_job_runners.dart';
 import 'package:broker_gateway/broker_gateway.dart' show KisPrice;
 import 'package:core_engine/core_engine.dart'
     show
+        AlertSink,
         AccountBroker,
         AmountSizing,
         DailyQuoteFeed,
@@ -67,7 +68,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'package:trading_runtime/trading_runtime.dart'
     show
         JobCalendars,
@@ -110,6 +111,13 @@ final OperationsConfig _ops = OperationsConfig.fromJson(<String, Object?>{
   },
 });
 
+/// 적지 못하는 알림함.
+class _BrokenAlerts implements AlertSink {
+  @override
+  Future<void> emit(String check, Set<String> codes) async =>
+      throw StateError('알림함 쓰기 실패(시험)');
+}
+
 void main() {
   tearDownAll(deleteTempDirs);
   final JobCalendars cals = calendars();
@@ -146,6 +154,7 @@ void main() {
     OperatingMode operating = OperatingMode.autoTrade,
     bool withOperations = true,
     bool commandsBlocked = false,
+    AlertSink? alerts,
   }) => JobContext(
     db: files.sim,
     runMode: mode,
@@ -153,7 +162,7 @@ void main() {
     execPolicy: ExecPolicy.execute,
     calendars: cals,
     heartbeat: hb,
-    alerts: SqliteAlertSink(files.sim, clock: clock),
+    alerts: alerts ?? SqliteAlertSink(files.sim, clock: clock),
     runLog: log,
     clock: clock,
     operations: withOperations ? _ops : null,
@@ -356,12 +365,60 @@ void main() {
       int resumeRuns() =>
           files.sim.select('SELECT COUNT(*) AS n FROM resume_run').first['n']
               as int;
+      List<String> alerts() => files.sim
+          .select('SELECT source, code, level FROM alert_event ORDER BY code')
+          .map((Row r) => r.values.join(' '))
+          .toList();
       expect(resumeRuns(), 0);
       clock.now = kst(2026, 12, 22, 9, 15);
       await run('kr_order', '2026-12-22');
       expect(resumeRuns(), 1);
+      // 🆕 R383(미결 483 ⓑ) — 회차가 만든 묶음 알림이 알림함에 남는다(낸 곳 = RESUME · 잡 이름 아님).
+      expect(alerts(), <String>[
+        'RESUME RESUME_COMPLETED P1',
+        'RESUME RESUME_DATA_GAP P2',
+      ]);
     },
   );
+
+  test(
+    '🔴 R383 — 재개 알림을 적지 못하면 그 주문 잡은 실패(본체 알림과 같은 규칙) · 본체는 돌지 않는다',
+    () async {
+      openSim();
+      // 마지막 성공 equity_snapshot = 12-14 → 재개 회차가 열린다.
+      await log.record(
+        JobRunEntry(
+          rid: 'rid-snap-1214',
+          checkName: 'sim-auto-equity_snapshot',
+          sessionDay: const TradeDate('2026-12-14'),
+          startedAtUtc: DateTime.utc(2026, 12, 14, 11, 30),
+          finishedAtUtc: DateTime.utc(2026, 12, 14, 11, 31),
+          status: JobRunStatus.success,
+        ),
+      );
+      clock.now = kst(2026, 12, 22, 9, 15);
+      final JobRun<Object?> r = await run(
+        'kr_order',
+        '2026-12-22',
+        c: ctx(alerts: _BrokenAlerts()),
+      );
+      expect(r.status, JobStatus.failed);
+      expect('${r.error}', contains('알림함 쓰기 실패(시험)'));
+      expect(r.report, isNull);
+      expect(log.entriesOf('kr_order').single.status, JobRunStatus.failed);
+    },
+  );
+
+  test('🔴 R383 — 재개할 것이 없으면 재개 알림도 없다', () async {
+    openSim();
+    clock.now = kst(2026, 12, 22, 9, 15);
+    final JobRun<Object?> r = await run('kr_order', '2026-12-22');
+    expect(r.status, JobStatus.success, reason: '${r.error}');
+    expect(
+      files.sim.select("SELECT 1 FROM alert_event WHERE source = 'RESUME'"),
+      isEmpty,
+    );
+  });
 
   test('kr_order_close = 마감 확인 성공', () async {
     openSim();
