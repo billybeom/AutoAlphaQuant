@@ -15,7 +15,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/monthly_rebalance_job.dart'
-    show rebalancePlanIdOfDecision, unissuedPlanTargets;
+    show blockedPlanDay, rebalancePlanIdOfDecision, unissuedPlanTargets;
 import '../market/market_store.dart' show inLedgerTransaction;
 
 /// 등록 행 id(R74 M2).
@@ -269,7 +269,9 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
         jsonDecode(rs.first['outputs'] as String) as Map<String, Object?>;
     final String exec = o['execution_day']! as String;
     if (today.yyyyMmDd.compareTo(exec) < 0) return false;
-    return unissuedPlanTargets(_db, o).isEmpty;
+    // 🆕 R384(미결 488) — 막혀서 한 건도 못 나갔으면 끝난 것이 아니다(PLANNED 로 남아 `ResumeJob` 이 다시 계산하거나 기한에 EXPIRED).
+    return unissuedPlanTargets(_db, o).isEmpty &&
+        blockedPlanDay(_db, o) == null;
   }
 
   // 계절 = 체결 누계 ≥ 목표 ∨ 기준 날(마지막 분할 날) 몫을 냈다(계절은 이월하지 않는다).

@@ -384,6 +384,10 @@ class _Phone {
       r.values.join(' '),
   ];
 
+  /// [orders] 가운데 거부되지 않은 것(브로커까지 간 것).
+  List<String> sent() =>
+      orders().where((String o) => !o.endsWith(' REJECTED')).toList();
+
   /// 계획 id → 계획이 사고팔 대상(«결정 전략 종목 방향»).
   Map<String, Set<String>> plans() => <String, Set<String>>{
     for (final Row r in q('SELECT plan_id, outputs FROM plan_snapshot'))
@@ -784,9 +788,84 @@ void main() {
       expect(halted, hasLength(1));
       expect(p.shown.last.$2.headline, '재개 뒤 매매를 멈춰 두었습니다');
       expect(p.shown.last.$2.p0AlertId, halted.single);
+      // 🆕 R384(미결 488) — 그날 못 나간 월말 계획은 끝난 것이 아니다 · 시세가 살아난 다음 날 다시 판정해 한 벌만 나간다.
+      await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+      expect(p.sent(), hasLength(4));
+      expect(p.sent(), everyElement(startsWith('2027-01-05 ')));
+      expect(p.count('broker_orders'), 4);
+      expect(p.count('trading_block WHERE cleared_at IS NULL'), 0);
     },
     timeout: Timeout.none,
   );
+
+  group('🆕 R384(미결 488) — 첫 주문날이 막혔다', () {
+    // 대사 불일치 깃발을 01-04 08:30 에 세우고 [clearAt] 에 사람이 푼다.
+    Future<_Phone> blockedUntil(DateTime clearAt) async {
+      final _Phone p = await opened();
+      await p.alarmsUntil(kst(2027, 1, 4, 8, 30));
+      p.files.sim.execute(
+        'INSERT INTO trading_block (flag_id, set_at, reason, origin_code) '
+        "VALUES ('RECON_MISMATCH', '2027-01-03T23:30:00.000Z', '시험', 'FILL_LAG')",
+      );
+      await p.alarmsUntil(clearAt);
+      expect(p.count('broker_orders'), 0);
+      p.files.sim.execute(
+        "UPDATE trading_block SET cleared_at = ? WHERE flag_id = 'RECON_MISMATCH'",
+        <Object?>[clearAt.toIso8601String()],
+      );
+      return p;
+    }
+
+    test('🔴 하루 막혔다 풀리면 다음 날 09:10 에 그날 금액으로 다시 계산해 한 벌만 나간다', () async {
+      final _Phone p = await blockedUntil(kst(2027, 1, 4, 16, 0));
+      // 막힌 날 네 의도 = 거부 · 계획은 끝나지 않았다.
+      expect(
+        p
+            .q('SELECT error_message FROM order_intents')
+            .map((Row r) => r['error_message']! as String),
+        List<String>.filled(4, 'SAF-407: RECON_MISMATCH'),
+      );
+      expect(p.q('SELECT state FROM planned_work').single['state'], 'PLANNED');
+      await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+      expect(p.plans().keys, <String>[
+        'REBAL-2026-12-30',
+        'REBAL-2026-12-30#RESUME-2027-01-05',
+      ]);
+      // 연습 시세로 다시 계산한 네 건 — 01-05 한 번뿐(01-08 까지 더 나간 것 0).
+      expect(
+        p.sent().map((String o) => o.split(' ').take(5).join(' ')),
+        <String>[
+          for (final String o in _firstOrders)
+            o
+                .split(' ')
+                .take(5)
+                .join(' ')
+                .replaceFirst('2027-01-04', '2027-01-05'),
+        ],
+      );
+      expect(p.count('broker_orders'), 4);
+      expect(p.count('executions'), 4);
+      expect(
+        p
+            .q('SELECT state FROM planned_work ORDER BY created_at')
+            .map((Row r) => r['state']),
+        <String>['REEVALUATED', 'DONE'],
+      );
+      // 매매를 멈춘 적이 없다 — 재개 회차 · 재개 알림 0.
+      expect(p.count('resume_run'), 0);
+      expect(p.alerts().where((String a) => a.contains('RESUME')), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('사흘 넘게 막히면 그 달은 사지 않고 다음 월말로 넘긴다(재개 사다리와 같다)', () async {
+      final _Phone p = await blockedUntil(kst(2027, 1, 6, 16, 0));
+      await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+      expect(p.count('broker_orders'), 0);
+      expect(
+        p.q('SELECT state FROM planned_work').single['state'],
+        'SUPERSEDED',
+      );
+    }, timeout: Timeout.none);
+  });
 
   test(
     '🔴 미국 월말 시세가 끝내 없으면 계획 · 주문 0(fail-closed) · «시세를 받지 못했다» P1 이 그날 한 건',

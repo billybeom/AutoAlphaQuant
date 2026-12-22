@@ -31,6 +31,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
+import '../local/order_ledger.dart' show kBrokerRejectedPrefix;
 import '../local/planned_work_store.dart'
     show monthlyPlanOneLine, plannedWorkIdOf, registerPlannedWork;
 import '../local/position_replay_sql.dart'
@@ -68,18 +69,29 @@ String rebalancePlanIdOf(String monthEnd) => 'REBAL-$monthEnd';
 String monthEndDecisionIdOf(String monthEnd) => 'MONTH-END-$monthEnd';
 
 /// 🆕 E14d2a(R76 Q4) — 결정 id → 월말 계획 id. 원 = `MONTH-END-{M}` → `REBAL-{M}` · 재개 child =
-/// `PW-MONTH-END-{M}#RESUME-{T}` → `REBAL-{M}#RESUME-{T}` · 모르는 꼴 = null.
+/// `PW-MONTH-END-{M}#RESUME-{T}` → `REBAL-{M}#RESUME-{T}` · 🆕 R384 child 의 child(`PW-PW-…#RESUME-{T}#RESUME-{U}`) =
+/// 마지막 재판정 날 `REBAL-{M}#RESUME-{U}` · 모르는 꼴 = null.
 String? rebalancePlanIdOfDecision(String decisionId) {
-  const String child = 'PW-MONTH-END-';
-  const String original = 'MONTH-END-';
-  if (decisionId.startsWith(child)) {
-    return 'REBAL-${decisionId.substring(child.length)}';
-  }
-  if (decisionId.startsWith(original)) {
-    return 'REBAL-${decisionId.substring(original.length)}';
-  }
-  return null;
+  final RegExpMatch? m = _monthEndDecision.firstMatch(decisionId);
+  if (m == null) return null;
+  final String monthEnd = m.group(1)!;
+  final String? last = m.group(2); // 되풀이 묶음 = 마지막 것
+  return last == null
+      ? rebalancePlanIdOf(monthEnd)
+      : resumeRebalancePlanIdOf(monthEnd, last);
 }
+
+final RegExp _monthEndDecision = RegExp(
+  r'^(?:PW-)*MONTH-END-(\d{4}-\d{2}-\d{2})(?:#RESUME-(\d{4}-\d{2}-\d{2}))*$',
+);
+
+/// 🆕 R384 — 저장된 계획([asOf] · [outputs])의 결정 id — 재개 child 는 출력에 싣고 원 계획은 as-of 로 짓는다.
+String planDecisionIdOf(String asOf, Map<String, Object?> outputs) =>
+    outputs['decision_id'] as String? ?? monthEndDecisionIdOf(asOf);
+
+/// 🆕 R384 — 월말 결정 id(원 · child)의 월말 M · 모르는 꼴 = null.
+String? monthEndOfDecision(String decisionId) =>
+    _monthEndDecision.firstMatch(decisionId)?.group(1);
 
 /// 🆕 E14d2a(R76 Q1) — 재개 child 계획 id.
 String resumeRebalancePlanIdOf(String monthEnd, String today) =>
@@ -255,11 +267,42 @@ bool _retriesRejectedPlanTarget(OrderTarget t) =>
 /// 대상 방향과 다를 수 있다 → 결합 의도면 방향을 보지 않는다(그 대상은 상계로 이미 쓰였다) · 단일 id = 방향까지 같아야 한다.
 /// 🆕 R259(G-1) — [_retriesRejectedPlanTarget] 대상은 거부 의도를 세지 않는다.
 bool planTargetIssued(Database db, OrderTarget t) => db.select(
-  'SELECT 1 FROM order_intents WHERE ${_decisionComponentSql('decision_id')} AND symbol = ? '
-  "AND (side = ? OR instr(decision_id, '+') > 0)"
+  'SELECT 1 FROM order_intents WHERE $_planTargetIntentSql'
   "${_retriesRejectedPlanTarget(t) ? " AND status <> 'REJECTED'" : ''} LIMIT 1",
   <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
 ).isNotEmpty;
+
+// 대상의 의도 행 조건([planTargetIssued] 설명) — 인자 = 논리 id · 종목 · 방향.
+final String _planTargetIntentSql =
+    "${_decisionComponentSql('decision_id')} AND symbol = ? "
+    "AND (side = ? OR instr(decision_id, '+') > 0)";
+
+/// 🆕 R384(01 §8 미결 488) — **막혀서 한 건도 못 나간** 월말 계획이면 마지막으로 막힌 집행일 · 아니면 null.
+///
+/// 하나라도 나갔으면(접수 뒤 어느 상태든 · 안내 · 브로커 거절 · 결과 불명 뒤 없음) null — 남은 대상까지 다시 계산하면 이미 나간
+/// 주문의 이월과 겹쳐 두 번 살 수 있다 → 지금처럼 다음 월말이 메운다. 막힘 = core `isTemporaryOrderBlock`.
+/// 🔴 [planTargetIssued] 는 그대로 «냄»이다 — 낡은 **월말 금액**으로 다시 내지 않는다(R76). 되살리는 자리 = `ResumeJob`(그날 금액).
+String? blockedPlanDay(Database db, Map<String, Object?> outputs) {
+  String? last;
+  for (final OrderTarget t in _targetsOf(outputs)) {
+    for (final Row r in db.select(
+      'SELECT status, error_message, trade_date FROM order_intents WHERE $_planTargetIntentSql',
+      <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
+    )) {
+      final String? message = r['error_message'] as String?;
+      final bool sent =
+          (r['status'] != 'REJECTED' && r['status'] != 'SKIPPED') ||
+          (message ?? '').startsWith(kBrokerRejectedPrefix) ||
+          (message ?? '').startsWith(kUnknownNotFoundPrefix);
+      if (sent) return null;
+      final String day = r['trade_date'] as String;
+      if (isTemporaryOrderBlock(message) && day.compareTo(last ?? '') > 0) {
+        last = day;
+      }
+    }
+  }
+  return last;
+}
 
 /// 🆕 E14c2(R74 M4) — 계획의 대상 가운데 아직 낸 적 없는 것(`StoredPlanTargetSource` · 평시 정리가 같은 축).
 List<OrderTarget> unissuedPlanTargets(
@@ -932,8 +975,7 @@ class StoredPlanTargetSource implements TargetSource {
       return const <OrderTarget>[];
     }
     // 🆕 E14d2a(R76 Q2) — 🔴 낡은 계획 차단: 그 계획의 `planned_work` 가 PLANNED 일 때만(없으면 = 옛 계획 · 지금처럼).
-    final String decision =
-        o['decision_id'] as String? ?? monthEndDecisionIdOf(asOf);
+    final String decision = planDecisionIdOf(asOf, o);
     final ResultSet w = _db.select(
       'SELECT state FROM planned_work WHERE work_id = ?',
       <Object?>[plannedWorkIdOf(decision)],
