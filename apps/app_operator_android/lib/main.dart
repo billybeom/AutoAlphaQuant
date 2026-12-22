@@ -8,7 +8,8 @@
 //   3) 🆕 E11p3d-1(설계 13 §8 R104) — 셸 뼈대: 엔진과 같은 원장(`OperatorRuntime`) · 실물 있는 칸만 주입 ·
 //      실물 있는 화면만 등록(알림 센터 · 상세) · 딥링크(FGS 탭) → 셸 링크 열기. 나머지 화면 = 셸 «자리 부재».
 //   4) 🆕 E11k-a(설계 13 §8 R197 T7) — 앞 화면일 때 신뢰 시각을 주기적으로 다시 잰다(`TrustedTimeKeeper` · 생명주기).
-//   5) 🆕 R375(설계 13 §8 · 미결 294 ⓒ) — 첫 열기가 실패해도 깨어남마다 실행 묶음을 다시 연다(`OperatorRuntimeSlot`) — 열리면 화면 ·
+//   5) 🆕 R371(설계 13 §8 · 미결 452) — 앞 화면일 때 1분마다 화면 신선도를 다시 본다(`OperatorClockBeat`).
+//   6) 🆕 R375(설계 13 §8 · 미결 294 ⓒ) — 첫 열기가 실패해도 깨어남마다 실행 묶음을 다시 연다(`OperatorRuntimeSlot`) — 열리면 화면 ·
 //      push · 갱신기를 그 자리에서 붙인다(`OperatorMount`).
 
 import 'dart:async';
@@ -18,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_shell/ui_shell.dart';
 
+import 'app/operator_clock.dart' show OperatorClockBeat;
 import 'app/operator_mount.dart';
 import 'app/operator_root.dart';
 import 'app/operator_runtime_slot.dart';
@@ -111,5 +113,7 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
   }
 }
 
-Widget _band(BuildContext context, Widget? child) =>
-    ShellBandOverlay(child: child ?? const SizedBox.shrink());
+// 🆕 R371(미결 452) — 화면 시계의 박자도 여기서 돈다(셸 · 온보딩 어디에 서 있든 하나).
+Widget _band(BuildContext context, Widget? child) => OperatorClockBeat(
+  child: ShellBandOverlay(child: child ?? const SizedBox.shrink()),
+);
