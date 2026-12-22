@@ -113,13 +113,14 @@ void main() {
       ),
     );
     rt.view.value = _viewOf(files.sim, OperatingMode.advisory);
-    repo = OperatorSelfAuditResolveRepository(
-      rt,
-      tick: const Duration(milliseconds: 20),
-    );
     sr = OperatorSelfReport(
       rt,
       hasBody: (String _) => true,
+      tick: const Duration(milliseconds: 20),
+    );
+    repo = OperatorSelfAuditResolveRepository(
+      rt,
+      selfReportSessions: sr.sessions,
       tick: const Duration(milliseconds: 20),
     );
     files.sim.execute(

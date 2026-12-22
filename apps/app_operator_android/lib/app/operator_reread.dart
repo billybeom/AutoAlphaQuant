@@ -10,7 +10,8 @@
 
 import 'dart:async';
 
-import 'package:core_engine/core_engine.dart' show kReconStaleAfter;
+import 'package:core_engine/core_engine.dart'
+    show kReconStaleAfter, maskedLedgerDiffRowOf, maskedLedgerRepairRowOf;
 import 'package:data_sync/data_sync.dart'
     show SqliteAlertRepository, SqliteLedgerRepository;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -21,6 +22,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         LedgerDiffRow,
         LedgerRepairRow,
         ListResult;
+
+import 'operator_self_report.dart' show OperatorSelfReportSessions, mergeKicks;
 
 /// [open](들으면 곧바로 지금 값을 내는 흐름)을 따라가다가, 읽은 지 [staleAfter] 의 절반이 지나면 다시 연다([tick] = 나이를 보는 주기).
 Stream<T> rereadBeforeStale<T>(
@@ -85,20 +88,47 @@ class OperatorAlertRepository extends SqliteAlertRepository {
 
 /// 원장 대조 · 정정 이력 읽기(operator) — 대사 기록이 없어 관측 = 읽은 순간일 때도 기한 전에 새로 선다
 /// (대사가 있으면 관측 = 마지막 대사 그대로 — 다시 읽어도 같은 값).
+///
+/// 🆕 R385(01 §21-4 · §8 미결 281) — `L-3` 실사 세션이 열린 동안 두 화면 창구의 수량 글자 = «숨김»(장부가 바뀌면 곧바로 다시 낸다).
+/// 🔴 화면 창구(`watch…`)만 가린다 — 읽기 모델 push 는 [recentDiffsAll] 을 읽으므로 뷰어는 가려지지 않는다(W7).
 class OperatorLedgerRepository extends SqliteLedgerRepository {
-  /// 만든다.
-  OperatorLedgerRepository(super.db, {required super.clock}) : _wall = clock;
+  /// 만든다 — [selfReportSessions] = 실사 세션 장부(필수 — 빠뜨리면 조용히 새므로).
+  OperatorLedgerRepository(
+    super.db, {
+    required super.clock,
+    required this.selfReportSessions,
+  }) : _wall = clock;
 
   final Clock _wall;
+
+  /// 실사 세션 장부.
+  final OperatorSelfReportSessions selfReportSessions;
 
   Stream<T> _reread<T>(Stream<T> Function() open) =>
       rereadBeforeStale(open, clock: _wall, staleAfter: kReconStaleAfter);
 
+  ListResult<T> _screen<T>(ListResult<T> r, T Function(T row) mask) =>
+      selfReportSessions.anyOpen()
+      ? r.copyWith(rows: <T>[for (final T x in r.rows) mask(x)])
+      : r;
+
   @override
-  Stream<ListResult<LedgerDiffRow>> watchOpenDiffs() =>
-      _reread(super.watchOpenDiffs);
+  Stream<ListResult<LedgerDiffRow>> watchOpenDiffs() => mergeKicks(
+    _reread(
+      super.watchOpenDiffs,
+    ).map((ListResult<LedgerDiffRow> r) => _screen(r, maskedLedgerDiffRowOf)),
+    selfReportSessions.changes,
+    () => _screen(recentDiffs(), maskedLedgerDiffRowOf),
+  );
 
   @override
   Stream<ListResult<LedgerRepairRow>> watchRepairs({int limit = 50}) =>
-      _reread(() => super.watchRepairs(limit: limit));
+      mergeKicks(
+        _reread(() => super.watchRepairs(limit: limit)).map(
+          (ListResult<LedgerRepairRow> r) =>
+              _screen(r, maskedLedgerRepairRowOf),
+        ),
+        selfReportSessions.changes,
+        () => _screen(repairs(limit: limit), maskedLedgerRepairRowOf),
+      );
 }

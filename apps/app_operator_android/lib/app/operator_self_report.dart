@@ -33,6 +33,7 @@ import 'package:core_engine/core_engine.dart'
         SelfReportWireReady,
         SelfReportWireResult,
         SimOpeningCommand,
+        maskedLedgerDiffRowOf,
         selfReportAccountsOf,
         selfReportAsOfOf,
         selfReportCashDiffRowsOf,
@@ -67,6 +68,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         CommandContext,
         CommandReceipt,
         ContributionUpdateSubmission,
+        LedgerDiffRow,
         LedgerTrustBadge,
         OperatingMode,
         SelfReportBalance,
@@ -282,6 +284,15 @@ class OperatorSelfReport {
           resolveRegistered: hasBody(AppRoutes.m5SelfAuditResolve),
           cashSkipped: selfReportCashSkipOfCheck(src.cashCheckOf(asOf, alias)),
         );
+        // 🔴 R385(미결 281) — 다른 달 · 다른 계좌의 세션이 열려 있으면 이 결과의 원장 수량도 가린다(앵커링 — 지난달 결과가 이번 달 답이 된다).
+        if (sessions.anyOpen()) {
+          result = result.copyWith(
+            diffs: <LedgerDiffRow>[
+              for (final LedgerDiffRow r in result.diffs)
+                maskedLedgerDiffRowOf(r),
+            ],
+          );
+        }
       }
     }
     final SelfReportStartVerdict? state = sessions.of(yyyyMm, alias);

@@ -275,6 +275,18 @@ LedgerDiffRow ledgerDiffRowOf(StoredLedgerDiff d, {bool phone = true}) {
   );
 }
 
+/// 🆕 R385(01 §21-4 가림 · §8 미결 281) — `L-3` 실사 세션이 열린 동안 이 폰의 원장 파생 글자(`LEDGER_INTEGRITY` 와 같은 글자 · 앵커링 금지).
+const String kLedgerMaskedText = '숨김';
+
+/// 🆕 R385 — 실사 세션 중의 차이 행 = 원장 수량 · 금액이 든 [LedgerDiffRow.deltaLabel] 만 가린다(쌍 · 축 · 상태 · 조치는 그대로 —
+/// 차이가 있다는 사실은 숨기지 않는다). 🔴 폰 화면만 — 뷰어로 보내는 행에는 쓰지 않는다(W7).
+LedgerDiffRow maskedLedgerDiffRowOf(LedgerDiffRow r) =>
+    r.copyWith(deltaLabel: kLedgerMaskedText);
+
+/// 🆕 R385 — 실사 세션 중의 정정 이력 행 = 전후 수량이 든 [LedgerRepairRow.targetText] 만 가린다(폰 화면만).
+LedgerRepairRow maskedLedgerRepairRowOf(LedgerRepairRow r) =>
+    r.copyWith(targetText: kLedgerMaskedText);
+
 /// 대조 기준 `AsOf`(R59 S7) — 관측 = 마지막 대사(없으면 지금).
 AsOf reconAsOf({
   required DateTime? lastReconUtc,

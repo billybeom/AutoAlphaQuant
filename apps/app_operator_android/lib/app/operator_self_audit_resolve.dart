@@ -14,6 +14,7 @@ import 'package:core_engine/core_engine.dart'
         StoredLedgerDiff,
         heldReviewResultOf,
         kstDateText,
+        maskedLedgerDiffRowOf,
         selfAuditCounterLinesOf,
         selfAuditGapOf,
         selfAuditLinksOf,
@@ -25,24 +26,30 @@ import 'package:data_sync/data_sync.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show
         HeldReviewResultCodes,
+        LedgerDiffRow,
         SafetyActionResult,
         SelfAuditResolveRepository,
         SelfAuditResolveVm,
         TradeDate;
 
 import 'operator_runtime.dart';
+import 'operator_self_report.dart' show OperatorSelfReportSessions, mergeKicks;
 import 'operator_view.dart';
 import 'view_stream.dart';
 
 /// `M5-13` 읽기(operator).
 class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
-  /// 만든다 — [tick] = 시간만 흐를 때 다시 읽는 주기.
+  /// 만든다 — [selfReportSessions] = 실사 세션 장부(필수 — 빠뜨리면 조용히 새므로) · [tick] = 시간만 흐를 때 다시 읽는 주기.
   OperatorSelfAuditResolveRepository(
     this._rt, {
+    required this.selfReportSessions,
     this.tick = const Duration(minutes: 1),
   });
 
   final OperatorRuntime _rt;
+
+  /// 🆕 R385(01 §21-4 · §8 미결 281) — `L-3` 실사 세션 장부(열린 동안 차이 행의 수량 글자 = «숨김» · 바뀌면 곧바로 다시 낸다).
+  final OperatorSelfReportSessions selfReportSessions;
 
   /// 다시 읽는 주기.
   final Duration tick;
@@ -73,7 +80,7 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
     }
     final DateTime? flagAt = src.unverifiedSetAt();
     final List<StoredLedgerDiff> open = src.openSelfReportDiffs();
-    return selfAuditResolveVmOf(
+    final SelfAuditResolveVm vm = selfAuditResolveVmOf(
       flagSetAtUtc: flagAt,
       counterLines: selfAuditCounterLinesOf(
         operatingMode: v.flags.operatingMode,
@@ -97,14 +104,25 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
       confirmReady: kHeldConfirmReady,
       nowUtc: _rt.clock.nowUtc(),
     );
+    return !selfReportSessions.anyOpen()
+        ? vm
+        : vm.copyWith(
+            diffs: <LedgerDiffRow>[
+              for (final LedgerDiffRow r in vm.diffs) maskedLedgerDiffRowOf(r),
+            ],
+          );
   }
 
   @override
   Stream<SelfAuditResolveVm> watchResolve() => followView<SelfAuditResolveVm>(
     view: _rt.view,
-    changes: (OperatorView v) => watchLedgerQuery<SelfAuditResolveVm>(
-      v.db,
-      SqliteSelfAuditResolveSource.watchedTables,
+    changes: (OperatorView v) => mergeKicks<SelfAuditResolveVm>(
+      watchLedgerQuery<SelfAuditResolveVm>(
+        v.db,
+        SqliteSelfAuditResolveSource.watchedTables,
+        () => resolveOf(v),
+      ),
+      selfReportSessions.changes,
       () => resolveOf(v),
     ),
     now: resolveOf,
