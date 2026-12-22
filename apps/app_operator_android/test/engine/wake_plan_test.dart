@@ -127,4 +127,23 @@ void main() {
       expect(o.scheduledUtc.isBefore(edge), false, reason: o.spec.job);
     }
   });
+
+  test(
+    '🔴 달력이 끝나 월말 계획의 다음 회차를 못 정해도 깨어남 계획은 선다 — 못 정한 잡은 따로 돌려준다(미결 485)',
+    () {
+      // 2026-12-31 에서 끝나는 달력 · 12-02(수) 09:11 — 대사는 늦은 끝(09:05)을 지났고 주문은 지금이다.
+      final JobCalendars short = calendarsUntil('2026-12-31');
+      WakePlan at(DateTime now) => planWake(
+        nowUtc: now,
+        cals: short,
+        doneSessions: (String job, TradeDate from) => const <TradeDate>[],
+      );
+      final WakePlan p = at(kst(2026, 12, 2, 9, 11));
+      expect(p.unplanned, <String>['monthly_rebalance']);
+      expect(_find(p.runNow, 'kr_order', '2026-12-02'), isNotNull);
+      expect(_find(p.runNow, 'us_data', '2026-12-01'), isNotNull);
+      expect(_find(p.missed, 'daily_reconcile', '2026-12-02'), isNotNull);
+      expect(at(kst(2026, 11, 30, 21, 0)).unplanned, isEmpty);
+    },
+  );
 }

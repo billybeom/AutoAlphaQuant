@@ -354,12 +354,16 @@ class WakeDecision {
 /// 깨어났을 때(부팅 · 알람 · Doze 뒤) — [sinceUtc] 뒤 [nowUtc] 까지 예정된 회차마다 할 일(R43 B5).
 ///
 /// [ran] = 이미 돈 회차(잡 · 발화 날). 판정만 한다 — 돌리는 것은 부르는 쪽.
+///
+/// 🆕 미결 485 ⓑ(R386) [onUnplannable] = 달력이 끝나 다음 회차를 정하지 못한 잡을 받는 곳 — 그 잡의 이미 온 회차와 나머지 잡은 그대로
+/// 판정한다(잡 하나 때문에 깨어남이 통째로 멈추지 않게) · 없으면 던진다(조용히 줄이지 않는다).
 List<WakeDecision> wakeDecisions({
   required Iterable<JobSpec> specs,
   required JobCalendars cals,
   required DateTime sinceUtc,
   required DateTime nowUtc,
   required Set<JobOccurrence> ran,
+  void Function(String job)? onUnplannable,
 }) {
   final List<WakeDecision> out = <WakeDecision>[];
   for (final JobSpec s in specs) {
@@ -368,6 +372,7 @@ List<WakeDecision> wakeDecisions({
       cals,
       sinceUtc,
       nowUtc,
+      onUnplannable: onUnplannable == null ? null : () => onUnplannable(s.job),
     )) {
       final WakeAction a = ran.contains(o)
           ? WakeAction.done

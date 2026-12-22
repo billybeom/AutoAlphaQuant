@@ -38,7 +38,7 @@ FGS·정확 알람은 Android 기능이라 Flutter 플러그인이 필요해질 
 - 🆕 **E11b — 잡 표 · 회차 · 3분법 · FGS 문구**(설계 13 §8 R43 B1~B9 · 00_SPEC §6-4 · 06 M1-11 계산 몫 · M1-15 · M1-16):
   - `kJobTable`(07:00 대사 · 09:10 주문(늦은 끝 15:00) · 15:45 마감 · 18:30 · 20:00 · 20:30 · 20:45 월말 · us_data 07:30 KST) · 🟡 유예 = 잠정(04 §5-2 서버 전제값 — 폰 실측 뒤 config)
   - 🔴 KR 잡은 **평일마다** 발화(평일 공휴일 = «휴장» 성공 핑) · 월말 잡 = 마지막 KR 세션 · `us_data` = XNYS 세션 d → (d+1) 07:30 KST(DST 무관 · 화~토)
-  - `nextOccurrence` · `occurrencesBetween` · `wakeDecisions`(깨어났을 때 — 돌았음 · 지금 · 놓침) · `judgeOccurrence`(성공 · 지연 · 실패 · 휴장 · 일시정지 · 아직 → `UiLevel` · 🔴 지연 ≠ 실패)
+  - `nextOccurrence` · `occurrencesBetween` · `wakeDecisions`(깨어났을 때 — 돌았음 · 지금 · 놓침 · 🆕 R386 달력이 끝나 다음 회차를 못 정한 잡 = `onUnplannable` · 나머지 잡은 그대로 판정) · `judgeOccurrence`(성공 · 지연 · 실패 · 휴장 · 일시정지 · 아직 → `UiLevel` · 🔴 지연 ≠ 실패)
   - `runJob` = 시장별 달력 + 세션일 함수 + 회차 `rid`(start · 끝 같은 값) · `buildFgsNotice`(완성 문자열 1 · 손익 0 · P0 = `ops_p0` · 딥링크) · `shouldRepostFgs`(전이 때만)
 - 🆕 **E11c — 워치독 보드 · 자기 점검**(설계 13 §8 R45 C7~C9 · 06 M1-12 · 지도 D12 · 앱 04 §7 `W-01`): `buildWatchdogBoard` = 로컬 판정(정본) → `WatchdogBoardVm`(문구 = 계약 표본 꼴 · 지연 watch · 일시정지 info · `checkId` = 차례 · 🔴 슬러그 0) · 바깥 대조(로컬이 받았다는데 바깥 `last_ping` 이 60초 넘게 앞서거나 없음 · 체크 없음 · 겹침 · 바깥만 멈춤 = watch · 바깥 못 읽음 = 머리만) · `auditRemoteChecks`(없음 · 겹침 · 멈춤 · new · down · 기대 밖) · 포트 `JobHeartbeat` · `PingStatus` = core 에서 다시 내보냄
 - 🆕 **E11f2 — 잡 표 · 포트**(설계 13 §8 R48 P1 · P2 · 발주자 결정 2026-11-04): `monthly_rebalance` = 새 주기 `krAfterMonthEnd`(월 마지막 KR 세션의 다음 KR 세션 08:00 · 세션일 = 그 월말 · 유예 1시간 · 늦은 끝 15:00 — 골든과 같은 판정 · 🔴 SPEC 문언 = v2.39 창) · 옛 `krMonthEnd` 지움 · `TargetSource` = core 에서 다시 내보냄(구현 = data_sync `StoredPlanTargetSource`)
