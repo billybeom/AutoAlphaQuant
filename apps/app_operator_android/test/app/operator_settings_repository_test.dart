@@ -107,7 +107,7 @@ void main() {
   SqliteOnboardingProgressStore progress() =>
       SqliteOnboardingProgressStore(files.sim, clock: clock);
 
-  // 🆕 R196 — 목록 = 실전 · ISA · 모의 3벌(표본 차례) → 모의 카드는 종류로 고른다.
+  // 🆕 R196 — 목록 = 실전 · ISA · 연금저축 · 모의 4벌(표본 차례) → 모의 카드는 종류로 고른다.
   CredentialCardVm card(CredentialListVm v) => v.cards.singleWhere(
     (CredentialCardVm c) => c.kind == CredentialKindCodes.kisPaper,
   );

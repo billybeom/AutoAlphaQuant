@@ -850,38 +850,6 @@ void main() {
               '${q.url.queryParameters['ACNT_PRDT_CD']}',
     };
 
-    test(
-      '🔴 R387(01 §66) — 확정 조회 = 계좌마다 제 앱키 · 제 번호(위탁 -01 · 연금저축 -22)',
-      () async {
-        final (OperatorHandover h, String sid) = await opened();
-        final ActionResult r = await h.run(
-          SettingsActionId.handoverCommit,
-          <String, String>{'handover_session_id': sid},
-        );
-        expect(r.reasonCode, isNull, reason: r.headline);
-        expect(called(), <String>{
-          'PSTESTAPPKEY0000000000001 87654321-01',
-          'PSTESTAPPKEY0000000000002 65432109-22',
-        });
-      },
-    );
-
-    test(
-      '🔴 R387 — 연금저축 키가 없으면 = PROBE_MISSING · 위탁 키로 대신 부르지 않는다 · 실전 쓰기 0',
-      () async {
-        await deleteKisCredentials(vault, KisKeySet.pension);
-        final (OperatorHandover h, String sid) = await opened();
-        final ActionResult r = await h.run(
-          SettingsActionId.handoverCommit,
-          <String, String>{'handover_session_id': sid},
-        );
-        expect(r.reasonCode, SimToAutoCommitCodes.probeMissing);
-        expect(called(), <String>{'PSTESTAPPKEY0000000000001 87654321-01'});
-        expect(liveRuns(), 0);
-        expect(remote.calls, isEmpty);
-      },
-    );
-
     /// 세션 열고 냉각 뒤(01-09 13:00)까지 + 실행 묶음(🆕 R261 — 커밋 뒤 화면 상태 · 명령 원장을 본다) · 승인 config 는 [approve] 일 때만.
     Future<(OperatorRuntime, OperatorHandover, String)> openedRt({
       bool approve = true,
@@ -941,7 +909,39 @@ void main() {
                 .first['n']!
             as int;
 
-    test('🔴 통과 = 새 감시 체크 → 실전 커밋(live × dryRun) → 모의 CLOSE → 운영 화면으로 · 조회 TR 만 · 토큰 1회 · 연금저축 = 상품코드 22', () async {
+    test(
+      '🔴 R387(01 §66) — 확정 조회 = 계좌마다 제 앱키 · 제 번호(위탁 -01 · 연금저축 -22)',
+      () async {
+        final (OperatorHandover h, String sid) = await opened();
+        final ActionResult r = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(r.reasonCode, isNull, reason: r.headline);
+        expect(called(), <String>{
+          'PSTESTAPPKEY0000000000001 87654321-01',
+          'PSTESTAPPKEY0000000000002 65432109-22',
+        });
+      },
+    );
+
+    test(
+      '🔴 R387 — 연금저축 키가 없으면 = PROBE_MISSING · 위탁 키로 대신 부르지 않는다 · 실전 쓰기 0',
+      () async {
+        await deleteKisCredentials(vault, KisKeySet.pension);
+        final (OperatorHandover h, String sid) = await opened();
+        final ActionResult r = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(r.reasonCode, SimToAutoCommitCodes.probeMissing);
+        expect(called(), <String>{'PSTESTAPPKEY0000000000001 87654321-01'});
+        expect(liveRuns(), 0);
+        expect(remote.calls, isEmpty);
+      },
+    );
+
+    test('🔴 통과 = 새 감시 체크 → 실전 커밋(live × dryRun) → 모의 CLOSE → 운영 화면으로 · 조회 TR 만 · 토큰 = 앱키마다 1회 · 연금저축 = 상품코드 22', () async {
       final (OperatorHandover h, String sid) = await opened();
       final ActionResult r = await h.run(
         SettingsActionId.handoverCommit,
@@ -976,7 +976,7 @@ void main() {
         remote.calls.where((String c) => c.startsWith('ensure:live-auto-')),
         isNotEmpty,
       );
-      // 🔴 조회만 — 주문 · 정정 · 취소 TR 0 · 토큰 = 같은 앱키 한 번.
+      // 🔴 조회만 — 주문 · 정정 · 취소 TR 0 · 토큰 = 앱키마다 한 번(🔵 R387 — 위탁 · 연금저축 = 앱키 둘).
       final Set<String?> trs = <String?>{
         for (final http.Request q in reqs) q.headers['tr_id'],
       }..remove(null);
@@ -984,7 +984,8 @@ void main() {
       final List<http.Request> tokens = reqs
           .where((http.Request q) => q.url.path == '/oauth2/tokenP')
           .toList();
-      expect(tokens, hasLength(1));
+      expect(tokens, hasLength(2));
+      expect(tokens.map((http.Request q) => q.body).toSet(), hasLength(2));
       final Set<String?> products = reqs
           .where((http.Request q) => q.url.path.endsWith('/inquire-balance'))
           .map((http.Request q) => q.url.queryParameters['ACNT_PRDT_CD'])
