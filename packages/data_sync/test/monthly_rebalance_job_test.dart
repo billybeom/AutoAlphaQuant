@@ -733,6 +733,13 @@ void main() {
           'REBAL-2026-07-31#RESUME-2026-08-05',
         );
         expect(rebalancePlanIdOfDecision('SEAS-A-IN-2026-10-30'), isNull);
+        // 🆕 R384 — child 의 child(다시 막힌 뒤) = 마지막 재판정 날의 계획(`resumeRebalancePlanIdOf` 와 같은 id).
+        expect(
+          rebalancePlanIdOfDecision(
+            'PW-PW-MONTH-END-2026-07-31#RESUME-2026-08-04#RESUME-2026-08-05',
+          ),
+          resumeRebalancePlanIdOf('2026-07-31', '2026-08-05'),
+        );
       },
     );
 
@@ -1471,6 +1478,8 @@ void main() {
     Future<List<OrderIntentDraft>> session(
       String day, {
       String status = 'SUBMITTED',
+      String? error,
+      (String, String?) Function(OrderIntentDraft)? outcome,
     }) async {
       final TradeDate d = TradeDate(day);
       final List<OrderTarget> ts = await StoredPlanTargetSource(db)
@@ -1487,8 +1496,8 @@ void main() {
       for (final OrderIntentDraft x in r.drafts) {
         db.execute(
           'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
-          "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, ?, ?, 'KR', "
-          "?, ?, ?, ?, ?, 'LIMIT', ?, ?, 'c', 'x', 'LIVE')",
+          "decision_id, symbol, side, order_type, quantity, status, error_message, config_hash, updated_at, mode) VALUES "
+          "(?, ?, ?, ?, 'KR', ?, ?, ?, ?, ?, 'LIMIT', ?, ?, ?, 'c', 'x', 'LIVE')",
           <Object?>[
             'I-${x.idempotencyKey}',
             x.idempotencyKey,
@@ -1500,7 +1509,8 @@ void main() {
             x.symbol,
             x.side.wire,
             x.quantity,
-            status,
+            outcome?.call(x).$1 ?? status,
+            outcome == null ? error : outcome(x).$2,
           ],
         );
       }
@@ -1624,6 +1634,91 @@ void main() {
         ],
       );
       expect(await session('2026-08-05'), isEmpty);
+    });
+
+    group('🆕 R384(미결 488) — 막혀서 한 건도 못 나간 계획은 끝난 것이 아니다', () {
+      Future<void> twoBuys() => planWith(<OrderTarget>[
+        target(
+          'B-SMA-2026-07-31',
+          P0sStrategyIds.sleeveB,
+          '133690',
+          OrderSide.buy,
+          const ShareSizing(4),
+        ),
+        target(
+          'C-REBAL-2026-07-31',
+          P0sStrategyIds.sleeveC,
+          '0085P0',
+          OrderSide.buy,
+          const ShareSizing(3),
+        ),
+      ]);
+      SqlitePlannedWorkStore store() =>
+          SqlitePlannedWorkStore(db, carry: _NoCarry(), clock: _Clock());
+      String state() =>
+          db.select('SELECT state FROM planned_work').single['state'] as String;
+
+      for (final (String status, String error) in <(String, String)>[
+        ('REJECTED', 'SAF-407: RECON_MISMATCH'),
+        ('REJECTED', 'LEASE_INVALID'),
+        ('SKIPPED', 'KILL_SWITCH'),
+      ]) {
+        test(
+          '🔴 전부 막힘($status $error) = PLANNED 로 남는다 · 🔴 월말 금액 그대로 다시 내지는 않는다(R76) · 기한 뒤 EXPIRED',
+          () async {
+            await twoBuys();
+            expect(
+              await session('2026-08-03', status: status, error: error),
+              hasLength(2),
+            );
+            expect(await store().settle(const TradeDate('2026-08-03')), 0);
+            expect(state(), 'PLANNED');
+            expect(await session('2026-08-04'), isEmpty);
+            expect(await store().settle(const TradeDate('2026-08-04')), 0);
+            expect(await store().settle(const TradeDate('2026-09-01')), 1);
+            expect(state(), 'EXPIRED');
+          },
+        );
+      }
+
+      for (final (String status, String? error) in <(String, String?)>[
+        ('REJECTED', 'SAF-402: 한도 위반'),
+        ('REJECTED', 'BREAKER_STOPPED'),
+        ('REJECTED', 'BROKER: APBK0919: 주문가능금액 부족'),
+        ('SKIPPED', 'DRY_RUN'),
+        ('SUBMITTED', null),
+      ]) {
+        test('막힘이 아닌 끝($status $error) = 지금처럼 DONE', () async {
+          await twoBuys();
+          await session('2026-08-03', status: status, error: error);
+          expect(await store().settle(const TradeDate('2026-08-03')), 1);
+          expect(state(), 'DONE');
+        });
+      }
+
+      for (final (String status, String? error) in <(String, String?)>[
+        ('SUBMITTED', null),
+        ('EXPIRED', null),
+        ('UNKNOWN', '제출 결과 불명'),
+        ('RESERVED', null),
+        ('REJECTED', 'BROKER: APBK0919: 주문가능금액 부족'),
+        ('REJECTED', 'UNKNOWN_NOT_FOUND: 조회에 없음'),
+      ]) {
+        test(
+          '🔴 하나라도 나갔으면($status $error) 다른 대상이 막혔어도 = 지금처럼 DONE(이월과 겹친 이중 주문 0)',
+          () async {
+            await twoBuys();
+            await session(
+              '2026-08-03',
+              outcome: (OrderIntentDraft x) => x.symbol == '133690'
+                  ? (status, error)
+                  : ('REJECTED', 'SAF-407: JOURNAL_MISSING'),
+            );
+            expect(await store().settle(const TradeDate('2026-08-03')), 1);
+            expect(state(), 'DONE');
+          },
+        );
+      }
     });
   });
 

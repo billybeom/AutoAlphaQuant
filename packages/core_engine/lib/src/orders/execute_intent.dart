@@ -128,6 +128,36 @@ class ExecutionContext {
   final PotAccountGate potGate;
 }
 
+// [isTemporaryOrderBlock] 이 보는 거부 글자 — 아래 순서기가 쓰는 글자와 한 파일에 둔다.
+const Set<String> _temporaryBlockMessages = <String>{
+  kLeaseInvalidCode,
+  'KILL_SWITCH',
+};
+const List<String> _temporaryBlockPrefixes = <String>[
+  'SAF-407: ',
+  'UNKNOWN_UNRESOLVED: ',
+  'RISK_UNAVAILABLE: ',
+];
+const String _limitViolationSuffix = ': 한도 위반';
+const Set<String> _dayBoundLimits = <String>{'SAF-401', 'SAF-403'};
+
+/// 🆕 R384(01 §8 미결 488) — 브로커에 닿기 전에 막힌 사유([message] = `order_intents.error_message`)가 시간이 지나거나 사람이
+/// 풀면 없어지는 **일시적 막힘**인가: 리스 무효 · 킬스위치(거부 · 직전 건너뜀) · 차단 플래그 · 미해소 UNKNOWN · 확인 불가 ·
+/// 하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실).
+///
+/// 🔴 아니다 = 날이 바뀌어도 같은 거부(금액 · 비중 한도 · 전략 미등록 · 주문유형 · SAF-309 — 다시 내면 날마다 같은 거부가 쌓인다) ·
+/// `BREAKER_STOPPED`(04 §2 «기존 규칙 그대로 재개 불허» — 사람 결정) · 브로커 거절 · 결과 불명 · DRY_RUN · 수량 0.
+bool isTemporaryOrderBlock(String? message) {
+  if (message == null) return false;
+  if (_temporaryBlockMessages.contains(message)) return true;
+  if (_temporaryBlockPrefixes.any(message.startsWith)) return true;
+  if (!message.endsWith(_limitViolationSuffix)) return false;
+  return message
+      .substring(0, message.length - _limitViolationSuffix.length)
+      .split(',')
+      .every(_dayBoundLimits.contains);
+}
+
 /// 원장 읽기 실패 — 거부로 바꾼다(fail-closed).
 class _LedgerUnavailable implements Exception {
   const _LedgerUnavailable(this.cause);

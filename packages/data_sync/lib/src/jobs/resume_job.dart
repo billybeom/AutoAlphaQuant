@@ -5,6 +5,8 @@
 // 🔴 크래시 멱등 — 단계가 끝날 때마다 `resume_run.phase` 커밋 · 열린 회차는 다음 단계부터 이어간다.
 // 🔴 «어떤 입력에서도 DONE» — 리스 · 브로커 · 재판정이 실패해도 단계는 끝난다(결과는 멈출 사유 · 보고로 남는다).
 // 🔴 잡 본체다 — 핑 · 휴장 · `job_run` = 조립 앱이 `runJob` 으로 감싼다.
+// 🆕 R384(미결 488) — 재개할 것이 없는 날에도 «막혀서 한 건도 못 나간 월말 계획»이 있으면 막힘이 풀린 날 그날 금액으로 다시
+//    계산한다([ResumeJob._replanBlocked] · 회차 · 플래그 · 재개 알림 0 · 주문은 여전히 `kr_order` 가 낸다).
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -14,9 +16,15 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/job_run_store.dart' show SqliteJobRunLog;
 import '../local/order_ledger.dart' show SqliteOrderLedger;
 import '../local/planned_work_store.dart'
-    show PlannedWorkRow, SqlitePlannedWorkStore;
+    show PlannedWorkRow, SqlitePlannedWorkStore, plannedWorkIdOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
 import 'daily_jobs.dart' show DailyJobReport;
+import 'monthly_rebalance_job.dart'
+    show
+        SqliteRebalancePlanStore,
+        blockedPlanDay,
+        monthEndOfDecision,
+        planDecisionIdOf;
 import 'resume_reevaluator.dart' show resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
 
@@ -54,6 +62,24 @@ class ResumeJobReport implements DailyJobReport {
     flagReleased: false,
     reevaluationFailures: 0,
     alerts: <String>{},
+  );
+
+  /// 🆕 R384 — 막혔던 월말 계획을 다시 계산하지 못했다(시세 · 현금 조회 실패 등 — 계획은 그대로 · 다음 회차가 다시 · 다른
+  /// 주문은 막지 않는다 · 재개 회차 아님).
+  static const ResumeJobReport blockedPlanNotReplanned = ResumeJobReport(
+    resumeRunId: null,
+    continued: false,
+    mode: null,
+    gapTradingDays: null,
+    lease: null,
+    stopReasons: <String>[],
+    items: <ResumeItem>[],
+    counts: null,
+    headline: null,
+    haltReason: null,
+    flagReleased: false,
+    reevaluationFailures: 1,
+    alerts: <String>{AlertCodes.dataSourceDown},
   );
 
   /// 회차 id(null = 할 일 없음).
@@ -161,7 +187,9 @@ class ResumeJob {
             .lastSuccessSession('equity_snapshot'),
         today: today,
       );
-      if ((gap ?? 0) == 0 && !store.flagActive()) return ResumeJobReport.idle;
+      if ((gap ?? 0) == 0 && !store.flagActive()) {
+        return _replanBlocked(planned, today);
+      }
       final ResumeMode mode = resumeModeOf(
         gapSessions: gap ?? 0,
         backupGapDays: _backupGapDays,
@@ -289,17 +317,7 @@ class ResumeJob {
           );
           continue;
         }
-        if (j.nextState != item.state) {
-          planned.transition(
-            item.workId,
-            j.nextState,
-            today: today,
-            verdictCode: j.verdictCode,
-            decisionId: j.delegates ? _childIdOf(item, today) : null,
-            resumeRunId: id,
-          );
-        }
-        if (j.delegates) _writeChild(item, today, id);
+        _apply(planned, item, j, today, why: '재개 $id', resumeRunId: id);
         keep(
           resumeItemOf(item: item, judgement: j, today: today),
           j.reasonCode,
@@ -345,6 +363,120 @@ class ResumeJob {
         unrecoverableGaps: _unrecoverableOf(id),
       ),
     );
+  }
+
+  // 🆕 R384(01 §8 미결 488 · 13 §8 R384) — 막혀서 한 건도 못 나간 월말 계획(`blockedPlanDay`)을 막힘이 풀린 날 다시 계산한다.
+  //
+  // 🔴 «M 의 판정 + T 의 금액»(R76) — 막힌 사이 보유 · 현금이 바뀌었을 수 있어(대사 정정 · 수동 주문) 월말 금액을 그대로 내지 않는다.
+  // 🔴 이중 주문 0 — 하나라도 나간 계획은 보지 않는다 · 가장 최근 계획만(child 가 있으면 원 계획은 끝) · 앞 세션에 실효된 주문이
+  //    있으면(그날 이월이 나간다) 다음 세션으로 미룬다 · 막힌 그날 안에는 하지 않는다.
+  // 🔴 며칠까지 = 재개 사다리 그대로(막힌 세션 수 = 못 돈 세션 수) — NORMAL 만 · 그 뒤 = 다음 정기 회차로 대체(그림 10-3).
+  Future<ResumeJobReport> _replanBlocked(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async {
+    final (String, String, Map<String, Object?>)? plan =
+        SqliteRebalancePlanStore(_db).latest();
+    if (plan == null) return ResumeJobReport.idle;
+    final String? blockedOn = blockedPlanDay(_db, plan.$3);
+    if (blockedOn == null || blockedOn.compareTo(today.yyyyMmDd) >= 0) {
+      return ResumeJobReport.idle;
+    }
+    final String decision = planDecisionIdOf(plan.$1, plan.$3);
+    final String? monthEnd = monthEndOfDecision(decision);
+    final PlannedWorkRow? row = planned
+        .rows(state: PlannedWorkState.planned)
+        .where((PlannedWorkRow w) => w.workId == plannedWorkIdOf(decision))
+        .firstOrNull;
+    final ResumeWorkItem? item = row == null ? null : _itemOf(row);
+    if (item == null || monthEnd == null) return ResumeJobReport.idle;
+    final ResumeItemStep step = judgeResumeItem(
+      item: item,
+      today: today,
+      mode: resumeModeOf(
+        gapSessions: resumeGapSessions(
+          calendar: _kr,
+          lastSuccessSession: TradeDate(monthEnd),
+          today: today,
+        )!,
+        backupGapDays: null,
+        ladder: _ladder,
+      ),
+      advisory: _advisory,
+      preconditions: await _preconditions(),
+    );
+    if (step case ResumeItemDecided(:final ResumeItemJudgement judgement)
+        when judgement.nextState == PlannedWorkState.superseded) {
+      _apply(planned, item, judgement, today, why: '막힘');
+      return ResumeJobReport.idle;
+    }
+    if (step is! ResumeItemNeedsReevaluation ||
+        _expiredOn(_kr.nthSessionBefore(today, 1)) ||
+        await _ordersBlocked(today)) {
+      return ResumeJobReport.idle;
+    }
+    final bool needed;
+    try {
+      needed = await _reevaluator.actionNeeded(item, today);
+    } on Object {
+      return ResumeJobReport.blockedPlanNotReplanned;
+    }
+    _apply(
+      planned,
+      item,
+      reevaluatedJudgement(actionNeeded: needed),
+      today,
+      why: '막힘이 풀린 뒤',
+    );
+    return ResumeJobReport.idle;
+  }
+
+  // 지금 매수 주문이 막혀 있나 — `executeIntent` 0~2단계와 같은 차례(매수 판정 408 · 410 을 먼저 갱신해야 풀린 플래그가 내려간다 ·
+  // R36 W9) · 읽지 못하면 막힌 것으로 본다.
+  Future<bool> _ordersBlocked(TradeDate today) async {
+    try {
+      if (await readLease(_lease) != LeaseVerdict.valid ||
+          await _ledger.killSwitchActive() ||
+          await _ledger.breakerLevel(today) == BreakerLevel.stopped) {
+        return true;
+      }
+      await _ledger.journalMissing();
+      await _ledger.tierBUnjudged(today);
+      return blockingFlagsFor(
+        await _ledger.activeBlockFlags(),
+        isBuy: true,
+        advisory: _advisory,
+      ).isNotEmpty;
+    } on Object {
+      return true;
+    }
+  }
+
+  bool _expiredOn(TradeDate session) => _db.select(
+    "SELECT 1 FROM order_intents WHERE trade_date = ? AND status = 'EXPIRED' LIMIT 1",
+    <Object?>[session.yyyyMmDd],
+  ).isNotEmpty;
+
+  // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만).
+  void _apply(
+    SqlitePlannedWorkStore planned,
+    ResumeWorkItem item,
+    ResumeItemJudgement j,
+    TradeDate today, {
+    required String why,
+    String? resumeRunId,
+  }) {
+    if (j.nextState != item.state) {
+      planned.transition(
+        item.workId,
+        j.nextState,
+        today: today,
+        verdictCode: j.verdictCode,
+        decisionId: j.delegates ? _childIdOf(item, today) : null,
+        resumeRunId: resumeRunId,
+      );
+    }
+    if (j.delegates) _writeChild(item, today, why);
   }
 
   // child 전제(R3 · R4 결과 · simInternal = 자동 충족) — 🆕 E11q-b2b: 계절 선택 적용과 한 원천(`SqliteSeasonalChoice`).
@@ -407,7 +539,7 @@ class ResumeJob {
       resumeChildDecisionIdOf(item.workId, today);
 
   // child 결정 행(kind RESUME · parent = 원 계획 결정) — 같은 id 두 번 = 무시(크래시 멱등).
-  void _writeChild(ResumeWorkItem item, TradeDate today, String runId) {
+  void _writeChild(ResumeWorkItem item, TradeDate today, String why) {
     final String? parent = _parentOf(item.workId);
     if (parent == null) return;
     _db.execute(
@@ -418,7 +550,7 @@ class ResumeJob {
         _childIdOf(item, today),
         _clock.nowUtc().toUtc().toIso8601String(),
         today.yyyyMmDd,
-        '재개 $runId — ${item.oneLine} 재판정 값으로 다음 주문 회차에 위임',
+        '$why — ${item.oneLine} 재판정 값으로 다음 주문 회차에 위임',
         parent,
       ],
     );
