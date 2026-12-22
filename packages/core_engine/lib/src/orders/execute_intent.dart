@@ -2,7 +2,8 @@
 // 01 §6 `execute_intent` · 설계 13 §8 R33 D21 · D22 · D24 · D25 · R35 V5~V7.
 //
 // 🔴 순서의 정본은 04 §3-1 이다:
-//    🆕 v2.42 0 리스(R71) → 1 킬스위치 → 2 차단 묶음(매수면 SAF-408 · 410 판정을 먼저 갱신) → 2.5 미해소 UNKNOWN → 3 전략 상태 → 4 리스크 한도 → 5 주문유형 화이트리스트 →
+//    🆕 v2.42 0 리스(R71) → 1 킬스위치 → 2 차단 묶음(매수면 SAF-408 · 410 판정을 먼저 갱신) → 2.5 미해소 UNKNOWN → 3 전략 상태 →
+//    🆕 R342 3.5 SAF-309 POT 절세계좌(POT 주문만 · L1 앞) → 4 리스크 한도 → 5 주문유형 화이트리스트 →
 //    6 INSERT(RESERVED) → 6.5 COMMIT(INSERT 가 돌아오면 커밋됨 — 포트 계약) → [안내 모드 = 여기서 안내로 · DRY_RUN = SKIPPED] →
 //    7 SUBMITTING → 8 제출 → 9 SUBMITTED | REJECTED | UNKNOWN(+ OrderOutcomeUnknown 다시 던짐).
 // 🔴 1~5단계 거부도 그 멱등키로 REJECTED 행을 남긴다(D21 — 감사 · 같은 날 같은 결정은 다시 낼 수 없다).
@@ -16,6 +17,8 @@ import '../ops/lease_gate.dart'
     show LeaseGate, LeaseVerdict, kLeaseInvalidCode, readLease;
 import '../risk/breaker.dart' show BreakerLevel;
 import '../risk/limits.dart';
+import '../safety/saf309.dart'
+    show PotAccountGate, Saf309Decision, Saf309Verdict;
 import 'block_bundles.dart';
 import 'fills.dart';
 import 'order_draft.dart';
@@ -93,6 +96,7 @@ class ExecutionContext {
     required this.operatingMode,
     required this.configHash,
     required this.lease,
+    required this.potGate,
     this.advice,
   });
 
@@ -119,6 +123,9 @@ class ExecutionContext {
 
   /// 🆕 E14a — 리스(이 기기의 발주권 · SPEC v2.42 NR-1 0 · 6.9 · 설계 13 §8 R71 · 필수 — 없이 도는 길 0).
   final LeaseGate lease;
+
+  /// 🆕 R342 — SAF-309 POT 계좌 게이트(01 §8 미결 304 · 필수 — 없이 도는 길 0).
+  final PotAccountGate potGate;
 }
 
 /// 원장 읽기 실패 — 거부로 바꾼다(fail-closed).
@@ -239,6 +246,18 @@ Future<ExecutionOutcome> executeIntent(
     trail.add('3');
     if (!await _read(() => ledger.strategyRegistered(draft.strategyId))) {
       return await reject('SAF-406: 전략 상태가 등록돼 있지 않다');
+    }
+
+    // 🆕 R342(01 §8 미결 304) — 04 §1 SAF-309 «주문 전»: POT 주문은 확인된 절세계좌로만 · 🔴 L1 앞(수량과 무관한 사전 조건 —
+    //    축소 0주 · 한도 못 잼이 이 사유를 가리지 않게) · 거부 글자 = 진리표 코드 그대로 · 모의 = 경고만(배치가 모은다).
+    final Saf309Verdict? pot = ctx.potGate.order(
+      strategyId: draft.strategyId,
+      account: draft.account,
+      side: draft.side,
+    );
+    if (pot != null) {
+      trail.add('3.5');
+      if (pot.decision == Saf309Decision.deny) return await reject(pot.code);
     }
 
     trail.add('4');

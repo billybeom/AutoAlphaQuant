@@ -357,6 +357,7 @@ export 'src/mode/mode_guard.dart'
         modeCombinationAllowed,
         modeCombinationCell,
         modeStartupGate,
+        orderHoldOf,
         orderJobModeReject;
 // 🆕 E15f3b — simToAuto 2단계 · 기동 복구 모의 파일 처리 판정(설계 13 §8 R100).
 export 'src/mode/sim_ledger_finish.dart'
@@ -1900,9 +1901,10 @@ export 'src/safety/rule_change_gate.dart'
         ruleChangeCandidateOf,
         ruleChangeGateAsOf,
         ruleChangeGateVmOf;
-// 🆕 R305 — SAF-309 POT 절세계좌 게이트 판정(진리표 이식 · 설계 13 §8 R305 · 01 §8 미결 270 ⓒ).
+// 🆕 R305 — SAF-309 POT 절세계좌 게이트 판정(진리표 이식 · 설계 13 §8 R305 · 01 §8 미결 270 ⓒ) · 🆕 R342 실전 기동 · 주문 직전 묶음.
 export 'src/safety/saf309.dart'
     show
+        PotAccountGate,
         PotRequest,
         Saf309Decision,
         Saf309Verdict,

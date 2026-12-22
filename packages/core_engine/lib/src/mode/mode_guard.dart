@@ -3,12 +3,16 @@
 // 🔴 12칸 판정 = 01 §10-2 **칸별**(허용 6 · 금지 5 · 조건부 1) · 레코드 망라 switch — 축 값이 늘면 컴파일이 깨진다.
 // 🔴 판정은 순수 함수 하나 · 강제는 두 자리(기동 판정 · 주문 잡 셋 본체 앞) · 화면은 판정하지 않는다.
 // 🔴 `LIVE_AWAITING_KEYS` = hold(기동은 한다 · 배치만 멈춘다) · 자동 매매에서만 · 안내 모드는 키가 없는 것이 정상.
+// 🆕 R342(01 §8 미결 304 · SPEC 04 §1 SAF-309) — 실전 기동 거부 = **주문 배치 hold**([ModeStartupGate.orderHold]): 잡을 다 끄지 않는다
+//    (대사 · 마감 확인 · 판정 잡은 돈다) · 막는 자리 = `kr_order` 앞(그 잡이 스스로 다시 판정한다 — `LIVE_AWAITING_KEYS` 와 같은 결).
 // 🔴 거부 코드는 계약 1.19.0 등재 전까지 엔진 문자열(01 §10-2 · `SafetyHoldCodes` 와 같은 글자).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show ExecPolicy, OperatingMode, RunMode, SafetyHoldCodes;
 
 import '../safety/rule_change.dart' show startupConfigGate;
+import '../safety/saf309.dart'
+    show PotAccountGate, Saf309Decision, Saf309Verdict, TaxAccountType;
 
 /// 조합 거부 코드(01 §10-2 · 계약 등재 = 1.19.0).
 const String kModeCombinationDenied = 'MODE_COMBINATION_DENIED';
@@ -83,6 +87,7 @@ class ModeStartupGate {
     required this.start,
     required this.triggered,
     required this.holds,
+    required this.pot,
   });
 
   /// 기동하나(거부 = 잡을 하나도 돌리지 않는다).
@@ -93,9 +98,22 @@ class ModeStartupGate {
 
   /// 기동은 하되 배치를 멈추는 hold.
   final Set<String> holds;
+
+  /// 🆕 R342 — SAF-309 POT 절세계좌 판정(실전 = 허용 · 거부 · 모의 = 허용 · 경고).
+  final Saf309Verdict pot;
+
+  /// 🆕 R342 — 주문 배치(`kr_order`)만 멈추는 SAF-309 거부 코드(없음 = null).
+  /// 🔴 [holds] 에 넣지 않는다 — 그 칸은 화면 사전(`SafetyHoldCodes`)의 코드만 받고, 모르는 코드는 안전 상태 조립이 던진다
+  /// (표시 = 다음 계약 창 · 01 §8 미결 377).
+  String? get orderHold => orderHoldOf(pot);
 }
 
-/// 🔴 기동 판정 — SAF-405 · 모드 조합 · 자격증명 환경을 한 번에 본다(R81 V3).
+/// 🆕 R342 — SAF-309 판정 → 주문 배치를 멈추는 코드(거부만 · 허용 · 모의 경고 = null).
+String? orderHoldOf(Saf309Verdict pot) =>
+    pot.decision == Saf309Decision.deny ? pot.code : null;
+
+/// 🔴 기동 판정 — SAF-405 · 모드 조합 · 자격증명 환경을 한 번에 본다(R81 V3) · 🆕 R342 SAF-309(POT 계좌) = 주문 배치 hold.
+/// [potAlias] = 지금 설정의 POT 계좌 별칭(못 읽음 = null) · [accountTypes] = 발주자 등록 계좌 목록(못 읽음 = 빈 목록) — 모름 = 실전 거부.
 ModeStartupGate modeStartupGate({
   required RunMode runMode,
   required OperatingMode operatingMode,
@@ -104,6 +122,8 @@ ModeStartupGate modeStartupGate({
   required int? approved,
   required bool credentialEnvironmentOk,
   required bool liveKeysVerified,
+  required String? potAlias,
+  required Map<String, TaxAccountType> accountTypes,
 }) {
   final List<String> triggered = <String>[
     ...startupConfigGate(runMode: runMode, approved: approved).triggered,
@@ -127,6 +147,10 @@ ModeStartupGate modeStartupGate({
       ))
         SafetyHoldCodes.liveAwaitingKeys,
     },
+    pot: PotAccountGate(
+      runMode: runMode,
+      accountTypes: accountTypes,
+    ).startup(potAlias: potAlias),
   );
 }
 
@@ -181,7 +205,7 @@ class ModeGuardRejected implements Exception {
   /// 거부를 만든다.
   const ModeGuardRejected(this.code);
 
-  /// 거부 코드(`MODE_COMBINATION_DENIED` · `LIVE_AWAITING_KEYS`).
+  /// 거부 코드(`MODE_COMBINATION_DENIED` · `LIVE_AWAITING_KEYS` · 🆕 R342 `kr_order` 만 = `SAF309_DENY_*`).
   final String code;
 
   @override
