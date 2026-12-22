@@ -121,6 +121,10 @@ class ReissueChecklist {
       )
       .toList();
 
+  /// 🆕 R367 — 값 칸이 설 차례(남은 시크릿 항목 가운데 첫 하나 · 화면 행과 운영 앱 칸이 같은 규칙을 본다 · 없음 = null).
+  ReissueItem? get secretTurn =>
+      remaining.where((ReissueItem i) => i.hasSecret).firstOrNull;
+
   /// 다 했나.
   bool get complete => remaining.isEmpty;
 

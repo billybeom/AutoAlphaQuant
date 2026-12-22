@@ -34,6 +34,7 @@ import 'package:core_engine/core_engine.dart'
         RuleChangeCodes,
         SeasonalWindowChoice,
         issueKillCommand,
+        kX1EmergencyRestoreOpen,
         kstDateText,
         killResumeItemAnswerOf,
         killResumeResultOf,
@@ -134,15 +135,21 @@ class OperatorPledgeRepository implements PledgeRepository {
 /// 안전 동작(operator) — 지금 = 서약 첫 판 · 편집.
 class OperatorSafetyActions implements SafetyActions {
   /// 만든다 — [random] = 명령 id 원천(기본 = `Random.secure()`) · 🆕 D9f2c [x1Plan] = X1 옛 폰 4~9단계 재료 · 티켓 보관(없음 = 4단계부터
-  /// «아직 열리지 않았다»).
+  /// «아직 열리지 않았다») · 🆕 R367 [x1EmergencyOpen] = 비상 복원 문(운영 = core 닫힘 상수 · 시험만 true).
   OperatorSafetyActions(
     this._rt, {
     Random? random,
     OperatorKillResumeDraft? draft,
     OperatorX1Plan? x1Plan,
+    bool x1EmergencyOpen = kX1EmergencyRestoreOpen,
   }) : _random = random ?? Random.secure(),
        draft = draft ?? OperatorKillResumeDraft() {
-    _x1 = OperatorMigrationActions(_rt, _random, plan: x1Plan);
+    _x1 = OperatorMigrationActions(
+      _rt,
+      _random,
+      plan: x1Plan,
+      restoreOpen: x1EmergencyOpen,
+    );
   }
 
   /// 🆕 E16j-b — X1 기기 이전 동작 6(`run` 화이트리스트 · K273).

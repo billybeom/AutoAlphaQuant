@@ -3,8 +3,8 @@
 //
 // 🆕 계약 v1.54(01 §62 K506 · 01 §8 미결 427) — 코드 다섯 = 계약 [X1EmergencyRestoreResultCodes](엔진 지역 글자 0 · 이름은 그대로 —
 //    글자 사전 `X1ScreenTexts.rejected` 의 갈래 이름 · 표본 `x1/x1_emergency_restore_results`).
-// 🔴 문 [kX1EmergencyRestoreOpen] = 닫힘 그대로(R360 G12 — 여는 조건 = D9g2 · D9g3 · 375 ⓐ · ✅ 계약 등록(1.54) · 439 같은 폰 길 · 발주자 두 폰
-//    실기기 훈련) · 이 파일은 열지 않는다.
+// 🔴 문 [kX1EmergencyRestoreOpen] = 닫힘 그대로(R360 G12 — 여는 조건 = D9g2 ✅ · D9g3 ✅ · 계약 등록 ✅(1.54) · 439 같은 폰 길 ✅(R367) ·
+//    375 ⓐ · 발주자 두 폰 실기기 훈련) · 이 파일은 열지 않는다.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show X1EmergencyRestoreResultCodes;

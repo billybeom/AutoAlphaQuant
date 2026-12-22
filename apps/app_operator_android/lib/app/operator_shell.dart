@@ -43,14 +43,13 @@ import 'dart:async' show unawaited;
 
 import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisKeySet, KisRestClient;
-import 'package:core_engine/core_engine.dart' show contributionDefaultRange;
+import 'package:core_engine/core_engine.dart'
+    show ReissueItem, contributionDefaultRange, kX1EmergencyRestoreOpen;
 import 'package:data_sync/data_sync.dart'
     show
         ContributionSettingSource,
         DeviceDraftStore,
         DeviceLocal,
-        SqliteAlertRepository,
-        SqliteLedgerRepository,
         SqliteOnboardingProgressStore,
         SupabaseBootstrapSql,
         SupabaseDeviceLedger,
@@ -210,6 +209,7 @@ import 'operator_archive.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
 import 'operator_block_board.dart';
+import 'operator_clock.dart' show operatorScreenClockOf;
 import 'operator_command_api.dart';
 import 'operator_documents.dart';
 import 'operator_golden.dart' show OperatorGolden;
@@ -228,6 +228,8 @@ import 'operator_performance.dart';
 import 'operator_pledge.dart';
 import 'operator_postmortem.dart';
 import 'operator_repair.dart';
+import 'operator_reread.dart'
+    show OperatorAlertRepository, OperatorLedgerRepository;
 import 'operator_resume.dart';
 import 'operator_rule_change.dart';
 import 'operator_runtime.dart';
@@ -238,6 +240,7 @@ import 'operator_settings_actions.dart';
 import 'operator_settings_repository.dart';
 import 'operator_view.dart';
 import 'operator_x1_plan.dart' show OperatorX1Plan;
+import 'operator_x1_reissue.dart' show OperatorX1Reissue, x1ReissueFieldSlotOf;
 import 'operator_x1_scan.dart'
     show OperatorX1ReceiveScan, operatorX1ReceiveScanOf;
 import 'secure_screen.dart';
@@ -459,6 +462,17 @@ final Provider<OperatorResumeGateRepository> operatorResumeGateProvider =
       );
     });
 
+/// 🆕 R367(미결 439) — 비상 복원 문 한 원천(거부 화면 링크 · X1 비상 화면 · 안전 동작이 같은 값을 본다) · 🔴 운영 = core 닫힘 상수
+/// 그대로(여기서 열지 않는다 · 시험만 갈아 끼운다).
+final Provider<bool> operatorX1EmergencyDoorProvider = Provider<bool>(
+  (Ref ref) => kX1EmergencyRestoreOpen,
+);
+
+/// 🆕 R367 — 셸 없는 비상 화면이 서 있나(앱 루트가 켜고 끈다 · 서 있는 동안 = 그 내비게이터가 링크를 받는다).
+final StateProvider<bool> operatorX1EmergencyPageProvider = StateProvider<bool>(
+  (Ref ref) => false,
+);
+
 /// 🆕 E16j-b — X1 기기 이전 읽기(한 인스턴스 · 쓰기 = 안전 동작 인스턴스 `run` X1 id 6 · 슬롯 = 이 폰에 원천 없음 → 자리 부재).
 final Provider<OperatorMigrationRepository> operatorMigrationProvider =
     Provider<OperatorMigrationRepository>((Ref ref) {
@@ -469,6 +483,7 @@ final Provider<OperatorMigrationRepository> operatorMigrationProvider =
         planReceiveScanSlot: operatorX1ReceiveScanOf(rt) != null,
         // 🆕 D9f2c — 메모리 티켓(카드 · QR 칸 재료 · 바뀌면 다시 읽는다).
         plan: ref.watch(operatorX1PlanProvider),
+        emergencyRestoreOpen: ref.watch(operatorX1EmergencyDoorProvider),
       );
     });
 
@@ -634,6 +649,7 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
         draft: ref.watch(operatorKillResumeDraftProvider),
         // 🆕 D9f2c — X1 옛 폰 4~9단계(같은 인스턴스가 티켓을 쥔다).
         x1Plan: ref.watch(operatorX1PlanProvider),
+        x1EmergencyOpen: ref.watch(operatorX1EmergencyDoorProvider),
       ),
     );
 
@@ -783,7 +799,7 @@ ShellSlotBuilder operatorSlotBuilder(
 };
 
 /// 🆕 E16t3c(R244) — X1 슬롯 빌더(01 §42 K274) — `SECRET_X1_RECOVERY_CODE` = 옛 종이 코드 + 새 복구 카드(비상 흐름 없음 = 자리 부재) ·
-/// `SECRET_X1_REISSUE` = 재발급 값(지문만) · 🆕 D9f2c(R355 · 374 ⓑ ⓕ) `X1_TICKET_QR_DISPLAY` = 넘김 QR 칸([plan] 의 메모리 티켓 ·
+/// `SECRET_X1_REISSUE` = 🆕 R367 재발급 칸(지금 차례 항목의 붙여넣기 칸 → 확인하고 금고에 저장 · 설정 동작 없음 = 자리 부재) · 🆕 D9f2c(R355 · 374 ⓑ ⓕ) `X1_TICKET_QR_DISPLAY` = 넘김 QR 칸([plan] 의 메모리 티켓 ·
 /// 다시 받기 · [plan] 없음 = 자리 부재) · 🆕 D9f2b2b(R349 · 374 ⓒ · 307) `X1_TICKET_QR_SCAN` = 새 폰 받기 스캔 칸(받기 흐름 + 플랫폼
 /// 스캐너 · 하나라도 없으면 자리 부재) · 그 밖 = 자리 부재(크기 0 · 키 `x1-slot-absent`).
 SafetyX1SlotBuilder operatorX1Slot(
@@ -801,7 +817,28 @@ SafetyX1SlotBuilder operatorX1Slot(
     );
   }
   if (slotId == X1SlotIds.reissueSecret) {
-    return X1ReissueField(handoff: rt.secrets, secure: rt.secure);
+    return Consumer(
+      builder: (BuildContext _, WidgetRef ref, Widget? _) {
+        final SettingsActions? settings = ref.watch(
+          operatorSettingsActionsProvider,
+        );
+        final OperatorX1Reissue? x = settings == null
+            ? null
+            : OperatorX1Reissue(rt, settings: settings);
+        final ReissueItem? item = x?.turn();
+        final String? field = item == null ? null : x1ReissueFieldSlotOf(item);
+        if (x == null || item == null || field == null) {
+          return const SizedBox.shrink(key: Key('x1-slot-absent'));
+        }
+        return X1ReissueField(
+          key: ValueKey<ReissueItem>(item),
+          item: item,
+          held: x.held,
+          save: x.save,
+          field: operatorSlotBuilder(rt)(field),
+        );
+      },
+    );
   }
   if (slotId == X1SlotIds.ticketQrDisplay && plan != null) {
     return X1TicketQrField(
@@ -855,6 +892,12 @@ final Provider<GlobalKey<NavigatorState>> operatorShellNavigatorKeyProvider =
 final Provider<GlobalKey<NavigatorState>>
 operatorOnboardingNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
   (Ref ref) => GlobalKey<NavigatorState>(debugLabel: 'onboarding'),
+);
+
+/// 🆕 R367 — 비상 내비게이터 키(셸 없는 비상 화면).
+final Provider<GlobalKey<NavigatorState>>
+operatorX1EmergencyNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (Ref ref) => GlobalKey<NavigatorState>(debugLabel: 'x1-emergency'),
 );
 
 Widget _alertCenter(Map<String, String> _) => const AlertCenter();
@@ -1209,7 +1252,10 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
 List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   operatorRuntimeProvider.overrideWithValue(runtime),
   shellPlatformProvider.overrideWithValue(ShellPlatform.androidOperator),
-  shellClockProvider.overrideWithValue(runtime.clock),
+  // 🆕 R371(미결 452) — 시계 칸 넷 = 화면 시계(박자마다 새 객체 — 값이 그대로여도 화면이 신선도를 다시 본다).
+  shellClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   shellConfigRepositoryProvider.overrideWithValue(
     OperatorConfigRepository(
       runtime.view,
@@ -1218,7 +1264,7 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
     ),
   ),
   shellAlertRepositoryProvider.overrideWith(
-    (Ref ref) => SqliteAlertRepository(
+    (Ref ref) => OperatorAlertRepository(
       ref.watch(operatorDbProvider),
       clock: runtime.clock,
     ) as AlertRepository,
@@ -1320,6 +1366,9 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   shellNavigatorKeyProvider.overrideWith(
     (Ref ref) => ref.watch(operatorOnboardingDoneProvider).valueOrNull == false
         ? ref.watch(operatorOnboardingNavigatorKeyProvider)
+        // 🆕 R367 — 셸 없는 비상 화면이 서 있는 동안 = 비상 내비게이터.
+        : ref.watch(operatorX1EmergencyPageProvider)
+        ? ref.watch(operatorX1EmergencyNavigatorKeyProvider)
         : ref.watch(operatorShellNavigatorKeyProvider),
   ),
   // 🆕 R125 — 온보딩 읽기 모델.
@@ -1375,12 +1424,14 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   ),
   // 🆕 R111 — 일지 패키지 주입: 원장 읽기(화면이 고른 원장) · 시계 · 링크 열기 = 셸과 같은 것(https = 바깥).
   journalLedgerRepositoryProvider.overrideWith(
-    (Ref ref) => SqliteLedgerRepository(
+    (Ref ref) => OperatorLedgerRepository(
       ref.watch(operatorDbProvider),
       clock: runtime.clock,
     ) as LedgerRepository,
   ),
-  journalClockProvider.overrideWithValue(runtime.clock),
+  journalClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   // 🆕 E11q-q4a — 일지 읽기(J-1 · J-2 · J-3R · 회차 범위) · 기간 프리셋 · 슬리브 = 셸 설정 원천 한 인스턴스.
   journalTimelineRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorJournalProvider),
@@ -1428,7 +1479,9 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   safetyRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorSafetyProvider),
   ),
-  analyticsClockProvider.overrideWithValue(runtime.clock),
+  analyticsClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   analyticsLinkOpenerProvider.overrideWith(
     (Ref ref) => ref.watch(shellLinkOpenerProvider),
   ),
@@ -1460,7 +1513,9 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   plannerCommandApiProvider.overrideWith(
     (Ref ref) => ref.watch(operatorCommandApiProvider),
   ),
-  settingsClockProvider.overrideWithValue(runtime.clock),
+  settingsClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   settingsLinkOpenerProvider.overrideWith(
     (Ref ref) => ref.watch(shellLinkOpenerProvider),
   ),

@@ -6,7 +6,7 @@
 // 🔴 진행기 = data_sync `SqliteX1PlanStepper`(엔진 깨어남 · `bootEngine` 밖 — 강등 뒤 기동 거부와 독립) · 열린 단계만 ·
 //    `D-03` 확인 결정 id = `D03-<명령 id>`(이전 저널 `decision_id` · 🔴 `decision_log` 1행 = kind 결정 뒤 · 미결 218 ⓖ).
 // 🆕 E16t3c(R244) — 비상 앞쪽이 열렸다: 비상 시작 = data_sync `SupabaseX1Emergency`(새 복구 카드 · 종이 확인 · 기기 행 ·
-//    `lease_revoke` · sim `command_inbox` 회수 행 · 비상 선언 결정 id = `X1EMG-<명령 id>`) · 재발급 기록 = 값 → 지문만 · 옛 지문 =
+//    `lease_revoke` · sim `command_inbox` 회수 행 · 비상 선언 결정 id = `X1EMG-<명령 id>`) · 재발급 기록 = 지문만 · 옛 지문 =
 //    이 폰 금고(KIS 앱키 셋 · 감시 핑 키 · GitHub 토큰 — 🔴 옛 폰 금고는 새 폰에 없다) · 판정 = core 체크리스트. 이 폰에 live 원장이
 //    있으면 시작 0.
 // 🆕 D9g2(R361 GH2 ~ GH6 · 01 §8 미결 428) — 옛 지문 = 회수 **앞** 금고: 비상 시작이 `lease_revoke` 를 부르기 앞에 재발급 칸 지문을
@@ -17,6 +17,8 @@
 //    던지지 않는다(화면 = 원장 0 + 손상 · 거부 사실 · 비상 시작 = 손상이면 문 열림일 때만 · 손상 아닌 거부 = `X1_LIVE_REFUSED`) · 🔴 live 를
 //    쥔 채 복원기를 부르지 않는다(멀쩡한 live = `X1_LIVE_EXISTS` · 거부 cause 만 넘긴다) · 접수 = 런타임 알림 → 엔진 깨어남 · 화면 다시 읽기 ·
 //    🔴 문 = core `kX1EmergencyRestoreOpen` 닫힘 그대로.
+// 🆕 R367(01 §8 미결 439) — 같은 폰(손상 live) 길: 거부 화면 링크 판정([x1EmergencyLinkShown]) · 재발급 기록 = 재발급 칸이 확인하고 금고에
+//    넣은 새 값의 지문(`operator_x1_reissue.dart` · 칸 → 지문만 남기던 길 0) · 문 = 셸이 한 원천으로 넘긴다(운영 = core 상수).
 // 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
@@ -70,6 +72,7 @@ import 'package:data_sync/data_sync.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show
         BiometricPurpose,
+        LedgerFile,
         MigrationRepository,
         OperatingMode,
         RunMode,
@@ -115,6 +118,11 @@ bool _damagedLive(LedgerOpenRefused r) {
   return c is LedgerOpenRefusal && c.damaged;
 }
 
+/// 🆕 R367(미결 439 · 계약 `LedgerOpenRefusalText.x1EmergencyLink`) — 거부 화면에 비상 링크를 그리나 = 실계좌 장부 ∧ 손상 ∧ 비상 문
+/// 열림([door]) · 손상 아닌 거부 = 앱 갱신이 답이라 그리지 않는다.
+bool x1EmergencyLinkShown(LedgerOpenRefused? r, {required bool door}) =>
+    door && r != null && r.file == LedgerFile.live && _damagedLive(r);
+
 /// 🆕 D9g3(R364 DG9) — 비상 복원 몸통(운영 = [SqliteX1EmergencyRestorer.restore] · 시험 = 결과를 갈아 끼운다 — 몸통 시험 = data_sync).
 typedef X1EmergencyRestoreBody = Future<X1EmergencyRestoreResult> Function(
   SqliteX1EmergencyRestorer restorer,
@@ -143,6 +151,70 @@ List<SecretId> x1PriorSecretIdsOf(ReissueItem item) => switch (item) {
   ReissueItem.supabaseSession ||
   ReissueItem.googleAccess => const <SecretId>[],
 };
+
+/// 🆕 R367(미결 439) — 재발급한 새 값이 들어갈 이 폰 금고 칸(기록 지문 = 이 칸의 지금 값) · 🔴 KIS = 실전 위탁 앱키 하나(되살리는
+/// 원장 = 실계좌 · ISA · 모의 키는 되살린 뒤 키 화면) · 값 칸이 없는 항목 = null.
+SecretId? x1ReissueTargetIdOf(ReissueItem item) => switch (item) {
+  ReissueItem.kisAppKey => KisCredentialSlots.of(KisKeySet.live).appKey,
+  ReissueItem.watchdogPingKey => HealthchecksClient.pingKeyId,
+  ReissueItem.githubPat => GithubArchiveRemote.tokenId,
+  ReissueItem.messengerToken ||
+  ReissueItem.supabaseSession ||
+  ReissueItem.googleAccess => null,
+};
+
+/// 🆕 R367 — 그 칸의 지금 값 지문(금고 없음 · 빈 칸 = null · 못 읽음 = 던진다).
+Future<String?> x1StoredFingerprint(
+  OperatorRuntime rt,
+  ReissueItem item,
+) async {
+  final SecretId? id = x1ReissueTargetIdOf(item);
+  final String? v = id == null ? null : (await rt.vault?.read(id))?.trim();
+  return v == null || v.isEmpty ? null : secretFingerprint(v);
+}
+
+/// 🔴 이 폰 금고의 같은 서비스 칸([x1PriorSecretIdsOf]) 지문 · 금고 없음 = 빈 집합 · 못 읽음 = 던진다(대조 없이 받지 않는다).
+Future<Set<String>> x1VaultFingerprints(
+  OperatorRuntime rt,
+  ReissueItem item,
+) async {
+  final SecretVault? vault = rt.vault;
+  if (vault == null) return const <String>{};
+  final Set<String> out = <String>{};
+  for (final SecretId i in x1PriorSecretIdsOf(item)) {
+    final String? v = await vault.read(i);
+    if (v != null && v.trim().isNotEmpty) out.add(secretFingerprint(v.trim()));
+  }
+  return out;
+}
+
+/// 🆕 D9g2(R361 GH2 · GH4) — 지문 칸이 있는 재발급 항목 모두의 지금 금고 지문 → 스냅숏(표식 폴더 없음 = 두지 않는다 — 재발급 =
+/// 지금 금고 · GH5).
+Future<void> x1SnapshotPrior(OperatorRuntime rt, String decisionId) async {
+  final String? markers = rt.files.markerDirectory;
+  if (markers == null) return;
+  final Map<ReissueItem, Set<String>> prior = <ReissueItem, Set<String>>{
+    for (final ReissueItem i in ReissueItem.values)
+      if (x1PriorSecretIdsOf(i).isNotEmpty) i: await x1VaultFingerprints(rt, i),
+  };
+  writeX1EmergencyPrior(markers, decisionId: decisionId, prior: prior);
+}
+
+/// 🔴 옛 값 지문 — 🆕 D9g2(R361 GH3 · 미결 428) 마지막 회수 판의 회수 앞 스냅숏(회수 뒤 이은 값 = 새 값 · 새 폰 = 빈 칸 → 꼴 ·
+/// 신뢰 시각만 확인) · 스냅숏 없음 · 다른 판 = 지금 금고([x1VaultFingerprints] · GH5).
+Future<Set<String>> x1PriorFingerprints(
+  OperatorRuntime rt,
+  ReissueItem item,
+) async {
+  final String? decision = SqliteX1EmergencyStore(rt.files.sim)
+      .latest()
+      ?.decisionId;
+  final Map<ReissueItem, Set<String>>? atRevoke = decision == null
+      ? null
+      : x1EmergencyPriorOf(rt.files.markerDirectory, decision);
+  if (atRevoke != null) return atRevoke[item] ?? const <String>{};
+  return x1VaultFingerprints(rt, item);
+}
 
 /// 🆕 D9g2(R361 GH2 · 미결 428) — 회수 **앞** 이 폰 금고 지문 스냅숏 파일 이름(원장 밖 표식 폴더 안 — 운영 = `noBackupFilesDir` ·
 /// 🔴 지문만 · 값 0).
@@ -228,9 +300,13 @@ class OperatorMigrationRepository implements MigrationRepository {
     this.tick = const Duration(minutes: 1),
     this.planReceiveScanSlot = false,
     this.plan,
+    this.emergencyRestoreOpen = kX1EmergencyRestoreOpen,
   });
 
   final OperatorRuntime _rt;
+
+  /// 🆕 R367 — 비상 복원 문(운영 = core 닫힘 상수 · 시험만 true · 동작 · 거부 화면 링크와 같은 원천).
+  final bool emergencyRestoreOpen;
 
   /// 🆕 D9f2c — 옛 폰 티켓 보관(메모리 티켓 = 카드 · QR 칸 재료 · 바뀌면 다시 읽는다 · 없음 = 저널 칸만).
   final OperatorX1Plan? plan;
@@ -341,7 +417,8 @@ class OperatorMigrationRepository implements MigrationRepository {
         planReceiveRunnable: planReceiveScanSlot && receive != null,
         // 🆕 D9f2b2a(R348 · 374 ⓔ) — 이 폰 받기가 클레임 앞까지 갔다(live 있음 ∧ 복구 없음 = 받다 꺼짐 안내 · 판정 = 엔진).
         planReceiveClaimed: x1ReceiveClaimed(_rt.files.markerDirectory),
-        // 🆕 D9g3(R364 DG4 · DG5) — 복원 조립 · 손상 · 거부(문 = core 상수 그대로).
+        // 🆕 D9g3(R364 DG4 · DG5) — 복원 조립 · 손상 · 거부 · 🆕 R367 문 = 조립이 넘긴 것(기본 = core 상수).
+        emergencyRestoreOpen: emergencyRestoreOpen,
         emergencyRestoreRunnable: x1EmergencyRestoreAssembled(_rt),
         liveDamaged: damaged,
         liveRefused: refused != null && !damaged,
@@ -537,7 +614,7 @@ class OperatorMigrationActions {
     // 🆕 D9g2(R361 GH2) — 회수가 아직 없을 때만(회수 판이 있으면 흐름이 `X1_RUN_EXISTS` · 스냅숏을 덮지 않는다) 회수 **앞** 금고
     // 지문을 둔다 · 🔴 금고 못 읽음 · 쓰지 못함 = 던진다(회수 부름 0 · 서버 · 원장 바뀐 것 0).
     if (SqliteX1EmergencyStore(_rt.files.sim).latest() == null) {
-      await _snapshotPrior(decisionId);
+      await x1SnapshotPrior(_rt, decisionId);
     }
     return _result(
       id,
@@ -546,20 +623,8 @@ class OperatorMigrationActions {
     );
   }
 
-  /// 🆕 D9g2(R361 GH2 · GH4) — 지문 칸이 있는 재발급 항목 모두의 지금 금고 지문 → 스냅숏(표식 폴더 없음 = 두지 않는다 — 재발급 =
-  /// 지금 금고 · GH5).
-  Future<void> _snapshotPrior(String decisionId) async {
-    final String? markers = _rt.files.markerDirectory;
-    if (markers == null) return;
-    final Map<ReissueItem, Set<String>> prior = <ReissueItem, Set<String>>{
-      for (final ReissueItem i in ReissueItem.values)
-        if (x1PriorSecretIdsOf(i).isNotEmpty) i: await _vaultFingerprints(i),
-    };
-    writeX1EmergencyPrior(markers, decisionId: decisionId, prior: prior);
-  }
-
-  /// 🆕 E16t3c — 재발급 항목 하나(값 = 슬롯 칸 → 지문만 · 칸 비움 · 옛 지문 = 이 폰 금고(🆕 R361 회수 앞 스냅숏) · 판정 = core
-  /// 체크리스트).
+  /// 🆕 E16t3c — 재발급 항목 하나(옛 지문 = 🆕 R361 회수 앞 금고 스냅숏 · 판정 = core 체크리스트) · 🆕 R367(미결 439) 값 = 재발급 칸이
+  /// 확인하고 금고에 넣은 값(여기는 금고를 읽어 지문만 남긴다 — 기록한 값이 금고에 없을 수 없다 · 430).
   Future<SafetyActionResult> _reissueRecord(Map<String, String> args) async {
     const SafetyActionId id = SafetyActionId.x1ReissueRecord;
     final String? runId = args['run_id'];
@@ -570,10 +635,8 @@ class OperatorMigrationActions {
       throw ArgumentError.value(args, 'args', 'run_id · item 필요');
     }
     final String run = _commandId(args);
-    final String? value = item.hasSecret ? _rt.secrets.x1ReissueDraft() : null;
-    _rt.secrets.clearX1Reissue();
-    final String? fp = value == null ? null : secretFingerprint(value);
-    final Set<String> prior = await _priorFingerprints(item);
+    final String? fp = await x1StoredFingerprint(_rt, item);
+    final Set<String> prior = await x1PriorFingerprints(_rt, item);
     return _result(
       id,
       run,
@@ -585,34 +648,6 @@ class OperatorMigrationActions {
         trustedNowUtc: _rt.trusted.trustedNowUtc(),
       ),
     );
-  }
-
-  /// 🔴 옛 값 지문 — 🆕 D9g2(R361 GH3 · 미결 428) 마지막 회수 판의 회수 앞 스냅숏(회수 뒤 이은 값 = 새 값 · 새 폰 = 빈 칸 → 꼴 ·
-  /// 신뢰 시각만 확인) · 스냅숏 없음 · 다른 판 = 지금 금고([_vaultFingerprints] · GH5).
-  Future<Set<String>> _priorFingerprints(ReissueItem item) async {
-    final String? decision = SqliteX1EmergencyStore(_rt.files.sim)
-        .latest()
-        ?.decisionId;
-    final Map<ReissueItem, Set<String>>? atRevoke = decision == null
-        ? null
-        : x1EmergencyPriorOf(_rt.files.markerDirectory, decision);
-    if (atRevoke != null) return atRevoke[item] ?? const <String>{};
-    return _vaultFingerprints(item);
-  }
-
-  /// 🔴 이 폰 금고의 같은 서비스 칸([x1PriorSecretIdsOf]) 지문 · 금고 없음 = 빈 집합 · 못 읽음 = 던진다(대조 없이 받지 않는다).
-  Future<Set<String>> _vaultFingerprints(ReissueItem item) async {
-    final List<SecretId> ids = x1PriorSecretIdsOf(item);
-    final SecretVault? vault = _rt.vault;
-    if (vault == null) return const <String>{};
-    final Set<String> out = <String>{};
-    for (final SecretId i in ids) {
-      final String? v = await vault.read(i);
-      if (v != null && v.trim().isNotEmpty) {
-        out.add(secretFingerprint(v.trim()));
-      }
-    }
-    return out;
   }
 
   Future<SafetyActionResult> _plan(
@@ -826,7 +861,7 @@ class OperatorMigrationActions {
     for (final r in SqliteX1EmergencyStore(_rt.files.sim).reissues(runId)) {
       final String? fp = r.fingerprint;
       if (fp == null || x1PriorSecretIdsOf(r.item).isEmpty) continue;
-      if (!(await _vaultFingerprints(r.item)).contains(fp)) return false;
+      if (!(await x1VaultFingerprints(_rt, r.item)).contains(fp)) return false;
     }
     return true;
   }
