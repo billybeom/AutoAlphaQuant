@@ -50,7 +50,7 @@
 |---|---|---|
 | ① 원장 | 처음 깨어날 때 한 번 — `noBackupFilesDir/engine/`(Kotlin `paths`) 에 sim 파일을 열고 live 파일은 **있을 때만** 연다 | 조립 |
 | ② 기동 판정 | 모드 해석 → 온보딩 미완 = 잡 0 → 반쯤 끝난 커밋 복구 → 운영 방식 → 기동 판정(거부 = 잡 0) — **깨어날 때마다 다시** | data_sync `bootModeOf` · `repairHalfCommit` · core `modeStartupGate` |
-| ③ 회차 판정 | 지금 − 14일 ~ 지금 · 이미 돈 회차 = `job_run` 의 SUCCESS · LATE · HOLIDAY(기준점 저장 0) · runNow 만 예정 차례대로 | trading_runtime `wakeDecisions` |
+| ③ 회차 판정 | 지금 − 14일 ~ 지금 · 이미 돈 회차 = `job_run` 의 SUCCESS · LATE · HOLIDAY(기준점 저장 0) · runNow 만 예정 차례대로 · 🆕 R386 앱에 든 거래일 달력이 끝나 다음 회차를 못 정한 잡(`unplanned`)이 있어도 나머지는 돈다 | trading_runtime `wakeDecisions` |
 | ④ 실행 | 잡 표 9칸 · `runJob` 감싸기(체크 이름 2축 · 시장 달력 · 🔴 세션일 · 마감 = 회차 값) | trading_runtime `runJob` |
 
 - 🔵 지금은 아홉 칸 **전부 미조립** — 돌면 본체가 곧바로 `UNASSEMBLED <잡>: <부품>` 으로 실패해 `job_run` FAILED + fail 핑이 남는다(조용히 건너뛰지 않는다). 빈 부품(운영 설정 · 시세 · 한도 · 브로커 · FGS 상태 함수)은 **E11p3b**(packages) · 실물 조립은 **E11p3c**.

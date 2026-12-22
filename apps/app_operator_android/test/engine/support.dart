@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:core_engine/core_engine.dart'
     show
+        ExchangeCalendar,
         JobHeartbeat,
         Market,
         P0sOpsConfig,
@@ -20,7 +21,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         ExecPolicy,
         LedgerFile,
         OperatingMode,
-        RunMode;
+        RunMode,
+        TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart' show JobCalendars;
 
@@ -62,6 +64,26 @@ JobCalendars calendars() => JobCalendars(
   kr: frozenExchangeCalendar(Market.kr),
   us: frozenExchangeCalendar(Market.us),
 );
+
+/// 🆕 미결 485(R386) — 동결 표를 [end](그날 포함)에서 자른 달력 — 해마다 표를 다시 만들어도 시험의 «끝»이 움직이지 않는다.
+JobCalendars calendarsUntil(String end) {
+  ExchangeCalendar cut(Market m) {
+    final ExchangeCalendar full = frozenExchangeCalendar(m);
+    final DateTime last = DateTime.parse('${end}T00:00:00Z');
+    final DateTime from = DateTime.utc(last.year);
+    return ExchangeCalendar(
+      market: m,
+      coverageStart: TradeDate('${last.year}-01-01'),
+      coverageEnd: TradeDate(end),
+      sessions: Iterable<DateTime>.generate(
+        last.difference(from).inDays + 1,
+        (int i) => from.add(Duration(days: i)),
+      ).map((DateTime d) => TradeDate(kstDateText(d))).where(full.isSession),
+    );
+  }
+
+  return JobCalendars(kr: cut(Market.kr), us: cut(Market.us));
+}
 
 /// KST 시각 → UTC.
 DateTime kst(int y, int m, int d, int h, int min) =>
