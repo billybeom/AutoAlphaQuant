@@ -25,7 +25,7 @@ import '../testing/fake_lease_gate.dart' show FakeLeaseGate;
 import '../testing/fake_order_broker.dart' show FakeOrderBroker;
 import '../testing/fake_order_ledger.dart' show FakeOrderLedger;
 import '../testing/order_path_fixture.dart'
-    show ctxOf, draftOf, kLimitConfig, ledgerOf, portfolioOk;
+    show ctxOf, draftOf, kLimitConfig, kPotGateOk, ledgerOf, portfolioOk;
 import 'golden_runner.dart';
 
 /// GV-8 이중 상한 사이징(05 §GV-8 8a~8f · 03 §3-4 · 06 M1-1 검증 게이트).
@@ -550,6 +550,7 @@ class Gv13SubmitCount implements GoldenFamily {
             brokers: <String, OrderBroker>{account: broker},
             ledger: ledger,
             lease: FakeLeaseGate(),
+            potGate: kPotGateOk,
             limitStateFor: (OrderIntentDraft d) async => portfolioOk(),
             limitConfig: kLimitConfig,
             buyCostRate: 0.00015,

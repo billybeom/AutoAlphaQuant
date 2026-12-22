@@ -54,6 +54,7 @@ import 'package:core_engine/core_engine.dart'
         RuleChangeType,
         SimToAutoCodes,
         SimToAutoCommitCodes,
+        TaxAccountType,
         TierBCard,
         TrustedClock,
         WatchdogRemote,
@@ -1040,6 +1041,10 @@ void main() {
               'backup_gap_days': 7,
             },
           }),
+          // 🆕 R342 — 이 시험의 POT 계좌(`general`)를 절세계좌로 등록한 목록(SAF-309 · 실전 `kr_order` 가 묻는다).
+          accountTypes: () async => const <String, TaxAccountType>{
+            'general': TaxAccountType.isa,
+          },
         ),
         parts: JobParts(
           quoteFeed: (RunMode m) async => _DownFeed(),

@@ -16,6 +16,8 @@ import 'package:domain_contracts/domain_contracts.dart';
 import '../decimal_rules.dart';
 import '../ops/lease_gate.dart' show LeaseGate;
 import '../risk/limits.dart';
+import '../safety/saf309.dart'
+    show PotAccountGate, Saf309Decision, Saf309Verdict;
 import 'execute_intent.dart';
 import 'fill_sync.dart';
 import 'order_draft.dart';
@@ -116,6 +118,7 @@ class BatchOutcome {
     required this.shortfalls,
     required this.held,
     required this.alertCodes,
+    this.warnings = const <String>{},
   });
 
   /// 낸(또는 거부 · 건너뜀 · 차단된) 의도의 결과 — 실행 순서.
@@ -133,6 +136,9 @@ class BatchOutcome {
 
   /// 이 배치의 알림 코드(코드마다 한 번 · 발송은 E11).
   final Set<String> alertCodes;
+
+  /// 🆕 R342 — 막지 않은 경고(모의의 SAF-309 `SAF309_WARN_*` · 코드마다 한 번 · 잡 메모에 남는다).
+  final Set<String> warnings;
 }
 
 /// `kr_order` 2단계(R33 D10 · R35 V8). [brokers] 키 = 계좌 별칭 · [limitStateFor] = 그 초안의 한도 입력(호출자).
@@ -147,6 +153,7 @@ Future<BatchOutcome> runOrderBatch(
   required OperatingMode operatingMode,
   required String configHash,
   required LeaseGate lease,
+  required PotAccountGate potGate,
   AdviceSink? advice,
 }) async {
   final List<ExecutionOutcome> outcomes = <ExecutionOutcome>[];
@@ -154,6 +161,7 @@ Future<BatchOutcome> runOrderBatch(
   final List<CashShortfall> shortfalls = <CashShortfall>[];
   final List<(OrderIntentDraft, String)> held = <(OrderIntentDraft, String)>[];
   final Set<String> alerts = <String>{};
+  final Set<String> warnings = <String>{};
 
   final List<String> accounts = <String>{
     for (final OrderIntentDraft d in drafts) d.account,
@@ -178,9 +186,17 @@ Future<BatchOutcome> runOrderBatch(
       operatingMode: operatingMode,
       configHash: configHash,
       lease: lease,
+      potGate: potGate,
       advice: advice,
     );
     Future<void> run(OrderIntentDraft d) async {
+      // 🆕 R342 — 모의 경고만 모은다(막는 자리 = 순서기 3.5 하나).
+      final Saf309Verdict? pot = potGate.order(
+        strategyId: d.strategyId,
+        account: d.account,
+        side: d.side,
+      );
+      if (pot?.decision == Saf309Decision.warnAllow) warnings.add(pot!.code);
       // 한도 입력을 못 재면 빈 입력으로 탄다 — 4단계가 RISK_UNAVAILABLE 로 거부한다(fail-closed · 행이 남는다).
       LimitState state;
       try {
@@ -247,5 +263,6 @@ Future<BatchOutcome> runOrderBatch(
     shortfalls: shortfalls,
     held: held,
     alertCodes: alerts,
+    warnings: warnings,
   );
 }

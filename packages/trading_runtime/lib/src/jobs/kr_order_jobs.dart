@@ -51,6 +51,7 @@ class KrOrderConfig {
     required this.buyCostRate,
     required this.configHash,
     required this.fillCosts,
+    required this.accountTypes,
     this.instruments = const <String, InstrumentKind>{},
     this.recheckDelay = kReconRecheckDelay,
   });
@@ -78,6 +79,13 @@ class KrOrderConfig {
 
   /// 체결 비용 추정.
   final FillCostRates fillCosts;
+
+  /// 🆕 R342 — 발주자 등록 계좌 목록(별칭 → 유형 · SAF-309 · 필수 · 못 읽음 = 빈 목록 → 실전 POT 거부).
+  final Map<String, TaxAccountType> accountTypes;
+
+  /// 🆕 R342 — SAF-309 POT 계좌 게이트(배치 앞 · 주문 직전이 같은 것을 본다).
+  PotAccountGate get potGate =>
+      PotAccountGate(runMode: runMode, accountTypes: accountTypes);
 
   /// 이월 대상의 상품 구분(없으면 개별주 — fail-closed).
   final Map<String, InstrumentKind> instruments;
@@ -215,7 +223,9 @@ class KrOrderJobs {
   final ModeFactsSource modeFacts;
 
   /// 🔴 세 잡 앞 모드 가드(R81 V4) — 조합 금지 · 실키 대기 hold = [ModeGuardRejected] → 그 잡 FAILED · 브로커 0.
-  Future<void> _modeGuard(TradeDate _) async {
+  /// 🆕 R342(01 §8 미결 304) — 발주하는 잡(`kr_order`)만 SAF-309 도 본다(실전 · 지금 설정의 POT 계좌가 절세계좌로 확인 안 됨 = 배치
+  /// 전체 거부 · 의도 행 0 → 고친 날 다시 낼 수 있다) · 대사 · 마감 확인은 그대로 돈다(조회는 주문이 아니다).
+  Future<void> _modeGuard(String job) async {
     final String? code = orderJobModeReject(
       runMode: config.runMode,
       operatingMode: config.operatingMode,
@@ -223,6 +233,13 @@ class KrOrderJobs {
       facts: await modeFacts.facts(),
     );
     if (code != null) throw ModeGuardRejected(code);
+    if (job != KrJobs.order) return;
+    final String? hold = orderHoldOf(
+      config.potGate.startup(
+        potAlias: config.draft.accountByStrategy[P0sStrategyIds.pot],
+      ),
+    );
+    if (hold != null) throw ModeGuardRejected(hold);
   }
 
   /// [job] 의 체크 이름.
@@ -245,7 +262,7 @@ class KrOrderJobs {
       clockUtc: nowUtc,
       // 🆕 E14c1(R73 K4) — 유예 끝 = 잡 표(예정 + 유예 · 잠정값) · 넘긴 성공 = LATE.
       deadlineUtc: jobDeadlineUtc(jobSpecOf(job), kstDateOf(start)),
-      modeGuard: _modeGuard,
+      modeGuard: (TradeDate _) => _modeGuard(job),
       preGuard: preGuard,
     );
   }
@@ -316,6 +333,7 @@ class KrOrderJobs {
       operatingMode: config.operatingMode,
       configHash: config.configHash,
       lease: lease,
+      potGate: config.potGate,
       advice: advice,
     );
     final ReconReport recon = await _reconcile(today);
@@ -335,7 +353,8 @@ class KrOrderJobs {
         if (unknowns.ambiguous.isNotEmpty) AlertCodes.orderOutcomeUnknown,
       },
       note:
-          '초안 ${draft.drafts.length} · 이월 ${carry.targets.length} · 버림 ${carry.dropped.length} · 대사 ${recon.action.code}',
+          '초안 ${draft.drafts.length} · 이월 ${carry.targets.length} · 버림 ${carry.dropped.length} · 대사 ${recon.action.code}'
+          '${batch.warnings.map((String w) => ' · $w').join()}',
     );
   });
 

@@ -18,7 +18,8 @@ import 'package:core_engine/core_engine.dart'
         LimitInputsCollector,
         P0sOpsConfig,
         ResumeLadder,
-        TargetSource;
+        TargetSource,
+        TaxAccountType;
 import 'package:data_sync/data_sync.dart'
     show
         ResumeJob,
@@ -43,6 +44,7 @@ import 'package:trading_runtime/trading_runtime.dart'
         KrOrderJobs,
         kstDateOf;
 
+import 'account_types.dart' show accountTypesOrNone;
 import 'data_job_runners.dart' show JobParts;
 import 'engine_boot.dart' show registryLiveKeysVerified;
 import 'job_runners.dart'
@@ -88,7 +90,13 @@ class OrderJobNotToday implements Exception {
 }
 
 /// 🔴 주문 잡 묶음을 조립한다 — 설정(사람 값) · 모드 · 운영 방식이 맞지 않으면 던진다.
-KrOrderJobs orderJobsOf(JobContext c, JobParts p, String job) {
+/// 🆕 R342 — [accountTypes] = 발주자 등록 계좌 목록(SAF-309 · 빈 목록 = 실전 `kr_order` 거부).
+KrOrderJobs orderJobsOf(
+  JobContext c,
+  JobParts p,
+  String job, {
+  required Map<String, TaxAccountType> accountTypes,
+}) {
   switch (c.operatingMode) {
     case OperatingMode.autoTrade:
       break;
@@ -164,6 +172,7 @@ KrOrderJobs orderJobsOf(JobContext c, JobParts p, String job) {
       buyCostRate: cfg.buyCostRate,
       configHash: cfg.configHash,
       fillCosts: cfg.fillCosts,
+      accountTypes: accountTypes,
       instruments: cfg.instruments,
     ),
     targets: CompositeTargetSource(<TargetSource>[
@@ -207,7 +216,12 @@ JobRunner _orderRunner(
       throw OrderJobCommandsUnconfirmed(job);
     }
     if (o.sessionDay != today) throw OrderJobNotToday(job, o.sessionDay, today);
-    jobs = orderJobsOf(c, p, job);
+    jobs = orderJobsOf(
+      c,
+      p,
+      job,
+      accountTypes: await accountTypesOrNone(c.accountTypes),
+    );
   } on Object catch (e, st) {
     return runOccurrence<Object?>(
       c,
