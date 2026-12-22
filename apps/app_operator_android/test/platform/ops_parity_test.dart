@@ -44,7 +44,17 @@ void main() {
       'TIME_SET': WakeReason.timeSet,
       'TIMEZONE': WakeReason.timezone,
       'START': WakeReason.start,
+      'REVIVED': WakeReason.revived,
     };
+    // 🔵 나머지 둘은 Kotlin 이 보내지 않는다(app = 화면 뒤 깨어남 · unknown = 모르는 글자).
+    expect(
+      want.values,
+      unorderedEquals(
+        WakeReason.values.where(
+          (WakeReason r) => r != WakeReason.app && r != WakeReason.unknown,
+        ),
+      ),
+    );
     for (final MapEntry<String, WakeReason> e in want.entries) {
       expect(_ktConst(r, e.key), e.value.wire, reason: e.key);
     }
@@ -67,6 +77,7 @@ void main() {
       'appBuild',
       'biometricSign',
       'clearFgs',
+      'lastFgs',
       'scanQr',
       'stopService',
     ]) {
@@ -104,6 +115,43 @@ void main() {
       contains(
         '.notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, null))',
       ),
+    );
+  });
+
+  test('🔴 미결 294 ⓐ(R369) — lastFgs 응답 키 = Dart 가 읽는 키(기억한 네 칸 그대로)', () {
+    final String c = _read('$_kt/ops/OpsChannel.kt');
+    final int at = c.indexOf('"lastFgs" ->');
+    final String body = c.substring(at, c.indexOf('"startService" ->', at));
+    expect(body, contains('OpsNotifications.last(ctx)?.let'));
+    for (final String k in <String>['channel', 'text', 'level', 'link']) {
+      expect(body, contains('"$k" to it.$k'), reason: k);
+    }
+  });
+
+  test('🔴 미결 294 ⓑ(R369) — 되살림(START_STICKY · 빈 인텐트) = 앞에 세운 뒤 실측 기록 → 깨어남(CPU 붙잡기) · 깨어남 인텐트 갈래와 '
+      '겹치지 않는다', () {
+    final String s = _read('$_kt/ops/EngineService.kt');
+    final int at = s.indexOf('override fun onStartCommand(');
+    final String body = s.substring(at, s.indexOf('return START_STICKY', at));
+    final int fg = body.indexOf('goForeground()');
+    final int none = body.indexOf('if (intent == null) {');
+    final int act = body.indexOf('} else if (intent.action == ACTION_WAKE) {');
+    expect(fg, greaterThan(0));
+    expect(none, greaterThan(fg));
+    expect(act, greaterThan(none));
+    final String revived = body.substring(none, act);
+    expect(revived, contains('Wake(Wake.REVIVED, null, null, '));
+    final int log = revived.indexOf('WakeLog.append(this, w)');
+    expect(log, greaterThan(0));
+    expect(
+      revived.indexOf('OpsChannel.deliverWake(this, w)'),
+      greaterThan(log),
+    );
+    final String c = _read('$_kt/ops/OpsChannel.kt');
+    final int d = c.indexOf('fun deliverWake(');
+    expect(
+      c.substring(d, c.indexOf('\n    }', d)),
+      contains('holdWakeLock(ctx)'),
     );
   });
 

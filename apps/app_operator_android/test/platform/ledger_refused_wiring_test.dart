@@ -16,6 +16,7 @@ import 'package:data_sync/data_sync.dart' show openLocalLedger;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AppRoutes,
+        EngineWakeText,
         FeatureFlags,
         LedgerFile,
         LedgerOpenRefusalText,
@@ -294,7 +295,8 @@ void main() {
       native.pathsFail = true;
       await expectLater(handler()(_start()), throwsA(isA<PlatformException>()));
       expect(refusal.value, isNull);
-      expect(native.posted, isEmpty);
+      // 🆕 R369(294 ⓐ) — FGS 는 «새로 쓰지 못했다»를 말한다(거부 글자 0).
+      expect(native.posted.single['text'], '모드 모름 · ${EngineWakeText.stale}');
     });
 
     test('호스트의 줄 — 거부해도 알람을 다시 걸고 CPU 를 놓는다(다음 회차를 잃지 않는다)', () async {

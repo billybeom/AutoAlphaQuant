@@ -59,5 +59,8 @@ internal data class Wake(val reason: String, val tag: String?, val scheduledAtMs
         const val TIME_SET = "time_set"
         const val TIMEZONE = "timezone"
         const val START = "start"
+
+        /** 🆕 미결 294 ⓑ(R369) — 시스템이 죽은 서비스를 되살렸다(`START_STICKY`). */
+        const val REVIVED = "revived"
     }
 }
