@@ -448,8 +448,11 @@ final Provider<OperatorBlockBoardRepository> operatorBlockBoardProvider =
 /// 🆕 R280 — M5-13 원장 실사 해소 게이트 읽기(한 인스턴스 · 쓰기 = 안전 동작 인스턴스 `run(heldCommandsConfirm)`).
 final Provider<OperatorSelfAuditResolveRepository>
 operatorSelfAuditResolveProvider = Provider<OperatorSelfAuditResolveRepository>(
-  (Ref ref) =>
-      OperatorSelfAuditResolveRepository(ref.watch(operatorRuntimeProvider)),
+  (Ref ref) => OperatorSelfAuditResolveRepository(
+    ref.watch(operatorRuntimeProvider),
+    // 🆕 R385 — `L-3` 실사 세션 중 = «숨김»(같은 장부).
+    selfReportSessions: ref.watch(operatorSelfReportProvider).sessions,
+  ),
 );
 
 /// 🆕 R186 — X2 재개 리포트 · 게이트 읽기(한 인스턴스 · 리포트 링크 = 레지스트리에 본문이 있을 때만 · 🆕 R195 계절 3택 = 켜짐).
@@ -1427,6 +1430,8 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
     (Ref ref) => OperatorLedgerRepository(
       ref.watch(operatorDbProvider),
       clock: runtime.clock,
+      // 🆕 R385 — `L-3` 실사 세션 중 = «숨김»(같은 장부).
+      selfReportSessions: ref.watch(operatorSelfReportProvider).sessions,
     ) as LedgerRepository,
   ),
   journalClockProvider.overrideWith(
