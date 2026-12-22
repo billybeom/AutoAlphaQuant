@@ -16,6 +16,7 @@ import 'package:ui_safety/ui_safety.dart' show safetyKillCommandApiProvider;
 import 'package:ui_settings/ui_settings.dart';
 import 'package:ui_shell/ui_shell.dart';
 
+import 'support/viewer_clocks.dart';
 import 'support/viewer_commands.dart';
 import 'support/viewer_sources.dart';
 
@@ -91,7 +92,7 @@ ProviderContainer _container(
   final ProviderContainer c = ProviderContainer(
     overrides: viewerAppOverrides(
       ViewerReadModels(source: source, mode: viewerScreenModeBeforeKnown),
-      clock: const ViewerDeviceClock(),
+      serverClock: anchoredClock(),
       commands: commands ?? stallCommands(),
     ),
   );
@@ -109,7 +110,7 @@ Future<void> _pumpBody(
     ProviderScope(
       overrides: viewerAppOverrides(
         ViewerReadModels(source: source, mode: viewerScreenModeBeforeKnown),
-        clock: const ViewerDeviceClock(),
+        serverClock: anchoredClock(),
         commands: commands ?? stallCommands(),
       ),
       child: MaterialApp(
@@ -250,7 +251,7 @@ void main() {
       expect(c.read(shellPlatformProvider), ShellPlatform.iosViewer);
       expect(c.read(shellRouteBodiesProvider), same(viewerRouteBodies));
       final Clock clock = c.read(shellClockProvider);
-      expect(clock, isA<ViewerDeviceClock>());
+      expect(clock, isA<ViewerFreshnessClock>());
       expect(c.read(journalClockProvider), same(clock));
       expect(c.read(analyticsClockProvider), same(clock));
       expect(c.read(settingsClockProvider), same(clock));

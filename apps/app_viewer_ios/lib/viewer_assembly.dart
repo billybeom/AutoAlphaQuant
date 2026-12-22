@@ -11,6 +11,7 @@
 //    🆕 R357 — 그 원천 한 벌(`ViewerLink`)은 화면 모드가 바뀌어도 그대로다(모드마다 새로 짓는 것 = 창구 묶음 · 명령 창구 · 칸).
 // 🆕 R351(01 §8 미결 392) 시계 = 신뢰 시각 하나 — 읽기 응답의 `Date` 가 기준점을 세우고(`ViewerRest`) 화면 시계 칸 넷이 그것을
 //    본다(`ViewerFreshnessClock` · 모름 = 신선도 «오래됨» 쪽). 기기 시계는 감시값일 뿐 시각의 원천이 아니다.
+//    🆕 R370(01 §8 미결 403 · 426) 화면 시계는 읽기 주기마다 새 객체로 다시 선다 · 같은 신뢰 시각이 까닭 한 줄도 낸다(`viewer_clock.dart`).
 
 import 'package:domain_contracts/domain_contracts.dart' show Clock, RunMode;
 import 'package:flutter/widgets.dart' show Widget;
@@ -21,7 +22,6 @@ import 'package:read_model_client/read_model_client.dart'
         ViewerAuthSession,
         ViewerCommandApi,
         ViewerCommandGate,
-        ViewerFreshnessClock,
         ViewerReadModels,
         ViewerReadSource,
         ViewerRest,
@@ -82,14 +82,16 @@ ViewerWiring viewerWiringOf(
   commands: (api: ViewerCommandApi(link.rest, mode: mode), gate: gate),
 );
 
-/// 🆕 R357 화면 모드마다의 앱 칸 — 원천 한 벌 · 화면 시계 하나(신선도 · 392)를 모든 모드가 나눠 쓴다.
-ViewerScopeOf viewerScopeOf(ViewerLink link) {
-  final ViewerFreshnessClock clock = ViewerFreshnessClock(link.serverClock);
-  return (RunMode mode, Stream<ViewerCommandGate> Function() gate) {
-    final ViewerWiring w = viewerWiringOf(link, mode, gate: gate);
-    return viewerAppOverrides(w.models, clock: clock, commands: w.commands);
-  };
-}
+/// 🆕 R357 화면 모드마다의 앱 칸 — 원천 한 벌 · 신뢰 시각 하나(신선도 · 까닭 줄 · 392)를 모든 모드가 나눠 쓴다.
+ViewerScopeOf viewerScopeOf(ViewerLink link) =>
+    (RunMode mode, Stream<ViewerCommandGate> Function() gate) {
+      final ViewerWiring w = viewerWiringOf(link, mode, gate: gate);
+      return viewerAppOverrides(
+        w.models,
+        serverClock: link.serverClock,
+        commands: w.commands,
+      );
+    };
 
 /// 앱 한 벌(`main`) — 🆕 R357 뿌리 = 운영 폰 실행 모드 따르기(`ViewerRunModeRoot`) · 🆕 R351 신뢰 시각 하나가 읽기(기준점) ·
 /// 화면 시계 칸(신선도)을 잇는다(392) · [wall] = 기기 벽시계(감시값) · [monotonic] = 단조 시계(시험만 넣는다 · 기본 = `Stopwatch`).
@@ -111,14 +113,14 @@ Widget viewerApp(
   );
 }
 
-/// 앱 칸 전부 — 창구 묶음 · 화면 저장소 22 · 셸 · 🆕 R354 명령(판정 · J-4 창구).
+/// 앱 칸 전부 — 창구 묶음 · 화면 저장소 22 · 셸(시계 = [serverClock]) · 🆕 R354 명령(판정 · J-4 창구).
 List<Override> viewerAppOverrides(
   ViewerReadModels models, {
-  required Clock clock,
+  required ViewerServerClock serverClock,
   required ViewerCommands commands,
 }) => <Override>[
   viewerReadModelsProvider.overrideWithValue(models),
   ...viewerReadModelOverrides(models),
-  ...viewerShellOverrides(clock: clock),
+  ...viewerShellOverrides(serverClock: serverClock),
   ...viewerCommandOverrides(commands),
 ];

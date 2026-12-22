@@ -23,6 +23,7 @@ import 'package:ui_journal/ui_journal.dart'
 import 'package:ui_shell/ui_shell.dart'
     show ShellRoot, shellClockProvider, shellPlatformProvider;
 
+import 'support/viewer_clocks.dart';
 import 'support/viewer_commands.dart';
 
 /// 부르면 센다 — 빈 보관소에서는 0 이어야 한다.
@@ -178,11 +179,13 @@ void main() {
   });
 
   test(
-    '🆕 R357 화면 모드 칸 = 그 모드 창구 묶음 · 그 모드 J-4 창구 · 넣은 판정 · 화면 시계는 모드가 바뀌어도 하나',
+    '🆕 R357 화면 모드 칸 = 그 모드 창구 묶음 · 그 모드 J-4 창구 · 넣은 판정 · 신뢰 시각은 모드가 바뀌어도 하나',
     () async {
-      final ViewerScopeOf scopeOf = viewerScopeOf(
-        _link(_counting(<http.BaseRequest>[]), const ViewerEmptyVault()),
+      final ViewerLink link = _link(
+        _counting(<http.BaseRequest>[]),
+        const ViewerEmptyVault(),
       );
+      final ViewerScopeOf scopeOf = viewerScopeOf(link);
       final ProviderContainer sim = ProviderContainer(
         overrides: scopeOf(
           RunMode.simInternal,
@@ -210,11 +213,17 @@ void main() {
       );
       addTearDown(live.dispose);
       expect(live.read(viewerReadModelsProvider).mode, RunMode.live);
-      expect(
-        identical(live.read(shellClockProvider), sim.read(shellClockProvider)),
-        isTrue,
-      );
-      expect(sim.read(shellClockProvider), isA<ViewerFreshnessClock>());
+      // 🆕 R370 화면 시계 객체는 칸마다 · 박자마다 새것 — 시각은 같은 신뢰 시각 하나.
+      for (final ProviderContainer c in <ProviderContainer>[sim, live]) {
+        expect(
+          c.read(shellClockProvider),
+          isA<ViewerFreshnessClock>().having(
+            (ViewerFreshnessClock k) => k.source,
+            'source',
+            same(link.serverClock),
+          ),
+        );
+      }
     },
   );
 
@@ -256,7 +265,7 @@ void main() {
     final ProviderContainer c = ProviderContainer(
       overrides: viewerAppOverrides(
         m,
-        clock: const ViewerDeviceClock(),
+        serverClock: anchoredClock(),
         commands: stallCommands(),
       ),
     );

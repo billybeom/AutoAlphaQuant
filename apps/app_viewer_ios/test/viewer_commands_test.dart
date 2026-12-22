@@ -11,6 +11,7 @@ import 'package:read_model_client/read_model_client.dart';
 import 'package:ui_journal/ui_journal.dart'
     show JournalBlindReview, journalBlindReviewCommandApiProvider;
 
+import 'support/viewer_clocks.dart';
 import 'support/viewer_commands.dart';
 import 'support/viewer_sources.dart';
 
@@ -27,7 +28,7 @@ Future<GateFeed> _pumpJ4(WidgetTester tester, {ReadModelSource? source}) async {
           source: source ?? StallSource(),
           mode: viewerScreenModeBeforeKnown,
         ),
-        clock: const ViewerDeviceClock(),
+        serverClock: anchoredClock(),
         commands: feed.commands,
       ),
       child: MaterialApp(
