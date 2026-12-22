@@ -26,7 +26,7 @@ import 'package:app_operator_android/engine/operations_loader.dart';
 import 'package:app_operator_android/engine/operator_engine.dart';
 import 'package:app_operator_android/engine/seed_loader.dart';
 import 'package:app_operator_android/platform/engine_host.dart'
-    show AlarmPlan, alarmPlanFor;
+    show alarmPlanFor;
 import 'package:app_operator_android/platform/human_inputs_loader.dart';
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:broker_gateway/broker_gateway.dart'
@@ -76,6 +76,13 @@ class _Trusted implements TrustedClock {
 
 String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 DateTime _day(String iso) => DateTime.parse('${iso}T00:00:00Z');
+
+/// [from] ~ [to](둘 다 포함) 날마다.
+Iterable<DateTime> _days(DateTime from, DateTime to) =>
+    Iterable<DateTime>.generate(
+      to.isBefore(from) ? 0 : to.difference(from).inDays + 1,
+      (int i) => from.add(Duration(days: i)),
+    );
 
 /// 시드 끝(금) — 연습 시세의 기준일.
 const String _anchor = '2026-08-14';
@@ -137,31 +144,28 @@ class _Market implements DailyQuoteFeed {
       throw const QuoteFeedDown('연습 — 시세 창구 장애', attempts: 3);
     }
     final ExchangeCalendar cal = _cal[market.code]!;
-    final List<QuoteBar> bars = <QuoteBar>[];
-    for (
-      DateTime d = _day(from);
-      !d.isAfter(_day(to));
-      d = d.add(const Duration(days: 1))
-    ) {
-      final String day = _iso(d);
-      if (!cal.isSession(TradeDate(day))) continue;
-      // 장이 끝난 봉만(KR 15:30 · US 다음 날 06:00 KST).
-      final DateTime done = market == Market.kr
+    // 장이 끝난 봉만(KR 15:30 · US 다음 날 06:00 KST).
+    bool closed(DateTime d) => !_kst.isBefore(
+      market == Market.kr
           ? DateTime.utc(d.year, d.month, d.day, 15, 30)
-          : DateTime.utc(d.year, d.month, d.day + 1, 6);
-      if (_kst.isBefore(done)) continue;
+          : DateTime.utc(d.year, d.month, d.day + 1, 6),
+    );
+    QuoteBar barOf(String day) {
       final double c = closeOf(symbol, day);
-      bars.add(
-        QuoteBar(
-          date: day,
-          open: c,
-          high: c * 1.01,
-          low: c * 0.99,
-          close: c,
-          volume: 1000000,
-        ),
+      return QuoteBar(
+        date: day,
+        open: c,
+        high: c * 1.01,
+        low: c * 0.99,
+        close: c,
+        volume: 1000000,
       );
     }
+
+    final List<QuoteBar> bars = _days(_day(from), _day(to))
+        .where((DateTime d) => cal.isSession(TradeDate(_iso(d))) && closed(d))
+        .map((DateTime d) => barOf(_iso(d)))
+        .toList();
     return QuoteFetch(
       bars: bars,
       pageBodies: <String>['$symbol $from $to ${bars.length}'],
@@ -184,46 +188,55 @@ class _Market implements DailyQuoteFeed {
   }
 
   /// FRED CSV · OFR CSV(그 밖의 주소 = 404).
-  late final http.Client net = MockClient((http.Request r) async {
-    final DateTime now = _kst;
-    if (r.url.host == 'fred.stlouisfed.org') {
-      final String id = r.url.queryParameters['id']!;
-      final String from = r.url.queryParameters['cosd']!;
-      final StringBuffer b = StringBuffer('observation_date,$id\n');
-      for (
-        DateTime d = _day(from);
-        d.isBefore(now);
-        d = d.add(const Duration(days: 1))
-      ) {
-        final (bool obs, int lag, double v) = switch (id) {
-          'NFCI' => (d.weekday == DateTime.friday, 5, -0.55),
-          'CFNAIMA3' => (d.day == 1, 55, -0.05),
-          'SAHMREALTIME' => (d.day == 1, 35, 0.0),
-          'T10Y3M' => (d.weekday <= 5, 1, 0.83),
-          'VIXCLS' => (d.weekday <= 5, 1, 14.5),
-          'VXVCLS' => (d.weekday <= 5, 1, 18.5),
-          _ => throw ArgumentError.value(id),
-        };
-        if (!obs || now.isBefore(d.add(Duration(days: lag, hours: 7)))) {
-          continue;
-        }
-        b.writeln('${_iso(d)},$v');
-      }
-      return http.Response(b.toString(), 200);
-    }
-    if (r.url.host == 'www.financialresearch.gov') {
-      final StringBuffer b = StringBuffer('date,OFR FSI,Credit\n');
-      for (
-        DateTime d = _day('2026-08-01');
-        d.isBefore(now.subtract(const Duration(days: 2)));
-        d = d.add(const Duration(days: 1))
-      ) {
-        if (d.weekday <= 5) b.writeln('${_iso(d)},-2.7,-1.1');
-      }
-      return http.Response(b.toString(), 200);
-    }
-    return http.Response('', 404);
-  });
+  late final http.Client net = MockClient(
+    (http.Request r) async => switch (r.url.host) {
+      'fred.stlouisfed.org' => http.Response(
+        _fred(
+          r.url.queryParameters['id']!,
+          _day(r.url.queryParameters['cosd']!),
+        ),
+        200,
+      ),
+      'www.financialresearch.gov' => http.Response(_ofr(), 200),
+      _ => http.Response('', 404),
+    },
+  );
+
+  // 계열마다 (관측하는 날인가 · 발표까지 며칠 · 값) — 발표된 관측만 준다.
+  String _fred(String id, DateTime from) {
+    final (bool Function(DateTime) observed, int lag, double v) = switch (id) {
+      'NFCI' => ((DateTime d) => d.weekday == DateTime.friday, 5, -0.55),
+      'CFNAIMA3' => ((DateTime d) => d.day == 1, 55, -0.05),
+      'SAHMREALTIME' => ((DateTime d) => d.day == 1, 35, 0.0),
+      'T10Y3M' => (_weekday, 1, 0.83),
+      'VIXCLS' => (_weekday, 1, 14.5),
+      'VXVCLS' => (_weekday, 1, 18.5),
+      _ => throw ArgumentError.value(id),
+    };
+    return <String>[
+      'observation_date,$id',
+      ..._days(from, _kst)
+          .where(observed)
+          .where(
+            (DateTime d) =>
+                !_kst.isBefore(d.add(Duration(days: lag, hours: 7))),
+          )
+          .map((DateTime d) => '${_iso(d)},$v'),
+      '',
+    ].join('\n');
+  }
+
+  // 이틀 늦게 나온다.
+  String _ofr() => <String>[
+    'date,OFR FSI,Credit',
+    ..._days(
+      _day('2026-08-01'),
+      _kst.subtract(const Duration(days: 2)),
+    ).where(_weekday).map((DateTime d) => '${_iso(d)},-2.7,-1.1'),
+    '',
+  ].join('\n');
+
+  static bool _weekday(DateTime d) => d.weekday <= DateTime.friday;
 
   JobParts parts() => JobParts(
     quoteFeed: (RunMode m) async => this,
@@ -290,10 +303,9 @@ class _Phone {
 
   /// 앱이 거는 알람 차례 그대로 [end] 까지 — 알람 5초 뒤에 깨어난다.
   Future<void> alarmsUntil(DateTime end) async {
-    while (true) {
-      final AlarmPlan p = alarmPlanFor(nowUtc: clock.now, calendars: cals);
-      final DateTime at = p.items.first.atUtc;
-      if (at.isAfter(end)) break;
+    DateTime next() =>
+        alarmPlanFor(nowUtc: clock.now, calendars: cals).items.first.atUtc;
+    for (DateTime at = next(); !at.isAfter(end); at = next()) {
       clock.now = at.add(const Duration(seconds: 5));
       await wake();
     }
@@ -361,10 +373,10 @@ class _Phone {
   }
 
   /// [job] 의 [session] 회차들.
-  List<JobRun<Object?>> runsOf(String job, String session) => <JobRun<Object?>>[
-    for (final _Ran r in ran)
-      if (r.job == job && r.run.sessionDay.yyyyMmDd == session) r.run,
-  ];
+  List<JobRun<Object?>> runsOf(String job, String session) => ran
+      .where((_Ran r) => r.job == job && r.run.sessionDay.yyyyMmDd == session)
+      .map((_Ran r) => r.run)
+      .toList();
 
   /// 낸 주문 — «날 계좌 전략 종목 방향 수량 상태».
   List<String> orders() => <String>[
@@ -378,15 +390,20 @@ class _Phone {
   /// 계획 id → 계획이 사고팔 대상(«결정 전략 종목 방향»).
   Map<String, Set<String>> plans() => <String, Set<String>>{
     for (final Row r in q('SELECT plan_id, outputs FROM plan_snapshot'))
-      r['plan_id']! as String: <String>{
-        for (final Object? t in _outputs(r)['targets']! as List<Object?>)
-          if (t case final Map<String, Object?> m)
-            '${m['logical_decision_id']} ${m['strategy_id']} ${m['symbol']} ${m['side']}',
-      },
+      r['plan_id']! as String: _rowsOf(_outputs(r), 'targets')
+          .map(
+            (Map<String, Object?> t) =>
+                '${t['logical_decision_id']} ${t['strategy_id']} ${t['symbol']} ${t['side']}',
+          )
+          .toSet(),
   };
 
   Map<String, Object?> _outputs(Row r) =>
       jsonDecode(r['outputs']! as String) as Map<String, Object?>;
+
+  /// 계획 출력의 표 [key](대상 · 비중).
+  List<Map<String, Object?>> _rowsOf(Map<String, Object?> out, String key) =>
+      (out[key]! as List<Object?>).cast<Map<String, Object?>>();
 
   /// 알림함 — «KST 날 코드».
   List<String> alerts() => <String>[
@@ -474,19 +491,17 @@ void main() {
       isEmpty,
     );
     // 잡이 도는 시각 — 월말 계획이 그날 주문보다 앞.
+    DateTime ranAt(String job, String session) => p.ran
+        .singleWhere(
+          (_Ran r) => r.job == job && r.run.sessionDay.yyyyMmDd == session,
+        )
+        .at;
+    const Duration late = Duration(seconds: 5);
     expect(
-      <DateTime>[
-        for (final _Ran r in p.ran)
-          if (r.job == 'monthly_rebalance' ||
-              (r.job == 'kr_order' &&
-                  r.run.sessionDay.yyyyMmDd == '2027-01-04'))
-            r.at,
-      ],
-      <DateTime>[
-        kst(2027, 1, 4, 8, 0).add(const Duration(seconds: 5)),
-        kst(2027, 1, 4, 9, 10).add(const Duration(seconds: 5)),
-      ],
+      ranAt('monthly_rebalance', '2026-12-30'),
+      kst(2027, 1, 4, 8, 0).add(late),
     );
+    expect(ranAt('kr_order', '2027-01-04'), kst(2027, 1, 4, 9, 10).add(late));
 
     // ② 계획 1건 — 판정 12-30 · 집행 01-04 · 배분 = A 0 · B 7%(42% ÷ 6) · 나머지 C.
     expect(p.plans(), <String, Set<String>>{'REBAL-2026-12-30': _wholePlan});
@@ -496,9 +511,8 @@ void main() {
     expect((out['execution_day'], out['month_index']), ('2027-01-04', 1));
     expect(
       <String, double>{
-        for (final Object? w in out['weights_after']! as List<Object?>)
-          if (w case final Map<String, Object?> m)
-            m['sleeve']! as String: (m['weight']! as num).toDouble(),
+        for (final Map<String, Object?> w in p._rowsOf(out, 'weights_after'))
+          w['sleeve']! as String: (w['weight']! as num).toDouble(),
       },
       <String, Matcher>{
         'A': closeTo(0, 1e-9),
@@ -509,11 +523,11 @@ void main() {
     );
     // 대상 금액(원) — B 70만의 8 : 2 · C 930만의 65% · 금은 총액의 8% 까지.
     expect(
-      <int>[
-        for (final Object? t in out['targets']! as List<Object?>)
-          if (t case {'sizing': {'krw': final String krw}})
-            double.parse(krw).round(),
-      ],
+      p._rowsOf(out, 'targets').map((Map<String, Object?> t) {
+        final Map<String, Object?> sizing =
+            t['sizing']! as Map<String, Object?>;
+        return double.parse(sizing['krw']! as String).round();
+      }),
       <int>[560000, 140000, 6045000, 800000],
     );
     expect(p.q('SELECT state FROM planned_work').single['state'], 'DONE');
@@ -680,26 +694,28 @@ void main() {
       await p.offUntil(kst(2027, 1, 4, 6, 30));
       await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
       // 12-30 시세는 창구에 다 있다 — 앱이 월말 계획 앞에 받으러 가지 않을 뿐이다.
-      expect(
-        (await p.market.daily(
-          market: Market.us,
-          symbol: '^GSPC',
-          kind: QuoteKind.stockIndex,
-          from: '2026-12-30',
-          to: '2026-12-30',
-        )).bars,
-        hasLength(1),
+      final QuoteFetch there = await p.market.daily(
+        market: Market.us,
+        symbol: '^GSPC',
+        kind: QuoteKind.stockIndex,
+        from: '2026-12-30',
+        to: '2026-12-30',
       );
+      expect(there.bars.single.date, '2026-12-30');
       knownDefect('481', () => expect(p.orders(), _firstOrders));
     }, timeout: Timeout.none);
   });
 
   group('월말 한국 종가가 빈 채로 첫 계획 — 부분 계획 금지(R23 D4)', () {
     /// 대상 넷이 다 있지 않은 계획(계획이 아예 없는 것은 부분 계획이 아니다).
-    Iterable<String> partial(_Phone p) => <String>[
-      for (final MapEntry<String, Set<String>> e in p.plans().entries)
-        if (e.value.length != _wholePlan.length) e.key,
-    ];
+    Iterable<String> partial(_Phone p) => p
+        .plans()
+        .entries
+        .where(
+          (MapEntry<String, Set<String>> e) =>
+              e.value.length != _wholePlan.length,
+        )
+        .map((MapEntry<String, Set<String>> e) => e.key);
 
     test(
       '🔴 결함(미결 482 ⓐ) — 폰이 12-30 18:00 ~ 12-31 19:00 꺼지면 B · 금이 조용히 빠진다',
@@ -759,11 +775,19 @@ void main() {
       };
       final List<String> told = <String>[
         ...p.alerts().where((String a) => a.startsWith('2027-01-04')),
-        for (final (DateTime at, FgsStatus s) in p.shown)
-          if (at.isAfter(kst(2027, 1, 4, 8, 0)) && s.level != UiLevel.ok)
-            'FGS ${s.headline}',
-        for (final Ping x in p.heart.pings)
-          if (x.status == PingStatus.fail && checks.contains(x.check)) x.check,
+        ...p.shown
+            .where(
+              ((DateTime, FgsStatus) x) =>
+                  x.$1.isAfter(kst(2027, 1, 4, 8, 0)) &&
+                  x.$2.level != UiLevel.ok,
+            )
+            .map(((DateTime, FgsStatus) x) => 'FGS ${x.$2.headline}'),
+        ...p.heart.pings
+            .where(
+              (Ping x) =>
+                  x.status == PingStatus.fail && checks.contains(x.check),
+            )
+            .map((Ping x) => x.check),
       ];
       knownDefect('483 ⓐ', () => expect(told, isNotEmpty));
     },
