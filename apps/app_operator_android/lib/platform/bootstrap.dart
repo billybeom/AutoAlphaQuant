@@ -116,6 +116,7 @@ import '../engine/system_clock.dart';
 import 'android_ops.dart';
 import 'android_secret_vault.dart';
 import 'engine_host.dart';
+import 'host_restart.dart';
 import 'human_inputs_loader.dart' show loadP0sHumanDecision;
 import 'operator_channels.dart';
 
@@ -154,7 +155,8 @@ Future<Duration> operatorPullForeground([AssetBundle? bundle]) async {
 /// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃) · 🆕 R299 [refusal] = 원장을 열지 못했다는 것을 화면에 알리는 자리 ·
 /// [platform] = 시험용 채널(넣으면 Android 로 본다) · 🆕 R362 [pullCadence] = 명령 당김 주기(없음 = 실 기기만 [operatorPullCadence] ·
 /// 시험 채널 = 주기 0 · [onWake] 를 넣으면 엔진이 없어 당김 0) · 🆕 R375 [slot] = 실행 묶음의 자리(운영 — 못 열었으면 깨어남이 다시
-/// 연다) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 묶음 없는 조립(시험).
+/// 연다) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 묶음 없는 조립(시험) · 🆕 R382 [foreground] = 앱이 앞으로 온 신호(없음 =
+/// [operatorForegroundSignal]) — 호스트가 서지 못했을 때만 듣는다: 던진 뒤에도 앞으로 올 때마다 다시 세운다.
 Future<OperatorEngineHost?> startOperatorPlatform({
   WakeHandler? onWake,
   void Function(String link)? onLink,
@@ -163,6 +165,7 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   LedgerRefusal? refusal,
   AndroidOps? platform,
   CommandPullCadenceOf? pullCadence,
+  ForegroundSignal? foreground,
 }) async {
   if (platform == null && !Platform.isAndroid) return null;
   final AndroidOps ops = platform ?? AndroidOps();
@@ -217,10 +220,28 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           //    프로세스는 아직 잰 적이 없다).
           ..onProcessStart(),
   );
-  try {
-    await host.start();
-  } on Object {
-    // 🆕 미결 294 ⓐ(R369) — 이 프로세스에는 깨어남이 오지 않는다(알람 · 받기가 서지 못했다) → 앞 «정상»을 남기지 않고 그대로 던진다.
+  // 🆕 미결 486(R382) — 호스트가 선 뒤의 조립: 프로세스에 한 번(처음 섰든 앞으로 올 때 다시 섰든 같은 코드).
+  Future<void> attach() async {
+    // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
+    at?.whenOpen((OperatorRuntime rt) => rt.attachWake(host.wakeNow));
+    // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄) · 🆕 R366(434 ⓐ) 실 기기 앞 화면 간격 = 운영 설정.
+    CommandPullCadenceOf? cadenceOf = pullCadence;
+    if (cadenceOf == null && platform == null && pull != null) {
+      final Duration every = await operatorPullForeground();
+      cadenceOf = (Future<void> Function() p) =>
+          operatorPullCadence(p, foreground: every);
+    }
+    if (pull != null && cadenceOf != null) cadenceOf(host.pullNow);
+    at?.whenOpen((OperatorRuntime rt) => rt.attachSurvival(survival!.start));
+    await tellLedgerRefused(
+      fgs: host.fgs,
+      runtime: at?.runtime,
+      refusal: refusal,
+    );
+  }
+
+  // 🆕 미결 294 ⓐ(R369) — 이 프로세스에는 깨어남이 오지 않는다(알람 · 받기가 서지 못했다) → 앞 «정상»을 남기지 않는다.
+  Future<void> tellDown() async {
     final bool refused = await tellLedgerRefused(
       fgs: host.fgs,
       runtime: at?.runtime,
@@ -230,24 +251,25 @@ Future<OperatorEngineHost?> startOperatorPlatform({
       host.fgs,
       WakeFailure(ledgerOpened: at?.runtime != null && !refused),
     );
+  }
+
+  try {
+    await host.start();
+  } on Object {
+    // 🆕 미결 486(R382) — 말하고 그대로 던진다 · 앱이 앞으로 올 때 다시 세운다(말하기가 던져도 신호는 듣는다).
+    try {
+      await tellDown();
+    } finally {
+      restartOnForeground(
+        foreground: foreground ?? operatorForegroundSignal,
+        host: host,
+        onStood: attach,
+        onFailed: tellDown,
+      );
+    }
     rethrow;
   }
-  // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
-  at?.whenOpen((OperatorRuntime rt) => rt.attachWake(host.wakeNow));
-  // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄) · 🆕 R366(434 ⓐ) 실 기기 앞 화면 간격 = 운영 설정.
-  CommandPullCadenceOf? cadenceOf = pullCadence;
-  if (cadenceOf == null && platform == null && pull != null) {
-    final Duration foreground = await operatorPullForeground();
-    cadenceOf = (Future<void> Function() p) =>
-        operatorPullCadence(p, foreground: foreground);
-  }
-  if (pull != null && cadenceOf != null) cadenceOf(host.pullNow);
-  at?.whenOpen((OperatorRuntime rt) => rt.attachSurvival(survival!.start));
-  await tellLedgerRefused(
-    fgs: host.fgs,
-    runtime: at?.runtime,
-    refusal: refusal,
-  );
+  await attach();
   return host;
 }
 

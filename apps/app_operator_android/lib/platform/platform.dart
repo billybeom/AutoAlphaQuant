@@ -7,4 +7,5 @@ export 'android_sealed_box.dart';
 export 'android_secret_vault.dart';
 export 'bootstrap.dart';
 export 'engine_host.dart';
+export 'host_restart.dart';
 export 'operator_channels.dart';
