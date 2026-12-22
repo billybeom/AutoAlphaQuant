@@ -181,6 +181,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                 _buildValuesSection(vm),
               ] else ...<Widget>[
                 Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
@@ -192,6 +193,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
               ],
               const SizedBox(height: 8),
               Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(

@@ -75,10 +75,7 @@ class SettingsAsOfLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Text(
-        asOf.label,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+      child: Text(asOf.label, style: settingsQuietStyle(context)),
     );
   }
 }
@@ -94,14 +91,32 @@ class SettingsStaleBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? staleLabel = asOf.staleLabel;
+    final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onTertiaryContainer;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(SettingsLabels.staleBannerTitle),
-          if (staleLabel != null) Text(staleLabel),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: th.colorScheme.tertiaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                SettingsLabels.staleBannerTitle,
+                style: th.textTheme.titleSmall?.copyWith(color: ink),
+              ),
+              if (staleLabel != null)
+                Text(
+                  staleLabel,
+                  style: th.textTheme.bodySmall?.copyWith(color: ink),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

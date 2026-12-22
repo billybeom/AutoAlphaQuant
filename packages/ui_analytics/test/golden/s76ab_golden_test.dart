@@ -11,6 +11,9 @@ import 'golden_support.dart';
 
 const Size kS76abGoldenSize = Size(390, 960);
 
+/// S7-6b 는 묶음마다 카드라 더 길다.
+const Size kS76bGoldenSize = Size(390, 1080);
+
 void main() {
   final listCases = <(String, String)>[
     ('s76a_list', FixturePaths.rebalance6),
@@ -78,13 +81,13 @@ void main() {
             child: RebalanceEventScreen(rebalanceEventId: event.eventId),
           ),
           brightness: b,
-          logicalSize: kS76abGoldenSize,
+          logicalSize: kS76bGoldenSize,
         );
         await tester.pumpAndSettle();
 
         expect(
           tester.getBottomLeft(find.byKey(const Key('s76b-asof'))).dy,
-          lessThan(kS76abGoldenSize.height),
+          lessThan(kS76bGoldenSize.height),
         );
 
         await expectGolden(name, b);

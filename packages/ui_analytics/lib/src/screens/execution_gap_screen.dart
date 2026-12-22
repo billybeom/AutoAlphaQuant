@@ -157,6 +157,7 @@ class ExecutionGapScreen extends ConsumerWidget {
                     ],
                   ] else ...<Widget>[
                     Card(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(

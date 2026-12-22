@@ -15,6 +15,9 @@ import 'golden_support.dart';
 
 const Size _kM9s07Tall = Size(390, 1040);
 
+/// 행 0 은 카드 안에 있다 — 카드 위 여백(SettingsPanel margin vertical 5).
+const double _kPanelTop = 5.0;
+
 SettingsActions? _nullActions() => null;
 
 class _Flow {
@@ -26,6 +29,7 @@ class _Flow {
     required this.bottom,
     required this.head,
     required this.steps,
+    this.headTop = _kPanelTop,
   });
 
   final String name;
@@ -34,6 +38,7 @@ class _Flow {
   final Size size;
   final Key bottom;
   final Key head;
+  final double headTop;
   final Future<void> Function(WidgetTester tester) steps;
 }
 
@@ -77,6 +82,7 @@ void main() {
       size: kGoldenPhoneSize,
       bottom: const Key('m9s07-asof'),
       head: const Key('m9s07-locked'),
+      headTop: 0.0,
       steps: (WidgetTester t) async {},
     ),
     _Flow(
@@ -120,7 +126,7 @@ void main() {
           tester.getBottomLeft(find.byKey(flow.bottom)).dy,
           lessThan(flow.size.height),
         );
-        expect(tester.getTopLeft(find.byKey(flow.head)).dy, 0.0);
+        expect(tester.getTopLeft(find.byKey(flow.head)).dy, flow.headTop);
 
         await expectGolden(flow.name, b);
       });

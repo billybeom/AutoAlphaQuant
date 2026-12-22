@@ -136,6 +136,7 @@ class _RebalancePreviewScreenState
               else
                 Card(
                   key: const Key('s76c-countdown'),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -163,10 +164,13 @@ class _RebalancePreviewScreenState
                 style: analyticsQuietStyle(context),
               ),
               if (vm.emptyLabel == null && api != null) ...<Widget>[
-                FilledButton(
-                  key: const Key('s76c-preview-button'),
-                  onPressed: () => _requestPreview(api),
-                  child: const Text(AnalyticsLabels.rebalanceDraftButton),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: FilledButton(
+                    key: const Key('s76c-preview-button'),
+                    onPressed: () => _requestPreview(api),
+                    child: const Text(AnalyticsLabels.rebalanceDraftButton),
+                  ),
                 ),
                 if (_pending != null)
                   const AnalyticsSkeleton()
@@ -178,6 +182,7 @@ class _RebalancePreviewScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(preview.plannedDateText),
+                      const SizedBox(height: 8),
                       Text(
                         preview.orderDraftsTitle,
                         style: analyticsHeadStyle(context),
@@ -192,6 +197,7 @@ class _RebalancePreviewScreenState
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
+                              const SizedBox(height: 8),
                               Text(
                                 d.symbolLabel,
                                 style: analyticsTitleStyle(context),
@@ -240,6 +246,7 @@ class _RebalancePreviewScreenState
                             ],
                           ),
                       Card(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(
@@ -277,6 +284,7 @@ class _RebalancePreviewScreenState
                 else if (_result?.blockedText != null)
                   Card(
                     key: const Key('s76c-blocked'),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(

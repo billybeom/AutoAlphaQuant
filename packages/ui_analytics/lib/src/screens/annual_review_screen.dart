@@ -96,6 +96,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
     final AfterTaxLadder ladder = vm.afterTax!;
     return Card(
       key: const Key('s77-aftertax'),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -105,6 +106,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
             const SizedBox(height: 4),
             for (final (int i, AfterTaxStep step) in ladder.steps.indexed)
               _buildStep(i, step),
+            const SizedBox(height: 10),
             Text(ladder.honestExpectationLine),
             Text(ladder.basisNote, style: analyticsQuietStyle(context)),
             if (ladder.referenceOnlyLabel != null)
@@ -125,6 +127,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
       key: ValueKey<String>('s77-step-$i'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        const SizedBox(height: 8),
         Text(step.label, style: analyticsQuietStyle(context)),
         Text(step.valueText, style: analyticsTitleStyle(context)),
         if (step.noteLine != null)
@@ -136,6 +139,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
   Widget _buildCounterfactual(AfterTaxLadder cf) {
     return Card(
       key: const Key('s77-cf'),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -184,6 +188,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
     final String? route = section.route;
     return Card(
       key: ValueKey<String>('s77-section-$i'),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

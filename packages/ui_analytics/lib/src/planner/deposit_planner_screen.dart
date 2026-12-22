@@ -309,6 +309,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                 const SizedBox(height: 16),
                 Card(
                   key: const Key('s74-blocked-card'),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -423,6 +424,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
               if (plan.pensionLimit != null) ...[
                 Card(
                   key: const Key('s74-pension-limit'),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -590,6 +592,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                 const SizedBox(height: 16),
                 Card(
                   key: const Key('s74-costs'),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
