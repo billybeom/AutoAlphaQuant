@@ -1342,7 +1342,8 @@ void main() {
     testWidgets('M9S06-17 list retry ${c.name}', (WidgetTester tester) async {
       final StreamController<DeviceAccessVm> second =
           StreamController<DeviceAccessVm>();
-      addTearDown(second.close);
+      // Not awaited: with no listener left, close() never completes.
+      addTearDown(() => unawaited(second.close()));
       final FakeSettingsDeviceAccessRepository repo =
           FakeSettingsDeviceAccessRepository(
             devices: (int call) => call == 0 ? one(listHeld) : second.stream,

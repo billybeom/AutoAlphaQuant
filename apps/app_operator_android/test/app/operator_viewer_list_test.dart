@@ -22,7 +22,7 @@
 // ⑭ S06 스트림 — QR → 결과 머리(표본) → 걷힘 = 보통 머리 · 사이에 보통 머리 0
 // 🆕 미결 436(설계 13 §8 R376 · 계약 v1.55) — 다시 시도 = 다시 듣기:
 // ⑮ S06 을 다시 들으면: 마지막 읽기가 실패였을 때만 목록을 한 번 다시 읽고 첫 값은 그 뒤 · 같은 실패여도 첫 값은 온다(버튼이 풀린다) ·
-//    성공이었으면 읽기 0 · 처리기 단위 = 본 적 없음 · 성공 · 끝난 뒤 = 0 · 읽는 중 = 그 읽기
+//    성공이었으면 읽기 0 · 듣는 중의 다른 계기(장부) = 읽기 0 · 처리기 단위 = 본 적 없음 · 성공 · 끝난 뒤 = 0 · 읽는 중 = 그 읽기
 // ⑯ 위젯 — 실패 칸 + 「다시 시도」 → 읽는 동안 버튼 막힘 → 성공 = 칸 사라지고 행이 온다
 
 import 'dart:async';
@@ -1113,6 +1113,34 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(net.reads, hasLength(2));
     });
+
+    test(
+      '🔴 실패 중에 장부가 바뀌면 값은 새로 오되 목록은 다시 읽지 않는다(다시 읽기 = 들을 때 한 번뿐)',
+      () async {
+        net.fail = () => http.Response('', 503);
+        final ProviderContainer c = containerOf(await ready(runtime()));
+        final OperatorOpsStatusRepository ops = c.read(
+          operatorOpsStatusProvider,
+        );
+        await loaded(c);
+        final (List<DeviceAccessVm> b, _) = listen(ops);
+        await _until(() => b.isNotEmpty);
+        expect(net.reads, hasLength(2));
+        // 장부 계기 두 번(1분씩 뒤) — 기준 시각이 새로 온 것으로 «값이 다시 왔다»를 본다.
+        for (final int minute in <int>[1, 2]) {
+          clock.now = clock.now.add(const Duration(minutes: 1));
+          files.sim.execute(
+            'UPDATE sync_state SET operator_epoch = 7 + $minute',
+          );
+          await _until(
+            () => b.last.asOf.label == '기기 기준 2026-12-08 09:0$minute',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(b.last.listNotice, isNotNull);
+        expect(net.reads, hasLength(2));
+      },
+    );
 
     test('🔴 성공 뒤 다시 들어도 읽기 0(쉼 없는 읽기 0 그대로)', () async {
       final ProviderContainer c = containerOf(await ready(runtime()));
