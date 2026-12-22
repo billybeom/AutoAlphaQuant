@@ -19,7 +19,8 @@ abstract interface class OpsStatusRepository {
   /// `S07`.
   Stream<ConnectionsVm> watchConnections();
 
-  /// `S06` — 🔴 리스는 읽기 전용이다.
+  /// `S06` — 🔴 리스는 읽기 전용이다. 🆕 v1.55(01 §63 K513) — 앞 목록 읽기가 실패였으면([DeviceAccessVm.listNotice]) 다시 듣는 것이 곧
+  /// «다시 읽기»다(첫 값 = 그 읽기가 끝난 뒤 · 화면의 «다시 시도»).
   Stream<DeviceAccessVm> watchDeviceAccess();
 
   /// `S09` — 🆕 v1.24(01 §33 · K110) 반환 = 교체된 [BackupVm](타입 이름 그대로 · 칸 교체 — 소비자 0 에서) · 🔴 폰 전용(뷰어 원천 0).

@@ -5,6 +5,7 @@
 //    🆕 E11q-d1b(R236) — 런북 넷 원고 · S02 유출 런북 링크가 선다 · 핸드북 «현재 상태»(금 상한) = 화면 상태의 원장에서
 //    읽을 때 짓기(평가 행 · 보유 · 종가 — 원천 없음 = 블록 부재) · 원장 표가 바뀌면 쪽을 다시 낸다.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -300,6 +301,53 @@ void main() {
       expect(HandbookLiveKeys.goldCap, 'GOLD_CAP');
       await sub.cancel();
     });
+
+    testWidgets(
+      '🔴 R371(미결 452) — «현재 상태» 관측 = 읽은 순간 · 표가 그대로여도 기한 전에 다시 읽는다(열어 둔 쪽에 거짓 표지 0)',
+      (WidgetTester tester) async {
+        final OperatorRuntime r = rt(human: human());
+        await tester.runAsync(() => openSim(r));
+        r.view.value = _viewOf(files.sim);
+        final String gold = p0sExposureMap(
+          (currentP0sOpsConfig(
+            files.sim,
+            RunMode.simInternal,
+          ) as OpsConfigReady).config.monthEnd,
+        ).goldSymbols.single;
+        files.sim
+          ..execute(
+            'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+            "VALUES ('KR', ?, 'P0S_C', 10, 1, '2026-11-02', '2026-11-21T00:00:00Z')",
+            <Object?>[gold],
+          )
+          ..execute(
+            'INSERT INTO daily_prices (trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+            "VALUES ('2026-11-20', 'KR', ?, 30000, 30000, 30000, 30000, 30000, 0)",
+            <Object?>[gold],
+          )
+          ..execute(
+            'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, '
+            "drawdown, mode) VALUES ('2026-11-20', 1000000, 700000, 300000, 1000000, 0, ?)",
+            <Object?>[RunMode.simInternal.wire],
+          );
+        final List<HandbookPage> got = <HandbookPage>[];
+        final StreamSubscription<HandbookPage> sub = OperatorHandbookRepository(
+          r,
+        ).watchPage('sleeves/sleeve-b').listen(got.add);
+        await tester.pump();
+        final DateTime opened = clock.now;
+        expect(got.single.asOf!.observedAt, opened);
+        final Duration due = got.single.asOf!.staleAfter;
+        clock.now = opened.add(due ~/ 2);
+        await tester.pump(const Duration(minutes: 1));
+        expect(got, hasLength(2));
+        expect(got.last.asOf!.observedAt, clock.now);
+        expect(got.last.blocks, got.first.blocks);
+        // 원장 갱신 구독의 취소는 실제 이벤트 루프에서 끝난다 — 가짜 시간 안에서 기다리지 않는다.
+        unawaited(sub.cancel());
+        await tester.pump();
+      },
+    );
   });
 
   test(

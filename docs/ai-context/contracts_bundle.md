@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.54.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.55.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -633,12 +633,19 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    픽스처 416 → 418(신설 2 · 나머지 버전 줄만) — 🆕 tool/gen_v154_x1_emergency_restore_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · S06 목록 읽기 실패 칸(436 — DTO 칸 + 화면 카드) ·
 //    비상 복원 문(닫힌 그대로) · 뷰어 · read_model_client · `ui_*` · 창구 · 라우트 · DDL · 새 의존 · 수치 0.
+// 🆕 '1.55.0'(S06 조회 기기 목록 읽기 실패 칸 · 01 §63 · 13 §8 R376 · 발주자 위임 2026-11-14 — 권고대로 · K511~) — 미결 436 한 창
+//    (계약 + core + 운영 앱 + `ui_settings` 한 PR): `DeviceAccessVm` += `listNotice?`(🆕 `DeviceListNotice{text, level}`) · 글자 = 지금까지
+//    기준 고지(`AsOf.label`) 꼬리에 붙던 그 글자(꼬리는 걷음 — 한 번만 말한다) · 등급 = 네트워크 WATCH · 연결 · 로그인 ACT ·
+//    다시 읽기 = 다시 듣기(동작 id 0) · 🆕 C-87 · 픽스처 418 → 420(신설 2 = `m9/device_access_list_failed` · `m9/device_access_list_held` ·
+//    개정 6 = `m9/device_access*` 에 `list_notice: null` 한 줄 · 나머지 버전 줄만) — 🆕 tool/gen_v155_device_list_notice_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · 뷰어 · read_model_client(S06 = 폰 전용) · 창구 ·
+//    라우트 · 동작 id · DDL · 새 의존 · 수치 0.
 // 🔴 '1.0.0' 은 «⚠️ M2-8 이름 미확정이 코드에서 사라졌다»는 뜻이지 «미결이 0건»이라는 뜻이
 //    아니다. `docs/m2-8_naming.md` 의 ⏸ 22행은 **이름만 확정**이고 그 기능은 여전히 대기다
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.54.0';
+const String contractVersion = '1.55.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -7208,13 +7215,34 @@ abstract class DeviceAccessVm with _$DeviceAccessVm {
     /// 🆕 v1.20 — 운영 등급 생체 축소(non-null = 보기만). 🔴 엔진 의무 = 모든 행 `revokeAction`·`revokeConfirmText` null ·
     /// [pairing] 의 `issueAction`·`qrSlotId`·`expiresText` null · [migrationLink] null — 화면은 거르지 않는다(K35).
     String? lockedLabel,
+
+    /// 🆕 v1.55(01 §63 K511 · 미결 436) — 조회 기기 목록을 지금 읽지 못했을 때만 한 칸(null = 읽었거나 아직 · 칸 부재).
+    /// 🔴 [devices] 는 앞서 읽은 행 그대로다(있으면) — 이 칸이 «언제 읽은 것인지 · 무엇을 할지»를 말한다 · [emptyLabel] 과 다른 말이다.
+    DeviceListNotice? listNotice,
   }) = _DeviceAccessVm;
 
   factory DeviceAccessVm.fromJson(Map<String, dynamic> json) =>
       _$DeviceAccessVmFromJson(json);
 }
 // JSON 키: devices · lease_holder_label · lease_state_label · as_of · lease_eta_text · lease_level · lease_epoch_text ·
-//          migration_link · pairing · empty_label · locked_label
+//          migration_link · pairing · empty_label · locked_label · list_notice
+
+/// 🆕 v1.55(01 §63 K511 · K512 · 미결 436) — `S06` 조회 기기 목록 읽기 실패 칸(글자 · 등급 = 엔진).
+/// 다시 읽기 = 화면이 [OpsStatusRepository.watchDeviceAccess] 를 다시 듣는 것(동작 id 0 · 쓰기 0 — K513) · 🔴 까닭 코드 칸 0(글자가 말한다).
+@freezed
+abstract class DeviceListNotice with _$DeviceListNotice {
+  const factory DeviceListNotice({
+    /// «무엇을 못 읽었나 · 언제 읽은 것인가 · 무엇을 하면 되나» 한 문단 — 엔진.
+    required String text,
+
+    /// 칸 색의 유일한 근거(할 일이 다르면 다르게 — 네트워크 = WATCH · 연결 · 로그인 = ACT).
+    required UiLevel level,
+  }) = _DeviceListNotice;
+
+  factory DeviceListNotice.fromJson(Map<String, dynamic> json) =>
+      _$DeviceListNoticeFromJson(json);
+}
+// JSON 키: text · level
 
 /// m2-8 G-8 · 🆕 v1.20 추가형 — 기기 1행. 🔴 기기 전체 식별자를 화면 문구로 만들지 않는다.
 @freezed
@@ -13938,6 +13966,14 @@ abstract final class FixturePaths {
   /// 🆕 v1.54 — `S06` QR 연결 결과(`device_access` 에서 `pairing.headline` 만 결과 판 · 원래 QR 만료까지만 · 01 §62 K507).
   static const String m9DeviceAccessClaimed = 'm9/device_access_claimed.json';
 
+  /// 🆕 v1.55 — `S06` 목록을 한 번도 읽지 못함(`device_access_no_viewers` 에서 `emptyLabel` null + `listNotice` WATCH · 01 §63 K512).
+  static const String m9DeviceAccessListFailed =
+      'm9/device_access_list_failed.json';
+
+  /// 🆕 v1.55 — `S06` 앞서 읽은 목록 + 지금은 못 읽음(`device_access` 에서 `listNotice` 만 ACT · 행 그대로 · 01 §63 K512).
+  static const String m9DeviceAccessListHeld =
+      'm9/device_access_list_held.json';
+
   /// 🆕 v1.20 — `S06` 잠김(폐기·발급·QR·X1 링크를 비운 판 + `lockedLabel`).
   static const String m9DeviceAccessLocked = 'm9/device_access_locked.json';
 
@@ -14534,6 +14570,8 @@ abstract final class FixturePaths {
     m9CredentialsSimUnregistered,
     m9DeviceAccess,
     m9DeviceAccessClaimed,
+    m9DeviceAccessListFailed,
+    m9DeviceAccessListHeld,
     m9DeviceAccessLocked,
     m9DeviceAccessNoViewers,
     m9DeviceAccessStale,
@@ -20833,7 +20871,8 @@ abstract interface class OpsStatusRepository {
   /// `S07`.
   Stream<ConnectionsVm> watchConnections();
 
-  /// `S06` — 🔴 리스는 읽기 전용이다.
+  /// `S06` — 🔴 리스는 읽기 전용이다. 🆕 v1.55(01 §63 K513) — 앞 목록 읽기가 실패였으면([DeviceAccessVm.listNotice]) 다시 듣는 것이 곧
+  /// «다시 읽기»다(첫 값 = 그 읽기가 끝난 뒤 · 화면의 «다시 시도»).
   Stream<DeviceAccessVm> watchDeviceAccess();
 
   /// `S09` — 🆕 v1.24(01 §33 · K110) 반환 = 교체된 [BackupVm](타입 이름 그대로 · 칸 교체 — 소비자 0 에서) · 🔴 폰 전용(뷰어 원천 0).

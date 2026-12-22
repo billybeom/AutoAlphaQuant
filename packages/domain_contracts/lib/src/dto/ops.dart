@@ -288,13 +288,34 @@ abstract class DeviceAccessVm with _$DeviceAccessVm {
     /// 🆕 v1.20 — 운영 등급 생체 축소(non-null = 보기만). 🔴 엔진 의무 = 모든 행 `revokeAction`·`revokeConfirmText` null ·
     /// [pairing] 의 `issueAction`·`qrSlotId`·`expiresText` null · [migrationLink] null — 화면은 거르지 않는다(K35).
     String? lockedLabel,
+
+    /// 🆕 v1.55(01 §63 K511 · 미결 436) — 조회 기기 목록을 지금 읽지 못했을 때만 한 칸(null = 읽었거나 아직 · 칸 부재).
+    /// 🔴 [devices] 는 앞서 읽은 행 그대로다(있으면) — 이 칸이 «언제 읽은 것인지 · 무엇을 할지»를 말한다 · [emptyLabel] 과 다른 말이다.
+    DeviceListNotice? listNotice,
   }) = _DeviceAccessVm;
 
   factory DeviceAccessVm.fromJson(Map<String, dynamic> json) =>
       _$DeviceAccessVmFromJson(json);
 }
 // JSON 키: devices · lease_holder_label · lease_state_label · as_of · lease_eta_text · lease_level · lease_epoch_text ·
-//          migration_link · pairing · empty_label · locked_label
+//          migration_link · pairing · empty_label · locked_label · list_notice
+
+/// 🆕 v1.55(01 §63 K511 · K512 · 미결 436) — `S06` 조회 기기 목록 읽기 실패 칸(글자 · 등급 = 엔진).
+/// 다시 읽기 = 화면이 [OpsStatusRepository.watchDeviceAccess] 를 다시 듣는 것(동작 id 0 · 쓰기 0 — K513) · 🔴 까닭 코드 칸 0(글자가 말한다).
+@freezed
+abstract class DeviceListNotice with _$DeviceListNotice {
+  const factory DeviceListNotice({
+    /// «무엇을 못 읽었나 · 언제 읽은 것인가 · 무엇을 하면 되나» 한 문단 — 엔진.
+    required String text,
+
+    /// 칸 색의 유일한 근거(할 일이 다르면 다르게 — 네트워크 = WATCH · 연결 · 로그인 = ACT).
+    required UiLevel level,
+  }) = _DeviceListNotice;
+
+  factory DeviceListNotice.fromJson(Map<String, dynamic> json) =>
+      _$DeviceListNoticeFromJson(json);
+}
+// JSON 키: text · level
 
 /// m2-8 G-8 · 🆕 v1.20 추가형 — 기기 1행. 🔴 기기 전체 식별자를 화면 문구로 만들지 않는다.
 @freezed

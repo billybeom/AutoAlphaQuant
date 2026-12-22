@@ -589,6 +589,12 @@ List<String?> leaseTexts(DeviceAccessVm v) => <String?>[
   ?v.leaseEpochText,
 ];
 
+// R376 (contract v1.55) -- list notice block: engine text, then the static retry label.
+List<String?> listNoticeTexts(DeviceAccessVm v) => switch (v.listNotice) {
+  null => const <String?>[],
+  final DeviceListNotice n => <String?>[n.text, SettingsLabels.retry],
+};
+
 List<String> pairingSlotIds(DeviceAccessVm v) => <String>[?v.pairing?.qrSlotId];
 
 Set<String> deviceAccessAllowed(DeviceAccessVm v) => <String>{
@@ -602,6 +608,7 @@ Set<String> deviceAccessAllowed(DeviceAccessVm v) => <String>{
     d.lastSeenText,
   ],
   ?v.emptyLabel,
+  ...listNoticeTexts(v).nonNulls,
   v.leaseHolderLabel,
   v.leaseStateLabel,
   ?v.leaseEtaText,

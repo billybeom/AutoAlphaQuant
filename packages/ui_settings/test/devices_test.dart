@@ -1,6 +1,6 @@
 // test/devices_test.dart
 //
-// M9 S06 -- Devices widget tests (42 tests).
+// M9 S06 -- Devices widget tests (49 tests).
 //
 // ASCII only. No Korean literals. collection-if 0.
 
@@ -47,6 +47,14 @@ void main() {
   );
   final DeviceAccessVm locked = singleFixture(
     FixturePaths.m9DeviceAccessLocked,
+    DeviceAccessVm.fromJson,
+  );
+  final DeviceAccessVm listFailed = singleFixture(
+    FixturePaths.m9DeviceAccessListFailed,
+    DeviceAccessVm.fromJson,
+  );
+  final DeviceAccessVm listHeld = singleFixture(
+    FixturePaths.m9DeviceAccessListHeld,
     DeviceAccessVm.fromJson,
   );
   final List<ActionResult> results = listFixture(
@@ -138,6 +146,7 @@ void main() {
     expect(find.byKey(const Key('m9s06-result')), findsNothing);
     expect(find.byKey(const Key('m9s06-not-accepted')), findsNothing);
     expect(find.byKey(const Key('m9s06-empty')), findsNothing);
+    expect(find.byKey(const Key('m9s06-list-notice')), findsNothing);
     expect(find.byKey(const Key('m9s06-qr')), findsNothing);
     expect(find.byKey(const ValueKey<String>('m9s06-confirm-1')), findsNothing);
     expect(find.text(SettingsLabels.retry), findsNothing);
@@ -1196,6 +1205,30 @@ void main() {
             ...deviceAccessControlTexts(access),
           },
         ),
+        (
+          name: 'list_failed_operator',
+          v: listFailed,
+          actions: okActions,
+          slots: recordSlots,
+          steps: noSteps,
+          open: findsNothing,
+          allowed: <String>{
+            ...deviceAccessAllowed(listFailed),
+            ...deviceAccessControlTexts(listFailed),
+          },
+        ),
+        (
+          name: 'list_held_operator',
+          v: listHeld,
+          actions: okActions,
+          slots: recordSlots,
+          steps: noSteps,
+          open: findsNothing,
+          allowed: <String>{
+            ...deviceAccessAllowed(listHeld),
+            ...deviceAccessControlTexts(listHeld),
+          },
+        ),
       ]) {
     testWidgets('M9S06-15 all texts large font ${c.name}', (
       WidgetTester tester,
@@ -1230,7 +1263,133 @@ void main() {
       expect(find.byType(IconButton), findsNothing);
       expect(find.byType(EditableText), findsNothing);
       expect(tester.takeException(), isNull);
-      expect(find.text(SettingsLabels.retry), findsNothing);
+      expect(
+        find.text(SettingsLabels.retry),
+        c.v.listNotice == null ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  // -- M9S06-16 list notice block two cases -----------------------------------
+
+  for (final c in <({String name, DeviceAccessVm v, UiLevel level, int rows})>[
+    (name: 'failed', v: listFailed, level: UiLevel.watch, rows: 1),
+    (name: 'held', v: listHeld, level: UiLevel.act, rows: 4),
+  ]) {
+    testWidgets('M9S06-16 list notice ${c.name}', (WidgetTester tester) async {
+      expect(c.v.listNotice!.level, c.level); // pre
+
+      await pumpDevices(
+        tester,
+        overrides: devicesOverrides(
+          repo: FakeSettingsDeviceAccessRepository(
+            devices: (int call) => one(c.v),
+          ),
+          actions: okActions(),
+          slots: FakeSettingsSlotRecorder().build,
+          opener: RecordingLinkOpener(),
+          clock: FixedClock(kGoldenNowUtc),
+        ),
+      );
+
+      final Finder block = find.byKey(const Key('m9s06-list-notice'));
+      expect(shownTexts(tester, block), <String?>[
+        c.v.listNotice!.text,
+        SettingsLabels.retry,
+      ]);
+      final ColorScheme cs = colorsOf(tester);
+      final Icon ic = tester.widget<Icon>(
+        find.byKey(const Key('m9s06-list-notice-level')),
+      );
+      expect(ic.icon, wantLevel(cs, c.level).$1);
+      expect(ic.color, wantLevel(cs, c.level).$2);
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('m9s06-list-retry')))
+            .onPressed,
+        isNotNull,
+      );
+      // pairing card -> notice -> rows as received.
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('m9s06-pairing'))).dy,
+        lessThanOrEqualTo(tester.getTopLeft(block).dy),
+      );
+      expect(
+        tester.getBottomLeft(block).dy,
+        lessThanOrEqualTo(
+          tester
+              .getTopLeft(find.byKey(const ValueKey<String>('m9s06-row-0')))
+              .dy,
+        ),
+      );
+      for (final (int i, DeviceRow d) in c.v.devices.indexed) {
+        expect(
+          shownTexts(tester, find.byKey(ValueKey<String>('m9s06-row-$i'))),
+          deviceOperatorTexts(d),
+        );
+      }
+      expect(c.v.devices, hasLength(c.rows));
+      expect(find.byKey(const Key('m9s06-empty')), findsNothing);
+    });
+  }
+
+  // -- M9S06-17 retry listens again two cases ---------------------------------
+
+  for (final c in <({String name, DeviceAccessVm next, List<bool> buttons})>[
+    (name: 'ok', next: access, buttons: <bool>[]),
+    (name: 'same_failure', next: listHeld, buttons: <bool>[true]),
+  ]) {
+    testWidgets('M9S06-17 list retry ${c.name}', (WidgetTester tester) async {
+      final StreamController<DeviceAccessVm> second =
+          StreamController<DeviceAccessVm>();
+      // Not awaited: with no listener left, close() never completes.
+      addTearDown(() => unawaited(second.close()));
+      final FakeSettingsDeviceAccessRepository repo =
+          FakeSettingsDeviceAccessRepository(
+            devices: (int call) => call == 0 ? one(listHeld) : second.stream,
+          );
+      final FakeSettingsActions actions = okActions();
+
+      await pumpDevices(
+        tester,
+        overrides: devicesOverrides(
+          repo: repo,
+          actions: actions,
+          slots: FakeSettingsSlotRecorder().build,
+          opener: RecordingLinkOpener(),
+          clock: FixedClock(kGoldenNowUtc),
+        ),
+      );
+      expect(repo.devicesCalls, 1);
+
+      final Finder retry = find.byKey(const Key('m9s06-list-retry'));
+      await tester.tap(retry);
+      await tester.pump();
+
+      // While listening again: the last value stays and the button is off.
+      expect(repo.devicesCalls, 2);
+      expect(find.byKey(const Key('m9s06-loading')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('m9s06-row-3')), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(retry).onPressed, isNull);
+      await tester.tap(retry, warnIfMissed: false);
+      await tester.pump();
+      expect(repo.devicesCalls, 2);
+
+      second.add(c.next);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('m9s06-list-notice')),
+        findsNWidgets(c.buttons.length),
+      );
+      // ok = no button at all, same failure = one button, enabled again.
+      expect(<bool>[
+        for (final OutlinedButton b in tester.widgetList<OutlinedButton>(retry))
+          b.onPressed != null,
+      ], c.buttons);
+      expect(find.byKey(const Key('m9s06-result')), findsNothing);
+      expect(actions.ids, isEmpty);
     });
   }
 }

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.54.0",
+    "contract_version": "1.55.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -47,7 +47,8 @@
       "migration_link": { "label": "기기 이전 · 강등 · 비상 복구", "deep_link": "aaq://x1/migration" },
       "pairing": { "headline": "조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.", "issue_action": null, "qr_slot_id": "PAIRING_QR_DISPLAY", "expires_text": "09:15 까지 유효" },
       "empty_label": null,
-      "locked_label": null
+      "locked_label": null,
+      "list_notice": null
     }
   ]
 }
