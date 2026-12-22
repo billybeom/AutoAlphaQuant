@@ -92,4 +92,22 @@ abstract final class LedgerOpenRefusalText {
 abstract final class EngineWakeText {
   /// 장부는 열렸는데 이번 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리.
   static const String stale = '마지막 상태를 새로 쓰지 못했습니다';
+
+  /// 🆕 v1.57(01 §65 · 01 §8 미결 449) 다음 알람이 걸리지 않았다 — 상시 알림 머리 · 감시 보드 상태 글자(둘이 같은 말).
+  /// 🔴 까닭은 둘이다: ⓐ 거는 일이 실패([alarmNotSetTodo]) · ⓑ 다음 시각을 정하지 못한 작업이 있음([alarmUnplannedTodo]) —
+  ///    할 일이 달라 보드가 행으로 가른다. 은퇴한 폰의 빈 알람 목록은 실패가 아니라서 이 글자를 쓰지 않는다.
+  static const String alarmNotSet = '다음 알람을 걸지 못했습니다';
+
+  /// ⓐ 뜻(보드 둘째 줄).
+  static const String alarmNotSetMeaning = '이대로면 정해진 시각에 작업이 시작되지 않습니다.';
+
+  /// ⓐ 할 일(보드 셋째 줄) — 앱을 앞으로 가져오면 엔진이 스스로 다시 건다.
+  static const String alarmNotSetTodo =
+      '운영 폰에서 앱을 열면 다시 겁니다. 그래도 남으면 폰을 다시 켜 주세요.';
+
+  /// ⓑ 작업 이름 앞에 오는 말(보드 둘째 줄 = 이 말 + 작업 이름들).
+  static const String alarmUnplanned = '다음 시각을 정하지 못한 작업';
+
+  /// ⓑ 할 일(보드 셋째 줄) — 앱에 든 거래일 달력이 끝난 것이라 다시 켜도 풀리지 않는다.
+  static const String alarmUnplannedTodo = '앱을 새 판으로 올려 주세요.';
 }

@@ -433,7 +433,13 @@
 //    나머지 버전 줄만) — 🆕 tool/gen_v156_pot_account_hold_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` ·
 //    뷰어 · read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.56.0';
+// 🆕 '1.57.0'(다음 알람이 걸리지 않음을 말하는 고정 글자 · 01 §65 · 13 §8 R380 · 발주자 위임 2026-11-14 — 권고대로 · K520~) — 미결 449 한 창
+//    (계약 글자 + trading_runtime + 운영 앱 한 PR): `EngineWakeText` += 다섯(`alarmNotSet` 머리 = 상시 알림 · 감시 보드 상태 글자 ·
+//    뜻 · 할 일 둘 · 작업 이름 앞 말) · 감시 보드 행의 꼴(`WatchdogCheck`)은 그대로(칸 0 · 엔진이 행을 더 실을 뿐) · 🆕 C-89 ·
+//    픽스처 420 → 420(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v157_alarm_not_set_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 12-29 모의 개시 뒤 따로 한 창 1.58.0) · DTO 칸 · 코드 사전 · 창구 · 라우트 ·
+//    동작 id · DDL · `ui_*` · 뷰어 · read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.57.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

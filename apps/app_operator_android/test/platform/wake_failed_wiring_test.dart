@@ -176,6 +176,12 @@ void main() {
   };
   final Map<Object?, Object?> unknownStale = staleNotice('모드 모름 · ');
 
+  /// 🆕 미결 449(R380) — 알람을 거는 단계가 던졌으면 «상태를 새로 쓰지 못했다» 대신 이 글(할 일이 있는 쪽).
+  final Map<Object?, Object?> unknownAlarm = <Object?, Object?>{
+    ...unknownStale,
+    'text': '모드 모름 · ${EngineWakeText.alarmNotSet}',
+  };
+
   Map<Object?, Object?> remembered({
     required UiLevel level,
     String channel = 'ops_status',
@@ -221,6 +227,25 @@ void main() {
       await h.handleWake(_wake(WakeReason.alarm));
       expect(native.last, good);
     });
+
+    test(
+      '🆕 R380 — 엔진 안에서 실패 + 알람도 못 걺 = 할 일이 있는 글 · 모드 = 이번 판정이 말한 것',
+      () async {
+        seed();
+        final OperatorEngineHost h = process();
+        breakStatus();
+        native.fails.add('arm');
+        await expectLater(
+          h.handleWake(_wake(WakeReason.alarm)),
+          throwsA(isA<PlatformException>()),
+        );
+        expect(text(), '$kSimMarker 실행 중 · ${EngineWakeText.alarmNotSet}');
+        // 다시 걸리면 그 깨어남의 글이 남는다(상태는 아직 새로 쓰지 못했다).
+        native.fails.clear();
+        await h.handleWake(_wake(WakeReason.alarm));
+        expect(native.last, staleNotice('$kSimMarker 실행 중 · '));
+      },
+    );
 
     test('화면 뒤 깨어남(wakeNow) · 서비스 되살림도 같은 길', () async {
       seed();
@@ -453,7 +478,7 @@ void main() {
           ),
           throwsA(isA<PlatformException>()),
         );
-        expect(native.last, unknownStale);
+        expect(native.last, step == 'arm' ? unknownAlarm : unknownStale);
       });
     }
 
@@ -515,7 +540,7 @@ void main() {
         ),
         throwsA(isA<PlatformException>()),
       );
-      expect(native.last, unknownStale);
+      expect(native.last, unknownAlarm);
     });
   });
 
