@@ -4,7 +4,7 @@
 // 정의: 「비상 복원 거부 다섯 = 계약 사전 `X1EmergencyRestoreResultCodes`(엔진 core `X1EmergencyRestoreCodes` 가 이 상수를 가리킨다)
 //        + 결과 표본 `x1/x1_emergency_restore_results`(글자 = core `X1ScreenTexts.rejected`) ·
 //        뷰어가 QR 로 연결한 뒤 S06 QR 카드의 머리 = 연결 결과 한 줄(DTO 칸 0 · 표본 `m9/device_access_claimed`)」.
-//   ① 판 · 표본(1.54.0 · 418 · 신설 2) ② 비상 복원 사전 ③ 비상 복원 결과 표본 ④ S06 연결 결과 표본 ⑤ 원천 주석 · 판 이력.
+//   ① 판 · 표본(1.54.0 이상 · 418 이상 · 신설 2) ② 비상 복원 사전 ③ 비상 복원 결과 표본 ④ S06 연결 결과 표본 ⑤ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core + 운영 앱 한 PR — 뷰어 · read_model_client · `ui_*` · DTO 칸 · 창구 · 라우트 0줄 · 비상 복원 문 닫힌 그대로.
 
 import 'dart:convert';
@@ -30,26 +30,24 @@ List<String> _domainsOf(String code) => <String>[
 
 void main() {
   group('C-86 계약 v1.54 묶음 (01 §62)', () {
-    test(
-      'C-86 ① 판 · 표본 — 1.54.0 · 418(신설 2 · 나머지 버전 줄만) · 새 2 = 등재 · 봉투 판 = 계약 판',
-      () {
-        expect(contractVersion, '1.54.0');
-        expect(FixturePaths.all, hasLength(418));
-        expect(allFixtureFilesOnDisk(), hasLength(418));
-        expect(
-          FixturePaths.all,
-          containsAll(<String>[
-            FixturePaths.x1X1EmergencyRestoreResults,
-            FixturePaths.m9DeviceAccessClaimed,
-          ]),
-        );
-        for (final String path in FixturePaths.all) {
-          final Map<String, Object?> meta =
-              _env(path)['meta']! as Map<String, Object?>;
-          expect(meta['contract_version'], contractVersion, reason: path);
-        }
-      },
-    );
+    // 🔵 v1.55(01 §63) — 판 글자 · 수 고정 = 최신 창 시험(C-87 ①)만.
+    test('C-86 ① 판 · 표본 — 1.54.0 이상 · 418 이상(신설 2 · 나머지 버전 줄만) · 새 2 = 등재 · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.54.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(418));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      expect(
+        FixturePaths.all,
+        containsAll(<String>[
+          FixturePaths.x1X1EmergencyRestoreResults,
+          FixturePaths.m9DeviceAccessClaimed,
+        ]),
+      );
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
 
     test('C-86 ② 비상 복원 사전 — 다섯 · 한 도메인 · 이웃 X1 사전과 다른 축', () {
       expect(X1EmergencyRestoreResultCodes.values, <String>{

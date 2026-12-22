@@ -1,11 +1,12 @@
 // lib/src/devices.dart
 //
-// Devices — M9 S06 device and access management (contract v1.20).
+// Devices — M9 S06 device and access management (contract v1.20 · v1.55 listNotice).
 //
 // 🔴 Body only — parent height ListView(padding: EdgeInsets.zero).
 // 🔴 Row count and order = received as-is. No sorting, filtering, counting.
 // 🔴 Received strings are drawn as-is. The slot name goes only to the injected builder.
 // 🔴 Write = SettingsActions action called once per tap (_run). The link opens once (_open).
+// 🔴 Read again = listen again (_reload) — no action id. While it is loading the retry button is disabled.
 
 import 'dart:async';
 
@@ -71,6 +72,10 @@ class _DevicesState extends ConsumerState<Devices> {
     setState(() => _expanded = null);
   }
 
+  void _reload() {
+    ref.invalidate(_deviceAccessProvider);
+  }
+
   void _open(LinkAction link) {
     ref.read(settingsLinkOpenerProvider).open(link.deepLink);
   }
@@ -82,9 +87,7 @@ class _DevicesState extends ConsumerState<Devices> {
     if (data.hasError) {
       return SettingsErrorView(
         key: const Key('m9s06-fail'),
-        onRetry: () {
-          ref.invalidate(_deviceAccessProvider);
-        },
+        onRetry: _reload,
         lastAsOfLabel: data.valueOrNull?.asOf.label,
       );
     }
@@ -109,6 +112,7 @@ class _DevicesState extends ConsumerState<Devices> {
     final String? qrSlotId = p?.qrSlotId;
     final String? expires = p?.expiresText;
     final String? empty = vm.emptyLabel;
+    final DeviceListNotice? notice = vm.listNotice;
     final String? eta = vm.leaseEtaText;
     final String? epoch = vm.leaseEpochText;
     final LinkAction? link = vm.migrationLink;
@@ -186,6 +190,37 @@ class _DevicesState extends ConsumerState<Devices> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(expires),
                   ),
+              ],
+            ),
+          ),
+        if (notice != null)
+          Padding(
+            key: const Key('m9s06-list-notice'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      settingsLevelLook(cs, notice.level).$1,
+                      key: const Key('m9s06-list-notice-level'),
+                      size: 24,
+                      color: settingsLevelLook(cs, notice.level).$2,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(notice.text)),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 36, top: 8),
+                  child: OutlinedButton(
+                    key: const Key('m9s06-list-retry'),
+                    onPressed: data.isLoading ? null : _reload,
+                    child: Text(SettingsLabels.retry),
+                  ),
+                ),
               ],
             ),
           ),

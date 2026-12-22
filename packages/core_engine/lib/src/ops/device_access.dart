@@ -13,8 +13,9 @@
 //    차례 = 이 폰 → ACTIVE → REVOKED(각각 원천 차례 = 연결 시각 새것 먼저) · 접속 글자 = 서버 `last_seen_at` 이 있으면 그 시각(표본 꼴) ·
 //    없으면 «연결 시각 …»(뷰어 쪽에서 `last_seen_at` 을 적는 곳 0 · 미결 437 — «30일째 접속 없음» 경고 = 원천 전 닫음).
 //    0대 줄 = 읽은 목록(지금 · 캐시)에 ACTIVE 0 · 모름(아직 · 실패 + 캐시 0) = 줄 닫음 · 원천 없음 = 줄 그대로(R358 전과 같다).
-//    🔴 읽기 실패 = 계약 칸 없음 → 기준 고지([AsOf.label]) 꼬리(조치가 다르면 다르게 — 연결 · 로그인 / 네트워크) · 전용 칸 = 미결 436
-//    (계약 1.53 후보) · 🔴 이름 있는 새 형 = core 배럴 몫(R361 병합 뒤) → 칸 꼴 = 레코드 · 실패 갈래 = [PairingCallFailure] 재사용.
+//    🔴 이름 있는 새 형 = core 배럴 몫(R361 병합 뒤) → 칸 꼴 = 레코드 · 실패 갈래 = [PairingCallFailure] 재사용.
+// 🆕 미결 436(계약 v1.55 · 01 §63 · 설계 13 §8 R376) — 읽기 실패 = [DeviceAccessVm.listNotice](글자 + 등급 · 조치가 다르면 다르게 —
+//    연결 · 로그인 = ACT / 네트워크 = WATCH) · 기준 고지([AsOf.label])는 기준 시각만 말한다(R363 꼬리 걷음 — 같은 말 두 번 0).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -22,6 +23,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         AsOf,
         AsOfSource,
         DeviceAccessVm,
+        DeviceListNotice,
         DeviceRow,
         LinkAction,
         RunMode,
@@ -115,28 +117,31 @@ String _kstStamp(DateTime atUtc, DateTime nowUtc) {
   return k.year == n.year ? '$day $clock' : '${k.year}-$day $clock';
 }
 
-/// 읽기 실패 한 줄(조치가 다르면 다르게).
-String _viewerFailText(PairingCallFailure f) => switch (f) {
-  PairingCallFailure.notConfigured ||
-  PairingCallFailure.notSignedIn => '설정에서 Supabase 연결과 로그인을 확인하세요.',
+/// 읽기 실패 한 줄 · 등급(조치가 다르면 다르게).
+(String, UiLevel) _viewerFailOf(PairingCallFailure f) => switch (f) {
+  PairingCallFailure.notConfigured || PairingCallFailure.notSignedIn => (
+    '설정에서 Supabase 연결과 로그인을 확인하세요.',
+    UiLevel.act,
+  ),
   PairingCallFailure.unreachable ||
   PairingCallFailure.unreadable ||
   PairingCallFailure.noLease ||
   PairingCallFailure.noTicketTtl ||
-  PairingCallFailure.biometric => '네트워크를 확인하세요. 잠시 뒤 다시 읽습니다.',
+  PairingCallFailure.biometric => ('네트워크를 확인하세요. 잠시 뒤 다시 읽습니다.', UiLevel.watch),
 };
 
-/// 🆕 R363 — 기준 고지 꼬리(실패만 · 성공 · 아직 = null) · [heldAtUtc] = 쥔 행을 읽은 시각(행 없음 = null).
-String? _viewerAsOfTail(
+/// 🆕 미결 436 — 목록 읽기 실패 칸(실패만 · 성공 · 아직 = null) · [heldAtUtc] = 쥔 행을 읽은 시각(행 없음 = null).
+DeviceListNotice? _viewerListNotice(
   PairingCallFailure? f,
   DateTime? heldAtUtc,
   DateTime nowUtc,
 ) {
   if (f == null) return null;
+  final (String todo, UiLevel level) = _viewerFailOf(f);
   final String head = heldAtUtc != null
       ? '조회 기기 목록은 ${_kstStamp(heldAtUtc, nowUtc)} 에 읽은 것입니다. 지금은 읽지 못했습니다.'
       : '조회 기기 목록을 읽지 못했습니다.';
-  return '$head ${_viewerFailText(f)}';
+  return DeviceListNotice(text: '$head $todo', level: level);
 }
 
 /// 리스 칸 셋(누가 · 상태 · 색) + 이 폰 행 상태(글자 · 색).
@@ -230,11 +235,6 @@ DeviceAccessVm deviceAccessVmOf(
   }
   // 0대 줄: 원천 없음 = 그대로 · 읽은 목록(지금 · 캐시) = ACTIVE 0 일 때만 · 모름 = 닫음.
   final bool known = f.viewers == null || f.viewers!.rows != null;
-  final String? tail = _viewerAsOfTail(
-    f.viewers?.failure,
-    f.viewers?.rows == null ? null : f.viewers?.readAtUtc,
-    nowUtc,
-  );
   return DeviceAccessVm(
     devices: <DeviceRow>[
       DeviceRow(
@@ -262,14 +262,17 @@ DeviceAccessVm deviceAccessVmOf(
       null => null,
     },
     emptyLabel: known && active.isEmpty ? kDeviceAccessNoViewers : null,
+    listNotice: _viewerListNotice(
+      f.viewers?.failure,
+      f.viewers?.rows == null ? null : f.viewers?.readAtUtc,
+      nowUtc,
+    ),
     asOf: AsOf(
       observedAt: nowUtc.toUtc(),
       tradeDate: TradeDate(kstDateText(nowUtc)),
       source: AsOfSource.localSqlite,
       staleAfter: kDeviceAccessStaleAfter,
-      label:
-          '기기 기준 ${kstDateText(nowUtc)} ${_two(k.hour)}:${_two(k.minute)}'
-          '${tail == null ? '' : ' · $tail'}',
+      label: '기기 기준 ${kstDateText(nowUtc)} ${_two(k.hour)}:${_two(k.minute)}',
     ),
   );
 }
