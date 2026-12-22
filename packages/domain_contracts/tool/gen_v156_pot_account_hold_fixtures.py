@@ -29,8 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FX = os.path.normpath(os.path.join(HERE, '..', 'fixtures')).replace(os.sep, '/')
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..')).replace(os.sep, '/')
 FX_REL = os.path.relpath(FX, ROOT).replace(os.sep, '/')
-# 계약 1.55.0 · 픽스처 420 의 기준 커밋(origin/main @@BASE@@ = #451).
-BASE = '@@BASE@@'
+# 계약 1.55.0 · 픽스처 420 의 기준 커밋(origin/main a5356c41 = #451).
+BASE = 'a5356c41'
 
 OLD_VER = '"contract_version": "1.55.0"'
 NEW_VER = '"contract_version": "1.56.0"'
