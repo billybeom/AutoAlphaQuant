@@ -27,6 +27,126 @@ Color journalToneColor(BuildContext context, ChipTone tone) {
   };
 }
 
+/// [journalToneColor] 위에 얹는 글자색 — 짝을 맞춘다(대비 확보).
+Color journalToneInk(BuildContext context, ChipTone tone) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return switch (tone) {
+    ChipTone.caution => cs.onErrorContainer,
+    ChipTone.blocked => cs.onError,
+    ChipTone.neutral => cs.onSurface,
+    ChipTone.prevented => cs.onSurface,
+  };
+}
+
+// ── Text roles · tags (모양만 — 글자 · 순서 · 키는 화면이 정한다) ─────────────
+
+/// 보조 줄 — 기준 시각 · 수수료 · 출처처럼 «읽어도 되고 안 읽어도 되는» 글자.
+TextStyle? journalQuietStyle(BuildContext context) {
+  final ThemeData th = Theme.of(context);
+  return th.textTheme.bodySmall?.copyWith(
+    color: th.colorScheme.onSurfaceVariant,
+  );
+}
+
+/// 누를 수 없는 표식 — 테두리 없이 채운다. 누를 수 있는 칩(테두리)과 눈으로 갈린다.
+class JournalTag extends StatelessWidget {
+  const JournalTag({
+    super.key,
+    required this.label,
+    this.background,
+    this.foreground,
+    this.avatar,
+  });
+
+  final String label;
+  final Color? background;
+  final Color? foreground;
+  final Widget? avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData th = Theme.of(context);
+    return Chip(
+      avatar: avatar,
+      label: Text(
+        label,
+        style: th.textTheme.labelMedium?.copyWith(
+          color: foreground ?? th.colorScheme.onSurface,
+        ),
+      ),
+      backgroundColor: background ?? th.colorScheme.surfaceContainerHigh,
+      side: BorderSide.none,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+/// «이름 값» 한 쌍 — 이름은 흐리게, 값은 또렷하게.
+class JournalPair extends StatelessWidget {
+  const JournalPair({
+    super.key,
+    required this.label,
+    required this.value,
+    this.extra,
+  });
+
+  final String label;
+  final String value;
+
+  /// 값 뒤에 붙는 둘째 값(비중 등).
+  final String? extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle? strong = Theme.of(context).textTheme.labelLarge;
+    final String? second = extra;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: <Widget>[
+        Text(label, style: journalQuietStyle(context)),
+        const SizedBox(width: 6),
+        Flexible(child: Text(value, style: strong)),
+        if (second != null) ...<Widget>[
+          const SizedBox(width: 6),
+          Flexible(child: Text(second, style: strong)),
+        ],
+      ],
+    );
+  }
+}
+
+/// 저널 본문의 «항목 이름 + 내용» — J-4 · J-3R 이 같은 꼴을 쓴다.
+class JournalField extends StatelessWidget {
+  const JournalField({super.key, required this.label, required this.text});
+
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData th = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: th.textTheme.labelMedium?.copyWith(
+              color: th.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(text),
+        ],
+      ),
+    );
+  }
+}
+
 // ── As-of header ──────────────────────────────────────────────────────────────
 
 class JournalAsOfHeader extends StatelessWidget {
@@ -38,7 +158,7 @@ class JournalAsOfHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Text(asOf.label),
+      child: Text(asOf.label, style: journalQuietStyle(context)),
     );
   }
 }
@@ -52,14 +172,32 @@ class JournalStaleBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onTertiaryContainer;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(JournalLabels.staleBannerTitle),
-          if (asOf.staleLabel != null) Text(asOf.staleLabel!),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: th.colorScheme.tertiaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                JournalLabels.staleBannerTitle,
+                style: th.textTheme.titleSmall?.copyWith(color: ink),
+              ),
+              if (asOf.staleLabel != null)
+                Text(
+                  asOf.staleLabel!,
+                  style: th.textTheme.bodySmall?.copyWith(color: ink),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -108,9 +246,17 @@ class _BlockFlagCard extends ConsumerWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.warning_amber_rounded),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: Theme.of(context).colorScheme.error,
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(flag.label)),
+                Expanded(
+                  child: Text(
+                    flag.label,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
                 // ⓔ arrow ABSENT (not disabled) when clearDeepLink == null
                 if (clearLink != null)
                   IconButton(
@@ -154,9 +300,9 @@ class JournalMarkerChips extends StatelessWidget {
         runSpacing: 4,
         children: flags
             .map(
-              (BlockFlag f) => Chip(
-                label: Text(f.label),
-                backgroundColor: Theme.of(context)
+              (BlockFlag f) => JournalTag(
+                label: f.label,
+                background: Theme.of(context)
                     .colorScheme
                     .surfaceContainerHighest,
               ),
@@ -183,7 +329,7 @@ class JournalReasonChip extends ConsumerWidget {
         onPressed: () => ref.read(journalLinkOpenerProvider).open(link),
       );
     }
-    return Chip(label: Text(chip.label));
+    return JournalTag(label: chip.label);
   }
 }
 
@@ -207,11 +353,13 @@ class JournalEntryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isPrevented = entry.statusTone == ChipTone.prevented;
     final String? detailLink = entry.detailDeepLink;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final TextStyle? quiet = journalQuietStyle(context);
 
     Widget card = Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -221,29 +369,49 @@ class JournalEntryCard extends ConsumerWidget {
               runSpacing: 4,
               children: <Widget>[
                 if (entry.mode.isSim)
-                  const Chip(label: Text(JournalLabels.simulation)),
-                Chip(label: Text(entry.statusLabel)),
+                  const JournalTag(label: JournalLabels.simulation),
+                JournalTag(label: entry.statusLabel),
                 if (entry.deviation.isDeviation)
-                  Chip(label: Text(entry.deviation.label)),
+                  JournalTag(label: entry.deviation.label),
                 if (isPrevented) const Icon(Icons.lock_outline, size: 18),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             // ── Symbol + account alias ─────────────────────────────────────
-            Text(entry.symbolLabel),
-            if (entry.accountAlias != null) Text(entry.accountAlias!),
-            const SizedBox(height: 6),
+            Text(entry.symbolLabel, style: tt.titleMedium),
+            if (entry.accountAlias != null)
+              Text(entry.accountAlias!, style: quiet),
+            const SizedBox(height: 8),
             // ── ⓐ Direction and values — *Text only; raw values not shown ─
-            Text(entry.sideLabel),
-            Text(entry.quantityText),
-            Text(entry.priceText),
-            Text('${JournalLabels.commission}: ${entry.commissionText}'),
-            Text('${JournalLabels.tax}: ${entry.taxText}'),
-            Text(entry.visibilityLabel),
-            // ── Metadata ───────────────────────────────────────────────────
-            Text(entry.originLabel),
-            if (entry.backdate.isBackdated) Text(entry.backdate.label),
-            Text(entry.costSourceLabel),
+            // 방향 · 수량 · 가격 = 이 카드의 답 → 한 줄로 크게.
+            Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              children: <Widget>[
+                Text(entry.sideLabel, style: tt.titleSmall),
+                Text(entry.quantityText, style: tt.titleSmall),
+                Text(entry.priceText, style: tt.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // ── 비용 · Metadata — 보조 줄 ──────────────────────────────────
+            Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              children: <Widget>[
+                Text(
+                  '${JournalLabels.commission}: ${entry.commissionText}',
+                  style: quiet,
+                ),
+                Text('${JournalLabels.tax}: ${entry.taxText}', style: quiet),
+                Text(entry.visibilityLabel, style: quiet),
+                Text(entry.originLabel, style: quiet),
+                if (entry.backdate.isBackdated)
+                  Text(entry.backdate.label, style: quiet),
+                Text(entry.costSourceLabel, style: quiet),
+              ],
+            ),
+            if (entry.reasons.isNotEmpty) const SizedBox(height: 10),
             // ── ⓔ Reason chips — chip tap opens chip.detailDeepLink ───────
             Wrap(
               spacing: 6,
@@ -253,7 +421,7 @@ class JournalEntryCard extends ConsumerWidget {
                     .take(3)
                     .map((ReasonChip r) => JournalReasonChip(chip: r)),
                 if (entry.reasons.length > 3)
-                  Text('+${entry.reasons.length - 3}'),
+                  Text('+${entry.reasons.length - 3}', style: quiet),
               ],
             ),
           ],

@@ -114,9 +114,8 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(recommend),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s10-golden'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -131,11 +130,12 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(golden.title),
+                    Text(golden.title, style: settingsTitleStyle(context)),
                     Text(golden.statusLabel),
-                    if (golden.lastRunText case final String last) Text(last),
+                    if (golden.lastRunText case final String last)
+                      Text(last, style: settingsQuietStyle(context)),
                     if (golden.summaryText case final String summary)
-                      Text(summary),
+                      Text(summary, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -181,16 +181,21 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
                       color: settingsLevelLook(cs, gr.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(gr.headline)),
+                    Expanded(
+                      child: Text(
+                        gr.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (grCode != null) Text(grCode),
+                if (grCode != null)
+                  Text(grCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s10-integrity'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -205,21 +210,20 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(integrity.title),
+                    Text(integrity.title, style: settingsTitleStyle(context)),
                     Text(integrity.statusLabel),
                     if (integrity.lastRunText case final String last)
-                      Text(last),
+                      Text(last, style: settingsQuietStyle(context)),
                     if (integrity.summaryText case final String summary)
-                      Text(summary),
+                      Text(summary, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s10-board'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -242,7 +246,7 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
                     ],
                   ),
                 ),
-              Text(vm.board.headline),
+              Text(vm.board.headline, style: settingsTitleStyle(context)),
             ],
           ),
         ),
@@ -285,10 +289,16 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
                       color: settingsLevelLook(cs, ir.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(ir.headline)),
+                    Expanded(
+                      child: Text(
+                        ir.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (irCode != null) Text(irCode),
+                if (irCode != null)
+                  Text(irCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),
@@ -302,7 +312,12 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(diffs.label)),
+                  Expanded(
+                    child: Text(
+                      diffs.label,
+                      style: settingsTitleStyle(context),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right),
                 ],
               ),

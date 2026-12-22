@@ -120,6 +120,7 @@ class _UnknownCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String? detailLink = item.entry.detailDeepLink;
     final ColorScheme cs = Theme.of(context).colorScheme;
+    final TextTheme tt = Theme.of(context).textTheme;
 
     // G3: emphasized == true → border highlight (02 §3-5 ⓒ · independent of escalationLink)
     final ShapeBorder shape = item.emphasized
@@ -127,32 +128,38 @@ class _UnknownCard extends ConsumerWidget {
             side: BorderSide(color: cs.error, width: 2),
             borderRadius: BorderRadius.circular(12),
           )
-        : const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
+        : RoundedRectangleBorder(
+            side: BorderSide(color: cs.outlineVariant),
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
           );
 
     final Widget cardBody = Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       shape: shape,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // ── Entry summary ─────────────────────────────────────────────
             Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: <Widget>[
-                Expanded(child: Text(item.entry.symbolLabel)),
-                Flexible(child: Text(item.entry.sideLabel)),
+                Expanded(
+                  child: Text(item.entry.symbolLabel, style: tt.titleMedium),
+                ),
+                const SizedBox(width: 12),
+                Text(item.entry.sideLabel, style: tt.titleSmall),
               ],
             ),
-            Text(item.entry.quantityText),
+            Text(item.entry.quantityText, style: tt.titleSmall),
             Text(item.entry.statusLabel),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             // ── Elapsed & effect ──────────────────────────────────────────
-            Text(item.elapsedText),
-            Text(item.effectLine),
-            const SizedBox(height: 8),
+            Text(item.elapsedText, style: journalQuietStyle(context)),
+            Text(item.effectLine, style: tt.labelLarge),
+            const Divider(height: 20),
             // ── Steps 4 칸 — exhaustive GateState switch ──────────────────
             ...item.steps.map(
               (UnknownResolutionStep step) => _StepRow(step: step),
@@ -197,19 +204,31 @@ class _StepRow extends ConsumerWidget {
       GateState.unknown => Icons.help_outline,
     };
 
+    final ThemeData th = Theme.of(context);
+    final Color stateInk = switch (step.state) {
+      GateState.pass => th.colorScheme.primary,
+      GateState.block => th.colorScheme.error,
+      GateState.notApplicable => th.colorScheme.onSurfaceVariant,
+      GateState.unknown => th.colorScheme.tertiary,
+    };
+
     final Widget row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(stateIcon, size: 16),
-          const SizedBox(width: 8),
+          Icon(stateIcon, size: 20, color: stateInk),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(step.title),
-                Text(step.stateLabel),
-                Text(step.whyLine),
+                Text(step.title, style: th.textTheme.titleSmall),
+                Text(
+                  step.stateLabel,
+                  style: th.textTheme.labelMedium?.copyWith(color: stateInk),
+                ),
+                Text(step.whyLine, style: journalQuietStyle(context)),
               ],
             ),
           ),

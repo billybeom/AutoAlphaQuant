@@ -625,6 +625,7 @@ class _FillReferenceCard extends StatelessWidget {
     final String? symbol = item.symbolLabel;
     final String? side = item.sideLabel;
     final AdvicePriceBand? band = item.priceBand;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Padding(
@@ -632,12 +633,13 @@ class _FillReferenceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (symbol != null) Text(symbol),
-            if (side != null) Text(side),
+            if (symbol != null) Text(symbol, style: tt.titleMedium),
+            if (side != null) Text(side, style: tt.titleSmall),
             Text(item.sizingLabel),
-            if (band != null) Text(band.label),
-            Text(item.validityLabel),
-            Text(item.progressLabel),
+            if (band != null) Text(band.label, style: tt.titleSmall),
+            const SizedBox(height: 4),
+            Text(item.validityLabel, style: journalQuietStyle(context)),
+            Text(item.progressLabel, style: journalQuietStyle(context)),
           ],
         ),
       ),

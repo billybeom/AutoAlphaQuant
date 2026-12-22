@@ -8,6 +8,7 @@ import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_skeleton.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 
@@ -56,6 +57,22 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
     );
   }
 
+  /// 함께 읽는 줄들 — 카드 한 장.
+  Widget _panel({required Key key, required List<Widget> children}) => Card(
+    key: key,
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    ),
+  );
+
   Widget _buildContent(
     BuildContext context,
     RebalanceEvent event,
@@ -83,41 +100,55 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Text(event.tradeDate.yyyyMmDd),
+                  Text(
+                    event.tradeDate.yyyyMmDd,
+                    style: analyticsHeadStyle(context),
+                  ),
                   Chip(label: Text(event.kindLabel)),
                 ],
               ),
               const SizedBox(height: 12),
-              Column(
+              _panel(
                 key: const Key('s76b-before'),
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(AnalyticsLabels.rebalanceBeforeHeader),
+                  Text(
+                    AnalyticsLabels.rebalanceBeforeHeader,
+                    style: analyticsTitleStyle(context),
+                  ),
                   for (final SleeveWeight w in event.before) Text(w.label),
                 ],
               ),
               const SizedBox(height: 12),
-              Column(
+              _panel(
                 key: const Key('s76b-after'),
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(AnalyticsLabels.rebalanceAfterHeader),
+                  Text(
+                    AnalyticsLabels.rebalanceAfterHeader,
+                    style: analyticsTitleStyle(context),
+                  ),
                   for (final SleeveWeight w in event.after) Text(w.label),
                 ],
               ),
               if (event.thresholds.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
-                Column(
+                _panel(
                   key: const Key('s76b-thresholds'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Text(AnalyticsLabels.rebalanceThresholdsHeader),
+                    Text(
+                      AnalyticsLabels.rebalanceThresholdsHeader,
+                      style: analyticsTitleStyle(context),
+                    ),
                     for (final ThresholdCompare t in event.thresholds)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(
                           children: <Widget>[
-                            Expanded(child: Text(t.metricLabel)),
+                            Expanded(
+                              child: Text(
+                                t.metricLabel,
+                                style: analyticsQuietStyle(context),
+                              ),
+                            ),
                             Expanded(child: Text(t.observedText)),
                             Expanded(child: Text(t.thresholdText)),
                             Expanded(child: Text(t.verdictLabel)),
@@ -153,16 +184,26 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
                 const SizedBox(height: 12),
                 Card(
                   key: const Key('s76b-quality'),
+                  margin: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Text(AnalyticsLabels.rebalanceQualityHeader),
+                        Text(
+                          AnalyticsLabels.rebalanceQualityHeader,
+                          style: analyticsTitleStyle(context),
+                        ),
                         Text(quality.slippageText),
-                        Text(quality.assumedSlippageText),
+                        Text(
+                          quality.assumedSlippageText,
+                          style: analyticsQuietStyle(context),
+                        ),
                         Text(quality.unfilledRateText),
-                        Text(quality.summary),
+                        Text(
+                          quality.summary,
+                          style: analyticsQuietStyle(context),
+                        ),
                       ],
                     ),
                   ),
@@ -177,7 +218,11 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
                   child: Text(link.label),
                 ),
               const SizedBox(height: 8),
-              Text(event.asOf.label, key: const Key('s76b-asof')),
+              Text(
+                event.asOf.label,
+                key: const Key('s76b-asof'),
+                style: analyticsQuietStyle(context),
+              ),
             ],
           ),
         ),

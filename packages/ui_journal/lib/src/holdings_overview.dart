@@ -138,6 +138,7 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
     final String? rowsEmpty = card.rowsEmptyText;
     return Card(
       key: ValueKey<String>('h61-card-$c'),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -149,7 +150,7 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
               });
             },
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -159,15 +160,20 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
                         Text(
                           card.titleText,
                           key: ValueKey<String>('h61-card-title-$c'),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                         if (w != null)
                           Text(
                             w.label,
                             key: ValueKey<String>('h61-card-weight-$c'),
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         if (note != null)
-                          Text(note, key: ValueKey<String>('h61-card-note-$c')),
+                          Text(
+                            note,
+                            key: ValueKey<String>('h61-card-note-$c'),
+                            style: journalQuietStyle(context),
+                          ),
                         if (state != null && stateLabel != null)
                           Row(
                             children: <Widget>[
@@ -181,6 +187,9 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
                                 child: Text(
                                   stateLabel,
                                   key: ValueKey<String>('h61-card-state-$c'),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium,
                                 ),
                               ),
                             ],
@@ -194,8 +203,11 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
             ),
           ),
           if (open)
-            for (final (int r, HoldingRow row) in card.rows.indexed)
+            for (final (int r, HoldingRow row)
+                in card.rows.indexed) ...<Widget>[
+              const Divider(height: 1, indent: 14, endIndent: 14),
               _buildRow(c, r, row),
+            ],
           if (open && rowsEmpty != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -224,44 +236,56 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
               ref.read(journalLinkOpenerProvider).open(link);
             },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(row.symbolLabel),
+            Text(
+              row.symbolLabel,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 6,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                Text(row.quantityText),
+                Text(
+                  row.quantityText,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 if (pending != null)
-                  Chip(
+                  JournalTag(
                     key: ValueKey<String>('h61-pending-$c-$r'),
-                    label: Text(pending),
+                    label: pending,
                   ),
                 if (subBook != null)
-                  Chip(
+                  JournalTag(
                     key: ValueKey<String>('h61-subbook-$c-$r'),
-                    label: Text(subBook),
+                    label: subBook,
                   ),
               ],
             ),
-            Row(
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 14,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                const Text(JournalLabels.holdingsAvgPrice),
-                const SizedBox(width: 6),
-                Flexible(child: Text(row.avgPriceText)),
+                JournalPair(
+                  label: JournalLabels.holdingsAvgPrice,
+                  value: row.avgPriceText,
+                ),
+                JournalPair(
+                  label: JournalLabels.holdingsEntryDate,
+                  value: row.entryDate.yyyyMmDd,
+                ),
+                Text(
+                  row.weightText,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ],
             ),
-            Row(
-              children: <Widget>[
-                const Text(JournalLabels.holdingsEntryDate),
-                const SizedBox(width: 6),
-                Flexible(child: Text(row.entryDate.yyyyMmDd)),
-              ],
-            ),
-            Text(row.weightText),
+            const SizedBox(height: 8),
             if (row.entryReasons.isNotEmpty)
               Wrap(
                 spacing: 6,
@@ -271,32 +295,34 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
                     JournalReasonChip(chip: chip),
                 ],
               ),
+            if (row.smaTranches.isNotEmpty) const SizedBox(height: 6),
             if (row.smaTranches.isNotEmpty)
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
                 children: <Widget>[
                   for (final TrancheStep step in row.smaTranches)
-                    Chip(
+                    JournalTag(
                       avatar: Icon(
                         step.filled
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
                         size: 16,
                       ),
-                      label: Text(step.label),
+                      label: step.label,
                     ),
                 ],
               ),
+            if (row.gates.isNotEmpty) const SizedBox(height: 6),
             if (row.gates.isNotEmpty)
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
                 children: <Widget>[
                   for (final GateBadge gate in row.gates)
-                    Chip(
+                    JournalTag(
                       avatar: Icon(_gateIcon(gate.state), size: 16),
-                      label: Text(gate.label),
+                      label: gate.label,
                     ),
                 ],
               ),
@@ -307,9 +333,18 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(gain.pnlText),
-                    Text(gain.pnlPctText),
-                    Text(gain.disclosureNote),
+                    Text(
+                      gain.pnlText,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      gain.pnlPctText,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      gain.disclosureNote,
+                      style: journalQuietStyle(context),
+                    ),
                   ],
                 ),
               ),
@@ -326,6 +361,7 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
     final String? banner = ext.bannerText;
     return Card(
       key: const Key('h61-ext'),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -337,18 +373,27 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
               });
             },
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(ext.titleText)),
+                  Expanded(
+                    child: Text(
+                      ext.titleText,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
                   Icon(open ? Icons.expand_less : Icons.expand_more),
                 ],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Text(ext.noticeText, key: const Key('h61-ext-notice')),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text(
+              ext.noticeText,
+              key: const Key('h61-ext-notice'),
+              style: journalQuietStyle(context),
+            ),
           ),
           if (banner != null)
             Padding(
@@ -366,14 +411,14 @@ class _HoldingsOverviewState extends ConsumerState<HoldingsOverview> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(x.symbolLabel),
+                    Text(
+                      x.symbolLabel,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                     Text(x.quantityText),
-                    Row(
-                      children: <Widget>[
-                        const Text(JournalLabels.holdingsRegisteredOn),
-                        const SizedBox(width: 6),
-                        Flexible(child: Text(x.registeredOn.yyyyMmDd)),
-                      ],
+                    JournalPair(
+                      label: JournalLabels.holdingsRegisteredOn,
+                      value: x.registeredOn.yyyyMmDd,
                     ),
                   ],
                 ),

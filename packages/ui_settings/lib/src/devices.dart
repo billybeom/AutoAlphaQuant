@@ -151,21 +151,26 @@ class _DevicesState extends ConsumerState<Devices> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (reasonCode != null) Text(reasonCode),
+                if (reasonCode != null)
+                  Text(reasonCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),
         if (p != null)
-          Padding(
+          SettingsPanel(
             key: const Key('m9s06-pairing'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(p.headline),
+                Text(p.headline, style: settingsTitleStyle(context)),
                 if (actions != null && issue != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -188,15 +193,14 @@ class _DevicesState extends ConsumerState<Devices> {
                 if (expires != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(expires),
+                    child: Text(expires, style: settingsQuietStyle(context)),
                   ),
               ],
             ),
           ),
         if (notice != null)
-          Padding(
+          SettingsPanel(
             key: const Key('m9s06-list-notice'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -241,11 +245,10 @@ class _DevicesState extends ConsumerState<Devices> {
           Padding(
             key: const Key('m9s06-empty'),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(empty),
+            child: Text(empty, style: settingsQuietStyle(context)),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s06-lease'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -260,10 +263,15 @@ class _DevicesState extends ConsumerState<Devices> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(vm.leaseHolderLabel),
+                    Text(
+                      vm.leaseHolderLabel,
+                      style: settingsTitleStyle(context),
+                    ),
                     Text(vm.leaseStateLabel),
-                    if (eta != null) Text(eta),
-                    if (epoch != null) Text(epoch),
+                    if (eta != null)
+                      Text(eta, style: settingsQuietStyle(context)),
+                    if (epoch != null)
+                      Text(epoch, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -271,18 +279,26 @@ class _DevicesState extends ConsumerState<Devices> {
           ),
         ),
         if (link != null)
-          InkWell(
-            key: const Key('m9s06-migration'),
-            onTap: () {
-              _open(link);
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(child: Text(link.label)),
-                  const Icon(Icons.chevron_right),
-                ],
+          SettingsPanel(
+            padding: EdgeInsets.zero,
+            child: InkWell(
+              key: const Key('m9s06-migration'),
+              onTap: () {
+                _open(link);
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        link.label,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               ),
             ),
           ),
@@ -324,8 +340,7 @@ class _DeviceTile extends StatelessWidget {
     final SettingsActionCall? revoke = row.revokeAction;
     final String? confirm = row.revokeConfirmText;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -343,10 +358,10 @@ class _DeviceTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(row.label),
-                    Text(row.roleLabel),
+                    Text(row.label, style: settingsTitleStyle(context)),
+                    Text(row.roleLabel, style: settingsQuietStyle(context)),
                     Text(row.statusLabel),
-                    Text(row.lastSeenText),
+                    Text(row.lastSeenText, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),

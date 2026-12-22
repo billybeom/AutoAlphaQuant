@@ -120,58 +120,71 @@ class _ConnectionsState extends ConsumerState<Connections> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (r.reasonCode != null) Text(r.reasonCode!),
+                if (r.reasonCode != null)
+                  Text(r.reasonCode!, style: settingsQuietStyle(context)),
               ],
             ),
           ),
-        for (final (int i, ConnectionRow row) in vm.rows.indexed) ...<Widget>[
-          _RowHead(
-            key: ValueKey<String>('m9s07-row-$i'),
-            rowIndex: i,
-            row: row,
-            cs: cs,
-            onTap: row.route == null
-                ? null
-                : () {
-                    ref.read(settingsLinkOpenerProvider).open(row.route!);
-                  },
-          ),
-          if (actions != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 52, right: 16),
-              child: Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  for (final (int a, SettingsActionCall call)
-                      in row.actions.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: OutlinedButton(
-                        key: ValueKey<String>('m9s07-action-$i-$a'),
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                unawaited(_run(actions, call));
-                              },
-                        child: Text(call.label),
-                      ),
+        for (final (int i, ConnectionRow row) in vm.rows.indexed)
+          SettingsPanel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _RowHead(
+                  key: ValueKey<String>('m9s07-row-$i'),
+                  rowIndex: i,
+                  row: row,
+                  cs: cs,
+                  onTap: row.route == null
+                      ? null
+                      : () {
+                          ref.read(settingsLinkOpenerProvider).open(row.route!);
+                        },
+                ),
+                if (actions != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 52, right: 16),
+                    child: Wrap(
+                      spacing: 8,
+                      children: <Widget>[
+                        for (final (int a, SettingsActionCall call)
+                            in row.actions.indexed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: OutlinedButton(
+                              key: ValueKey<String>('m9s07-action-$i-$a'),
+                              onPressed: _busy
+                                  ? null
+                                  : () {
+                                      unawaited(_run(actions, call));
+                                    },
+                              child: Text(call.label),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                if (row.channelPicker != null)
+                  _ChannelPicker(
+                    key: ValueKey<String>('m9s07-picker-$i'),
+                    rowIndex: i,
+                    picker: row.channelPicker!,
+                    actions: actions,
+                    busy: _busy,
+                    onRun: _run,
+                  ),
+              ],
             ),
-          if (row.channelPicker != null)
-            _ChannelPicker(
-              key: ValueKey<String>('m9s07-picker-$i'),
-              rowIndex: i,
-              picker: row.channelPicker!,
-              actions: actions,
-              busy: _busy,
-              onRun: _run,
-            ),
-        ],
+          ),
         SettingsAsOfLine(key: const Key('m9s07-asof'), asOf: vm.asOf),
       ],
     );
@@ -214,10 +227,11 @@ class _RowHead extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(row.label),
+                  Text(row.label, style: settingsTitleStyle(context)),
                   Text(row.statusLabel),
-                  Text(row.lastOkText),
-                  if (row.detailLine != null) Text(row.detailLine!),
+                  Text(row.lastOkText, style: settingsQuietStyle(context)),
+                  if (row.detailLine != null)
+                    Text(row.detailLine!, style: settingsQuietStyle(context)),
                 ],
               ),
             ),
@@ -254,7 +268,7 @@ class _ChannelPicker extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(picker.label),
+          Text(picker.label, style: settingsTitleStyle(context)),
           for (final (int o, NotifyChannelOption option)
               in picker.options.indexed)
             if (option.selected)
@@ -279,14 +293,14 @@ class _ChannelPicker extends StatelessWidget {
                       },
                 child: Text(option.selectAction!.label),
               ),
-          Text(picker.capabilityNotice),
+          Text(picker.capabilityNotice, style: settingsQuietStyle(context)),
           if (picker.tokenBadgeText != null)
             Padding(
               key: ValueKey<String>('m9s07-token-$rowIndex'),
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(picker.tokenBadgeText!),
             ),
-          Text(picker.watchdogChannelLine),
+          Text(picker.watchdogChannelLine, style: settingsQuietStyle(context)),
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 
@@ -25,7 +26,7 @@ class ContributionScreen extends ConsumerWidget {
     return asyncValue.when(
       loading: _buildSkeletonLoader,
       error: (err, stack) =>
-          _buildErrorState(ref, asyncValue.valueOrNull?.asOf.label),
+          _buildErrorState(context, ref, asyncValue.valueOrNull?.asOf.label),
       data: (vm) => _buildContent(context, ref, vm, activeFlags),
     );
   }
@@ -50,19 +51,24 @@ class ContributionScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorState(WidgetRef ref, String? lastAsOfLabel) {
+  Widget _buildErrorState(
+    BuildContext context,
+    WidgetRef ref,
+    String? lastAsOfLabel,
+  ) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (lastAsOfLabel != null) ...[
-            Text(
-              lastAsOfLabel,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
+            Text(lastAsOfLabel, style: analyticsQuietStyle(context)),
             const SizedBox(height: 8),
           ],
-          const Icon(Icons.error_outline, size: 36, color: Colors.grey),
+          Icon(
+            Icons.error_outline,
+            size: 36,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: () {
@@ -134,8 +140,6 @@ class ContributionScreen extends ConsumerWidget {
       final isUnavailable = row.unavailableLabel != null;
       return Card(
         margin: const EdgeInsets.symmetric(vertical: 4.0),
-        elevation: 0.5,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
         child: Padding(
           padding: const EdgeInsets.all(12.0),
           child: Column(
@@ -144,22 +148,12 @@ class ContributionScreen extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      row.label,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: Text(row.label, style: analyticsTitleStyle(context)),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     row.contributionText,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                    ),
+                    style: analyticsHeadStyle(context),
                   ),
                 ],
               ),
@@ -169,11 +163,7 @@ class ContributionScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 2.0),
                   child: Text(
                     row.unavailableLabel!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: analyticsQuietStyle(context),
                   ),
                 )
               else
@@ -199,37 +189,22 @@ class ContributionScreen extends ConsumerWidget {
   }
 
   Widget _buildNotes(BuildContext context, ContributionVm vm) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          vm.methodNoteText,
-          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-        ),
+        Text(vm.methodNoteText, style: analyticsQuietStyle(context)),
         if (vm.fxNoteText != null && vm.fxNoteText!.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(
-            vm.fxNoteText!,
-            style: TextStyle(
-              fontSize: 12,
-              fontStyle: FontStyle.italic,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
+          Text(vm.fxNoteText!, style: analyticsQuietStyle(context)),
         ],
       ],
     );
   }
 
   Widget _buildFooter(BuildContext context, ContributionVm vm) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.centerRight,
-      child: Text(
-        vm.asOf.label,
-        style: TextStyle(fontSize: 11, color: colorScheme.outline),
-      ),
+      child: Text(vm.asOf.label, style: analyticsQuietStyle(context)),
     );
   }
 }

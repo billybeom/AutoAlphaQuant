@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 import '../widgets/trust_badge_view.dart';
@@ -27,7 +28,7 @@ class MonthlyReportScreen extends ConsumerWidget {
     return reportAsync.when(
       loading: _buildSkeletonLoader,
       error: (err, stack) =>
-          _buildErrorState(ref, reportAsync.valueOrNull?.asOf.label),
+          _buildErrorState(context, ref, reportAsync.valueOrNull?.asOf.label),
       data: (report) => _buildContent(context, ref, report, activeFlags),
     );
   }
@@ -52,19 +53,24 @@ class MonthlyReportScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorState(WidgetRef ref, String? lastAsOfLabel) {
+  Widget _buildErrorState(
+    BuildContext context,
+    WidgetRef ref,
+    String? lastAsOfLabel,
+  ) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (lastAsOfLabel != null) ...[
-            Text(
-              lastAsOfLabel,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
+            Text(lastAsOfLabel, style: analyticsQuietStyle(context)),
             const SizedBox(height: 8),
           ],
-          const Icon(Icons.error_outline, size: 36, color: Colors.grey),
+          Icon(
+            Icons.error_outline,
+            size: 36,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: () {
@@ -98,7 +104,7 @@ class MonthlyReportScreen extends ConsumerWidget {
             children: [
               _buildHeader(context, ref, report),
               const SizedBox(height: 16),
-              ..._buildReportItems(ref, report.items),
+              ..._buildReportItems(context, ref, report.items),
               const SizedBox(height: 20),
               _buildFooter(context, ref, report),
               const SizedBox(height: 16),
@@ -161,11 +167,8 @@ class MonthlyReportScreen extends ConsumerWidget {
                       report.configHash!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
-                        fontSize: 10,
-                        color: colorScheme.outline,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ],
@@ -189,7 +192,7 @@ class MonthlyReportScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(8.0),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4.0),
+              borderRadius: BorderRadius.circular(8.0),
             ),
             child: Text(
               report.pendingNoticeText!,
@@ -205,14 +208,12 @@ class MonthlyReportScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(8.0),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4.0),
+              borderRadius: BorderRadius.circular(8.0),
             ),
             child: Text(
               report.backdateFootnote!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontStyle: FontStyle.italic,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -220,12 +221,14 @@ class MonthlyReportScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildReportItems(WidgetRef ref, List<ReportItem> items) {
+  List<Widget> _buildReportItems(
+    BuildContext context,
+    WidgetRef ref,
+    List<ReportItem> items,
+  ) {
     return items.map((item) {
       return Card(
         margin: const EdgeInsets.symmetric(vertical: 4.0),
-        elevation: 0.5,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),
         child: Padding(
           padding: const EdgeInsets.all(12.0),
           child: Row(
@@ -236,22 +239,13 @@ class MonthlyReportScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text(item.title, style: analyticsTitleStyle(context)),
                     if (item.noteText != null && item.noteText!.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2.0),
                         child: Text(
                           item.noteText!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
+                          style: analyticsQuietStyle(context),
                         ),
                       ),
                   ],
@@ -265,11 +259,7 @@ class MonthlyReportScreen extends ConsumerWidget {
                     Text(
                       item.valueText,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
-                      ),
+                      style: analyticsHeadStyle(context),
                     ),
                     if (item.detailDeepLink != null) ...[
                       const SizedBox(height: 4),
@@ -311,16 +301,13 @@ class MonthlyReportScreen extends ConsumerWidget {
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(8.0),
+        borderRadius: BorderRadius.circular(12.0),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            report.goalLine,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          ),
+          Text(report.goalLine, style: analyticsTitleStyle(context)),
           if (report.goalDeepLink != null)
             TextButton(
               key: const Key('s71-goal-link'),
@@ -334,13 +321,10 @@ class MonthlyReportScreen extends ConsumerWidget {
           const Divider(height: 16),
           Text(
             report.disclosureViewCountText,
-            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+            style: analyticsQuietStyle(context),
           ),
           const SizedBox(height: 4),
-          Text(
-            report.asOf.label,
-            style: TextStyle(fontSize: 11, color: colorScheme.outline),
-          ),
+          Text(report.asOf.label, style: analyticsQuietStyle(context)),
         ],
       ),
     );

@@ -8,6 +8,7 @@ import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_skeleton.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 
@@ -120,7 +121,11 @@ class _RebalancePreviewScreenState
         if (preview != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(preview.previewNotice, key: const Key('s76c-notice')),
+            child: Text(
+              preview.previewNotice,
+              key: const Key('s76c-notice'),
+              style: analyticsQuietStyle(context),
+            ),
           ),
         Expanded(
           child: ListView(
@@ -131,25 +136,41 @@ class _RebalancePreviewScreenState
               else
                 Card(
                   key: const Key('s76c-countdown'),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(vm.dDayText!),
+                        Text(vm.dDayText!, style: analyticsHeadStyle(context)),
                         Text(vm.expectedDateText!),
-                        if (vm.kindLabel != null) Text(vm.kindLabel!),
-                        if (vm.noticeText != null) Text(vm.noticeText!),
+                        if (vm.kindLabel != null)
+                          Text(
+                            vm.kindLabel!,
+                            style: analyticsQuietStyle(context),
+                          ),
+                        if (vm.noticeText != null)
+                          Text(
+                            vm.noticeText!,
+                            style: analyticsQuietStyle(context),
+                          ),
                       ],
                     ),
                   ),
                 ),
-              Text(vm.asOf.label, key: const Key('s76c-asof')),
+              Text(
+                vm.asOf.label,
+                key: const Key('s76c-asof'),
+                style: analyticsQuietStyle(context),
+              ),
               if (vm.emptyLabel == null && api != null) ...<Widget>[
-                FilledButton(
-                  key: const Key('s76c-preview-button'),
-                  onPressed: () => _requestPreview(api),
-                  child: const Text(AnalyticsLabels.rebalanceDraftButton),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: FilledButton(
+                    key: const Key('s76c-preview-button'),
+                    onPressed: () => _requestPreview(api),
+                    child: const Text(AnalyticsLabels.rebalanceDraftButton),
+                  ),
                 ),
                 if (_pending != null)
                   const AnalyticsSkeleton()
@@ -161,7 +182,11 @@ class _RebalancePreviewScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(preview.plannedDateText),
-                      Text(preview.orderDraftsTitle),
+                      const SizedBox(height: 8),
+                      Text(
+                        preview.orderDraftsTitle,
+                        style: analyticsHeadStyle(context),
+                      ),
                       if (preview.ordersEmptyText != null)
                         Text(
                           preview.ordersEmptyText!,
@@ -172,19 +197,38 @@ class _RebalancePreviewScreenState
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(d.symbolLabel),
-                              Text(d.accountAlias),
+                              const SizedBox(height: 8),
+                              Text(
+                                d.symbolLabel,
+                                style: analyticsTitleStyle(context),
+                              ),
+                              Text(
+                                d.accountAlias,
+                                style: analyticsQuietStyle(context),
+                              ),
                               Wrap(
                                 spacing: 8,
                                 children: <Widget>[
-                                  Text(d.sideLabel),
-                                  Text(d.quantityText),
+                                  Text(
+                                    d.sideLabel,
+                                    style: analyticsTitleStyle(context),
+                                  ),
+                                  Text(
+                                    d.quantityText,
+                                    style: analyticsTitleStyle(context),
+                                  ),
                                   if (d.limitPriceText != null)
-                                    Text(d.limitPriceText!),
+                                    Text(
+                                      d.limitPriceText!,
+                                      style: analyticsTitleStyle(context),
+                                    ),
                                 ],
                               ),
                               if (d.pendingNoteText != null)
-                                Text(d.pendingNoteText!),
+                                Text(
+                                  d.pendingNoteText!,
+                                  style: analyticsQuietStyle(context),
+                                ),
                               Wrap(
                                 spacing: 6,
                                 runSpacing: 4,
@@ -202,17 +246,28 @@ class _RebalancePreviewScreenState
                             ],
                           ),
                       Card(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Text(
+                              Text(
                                 AnalyticsLabels.rebalanceDraftCostsHeader,
+                                style: analyticsTitleStyle(context),
                               ),
-                              Text(preview.costs.totalText),
-                              Text(preview.costs.sourceLabel),
-                              Text(preview.costs.basisNote),
+                              Text(
+                                preview.costs.totalText,
+                                style: analyticsTitleStyle(context),
+                              ),
+                              Text(
+                                preview.costs.sourceLabel,
+                                style: analyticsQuietStyle(context),
+                              ),
+                              Text(
+                                preview.costs.basisNote,
+                                style: analyticsQuietStyle(context),
+                              ),
                             ],
                           ),
                         ),
@@ -222,18 +277,23 @@ class _RebalancePreviewScreenState
                       Text(
                         preview.asOf.label,
                         key: const Key('s76c-draft-asof'),
+                        style: analyticsQuietStyle(context),
                       ),
                     ],
                   )
                 else if (_result?.blockedText != null)
                   Card(
                     key: const Key('s76c-blocked'),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(_result!.blockedText!),
+                          Text(
+                            _result!.blockedText!,
+                            style: analyticsTitleStyle(context),
+                          ),
                           if (_result!.blockedAction != null)
                             OutlinedButton(
                               key: const Key('s76c-blocked-action'),

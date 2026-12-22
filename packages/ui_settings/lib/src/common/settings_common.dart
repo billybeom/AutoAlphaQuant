@@ -21,6 +21,48 @@ import '../../l10n/labels.dart';
   UiLevel.blocked => (Icons.block, cs.error),
 };
 
+// ── Text roles · panel (모양만 — 글자 · 순서 · 키는 화면이 정한다) ─────────────
+
+/// 묶음 제목 — 한 묶음의 이름이나 지금 값.
+TextStyle? settingsHeadStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleMedium;
+
+/// 줄 제목 — 한 줄이 무엇인지.
+TextStyle? settingsTitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleSmall;
+
+/// 보조 줄 — 마지막 확인 시각 · 설명 · 식별자.
+TextStyle? settingsQuietStyle(BuildContext context) {
+  final ThemeData th = Theme.of(context);
+  return th.textTheme.bodySmall?.copyWith(
+    color: th.colorScheme.onSurfaceVariant,
+  );
+}
+
+/// 함께 읽는 줄들의 묶음 — 카드 한 장.
+class SettingsPanel extends StatelessWidget {
+  const SettingsPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  final Widget child;
+
+  /// 줄마다 눌리는 묶음(목록)은 [EdgeInsets.zero] — 눌림 표시가 카드 끝까지 닿는다.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: padding,
+      child: SizedBox(width: double.infinity, child: child),
+    ),
+  );
+}
+
 // ── As-of line ─────────────────────────────────────────────────────────────────
 
 /// 기준일 고지 — 맨 아래 흐린 글씨(05 §0-4).
@@ -33,10 +75,7 @@ class SettingsAsOfLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Text(
-        asOf.label,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+      child: Text(asOf.label, style: settingsQuietStyle(context)),
     );
   }
 }
@@ -52,14 +91,32 @@ class SettingsStaleBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? staleLabel = asOf.staleLabel;
+    final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onTertiaryContainer;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(SettingsLabels.staleBannerTitle),
-          if (staleLabel != null) Text(staleLabel),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: th.colorScheme.tertiaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                SettingsLabels.staleBannerTitle,
+                style: th.textTheme.titleSmall?.copyWith(color: ink),
+              ),
+              if (staleLabel != null)
+                Text(
+                  staleLabel,
+                  style: th.textTheme.bodySmall?.copyWith(color: ink),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

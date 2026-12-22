@@ -82,44 +82,55 @@ class _RepairRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String? superseded = row.supersededLabel;
     final LinkAction? link = row.decisionLink;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(row.supersedes == null ? 16 : 40, 8, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Chip(
-            label: Text(row.directionLabel),
-            backgroundColor: journalToneColor(context, row.directionTone),
-          ),
-          Text(row.label),
-          Text(row.originLabel),
-          Text(row.targetText),
-          Text(row.appliedAtText),
-          if (superseded != null) Text(superseded),
-          Row(
-            children: <Widget>[
-              Flexible(child: Text(row.chainStampText)),
-              IconButton(
-                icon: const Icon(Icons.copy),
-                onPressed: () {
-                  unawaited(
-                    Clipboard.setData(ClipboardData(text: row.chainStampText)),
-                  );
-                },
-              ),
-            ],
-          ),
-          if (link != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () {
-                  ref.read(journalLinkOpenerProvider).open(link.deepLink);
-                },
-                child: Text(link.label),
-              ),
+    final TextTheme tt = Theme.of(context).textTheme;
+    final TextStyle? quiet = journalQuietStyle(context);
+    return Card(
+      // 정정의 정정 = 들여쓴 카드.
+      margin: EdgeInsets.fromLTRB(row.supersedes == null ? 12 : 36, 5, 12, 5),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            JournalTag(
+              label: row.directionLabel,
+              background: journalToneColor(context, row.directionTone),
+              foreground: journalToneInk(context, row.directionTone),
             ),
-        ],
+            const SizedBox(height: 8),
+            Text(row.label, style: tt.titleSmall),
+            Text(row.originLabel, style: quiet),
+            const SizedBox(height: 4),
+            Text(row.targetText),
+            Text(row.appliedAtText, style: quiet),
+            if (superseded != null) Text(superseded, style: quiet),
+            Row(
+              children: <Widget>[
+                Flexible(child: Text(row.chainStampText, style: quiet)),
+                IconButton(
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: () {
+                    unawaited(
+                      Clipboard.setData(
+                        ClipboardData(text: row.chainStampText),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            if (link != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () {
+                    ref.read(journalLinkOpenerProvider).open(link.deepLink);
+                  },
+                  child: Text(link.label),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

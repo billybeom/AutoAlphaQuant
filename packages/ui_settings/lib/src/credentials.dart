@@ -126,10 +126,16 @@ class _CredentialsState extends ConsumerState<Credentials> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (r.reasonCode != null) Text(r.reasonCode!),
+                if (r.reasonCode != null)
+                  Text(r.reasonCode!, style: settingsQuietStyle(context)),
               ],
             ),
           ),
@@ -161,7 +167,12 @@ class _CredentialsState extends ConsumerState<Credentials> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(runbook.label)),
+                  Expanded(
+                    child: Text(
+                      runbook.label,
+                      style: settingsTitleStyle(context),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right),
                 ],
               ),
@@ -210,8 +221,7 @@ class _CredentialCard extends StatelessWidget {
     final String? requirement = card.requirementLabel;
     final String? why = card.whyLine;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -229,13 +239,17 @@ class _CredentialCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(card.kindLabel),
+                    Text(card.kindLabel, style: settingsTitleStyle(context)),
                     Text(card.healthLabel),
-                    Text(card.usageLabel),
-                    if (expires != null) Text(expires),
-                    if (verified != null) Text(verified),
-                    if (requirement != null) Text(requirement),
-                    if (why != null) Text(why),
+                    Text(card.usageLabel, style: settingsQuietStyle(context)),
+                    if (expires != null)
+                      Text(expires, style: settingsQuietStyle(context)),
+                    if (verified != null)
+                      Text(verified, style: settingsQuietStyle(context)),
+                    if (requirement != null)
+                      Text(requirement, style: settingsQuietStyle(context)),
+                    if (why != null)
+                      Text(why, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -245,7 +259,7 @@ class _CredentialCard extends StatelessWidget {
             Padding(
               key: ValueKey<String>('m9s02-seal-$index'),
               padding: const EdgeInsets.only(left: 36, top: 8),
-              child: Text(sealLabel),
+              child: Text(sealLabel, style: settingsQuietStyle(context)),
             ),
           if (place != null && slotId != null)
             Padding(
@@ -276,7 +290,12 @@ class _CredentialCard extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 36, top: 8, bottom: 8),
                 child: Row(
                   children: <Widget>[
-                    Expanded(child: Text(rotate.label)),
+                    Expanded(
+                      child: Text(
+                        rotate.label,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                     const Icon(Icons.chevron_right),
                   ],
                 ),

@@ -127,13 +127,21 @@ class AdviceDetail extends ConsumerWidget {
         : <Widget>[
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                JournalLabels.adviceRecordedFills,
-                key: Key('a2-fills-title'),
-              ),
+              child: _FillsTitle(),
             ),
             for (final (int i, TradeJournalEntry e) in rows.indexed)
               JournalEntryCard(key: ValueKey<String>('a2-fill-$i'), entry: e),
           ],
+  );
+}
+
+class _FillsTitle extends StatelessWidget {
+  const _FillsTitle();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    JournalLabels.adviceRecordedFills,
+    key: const Key('a2-fills-title'),
+    style: Theme.of(context).textTheme.titleMedium,
   );
 }

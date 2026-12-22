@@ -139,8 +139,9 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
     );
   }
 
+  // 글자 버튼은 안쪽 여백 12 를 이미 갖는다 → 4 를 더해 본문 왼쪽 줄(16)에 맞춘다.
   Widget _linkPadding(Widget child) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Align(alignment: Alignment.centerLeft, child: child),
   );
 
@@ -153,10 +154,14 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         InkWell(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
           onTap: () {
             ref.read(journalLinkOpenerProvider).open(item.detailDeepLink);
           },
-          child: AdviceCard(item: item),
+          child: SizedBox(
+            width: double.infinity,
+            child: AdviceCard(item: item),
+          ),
         ),
         if (item.deferAvailable)
           _linkPadding(
@@ -226,20 +231,23 @@ class _SummaryBlock extends StatelessWidget {
     final String? cooling = s.handoverCoolingLabel;
     final CashEstimateNotice? cash = s.cashNotice;
     final String? hint = s.trust.upgradeHint;
+    final TextStyle? quiet = journalQuietStyle(context);
     return Padding(
       key: const Key('a1-summary'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(s.headline),
-          if (dueSoon != null) Text(dueSoon),
-          if (stale != null) Text(stale),
-          if (cooling != null) Text(cooling),
-          if (cash != null) Text(cash.label),
-          Text(s.trust.label),
-          Text(s.trust.consequenceLine),
-          if (hint != null) Text(hint),
+          Text(s.headline, style: Theme.of(context).textTheme.titleMedium),
+          if (dueSoon != null)
+            Text(dueSoon, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          if (stale != null) Text(stale, style: quiet),
+          if (cooling != null) Text(cooling, style: quiet),
+          if (cash != null) Text(cash.label, style: quiet),
+          Text(s.trust.label, style: quiet),
+          Text(s.trust.consequenceLine, style: quiet),
+          if (hint != null) Text(hint, style: quiet),
         ],
       ),
     );

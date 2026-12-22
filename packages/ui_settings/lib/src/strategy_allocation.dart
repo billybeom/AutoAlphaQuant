@@ -42,16 +42,18 @@ class StrategyAllocation extends ConsumerWidget {
       children: <Widget>[
         if (stale)
           SettingsStaleBanner(key: const Key('m9s04-stale'), asOf: vm.asOf),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s04-current'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(vm.current.label),
+              Text(vm.current.label, style: settingsHeadStyle(context)),
               Text(vm.current.weightsText),
-              Text(vm.current.backtestText),
-              Text(vm.current.honestNoteText),
+              Text(vm.current.backtestText, style: settingsQuietStyle(context)),
+              Text(
+                vm.current.honestNoteText,
+                style: settingsQuietStyle(context),
+              ),
             ],
           ),
         ),
@@ -61,29 +63,39 @@ class StrategyAllocation extends ConsumerWidget {
           children: <Widget>[
             for (final (int i, AllocationReadOnlySection section)
                 in vm.sections.indexed)
-              Column(
+              SettingsPanel(
                 key: ValueKey<String>('m9s04-section-$i'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Text(section.title),
-                  ),
-                  for (final (int j, AllocationReadOnlyRow row)
-                      in section.rows.indexed)
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
                     Padding(
-                      key: ValueKey<String>('m9s04-row-$i-$j'),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(row.label),
-                          Text(row.valueText),
-                          if (row.noteText case final String note) Text(note),
-                        ],
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text(
+                        section.title,
+                        style: settingsHeadStyle(context),
                       ),
                     ),
-                ],
+                    for (final (int j, AllocationReadOnlyRow row)
+                        in section.rows.indexed)
+                      Padding(
+                        key: ValueKey<String>('m9s04-row-$i-$j'),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(row.label, style: settingsQuietStyle(context)),
+                            Text(
+                              row.valueText,
+                              style: settingsTitleStyle(context),
+                            ),
+                            if (row.noteText case final String note)
+                              Text(note, style: settingsQuietStyle(context)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
           ],
         ),

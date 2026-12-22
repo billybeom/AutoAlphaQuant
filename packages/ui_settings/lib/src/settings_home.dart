@@ -73,9 +73,15 @@ class SettingsHome extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(vm.statusChip.label),
+                    Text(
+                      vm.statusChip.label,
+                      style: settingsHeadStyle(context),
+                    ),
                     if (vm.statusChip.promotionLabel != null)
-                      Text(vm.statusChip.promotionLabel!),
+                      Text(
+                        vm.statusChip.promotionLabel!,
+                        style: settingsQuietStyle(context),
+                      ),
                   ],
                 ),
               ),
@@ -94,7 +100,12 @@ class SettingsHome extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(vm.annualReviewLink!.label)),
+                  Expanded(
+                    child: Text(
+                      vm.annualReviewLink!.label,
+                      style: settingsTitleStyle(context),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right),
                 ],
               ),
@@ -107,28 +118,49 @@ class SettingsHome extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(
               children: <Widget>[
-                Flexible(child: Text(group.label)),
+                Flexible(
+                  child: Text(
+                    group.label,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+                if (_tierLock(group.tier) != null) const SizedBox(width: 6),
                 if (_tierLock(group.tier) != null)
                   Icon(
                     _tierLock(group.tier)!,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
                     key: ValueKey<String>('m9s01-lock-$g'),
                   ),
               ],
             ),
           ),
-          for (final (int c, SettingsCard card) in group.cards.indexed)
-            _CardRow(
-              key: ValueKey<String>('m9s01-card-$g-$c'),
-              card: card,
-              groupIndex: g,
-              cardIndex: c,
-              cs: cs,
-              onTap: card.route == null
-                  ? null
-                  : () {
-                      ref.read(settingsLinkOpenerProvider).open(card.route!);
-                    },
+          SettingsPanel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: <Widget>[
+                for (final (int c, SettingsCard card)
+                    in group.cards.indexed) ...<Widget>[
+                  if (c > 0) const Divider(height: 1, indent: 52),
+                  _CardRow(
+                    key: ValueKey<String>('m9s01-card-$g-$c'),
+                    card: card,
+                    groupIndex: g,
+                    cardIndex: c,
+                    cs: cs,
+                    onTap: card.route == null
+                        ? null
+                        : () {
+                            ref
+                                .read(settingsLinkOpenerProvider)
+                                .open(card.route!);
+                          },
+                  ),
+                ],
+              ],
             ),
+          ),
         ],
         SettingsAsOfLine(key: const Key('m9s01-asof'), asOf: vm.asOf),
       ],
@@ -184,8 +216,9 @@ class _CardRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(card.title),
-                  if (card.statusLabel != null) Text(card.statusLabel!),
+                  Text(card.title, style: settingsTitleStyle(context)),
+                  if (card.statusLabel != null)
+                    Text(card.statusLabel!, style: settingsQuietStyle(context)),
                 ],
               ),
             ),
@@ -195,7 +228,8 @@ class _CardRow extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8, top: 2),
                 child: Badge(label: Text(attention)),
               ),
-            if (route != null) const Icon(Icons.chevron_right),
+            if (route != null)
+              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
           ],
         ),
       ),

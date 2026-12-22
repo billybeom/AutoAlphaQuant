@@ -81,7 +81,11 @@ class JournalReadContent extends ConsumerWidget {
             if (showAsOfHeader && isStale) JournalStaleBanner(asOf: vm.asOf),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Text(vm.journalStateLabel, key: const Key('j3r-state')),
+              child: Text(
+                vm.journalStateLabel,
+                key: const Key('j3r-state'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
             if (body != null)
               Padding(
@@ -93,18 +97,29 @@ class JournalReadContent extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(body.writtenAtText, key: const Key('j3r-written-at')),
-                    const Text(JournalLabels.draftRuleCited),
-                    Text(body.ruleCitedLabel),
-                    const Text(JournalLabels.draftRationale),
+                    Text(
+                      body.writtenAtText,
+                      key: const Key('j3r-written-at'),
+                      style: journalQuietStyle(context),
+                    ),
+                    JournalField(
+                      label: JournalLabels.draftRuleCited,
+                      text: body.ruleCitedLabel,
+                    ),
                     // 🔴 maxLines·overflow·trim 없음
-                    Text(body.rationaleBefore),
-                    const Text(JournalLabels.draftExpected),
-                    Text(body.expectedOutcome),
-                    if (body.note != null) ...<Widget>[
-                      const Text(JournalLabels.draftNote),
-                      Text(body.note!),
-                    ],
+                    JournalField(
+                      label: JournalLabels.draftRationale,
+                      text: body.rationaleBefore,
+                    ),
+                    JournalField(
+                      label: JournalLabels.draftExpected,
+                      text: body.expectedOutcome,
+                    ),
+                    if (body.note != null)
+                      JournalField(
+                        label: JournalLabels.draftNote,
+                        text: body.note!,
+                      ),
                   ],
                 ),
               ),

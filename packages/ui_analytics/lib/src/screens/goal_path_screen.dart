@@ -9,6 +9,7 @@ import '../goal_path/goal_path_chart.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_skeleton.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 
@@ -72,11 +73,23 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
-              Text(vm.asOf.label, key: const Key('s79-asof')),
+              Text(
+                vm.asOf.label,
+                key: const Key('s79-asof'),
+                style: analyticsQuietStyle(context),
+              ),
               const SizedBox(height: 8),
-              Text(vm.judgementText, key: const Key('s79-judgement')),
+              Text(
+                vm.judgementText,
+                key: const Key('s79-judgement'),
+                style: analyticsHeadStyle(context),
+              ),
               const SizedBox(height: 4),
-              Text(vm.basisText, key: const Key('s79-basis')),
+              Text(
+                vm.basisText,
+                key: const Key('s79-basis'),
+                style: analyticsQuietStyle(context),
+              ),
               const SizedBox(height: 4),
               if (vm.deviationText != null)
                 Text(vm.deviationText!, key: const Key('s79-deviation')),
@@ -97,12 +110,14 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                         child: Text(
                           vm.actual.first.dateText,
                           key: const Key('s79-x-first'),
+                          style: analyticsQuietStyle(context),
                         ),
                       ),
                       Flexible(
                         child: Text(
                           vm.actual.last.dateText,
                           key: const Key('s79-x-last'),
+                          style: analyticsQuietStyle(context),
                         ),
                       ),
                     ],
@@ -121,6 +136,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                       child: Text(
                         vm.actualLabel,
                         key: const Key('s79-legend-actual'),
+                        style: analyticsQuietStyle(context),
                       ),
                     ),
                   ],
@@ -150,6 +166,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                       child: Text(
                         vm.plannedLabel,
                         key: const Key('s79-legend-planned'),
+                        style: analyticsQuietStyle(context),
                       ),
                     ),
                   ],
@@ -164,6 +181,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                 _buildValuesSection(vm),
               ] else ...<Widget>[
                 Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
@@ -175,6 +193,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
               ],
               const SizedBox(height: 8),
               Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -183,16 +202,19 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                       Text(
                         AnalyticsLabels.goalPathAssumptionHeader,
                         key: const Key('s79-assumption-header'),
+                        style: analyticsTitleStyle(context),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         vm.backtestBasisText,
                         key: const Key('s79-backtest-basis'),
+                        style: analyticsQuietStyle(context),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         vm.startingCapitalAssumptionText,
                         key: const Key('s79-starting-capital'),
+                        style: analyticsQuietStyle(context),
                       ),
                     ],
                   ),
@@ -206,7 +228,11 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
                 key: const Key('s79-honest-worst'),
               ),
               const SizedBox(height: 4),
-              Text(vm.disclaimerText, key: const Key('s79-disclaimer')),
+              Text(
+                vm.disclaimerText,
+                key: const Key('s79-disclaimer'),
+                style: analyticsQuietStyle(context),
+              ),
             ],
           ),
         ),
@@ -240,14 +266,27 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
         Row(
           key: const Key('s79-values-header'),
           children: <Widget>[
-            Expanded(child: Text(AnalyticsLabels.goalPathColumnDate)),
-            SizedBox(
-              width: 104,
-              child: Text(vm.plannedLabel, textAlign: TextAlign.end),
+            Expanded(
+              child: Text(
+                AnalyticsLabels.goalPathColumnDate,
+                style: analyticsQuietStyle(context),
+              ),
             ),
             SizedBox(
               width: 104,
-              child: Text(vm.actualLabel, textAlign: TextAlign.end),
+              child: Text(
+                vm.plannedLabel,
+                textAlign: TextAlign.end,
+                style: analyticsQuietStyle(context),
+              ),
+            ),
+            SizedBox(
+              width: 104,
+              child: Text(
+                vm.actualLabel,
+                textAlign: TextAlign.end,
+                style: analyticsQuietStyle(context),
+              ),
             ),
           ],
         ),

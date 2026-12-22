@@ -6,6 +6,7 @@ import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_skeleton.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 import '../widgets/trust_badge_view.dart';
@@ -58,7 +59,10 @@ class ExecutionGapScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 children: <Widget>[
                   if (report != null) ...<Widget>[
-                    Text(report.periodLabel),
+                    Text(
+                      report.periodLabel,
+                      style: analyticsHeadStyle(context),
+                    ),
                     const SizedBox(height: 8),
                     TrustBadgeView(
                       trust: report.trust,
@@ -85,7 +89,10 @@ class ExecutionGapScreen extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    Text(report.complianceRateLabel),
+                    Text(
+                      report.complianceRateLabel,
+                      style: analyticsTitleStyle(context),
+                    ),
                     const SizedBox(height: 8),
                     for (final (int i, String line)
                         in report.countLines.indexed)
@@ -102,7 +109,10 @@ class ExecutionGapScreen extends ConsumerWidget {
                     Text(report.amendChainMaxLabel),
                     if (report.skipReasonBuckets.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 12),
-                      Text(AnalyticsLabels.executionGapSkipReasonsHeader),
+                      Text(
+                        AnalyticsLabels.executionGapSkipReasonsHeader,
+                        style: analyticsTitleStyle(context),
+                      ),
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
@@ -147,6 +157,7 @@ class ExecutionGapScreen extends ConsumerWidget {
                     ],
                   ] else ...<Widget>[
                     Card(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
@@ -157,7 +168,11 @@ class ExecutionGapScreen extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  Text(result.asOf.label, key: const Key('s710-asof')),
+                  Text(
+                    result.asOf.label,
+                    key: const Key('s710-asof'),
+                    style: analyticsQuietStyle(context),
+                  ),
                 ],
               ),
             ),

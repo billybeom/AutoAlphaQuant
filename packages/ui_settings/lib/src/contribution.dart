@@ -116,17 +116,17 @@ class _MonthlyContributionState extends ConsumerState<MonthlyContribution> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(locked),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s13-setting'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(vm.amountText),
+              Text(vm.amountText, style: settingsHeadStyle(context)),
               Text(vm.appliesFromText),
-              Text(vm.equivalentNoteText),
-              if (vm.pensionLimitNoteText case final String limit) Text(limit),
-              Text(vm.lastChangedText),
+              Text(vm.equivalentNoteText, style: settingsQuietStyle(context)),
+              if (vm.pensionLimitNoteText case final String limit)
+                Text(limit, style: settingsQuietStyle(context)),
+              Text(vm.lastChangedText, style: settingsQuietStyle(context)),
             ],
           ),
         ),
@@ -182,10 +182,16 @@ class _MonthlyContributionState extends ConsumerState<MonthlyContribution> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (reasonCode != null) Text(reasonCode),
+                if (reasonCode != null)
+                  Text(reasonCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),

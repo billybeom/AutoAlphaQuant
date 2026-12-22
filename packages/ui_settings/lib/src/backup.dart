@@ -93,9 +93,8 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(locked),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s09-last'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -110,8 +109,9 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(vm.lastBackupText),
-                    if (vm.ageBadgeText case final String badge) Text(badge),
+                    Text(vm.lastBackupText, style: settingsTitleStyle(context)),
+                    if (vm.ageBadgeText case final String badge)
+                      Text(badge, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -157,10 +157,16 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (reasonCode != null) Text(reasonCode),
+                if (reasonCode != null)
+                  Text(reasonCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),
@@ -168,11 +174,10 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
           Padding(
             key: const Key('m9s09-notice'),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(notice),
+            child: Text(notice, style: settingsQuietStyle(context)),
           ),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s09-points'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -183,9 +188,10 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(p.label),
-                      Text(p.chainHashText),
-                      if (p.stateLabel case final String state) Text(state),
+                      Text(p.label, style: settingsTitleStyle(context)),
+                      Text(p.chainHashText, style: settingsQuietStyle(context)),
+                      if (p.stateLabel case final String state)
+                        Text(state, style: settingsQuietStyle(context)),
                     ],
                   ),
                 ),
@@ -203,7 +209,12 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(migration.label)),
+                  Expanded(
+                    child: Text(
+                      migration.label,
+                      style: settingsTitleStyle(context),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right),
                 ],
               ),
