@@ -185,6 +185,15 @@ void main() {
       await push.holdings.watchAllocation().first,
       await c.read(operatorHoldingsProvider).watchAllocation().first,
     );
+    // 보유 현황 = 아직 보내지 않지만 같은 창구다 — 상세 · 배분 링크가 화면과 같은 판정으로 선다.
+    final HoldingsOverviewVm overview = await push.holdings
+        .watchHoldingsOverview()
+        .first;
+    expect(overview.allocationLink, isNotNull);
+    expect(
+      overview,
+      await c.read(operatorHoldingsProvider).watchHoldingsOverview().first,
+    );
     expect(
       await journal(push.journal),
       await journal(c.read(operatorJournalProvider)),
