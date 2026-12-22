@@ -4,7 +4,7 @@
 // ① 원천 없음(실행 묶음 `pairingRpc` 없음) = 0대 줄 그대로 · 망 0
 // ② 첫 S06 읽기 = 기다리지 않는다(아직 = 행 · 줄 0) → 목록 한 번(GET `app_device` role viewer) → 0대 = 표본 빈 줄 · 다시 읽기 계기 없음 = 망 0
 // ③ ACTIVE = «연결됨» + 「연결 끊기」(device_id) · REVOKED = «연결 끊김» · 버튼 0 · PENDING = 행 0 · 접속 글자 = 연결 시각 · 서버 접속 시각
-// ④ 실패(캐시 0) = 행 · 줄 0 + 기준 고지 꼬리(망 / 로그인 — 조치가 다르면 다른 글자) · 로그인 전 = 목록도 망 0
+// ④ 실패(캐시 0) = 행 · 줄 0 + 읽기 실패 칸(망 / 로그인 — 조치가 다르면 다른 글자 · 등급 · 🆕 R376) · 로그인 전 = 목록도 망 0
 // ⑤ 끊기(설정 동작) = 서버 한 번 → 목록 다시 읽기 → 행 «연결 끊김» · 끊기 뒤 읽기 실패 = 앞 목록 그대로(캐시) + «HH:MM 에 읽은 것»
 // ⑥ 읽는 중 끊기 = 끝난 뒤 한 번 더(앞선 답을 믿지 않는다)
 // ⑦ 🔴 되울림 0 · `sync_state` 쓰기 0 — 스트림을 듣는 동안 읽기는 계기에만 · 화면 원장 변경 0(total_changes)
@@ -20,6 +20,10 @@
 // ⑬ 처리기 단위 — 티켓을 쓴 ACTIVE 행 = 그 기기 · 원래 만료 · 티켓 버림보다 먼저 · REVOKED 만 = 0 · 만료로 끝남 = 0 · 끊김 = 걷음(읽기 실패 =
 //    그대로) · 새 발급 · clear = 걷음 · 원래 만료 순간 = 스스로 걷음(시계가 앞이면 다시 기다림)
 // ⑭ S06 스트림 — QR → 결과 머리(표본) → 걷힘 = 보통 머리 · 사이에 보통 머리 0
+// 🆕 미결 436(설계 13 §8 R376 · 계약 v1.55) — 다시 시도 = 다시 듣기:
+// ⑮ S06 을 다시 들으면: 마지막 읽기가 실패였을 때만 목록을 한 번 다시 읽고 첫 값은 그 뒤 · 같은 실패여도 첫 값은 온다(버튼이 풀린다) ·
+//    성공이었으면 읽기 0 · 듣는 중의 다른 계기(장부) = 읽기 0 · 처리기 단위 = 본 적 없음 · 성공 · 끝난 뒤 = 0 · 읽는 중 = 그 읽기
+// ⑯ 위젯 — 실패 칸 + 「다시 시도」 → 읽는 동안 버튼 막힘 → 성공 = 칸 사라지고 행이 온다
 
 import 'dart:async';
 import 'dart:convert';
@@ -51,6 +55,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         BiometricPurpose,
         Clock,
         DeviceAccessVm,
+        DeviceListNotice,
         DeviceRow,
         OperatingMode,
         SettingsActionId,
@@ -360,36 +365,40 @@ void main() {
     expect(vm.emptyLabel, isNull);
   });
 
-  test(
-    '④ 실패(캐시 0) = 행 · 줄 0 + 기준 고지 꼬리 — 망 / 서버 = 망 글자 · 로그인 전 = 로그인 글자(목록 망 0)',
-    () async {
-      net.fail = () => http.Response('', 503);
-      final ProviderContainer c = containerOf(await ready(runtime()));
-      final DeviceAccessVm vm = await loaded(c);
-      expect(vm.devices, hasLength(1));
-      expect(vm.emptyLabel, isNull);
-      expect(
-        vm.asOf.label,
-        '기기 기준 2026-12-08 09:00 · 조회 기기 목록을 읽지 못했습니다. $_network',
-      );
-      expect(
-        c.read(operatorPairingProvider)!.viewers.value!.failure,
-        PairingCallFailure.unreachable,
-      );
-      // 로그인 전.
-      files.close();
-      files = openFiles(tempLedgerDir(), clock);
-      net = _Net(signedIn: false);
-      final ProviderContainer out = containerOf(await ready(runtime()));
-      final DeviceAccessVm o = await loaded(out);
-      expect(o.devices, hasLength(1));
-      expect(
-        o.asOf.label,
-        '기기 기준 2026-12-08 09:00 · 조회 기기 목록을 읽지 못했습니다. $_login',
-      );
-      expect(net.reads, isEmpty);
-    },
-  );
+  test('④ 실패(캐시 0) = 행 · 줄 0 + 읽기 실패 칸 — 망 / 서버 = 망 글자 WATCH · 로그인 전 = 로그인 글자 ACT(목록 망 0) · 기준 고지 = 시각만', () async {
+    net.fail = () => http.Response('', 503);
+    final ProviderContainer c = containerOf(await ready(runtime()));
+    final DeviceAccessVm vm = await loaded(c);
+    expect(vm.devices, hasLength(1));
+    expect(vm.emptyLabel, isNull);
+    expect(
+      vm.listNotice,
+      const DeviceListNotice(
+        text: '조회 기기 목록을 읽지 못했습니다. $_network',
+        level: UiLevel.watch,
+      ),
+    );
+    expect(vm.asOf.label, '기기 기준 2026-12-08 09:00');
+    expect(
+      c.read(operatorPairingProvider)!.viewers.value!.failure,
+      PairingCallFailure.unreachable,
+    );
+    // 로그인 전.
+    files.close();
+    files = openFiles(tempLedgerDir(), clock);
+    net = _Net(signedIn: false);
+    final ProviderContainer out = containerOf(await ready(runtime()));
+    final DeviceAccessVm o = await loaded(out);
+    expect(o.devices, hasLength(1));
+    expect(
+      o.listNotice,
+      const DeviceListNotice(
+        text: '조회 기기 목록을 읽지 못했습니다. $_login',
+        level: UiLevel.act,
+      ),
+    );
+    expect(net.reads, isEmpty);
+  });
 
   test(
     '🔴 ⑤ 끊기 = 서버 한 번 → 목록 다시 읽기 → «연결 끊김» · 끊기 뒤 읽기 실패 = 앞 목록 그대로 + 읽은 시각',
@@ -427,10 +436,13 @@ void main() {
           .deviceAccess();
       expect(held.devices, hasLength(3));
       expect(
-        held.asOf.label,
-        '기기 기준 2026-12-08 09:07 · 조회 기기 목록은 12-08 09:00 에 읽은 것입니다. '
-        '지금은 읽지 못했습니다. $_network',
+        held.listNotice,
+        const DeviceListNotice(
+          text: '조회 기기 목록은 12-08 09:00 에 읽은 것입니다. 지금은 읽지 못했습니다. $_network',
+          level: UiLevel.watch,
+        ),
       );
+      expect(held.asOf.label, '기기 기준 2026-12-08 09:07');
     },
   );
 
@@ -1045,6 +1057,212 @@ void main() {
       PairingTicketCardTexts.headlineClaimed,
       PairingTicketCardTexts.headlineIssue,
     ]);
+  });
+
+  group('⑮ 다시 듣기 = 다시 읽기(R376)', () {
+    /// S06 을 새로 듣는다(값 목록 · 구독).
+    (List<DeviceAccessVm>, StreamSubscription<DeviceAccessVm>) listen(
+      OperatorOpsStatusRepository ops,
+    ) {
+      final List<DeviceAccessVm> got = <DeviceAccessVm>[];
+      final StreamSubscription<DeviceAccessVm> s = ops
+          .watchDeviceAccess()
+          .listen(got.add);
+      addTearDown(s.cancel);
+      return (got, s);
+    }
+
+    test(
+      '🔴 실패 뒤 다시 들으면 목록을 한 번 다시 읽는다 · 첫 값 = 그 읽기가 끝난 뒤 · 성공 = 칸 사라짐',
+      () async {
+        net.fail = () => http.Response('', 503);
+        final ProviderContainer c = containerOf(await ready(runtime()));
+        final OperatorOpsStatusRepository ops = c.read(
+          operatorOpsStatusProvider,
+        );
+        final (List<DeviceAccessVm> a, StreamSubscription<DeviceAccessVm> s) =
+            listen(ops);
+        await _until(() => a.isNotEmpty && a.last.listNotice != null);
+        expect(net.reads, hasLength(1));
+        await s.cancel();
+        net.fail = null;
+        final Completer<void> gate = net.gate = Completer<void>();
+        final (List<DeviceAccessVm> b, _) = listen(ops);
+        await _until(() => net.reads.length >= 2);
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        // 읽는 동안 = 값 0(화면은 앞 값을 쥐고 버튼을 막는다).
+        expect(b, isEmpty);
+        net.gate = null;
+        gate.complete();
+        await _until(() => b.isNotEmpty);
+        expect(b.first.listNotice, isNull);
+        expect(b.first.devices, hasLength(3));
+        expect(net.reads, hasLength(2));
+      },
+    );
+
+    test('🔴 다시 읽어도 같은 실패 = 첫 값은 온다(버튼이 풀린다) · 읽기 한 번만', () async {
+      net.fail = () => http.Response('', 503);
+      final ProviderContainer c = containerOf(await ready(runtime()));
+      final OperatorOpsStatusRepository ops = c.read(operatorOpsStatusProvider);
+      final DeviceAccessVm was = await loaded(c);
+      final (List<DeviceAccessVm> b, _) = listen(ops);
+      await _until(() => b.isNotEmpty);
+      expect(b.first.listNotice, was.listNotice);
+      expect(net.reads, hasLength(2));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(net.reads, hasLength(2));
+    });
+
+    test(
+      '🔴 실패 중에 장부가 바뀌면 값은 새로 오되 목록은 다시 읽지 않는다(다시 읽기 = 들을 때 한 번뿐)',
+      () async {
+        net.fail = () => http.Response('', 503);
+        final ProviderContainer c = containerOf(await ready(runtime()));
+        final OperatorOpsStatusRepository ops = c.read(
+          operatorOpsStatusProvider,
+        );
+        await loaded(c);
+        final (List<DeviceAccessVm> b, _) = listen(ops);
+        await _until(() => b.isNotEmpty);
+        expect(net.reads, hasLength(2));
+        // 장부 계기 두 번(1분씩 뒤) — 기준 시각이 새로 온 것으로 «값이 다시 왔다»를 본다.
+        for (final int minute in <int>[1, 2]) {
+          clock.now = clock.now.add(const Duration(minutes: 1));
+          files.sim.execute(
+            'UPDATE sync_state SET operator_epoch = 7 + $minute',
+          );
+          await _until(
+            () => b.last.asOf.label == '기기 기준 2026-12-08 09:0$minute',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(b.last.listNotice, isNotNull);
+        expect(net.reads, hasLength(2));
+      },
+    );
+
+    test('🔴 성공 뒤 다시 들어도 읽기 0(쉼 없는 읽기 0 그대로)', () async {
+      final ProviderContainer c = containerOf(await ready(runtime()));
+      final OperatorOpsStatusRepository ops = c.read(operatorOpsStatusProvider);
+      await loaded(c);
+      for (int i = 0; i < 3; i++) {
+        final (List<DeviceAccessVm> b, StreamSubscription<DeviceAccessVm> s) =
+            listen(ops);
+        await _until(() => b.isNotEmpty);
+        await s.cancel();
+      }
+      expect(net.reads, hasLength(1));
+    });
+
+    test('처리기 단위 — 본 적 없음 · 성공 · 끝난 뒤 = 읽기 0 · 읽는 중 = 그 읽기를 같이 기다린다', () async {
+      OperatorPairing unit() => OperatorPairing(
+        rpc: net.rpcOf(_Wall()),
+        deviceId: () => _devId,
+        epoch: () => 7,
+        ticketTtlMinutes: 15,
+        confirm: () async => true,
+      );
+      final OperatorPairing p = unit();
+      await p.retryViewers();
+      expect(net.reads, isEmpty);
+      net.fail = () => http.Response('', 503);
+      await p.ensureViewers();
+      expect(net.reads, hasLength(1));
+      // 겹친 두 번 = 읽기 하나.
+      final Completer<void> gate = net.gate = Completer<void>();
+      net.fail = null;
+      int done = 0;
+      final Future<void> one = p.retryViewers().then((_) => done++);
+      final Future<void> two = p.retryViewers().then((_) => done++);
+      await _until(() => net.reads.length >= 2);
+      expect(done, 0);
+      gate.complete();
+      net.gate = null;
+      await Future.wait(<Future<void>>[one, two]);
+      expect(net.reads, hasLength(2));
+      expect(p.viewers.value!.failure, isNull);
+      await p.retryViewers();
+      expect(net.reads, hasLength(2));
+      p.dispose();
+      final OperatorPairing gone = unit();
+      net.fail = () => http.Response('', 503);
+      await gone.ensureViewers();
+      gone.dispose();
+      final int n = net.reads.length;
+      await gone.retryViewers();
+      expect(net.reads, hasLength(n));
+    });
+  });
+
+  group('⑯ 위젯 — S06 읽기 실패 칸(R376)', () {
+    testWidgets('🔴 실패 칸 + 「다시 시도」 → 읽는 동안 버튼 막힘 → 성공 = 칸 사라지고 행이 온다', (
+      WidgetTester tester,
+    ) async {
+      net.fail = () => http.Response('', 503);
+      final OperatorRuntime rt = runtime();
+      final ProviderContainer c = ProviderContainer(
+        overrides: operatorShellOverrides(rt),
+      );
+      files.sim.execute(
+        'INSERT INTO onboarding_choice (id, operating_mode, chosen_at, committed_at) VALUES (1, ?, ?, ?)',
+        <Object?>[
+          OperatingMode.autoTrade.wire,
+          clock.nowUtc().toIso8601String(),
+          clock.nowUtc().toIso8601String(),
+        ],
+      );
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: const AutoAlphaQuantOperatorApp(shell: true),
+        ),
+      );
+      await tester.pump();
+      writeSimMode(files.sim, clock);
+      final EngineBoot b = await tester.runAsync(
+        () => bootEngine(files, clock: clock),
+      ) as EngineBoot;
+      rt.view.value = operatorViewOf(b, files);
+      files.sim.execute(
+        "INSERT INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) VALUES ('SUPABASE', NULL, 'OK', 7, '2026-12-08T00:00:00.000Z')",
+      );
+      await tester.pump();
+      await tester.pump();
+      c.read(shellLinkOpenerProvider).open(AppRoutes.settingsDevices);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('조회 기기 목록을 읽지 못했습니다. $_network'), findsOneWidget);
+      expect(find.byKey(const Key('m9s06-empty')), findsNothing);
+      expect(find.text('태블릿'), findsNothing);
+      final Finder retry = find.byKey(const Key('m9s06-list-retry'));
+      expect(tester.widget<OutlinedButton>(retry).onPressed, isNotNull);
+      net.fail = null;
+      final Completer<void> gate = net.gate = Completer<void>();
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await _settle(tester);
+      // 읽는 동안: 앞 값 그대로 · 버튼 막힘.
+      expect(net.reads, hasLength(2));
+      expect(find.byKey(const Key('m9s06-loading')), findsNothing);
+      expect(tester.widget<OutlinedButton>(retry).onPressed, isNull);
+      net.gate = null;
+      gate.complete();
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('m9s06-list-notice')), findsNothing);
+      expect(find.text('태블릿'), findsOneWidget);
+      expect(net.reads, hasLength(2));
+      expect(net.rpc, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      c.dispose();
+    });
   });
 
   group('⑫ 위젯 — S06 QR 카드가 클레임 뒤 닫힌다(R365)', () {

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.54.0",
+    "contract_version": "1.55.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -31,7 +31,8 @@
         "expires_text": null
       },
       "empty_label": "연결된 조회 전용 기기가 없습니다.",
-      "locked_label": null
+      "locked_label": null,
+      "list_notice": null
     }
   ]
 }

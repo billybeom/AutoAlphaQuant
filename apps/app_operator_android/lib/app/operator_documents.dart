@@ -19,6 +19,7 @@ import 'package:core_engine/core_engine.dart'
         emergencyCardVmOf,
         handbookIndexOf,
         handbookPageOf,
+        kHandbookLiveStaleAfter,
         p0sExposureMap,
         p0sRuleFingerprint,
         runbookIndexVmOf,
@@ -44,6 +45,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import 'operator_reread.dart' show rereadBeforeStale;
 import 'operator_runtime.dart' show OperatorRuntime;
 import 'operator_view.dart' show OperatorView;
 
@@ -169,10 +171,11 @@ class OperatorHandbookRepository implements HandbookRepository {
         }
         return;
       }
-      sub = watchLedgerQuery<T>(
-        v.db,
-        kHandbookLiveWatchedTables,
-        now,
+      // 🆕 R371(미결 452) — «현재 상태» 관측 = 읽은 순간 · 표가 그대로여도 기한 전에 다시 읽는다.
+      sub = rereadBeforeStale<T>(
+        () => watchLedgerQuery<T>(v.db, kHandbookLiveWatchedTables, now),
+        clock: _rt.clock,
+        staleAfter: kHandbookLiveStaleAfter,
       ).listen(put, onError: fail);
     }
 

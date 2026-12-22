@@ -30,6 +30,8 @@
 // 🆕 미결 438 ⓑ(계약 v1.54 · 01 §62 K507 · 설계 13 §8 R368) — 연결 결과 한 줄: 티켓을 쓴 행이 ACTIVE 면 그 기기 · 티켓의 원래 만료를
 //    [claimed] 로 쥔다(S06 카드 머리 «연결됐습니다» · 글자 = 엔진) · 버림 = 원래 만료 · 새 발급 · [clear] · 성공한 읽기에 그 기기가 더는
 //    ACTIVE 가 아님(끊김) · 끊긴 행만 있으면 쥐지 않는다(연결됐다고 말하지 않는다) · 메모리만 · 새 수치 0.
+// 🆕 미결 436(계약 v1.55 · 01 §63 K513 · 설계 13 §8 R376) — 다시 읽기 [retryViewers] = S06 을 다시 들을 때(화면 «다시 시도») · 마지막
+//    읽기가 실패였을 때만 한 번(그 밖 = 0 — 쉼 없는 읽기 0 그대로) · 읽는 중이면 그 읽기를 같이 기다린다.
 
 import 'dart:async';
 
@@ -182,6 +184,15 @@ class OperatorPairing {
       _looked = true;
       _start();
     }
+    return _reading ?? Future<void>.value();
+  }
+
+  /// 🆕 미결 436(R376) — 마지막 읽기가 실패였으면 지금 한 번 다시 읽고 끝까지 기다린다(읽는 중 = 그 읽기 · 실패 아님 · 아직 = 0).
+  Future<void> retryViewers() {
+    if (_disposed || _viewers.value?.failure == null) {
+      return Future<void>.value();
+    }
+    if (_reading == null) _start();
     return _reading ?? Future<void>.value();
   }
 
