@@ -4,6 +4,8 @@
 
 import 'dart:io';
 
+import 'package:app_operator_android/app/operator_clock.dart'
+    show OperatorScreenClock;
 import 'package:app_operator_android/app/operator_documents.dart';
 import 'package:app_operator_android/app/operator_incident.dart';
 import 'package:app_operator_android/app/operator_journal.dart';
@@ -855,7 +857,9 @@ void main() {
       container.read(analyticsClockProvider),
       container.read(settingsClockProvider),
     ]) {
-      expect(identical(c, clock), true);
+      // 🆕 R371 — 화면 시계(박자마다 새 객체) = 시각은 실행 묶음의 시계 그대로.
+      expect(c, isA<OperatorScreenClock>());
+      expect((c as OperatorScreenClock).nowUtc(), clock.nowUtc());
     }
     final Object link = container.read(shellLinkOpenerProvider);
     for (final Object l in <Object>[
