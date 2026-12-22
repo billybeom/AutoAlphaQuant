@@ -11,11 +11,15 @@
 //    닫힘 글자 · 첫 값 전 = `ModeMarkerText.unknown`) — 발동은 아직 없다(01 §8 미결 412).
 //    알림 확인 = 버튼 부재(null — 뷰어 창구 = 운영 폰 전용) · 미리보기(S7-6c) = null(T-4). 판정이 틀려도 소비기가 «다른 실행 모드» ·
 //    옛 세대를 거부한다(R274 A3 · R277 VC5).
+// 🆕 R370(01 §8 미결 403) 시계 칸 넷 = 화면 시계 하나(`viewerScreenClockProvider`) — 읽기 주기마다 새 객체라 듣는 화면이 신선도를 다시
+//    판정한다(`viewer_clock.dart`).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show AppRoutes, Clock, OpsSlotIds;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:read_model_client/read_model_client.dart'
+    show ViewerServerClock;
 import 'package:ui_analytics/ui_analytics.dart'
     show
         AnnualReviewScreen,
@@ -70,11 +74,13 @@ import 'package:ui_shell/ui_shell.dart'
         shellPlatformProvider,
         shellRouteBodiesProvider;
 
+import 'viewer_clock.dart'
+    show viewerScreenClockProvider, viewerServerClockProvider;
 import 'viewer_commands.dart' show ViewerCommandMarker, viewerBlindReviewBody;
 
 /// 기기 벽시계(`DateTime.now`) — 🆕 R351 신뢰 시각(`ViewerServerClock`)의 감시값(잠듦 · 시계 바꿈을 본다 · 시각 원천 아님 · 392).
-/// 🔵 화면 시계 칸 = `ViewerFreshnessClock`(🆕 R357 `viewerScopeOf`) —이 시계를 화면 칸에 바로 넣지 않는다(시험만). 카운트다운은 엔진 값을
-/// 그대로 그린다(README §3).
+/// 🔵 화면 시계 칸 = `ViewerFreshnessClock`(🆕 R370 `viewerScreenClockProvider`) — 이 시계를 화면 칸에 바로 넣지 않는다. 카운트다운은 엔진
+/// 값을 그대로 그린다(README §3).
 final class ViewerDeviceClock implements Clock {
   /// 만든다.
   const ViewerDeviceClock();
@@ -148,30 +154,41 @@ final ShellRouteBodies viewerRouteBodies = ShellRouteBodies(
   home: (BuildContext _) => const OpsHome(),
 );
 
-/// 셸 칸 — 플랫폼 · 본문 · 시계 · 링크 열기 · 셸 명령 칸(알림 확인 · 미리보기 = 버튼 부재 · 킬스위치 칸 = 판정 표지).
-List<Override> viewerShellOverrides({required Clock clock}) => <Override>[
-  shellPlatformProvider.overrideWithValue(ShellPlatform.iosViewer),
-  shellRouteBodiesProvider.overrideWithValue(viewerRouteBodies),
-  // 시계 — 화면 패키지마다 칸이 따로다(같은 원천).
-  shellClockProvider.overrideWithValue(clock),
-  journalClockProvider.overrideWithValue(clock),
-  analyticsClockProvider.overrideWithValue(clock),
-  settingsClockProvider.overrideWithValue(clock),
-  // 링크 열기 — 셸 내비게이터 하나로(운영 앱과 같은 길).
-  journalLinkOpenerProvider.overrideWith(
-    (Ref ref) => ref.watch(shellLinkOpenerProvider),
-  ),
-  analyticsLinkOpenerProvider.overrideWith(
-    (Ref ref) => ref.watch(shellLinkOpenerProvider),
-  ),
-  settingsLinkOpenerProvider.overrideWith(
-    (Ref ref) => ref.watch(shellLinkOpenerProvider),
-  ),
-  // 알림 확인(운영 폰 전용) · 미리보기(T-4) = null(버튼 부재) — 🆕 R354 명령 판정 칸 = `viewerCommandOverrides`.
-  shellAlertCommandApiProvider.overrideWithValue(null),
-  analyticsWhatIfApiProvider.overrideWithValue(null),
-  shellOpsSlotBuilderProvider.overrideWithValue(viewerOpsSlot),
-];
+/// 셸 칸 — 플랫폼 · 본문 · 시계 · 링크 열기 · 셸 명령 칸(알림 확인 · 미리보기 = 버튼 부재 · 킬스위치 칸 = 판정 표지) ·
+/// [serverClock] = 신뢰 시각 하나(🆕 R370 화면 시계 칸 넷 · 까닭 줄이 함께 본다).
+List<Override> viewerShellOverrides({required ViewerServerClock serverClock}) =>
+    <Override>[
+      shellPlatformProvider.overrideWithValue(ShellPlatform.iosViewer),
+      shellRouteBodiesProvider.overrideWithValue(viewerRouteBodies),
+      // 시계 — 화면 패키지마다 칸이 따로다(같은 원천) · 🆕 R370 박자마다 새 객체를 따라간다(403).
+      viewerServerClockProvider.overrideWithValue(serverClock),
+      shellClockProvider.overrideWith(
+        (Ref ref) => ref.watch(viewerScreenClockProvider),
+      ),
+      journalClockProvider.overrideWith(
+        (Ref ref) => ref.watch(viewerScreenClockProvider),
+      ),
+      analyticsClockProvider.overrideWith(
+        (Ref ref) => ref.watch(viewerScreenClockProvider),
+      ),
+      settingsClockProvider.overrideWith(
+        (Ref ref) => ref.watch(viewerScreenClockProvider),
+      ),
+      // 링크 열기 — 셸 내비게이터 하나로(운영 앱과 같은 길).
+      journalLinkOpenerProvider.overrideWith(
+        (Ref ref) => ref.watch(shellLinkOpenerProvider),
+      ),
+      analyticsLinkOpenerProvider.overrideWith(
+        (Ref ref) => ref.watch(shellLinkOpenerProvider),
+      ),
+      settingsLinkOpenerProvider.overrideWith(
+        (Ref ref) => ref.watch(shellLinkOpenerProvider),
+      ),
+      // 알림 확인(운영 폰 전용) · 미리보기(T-4) = null(버튼 부재) — 🆕 R354 명령 판정 칸 = `viewerCommandOverrides`.
+      shellAlertCommandApiProvider.overrideWithValue(null),
+      analyticsWhatIfApiProvider.overrideWithValue(null),
+      shellOpsSlotBuilderProvider.overrideWithValue(viewerOpsSlot),
+    ];
 
 /// 셸 운영 칸 — 킬스위치 칸 = 명령 판정 표지(🆕 R354 · 누를 것 0 · 발동 = 412) · 그 밖 칸 = 빈 자리.
 ///

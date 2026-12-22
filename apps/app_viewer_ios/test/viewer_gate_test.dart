@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:app_viewer_ios/viewer_app.dart';
 import 'package:app_viewer_ios/viewer_assembly.dart';
-import 'package:app_viewer_ios/viewer_shell.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:read_model_client/read_model_client.dart';
 import 'package:ui_shell/ui_shell.dart' show ShellBandOverlay, ShellRoot;
 
+import 'support/viewer_clocks.dart';
 import 'support/viewer_commands.dart';
 import 'support/viewer_sources.dart';
 
@@ -43,7 +43,7 @@ Future<_GateFeed> _pump(WidgetTester tester) async {
             source: StallSource(),
             mode: viewerScreenModeBeforeKnown,
           ),
-          clock: const ViewerDeviceClock(),
+          serverClock: anchoredClock(),
           commands: stallCommands(),
         ),
         viewerGateProvider.overrideWith((Ref ref) => gate.stream),
