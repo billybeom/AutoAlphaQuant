@@ -1062,7 +1062,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BF. 🆕 계약 v1.54 (2026-12-22 · X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리) — 이름 5
 
-`contractVersion` = **`1.54.0`**. 상태 = 🔄 PR [#445](https://github.com/billybeom/AutoAlphaQuant/pull/445) 열림(R368). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §62 · 13 §8 R368 · 01 §8 미결 427 · 438).
+`contractVersion` = **`1.54.0`**. 상태 = ✅ 병합 PR [#445](https://github.com/billybeom/AutoAlphaQuant/pull/445) squash `690c831b`(R368). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §62 · 13 §8 R368 · 01 §8 미결 427 · 438).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1071,3 +1071,14 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BF-3 | 🆕 엔진 core `PairingTicketCardTexts.headlineClaimed` · `DevicePairingFacts.claimedUntilUtc` | core `ops/device_pairing.dart` · 연결 결과 한 줄 · 그 끝(쓰인 티켓의 원래 서버 만료) |
 | BF-4 | 🆕 엔진 운영 앱 `PairingClaim` · `OperatorPairing.claimed` | 운영 앱 `app/operator_pairing.dart` · 방금 이 폰의 QR 로 연결된 기기(메모리만) |
 | BF-5 | 엔진 core `X1EmergencyRestoreCodes`(이름 그대로) | core `migration/x1_emergency_restore_codes.dart` · 값 = BF-1 |
+
+## BG. 🆕 계약 v1.55 (2026-12-22 · S06 조회 기기 목록 읽기 실패 칸) — 이름 4
+
+`contractVersion` = **`1.55.0`**. 상태 = 🔄 PR [#450](https://github.com/billybeom/AutoAlphaQuant/pull/450) 열림(R376). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §63 · 13 §8 R376 · 01 §8 미결 436).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BG-1 | 🆕 `DeviceListNotice`(`text` · `level`) | `dto/ops.dart` · S06 조회 기기 목록을 지금 읽지 못했을 때의 한 칸(글자 · 등급 = 엔진 · 까닭 코드 0) |
+| BG-2 | 🆕 `DeviceAccessVm.listNotice`(JSON `list_notice`) | `dto/ops.dart` · null = 읽었거나 아직(칸 부재) |
+| BG-3 | 🆕 `FixturePaths.m9DeviceAccessListFailed`(`m9/device_access_list_failed.json`) · `m9DeviceAccessListHeld`(`m9/device_access_list_held.json`) | `fixtures/fixture_paths.dart` · 한 번도 못 읽음 · 앞서 읽은 목록 |
+| BG-4 | 🆕 엔진 운영 앱 `OperatorPairing.retryViewers` | 운영 앱 `app/operator_pairing.dart` · S06 을 다시 들을 때 — 마지막 읽기가 실패였으면 한 번 다시 읽는다 |

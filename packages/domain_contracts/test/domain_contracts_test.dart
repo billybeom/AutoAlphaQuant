@@ -106,7 +106,8 @@ void main() {
     //    글자 카탈로그 1 · 주석 정정 · 픽스처 416(신설 1) · C-84 · core · data_sync 한 PR.
     // 🔵 '1.53.0'(뷰어 명령 소비 알림 · 01 §61) — 알림 +2(47) · 픽스처 416(버전 줄만) · C-85 · core 등급 · 글자 · 운영 앱 발행 한 PR.
     // 🔵 '1.54.0'(X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리 · 01 §62) — 사전 +1(5) · 픽스처 418(신설 2) · C-86 · core · 운영 앱 한 PR.
-    expect(contractVersion, '1.54.0');
+    // 🔵 '1.55.0'(S06 조회 기기 목록 읽기 실패 칸 · 01 §63) — DTO +1 · 칸 +1 · 픽스처 420(신설 2 · 개정 6) · C-87 · core · 운영 앱 · ui_settings 한 PR.
+    expect(contractVersion, '1.55.0');
     expect(schemaVersion, 1);
     expect(hashFormatVersion, 1);
     // 🔴 draft 표식이 남아 있으면 화면이 «필드명을 굳혀도 되는가»를 판단할 수 없다.
