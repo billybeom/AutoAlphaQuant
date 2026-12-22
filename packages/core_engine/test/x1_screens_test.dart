@@ -126,6 +126,33 @@ MigrationGateFacts _gf({
 );
 
 void main() {
+  test('🆕 R367 — 재발급 칸 글자 = 항목마다 다른 안내 · 버튼 이름을 그대로 가리킨다 · 하십시오체 · 줄표 0', () {
+    final List<ReissueItem> secret = ReissueItem.values
+        .where((ReissueItem i) => i.hasSecret)
+        .toList();
+    final List<String> guides = <String>[
+      for (final ReissueItem i in secret) X1ScreenTexts.reissueStoreGuide(i),
+    ];
+    expect(guides.toSet(), hasLength(secret.length));
+    for (final String g in guides) {
+      expect(g, contains('«${X1ScreenTexts.reissueStoreButton}»'));
+    }
+    expect(
+      X1ScreenTexts.reissueStored,
+      contains('«${X1ScreenTexts.reissueRecord}»'),
+    );
+    for (final String s in <String>[
+      ...guides,
+      X1ScreenTexts.reissueStored,
+      X1ScreenTexts.reissueIncomplete,
+      X1ScreenTexts.reissueUnfinished,
+    ]) {
+      expect(s, endsWith('.'));
+      expect(s, isNot(contains('—')));
+      expect(RegExp(r'(니다|십시오)\.$').hasMatch(s), isTrue, reason: s);
+    }
+  });
+
   group('옛 폰 — 차례 · 시작 전', () {
     test('기기 id 없음 → 모의 → 안내 → 깨짐 = 행 0 · 동작 0 · 코드', () {
       final List<(X1PlanWizardFacts, String?, UiLevel)> cases =
