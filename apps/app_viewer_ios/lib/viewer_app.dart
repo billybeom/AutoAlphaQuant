@@ -8,6 +8,8 @@
 // 🔴 앞 값이 선 뒤의 오류 = 앞 값 그대로(망이 끊겼다고 본문을 치우지 않는다 — R294) + 그 오류의 글자를 배너로(본문 위 · 다음 읽기가
 //    되면 걷힌다 · 폐기 · 연결 없음은 저절로 풀리지 않으므로 말없이 낡은 본문만 두지 않는다).
 // 🔴 읽기는 원천이 주기로 되풀이한다(15초 · 오류 뒤에도) — 이 화면에 «다시 시도» 단추를 두지 않는다.
+// 🆕 R370(01 §8 미결 403 · 426) 본문이 서 있는 동안 화면 시계의 박자(`ViewerClockBeat`)가 돈다 — 엔진이 멈춰 행이 그대로여도 화면이 신선도를
+//    다시 판정한다. 시각 까닭 한 줄(계약 `ViewerClockText`) = 게이트 배너 아래 · 본문 위(없으면 자리 0 · 읽기가 풀면 사라진다).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show UiLevel, ViewerGateNotice, ViewerGateText;
@@ -22,6 +24,8 @@ import 'package:read_model_client/read_model_client.dart'
         ViewerReadModels;
 import 'package:ui_shell/ui_shell.dart'
     show AaqTheme, ShellBandOverlay, ShellRoot;
+
+import 'viewer_clock.dart' show ViewerClockBeat, viewerClockNoticeProvider;
 
 /// 뷰어 읽기 창구 묶음 — 조립(`main`)이 넣는다.
 final Provider<ViewerReadModels> viewerReadModelsProvider =
@@ -106,29 +110,54 @@ class ViewerGateRoot extends ConsumerWidget {
   }
 }
 
-/// 본문 — 배너(있으면) 아래 셸(모드 띠 포함).
+/// 본문 — 줄(게이트 배너 · 🆕 R370 시각 까닭 — 있으면) 아래 셸(모드 띠 포함) · 화면 시계의 박자가 함께 산다(403).
 class _Body extends StatelessWidget {
   const _Body(this.banners);
 
   final List<ViewerGateNotice> banners;
 
-  // 🔵 배너가 오가도 셸 자리는 같다(열 · 키 고정) — 셸이 다시 만들어지지 않는다(보던 화면 그대로).
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
+  Widget build(BuildContext context) =>
+      ViewerClockBeat(child: _BodyLines(banners));
+}
+
+/// 줄 + 셸.
+class _BodyLines extends ConsumerWidget {
+  const _BodyLines(this.banners);
+
+  final List<ViewerGateNotice> banners;
+
+  // 🔵 줄이 오가도 셸 자리는 같다(열 · 키 고정) — 셸이 다시 만들어지지 않는다(보던 화면 그대로).
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ViewerGateNotice? clock = ref.watch(viewerClockNoticeProvider);
+    final List<(String, ViewerGateNotice)> lines = <(String, ViewerGateNotice)>[
       for (final (int i, ViewerGateNotice n) in banners.indexed)
-        ViewerGateBanner(n, key: ValueKey<String>('v00-gate-banner-$i')),
-      Expanded(
-        key: const Key('v00-gate-body'),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: banners.isNotEmpty,
-          child: const ShellBandOverlay(child: ShellRoot()),
+        ('v00-gate-banner-$i', n),
+      if (clock != null) ('v00-clock-notice', clock),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final (int i, (String key, ViewerGateNotice n)) in lines.indexed)
+          // 화면 위 여백(노치)은 첫 줄만 진다.
+          MediaQuery.removePadding(
+            key: ValueKey<String>(key),
+            context: context,
+            removeTop: i > 0,
+            child: ViewerGateBanner(n),
+          ),
+        Expanded(
+          key: const Key('v00-gate-body'),
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: lines.isNotEmpty,
+            child: const ShellBandOverlay(child: ShellRoot()),
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// 게이트 글자 한 줄 — 본문 대신(게이트 전 · `incompatible`).
@@ -171,7 +200,7 @@ class ViewerGateNoticeView extends StatelessWidget {
   }
 }
 
-/// 게이트 글자 배너 — 본문 위 한 줄(`degraded` · 앞 값 뒤 오류).
+/// 게이트 글자 배너 — 본문 위 한 줄(`degraded` · 앞 값 뒤 오류 · 🆕 R370 시각 까닭).
 class ViewerGateBanner extends StatelessWidget {
   /// 만든다.
   const ViewerGateBanner(this.notice, {super.key});

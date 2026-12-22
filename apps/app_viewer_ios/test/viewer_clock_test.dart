@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:app_viewer_ios/viewer_app.dart' show viewerReadModelsProvider;
 import 'package:app_viewer_ios/viewer_assembly.dart';
+import 'package:app_viewer_ios/viewer_clock.dart' show viewerClockBeatProvider;
 import 'package:domain_contracts/domain_contracts.dart' show Clock;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,29 @@ Future<void> _firstGate(ProviderContainer c) => c
     .then<void>((_) {}, onError: (Object _) {});
 
 void main() {
+  test('🆕 R370 박자 하나 → 칸 넷 = 새 객체(화면이 다시 판정) · 시각 = 같은 신뢰 시각', () {
+    final (ProviderContainer c, List<Clock> before) = _assembled(
+      _backend(<http.BaseRequest>[]),
+    );
+    addTearDown(c.dispose);
+    c.read(viewerClockBeatProvider.notifier).state++;
+    final List<Clock> after = <Clock>[
+      c.read(shellClockProvider),
+      c.read(journalClockProvider),
+      c.read(analyticsClockProvider),
+      c.read(settingsClockProvider),
+    ];
+    for (final Clock k in after) {
+      expect(identical(k, before.first), isFalse);
+      expect(k, isNot(before.first), reason: '같음 비교도 다르다(알림 근거)');
+      expect(identical(k, after.first), isTrue);
+      expect(
+        (k as ViewerFreshnessClock).source,
+        same((before.first as ViewerFreshnessClock).source),
+      );
+    }
+  });
+
   test('시계 칸 넷 = 같은 ViewerFreshnessClock 하나 · 읽기 전 = 모름(오래됨 쪽)', () {
     final (ProviderContainer c, List<Clock> clocks) = _assembled(
       _backend(<http.BaseRequest>[]),

@@ -1381,6 +1381,8 @@ void main() {
         ViewerCommandApi(rest, mode: RunMode.live).pollInterval,
       );
       expect(ViewerReadSource(rest).pollInterval, const Duration(seconds: 15));
+      // 🆕 R370 뷰어 화면 시계의 박자가 쓰는 상수 = 같은 값(403).
+      expect(kViewerReadPollInterval, ViewerReadSource(rest).pollInterval);
     });
 
     test('듣기 전 = 요청 0 · 듣자마자 한 번(주기를 기다리지 않는다)', () async {

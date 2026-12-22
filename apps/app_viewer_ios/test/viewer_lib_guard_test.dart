@@ -33,6 +33,7 @@ void main() {
         'main.dart',
         'viewer_app.dart',
         'viewer_assembly.dart',
+        'viewer_clock.dart',
         'viewer_read_models.dart',
         'viewer_run_mode.dart',
         'viewer_shell.dart',

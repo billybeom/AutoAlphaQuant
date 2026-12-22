@@ -68,13 +68,14 @@ final RegExp _serverCode = RegExp(r'^(PGRST\d{3}|[0-9A-Z]{5})$');
 /// [_serverCode] 가 «물음이 서버 꼴과 맞지 않는다»를 뜻하는 상태(표 · 열 · 형 · 스키마).
 const Set<int> _kSchemaStatuses = <int>{400, 404, 406};
 
+/// 읽기 주기 — [ViewerReadSource.pollInterval] 의 기본값(R277 VC7 · R294) · 🆕 R370 뷰어 앱의 화면 시계 주기도 이 값을 쓴다
+/// (01 §8 미결 403 — 새 수치 0 · 읽기보다 잦게 볼 까닭이 없다).
+const Duration kViewerReadPollInterval = Duration(seconds: 15);
+
 /// 🆕 뷰어 읽기 원천 실물 — 원천 = [ViewerRest](같은 세션).
 final class ViewerReadSource implements ReadModelSource {
   /// 만든다 — [pollInterval] = [watch] 가 다시 읽는 간격(`ViewerCommandApi.pollInterval` 과 같은 기본값 · R277 VC7).
-  ViewerReadSource(
-    this._rest, {
-    this.pollInterval = const Duration(seconds: 15),
-  });
+  ViewerReadSource(this._rest, {this.pollInterval = kViewerReadPollInterval});
 
   final ViewerRest _rest;
 

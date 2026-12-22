@@ -61,7 +61,9 @@ export 'src/supabase/viewer_command_gate.dart'
 export 'src/supabase/viewer_pairing_client.dart'
     show ViewerPairingClient, ViewerPairingOutcome, ViewerPairingResult;
 // 🆕 R294(설계 13 §8 R277 VC10) — 뷰어 읽기 원천 실물(PostgREST select · 나눠 읽기 · 주기 watch · Realtime 0).
-export 'src/supabase/viewer_read_source.dart' show ViewerReadSource;
+//    🆕 R370 읽기 주기 상수(뷰어 앱 화면 시계 주기가 같은 값 · 01 §8 미결 403).
+export 'src/supabase/viewer_read_source.dart'
+    show ViewerReadSource, kViewerReadPollInterval;
 // 🆕 R277 — 뷰어 PostgREST 얇은 호출기(`http` · 공개 키 + 접근 토큰 · 401/403 = 토큰 새로 한 번).
 export 'src/supabase/viewer_rest.dart'
     show ViewerRest, ViewerRestFailure, ViewerRestResult;
