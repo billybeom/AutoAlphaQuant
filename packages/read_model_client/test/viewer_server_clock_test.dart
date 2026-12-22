@@ -400,6 +400,126 @@ void main() {
     });
   });
 
+  group('🆕 R370 까닭 한 줄(426) — notice · noticeChanges', () {
+    late Duration mono;
+    late _Wall wall;
+    late ViewerServerClock clock;
+
+    setUp(() {
+      mono = _sec(50);
+      wall = _Wall(_server);
+      clock = ViewerServerClock(wall: wall, monotonic: () => mono);
+    });
+
+    /// 왕복 0 인 응답 하나(신뢰 시각 = `Date` + 1초).
+    bool observe([String date = _serverDate]) => clock.observe(
+      statusCode: 200,
+      dateHeader: date,
+      sentAt: mono,
+      receivedAt: mono,
+    );
+
+    void pass(Duration d) {
+      mono += d;
+      wall.now = wall.now.add(d);
+    }
+
+    test('🔴 모름 셋(기준점 없음 · 10분 넘음 · 잠듦) = 서버 시각 모름 · 기준점 = 말할 것 없음', () {
+      expect(clock.notice, same(ViewerClockText.serverTimeUnknown));
+      observe();
+      expect(clock.notice, isNull);
+      pass(kViewerTimeMaxAge);
+      expect(clock.notice, isNull);
+      pass(const Duration(milliseconds: 1));
+      expect(clock.notice, same(ViewerClockText.serverTimeUnknown));
+      observe();
+      wall.now = wall.now.add(_sec(3)); // 벽시계만 흐름
+      expect(clock.trustedNowUtc(), isNull);
+      expect(clock.notice, same(ViewerClockText.serverTimeUnknown));
+    });
+
+    test('기기 시계 차이 문턱 = kViewerTimeMaxAge(넘을 때만) · 앞 · 뒤 · 시각은 그대로 안다', () {
+      final DateTime trusted = _server.add(_sec(1));
+      for (final (Duration ahead, ViewerGateNotice? want)
+          in <(Duration, ViewerGateNotice?)>[
+            (kViewerTimeMaxAge, null),
+            (-kViewerTimeMaxAge, null),
+            (
+              kViewerTimeMaxAge + const Duration(milliseconds: 1),
+              ViewerClockText.deviceClockOff,
+            ),
+            (
+              -kViewerTimeMaxAge - const Duration(milliseconds: 1),
+              ViewerClockText.deviceClockOff,
+            ),
+          ]) {
+        wall.now = trusted.add(ahead);
+        expect(observe(), isTrue);
+        expect(clock.anchor!.deviceAhead, ahead);
+        expect(clock.notice, same(want), reason: '$ahead');
+        expect(clock.trustedNowUtc(), trusted);
+      }
+    });
+
+    test('모름이 먼저 — 기기 시계가 다른 채로 기한이 넘으면 «서버 시각 모름»', () {
+      wall.now = _server.add(const Duration(hours: 2));
+      observe();
+      expect(clock.notice, same(ViewerClockText.deviceClockOff));
+      pass(kViewerTimeMaxAge + const Duration(milliseconds: 1));
+      expect(clock.notice, same(ViewerClockText.serverTimeUnknown));
+    });
+
+    test(
+      'noticeChanges = 새 기준점이 까닭을 바꿀 때만(같은 까닭 · 버린 표본 = 0) · 듣는 이 여럿',
+      () async {
+        int a = 0;
+        int b = 0;
+        final StreamSubscription<void> sa = clock.noticeChanges.listen(
+          (_) => a++,
+        );
+        final StreamSubscription<void> sb = clock.noticeChanges.listen(
+          (_) => b++,
+        );
+        Future<void> settled() => Future<void>.delayed(Duration.zero);
+
+        expect(observe('garbage'), isFalse);
+        await settled();
+        expect(a, 0, reason: '버린 표본');
+        observe();
+        await settled();
+        expect(a, 1, reason: '모름 → 없음');
+        observe();
+        await settled();
+        expect(a, 1, reason: '없음 → 없음');
+        wall.now = wall.now.add(const Duration(hours: 1));
+        await settled();
+        expect(a, 1, reason: '모름이 되는 순간 = 알리지 않는다(주기 몫)');
+        observe();
+        await settled();
+        expect(a, 2, reason: '모름 → 기기 시계 차이');
+        observe();
+        await settled();
+        expect(a, 2);
+        wall.now = _server;
+        observe();
+        await settled();
+        expect(a, 3, reason: '모름 → 없음');
+        expect(b, 3);
+        await sa.cancel();
+        observe();
+        wall.now = wall.now.add(const Duration(hours: 1));
+        observe();
+        await settled();
+        expect(a, 3, reason: '그만 들음');
+        expect(b, 4);
+        await sb.cancel();
+        // 듣는 이가 없어도 던지지 않는다.
+        wall.now = _server;
+        expect(observe(), isTrue);
+      },
+    );
+  });
+
   group('ViewerFreshnessClock — 화면 시계 칸', () {
     late Duration mono;
     late _Wall wall;
