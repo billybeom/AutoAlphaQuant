@@ -1051,7 +1051,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BE. 🆕 계약 v1.53 (2026-12-22 · 뷰어 명령 소비 알림 둘) — 이름 4
 
-`contractVersion` = **`1.53.0`**. 상태 = 🔄 PR [#444](https://github.com/billybeom/AutoAlphaQuant/pull/444) 열림(R366). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §61 · 13 §8 R366 · 01 §8 미결 433 · 434).
+`contractVersion` = **`1.53.0`**. 상태 = ✅ 병합 PR [#444](https://github.com/billybeom/AutoAlphaQuant/pull/444) squash `5bf9d43b`(R366). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §61 · 13 §8 R366 · 01 §8 미결 433 · 434).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1059,3 +1059,15 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BE-2 | 🆕 엔진 운영 앱 `commandConsumeAlerts` · `commandConsumeAlertCodes` · `kCommandPullBlockingFailures` · `kCommandConsumeAlertSource`(`command_consume`) | 운영 앱 `engine/command_wiring.dart`(순수 매핑 + 적기 · R362 `commandAckAlerts` 를 넓힘) |
 | BE-3 | 🆕 엔진 core `OperationsConfig.commandPullForegroundSeconds` · `commandPullForeground` | core `ops/operations_config.dart` · 운영 설정 `commands.pull_foreground_seconds`(434 ⓐ · 계약 밖 · SPEC 02 §4 v2.50) |
 | BE-4 | 🆕 엔진 운영 앱 `operatorPullForeground` | 운영 앱 `platform/bootstrap.dart` · 실 기기 앞 화면 당김 간격(없음 · 실패 = `kCommandPullForeground` 2분) |
+
+## BF. 🆕 계약 v1.54 (2026-12-22 · X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리) — 이름 5
+
+`contractVersion` = **`1.54.0`**. 상태 = 🔄 PR [#445](https://github.com/billybeom/AutoAlphaQuant/pull/445) 열림(R368). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §62 · 13 §8 R368 · 01 §8 미결 427 · 438).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BF-1 | 🆕 `X1EmergencyRestoreResultCodes`(`closed` · `reissueIncomplete` · `liveRefused` · `dayStamped` · `reissueNotInVault`) · 도메인 `x1_emergency_restore_result` | `labels/migration_codes.dart` · 비상 복원 거부 다섯 · 🔴 타입 이름 ≠ 엔진 `X1EmergencyRestoreCodes`(엔진이 이 상수를 가리킨다) |
+| BF-2 | 🆕 `FixturePaths.x1X1EmergencyRestoreResults`(`x1/x1_emergency_restore_results.json`) · `m9DeviceAccessClaimed`(`m9/device_access_claimed.json`) | `fixtures/fixture_paths.dart` · 비상 복원 거부 결과 5행 · S06 연결 결과 머리 |
+| BF-3 | 🆕 엔진 core `PairingTicketCardTexts.headlineClaimed` · `DevicePairingFacts.claimedUntilUtc` | core `ops/device_pairing.dart` · 연결 결과 한 줄 · 그 끝(쓰인 티켓의 원래 서버 만료) |
+| BF-4 | 🆕 엔진 운영 앱 `PairingClaim` · `OperatorPairing.claimed` | 운영 앱 `app/operator_pairing.dart` · 방금 이 폰의 QR 로 연결된 기기(메모리만) |
+| BF-5 | 엔진 core `X1EmergencyRestoreCodes`(이름 그대로) | core `migration/x1_emergency_restore_codes.dart` · 값 = BF-1 |

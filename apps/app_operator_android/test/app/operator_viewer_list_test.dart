@@ -15,7 +15,11 @@
 // 🆕 미결 438 ⓐ(설계 13 §8 R365) — 클레임 뒤 QR 닫기:
 // ⑪ 처리기 단위 — 발급 시각(서버 = 만료 − 수명)과 같은 순간 이후에 연결된 행 = 티켓 버림 · 그 버림은 다시 읽기를 부르지 않는다 ·
 //    1µs 앞 = 그대로 · REVOKED = 쓰인 티켓 · PENDING · RETIRED = 아님 · 읽기 실패 = 그대로 → 되살아나면 닫힘 · 새 발급 = 새 발급 시각으로만
-// ⑫ 위젯 — 「QR 만들기」 → QR → 뷰어 클레임 → 다음 주기 읽기에서 QR 닫힘 · 「QR 만들기」 다시 · 새 행 «연결됨»
+// ⑫ 위젯 — 「QR 만들기」 → QR → 뷰어 클레임 → 다음 주기 읽기에서 QR 닫힘 · 「QR 만들기」 다시 · 새 행 «연결됨» · 🆕 R368 머리 = 연결 결과
+// 🆕 미결 438 ⓑ(설계 13 §8 R368 · 계약 v1.54) — 연결 결과 한 줄:
+// ⑬ 처리기 단위 — 티켓을 쓴 ACTIVE 행 = 그 기기 · 원래 만료 · 티켓 버림보다 먼저 · REVOKED 만 = 0 · 만료로 끝남 = 0 · 끊김 = 걷음(읽기 실패 =
+//    그대로) · 새 발급 · clear = 걷음 · 원래 만료 순간 = 스스로 걷음(시계가 앞이면 다시 기다림)
+// ⑭ S06 스트림 — QR → 결과 머리(표본) → 걷힘 = 보통 머리 · 사이에 보통 머리 0
 
 import 'dart:async';
 import 'dart:convert';
@@ -34,6 +38,7 @@ import 'package:core_engine/core_engine.dart'
         BiometricOutcome,
         OperationsConfig,
         PairingCallFailure,
+        PairingTicketCardTexts,
         TrustedClock,
         kDeviceAccessNoViewers;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
@@ -865,6 +870,183 @@ void main() {
     });
   });
 
+  group('⑬ 🆕 연결 결과(처리기 단위 · R368 · 438 ⓑ)', () {
+    const String exp = '2026-12-08T00:15:00.000Z';
+    final DateTime expAt = DateTime.utc(2026, 12, 8, 0, 15);
+    final DateTime issuedAt = DateTime.utc(2026, 12, 8);
+    const Duration every = Duration(milliseconds: 40);
+    late DateTime now;
+
+    // [timed] = 만료를 가리는 시계를 준다(없음 = 타이머 0).
+    Future<OperatorPairing> issued({bool timed = false}) async {
+      net.issueExpires = exp;
+      final OperatorPairing p = OperatorPairing(
+        rpc: net.rpcOf(_Wall()),
+        deviceId: () => _devId,
+        epoch: () => 7,
+        ticketTtlMinutes: 15,
+        confirm: () async => true,
+        viewerRefresh: every,
+        now: timed ? () => now : null,
+      );
+      addTearDown(p.dispose);
+      await p.ensureViewers();
+      expect(
+        (await p.issue('ar-1', const <String, String>{})).level,
+        UiLevel.ok,
+      );
+      expect(p.claimed.value, isNull);
+      return p;
+    }
+
+    Future<OperatorPairing> claimed({bool timed = false}) async {
+      final OperatorPairing p = await issued(timed: timed);
+      net.claim('ACTIVE', issuedAt.add(const Duration(minutes: 1)));
+      await _until(() => p.ticket.value == null);
+      await p.viewersSettled();
+      return p;
+    }
+
+    setUp(() => now = DateTime.utc(2026, 12, 8, 0, 2));
+
+    test(
+      '🔴 티켓을 쓴 ACTIVE 행 = 그 기기 · 티켓의 원래 만료 · 결과가 티켓 버림보다 먼저 선다(사이에 빈 카드 0)',
+      () async {
+        final OperatorPairing p = await issued();
+        final List<PairingClaim?> atDrop = <PairingClaim?>[];
+        p.ticket.addListener(() => atDrop.add(p.claimed.value));
+        net.claim('ACTIVE', issuedAt.add(const Duration(minutes: 1)));
+        await _until(() => p.ticket.value == null);
+        expect(p.claimed.value, (deviceId: 'vw-new', untilUtc: expAt));
+        expect(atDrop, <PairingClaim?>[(deviceId: 'vw-new', untilUtc: expAt)]);
+      },
+    );
+
+    test('🔴 연결 뒤 곧 끊긴 행(REVOKED)만 = 티켓은 버리되 결과 0(연결됐다고 말하지 않는다)', () async {
+      final OperatorPairing p = await issued();
+      // 잠깐이라도 냈다 거두면 S06 이 «연결됐습니다» 를 한 번 보인다 — 나간 값을 모두 본다.
+      final List<PairingClaim?> told = <PairingClaim?>[];
+      p.claimed.addListener(() => told.add(p.claimed.value));
+      net.claim('REVOKED', issuedAt.add(const Duration(minutes: 1)));
+      await _until(() => p.ticket.value == null);
+      await p.viewersSettled();
+      expect(p.ticket.value, isNull);
+      expect(p.claimed.value, isNull);
+      expect(told, isEmpty);
+    });
+
+    test('🔴 같은 티켓 뒤 끊긴 행과 ACTIVE 행이 함께 = ACTIVE 기기로 말한다(목록 차례 무관)', () async {
+      final OperatorPairing p = await issued();
+      net.rows = <Map<String, Object?>>[
+        <String, Object?>{
+          'device_id': 'vw-mid',
+          'label': '잠깐 연결',
+          'status': 'REVOKED',
+          'paired_at': '2026-12-08T00:00:30.000Z',
+          'last_seen_at': null,
+        },
+        ...net.rows,
+      ];
+      net.claim('ACTIVE', issuedAt.add(const Duration(minutes: 1)));
+      await _until(() => p.ticket.value == null);
+      expect(p.claimed.value, (deviceId: 'vw-new', untilUtc: expAt));
+    });
+
+    test('티켓이 만료로 끝남(클레임 0) = 결과 0', () async {
+      final OperatorPairing p = await issued(timed: true);
+      expect(p.liveAt(expAt), isNull);
+      await p.viewersSettled();
+      expect(p.ticket.value, isNull);
+      expect(p.claimed.value, isNull);
+    });
+
+    test('🔴 그 기기를 끊으면(다음 성공한 읽기에 ACTIVE 아님) 결과를 걷는다 · 읽기 실패 = 그대로', () async {
+      final OperatorPairing p = await claimed();
+      expect(p.claimed.value, isNotNull);
+      net.fail = () => http.Response('', 502);
+      await p.revoke('ar-2', const <String, String>{
+        kPairingRevokeDeviceArg: 'vw-new',
+      });
+      await _until(() => p.viewers.value!.failure != null);
+      expect(p.claimed.value, isNotNull);
+      net.fail = null;
+      await _until(() => p.claimed.value == null);
+      expect(p.claimed.value, isNull);
+      expect(p.viewers.value!.failure, isNull);
+    });
+
+    test('🔴 새 발급 = 앞 결과를 걷는다 · clear() 도', () async {
+      final OperatorPairing p = await claimed();
+      expect(p.claimed.value, isNotNull);
+      net.issueExpires = '2026-12-08T00:30:00.000Z';
+      await p.issue('ar-2', const <String, String>{});
+      expect(p.ticket.value, isNotNull);
+      expect(p.claimed.value, isNull);
+      net.rows = _server();
+      final OperatorPairing q = await claimed();
+      expect(q.claimed.value, isNotNull);
+      q.clear();
+      expect(q.claimed.value, isNull);
+    });
+
+    test('🔴 원래 만료 순간에 스스로 걷는다 · 만료 앞 = 그대로', () async {
+      now = expAt.subtract(const Duration(milliseconds: 400));
+      final OperatorPairing p = await claimed(timed: true);
+      expect(p.claimed.value, isNotNull);
+      now = expAt;
+      await _until(() => p.claimed.value == null);
+      expect(p.claimed.value, isNull);
+    });
+
+    test('만료 타이머가 깼는데 시계가 아직 앞 = 그대로 두고 다시 기다린다', () async {
+      now = expAt.subtract(const Duration(milliseconds: 300));
+      final OperatorPairing p = await claimed(timed: true);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(p.claimed.value, isNotNull);
+      now = expAt;
+      await _until(() => p.claimed.value == null);
+      expect(p.claimed.value, isNull);
+    });
+  });
+
+  test('🔴 ⑭ S06 스트림(R368) — QR → 연결 결과 머리 = 표본 device_access_claimed → 걷힘 = 보통 머리 · QR 과 결과 사이에 보통 머리 0', () async {
+    net.issueExpires = '2026-12-08T00:15:00.000Z';
+    final ProviderContainer c = containerOf(await ready(runtime(every: 1)));
+    final OperatorPairing p = c.read(operatorPairingProvider)!;
+    final OperatorOpsStatusRepository ops = c.read(operatorOpsStatusProvider);
+    final List<String> heads = <String>[];
+    final StreamSubscription<String> sub = ops
+        .watchDeviceAccess()
+        .map((DeviceAccessVm vm) => vm.pairing!.headline)
+        .distinct()
+        .listen(heads.add);
+    addTearDown(sub.cancel);
+    await _until(() => heads.isNotEmpty);
+    await p.issue('ar-1', const <String, String>{});
+    await _until(() => heads.length >= 2);
+    net.claim('ACTIVE', DateTime.utc(2026, 12, 8, 0, 0, 30));
+    await _until(() => heads.length >= 3);
+    final Map<String, Object?> env = jsonDecode(
+      File(
+        '../../packages/domain_contracts/fixtures/m9/device_access_claimed.json',
+      ).readAsStringSync(),
+    ) as Map<String, Object?>;
+    final Map<String, Object?> row =
+        (env['rows']! as List<Object?>).single! as Map<String, Object?>;
+    expect(
+      jsonDecode(jsonEncode((await ops.deviceAccess()).pairing!.toJson())),
+      row['pairing'],
+    );
+    p.clear();
+    await _until(() => heads.length >= 4);
+    expect(heads, <String>[
+      PairingTicketCardTexts.headlineIssue,
+      PairingTicketCardTexts.headlineShowing,
+      PairingTicketCardTexts.headlineClaimed,
+      PairingTicketCardTexts.headlineIssue,
+    ]);
+  });
+
   group('⑫ 위젯 — S06 QR 카드가 클레임 뒤 닫힌다(R365)', () {
     testWidgets(
       '🔴 「QR 만들기」 → QR → 뷰어 클레임 → 다음 주기 읽기에서 QR 닫힘 · 「QR 만들기」 다시 · 새 행 «연결됨»',
@@ -931,6 +1113,12 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('pairing-qr-code')), findsNothing);
         expect(find.byKey(const Key('m9s06-issue')), findsOneWidget);
+        // 🆕 R368(438 ⓑ) — 카드 머리 = 연결 결과 한 줄.
+        expect(
+          find.text(PairingTicketCardTexts.headlineClaimed),
+          findsOneWidget,
+        );
+        expect(find.text(PairingTicketCardTexts.headlineIssue), findsNothing);
         expect(find.text('새 태블릿'), findsOneWidget);
         expect(find.text('연결됨'), findsNWidgets(2));
         expect(net.rpc, hasLength(1));

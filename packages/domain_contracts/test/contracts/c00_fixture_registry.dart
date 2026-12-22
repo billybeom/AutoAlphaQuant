@@ -1135,6 +1135,8 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   // 🆕 v1.28 K208(R196) — SIM 실전 미등록 카드(봉인 + 칸 + 검증).
   FixturePaths.m9CredentialsSimUnregistered: FixtureBinding(_credentialListVm),
   FixturePaths.m9DeviceAccess: FixtureBinding(_deviceAccessVm),
+  // 🆕 v1.54(01 §62 K507 · 미결 438 ⓑ) — QR 연결 결과 머리.
+  FixturePaths.m9DeviceAccessClaimed: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessLocked: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessNoViewers: FixtureBinding(_deviceAccessVm),
   FixturePaths.m9DeviceAccessStale: FixtureBinding(_deviceAccessVm),
@@ -1201,6 +1203,8 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   // 🆕 v1.50(01 §58 K476 · 미결 354 ⓔ) — 계획 이전 진행기 단계 결과 4행.
   // 🆕 v1.52(01 §60 K494 · 미결 376) — 새 폰 받기 거부 결과 3행(같은 꼴 · `X1_RECOVERY_STEP`).
   FixturePaths.x1X1PlanReceiveResults: FixtureBinding(_safetyActionResult),
+  // 🆕 v1.54(01 §62 K506 · 미결 427) — 비상 복원 거부 결과 5행(같은 꼴).
+  FixturePaths.x1X1EmergencyRestoreResults: FixtureBinding(_safetyActionResult),
   FixturePaths.x1X1PlanStepResults: FixtureBinding(_safetyActionResult),
 
   // ── x2/ — 🆕 v1.22(01 §31 · K63 · K64) X2 재개 게이트 · 리포트 ──────────────
