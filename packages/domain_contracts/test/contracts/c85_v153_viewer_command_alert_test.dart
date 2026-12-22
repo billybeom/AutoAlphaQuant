@@ -3,7 +3,7 @@
 //
 // 정의: 「운영 앱 명령 소비(엔진 깨어남 · 명령만 당기는 주기 R362)의 보고 그 순간 알림 = `AlertCodes.viewerCommand` 둘
 //        (받지 못함 = 리스를 쥐었는데 명령 표를 구조적으로 못 읽음 / 처리 못 함 = 받은 명령 처리기가 던짐 — 할 일이 달라 둘)」.
-//   ① 판 · 표본(1.53.0 · 416 · 버전 줄만) ② 알림 둘(묶음 · 전량 47 · 사전 `alert_code` 하나 · 다른 묶음과 겹침 0)
+//   ① 판 · 표본(1.53.0 이상 · 416 이상 · 버전 줄만) ② 알림 둘(묶음 · 전량 47 · 사전 `alert_code` 하나 · 다른 묶음과 겹침 0)
 //   ③ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core 등급 · 글자 + 운영 앱 발행 한 PR — 뷰어 · read_model_client · `ui_*` · DTO · 창구 · 라우트 0줄.
 
@@ -27,10 +27,11 @@ List<String> _domainsOf(String code) => <String>[
 
 void main() {
   group('C-85 계약 v1.53 묶음 (01 §61)', () {
-    test('C-85 ① 판 · 표본 — 1.53.0 · 416(신설 0 · 버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.53.0');
-      expect(FixturePaths.all, hasLength(416));
-      expect(allFixtureFilesOnDisk(), hasLength(416));
+    // 🔵 v1.54(01 §62) — 판 글자 · 수 고정 = 최신 창 시험(C-86 ①)만.
+    test('C-85 ① 판 · 표본 — 1.53.0 이상 · 416 이상(신설 0 · 버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.53.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(416));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

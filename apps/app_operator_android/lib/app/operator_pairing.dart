@@ -26,7 +26,10 @@
 //    그 소유자의 티켓을 지운다(한 번 쓰는 티켓) → 목록 읽기에 쥔 티켓의 발급 시각(서버 = 만료 − 수명 · `pairing_ticket_issue`
 //    now() + 수명 — 기기 시계 0) 이후에 연결된 행(ACTIVE · 그 사이 끊겼으면 REVOKED)이 보이면 그 티켓은 이미 쓰였다 → 티켓을 버린다
 //    (S06 카드가 닫히고 같은 읽기의 새 행이 «연결됨» 으로 보인다 · 그 버림은 다시 읽기를 부르지 않는다 — 방금 읽었다).
-//    판정 = 성공한 읽기만 · 지금 쥔 티켓의 발급 시각으로만(발급 앞에 떠난 읽기의 답도 안전) · 결과 글자 = 계약 창(438 ⓑ).
+//    판정 = 성공한 읽기만 · 지금 쥔 티켓의 발급 시각으로만(발급 앞에 떠난 읽기의 답도 안전).
+// 🆕 미결 438 ⓑ(계약 v1.54 · 01 §62 K507 · 설계 13 §8 R368) — 연결 결과 한 줄: 티켓을 쓴 행이 ACTIVE 면 그 기기 · 티켓의 원래 만료를
+//    [claimed] 로 쥔다(S06 카드 머리 «연결됐습니다» · 글자 = 엔진) · 버림 = 원래 만료 · 새 발급 · [clear] · 성공한 읽기에 그 기기가 더는
+//    ACTIVE 가 아님(끊김) · 끊긴 행만 있으면 쥐지 않는다(연결됐다고 말하지 않는다) · 메모리만 · 새 수치 0.
 
 import 'dart:async';
 
@@ -71,6 +74,9 @@ typedef OperatorViewerList = ({
   PairingCallFailure? failure,
 });
 
+/// 🆕 미결 438 ⓑ(R368) — 방금 이 폰의 QR 로 연결된 조회 기기 · `untilUtc` = 쓰인 티켓의 원래 서버 만료(그때까지만 결과 글자).
+typedef PairingClaim = ({String deviceId, DateTime untilUtc});
+
 /// 🆕 S06 페어링 동작(operator).
 class OperatorPairing {
   /// 만든다 — [rpc] = 페어링 클라이언트 · [deviceId] = 이 기기 id(없음 = null) · [epoch] = 쥔 원격 리스 epoch(0 = 없음) ·
@@ -113,6 +119,12 @@ class OperatorPairing {
   bool _looked = false;
   bool _again = false;
   PairingTicket? _seen;
+
+  // 🆕 R368 — 연결 결과(없음 = null) · 그 끝 타이머.
+  final ValueNotifier<PairingClaim?> _claimed = ValueNotifier<PairingClaim?>(
+    null,
+  );
+  Timer? _claimEnd;
   // 🆕 R365 — 쥔 티켓의 발급 시각(서버 시계 · 만료 − 수명) · 티켓 없음 = null.
   DateTime? _issuedAt;
 
@@ -135,8 +147,14 @@ class OperatorPairing {
     return null;
   }
 
-  /// 쥔 티켓을 버린다(화면을 떠남 · 잠김).
-  void clear() => _drop();
+  /// 🆕 R368 — 방금 이 폰의 QR 로 연결된 기기(원래 QR 만료까지 · 없음 = null).
+  ValueListenable<PairingClaim?> get claimed => _claimed;
+
+  /// 쥔 티켓을 버린다(화면을 떠남 · 잠김) · 🆕 R368 연결 결과도.
+  void clear() {
+    _dropClaim();
+    _drop();
+  }
 
   /// 🆕 R358 — 끝(프로세스 · 셸이 내려갈 때) — 타이머 · 알림을 닫는다 · 🆕 R363 목록 주기 · 알림도.
   void dispose() {
@@ -146,6 +164,9 @@ class OperatorPairing {
     _expiry = null;
     _cycle?.cancel();
     _cycle = null;
+    _claimEnd?.cancel();
+    _claimEnd = null;
+    _claimed.dispose();
     _ticket.removeListener(_onTicket);
     _ticket.dispose();
     _viewers.dispose();
@@ -241,10 +262,14 @@ class OperatorPairing {
         failure: null,
       ));
       // 🆕 R365 — 쥔 티켓이 이미 쓰였으면(발급 뒤 연결된 행) 버린다 · 이 버림은 다시 읽기를 부르지 않는다(방금 읽었다).
-      if (_claimedIn(rows)) {
+      final ViewerDevice? by = _claimedBy(rows);
+      if (by != null) {
+        // 🆕 R368 — 결과를 먼저 쥐고 티켓을 버린다(카드가 QR → 결과 글자로 바로 간다 · 사이에 보통 머리 0).
+        _holdClaim(by, _ticket.value);
         _seen = null;
         _drop();
       }
+      _dropClaimIfGone(rows);
       return;
     }
     _viewers.put((
@@ -268,15 +293,64 @@ class OperatorPairing {
   // 🆕 R365 — 클레임이 만드는 상태(ACTIVE) · 그 뒤 끊김(REVOKED) — PENDING · RETIRED 는 클레임 흔적이 아니다.
   static const Set<String> _claimedStatuses = <String>{'ACTIVE', 'REVOKED'};
 
-  // 🆕 R365 — 지금 쥔 티켓의 발급 시각 이후(같은 시각 포함 · 서버 시계끼리)에 연결된 조회 기기 행이 있는가
-  //    (발급 시각은 [_hold] 가 티켓과 함께 쥐고 [_drop] 이 함께 버린다 — 없음 = 쥔 티켓 없음).
-  bool _claimedIn(List<ViewerDevice> rows) {
+  static const String _active = 'ACTIVE';
+
+  // 🆕 R365 — 지금 쥔 티켓의 발급 시각 이후(같은 시각 포함 · 서버 시계끼리)에 연결된 조회 기기 행(쓰이지 않음 = null)
+  //    (발급 시각은 [_hold] 가 티켓과 함께 쥐고 [_drop] 이 함께 버린다 — 없음 = 쥔 티켓 없음) · 🆕 R368 ACTIVE 가 먼저(결과 글자의 기기).
+  ViewerDevice? _claimedBy(List<ViewerDevice> rows) {
     final DateTime? since = _issuedAt;
-    if (since == null) return false;
-    return rows.any(
-      (ViewerDevice d) =>
-          _claimedStatuses.contains(d.status) && !d.pairedAtUtc.isBefore(since),
+    if (since == null) return null;
+    final List<ViewerDevice> hits = rows
+        .where(
+          (ViewerDevice d) =>
+              _claimedStatuses.contains(d.status) &&
+              !d.pairedAtUtc.isBefore(since),
+        )
+        .toList();
+    return hits.where((ViewerDevice d) => d.status == _active).firstOrNull ??
+        hits.firstOrNull;
+  }
+
+  // 🆕 R368 — 쓰인 티켓 [used] 의 연결 결과를 쥔다(끊긴 행 = 0 — 연결됐다고 말하지 않는다).
+  void _holdClaim(ViewerDevice by, PairingTicket? used) {
+    if (used == null || by.status != _active) return;
+    _claimed.value = (deviceId: by.deviceId, untilUtc: used.expiresAtUtc);
+    _armClaim();
+  }
+
+  // 🆕 R368 — 성공한 읽기에 그 기기가 더는 ACTIVE 가 아니면 결과를 버린다.
+  void _dropClaimIfGone(List<ViewerDevice> rows) {
+    final PairingClaim? c = _claimed.value;
+    if (c == null) return;
+    final bool still = rows.any(
+      (ViewerDevice d) => d.deviceId == c.deviceId && d.status == _active,
     );
+    if (!still) _dropClaim();
+  }
+
+  void _dropClaim() {
+    _claimEnd?.cancel();
+    _claimEnd = null;
+    if (!_disposed) _claimed.value = null;
+  }
+
+  // 🆕 R368 — 원래 만료 순간에 깨어 버린다 · 지금 시계가 아직 앞이면 남은 만큼 다시(다시 걸 때 최소 1초 — [_arm] 과 같은 꼴) ·
+  //    시계 없음 = 타이머 0(읽는 쪽이 만료로 가린다).
+  void _armClaim({bool again = false}) {
+    _claimEnd?.cancel();
+    _claimEnd = null;
+    final PairingClaim? c = _claimed.value;
+    final DateTime Function()? now = _now;
+    if (c == null || now == null) return;
+    Duration left = c.untilUtc.difference(now().toUtc());
+    if (left <= Duration.zero) {
+      _dropClaim();
+      return;
+    }
+    if (again && left < const Duration(seconds: 1)) {
+      left = const Duration(seconds: 1);
+    }
+    _claimEnd = Timer(left, () => _armClaim(again: true));
   }
 
   // 🔴 끝난 뒤 늦게 온 답 · 타이머는 아무것도 쓰지 않는다.
@@ -350,7 +424,8 @@ class OperatorPairing {
       ok = false;
     }
     if (!ok) return failed(PairingCallFailure.biometric);
-    // 🔴 옛 QR 을 먼저 버린다 — 서버가 바꿔 넣었으면 옛 QR 은 이미 무효다.
+    // 🔴 옛 QR 을 먼저 버린다 — 서버가 바꿔 넣었으면 옛 QR 은 이미 무효다 · 🆕 R368 앞 연결 결과도 걷는다.
+    _dropClaim();
     _drop();
     final PairingIssueOutcome o = await _rpc.issueTicket(
       deviceId: device,

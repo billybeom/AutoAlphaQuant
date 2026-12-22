@@ -6,7 +6,8 @@
 // ③ 🔴 답을 받지 못한 폐기 = «확인하지 못했다»(«끊지 못했다» 0) · 다시 눌러도 안전
 // ④ 성공 · 코드 · 실패 정확히 하나 · 폐기에 발급 갈래(수명 · 생체) = 인자 오류 · `retryable` 늘 false · `handoffRoute` 늘 null
 // ⑤ 🆕 R358(미결 342 ⓑ) QR 카드 = 표본 `m9/device_access`(발급 버튼) · `device_access_ticket`(QR 자리 + 만료) · `device_access_locked`
-//    (머리만) 그대로 · 🔴 발급 버튼 XOR QR 자리 · 지금 ≥ 만료 = 닫힘(발급 버튼) · 잠김 = 티켓이 있어도 머리만
+//    (머리만) 그대로 · 🔴 발급 버튼 XOR QR 자리 · 지금 ≥ 만료 = 닫힘(발급 버튼) · 잠김 = 티켓이 있어도 머리만 ·
+//    🆕 R368(미결 438 ⓑ · 계약 v1.54) 연결 결과 머리 = 표본 `m9/device_access_claimed` · 원래 QR 만료까지만 · 산 티켓 · 잠김이 이긴다
 
 import 'dart:convert';
 import 'dart:io';
@@ -405,6 +406,75 @@ void main() {
         );
         expect(js(c), card('device_access'), reason: '$now');
       }
+    });
+
+    test('🆕 R368 — 지금 < 쓰인 티켓의 원래 만료 = 표본 device_access_claimed(연결 결과 머리 · «QR 만들기» 그대로 · 자리 · 만료 0)', () {
+      final PairingTicketCard c = pairingTicketCardOf(
+        DevicePairingFacts(nowUtc: before, claimedUntilUtc: _exp),
+      );
+      expect(js(c), card('device_access_claimed'));
+      expect(c.headline, PairingTicketCardTexts.headlineClaimed);
+      expect(c.issueAction, kPairingIssueAction);
+      // 버튼 이름 = 글자 속 이름(누를 것을 말한다).
+      expect(c.headline, contains('«${PairingTicketCardTexts.issueLabel}»'));
+    });
+
+    test('🔴 R368 — 원래 만료가 되면 보통 머리로 돌아간다(그 순간 그 자체도) · 오프셋 시각도 같은 순간', () {
+      for (final DateTime now in <DateTime>[
+        _exp,
+        _exp.add(const Duration(days: 1)),
+      ]) {
+        final PairingTicketCard c = pairingTicketCardOf(
+          DevicePairingFacts(nowUtc: now, claimedUntilUtc: _exp),
+        );
+        expect(js(c), card('device_access'), reason: '$now');
+      }
+      final PairingTicketCard local = pairingTicketCardOf(
+        DevicePairingFacts(
+          nowUtc: before.toLocal(),
+          claimedUntilUtc: _exp.toLocal(),
+        ),
+      );
+      expect(js(local), card('device_access_claimed'));
+    });
+
+    test('🔴 R368 — 산 티켓이 이긴다(QR 자리 · 새 QR 을 보이는 동안 앞 결과를 말하지 않는다) · 만료된 티켓 곁 = 결과 머리', () {
+      expect(
+        js(
+          pairingTicketCardOf(
+            DevicePairingFacts(
+              nowUtc: before,
+              ticketExpiresAtUtc: _exp,
+              claimedUntilUtc: _exp,
+            ),
+          ),
+        ),
+        card('device_access_ticket'),
+      );
+      expect(
+        js(
+          pairingTicketCardOf(
+            DevicePairingFacts(
+              nowUtc: _exp,
+              ticketExpiresAtUtc: _exp,
+              claimedUntilUtc: _exp.add(const Duration(minutes: 1)),
+            ),
+          ),
+        ),
+        card('device_access_claimed'),
+      );
+    });
+
+    test('🔴 R368 — 잠김 = 연결 결과가 있어도 표본 device_access_locked(머리만)', () {
+      expect(
+        js(
+          pairingTicketCardOf(
+            DevicePairingFacts(nowUtc: before, claimedUntilUtc: _exp),
+            locked: true,
+          ),
+        ),
+        card('device_access_locked'),
+      );
     });
 
     test('지금 · 만료가 오프셋 시각이어도 같은 순간으로 견준다', () {

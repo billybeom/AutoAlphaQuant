@@ -358,6 +358,9 @@ abstract final class ContractCodes {
     // 🆕 v1.52(01 §60 · K494 · 미결 376) — X1 새 폰 받기 거부 3(엔진 core `X1ReceiveLocalCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
     //    사전 도메인 사이 겹침 0)
     'x1_plan_receive_result': X1PlanReceiveResultCodes.values,
+    // 🆕 v1.54(01 §62 · K506 · 미결 427) — X1 비상 복원 거부 5(엔진 core `X1EmergencyRestoreCodes` 1:1 · 🔴 타입 이름 ≠ 엔진 ·
+    //    사전 도메인 사이 겹침 0)
+    'x1_emergency_restore_result': X1EmergencyRestoreResultCodes.values,
   };
 
   /// 전 도메인의 코드 합집합(중복 문자열은 한 번만 남는다).

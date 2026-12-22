@@ -6,13 +6,15 @@
 // 🆕 E11p3d-2c(R136) — H-03 기기 측정(`deviceRisk` · 값만 · 임계 · 판정 · 문구 = 엔진 `deviceRiskVmOf`).
 // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ) — X1 넘김 QR 읽기(`scanQr` · Google 코드 스캐너 · 카메라 권한 0 · 읽은 글자 = 부른 곳에 한 번).
 // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ) — X1 옛 폰 8단계 서비스 종료(`stopService` · FGS 만 · 엔진 = 프로세스에 남는다).
+// 🆕 미결 294(설계 13 §8 R369) — ⓐ 서 있는 FGS 알림 읽기(`lastFgs` · 앞 프로세스가 띄운 것까지) · ⓑ 서비스 되살림 까닭(`revived`).
 
 import 'package:core_engine/core_engine.dart'
     show BiometricOutcome, DeviceRiskFacts, biometricOutcomeOfWire;
 import 'package:domain_contracts/domain_contracts.dart'
-    show BiometricPrompt, BiometricPromptText, BiometricPurpose;
+    show BiometricPrompt, BiometricPromptText, BiometricPurpose, UiLevel;
 import 'package:flutter/services.dart';
-import 'package:trading_runtime/trading_runtime.dart' show FgsNotice;
+import 'package:trading_runtime/trading_runtime.dart'
+    show FgsChannel, FgsNotice;
 
 import 'operator_channels.dart';
 
@@ -35,6 +37,9 @@ enum WakeReason {
 
   /// 서비스 시작(화면 · 콜드 스타트).
   start('start'),
+
+  /// 🆕 미결 294 ⓑ(설계 13 §8 R369) — 시스템이 죽은 서비스를 되살렸다(`START_STICKY` · 빈 인텐트).
+  revived('revived'),
 
   /// 🆕 리뷰 3차 H1(설계 13 §8 R261) — 화면 동작 뒤 깨어남(`OperatorEngineHost.wakeNow`) · 🔴 Dart 안 전용(Kotlin 은 보내지 않는다).
   app('app'),
@@ -96,6 +101,23 @@ class WakeEvent {
   /// 늦은 정도(알람만) — 실측(D11) 재료.
   Duration? get delay =>
       scheduledAtUtc == null ? null : firedAtUtc.difference(scheduledAtUtc!);
+}
+
+/// 🆕 미결 294 ⓐ(R369) — 와이어 → 서 있는 FGS 알림 · 🔴 없음 · 칸 모자람 · 모르는 채널 · 등급 = null(«모름» — 지어내지 않는다).
+FgsNotice? fgsNoticeFromWire(Object? raw) {
+  if (raw is! Map) return null;
+  final Object? text = raw['text'];
+  final Object? link = raw['link'];
+  if (text is! String || link is! String) return null;
+  for (final FgsChannel c in FgsChannel.values) {
+    if (c.id != raw['channel']) continue;
+    for (final UiLevel l in UiLevel.values) {
+      if (l.wire == raw['level']) {
+        return FgsNotice(channel: c, text: text, level: l, link: link);
+      }
+    }
+  }
+  return null;
 }
 
 /// 알람 한 개.
@@ -364,6 +386,10 @@ class AndroidOps {
 
   /// 🆕 미결 275(설계 13 §8 R299) — 기억한 FGS 알림을 지우고 앱 이름만 남긴다(기억한 것이 없으면 아무 일 없음).
   Future<void> clearFgs() => _ch.invokeMethod<void>('clearFgs');
+
+  /// 🆕 미결 294 ⓐ(설계 13 §8 R369) — Kotlin 이 기억한 마지막 FGS 알림(앞 프로세스가 띄운 것까지 · 없음 · 꼴 틀림 = null).
+  Future<FgsNotice?> lastFgs() async =>
+      fgsNoticeFromWire(await _ch.invokeMethod<Object?>('lastFgs'));
 
   /// FGS 를 띄운다(이미 돌면 아무 일 없음).
   Future<void> startService() => _ch.invokeMethod<void>('startService');

@@ -20,6 +20,9 @@
 // 🆕 미결 248 ⓐ(설계 13 §8 R362) — 깨어남 사이 뷰어 명령 당김: 엔진 하나를 깨어남 · 당김이 함께 쓰고(`engineWakeHandler` `onPull`) ·
 //    호스트 줄 `pullNow` · 주기 = `CommandPullCadence`(앞 화면 2분 + 올 때 1회 · 뒤 T/3 · 앱 생명주기 — 실 기기만 · 시험 = 주입).
 // 🆕 미결 414(설계 13 §8 R362) — 은퇴(X1 DEMOTED ∧ 8단계 끝)한 기기 = 엔진이 호스트 `retire` 를 부른다(알람 비우기 · FGS 내리기).
+// 🆕 미결 294 ⓐ(설계 13 §8 R369) — 깨어남이 원장 거부 밖의 까닭으로 던지거나(엔진 조립 · 엔진 안 어느 단계든) 호스트가 서지 못하면
+//    FGS = «마지막 상태를 새로 쓰지 못했습니다» · 🔴 더 무거운 알림(P0 · 멈춤 · 풀리지 않은 원장 거부)은 덮지 않는다 · 은퇴한 기기 = 말하지
+//    않는다(띄우면 Kotlin 이 FGS 를 다시 세운다) · 화면 상태만 못 바꾼 것 = 말하지 않는다(FGS 는 이미 새것) · 다음 성공이 푼다.
 
 import 'dart:io' show Platform;
 
@@ -87,7 +90,11 @@ import '../engine/command_wiring.dart' show commandConsumeHookOf;
 import '../engine/data_job_runners.dart' show JobParts;
 import '../engine/engine_boot.dart' show BootInputs, registryLiveKeysVerified;
 import '../engine/fgs_status_source.dart'
-    show UnknownTrustedClock, fgsNoticeForLedgerRefused;
+    show
+        UnknownTrustedClock,
+        WakeFailure,
+        fgsNoticeForLedgerRefused,
+        fgsNoticeForWakeFailed;
 import '../engine/job_runners.dart' show JobContext, composeJobRunners;
 import '../engine/kill_cancel.dart'
     show killBrokersFor, killFollowUpOf, withKillFollowUp;
@@ -182,6 +189,7 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           refusal: refusal,
           onPull: (CommandPullHandler p) => pull = p,
           retire: () => host.retire(),
+          retired: () => host.retired,
         ),
     onPull: () async => await pull?.call() ?? false,
     onLink: onLink,
@@ -193,7 +201,21 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   );
   // 🔴 R306 — 알람을 처음 걸기 전에: «재는 중» 행이 남아 있으면 앞 프로세스가 죽은 것이다.
   survival?.onProcessStart();
-  await host.start();
+  try {
+    await host.start();
+  } on Object {
+    // 🆕 미결 294 ⓐ(R369) — 이 프로세스에는 깨어남이 오지 않는다(알람 · 받기가 서지 못했다) → 앞 «정상»을 남기지 않고 그대로 던진다.
+    final bool refused = await tellLedgerRefused(
+      fgs: host.fgs,
+      runtime: runtime,
+      refusal: refusal,
+    );
+    await tellWakeFailed(
+      host.fgs,
+      WakeFailure(ledgerOpened: runtime != null && !refused),
+    );
+    rethrow;
+  }
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
   runtime?.attachWake(host.wakeNow);
   // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄) · 🆕 R366(434 ⓐ) 실 기기 앞 화면 간격 = 운영 설정.
@@ -211,11 +233,11 @@ Future<OperatorEngineHost?> startOperatorPlatform({
 
 /// 🆕 미결 275(R299) — 깨어남이 오지 않은 프로세스도 거부를 말한다(잡 0 · 판정 0): 실행 묶음이 못 열렸거나([refusal]) 있는 live 가
 /// 열리지 않으면(🆕 R315 있어야 할 원장이 없어도) FGS BLOCKED · 열렸으면 아무 일 없음 · 던지지 않는다(알리기뿐 — 다음 깨어남이 다시
-/// 말한다).
+/// 말한다) · 🆕 R369 거부면 true.
 ///
-/// 🔴 서비스 되살림(`START_STICKY` · 빈 인텐트)은 깨어남을 보내지 않는데 Kotlin 은 기억한 «정상» 을 다시 띄운다 — 다음 알람(주말이면
-///    며칠 뒤)까지 거부가 «정상»으로 보이지 않게.
-Future<void> tellLedgerRefused({
+/// 🔴 Kotlin 은 프로세스가 뜰 때 기억한 «정상» 을 다시 띄운다 — 깨어남이 오지 않거나(🆕 R369 부터 서비스 되살림도 깨어남을 보낸다) 거부
+///    앞에서 멈춰도 거부가 «정상»으로 보이지 않게.
+Future<bool> tellLedgerRefused({
   required FgsPresenter fgs,
   OperatorRuntime? runtime,
   LedgerRefusal? refusal,
@@ -227,16 +249,31 @@ Future<void> tellLedgerRefused({
     refused = live;
     refusal?.value = live;
   }
-  if (refused == null) return;
+  if (refused == null) return false;
   try {
     await fgs.showNotice(fgsNoticeForLedgerRefused(refused));
   } on Object {
     // 알림을 못 띄운 것뿐이다.
   }
+  return true;
 }
 
-/// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 셋(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음) — [fgs] = 호스트의 표면
-/// (호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다) · 🆕 R362 [onPull] · [retire] = [engineWakeHandler] 그대로.
+/// 🆕 미결 294 ⓐ(설계 13 §8 R369) — 끝까지 가지 못한 깨어남을 FGS 로 말한다(덮어도 되는 알림일 때만 — [FgsPresenter.showStale]) ·
+/// 던지지 않는다(알리기뿐 — 다음 실패 · 성공이 다시 띄운다).
+Future<void> tellWakeFailed(FgsPresenter fgs, WakeFailure failure) async {
+  try {
+    await fgs.showStale(
+      fgsNoticeForWakeFailed(failure),
+      ledgerOpened: failure.ledgerOpened,
+    );
+  } on Object {
+    // 알림을 못 띄운 것뿐이다.
+  }
+}
+
+/// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 넷(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음 · 🆕 R369 끝까지 가지 못함) —
+/// [fgs] = 호스트의 표면(호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다) · 🆕 R362 [onPull] · [retire] = [engineWakeHandler]
+/// 그대로 · 🆕 R369 [retired] = 은퇴를 알았나(없음 = 아니다) — 🔴 은퇴한 기기는 FGS 를 내렸다: 깨어남이 던져도 띄우지 않는다.
 WakeHandler hostWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -246,12 +283,17 @@ WakeHandler hostWakeHandler({
   AnchoredTrustedClock? trusted,
   void Function(CommandPullHandler pull)? onPull,
   Future<void> Function()? retire,
+  bool Function()? retired,
 }) => engineWakeHandler(
   ops: ops,
   calendars: calendars,
   fgs: (FgsStatus s) => fgs().show(s),
   ledgerRefused: (LedgerOpenRefused refused) =>
       fgs().showNotice(fgsNoticeForLedgerRefused(refused)),
+  wakeFailed: (WakeFailure failure) async {
+    if (retired?.call() ?? false) return;
+    await tellWakeFailed(fgs(), failure);
+  },
   fgsClear: () => fgs().clear(),
   runtime: runtime,
   refusal: refusal,
@@ -285,11 +327,14 @@ List<AlarmItem> survivalAlarmItems(OperatorSurvivalProbe p) => <AlarmItem>[
 /// 없으면 여기서 하나 만든다. 깨어날 때마다 조립 · 잡 앞에서 한 번 잰다(잠든 사이 기준점이 낡았다 · 실패 = 모름 그대로).
 /// 🆕 R362(248 ⓐ) [onPull] = 같은 엔진의 명령만 당기기를 건넨다(조립 = 처음 부른 쪽 · 신뢰 시각 = 모를 때만 잰다 — 앞 화면은 갱신기가
 /// 2분마다 잰다 · 뒤는 당김이 잰다) · 🆕 R362(414) [retire] = 은퇴한 기기의 알람 · FGS 내리기(조립 = 호스트 `retire`).
+/// 🆕 미결 294 ⓐ(R369) [wakeFailed] = 깨어남이 원장 거부 밖의 까닭으로 던졌다 — 엔진까지 못 감(조립) = 여기서 · 엔진 안 = 엔진이 · 화면
+/// 상태(`runtime.onWake`)만 던진 것 = 알리지 않는다(FGS 는 그 앞에서 새로 썼다).
 WakeHandler engineWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
   FgsSink? fgs,
   LedgerRefusedSink? ledgerRefused,
+  WakeFailedSink? wakeFailed,
   Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
   LedgerRefusal? refusal,
@@ -320,6 +365,7 @@ WakeHandler engineWakeHandler({
       runtime?.onLedgerRefused();
       await ledgerRefused?.call(refused);
     },
+    wakeFailed,
     () => refusal?.value = null,
     fgsClear,
     runtime,
@@ -332,8 +378,15 @@ WakeHandler engineWakeHandler({
     return r.changed;
   });
   return (WakeEvent event) async {
-    if (refresh != null) await refresh();
-    final OperatorEngine e = await engineOf();
+    final OperatorEngine e;
+    try {
+      if (refresh != null) await refresh();
+      e = await engineOf();
+    } on Object {
+      // 🔴 받는 쪽([tellWakeFailed])은 던지지 않는다 — 처음 까닭이 그대로 나간다.
+      await wakeFailed?.call(const WakeFailure());
+      rethrow;
+    }
     final ({bool booting, String? bootId}) b = wakeBootOf(event);
     final EngineWakeReport r = await e.wake(
       booting: b.booting,
@@ -348,6 +401,7 @@ Future<OperatorEngine> _assemble(
   JobCalendars cals,
   FgsSink? fgs,
   LedgerRefusedSink ledgerRefused,
+  WakeFailedSink? wakeFailed,
   void Function() ledgerOpened,
   Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
@@ -384,6 +438,7 @@ Future<OperatorEngine> _assemble(
     seed: () => loadSeedAssets(rootBundle),
     fgs: fgs,
     ledgerRefused: ledgerRefused,
+    wakeFailed: wakeFailed,
     ledgerOpened: ledgerOpened,
     fgsClear: fgsClear,
     // 🆕 E11m-a(R274) — 회차 앞 뷰어 명령 소비(실행 묶음의 당김 · ack 포트 · 원격 리스 원천 — 없으면 소비 0).

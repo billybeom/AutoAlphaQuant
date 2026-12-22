@@ -12,12 +12,14 @@
 //    지어내지 않는다).
 // 🆕 리뷰 3차 H1-4(설계 13 §8 R261) — 안전 상태 = 화면(`OperatorSafetyRepository`)과 같은 재료: 기동 hold(`EngineReady.holds` ·
 //    `LIVE_AWAITING_KEYS`) + 이 기기 id 의 표시 hold(`MIGRATION_IN_PROGRESS`) → FGS 도 hold 를 본다(H-01 배너와 엇갈리지 않게).
+// 🆕 미결 294 ⓐ(설계 13 §8 R369) — 깨어남이 원장 열기 밖의 까닭으로 끝까지 가지 못함 = «마지막 상태를 새로 쓰지 못했습니다»(ACT) — 앞
+//    문구(«정상»이든 풀린 거부든)가 지금 상태인 것처럼 남지 않게. 🔴 까닭 · 대사 0(이번 깨어남이 확인하지 못했다).
 
 import 'package:core_engine/core_engine.dart' show TrustedClock, alertInboxOf;
 import 'package:data_sync/data_sync.dart'
     show SqliteSafetyRepository, lastBrokerReconUtc, storedAlerts;
 import 'package:domain_contracts/domain_contracts.dart'
-    show AlertItem, AlertLevel, Clock, UiLevel;
+    show AlertItem, AlertLevel, Clock, OperatingMode, RunMode, UiLevel;
 import 'package:trading_runtime/trading_runtime.dart'
     show
         FgsFacts,
@@ -25,6 +27,7 @@ import 'package:trading_runtime/trading_runtime.dart'
         FgsStatus,
         JobCalendars,
         buildFgsLedgerRefusedNotice,
+        buildFgsWakeStaleNotice,
         fgsStatusOf,
         kstDateOf,
         sessionsUntilNextRebalance;
@@ -107,3 +110,19 @@ FgsStatus fgsStatusForRejected(EngineRejected rejected) => FgsStatus(
 /// 🔴 원장을 열지 못한 기동의 FGS 알림 — BLOCKED · 🆕 R314 종류별 글자(«모드 모름» · 대사 칸 0 — 원장이 없어 모른다).
 FgsNotice fgsNoticeForLedgerRefused(LedgerOpenRefused refused) =>
     buildFgsLedgerRefusedNotice(guide: refused.guide, code: refused.code);
+
+/// 🆕 미결 294 ⓐ(R369) — 깨어남이 어디까지 갔다가 멈췄나(원장 거부는 따로 — [LedgerOpenRefused]).
+class WakeFailure {
+  /// 만든다 — 기본 = 원장을 열지도 못했다(엔진 조립 · 호스트 시작 실패).
+  const WakeFailure({this.ledgerOpened = false, this.mode});
+
+  /// 이 깨어남이 원장을 다 열었나(있는 live 까지) — 서 있는 원장 거부가 풀렸나를 가른다.
+  final bool ledgerOpened;
+
+  /// 이 깨어남의 기동 판정이 말한 모드(판정까지 가지 못함 = null — 🔴 앞 깨어남의 모드를 빌리지 않는다: 그 사이 바뀌었을 수 있다).
+  final ({RunMode run, OperatingMode op})? mode;
+}
+
+/// 🔴 끝까지 가지 못한 깨어남의 FGS 알림(까닭은 말하지 않는다 — 던진 글을 들여다보지 않는다).
+FgsNotice fgsNoticeForWakeFailed(WakeFailure failure) =>
+    buildFgsWakeStaleNotice(mode: failure.mode);
