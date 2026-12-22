@@ -185,7 +185,13 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
             children: <Widget>[
               JournalAsOfHeader(key: const Key('j4-asof'), asOf: card.asOf),
               if (stale) JournalStaleBanner(asOf: card.asOf),
-              _padded(child: Text(card.titleText, key: const Key('j4-title'))),
+              _padded(
+                child: Text(
+                  card.titleText,
+                  key: const Key('j4-title'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
               _padded(
                 child: Text(card.promptText, key: const Key('j4-prompt')),
               ),
@@ -226,6 +232,7 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
                 child: Text(
                   card.journalStateLabel,
                   key: const Key('j4-journal-state'),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
               if (body != null) _buildJournalBody(body),
@@ -262,7 +269,10 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(result.processScoreText),
+                      Text(
+                        result.processScoreText,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       Text(result.outcomeText),
                       for (final (int k, String line)
                           in result.detailLines.indexed)
@@ -302,15 +312,21 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(body.writtenAtText),
-          const Text(JournalLabels.draftRuleCited),
-          Text(body.ruleCitedLabel),
-          const Text(JournalLabels.draftRationale),
-          Text(body.rationaleBefore),
-          const Text(JournalLabels.draftExpected),
-          Text(body.expectedOutcome),
-          if (note != null) const Text(JournalLabels.draftNote),
-          if (note != null) Text(note),
+          Text(body.writtenAtText, style: journalQuietStyle(context)),
+          JournalField(
+            label: JournalLabels.draftRuleCited,
+            text: body.ruleCitedLabel,
+          ),
+          JournalField(
+            label: JournalLabels.draftRationale,
+            text: body.rationaleBefore,
+          ),
+          JournalField(
+            label: JournalLabels.draftExpected,
+            text: body.expectedOutcome,
+          ),
+          if (note != null)
+            JournalField(label: JournalLabels.draftNote, text: note),
         ],
       ),
     );
@@ -323,9 +339,15 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(q.text),
+          const SizedBox(height: 10),
+          Text(q.text, style: Theme.of(context).textTheme.titleSmall),
           if (evidence != null)
-            Text(evidence, key: ValueKey<String>('j4-evidence-$i')),
+            Text(
+              evidence,
+              key: ValueKey<String>('j4-evidence-$i'),
+              style: journalQuietStyle(context),
+            ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 4,

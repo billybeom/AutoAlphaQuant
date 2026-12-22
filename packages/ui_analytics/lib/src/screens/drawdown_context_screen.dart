@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 
@@ -25,7 +26,7 @@ class DrawdownContextScreen extends ConsumerWidget {
     return asyncValue.when(
       loading: _buildSkeletonLoader,
       error: (err, stack) =>
-          _buildErrorState(ref, asyncValue.valueOrNull?.asOf.label),
+          _buildErrorState(context, ref, asyncValue.valueOrNull?.asOf.label),
       data: (vm) => _buildContent(context, ref, vm, activeFlags),
     );
   }
@@ -50,19 +51,24 @@ class DrawdownContextScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorState(WidgetRef ref, String? lastAsOfLabel) {
+  Widget _buildErrorState(
+    BuildContext context,
+    WidgetRef ref,
+    String? lastAsOfLabel,
+  ) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (lastAsOfLabel != null) ...[
-            Text(
-              lastAsOfLabel,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
+            Text(lastAsOfLabel, style: analyticsQuietStyle(context)),
             const SizedBox(height: 8),
           ],
-          const Icon(Icons.error_outline, size: 36, color: Colors.grey),
+          Icon(
+            Icons.error_outline,
+            size: 36,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: () {
@@ -140,21 +146,11 @@ class DrawdownContextScreen extends ConsumerWidget {
   }
 
   Widget _buildMetricRow(BuildContext context, String text) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-          ),
-        ),
+        child: Text(text, style: analyticsTitleStyle(context)),
       ),
     );
   }
@@ -163,8 +159,6 @@ class DrawdownContextScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -172,14 +166,7 @@ class DrawdownContextScreen extends ConsumerWidget {
           children: [
             if (vm.referenceBandText != null &&
                 vm.referenceBandText!.isNotEmpty) ...[
-              Text(
-                vm.referenceBandText!,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
-              ),
+              Text(vm.referenceBandText!, style: analyticsTitleStyle(context)),
               const SizedBox(height: 10),
             ],
             ClipRRect(
@@ -200,10 +187,7 @@ class DrawdownContextScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Text(
                 vm.referenceBandCaveatText!,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                style: analyticsQuietStyle(context),
               ),
             ],
           ],

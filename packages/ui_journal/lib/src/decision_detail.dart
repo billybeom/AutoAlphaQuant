@@ -122,14 +122,26 @@ class _DecisionDetailContent extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(entry.symbolLabel),
+              Text(
+                entry.symbolLabel,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 4),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 2,
                 children: <Widget>[
-                  Expanded(child: Text(entry.sideLabel)),
-                  Expanded(child: Text(entry.quantityText)),
+                  Text(
+                    entry.sideLabel,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    entry.quantityText,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ],
               ),
+              const SizedBox(height: 8),
               _StatusChip(
                 statusLabel: entry.statusLabel,
                 tone: entry.statusTone,
@@ -171,6 +183,7 @@ class _DecisionDetailContent extends ConsumerWidget {
               _ChainStepRow(
                 key: ValueKey<String>('j2-step-$i'),
                 step: vm.steps[i],
+                last: i == vm.steps.length - 1,
               ),
           ],
         ),
@@ -225,17 +238,10 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final Color bg = journalToneColor(context, tone);
-    final Color fg = switch (tone) {
-      ChipTone.blocked => cs.onError,
-      ChipTone.caution => cs.onErrorContainer,
-      ChipTone.neutral => cs.onSurface,
-      ChipTone.prevented => cs.onSurface,
-    };
-    return Chip(
-      label: Text(statusLabel, style: TextStyle(color: fg)),
-      backgroundColor: bg,
+    return JournalTag(
+      label: statusLabel,
+      background: journalToneColor(context, tone),
+      foreground: journalToneInk(context, tone),
     );
   }
 }
@@ -243,27 +249,33 @@ class _StatusChip extends StatelessWidget {
 // ── Chain step row ────────────────────────────────────────────────────────────
 
 class _ChainStepRow extends ConsumerWidget {
-  const _ChainStepRow({super.key, required this.step});
+  const _ChainStepRow({super.key, required this.step, required this.last});
 
   final DecisionChainStep step;
+
+  /// 마지막 단계 — 아래로 잇는 선이 없다.
+  final bool last;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String? link = step.deepLink;
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ThemeData th = Theme.of(context);
+    final ColorScheme cs = th.colorScheme;
     final Color bg = journalToneColor(context, step.tone);
-    final Color fg = switch (step.tone) {
-      ChipTone.blocked => cs.onError,
-      ChipTone.caution => cs.onErrorContainer,
-      ChipTone.neutral => cs.onSurface,
-      ChipTone.prevented => cs.onSurface,
+    final Color fg = journalToneInk(context, step.tone);
+    // 순서 표시 점 — 문제가 있는 단계만 붉다(상태는 배지 글자가 말한다).
+    final Color dot = switch (step.tone) {
+      ChipTone.blocked => cs.error,
+      ChipTone.caution => cs.error,
+      ChipTone.neutral => cs.outline,
+      ChipTone.prevented => cs.outline,
     };
 
     // R-1: Chip was maxLines:1 softWrap:false → long stateLabel overflowed Row.
     // Fix: Wrap the stage row so the state badge wraps to next line when needed.
     // Badge = DecoratedBox+Padding+Text (same colour pair, no Chip fade/ellipsis).
-    final Widget content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    final Widget body = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -272,30 +284,71 @@ class _ChainStepRow extends ConsumerWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Text(step.stageLabel),
+              Text(step.stageLabel, style: th.textTheme.titleSmall),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: bg,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 4,
+                    vertical: 2,
                   ),
-                  child: Text(step.stateLabel, style: TextStyle(color: fg)),
+                  child: Text(
+                    step.stateLabel,
+                    style: th.textTheme.labelMedium?.copyWith(color: fg),
+                  ),
                 ),
               ),
               if (step.occurredAtText != null)
-                Text(
-                  step.occurredAtText!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                Text(step.occurredAtText!, style: journalQuietStyle(context)),
             ],
           ),
+          const SizedBox(height: 2),
           for (final String line in step.detailLines)
-            Text(line, style: Theme.of(context).textTheme.bodySmall),
+            Text(line, style: th.textTheme.bodySmall),
         ],
+      ),
+    );
+    // 결정 사슬 = 순서 있는 과정 → 점을 세로 선으로 잇는다(온보딩 목록과 같은 꼴).
+    final Widget content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              width: 12,
+              child: Column(
+                children: <Widget>[
+                  const SizedBox(height: 14),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox.square(dimension: 10),
+                  ),
+                  Expanded(
+                    child: last
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: VerticalDivider(
+                              width: 2,
+                              thickness: 2,
+                              color: cs.outlineVariant,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
 
@@ -356,7 +409,12 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: <Widget>[
-                Expanded(child: Text(JournalLabels.decisionSnapshot)),
+                Expanded(
+                  child: Text(
+                    JournalLabels.decisionSnapshot,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
                 Icon(_expanded ? Icons.expand_less : Icons.expand_more),
               ],
             ),
@@ -429,7 +487,10 @@ class _ThresholdTable extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(JournalLabels.thresholdCompare),
+          Text(
+            JournalLabels.thresholdCompare,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 4),
           for (int i = 0; i < rows.length; i++)
             Padding(
@@ -437,7 +498,12 @@ class _ThresholdTable extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(rows[i].metricLabel)),
+                  Expanded(
+                    child: Text(
+                      rows[i].metricLabel,
+                      style: journalQuietStyle(context),
+                    ),
+                  ),
                   Expanded(child: Text(rows[i].observedText)),
                   Expanded(child: Text(rows[i].thresholdText)),
                   Flexible(child: Text(rows[i].verdictLabel)),
@@ -479,7 +545,12 @@ class _RejectTraceSectionState extends State<_RejectTraceSection> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: <Widget>[
-                Expanded(child: Text(JournalLabels.rejectTrace)),
+                Expanded(
+                  child: Text(
+                    JournalLabels.rejectTrace,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
                 Icon(_expanded ? Icons.expand_less : Icons.expand_more),
               ],
             ),
@@ -492,7 +563,10 @@ class _RejectTraceSectionState extends State<_RejectTraceSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(trace.stageLabel),
+                  Text(
+                    trace.stageLabel,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   Text(trace.reasonLabel),
                   // SAF 원문 — 받은 그대로(01 §11-10 «SAF 원문 = 명시적 예외» · 02 §3-2 ⓔ)
                   Text(

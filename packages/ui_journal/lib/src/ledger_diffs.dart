@@ -49,6 +49,8 @@ class LedgerDiffTile extends ConsumerWidget {
       row.severity,
     );
     final LinkAction? action = row.actionLink;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final TextStyle? quiet = journalQuietStyle(context);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Padding(
@@ -60,34 +62,40 @@ class LedgerDiffTile extends ConsumerWidget {
               children: <Widget>[
                 Icon(look.$1, color: look.$2, size: 20),
                 const SizedBox(width: 8),
-                Expanded(child: Text(row.pairLabel)),
+                Expanded(child: Text(row.pairLabel, style: tt.titleMedium)),
               ],
             ),
-            Text(row.axisLabel),
-            Text(row.severityLabel),
-            Text(row.deltaLabel),
+            const SizedBox(height: 4),
+            Text(row.axisLabel, style: quiet),
+            Text(row.severityLabel, style: quiet),
+            const SizedBox(height: 6),
+            Text(row.deltaLabel, style: tt.titleSmall),
             Text(row.statusLabel),
             Text(row.routeLabel),
-            const Text(JournalLabels.ledgerCandidateOrigins),
+            const SizedBox(height: 10),
+            Text(JournalLabels.ledgerCandidateOrigins, style: quiet),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 6,
               runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 for (final ReasonChip c in row.candidateOrigins)
                   JournalReasonChip(chip: c),
               ],
             ),
-            Text(row.detectedAtText),
+            const SizedBox(height: 8),
+            Text(row.detectedAtText, style: quiet),
             Row(
               children: <Widget>[
-                const Text(JournalLabels.ledgerEvidence),
+                Text(JournalLabels.ledgerEvidence, style: quiet),
                 const SizedBox(width: 6),
-                Flexible(child: Text(row.evidenceHash)),
+                Flexible(child: Text(row.evidenceHash, style: quiet)),
               ],
             ),
             if (action != null)
-              Align(
-                alignment: Alignment.centerLeft,
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
                 child: FilledButton(
                   onPressed: () {
                     ref.read(journalLinkOpenerProvider).open(action.deepLink);
@@ -154,7 +162,7 @@ class LedgerDiffs extends ConsumerWidget {
             child: Text(empty, key: const Key('l1-empty')),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: TextButton(

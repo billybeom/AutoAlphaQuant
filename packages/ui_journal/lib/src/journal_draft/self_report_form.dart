@@ -36,7 +36,13 @@ Widget _l3Header(AsOf asOf) =>
 
 Widget _l3Title(String text) => Padding(
   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-  child: Text(text, key: const Key('l3-title')),
+  child: Builder(
+    builder: (BuildContext context) => Text(
+      text,
+      key: const Key('l3-title'),
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+  ),
 );
 
 /// L-3 원장 실사 폼 — operator 전용.
@@ -429,7 +435,11 @@ class _SelfReportFormState extends ConsumerState<SelfReportForm> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Text(session.accountLabel, key: const Key('l3-account')),
+              child: Text(
+                session.accountLabel,
+                key: const Key('l3-account'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

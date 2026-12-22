@@ -22,6 +22,8 @@ class AdviceCard extends ConsumerWidget {
     final String? phoneOnly = item.phoneOnlyLabel;
     final AdvicePriceBand? band = item.priceBand;
     final String? hold = item.holdReasonLabel;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final TextStyle? quiet = journalQuietStyle(context);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Padding(
@@ -30,40 +32,63 @@ class AdviceCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (suppressed != null) ...<Widget>[
-              Text(suppressed),
-              Text(item.validityLabel),
+              Text(suppressed, style: tt.titleSmall),
+              Text(item.validityLabel, style: quiet),
+              const SizedBox(height: 8),
               _reasonChips(),
             ] else ...<Widget>[
-              if (confirm != null) Text(confirm),
+              if (confirm != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    confirm,
+                    style: tt.labelLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  if (symbol != null) Expanded(child: Text(symbol)),
-                  if (side != null) Text(side),
+                  if (symbol != null)
+                    Expanded(child: Text(symbol, style: tt.titleMedium)),
+                  if (side != null) Text(side, style: tt.titleSmall),
                 ],
               ),
+              const SizedBox(height: 4),
               if (phoneOnly != null) Text(phoneOnly),
               Text(item.sizingLabel),
-              if (band != null) Text(band.label),
-              Text(item.validityLabel),
-              Text(item.progressLabel),
+              // 체결할 가격 범위 = 사람이 증권 앱에서 쓰는 값 → 또렷하게.
+              if (band != null) Text(band.label, style: tt.titleSmall),
+              const SizedBox(height: 4),
+              Text(item.validityLabel, style: quiet),
+              Text(item.progressLabel, style: quiet),
+              const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  if (item.isUrgent) const Icon(Icons.priority_high, size: 20),
-                  const SizedBox(width: 6),
+                  if (item.isUrgent) ...<Widget>[
+                    Icon(
+                      Icons.priority_high,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
-                    child: Chip(
-                      label: Text(item.statusLabel),
-                      backgroundColor: journalToneColor(
-                        context,
-                        item.statusTone,
-                      ),
+                    child: JournalTag(
+                      label: item.statusLabel,
+                      background: journalToneColor(context, item.statusTone),
+                      foreground: journalToneInk(context, item.statusTone),
                     ),
                   ),
                 ],
               ),
               if (hold != null) Text(hold),
+              const SizedBox(height: 6),
               _reasonChips(),
             ],
+            if (item.actions.isNotEmpty) const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -107,7 +132,7 @@ class _AdviceActionButton extends ConsumerWidget {
               : null,
           child: Text(action.label),
         ),
-        if (reason != null) Text(reason),
+        if (reason != null) Text(reason, style: journalQuietStyle(context)),
       ],
     );
   }

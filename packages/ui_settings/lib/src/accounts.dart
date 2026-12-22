@@ -134,17 +134,22 @@ class _AccountsState extends ConsumerState<Accounts> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (reasonCode != null) Text(reasonCode),
+                if (reasonCode != null)
+                  Text(reasonCode, style: settingsQuietStyle(context)),
               ],
             ),
           ),
         for (final (int i, AccountRow a) in vm.accounts.indexed)
-          Padding(
+          SettingsPanel(
             key: ValueKey<String>('m9s03-account-$i'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -159,11 +164,16 @@ class _AccountsState extends ConsumerState<Accounts> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(a.label),
-                      Text(a.kindLabel),
-                      Text(a.maskedNumberText),
-                      if (a.checkText case final String check) Text(check),
-                      if (a.badgeText case final String badge) Text(badge),
+                      Text(a.label, style: settingsTitleStyle(context)),
+                      Text(a.kindLabel, style: settingsQuietStyle(context)),
+                      Text(
+                        a.maskedNumberText,
+                        style: settingsQuietStyle(context),
+                      ),
+                      if (a.checkText case final String check)
+                        Text(check, style: settingsQuietStyle(context)),
+                      if (a.badgeText case final String badge)
+                        Text(badge, style: settingsQuietStyle(context)),
                     ],
                   ),
                 ),
@@ -234,8 +244,7 @@ class _SleeveTile extends StatelessWidget {
     final String? subbook = row.subbookLine;
     final String? status = row.statusLine;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -253,10 +262,12 @@ class _SleeveTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(row.sleeveLabel),
+                    Text(row.sleeveLabel, style: settingsTitleStyle(context)),
                     if (accountLabel != null) Text(accountLabel),
-                    if (subbook != null) Text(subbook),
-                    if (status != null) Text(status),
+                    if (subbook != null)
+                      Text(subbook, style: settingsQuietStyle(context)),
+                    if (status != null)
+                      Text(status, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -335,7 +346,8 @@ class _OptionTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(option.label),
-                    if (blocked != null) Text(blocked),
+                    if (blocked != null)
+                      Text(blocked, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),

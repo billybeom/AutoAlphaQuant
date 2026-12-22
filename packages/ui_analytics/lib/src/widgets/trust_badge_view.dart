@@ -11,60 +11,40 @@ class TrustBadgeView extends StatelessWidget {
   final LedgerTrustBadge trust;
   final void Function(String link)? onOpenLink;
 
-  Color _levelColor(BuildContext context, UiLevel level) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return switch (level) {
-      UiLevel.ok => isDark ? Colors.green.shade300 : Colors.green.shade700,
-      UiLevel.info => isDark ? Colors.blue.shade300 : Colors.blue.shade700,
-      UiLevel.watch => isDark ? Colors.orange.shade300 : Colors.orange.shade800,
-      UiLevel.act =>
-        isDark ? Colors.deepOrange.shade300 : Colors.deepOrange.shade800,
-      UiLevel.blocked => isDark ? Colors.red.shade300 : Colors.red.shade800,
-    };
-  }
-
-  Color _levelBackgroundColor(BuildContext context, UiLevel level) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return switch (level) {
-      UiLevel.ok => isDark ? const Color(0x331B5E20) : Colors.green.shade50,
-      UiLevel.info => isDark ? const Color(0x330D47A1) : Colors.blue.shade50,
-      UiLevel.watch => isDark ? const Color(0x33E65100) : Colors.orange.shade50,
-      UiLevel.act =>
-        isDark ? const Color(0x33BF360C) : Colors.deepOrange.shade50,
-      UiLevel.blocked => isDark ? const Color(0x33B71C1C) : Colors.red.shade50,
-    };
-  }
+  /// (바탕, 글자) — 짝을 맞춘 화면 색만 쓴다.
+  (Color, Color) _levelLook(ColorScheme cs, UiLevel level) => switch (level) {
+    UiLevel.ok => (cs.primaryContainer, cs.onPrimaryContainer),
+    UiLevel.info => (cs.surfaceContainerHighest, cs.onSurface),
+    UiLevel.watch => (cs.tertiaryContainer, cs.onTertiaryContainer),
+    UiLevel.act => (cs.tertiaryContainer, cs.onTertiaryContainer),
+    UiLevel.blocked => (cs.errorContainer, cs.onErrorContainer),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = _levelColor(context, trust.level);
-    final bgColor = _levelBackgroundColor(context, trust.level);
+    final TextTheme tt = Theme.of(context).textTheme;
+    final (Color bgColor, Color ink) = _levelLook(
+      Theme.of(context).colorScheme,
+      trust.level,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border.all(color: borderColor, width: 1.0),
-        borderRadius: BorderRadius.circular(6.0),
+        borderRadius: BorderRadius.circular(10.0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            trust.label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: borderColor,
-            ),
-          ),
+          Text(trust.label, style: tt.titleSmall?.copyWith(color: ink)),
           if (trust.consequenceLine.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2.0),
               child: Text(
                 trust.consequenceLine,
-                style: TextStyle(fontSize: 11, color: borderColor),
+                style: tt.labelSmall?.copyWith(color: ink),
               ),
             ),
           if (trust.upgradeHint != null && trust.upgradeHint!.isNotEmpty)
@@ -72,7 +52,7 @@ class TrustBadgeView extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2.0),
               child: Text(
                 trust.upgradeHint!,
-                style: TextStyle(fontSize: 11, color: borderColor),
+                style: tt.labelSmall?.copyWith(color: ink),
               ),
             ),
           if (trust.actionDeepLink != null) ...[
@@ -89,10 +69,8 @@ class TrustBadgeView extends StatelessWidget {
                 onPressed: () => onOpenLink?.call(trust.actionDeepLink!),
                 child: Text(
                   AnalyticsLabels.actionViewButton,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: borderColor,
+                  style: tt.labelMedium?.copyWith(
+                    color: ink,
                     decoration: TextDecoration.underline,
                   ),
                 ),

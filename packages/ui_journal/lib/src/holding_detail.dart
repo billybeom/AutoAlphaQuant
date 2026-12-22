@@ -68,7 +68,11 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
         JournalSafetyBanners(safety: safety),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text(vm.sleeveLabel, key: const Key('h62-sleeve')),
+          child: Text(
+            vm.sleeveLabel,
+            key: const Key('h62-sleeve'),
+            style: journalQuietStyle(context),
+          ),
         ),
         Padding(
           key: const Key('h62-summary'),
@@ -76,33 +80,47 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(h.symbolLabel),
+              Text(
+                h.symbolLabel,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Text(h.quantityText),
+                  Text(
+                    h.quantityText,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   if (pending != null)
-                    Chip(key: const Key('h62-pending'), label: Text(pending)),
+                    JournalTag(key: const Key('h62-pending'), label: pending),
                   if (subBook != null)
-                    Chip(key: const Key('h62-subbook'), label: Text(subBook)),
+                    JournalTag(key: const Key('h62-subbook'), label: subBook),
                 ],
               ),
-              Row(
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 14,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  const Text(JournalLabels.holdingsAvgPrice),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(h.avgPriceText)),
+                  JournalPair(
+                    label: JournalLabels.holdingsAvgPrice,
+                    value: h.avgPriceText,
+                  ),
+                  JournalPair(
+                    label: JournalLabels.holdingsEntryDate,
+                    value: h.entryDate.yyyyMmDd,
+                  ),
+                  Text(
+                    h.weightText,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                 ],
               ),
-              Row(
-                children: <Widget>[
-                  const Text(JournalLabels.holdingsEntryDate),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(h.entryDate.yyyyMmDd)),
-                ],
-              ),
-              Text(h.weightText),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
@@ -116,25 +134,26 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
                 runSpacing: 4,
                 children: <Widget>[
                   for (final TrancheStep step in h.smaTranches)
-                    Chip(
+                    JournalTag(
                       avatar: Icon(
                         step.filled
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
                         size: 16,
                       ),
-                      label: Text(step.label),
+                      label: step.label,
                     ),
                 ],
               ),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
                 children: <Widget>[
                   for (final GateBadge gate in h.gates)
-                    Chip(
+                    JournalTag(
                       avatar: Icon(_gateIcon(gate.state), size: 16),
-                      label: Text(gate.label),
+                      label: gate.label,
                     ),
                 ],
               ),
@@ -162,9 +181,15 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(pnl.pnlText),
-                Text(pnl.pnlPctText),
-                Text(pnl.disclosureNote),
+                Text(
+                  pnl.pnlText,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  pnl.pnlPctText,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(pnl.disclosureNote, style: journalQuietStyle(context)),
               ],
             ),
           ),
@@ -181,8 +206,11 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text(JournalLabels.holdingsStopLines),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            JournalLabels.holdingsStopLines,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ),
         for (final (int i, StopLineNormalized s) in vm.stopLines.indexed)
           Padding(
@@ -199,26 +227,40 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
                         : FontWeight.normal,
                   ),
                 ),
-                Text(s.levelText),
-                Text(s.basisLabel),
+                Text(
+                  s.levelText,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(s.basisLabel, style: journalQuietStyle(context)),
               ],
             ),
           ),
         if (noStop != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text(noStop, key: const Key('h62-no-stop')),
+            child: Text(
+              noStop,
+              key: const Key('h62-no-stop'),
+              style: journalQuietStyle(context),
+            ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text(JournalLabels.holdingsRecentEntries),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            JournalLabels.holdingsRecentEntries,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ),
         for (final (int k, TradeJournalEntry e) in vm.recentEntries.indexed)
           JournalEntryCard(key: ValueKey<String>('h62-entry-$k'), entry: e),
         if (recentEmpty != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text(recentEmpty, key: const Key('h62-recent-empty')),
+            child: Text(
+              recentEmpty,
+              key: const Key('h62-recent-empty'),
+              style: journalQuietStyle(context),
+            ),
           ),
       ],
     );

@@ -100,7 +100,11 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
         if (notice != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(notice, key: const Key('h63-notice')),
+            child: Text(
+              notice,
+              key: const Key('h63-notice'),
+              style: journalQuietStyle(context),
+            ),
           ),
         for (final (int i, SleeveAllocationRow r) in vm.rows.indexed)
           _buildRow(i, r),
@@ -123,118 +127,144 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
     final String? note = r.engineColumnNote;
     final String? parkingNote = r.parkingNoteText;
     final ColorScheme cs = Theme.of(context).colorScheme;
-    return Padding(
+    return Card(
       key: ValueKey<String>('h63-row-$i'),
-      padding: EdgeInsets.fromLTRB(r.parentSleeve == null ? 16 : 40, 8, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  r.sleeveLabel,
-                  key: ValueKey<String>('h63-label-$i'),
-                ),
-              ),
-              if (note != null)
-                IconButton(
-                  key: ValueKey<String>('h63-note-toggle-$i'),
-                  onPressed: () {
-                    setState(() {
-                      _noteOpen[i] = !open;
-                    });
-                  },
-                  icon: Icon(open ? Icons.expand_less : Icons.expand_more),
-                ),
-            ],
-          ),
-          if (w != null)
-            Text(
-              w.label,
-              key: ValueKey<String>('h63-weight-$i'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          if (bandNote != null)
-            Text(bandNote, key: ValueKey<String>('h63-band-note-$i')),
-          if (state != null && stateLabel != null)
+      // 하위 서브북 = 들여쓴 카드.
+      margin: EdgeInsets.fromLTRB(r.parentSleeve == null ? 12 : 36, 5, 12, 5),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(Icons.circle, size: 12, color: _bandColor(context, state)),
-                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    stateLabel,
-                    key: ValueKey<String>('h63-state-$i'),
+                    r.sleeveLabel,
+                    key: ValueKey<String>('h63-label-$i'),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
+                ),
+                if (note != null)
+                  IconButton(
+                    key: ValueKey<String>('h63-note-toggle-$i'),
+                    onPressed: () {
+                      setState(() {
+                        _noteOpen[i] = !open;
+                      });
+                    },
+                    icon: Icon(open ? Icons.expand_less : Icons.expand_more),
+                  ),
+              ],
+            ),
+            if (w != null)
+              Text(
+                w.label,
+                key: ValueKey<String>('h63-weight-$i'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            if (bandNote != null)
+              Text(
+                bandNote,
+                key: ValueKey<String>('h63-band-note-$i'),
+                style: journalQuietStyle(context),
+              ),
+            if (state != null && stateLabel != null)
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.circle,
+                    size: 12,
+                    color: _bandColor(context, state),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      stateLabel,
+                      key: ValueKey<String>('h63-state-$i'),
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ],
+              ),
+            if (g != null && state != null) ...<Widget>[
+              const SizedBox(height: 8),
+              SizedBox(
+                key: ValueKey<String>('h63-gauge-$i'),
+                width: double.infinity,
+                height: 16,
+                child: CustomPaint(
+                  painter: _GaugePainter(
+                    gauge: g,
+                    colors: cs,
+                    mark: _bandColor(context, state),
+                  ),
+                ),
+              ),
+            ],
+            if (deployed != null && parked != null) ...<Widget>[
+              const SizedBox(height: 8),
+              SizedBox(
+                key: ValueKey<String>('h63-bar-$i'),
+                height: 8,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints c) => Row(
+                      children: <Widget>[
+                        SizedBox(
+                          width: c.maxWidth * deployed,
+                          height: 8,
+                          child: ColoredBox(color: cs.primary),
+                        ),
+                        SizedBox(
+                          width: c.maxWidth * parked,
+                          height: 8,
+                          child: ColoredBox(color: cs.outlineVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 18,
+              runSpacing: 2,
+              children: <Widget>[
+                JournalPair(
+                  label: JournalLabels.holdingsDeployed,
+                  value: r.deployedText,
+                  extra: r.deployedPctText,
+                ),
+                JournalPair(
+                  label: JournalLabels.holdingsParking,
+                  value: r.parkingText,
+                  extra: r.parkingPctText,
                 ),
               ],
             ),
-          if (g != null && state != null)
-            SizedBox(
-              key: ValueKey<String>('h63-gauge-$i'),
-              width: double.infinity,
-              height: 16,
-              child: CustomPaint(
-                painter: _GaugePainter(
-                  gauge: g,
-                  colors: cs,
-                  mark: _bandColor(context, state),
-                ),
-              ),
+            const SizedBox(height: 4),
+            Text(r.trancheStateText, style: journalQuietStyle(context)),
+            if (parkingNote != null)
+              Text(parkingNote, style: journalQuietStyle(context)),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: <Widget>[
+                for (final ReasonChip chip in r.stateChips)
+                  JournalReasonChip(chip: chip),
+              ],
             ),
-          if (deployed != null && parked != null)
-            SizedBox(
-              key: ValueKey<String>('h63-bar-$i'),
-              height: 8,
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints c) => Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: c.maxWidth * deployed,
-                      height: 8,
-                      child: ColoredBox(color: cs.primary),
-                    ),
-                    SizedBox(
-                      width: c.maxWidth * parked,
-                      height: 8,
-                      child: ColoredBox(color: cs.outlineVariant),
-                    ),
-                  ],
-                ),
+            if (open && note != null)
+              Text(
+                note,
+                key: ValueKey<String>('h63-note-$i'),
+                style: journalQuietStyle(context),
               ),
-            ),
-          Row(
-            children: <Widget>[
-              const Text(JournalLabels.holdingsDeployed),
-              const SizedBox(width: 6),
-              Flexible(child: Text(r.deployedText)),
-              const SizedBox(width: 6),
-              Flexible(child: Text(r.deployedPctText)),
-            ],
-          ),
-          Row(
-            children: <Widget>[
-              const Text(JournalLabels.holdingsParking),
-              const SizedBox(width: 6),
-              Flexible(child: Text(r.parkingText)),
-              const SizedBox(width: 6),
-              Flexible(child: Text(r.parkingPctText)),
-            ],
-          ),
-          Text(r.trancheStateText),
-          if (parkingNote != null) Text(parkingNote),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: <Widget>[
-              for (final ReasonChip chip in r.stateChips)
-                JournalReasonChip(chip: chip),
-            ],
-          ),
-          if (open && note != null)
-            Text(note, key: ValueKey<String>('h63-note-$i')),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -264,9 +294,13 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
               runSpacing: 4,
               children: <Widget>[
                 if (dDay != null)
-                  const Text(JournalLabels.holdingsNextRebalance),
+                  Text(
+                    JournalLabels.holdingsNextRebalance,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 if (date != null) Text(date),
-                if (dDay != null) Text(dDay),
+                if (dDay != null)
+                  Text(dDay, style: Theme.of(context).textTheme.titleSmall),
                 if (empty != null) Text(empty),
               ],
             ),

@@ -10,6 +10,7 @@ import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_skeleton.dart';
+import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
 import 'planner_providers.dart';
@@ -211,9 +212,10 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
             key: const Key('s74-list-input'),
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 AnalyticsLabels.plannerStepAmountTitle,
-                key: Key('s74-step-title'),
+                key: const Key('s74-step-title'),
+                style: analyticsHeadStyle(context),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -221,9 +223,10 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                 key: Key('s74-intro'),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 AnalyticsLabels.plannerCurrentSettingHeader,
-                key: Key('s74-setting-header'),
+                key: const Key('s74-setting-header'),
+                style: analyticsTitleStyle(context),
               ),
               const SizedBox(height: 8),
               ...settingAsync.when(
@@ -231,21 +234,29 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                   Text(
                     setting.amountText,
                     key: const Key('s74-setting-amount'),
+                    style: analyticsHeadStyle(context),
                   ),
                   Text(
                     setting.equivalentNoteText,
                     key: const Key('s74-setting-equivalent'),
+                    style: analyticsQuietStyle(context),
                   ),
                   Text(
                     setting.appliesFromText,
                     key: const Key('s74-setting-applies'),
+                    style: analyticsQuietStyle(context),
                   ),
                   if (setting.pensionLimitNoteText != null)
                     Text(
                       setting.pensionLimitNoteText!,
                       key: const Key('s74-setting-limit-note'),
+                      style: analyticsQuietStyle(context),
                     ),
-                  Text(setting.asOf.label, key: const Key('s74-setting-asof')),
+                  Text(
+                    setting.asOf.label,
+                    key: const Key('s74-setting-asof'),
+                    style: analyticsQuietStyle(context),
+                  ),
                 ],
                 loading: () => const [
                   AnalyticsSkeleton(key: Key('s74-setting-loading'), blocks: 2),
@@ -336,7 +347,11 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(plan.previewNotice, key: const Key('s74-preview-notice')),
+          child: Text(
+            plan.previewNotice,
+            key: const Key('s74-preview-notice'),
+            style: analyticsQuietStyle(context),
+          ),
         ),
         StaleBanner(asOf: plan.asOf),
         _buildSafetyBanner(activeFlags),
@@ -345,12 +360,17 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
             key: const Key('s74-list-allocation'),
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 AnalyticsLabels.plannerStepAllocationTitle,
-                key: Key('s74-step-title'),
+                key: const Key('s74-step-title'),
+                style: analyticsHeadStyle(context),
               ),
               const SizedBox(height: 8),
-              Text(plan.asOf.label, key: const Key('s74-asof')),
+              Text(
+                plan.asOf.label,
+                key: const Key('s74-asof'),
+                style: analyticsQuietStyle(context),
+              ),
               const SizedBox(height: 8),
               for (int i = 0; i < plan.warningLines.length; i++)
                 Text(plan.warningLines[i], key: Key('s74-warning-$i')),
@@ -358,6 +378,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
               Text(
                 plan.depositAmountText,
                 key: const Key('s74-deposit-amount'),
+                style: analyticsHeadStyle(context),
               ),
               const SizedBox(height: 8),
               for (int i = 0; i < plan.allocations.length; i++) ...[
@@ -369,19 +390,27 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                       alignment: WrapAlignment.spaceBetween,
                       spacing: 8,
                       children: [
-                        Text(plan.allocations[i].label),
-                        Text(plan.allocations[i].amountText),
+                        Text(
+                          plan.allocations[i].label,
+                          style: analyticsTitleStyle(context),
+                        ),
+                        Text(
+                          plan.allocations[i].amountText,
+                          style: analyticsTitleStyle(context),
+                        ),
                       ],
                     ),
                     if (plan.allocations[i].accountAlias != null)
                       Text(
                         plan.allocations[i].accountAlias!,
                         key: Key('s74-allocation-$i-account'),
+                        style: analyticsQuietStyle(context),
                       ),
                     if (plan.allocations[i].routingReasonText != null)
                       Text(
                         plan.allocations[i].routingReasonText!,
                         key: Key('s74-allocation-$i-reason'),
+                        style: analyticsQuietStyle(context),
                       ),
                   ],
                 ),
@@ -399,7 +428,10 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(AnalyticsLabels.plannerPensionLimitTitle),
+                        Text(
+                          AnalyticsLabels.plannerPensionLimitTitle,
+                          style: analyticsTitleStyle(context),
+                        ),
                         Text(plan.pensionLimit!.annualLimitText),
                         Text(plan.pensionLimit!.taxCreditText),
                         Text(plan.pensionLimit!.deadlineText),
@@ -452,7 +484,11 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(plan.previewNotice, key: const Key('s74-preview-notice')),
+          child: Text(
+            plan.previewNotice,
+            key: const Key('s74-preview-notice'),
+            style: analyticsQuietStyle(context),
+          ),
         ),
         StaleBanner(asOf: plan.asOf),
         _buildSafetyBanner(activeFlags),
@@ -461,12 +497,17 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
             key: const Key('s74-list-result'),
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 AnalyticsLabels.plannerStepResultTitle,
-                key: Key('s74-step-title'),
+                key: const Key('s74-step-title'),
+                style: analyticsHeadStyle(context),
               ),
               const SizedBox(height: 8),
-              Text(plan.asOf.label, key: const Key('s74-asof')),
+              Text(
+                plan.asOf.label,
+                key: const Key('s74-asof'),
+                style: analyticsQuietStyle(context),
+              ),
               const SizedBox(height: 8),
               for (int i = 0; i < plan.warningLines.length; i++)
                 Text(plan.warningLines[i], key: Key('s74-warning-$i')),
@@ -478,7 +519,11 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                 ),
               ] else ...[
                 const SizedBox(height: 16),
-                Text(plan.orderDraftsTitle, key: const Key('s74-orders-title')),
+                Text(
+                  plan.orderDraftsTitle,
+                  key: const Key('s74-orders-title'),
+                  style: analyticsHeadStyle(context),
+                ),
                 const SizedBox(height: 8),
                 if (plan.ordersEmptyText != null)
                   Text(
@@ -491,17 +536,30 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                       key: Key('s74-order-$i'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(plan.orderDrafts[i].symbolLabel),
-                        Text(plan.orderDrafts[i].accountAlias),
+                        Text(
+                          plan.orderDrafts[i].symbolLabel,
+                          style: analyticsTitleStyle(context),
+                        ),
+                        Text(
+                          plan.orderDrafts[i].accountAlias,
+                          style: analyticsQuietStyle(context),
+                        ),
                         Wrap(
                           spacing: 8,
                           children: [
-                            Text(plan.orderDrafts[i].sideLabel),
-                            Text(plan.orderDrafts[i].quantityText),
+                            Text(
+                              plan.orderDrafts[i].sideLabel,
+                              style: analyticsTitleStyle(context),
+                            ),
+                            Text(
+                              plan.orderDrafts[i].quantityText,
+                              style: analyticsTitleStyle(context),
+                            ),
                             if (plan.orderDrafts[i].limitPriceText != null)
                               Text(
                                 plan.orderDrafts[i].limitPriceText!,
                                 key: Key('s74-order-$i-limit'),
+                                style: analyticsTitleStyle(context),
                               ),
                           ],
                         ),
@@ -509,6 +567,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                           Text(
                             plan.orderDrafts[i].pendingNoteText!,
                             key: Key('s74-order-$i-pending'),
+                            style: analyticsQuietStyle(context),
                           ),
                         Wrap(
                           spacing: 6,
@@ -536,10 +595,22 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(AnalyticsLabels.plannerCostsHeader),
-                        Text(plan.costs.totalText),
-                        Text(plan.costs.sourceLabel),
-                        Text(plan.costs.basisNote),
+                        Text(
+                          AnalyticsLabels.plannerCostsHeader,
+                          style: analyticsTitleStyle(context),
+                        ),
+                        Text(
+                          plan.costs.totalText,
+                          style: analyticsTitleStyle(context),
+                        ),
+                        Text(
+                          plan.costs.sourceLabel,
+                          style: analyticsQuietStyle(context),
+                        ),
+                        Text(
+                          plan.costs.basisNote,
+                          style: analyticsQuietStyle(context),
+                        ),
                       ],
                     ),
                   ),
@@ -551,7 +622,10 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     key: const Key('s74-funding'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(AnalyticsLabels.plannerFundingHeader),
+                      Text(
+                        AnalyticsLabels.plannerFundingHeader,
+                        style: analyticsTitleStyle(context),
+                      ),
                       for (int i = 0; i < plan.fundingSteps!.length; i++)
                         Text(
                           plan.fundingSteps![i].label,

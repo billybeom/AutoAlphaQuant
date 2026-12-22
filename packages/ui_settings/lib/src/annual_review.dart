@@ -54,7 +54,10 @@ class AnnualReviewEntry extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[Text(vm.yearLabel), Text(vm.windowStateLabel)],
+            children: <Widget>[
+              Text(vm.yearLabel, style: settingsHeadStyle(context)),
+              Text(vm.windowStateLabel, style: settingsQuietStyle(context)),
+            ],
           ),
         ),
         Column(
@@ -71,7 +74,12 @@ class AnnualReviewEntry extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: Row(
                     children: <Widget>[
-                      Expanded(child: Text(entry.label)),
+                      Expanded(
+                        child: Text(
+                          entry.label,
+                          style: settingsTitleStyle(context),
+                        ),
+                      ),
                       const Icon(Icons.chevron_right),
                     ],
                   ),
@@ -89,7 +97,12 @@ class AnnualReviewEntry extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(pledge.label)),
+                  Expanded(
+                    child: Text(
+                      pledge.label,
+                      style: settingsTitleStyle(context),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right),
                 ],
               ),

@@ -596,7 +596,7 @@ class _FilterBar extends ConsumerWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Row(
         children: <Widget>[
           // "필터" trigger chip
@@ -616,7 +616,7 @@ class _FilterBar extends ConsumerWidget {
           if (rangeChipLabel != null)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: Chip(label: Text(rangeChipLabel)),
+              child: JournalTag(label: rangeChipLabel),
             ),
           // Rebalance chip — right after the range chip; ✕ clears only the id.
           if (rebalanceChipLabel != null)
@@ -886,7 +886,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           const Divider(),
 
           // ── 기간 ──
-          Text(JournalLabels.filterRange),
+          Text(
+            JournalLabels.filterRange,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           // G3: skip presets whose label is null (nothing to show).
           Wrap(
             spacing: 6,
@@ -904,7 +907,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           const SizedBox(height: 8),
 
           // ── 슬리브 ──
-          Text(JournalLabels.filterSleeve),
+          Text(
+            JournalLabels.filterSleeve,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           Wrap(
             spacing: 6,
             children: <Widget>[
@@ -926,7 +932,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
           // ── 종목·상태·출처 (catalog may not be loaded yet) ──
           if (catalog != null) ...<Widget>[
-            Text(JournalLabels.filterSymbol),
+            Text(
+              JournalLabels.filterSymbol,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 6,
               children: <Widget>[
@@ -946,7 +955,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             ),
             const SizedBox(height: 8),
 
-            Text(JournalLabels.filterStatus),
+            Text(
+              JournalLabels.filterStatus,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 6,
               children: <Widget>[
@@ -966,7 +978,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             ),
             const SizedBox(height: 8),
 
-            Text(JournalLabels.filterOrigin),
+            Text(
+              JournalLabels.filterOrigin,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 6,
               children: <Widget>[
@@ -1032,8 +1047,12 @@ class _DateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(label),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
     );
   }
 }

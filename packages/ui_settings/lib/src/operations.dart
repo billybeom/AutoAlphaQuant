@@ -139,10 +139,16 @@ class _OperationsState extends ConsumerState<Operations> {
                       color: settingsLevelLook(cs, r.level).$2,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: settingsTitleStyle(context),
+                      ),
+                    ),
                   ],
                 ),
-                if (r.reasonCode != null) Text(r.reasonCode!),
+                if (r.reasonCode != null)
+                  Text(r.reasonCode!, style: settingsQuietStyle(context)),
               ],
             ),
           ),
@@ -163,8 +169,12 @@ class _OperationsState extends ConsumerState<Operations> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(vm.statusChip.label),
-                    if (promotionLabel != null) Text(promotionLabel),
+                    Text(
+                      vm.statusChip.label,
+                      style: settingsHeadStyle(context),
+                    ),
+                    if (promotionLabel != null)
+                      Text(promotionLabel, style: settingsQuietStyle(context)),
                   ],
                 ),
               ),
@@ -215,7 +225,7 @@ class _OperationsState extends ConsumerState<Operations> {
           Padding(
             key: const Key('m9s05-last-request'),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(lastRequest),
+            child: Text(lastRequest, style: settingsQuietStyle(context)),
           ),
         SettingsAsOfLine(key: const Key('m9s05-asof'), asOf: vm.asOf),
       ],
@@ -249,8 +259,7 @@ class _ModeCard extends StatelessWidget {
     final SettingsActionCall? promotion = mode.promotionAction;
     final String? notice = mode.switchNoticeText;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -264,7 +273,9 @@ class _ModeCard extends StatelessWidget {
                 color: settingsLevelLook(cs, mode.level).$2,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(mode.label)),
+              Expanded(
+                child: Text(mode.label, style: settingsHeadStyle(context)),
+              ),
             ],
           ),
           if (hold != null)
@@ -279,7 +290,10 @@ class _ModeCard extends StatelessWidget {
               padding: const EdgeInsets.only(left: 36, top: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[Text(o.progressText), Text(o.stateLabel)],
+                children: <Widget>[
+                  Text(o.progressText),
+                  Text(o.stateLabel, style: settingsQuietStyle(context)),
+                ],
               ),
             ),
           if (a != null && promotion != null)
@@ -353,13 +367,12 @@ class _OperatingModeCard extends StatelessWidget {
     final SettingsActions? a = actions;
     final String? hint = view.trust.upgradeHint;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(view.label),
-          Text(view.explainLine),
+          Text(view.label, style: settingsHeadStyle(context)),
+          Text(view.explainLine, style: settingsQuietStyle(context)),
           for (final (int o, OperatingModeOption option)
               in view.options.indexed)
             Padding(
@@ -368,10 +381,10 @@ class _OperatingModeCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(option.title),
+                  Text(option.title, style: settingsTitleStyle(context)),
                   Text(option.body),
-                  Text(option.prepLine),
-                  Text(option.honestyLine),
+                  Text(option.prepLine, style: settingsQuietStyle(context)),
+                  Text(option.honestyLine, style: settingsQuietStyle(context)),
                 ],
               ),
             ),
@@ -392,9 +405,16 @@ class _OperatingModeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(view.trust.label),
-                      Text(view.trust.consequenceLine),
-                      if (hint != null) Text(hint),
+                      Text(
+                        view.trust.label,
+                        style: settingsTitleStyle(context),
+                      ),
+                      Text(
+                        view.trust.consequenceLine,
+                        style: settingsQuietStyle(context),
+                      ),
+                      if (hint != null)
+                        Text(hint, style: settingsQuietStyle(context)),
                     ],
                   ),
                 ),
@@ -457,12 +477,11 @@ class _TrialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(trial.headline),
+          Text(trial.headline, style: settingsHeadStyle(context)),
           Text(trial.summaryText),
           for (final (int i, SimTrialCheck check) in trial.checks.indexed)
             Padding(
@@ -482,9 +501,12 @@ class _TrialCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(check.label),
+                        Text(check.label, style: settingsTitleStyle(context)),
                         Text(check.stateLabel),
-                        Text(check.detailText),
+                        Text(
+                          check.detailText,
+                          style: settingsQuietStyle(context),
+                        ),
                       ],
                     ),
                   ),
@@ -510,8 +532,7 @@ class _RampView extends StatelessWidget {
     final String? dst = ramp.dstNoticeText;
     final String? empty = ramp.emptyLabel;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -525,7 +546,9 @@ class _RampView extends StatelessWidget {
                 color: settingsLevelLook(cs, ramp.level).$2,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(ramp.levelLabel)),
+              Expanded(
+                child: Text(ramp.levelLabel, style: settingsHeadStyle(context)),
+              ),
             ],
           ),
           if (dst != null)
@@ -559,8 +582,14 @@ class _RampView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(condition.label),
-                        Text(condition.progressText),
+                        Text(
+                          condition.label,
+                          style: settingsTitleStyle(context),
+                        ),
+                        Text(
+                          condition.progressText,
+                          style: settingsQuietStyle(context),
+                        ),
                       ],
                     ),
                   ),
@@ -591,8 +620,7 @@ class _JobView extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? detail = job.detailLine;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    return SettingsPanel(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -607,11 +635,12 @@ class _JobView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(job.label),
+                Text(job.label, style: settingsTitleStyle(context)),
                 Text(job.stateLabel),
-                Text(job.scheduleText),
-                Text(job.lastRunText),
-                if (detail != null) Text(detail),
+                Text(job.scheduleText, style: settingsQuietStyle(context)),
+                Text(job.lastRunText, style: settingsQuietStyle(context)),
+                if (detail != null)
+                  Text(detail, style: settingsQuietStyle(context)),
               ],
             ),
           ),
@@ -645,8 +674,7 @@ class _ControlView extends StatelessWidget {
     final SettingsActionCall? startAction = control.startAction;
     final String? prompt = control.stopPromptText;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -660,7 +688,12 @@ class _ControlView extends StatelessWidget {
                 color: settingsLevelLook(cs, control.level).$2,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(control.stateLabel)),
+              Expanded(
+                child: Text(
+                  control.stateLabel,
+                  style: settingsHeadStyle(context),
+                ),
+              ),
             ],
           ),
           if (a != null && startAction != null)
@@ -721,8 +754,7 @@ class _UpdateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    return SettingsPanel(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -736,7 +768,10 @@ class _UpdateView extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[Text(gate.stateLabel), Text(gate.bodyText)],
+              children: <Widget>[
+                Text(gate.stateLabel, style: settingsTitleStyle(context)),
+                Text(gate.bodyText, style: settingsQuietStyle(context)),
+              ],
             ),
           ),
         ],
