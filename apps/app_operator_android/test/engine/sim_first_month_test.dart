@@ -5,7 +5,7 @@
 // (날짜로만 정해지는 연습 값) · 바깥 망 0.
 //
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전, Supabase · healthchecks · 파일 백업.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 481~483). 기대값은 **바른 값 그대로** 두고 «지금은 깨진다»까지 확인한다 →
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 483). 기대값은 **바른 값 그대로** 두고 «지금은 깨진다»까지 확인한다 →
 //    고치면 그 시험이 실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 
 import 'dart:convert';
@@ -45,7 +45,6 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         RuleChangeGateTexts,
         TrustedClock,
-        WatchdogCheckSpec,
         frozenExchangeCalendar,
         kRuleChangeCooling,
         p0sRegimeConfigHash;
@@ -60,7 +59,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
 import 'package:sqlite3/sqlite3.dart' show Row;
 import 'package:trading_runtime/trading_runtime.dart'
-    show FgsStatus, JobCalendars, JobRun, JobStatus, watchdogCheckSpecsFor;
+    show FgsStatus, JobCalendars, JobRun, JobStatus;
 
 import 'support.dart';
 
@@ -688,108 +687,107 @@ void main() {
       );
     }, timeout: Timeout.none);
 
-    test('🔴 결함(미결 481) — 01-04 아침에 켜지면 첫 계획 · 첫 주문이 서지 않는다', () async {
+    test('🔴 01-04 아침에야 켜져도 월말 계획이 빈 시세를 먼저 받아 첫 주문이 평소와 같다(미결 481)', () async {
       final _Phone p = await opened();
       await p.alarmsUntil(kst(2026, 12, 29, 21, 0));
       await p.offUntil(kst(2027, 1, 4, 6, 30));
-      await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
-      // 12-30 시세는 창구에 다 있다 — 앱이 월말 계획 앞에 받으러 가지 않을 뿐이다.
-      final QuoteFetch there = await p.market.daily(
-        market: Market.us,
-        symbol: '^GSPC',
-        kind: QuoteKind.stockIndex,
-        from: '2026-12-30',
-        to: '2026-12-30',
+      await p.alarmsUntil(kst(2027, 1, 5, 9, 11));
+      // 꺼진 사이 회차는 다 놓쳤다(12-30 저녁 · 12-31 미국) — 계획이 스스로 받는다.
+      expect(p.runsOf('daily_data', '2026-12-30'), isEmpty);
+      expect(p.runsOf('us_data', '2026-12-31'), isEmpty);
+      // 08:00 원 계획이 온전하고 → 09:10 재개 재판정 child 가 갈음한다(R77 · 위 시험과 같다).
+      expect(p.plans()['REBAL-2026-12-30'], _wholePlan);
+      expect(p.plans().keys, <String>[
+        'REBAL-2026-12-30',
+        'REBAL-2026-12-30#RESUME-2027-01-04',
+      ]);
+      expect(p.orders(), _firstOrders);
+      expect(p.journal().values.join(' '), isNot(contains('!')));
+      expect(
+        p.q("SELECT 1 FROM alert_event WHERE code = 'DATA_SOURCE_DOWN'"),
+        isEmpty,
       );
-      expect(there.bars.single.date, '2026-12-30');
-      knownDefect('481', () => expect(p.orders(), _firstOrders));
     }, timeout: Timeout.none);
   });
 
-  group('월말 한국 종가가 빈 채로 첫 계획 — 부분 계획 금지(R23 D4)', () {
-    /// 대상 넷이 다 있지 않은 계획(계획이 아예 없는 것은 부분 계획이 아니다).
-    Iterable<String> partial(_Phone p) => p
-        .plans()
-        .entries
-        .where(
-          (MapEntry<String, Set<String>> e) =>
-              e.value.length != _wholePlan.length,
-        )
-        .map((MapEntry<String, Set<String>> e) => e.key);
-
+  group('월말 한국 종가가 빈 채로 첫 계획 — 부분 계획 금지(R23 D4 · 미결 482)', () {
     test(
-      '🔴 결함(미결 482 ⓐ) — 폰이 12-30 18:00 ~ 12-31 19:00 꺼지면 B · 금이 조용히 빠진다',
+      '🔴 폰이 12-30 18:00 ~ 12-31 19:00 꺼져도 계획 앞에 받아 대상 넷이 다 선다 · 재개 재판정도 같다',
       () async {
         final _Phone p = await opened();
         await p.alarmsUntil(kst(2026, 12, 30, 18, 0));
         await p.offUntil(kst(2026, 12, 31, 19, 0));
-        await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
+        await p.alarmsUntil(kst(2027, 1, 4, 8, 30));
         expect(p.runsOf('daily_data', '2026-12-30'), isEmpty);
-        knownDefect('482 ⓐ', () => expect(partial(p), isEmpty));
+        expect(p.plans(), <String, Set<String>>{
+          'REBAL-2026-12-30': _wholePlan,
+        });
+        // 재개 재판정(09:10)이 볼 종가를 하나 비운다 → 그 앞에도 먼저 받는다.
+        p.files.sim.execute(
+          "DELETE FROM daily_prices WHERE symbol = '411060' AND trade_date = '2026-12-30'",
+        );
+        await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
+        expect(p.plans().keys, <String>[
+          'REBAL-2026-12-30',
+          'REBAL-2026-12-30#RESUME-2027-01-04',
+        ]);
+        expect(p.orders(), _firstOrders);
       },
       timeout: Timeout.none,
     );
 
-    test(
-      '🔴 결함(미결 482 ⓑ) — 폰이 켜져 있어도 12-30 18:30 시세 한 번 실패로 똑같이 빠진다',
-      () async {
-        final _Phone p = await opened();
-        p.market.down = (DateTime k, Market m) =>
-            m == Market.kr && _iso(k) == '2026-12-30' && k.hour == 18;
-        await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
-        // 수집 실패는 잡을 실패시키지 않는다(설계) — P1 알림은 뜨지만 다시 받는 회차는 01-04 18:30 이다.
-        final JobRun<Object?> run = p.runsOf('daily_data', '2026-12-30').single;
-        expect(run.status, JobStatus.success);
-        expect(run.alerts, <String>{AlertCodes.dataSourceDown});
-        knownDefect('482 ⓑ', () => expect(partial(p), isEmpty));
-      },
-      timeout: Timeout.none,
-    );
+    test('🔴 폰이 켜져 있고 12-30 18:30 시세가 한 번 실패해도 첫 주문이 평소와 같다', () async {
+      final _Phone p = await opened();
+      p.market.down = (DateTime k, Market m) =>
+          m == Market.kr && _iso(k) == '2026-12-30' && k.hour == 18;
+      await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
+      // 수집 실패는 잡을 실패시키지 않는다(설계) — P1 알림은 그날 저녁에 뜬다.
+      final JobRun<Object?> run = p.runsOf('daily_data', '2026-12-30').single;
+      expect(run.status, JobStatus.success);
+      expect(run.alerts, <String>{AlertCodes.dataSourceDown});
+      expect(p.plans(), <String, Set<String>>{'REBAL-2026-12-30': _wholePlan});
+      expect(p.orders(), _firstOrders);
+    }, timeout: Timeout.none);
+
+    test('🔴 01-04 08:00 에도 시세가 죽어 있으면 부분 계획 대신 실패 + P1 알림 → 09:10 에 살아나면 계획 · 주문이 그날 선다', () async {
+      final _Phone p = await opened();
+      p.market.down = (DateTime k, Market m) =>
+          m == Market.kr &&
+          k.isAfter(DateTime.utc(2026, 12, 30, 18)) &&
+          k.isBefore(DateTime.utc(2027, 1, 4, 9));
+      await p.alarmsUntil(kst(2027, 1, 4, 8, 30));
+      expect(p.plans(), isEmpty);
+      expect(
+        p.runsOf('monthly_rebalance', '2026-12-30').single.status,
+        JobStatus.failed,
+      );
+      expect(p.alerts(), contains('2027-01-04 DATA_SOURCE_DOWN'));
+      await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
+      expect(p.plans(), <String, Set<String>>{'REBAL-2026-12-30': _wholePlan});
+      expect(p.orders(), _firstOrders);
+    }, timeout: Timeout.none);
   });
 
   test(
-    '🔴 결함(미결 483 ⓐ) — 월말 계획이 실패해도 앱 알림 · 상시 알림 · 바깥 감시가 모두 말하지 않는다',
+    '🔴 미국 월말 시세가 끝내 없으면 계획 · 주문 0(fail-closed) · «시세를 받지 못했다» P1 이 그날 한 건',
     () async {
       final _Phone p = await opened();
-      // 미국 시세 창구가 12-31 부터 죽음 → 계획을 세우지 않는 것은 맞다(fail-closed).
       p.market.down = (DateTime k, Market m) =>
           m == Market.us && !k.isBefore(DateTime.utc(2026, 12, 31));
       await p.alarmsUntil(kst(2027, 1, 4, 15, 46));
-      final List<JobRun<Object?>> runs = p.runsOf(
-        'monthly_rebalance',
-        '2026-12-30',
+      expect(
+        p
+            .runsOf('monthly_rebalance', '2026-12-30')
+            .map((JobRun<Object?> r) => r.status)
+            .toSet(),
+        <JobStatus>{JobStatus.failed},
       );
-      expect(runs.map((JobRun<Object?> r) => r.status).toSet(), <JobStatus>{
-        JobStatus.failed,
-      });
       expect(p.plans(), isEmpty);
       expect(p.orders(), isEmpty);
-
-      // 01-04 에 «계획이 서지 않았다»를 말한 곳 — 알림함 · 상시 알림 · 바깥 감시에 등록된 체크의 실패 핑.
-      final Set<String> checks = <String>{
-        for (final WatchdogCheckSpec c in watchdogCheckSpecsFor(
-          RunMode.simInternal,
-          OperatingMode.autoTrade,
-        ))
-          c.slug,
-      };
-      final List<String> told = <String>[
-        ...p.alerts().where((String a) => a.startsWith('2027-01-04')),
-        ...p.shown
-            .where(
-              ((DateTime, FgsStatus) x) =>
-                  x.$1.isAfter(kst(2027, 1, 4, 8, 0)) &&
-                  x.$2.level != UiLevel.ok,
-            )
-            .map(((DateTime, FgsStatus) x) => 'FGS ${x.$2.headline}'),
-        ...p.heart.pings
-            .where(
-              (Ping x) =>
-                  x.status == PingStatus.fail && checks.contains(x.check),
-            )
-            .map((Ping x) => x.check),
-      ];
-      knownDefect('483 ⓐ', () => expect(told, isNotEmpty));
+      expect(
+        p.alerts().where((String a) => a.startsWith('2027-01-04')),
+        <String>['2027-01-04 DATA_SOURCE_DOWN'],
+      );
     },
     timeout: Timeout.none,
   );

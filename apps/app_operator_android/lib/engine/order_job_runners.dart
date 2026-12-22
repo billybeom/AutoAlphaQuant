@@ -153,7 +153,7 @@ KrOrderJobs orderJobsOf(
     lease: lease,
     reevaluator: SqliteResumeReevaluator(
       c.db,
-      monthly: monthlyRebalanceJobOf(c, cfg, brokers),
+      monthly: monthlyRebalanceJobOf(c, p, cfg, brokers),
       carry: ledger,
     ),
     ladder: ladder,

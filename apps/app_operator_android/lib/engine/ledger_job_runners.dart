@@ -30,15 +30,18 @@ import 'package:core_engine/core_engine.dart'
         selfReportAccountsOf;
 import 'package:data_sync/data_sync.dart'
     show
+        CollectorPlanDataRefill,
         DailyDataJob,
         DailyDataReport,
         EquitySnapshotJob,
         EquitySnapshotReport,
+        MonthEndDataGapError,
         MonthlyRebalanceJob,
         MonthlyRebalanceReport,
         OpsConfigRead,
         OpsConfigReady,
         OpsConfigUnavailable,
+        PlanDataRefill,
         QuoteCollector,
         SeasonalAJob,
         SeasonalAReport,
@@ -49,10 +52,10 @@ import 'package:data_sync/data_sync.dart'
         currentP0sOpsConfig,
         raiseMonthlyReportPublishAlert;
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, MarketDataSource, RunMode, TradeDate;
+    show AlertCodes, Clock, MarketDataSource, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show JobBody, JobOccurrence;
+    show JobBody, JobOccurrence, watchdogCheckName;
 
 import 'data_job_runners.dart' show JobParts;
 import 'job_runners.dart'
@@ -274,21 +277,33 @@ JobRunner seasonalARunner(JobContext c, JobParts p) =>
         });
 
 /// `monthly_rebalance`(월말 다음 KR 세션 08:00 · 세션일 = 월말) — 연금 계좌 = B 전략의 계좌.
+/// 🆕 R381(미결 481 · 482) — 🔴 시세가 비어 계획을 세우지 못하면 회차 실패 + `DATA_SOURCE_DOWN`(P1 · R23 D4 · 하루 한 건). 다른 까닭의
+/// 실패는 그대로 회차 실패만.
 JobRunner monthlyRebalanceRunner(JobContext c, JobParts p) =>
     (JobOccurrence o) =>
         runOccurrence<MonthlyRebalanceReport>(c, o, (TradeDate monthEnd) async {
           final P0sOpsConfig cfg = opsConfigOf(c);
-          final MonthlyRebalanceReport r = await monthlyRebalanceJobOf(
-            c,
-            cfg,
-            cashBrokersOf(c, p, cfg, 'monthly_rebalance'),
-          ).run(monthEnd);
-          return JobBody<MonthlyRebalanceReport>(r, alerts: r.alerts);
+          try {
+            final MonthlyRebalanceReport r = await monthlyRebalanceJobOf(
+              c,
+              p,
+              cfg,
+              cashBrokersOf(c, p, cfg, 'monthly_rebalance'),
+            ).run(monthEnd);
+            return JobBody<MonthlyRebalanceReport>(r, alerts: r.alerts);
+          } on MonthEndDataGapError {
+            await c.alerts.emit(
+              watchdogCheckName(c.runMode, c.operatingMode, o.spec.job),
+              const <String>{AlertCodes.dataSourceDown},
+            );
+            rethrow;
+          }
         });
 
 /// 월말 계획 본체 — 🆕 c3 재개 재판정(`SqliteResumeReevaluator`)도 같은 본체를 쓴다.
 MonthlyRebalanceJob monthlyRebalanceJobOf(
   JobContext c,
+  JobParts p,
   P0sOpsConfig cfg,
   Map<String, OrderBroker> cash,
 ) => MonthlyRebalanceJob(
@@ -310,4 +325,18 @@ MonthlyRebalanceJob monthlyRebalanceJobOf(
   ),
   // 🆕 E3d-4 — SAF-307 · 원화 유동성 월 집계(범주 표 · 문턱 = 일간 잡과 같은 것 · 알림 0 · 앱 01 §36 K193).
   exposureTally: P0sWarnSetup(map: p0sExposureMap(cfg.monthEnd)),
+  refill: planDataRefillOf(c, p, cfg),
 );
+
+/// 🆕 R381 — 계획 앞에 빈 시세를 메우는 부품(정기 수집과 같은 원천 · 봉 원천은 쓸 때 만든다 → 다 최신이면 KIS 키를 요구하지 않는다).
+PlanDataRefill planDataRefillOf(JobContext c, JobParts p, P0sOpsConfig cfg) =>
+    CollectorPlanDataRefill(
+      c.db,
+      feed: _LazyFeed(() => p.quoteFeed(c.runMode)),
+      fred: p.fred,
+      ofr: p.ofr,
+      clock: c.clock,
+      kr: c.calendars.kr,
+      us: c.calendars.us,
+      krSymbols: cfg.krSymbols,
+    );
