@@ -157,14 +157,16 @@ _Outside _outside(
 /// 보드를 만든다(R45 C7 · C8).
 ///
 /// [remote] = 바깥 체크 목록 · **null = 바깥을 못 읽음**(행은 로컬 그대로 · 머리 문구만). [holiday] = 오늘 KR 비세션.
+/// 🆕 미결 449(R380) [alarmRows] = 다음 알람의 탈(`alarmBoardRowsFor`) — 맨 앞에 싣는다(바깥 대조 없음 · 잡 행의 차례 · 식별자는 그대로).
 WatchdogBoardVm buildWatchdogBoard({
   required List<WatchdogBoardInput> rows,
   required DateTime nowUtc,
   required bool holiday,
   required List<RemoteCheck>? remote,
   Duration receiptTolerance = kWatchdogReceiptTolerance,
+  List<WatchdogCheck> alarmRows = const <WatchdogCheck>[],
 }) {
-  final List<WatchdogCheck> out = <WatchdogCheck>[];
+  final List<WatchdogCheck> out = <WatchdogCheck>[...alarmRows];
   for (int k = 0; k < rows.length; k++) {
     final WatchdogBoardInput i = rows[k];
     var (String code, String label, UiLevel level, String? grace) = _local(i);

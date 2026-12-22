@@ -65,7 +65,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:trading_runtime/trading_runtime.dart' show JobCalendars;
+import 'package:trading_runtime/trading_runtime.dart'
+    show AlarmTrouble, JobCalendars;
 
 import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
@@ -290,6 +291,12 @@ class OperatorRuntime {
 
   /// 화면 상태(온보딩 미완 · 첫 깨어남 전 = null).
   final ValueNotifier<OperatorView?> view = ValueNotifier<OperatorView?>(null);
+
+  /// 🆕 미결 449(설계 13 §8 R380) — 다음 알람의 탈(적는 곳 = 플랫폼 호스트 · 재무장할 때마다 · 읽는 곳 = 감시 보드 · 플랫폼 밖 = 없음) —
+  /// 메모리뿐이다(원장 쓰기 0 — 프로세스가 새로 뜨면 알람부터 다시 건다).
+  final ValueNotifier<AlarmTrouble> alarms = ValueNotifier<AlarmTrouble>(
+    AlarmTrouble.none,
+  );
 
   /// 🆕 E11l2c-2(설계 13 §8 R264 · 01 §8 미결 241 ⓐ) — 읽기 모델 push 포트(`SupabaseReadModelPush` · 같은 로그인 세션 ·
   /// 시크릿 관문 · 없음 = 플랫폼 밖 → push 0).

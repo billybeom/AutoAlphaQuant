@@ -300,16 +300,27 @@ JobOccurrence nextOccurrence(
 }
 
 /// ([fromUtc], [toUtc]] 안의 회차(예정 시각 순).
+///
+/// 🆕 미결 449 ⓑ(R380) [onUnplannable] = 달력이 끝나 다음 회차를 정하지 못할 때 부른다(그때까지의 회차를 돌려준다) — 없으면 지금처럼
+/// 던진다(조용히 줄이지 않는다).
 List<JobOccurrence> occurrencesBetween(
   JobSpec spec,
   JobCalendars cals,
   DateTime fromUtc,
-  DateTime toUtc,
-) {
+  DateTime toUtc, {
+  void Function()? onUnplannable,
+}) {
   final List<JobOccurrence> out = <JobOccurrence>[];
   DateTime cursor = fromUtc;
   while (true) {
-    final JobOccurrence o = nextOccurrence(spec, cals, cursor);
+    final JobOccurrence o;
+    try {
+      o = nextOccurrence(spec, cals, cursor);
+    } on StateError {
+      if (onUnplannable == null) rethrow;
+      onUnplannable();
+      return out;
+    }
     if (o.scheduledUtc.isAfter(toUtc)) return out;
     out.add(o);
     cursor = o.scheduledUtc;

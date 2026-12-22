@@ -40,6 +40,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         DeviceAccessVm,
         DeviceRiskItem,
         DeviceRiskVm,
+        EngineWakeText,
         ExecPolicy,
         LedgerFile,
         StepState,
@@ -54,7 +55,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show kJobWatchdogLabels, watchdogCheckSpecsFor;
+    show AlarmTrouble, kJobWatchdogLabels, watchdogCheckSpecsFor;
 
 import '../engine/support.dart';
 
@@ -257,6 +258,65 @@ void main() {
       isNotNull,
     );
   });
+
+  // ── 🆕 미결 449(R380) — 다음 알람이 걸리지 않았다 ──────────────────────────
+
+  test('🔴 알람의 탈이 바뀌면 다시 낸다 · 행 = 맨 앞 · 풀리면 사라진다', () async {
+    await ready();
+    seedRemote();
+    final List<WatchdogBoardVm> got = <WatchdogBoardVm>[];
+    final StreamSubscription<WatchdogBoardVm> sub = OperatorOpsStatusRepository(
+      rt,
+      // 보드를 만들 때마다 바깥을 읽는다 — 듣기를 그친 뒤 읽지 않는 것을 센다.
+      remoteTtl: Duration.zero,
+    ).watchWatchdog().listen(got.add);
+    await pumpEventQueue();
+    expect(got, hasLength(1));
+    rt.alarms.value = const AlarmTrouble(notSet: true);
+    await pumpEventQueue();
+    expect(got, hasLength(2));
+    expect(got.last.rows.first.stateLabel, EngineWakeText.alarmNotSet);
+    expect(got.last.rows.skip(1).toList(), got.first.rows);
+    rt.alarms.value = AlarmTrouble.none;
+    await pumpEventQueue();
+    expect(got.last.rows, got.first.rows);
+    // 듣기를 그치면 놓는다 — 화면이 없는데 바깥을 읽지 않는다.
+    await sub.cancel();
+    final int reads = remote.calls.length;
+    expect(reads, greaterThan(0));
+    rt.alarms.value = const AlarmTrouble(notSet: true);
+    await pumpEventQueue();
+    expect(got, hasLength(3));
+    expect(remote.calls, hasLength(reads));
+  });
+
+  test(
+    '🔴 거래일 달력이 끝나도 보드가 던지지 않는다 — 못 정한 작업 이름을 보이고 이미 온 회차의 행은 남는다',
+    () async {
+      clock.now = kst(2027, 12, 20, 8, 25);
+      writeSimMode(files.sim, clock, committed: OperatingMode.autoTrade);
+      clock.now = kst(2027, 12, 31, 12, 0);
+      rt.view.value = operatorViewOf(
+        await bootEngine(files, clock: clock),
+        files,
+      );
+      // 호스트가 넘긴 이름과 겹쳐도 한 번만 말한다.
+      rt.alarms.value = const AlarmTrouble(
+        unplanned: <String>['monthly_rebalance', 'kr_order'],
+      );
+      final WatchdogBoardVm vm = await OperatorOpsStatusRepository(rt).board();
+      final WatchdogCheck a = vm.rows.first;
+      expect(a.stateLabel, EngineWakeText.alarmNotSet);
+      expect(a.graceText, EngineWakeText.alarmUnplannedTodo);
+      expect(
+        '주문 배치'.allMatches(a.lastPingText).length,
+        1,
+        reason: a.lastPingText,
+      );
+      expect(a.lastPingText, contains('월말 계획'));
+      expect(rowOf(vm, 'kr_order').label, '주문 배치');
+    },
+  );
 
   test('진단 = 화면 상태가 있을 때 원장 진단 · 없으면 오류', () async {
     await expectLater(

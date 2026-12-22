@@ -7,16 +7,24 @@
 // 🆕 R362(01 §8 미결 414) — 은퇴한 기기(`retire`) = 알람 비우기 → FGS 내리기 · 이 프로세스에서는 재무장 = 빈 목록.
 // 🆕 미결 294 ⓐ(설계 13 §8 R369) — «상태를 새로 쓰지 못했다»는 서 있는 알림을 보고 덮는다(`FgsPresenter.showStale` · 판정 =
 //    trading_runtime `staleMayReplace`).
+// 🆕 미결 449 ⓐⓑ(설계 13 §8 R380) — 다음 알람이 걸리지 않으면(거는 일이 던짐 · 다음 시각을 못 정한 작업) 말한다: [AlarmTrouble] 하나를 재무장
+//    할 때마다 정해 상시 알림(`FgsPresenter.showAlarms`)과 받는 곳(감시 보드)에 넘긴다 · 다시 걸리면 풀린다.
+//    🔴 알람이 하나도 없으면 알람 깨어남도 오지 않는다 → 거는 일이 실패한 동안에는 명령 당김 · 화면 동작 뒤 깨어남이 끝날 때 다시 건다
+//    (횟수 · 간격 0 — 이미 있는 주기에 얹는다) · 은퇴한 기기의 빈 목록은 탈이 아니다.
 
 import 'dart:async';
 
+import 'package:domain_contracts/domain_contracts.dart'
+    show OperatingMode, RunMode;
 import 'package:trading_runtime/trading_runtime.dart'
     show
+        AlarmTrouble,
         FgsNotice,
         FgsStatus,
         JobCalendars,
         JobOccurrence,
         JobSpec,
+        buildFgsAlarmNotice,
         buildFgsNotice,
         kJobTable,
         nextOccurrence,
@@ -79,11 +87,41 @@ class FgsPresenter {
   FgsNotice? _shown;
   bool _cleared = false;
 
+  /// 🆕 미결 449(R380) — 부르는 쪽이 마지막으로 띄우라고 한 알림과 그 모드(알람 글자가 덮고 있어도 여기 남는다 · 없음 = 이 프로세스가 아직
+  /// 말하지 않았거나 걷었다).
+  FgsNotice? _base;
+  ({RunMode run, OperatingMode op})? _mode;
+  AlarmTrouble _alarms = AlarmTrouble.none;
+
   /// [s] 를 띄운다 — 실제로 다시 띄웠으면 true.
-  Future<bool> show(FgsStatus s) => showNotice(buildFgsNotice(s));
+  Future<bool> show(FgsStatus s) =>
+      _set(buildFgsNotice(s), (run: s.runMode, op: s.operatingMode));
 
   /// 🆕 미결 275(설계 13 §8 R299) — 완성된 알림 [n] 을 띄운다(상태 없이 짓는 알림 = 원장을 열지 못한 기동) — 전이 때만.
-  Future<bool> showNotice(FgsNotice n) async {
+  Future<bool> showNotice(FgsNotice n) => _set(n, null);
+
+  /// 🆕 미결 449(설계 13 §8 R380) — 다음 알람의 탈 [t] 를 말한다(없음 = 그친다) · 실제로 다시 띄웠으면 true.
+  /// 🔴 더 무거운 알림(P0 · 멈춤 · 원장 거부)은 덮지 않는다([staleMayReplace]) — 그것이 풀리면 그때 말한다.
+  /// 🔴 이 프로세스가 아직 아무것도 말하지 않았으면(첫 깨어남 전 · 온보딩 미완) 띄우지 않는다 — 다음 [show] 가 함께 말한다.
+  Future<bool> showAlarms(AlarmTrouble t) {
+    _alarms = t;
+    return _render();
+  }
+
+  Future<bool> _set(FgsNotice n, ({RunMode run, OperatingMode op})? mode) {
+    _base = n;
+    _mode = mode;
+    return _render();
+  }
+
+  /// 띄울 것 하나를 골라 전이 때만 띄운다.
+  Future<bool> _render() async {
+    final FgsNotice? base = _base;
+    if (base == null) return false;
+    final FgsNotice n =
+        _alarms.any && staleMayReplace(base, ledgerOpened: false)
+        ? buildFgsAlarmNotice(mode: _mode)
+        : base;
     if (!shouldRepostFgs(_shown, n)) return false;
     _forget();
     await _post(n);
@@ -92,10 +130,14 @@ class FgsPresenter {
   }
 
   /// 🆕 미결 294 ⓐ(설계 13 §8 R369) — «상태를 새로 쓰지 못했다» [n] 을 띄운다 — 서 있는 알림이 덮어도 되는 것일 때만([ledgerOpened] =
-  /// 이번 깨어남이 원장을 열었나 — 서 있는 원장 거부가 풀렸나를 가른다) · 실제로 띄웠으면 true.
+  /// 이번 깨어남이 원장을 열었나 — 서 있는 원장 거부가 풀렸나를 가른다) · 실제로 띄웠으면 true · 🆕 R380 [mode] = [n] 이 말한 모드.
   /// 🔴 이 프로세스가 띄운 것이 없으면(새로 뜸 · 반쯤 실패한 띄우기) 플랫폼이 기억한 것을 본다 — 앞 프로세스의 P0 · 거부를 지우지 않게.
   ///    읽지 못하면 모름 = 띄운다(«정상»을 남겨 두는 쪽이 더 나쁘다).
-  Future<bool> showStale(FgsNotice n, {required bool ledgerOpened}) async {
+  Future<bool> showStale(
+    FgsNotice n, {
+    required bool ledgerOpened,
+    ({RunMode run, OperatingMode op})? mode,
+  }) async {
     FgsNotice? standing = _shown;
     if (standing == null) {
       try {
@@ -105,7 +147,7 @@ class FgsPresenter {
       }
     }
     if (!staleMayReplace(standing, ledgerOpened: ledgerOpened)) return false;
-    return showNotice(n);
+    return _set(n, mode);
   }
 
   /// 🆕 미결 275(R299) — 띄울 상태가 없다(온보딩 미완) → 플랫폼이 기억한 알림까지 걷고 앱 이름만 남긴다.
@@ -116,6 +158,8 @@ class FgsPresenter {
     final Future<void> Function()? clear = _clear;
     if (clear == null || _cleared) return false;
     _forget();
+    _base = null;
+    _mode = null;
     await clear();
     _cleared = true;
     return true;
@@ -143,7 +187,9 @@ class OperatorEngineHost {
     List<AlarmItem> Function()? extraAlarms,
     Future<void> Function(WakeEvent e)? onAlarmProbe,
     CommandPullHandler? onPull,
+    void Function(AlarmTrouble t)? onAlarms,
   }) : _ops = ops,
+       _alarmSink = onAlarms,
        _pull = onPull,
        _extra = extraAlarms,
        _probe = onAlarmProbe,
@@ -176,6 +222,14 @@ class OperatorEngineHost {
   /// 🆕 R362 — 명령만 당기기(없음 = 당김 0).
   final CommandPullHandler? _pull;
 
+  /// 🆕 미결 449(R380) — 다음 알람의 탈을 받는 곳(감시 보드 · 재무장할 때마다 · 없음 = 상시 알림만).
+  final void Function(AlarmTrouble t)? _alarmSink;
+
+  AlarmTrouble _alarms = AlarmTrouble.none;
+
+  /// 🆕 미결 449(R380) — 마지막 재무장의 탈(걸기 전 · 은퇴 = 없음).
+  AlarmTrouble get alarms => _alarms;
+
   bool _retired = false;
 
   /// 🆕 R362(414) — 은퇴를 알았나(이 프로세스 · 재무장 = 빈 목록).
@@ -203,7 +257,8 @@ class OperatorEngineHost {
     );
   }
 
-  /// 알람을 다시 건다 — 🆕 R362(414) 은퇴한 기기 = 빈 목록(실측 알람도 0).
+  /// 알람을 다시 건다 — 🆕 R362(414) 은퇴한 기기 = 빈 목록(실측 알람도 0) · 🆕 미결 449(R380) 걸었든 던졌든 [alarms] 를 정해 말한다
+  /// (던진 것은 그대로 나간다 · 은퇴한 기기의 빈 목록 = 탈 아님 — 알림을 띄우면 Kotlin 이 FGS 를 다시 세운다).
   Future<AlarmPlan> rearm() async {
     if (_retired) {
       lastExact = await _ops.arm(const <AlarmItem>[]);
@@ -214,15 +269,49 @@ class OperatorEngineHost {
       calendars: _cals,
       specs: _jobSpecs,
     );
-    final List<AlarmItem> extra = _extra?.call() ?? const <AlarmItem>[];
-    lastExact = await _ops.arm(
-      extra.isEmpty
-          ? p.items
-          : (<AlarmItem>[...p.items, ...extra]
-              ..sort((AlarmItem a, AlarmItem b) => a.atUtc.compareTo(b.atUtc))),
-    );
+    try {
+      final List<AlarmItem> extra = _extra?.call() ?? const <AlarmItem>[];
+      lastExact = await _ops.arm(
+        extra.isEmpty
+            ? p.items
+            : (<AlarmItem>[...p.items, ...extra]..sort(
+                (AlarmItem a, AlarmItem b) => a.atUtc.compareTo(b.atUtc),
+              )),
+      );
+    } on Object {
+      await _tellAlarms(AlarmTrouble(notSet: true, unplanned: p.unplannable));
+      rethrow;
+    }
     lastPlan = p;
+    await _tellAlarms(AlarmTrouble(unplanned: p.unplannable));
     return p;
+  }
+
+  /// 🆕 미결 449(R380) — 탈을 적고 상시 알림 · 받는 곳에 넘긴다 · 던지지 않는다(알리기뿐 — 재무장의 결과를 바꾸지 않는다).
+  Future<void> _tellAlarms(AlarmTrouble t) async {
+    // 거는 사이 은퇴했으면 말하지 않는다(FGS 를 내렸다).
+    if (_retired) return;
+    _alarms = t;
+    try {
+      _alarmSink?.call(t);
+    } on Object {
+      // 받는 곳의 실패는 알람과 상관없다.
+    }
+    try {
+      await fgs.showAlarms(t);
+    } on Object {
+      // 알림을 못 띄운 것뿐이다(다음 부름이 다시 띄운다).
+    }
+  }
+
+  /// 🆕 미결 449(R380) — 마지막으로 거는 일이 실패했으면 다시 건다(걸려 있으면 0) · 던지지 않는다.
+  Future<void> _rearmIfNotSet() async {
+    if (!_alarms.notSet) return;
+    try {
+      await rearm();
+    } on Object {
+      // 또 실패 = 글자가 그대로 서 있다 · 다음 당김 · 깨어남이 다시 건다.
+    }
   }
 
   /// 🔴 깨어남은 한 줄로 차례대로 — 두 처리가 겹치지 않는다(원장 단일 쓰기).
@@ -244,7 +333,7 @@ class OperatorEngineHost {
   /// 안전 명령) 뒤 깨어남 한 번을 **같은 줄**에 넣는다(알람 깨어남과 겹치지 않게 · 원장 단일 쓰기) — 처리기(기동 판정 → 회차 →
   /// FGS → 화면 상태)만 부르고 끝나면(성공 · 실패) 완료 · 던지지 않는다(실패의 기록 · 알림 = 처리기 몫).
   /// 🔴 재무장 · CPU 놓기 0 — 이 깨어남은 Kotlin 이 CPU 를 붙잡아 건넨 것이 아니다(그 사이 온 알람 깨어남의 붙잡기를 끊지 않게 ·
-  ///    알람 계획은 모드와 무관).
+  ///    알람 계획은 모드와 무관) · 🆕 미결 449(R380) 알람이 걸리지 않은 동안만 끝에서 다시 건다.
   /// 🔴 합치기 — 줄에 아직 시작 안 한 화면 깨어남이 있으면 그것을 돌려준다(그 깨어남이 지금까지의 쓰기를 본다 · 연속 확인 ·
   ///    재개 문항에도 깨어남 · 신뢰 시각 잼 한 번).
   Future<void> wakeNow() {
@@ -259,6 +348,7 @@ class OperatorEngineHost {
       } on Object {
         // 처리 실패의 기록 · 알림은 처리기(잡 규약 `runJob`) 몫.
       }
+      await _rearmIfNotSet();
     });
     return _queuedApp = mine;
   }
@@ -267,7 +357,8 @@ class OperatorEngineHost {
   Future<void>? _queuedApp;
 
   /// 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당기기 한 번을 **같은 줄**에 넣는다(깨어남과 겹치지 않게 · 원장 단일 쓰기) — 끝나면 완료 ·
-  /// 던지지 않는다 · 재무장 · CPU 놓기 0(Kotlin 이 붙잡아 건넨 깨어남이 아니다).
+  /// 던지지 않는다 · 재무장 · CPU 놓기 0(Kotlin 이 붙잡아 건넨 깨어남이 아니다 · 🆕 미결 449(R380) 알람이 걸리지 않은 동안만 다시 건다 —
+  /// 앱을 앞으로 가져오면 바로 한 번 당기므로 «앱을 열면 다시 겁니다»가 참이다).
   /// 🔴 합치기 — 줄에 아직 시작 안 한 당김 · 화면 깨어남이 있으면 그것을 돌려준다(깨어남도 회차 앞에서 당긴다).
   /// 🔴 받은 명령이 집행됐으면(킬스위치 등) 깨어남 한 번을 잇는다(FGS · 화면 상태 · push — 폰 버튼 뒤 `wakeNow` 와 같은 결 · 기다리지
   ///    않는다 — 같은 줄 안에서 기다리면 줄이 막힌다).
@@ -282,6 +373,7 @@ class OperatorEngineHost {
       } on Object {
         // 당김 실패의 기록 · 경보 = 소비 일 · 조립 몫.
       }
+      await _rearmIfNotSet();
       if (changed) unawaited(wakeNow());
     });
     return _queuedPull = mine;
@@ -294,6 +386,13 @@ class OperatorEngineHost {
   /// 🔴 부를 때마다 둘 다 한다(화면이 다시 떠 Kotlin 이 FGS 를 다시 띄웠어도 내린다 · 멱등) · 엔진은 프로세스에 남는다(화면이 쓴다).
   Future<void> retire() async {
     _retired = true;
+    // 🆕 미결 449(R380) — 은퇴한 기기의 빈 알람 = 탈 아님(상시 알림은 곧 내린다 — 여기서 다시 띄우지 않는다).
+    _alarms = AlarmTrouble.none;
+    try {
+      _alarmSink?.call(_alarms);
+    } on Object {
+      // 받는 곳의 실패는 은퇴와 상관없다.
+    }
     await _ops.arm(const <AlarmItem>[]);
     await _ops.stopService();
   }

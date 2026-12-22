@@ -1085,9 +1085,21 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BH. 🆕 계약 v1.56 (2026-12-22 · 실전 POT 계좌 확인 안 됨 = 주문 hold 표시) — 이름 2
 
-`contractVersion` = **`1.56.0`**. 상태 = 🔄 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) 열림(R378). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §64 · 13 §8 R378 · 01 §8 미결 377).
+`contractVersion` = **`1.56.0`**. 상태 = ✅ 병합 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) squash `2c9cd0e2`(R378). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §64 · 13 §8 R378 · 01 §8 미결 377).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
 | BH-1 | 🆕 `SafetyHoldCodes.potAccountUnconfirmed`(`POT_ACCOUNT_UNCONFIRMED`) | `labels/flag_ids.dart` · 실전에서 POT 계좌가 절세계좌로 확인되지 않아 주문 배치만 멈춤(막는 정본 = 주문 잡 앞 SAF-309 · 거부 코드 `SAF309_*` 와 다른 축) |
 | BH-2 | 🆕 엔진 core `kOrderOnlyHolds` | core `safety/safety_text.dart` · 주문만 멈추는 hold 코드 집합(이전 · POT 계좌) — S05 엔진 줄이 «새 주문만» 과 «배치» 를 가른다 |
+
+## BI. 🆕 계약 v1.57 (2026-12-22 · 다음 알람이 걸리지 않은 것을 말한다) — 이름 5
+
+`contractVersion` = **`1.57.0`**. 상태 = 🔄 PR [#457](https://github.com/billybeom/AutoAlphaQuant/pull/457) 열림(R380). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §65 · 13 §8 R380 · 01 §8 미결 449).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BI-1 | 🆕 `EngineWakeText.alarmNotSet` | `ledger_open_refusal_text.dart` · «다음 알람을 걸지 못했습니다» — 상시 알림의 머리 = 감시 보드 행의 상태(같은 글) |
+| BI-2 | 🆕 `EngineWakeText.alarmNotSetMeaning` · `alarmNotSetTodo` | 같은 파일 · 거는 일이 실패했을 때의 뜻과 할 일(앱 열기 → 남으면 폰 다시 켜기) |
+| BI-3 | 🆕 `EngineWakeText.alarmUnplanned` · `alarmUnplannedTodo` | 같은 파일 · 다음 시각을 정하지 못한 작업(거래일 달력 끝)과 할 일(앱 새 판) |
+| BI-4 | 🆕 엔진 `AlarmTrouble` · `alarmBoardRowsFor` | trading_runtime `jobs/alarm_trouble.dart` · 마지막 재무장의 탈(거는 일 실패 · 못 정한 작업) → 감시 보드 행(`ALARM_NOT_SET` · `ALARM_UNPLANNED` · 조치) |
+| BI-5 | 🆕 엔진 `buildFgsAlarmNotice` | trading_runtime `jobs/fgs_notice.dart` · 상시 알림(모드 표지 + 머리 · 조치 · 운영 상태 채널 · 탭 = 감시 보드) |

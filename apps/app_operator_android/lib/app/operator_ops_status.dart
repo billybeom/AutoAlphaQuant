@@ -21,6 +21,8 @@
 //    들을 때 · [riskTick] 마다 다시 잰다 · 바뀐 값만 · 측정 실패 = 오류 한 번(다음 주기에 다시 잰다) · 측정기 없음(플랫폼 밖) = 원천 없음.
 // 🆕 미결 423(설계 13 §8 R363) — S06 조회 전용 기기 행 = 페어링 처리기가 쥔 마지막 목록(원격 읽기 · 주기 · 캐시 = 처리기 ·
 //    🔴 VM 은 기다리지 않고 쓰기 0 — `sync_state` 를 건드리면 이 스트림이 다시 울린다 · R267) · 다시 냄 += 목록이 보이게 바뀔 때.
+// 🆕 미결 449 ⓑ(설계 13 §8 R380) — 다음 알람이 걸리지 않았으면 감시 보드 맨 앞에 까닭과 할 일(`OperatorRuntime.alarms` · 못 정한 작업 이름) ·
+//    거래일 달력이 끝나도 보드가 던지지 않는다(그 잡 이름을 같은 행에 더한다) · 다시 냄 += 알람의 탈이 바뀔 때.
 
 import 'dart:async';
 
@@ -64,7 +66,13 @@ import 'package:domain_contracts/domain_contracts.dart'
         WatchdogBoardVm;
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:trading_runtime/trading_runtime.dart'
-    show buildWatchdogBoard, kstDateOf, watchdogBoardInputsFor;
+    show
+        AlarmTrouble,
+        WatchdogBoardInput,
+        alarmBoardRowsFor,
+        buildWatchdogBoard,
+        kstDateOf,
+        watchdogBoardInputsFor;
 
 import '../engine/lease_wiring.dart' show operatorLeaseGate;
 import 'operator_backup.dart';
@@ -178,23 +186,32 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     final OperatorView? v = _rt.view.value;
     final List<RemoteCheck>? remote = await _remoteChecks(now);
     final bool holiday = _holiday(kstDateOf(now));
+    final AlarmTrouble alarms = _rt.alarms.value;
     if (v == null) {
+      // 🆕 미결 449(R380) — 호스트가 서지 못한 프로세스는 깨어남이 없어 화면 상태도 없다: 상시 알림이 여기로 보내므로 까닭은 보인다.
       return buildWatchdogBoard(
         rows: const [],
+        alarmRows: alarmBoardRowsFor(alarms),
         nowUtc: now,
         holiday: holiday,
         remote: remote,
       );
     }
     final SqliteJobRunLog log = SqliteJobRunLog(v.db);
+    final List<String> unplanned = <String>[...alarms.unplanned];
+    final List<WatchdogBoardInput> rows = watchdogBoardInputsFor(
+      run: v.flags.runMode,
+      op: v.flags.operatingMode,
+      calendars: _rt.calendars,
+      nowUtc: now,
+      entriesOf: log.entriesOf,
+      notBeforeUtc: modeStartedAtUtc(v.db),
+      onUnplannable: unplanned.add,
+    );
     return buildWatchdogBoard(
-      rows: watchdogBoardInputsFor(
-        run: v.flags.runMode,
-        op: v.flags.operatingMode,
-        calendars: _rt.calendars,
-        nowUtc: now,
-        entriesOf: log.entriesOf,
-        notBeforeUtc: modeStartedAtUtc(v.db),
+      rows: rows,
+      alarmRows: alarmBoardRowsFor(
+        AlarmTrouble(notSet: alarms.notSet, unplanned: unplanned),
       ),
       nowUtc: now,
       holiday: holiday,
@@ -254,15 +271,19 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
       unawaited(emit());
     }
 
+    void onAlarms() => unawaited(emit());
+
     c = StreamController<WatchdogBoardVm>(
       onListen: () {
         watchDb();
         _rt.view.addListener(onView);
+        _rt.alarms.addListener(onAlarms);
         timer = Timer.periodic(tick, (_) => unawaited(emit()));
         unawaited(emit());
       },
       onCancel: () async {
         _rt.view.removeListener(onView);
+        _rt.alarms.removeListener(onAlarms);
         timer?.cancel();
         await dbSub?.cancel();
         await c.close();
