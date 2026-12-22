@@ -249,7 +249,7 @@ class SqliteX1Screens {
   /// 복구 없음 · live 없음이면 스캔 칸 · live 있음이면 `X1_LIVE_EXISTS`) · 🆕 D9f2b2a(R348) [planReceiveClaimed] = 이 폰 받기가 클레임
   /// 앞까지 갔다(원장 밖 표식 — live 있음 ∧ 복구 없음이면 받다 꺼짐 안내) · 🆕 D9g3(R364 DG4 · DG5) [emergencyRestoreRunnable] = 비상 복원
   /// 조립 있음 · [emergencyRestoreOpen] = 문(기본 = core 상수 · 시험만 true) · [liveDamaged] · [liveRefused] = 이 폰 live 를 여는 길이 붙인
-  /// 거부(손상 · 손상 아님 — 그때 이 원천의 원장 = null).
+  /// 거부(손상 · 손상 아님 — 그때 이 원천의 원장 = null) · 🆕 R377 [reissueStale] = 재발급을 기록한 뒤 이 폰 금고 값이 바뀐 항목.
   X1RecoveryVm recovery(
     MigrationKind routeKind, {
     required ExchangeCalendar kr,
@@ -265,6 +265,7 @@ class SqliteX1Screens {
     bool planReceiveClaimed = false,
     bool emergencyRestoreRunnable = false,
     bool emergencyRestoreOpen = kX1EmergencyRestoreOpen,
+    Set<ReissueItem> reissueStale = const <ReissueItem>{},
     bool liveDamaged = false,
     bool liveRefused = false,
   }) {
@@ -285,7 +286,9 @@ class SqliteX1Screens {
     X1EmergencyFacts? emergency;
     if (!broken && run == null && routeKind == MigrationKind.emergency) {
       try {
-        emergency = sim == null ? null : SqliteX1EmergencyStore(sim).facts();
+        emergency = sim == null
+            ? null
+            : SqliteX1EmergencyStore(sim).facts(stale: reissueStale);
       } on StateError {
         broken = true;
       } on FormatException {

@@ -6,7 +6,8 @@
 //      (`lease_revoke` 의 즉시 만료 시각 · 기기 시계 0) · lease_epoch = 회수 epoch · decision_id = 비상 선언 결정 · run_mode `LIVE`
 //      (X1 = live 만) · payload_digest = 새 복구 코드 해시(평문 0).
 //    · 같은 kind · state `REJECTED` = 서버 거부(감사만 · 상태에 쓰지 않는다) — command_id = 명령 id · reject_reason_code = 서버 글자.
-//    · kind `X1_REISSUE_RECORD` · state `EXECUTED` = 재발급 항목 하나 — command_id = `{판}:{항목}`(같은 항목 둘 = PK 거부) ·
+//    · kind `X1_REISSUE_RECORD` · state `EXECUTED` = 재발급 항목 하나 — command_id = `{판}:{항목}` · 🆕 R377(미결 446) 다른 새 값을 다시
+//      기록 = `{판}:{항목}:{n}`(n = 2부터 · 덧붙이기만 · 마지막이 이김) ·
 //      ingested_at = 신뢰 시각 · decision_id = 판 · payload_digest = 새 값 지문(sha256 앞 8 · 확인만 항목 = 빈 글자) · 🔴 값 0.
 // 🔴 판정(재발급 차례 · 해당 없음 · 키 재사용 · 신뢰 시각) = core `ReissueChecklist` · 펜싱 = core `fencingVerdictOf`.
 
@@ -151,9 +152,12 @@ class SqliteX1EmergencyStore {
 
   static X1ReissueRecord _reissueOf(String runId, Row r) {
     final String id = r['command_id'] as String;
-    final String wire = id.startsWith('$runId:')
-        ? id.substring(runId.length + 1)
-        : throw FormatException('재발급 기록 이름이 아니다', id);
+    final Match m =
+        RegExp(r'^([A-Z_]+)(?::([2-9]|[1-9][0-9]+))?$').firstMatch(
+          id.startsWith('$runId:') ? id.substring(runId.length + 1) : '',
+        ) ??
+        (throw FormatException('재발급 기록 이름이 아니다', id));
+    final String wire = m.group(1)!;
     final ReissueItem item = ReissueItem.values.firstWhere(
       (ReissueItem i) => i.wire == wire,
       orElse: () => throw FormatException('재발급 항목이 아니다', wire),
@@ -166,21 +170,23 @@ class SqliteX1EmergencyStore {
     );
   }
 
-  /// 🔴 화면 재료 — 마지막 회수 판 + 재발급 진행(없음 = null) · 어긋난 기록 = [FormatException].
-  X1EmergencyFacts? facts() {
+  /// 🔴 화면 재료 — 마지막 회수 판 + 재발급 진행(없음 = null) · 어긋난 기록 = [FormatException] · 🆕 R377 [stale] = 기록한 뒤 이 폰 금고
+  /// 값이 바뀐 항목(운영 앱이 금고를 읽어 넘긴다 → 다시 «남음»).
+  X1EmergencyFacts? facts({Set<ReissueItem> stale = const <ReissueItem>{}}) {
     final X1EmergencyRecord? e = latest();
     if (e == null) return null;
     return X1EmergencyFacts(
       runId: e.runId,
       operatorEpoch: e.operatorEpoch,
       revokedAtUtc: e.revokedAtUtc,
-      checklist: reissueChecklistOf(reissues(e.runId)),
+      checklist: reissueChecklistOf(reissues(e.runId)).reopen(stale),
     );
   }
 
   /// 🔴 재발급 항목 하나 — 거부 = 코드(회수 판 아님 = `FENCING_NOT_STARTED` · 그 밖 = core 체크리스트 글자) · 받음 = null(한 행).
   ///
-  /// [fingerprint] = 새 값 지문(확인만 항목 = null) · [priorFingerprints] = 옛 값 지문(이 폰 금고 · 🔴 옛 폰 금고는 새 폰에 없다).
+  /// [fingerprint] = 새 값 지문(확인만 항목 = null) · [priorFingerprints] = 옛 값 지문(이 폰 금고 · 🔴 옛 폰 금고는 새 폰에 없다) · 🆕 R377
+  /// 이미 기록한 값 항목 = 다른 새 값이면 새 행 하나(앞 행은 그대로 · 같은 값 = `DUPLICATE`).
   String? recordReissue({
     required String runId,
     required ReissueItem item,
@@ -190,7 +196,8 @@ class SqliteX1EmergencyStore {
   }) {
     final X1EmergencyRecord? e = latest();
     if (e == null || e.runId != runId) return X1FencingResultCodes.notStarted;
-    final ReissueChecklist c = reissueChecklistOf(reissues(runId));
+    final List<X1ReissueRecord> before = reissues(runId);
+    final ReissueChecklist c = reissueChecklistOf(before);
     final (ReissueChecklist? next, String? code) = c.accept(
       item,
       fingerprint: fingerprint,
@@ -198,12 +205,14 @@ class SqliteX1EmergencyStore {
       trustedNowUtc: trustedNowUtc,
     );
     if (next == null) return code;
+    final int n =
+        before.where((X1ReissueRecord r) => r.item == item).length + 1;
     _db.execute(
       'INSERT INTO command_inbox(command_id, kind, ingested_at, state, state_label, reject_reason_code, '
       'decision_id, run_mode, operating_mode, lease_epoch, payload_digest) '
       "VALUES (?, ?, ?, 'EXECUTED', '실행됨', NULL, ?, ?, NULL, ?, ?)",
       <Object?>[
-        '$runId:${item.wire}',
+        n == 1 ? '$runId:${item.wire}' : '$runId:${item.wire}:$n',
         kX1ReissueRecordKind,
         trustedNowUtc!.toUtc().toIso8601String(),
         runId,

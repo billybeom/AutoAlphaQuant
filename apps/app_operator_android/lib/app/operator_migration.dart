@@ -19,6 +19,8 @@
 //    🔴 문 = core `kX1EmergencyRestoreOpen` 닫힘 그대로.
 // 🆕 R367(01 §8 미결 439) — 같은 폰(손상 live) 길: 거부 화면 링크 판정([x1EmergencyLinkShown]) · 재발급 기록 = 재발급 칸이 확인하고 금고에
 //    넣은 새 값의 지문(`operator_x1_reissue.dart` · 칸 → 지문만 남기던 길 0) · 문 = 셸이 한 원천으로 넘긴다(운영 = core 상수).
+// 🆕 R377(01 §8 미결 446) — 재발급을 기록한 뒤 금고 값이 또 바뀌면 그 항목을 다시 «남음»으로 열고 다른 새 값을 다시 기록한다([x1StaleReissues] =
+//    화면 행 · 재발급 칸 차례 · 430 금고 확인이 보는 규칙 하나 · 기록 = 덧붙이기만).
 // 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
@@ -51,6 +53,7 @@ import 'package:core_engine/core_engine.dart'
         X1EmergencyRestoreCodes,
         issueKillCommand,
         kX1EmergencyRestoreOpen,
+        reissueChecklistOf,
         secretFingerprint,
         x1ActionResultOf,
         x1PlanStepOpen;
@@ -82,7 +85,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1PlanWizardVm,
         X1RecoveryVm,
         X1RestoreResultCodes;
-import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/foundation.dart' show Listenable, setEquals;
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
@@ -186,6 +189,27 @@ Future<Set<String>> x1VaultFingerprints(
     if (v != null && v.trim().isNotEmpty) out.add(secretFingerprint(v.trim()));
   }
   return out;
+}
+
+/// 🆕 R377(미결 446) — [runId] 판에서 기록한 뒤 이 폰 금고 값이 바뀐 항목(마지막 기록 지문 ≠ 지금 그 칸 값 · 칸 = [x1ReissueTargetIdOf]
+/// 하나 — 기록할 때와 같은 칸) · 확인만 항목 = 둘 다 없음 = 바뀌지 않음 · 🔴 금고 못 읽음 = 던진다.
+Future<Set<ReissueItem>> x1StaleReissues(
+  OperatorRuntime rt,
+  String runId,
+) async {
+  final Set<ReissueItem> out = <ReissueItem>{};
+  final checklist = reissueChecklistOf(
+    SqliteX1EmergencyStore(rt.files.sim).reissues(runId),
+  );
+  for (final e in checklist.entries.values) {
+    if (await x1StoredFingerprint(rt, e.item) != e.fingerprint) out.add(e.item);
+  }
+  return out;
+}
+
+/// 🆕 R377 — 바뀐 항목을 화면에 알린다(같으면 알림 0).
+void x1PutStaleReissues(OperatorRuntime rt, Set<ReissueItem> next) {
+  if (!setEquals(rt.x1ReissueStale.value, next)) rt.x1ReissueStale.value = next;
 }
 
 /// 🆕 D9g2(R361 GH2 · GH4) — 지문 칸이 있는 재발급 항목 모두의 지금 금고 지문 → 스냅숏(표식 폴더 없음 = 두지 않는다 — 재발급 =
@@ -390,8 +414,23 @@ class OperatorMigrationRepository implements MigrationRepository {
       }
     }
 
+    // 🆕 R377(미결 446) — 복원 전 비상 화면만: 읽을 때마다 금고를 뒤에서 다시 대조하고, 달라졌을 때만 알린다(→ 다시 읽기).
+    //    금고 못 읽음 · 어긋난 기록 = 앞 판정 그대로(복원은 430 이 같은 대조를 다시 하고 던진다).
+    Future<void> restale() async {
+      try {
+        final String? run = SqliteX1EmergencyStore(_rt.files.sim)
+            .latest()
+            ?.runId;
+        if (run == null) return;
+        x1PutStaleReissues(_rt, await x1StaleReissues(_rt, run));
+      } on Object {
+        return;
+      }
+    }
+
     X1RecoveryVm read() {
       final ({Database? db, LedgerOpenRefused? refused}) l = live();
+      if (kind == MigrationKind.emergency && l.db == null) unawaited(restale());
       final LedgerOpenRefused? refused = l.refused;
       final bool damaged = refused != null && _damagedLive(refused);
       return SqliteX1Screens(
@@ -420,6 +459,8 @@ class OperatorMigrationRepository implements MigrationRepository {
         // 🆕 D9g3(R364 DG4 · DG5) — 복원 조립 · 손상 · 거부 · 🆕 R367 문 = 조립이 넘긴 것(기본 = core 상수).
         emergencyRestoreOpen: emergencyRestoreOpen,
         emergencyRestoreRunnable: x1EmergencyRestoreAssembled(_rt),
+        // 🆕 R377 — 기록한 뒤 금고 값이 바뀐 항목.
+        reissueStale: _rt.x1ReissueStale.value,
         liveDamaged: damaged,
         liveRefused: refused != null && !damaged,
       );
@@ -444,6 +485,7 @@ class OperatorMigrationRepository implements MigrationRepository {
       reload: Listenable.merge(<Listenable?>[
         receive?.received,
         _rt.x1EmergencyRestored,
+        _rt.x1ReissueStale,
       ]),
     );
   }
@@ -637,17 +679,21 @@ class OperatorMigrationActions {
     final String run = _commandId(args);
     final String? fp = await x1StoredFingerprint(_rt, item);
     final Set<String> prior = await x1PriorFingerprints(_rt, item);
-    return _result(
-      id,
-      run,
-      SqliteX1EmergencyStore(_rt.files.sim).recordReissue(
-        runId: runId,
-        item: item,
-        fingerprint: fp,
-        priorFingerprints: prior,
-        trustedNowUtc: _rt.trusted.trustedNowUtc(),
-      ),
+    final String? code = SqliteX1EmergencyStore(_rt.files.sim).recordReissue(
+      runId: runId,
+      item: item,
+      fingerprint: fp,
+      priorFingerprints: prior,
+      trustedNowUtc: _rt.trusted.trustedNowUtc(),
     );
+    // 🆕 R377 — 다시 기록함 = 그 항목을 닫는다(화면이 금고를 다시 읽기 앞).
+    if (code == null) {
+      x1PutStaleReissues(
+        _rt,
+        _rt.x1ReissueStale.value.difference(<ReissueItem>{item}),
+      );
+    }
+    return _result(id, run, code);
   }
 
   Future<SafetyActionResult> _plan(
@@ -814,7 +860,10 @@ class OperatorMigrationActions {
     if (device == null || fencing == null) {
       return _closed('X1 비상 복원(기기 id · 펜싱 설정 없음)');
     }
-    if (!await _vaultHoldsReissued(emergencyRun)) {
+    final Set<ReissueItem> stale = await x1StaleReissues(_rt, emergencyRun);
+    if (stale.isNotEmpty) {
+      // 🆕 R377 — 화면이 그 항목을 곧바로 다시 연다(막힌 까닭 = 행에 보인다).
+      x1PutStaleReissues(_rt, stale);
       return _result(id, run, X1EmergencyRestoreCodes.reissueNotInVault);
     }
     final String dir = _rt.files.directory;
@@ -853,17 +902,6 @@ class OperatorMigrationActions {
     }
     if (r.code == null) _rt.x1EmergencyRestored.value++;
     return _result(id, r.runId ?? run, r.code);
-  }
-
-  /// 🆕 D9g3(R364 DG8 · 미결 430) — 지문 칸이 있는 재발급 항목마다 «기록한 새 지문 ∈ 이 폰 금고 지문»(망 0) · 금고 못 읽음 = 던진다
-  /// (복원 0 · 대조 없이 넘기지 않는다).
-  Future<bool> _vaultHoldsReissued(String runId) async {
-    for (final r in SqliteX1EmergencyStore(_rt.files.sim).reissues(runId)) {
-      final String? fp = r.fingerprint;
-      if (fp == null || x1PriorSecretIdsOf(r.item).isEmpty) continue;
-      if (!(await x1VaultFingerprints(_rt, r.item)).contains(fp)) return false;
-    }
-    return true;
   }
 
   static void _wipe(Directory d) {

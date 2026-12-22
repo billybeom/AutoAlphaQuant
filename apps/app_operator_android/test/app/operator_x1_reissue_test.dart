@@ -30,7 +30,9 @@ import 'package:broker_gateway/broker_gateway.dart'
 import 'package:core_engine/core_engine.dart'
     show
         ReissueItem,
+        SecretId,
         TrustedClock,
+        X1ReissueRecord,
         X1ScreenTexts,
         kOnboardingTestCheck,
         secretFingerprint;
@@ -43,7 +45,14 @@ import 'package:data_sync/data_sync.dart'
         SqliteOnboardingProgressStore,
         SqliteX1EmergencyStore;
 import 'package:domain_contracts/domain_contracts.dart'
-    show SafetyActionId, StepState, UiLevel, X1ReissueResultCodes, X1SlotIds;
+    show
+        SafetyActionId,
+        StepState,
+        UiLevel,
+        X1RecoveryVm,
+        X1ReissueResultCodes,
+        X1ReissueRow,
+        X1SlotIds;
 import 'package:flutter/material.dart' hide StepState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -508,6 +517,121 @@ void main() {
     expect(hcCalls, isEmpty);
     vault.failReadsOf.add('kis.live.app_key');
     await expectLater(x.held(ReissueItem.kisAppKey), throwsA(anything));
+  });
+
+  group('🆕 R377(미결 446) 기록한 뒤 금고 값이 또 바뀜', () {
+    Future<X1ReissueRow> kisRow(OperatorRuntime rt, String state) async =>
+        (await OperatorMigrationRepository(rt)
+                .watchEmergencyRecovery()
+                .firstWhere(
+                  (X1RecoveryVm v) => v.reissue.first.stateLabel == state,
+                )
+                .timeout(const Duration(seconds: 20)))
+            .reissue
+            .first;
+
+    test('🔴 화면 = 그 항목만 다시 남음 → 새 값을 다시 기록 → 받음 · 430 통과', () async {
+      final OperatorRuntime rt = runtime();
+      await revoked(rt);
+      final OperatorX1Reissue x = make(rt).x;
+      await vault.write(SecretId('kis.live.app_key'), _newKis);
+      expect(await record(rt, ReissueItem.kisAppKey), isNull);
+      expect(await x1StaleReissues(rt, _run), isEmpty);
+      await kisRow(rt, X1ScreenTexts.reissueDone);
+      expect(x.turn(), ReissueItem.watchdogPingKey);
+
+      final String again = 'PS${'m' * 34}';
+      await vault.write(SecretId('kis.live.app_key'), again);
+      expect(await x1StaleReissues(rt, _run), <ReissueItem>{
+        ReissueItem.kisAppKey,
+      });
+      final X1ReissueRow row = await kisRow(rt, X1ScreenTexts.reissueChanged);
+      expect(row.reissueSlotId, X1SlotIds.reissueSecret);
+      expect(row.recordAction?.args['item'], ReissueItem.kisAppKey.wire);
+      expect(x.turn(), ReissueItem.kisAppKey);
+      expect(await x.held(ReissueItem.kisAppKey), isTrue);
+
+      expect(await record(rt, ReissueItem.kisAppKey), isNull);
+      expect(rt.x1ReissueStale.value, isEmpty);
+      expect(x.turn(), ReissueItem.watchdogPingKey);
+      expect(await x1StaleReissues(rt, _run), isEmpty);
+      await kisRow(rt, X1ScreenTexts.reissueDone);
+      expect(
+        SqliteX1EmergencyStore(files.sim)
+            .reissues(_run)
+            .map((X1ReissueRecord r) => r.fingerprint),
+        <String>[secretFingerprint(_newKis), secretFingerprint(again)],
+      );
+      expect(
+        await record(rt, ReissueItem.kisAppKey),
+        X1ReissueResultCodes.duplicate,
+      );
+    });
+
+    test(
+      '🔴 옛 값으로 되돌아감 = 다시 남음 · 기록 = KEY_REUSED(닫지 않는다) · 값이 사라짐 = 다시 남음',
+      () async {
+        final OperatorRuntime rt = runtime();
+        await revoked(rt);
+        await vault.write(SecretId('kis.live.app_key'), _newKis);
+        expect(await record(rt, ReissueItem.kisAppKey), isNull);
+        await vault.write(SecretId('kis.live.app_key'), _oldKis);
+        await kisRow(rt, X1ScreenTexts.reissueChanged);
+        expect(
+          await record(rt, ReissueItem.kisAppKey),
+          X1ReissueResultCodes.keyReused,
+        );
+        expect(rt.x1ReissueStale.value, <ReissueItem>{ReissueItem.kisAppKey});
+        expect(make(rt).x.turn(), ReissueItem.kisAppKey);
+        await vault.delete(SecretId('kis.live.app_key'));
+        expect(await x1StaleReissues(rt, _run), <ReissueItem>{
+          ReissueItem.kisAppKey,
+        });
+      },
+    );
+
+    test('🔴 금고 못 읽음 = 앞 판정 그대로(화면은 던지지 않는다) · 대조 함수는 던진다', () async {
+      final OperatorRuntime rt = runtime();
+      await revoked(rt);
+      await vault.write(SecretId('kis.live.app_key'), _newKis);
+      expect(await record(rt, ReissueItem.kisAppKey), isNull);
+      vault.failReadsOf.add('kis.live.app_key');
+      await kisRow(rt, X1ScreenTexts.reissueDone);
+      await pumpEventQueue();
+      expect(rt.x1ReissueStale.value, isEmpty);
+      await expectLater(x1StaleReissues(rt, _run), throwsA(anything));
+      x1PutStaleReissues(rt, const <ReissueItem>{ReissueItem.kisAppKey});
+      await kisRow(rt, X1ScreenTexts.reissueChanged);
+      await pumpEventQueue();
+      expect(rt.x1ReissueStale.value, <ReissueItem>{ReissueItem.kisAppKey});
+    });
+
+    test('🔴 금고 대조 = 비상 화면만(계획 받기 화면 = 금고 읽기 0) · 확인만 항목 = 바뀌지 않음', () async {
+      final OperatorRuntime rt = runtime();
+      await revoked(rt);
+      await vault.write(SecretId('kis.live.app_key'), _newKis);
+      expect(await record(rt, ReissueItem.kisAppKey), isNull);
+      expect(await record(rt, ReissueItem.supabaseSession), isNull);
+      expect(await x1StaleReissues(rt, _run), isEmpty);
+      vault.calls.clear();
+      await OperatorMigrationRepository(rt).watchPlanRecovery().first;
+      await pumpEventQueue();
+      expect(vault.calls, isEmpty);
+      await kisRow(rt, X1ScreenTexts.reissueDone);
+      await pumpEventQueue();
+      expect(vault.calls, contains('read:kis.live.app_key'));
+    });
+
+    test('같은 판정 = 알림 0(다시 읽기가 돌지 않는다)', () {
+      final OperatorRuntime rt = runtime();
+      int told = 0;
+      rt.x1ReissueStale.addListener(() => told++);
+      x1PutStaleReissues(rt, <ReissueItem>{});
+      expect(told, 0);
+      x1PutStaleReissues(rt, <ReissueItem>{ReissueItem.kisAppKey});
+      x1PutStaleReissues(rt, <ReissueItem>{ReissueItem.kisAppKey});
+      expect(told, 1);
+    });
   });
 
   group('셸 슬롯 SECRET_X1_REISSUE', () {
