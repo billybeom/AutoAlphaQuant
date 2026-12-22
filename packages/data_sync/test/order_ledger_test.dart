@@ -134,6 +134,7 @@ void main() {
   }) => ExecutionContext(
     ledger: ledger,
     lease: FakeLeaseGate(),
+    potGate: kPotGateOk,
     broker: broker,
     limitConfig: _limits,
     execPolicy: policy,
@@ -1947,6 +1948,7 @@ void main() {
       final ExecutionContext sctx = ExecutionContext(
         ledger: sl,
         lease: FakeLeaseGate(),
+        potGate: kPotGateOk,
         broker: broker,
         limitConfig: _limits,
         execPolicy: ExecPolicy.execute,

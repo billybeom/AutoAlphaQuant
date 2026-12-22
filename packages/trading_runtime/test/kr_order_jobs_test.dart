@@ -1,5 +1,8 @@
 // 잡 규약 · 주문 잡(설계 13 §8 R42 S3~S10 · 01 §10 · 00_SPEC 잡 표 v2.38 · 04 §4-2 · §3-5 · §5-2).
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:decimal/decimal.dart';
@@ -58,10 +61,19 @@ final DraftQuote _quote = DraftQuote(
   lowerLimit: _d('121325'),
 );
 
+/// 🆕 R342 — 발주자 등록 목록(정상 — 이 시험의 POT = `pension` · 계좌 하나로 대사가 그대로 돈다).
+const Map<String, TaxAccountType> _types = <String, TaxAccountType>{
+  'isa': TaxAccountType.isa,
+  'pension': TaxAccountType.pensionSavings,
+  'general': TaxAccountType.taxable,
+};
+
 KrOrderConfig _config({
   RunMode run = RunMode.live,
   OperatingMode op = OperatingMode.autoTrade,
   ExecPolicy exec = ExecPolicy.execute,
+  String? potAlias = 'pension',
+  Map<String, TaxAccountType> types = _types,
 }) => KrOrderConfig(
   runMode: run,
   operatingMode: op,
@@ -69,14 +81,16 @@ KrOrderConfig _config({
   draft: DraftConfig(
     limitOffsetPct: 0.005,
     buyCostRate: 0.00015,
-    accountByStrategy: const <String, String>{
+    accountByStrategy: <String, String>{
       P0sStrategyIds.sleeveB: 'pension',
+      P0sStrategyIds.pot: ?potAlias,
     },
   ),
   limits: _limits,
   buyCostRate: 0.00015,
   configHash: 'cfg-test',
   fillCosts: const FillCostRates(commissionRate: 0.00015, sellTaxRate: 0),
+  accountTypes: types,
   instruments: const <String, InstrumentKind>{'133690': InstrumentKind.etf},
 );
 
@@ -86,6 +100,19 @@ OrderTarget _target(int shares) => OrderTarget(
   symbol: '133690',
   side: OrderSide.buy,
   sizing: ShareSizing(shares),
+  instrument: InstrumentKind.etf,
+);
+
+/// 🆕 R342 — POT 종목(다른 전략과 겹치지 않는다).
+const String _potSym = '069500';
+
+/// 🆕 R342 — POT 목표 하나.
+OrderTarget _potTarget({OrderSide side = OrderSide.buy}) => OrderTarget(
+  logicalDecisionId: 'POT-SMA-2026-10-30',
+  strategyId: P0sStrategyIds.pot,
+  symbol: _potSym,
+  side: side,
+  sizing: const ShareSizing(3),
   instrument: InstrumentKind.etf,
 );
 
@@ -200,7 +227,7 @@ class _Rig {
   final FakeJobRunLog runLog = FakeJobRunLog();
 
   final FakeOrderLedger ledger = FakeOrderLedger(
-    registeredStrategies: <String>{P0sStrategyIds.sleeveB},
+    registeredStrategies: <String>{P0sStrategyIds.sleeveB, P0sStrategyIds.pot},
   );
   final Map<String, AccountBroker> brokers = <String, AccountBroker>{
     'pension': FakeOrderBroker(orderDate: _d1),
@@ -426,6 +453,197 @@ void main() {
     rig.at(_d1, 15, 45);
     await rig.jobs.runClose();
     expect(calls, <TradeDate>[_d1, _d1]);
+  });
+
+  group('🆕 R342 SAF-309 POT 계좌(01 §8 미결 304) — 실전 주문 배치만 멈추고 대사 · 마감 확인은 돈다', () {
+    const Map<String, TaxAccountType> accounts = <String, TaxAccountType>{
+      '연금저축': TaxAccountType.pensionSavings,
+      'ISA': TaxAccountType.isa,
+      '일반': TaxAccountType.taxable,
+      '미확인': TaxAccountType.unverified,
+    };
+    final Map<String, Object?> vector = jsonDecode(
+      File('../core_engine/test/vectors/saf309_vector.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final List<Map<String, Object?>> rows = <Map<String, Object?>>[
+      for (final String key in <String>['truth_table_core', 'truth_table_ext'])
+        for (final Object? r in vector[key]! as List<Object?>)
+          r! as Map<String, Object?>,
+    ];
+
+    int brokerTouches(_Rig rig) =>
+        rig.broker.submitCount +
+        rig.broker.fillReads +
+        rig.broker.cashReads +
+        rig.broker.balanceReads +
+        rig.broker.cancelled.length;
+
+    /// 막힌 날 — 주문 배치 = 원장 · 브로커 · 재개 가드 0 · 대사와 마감 확인 = 성공(브로커 조회는 한다).
+    Future<void> expectHeld(
+      KrOrderConfig config,
+      String code, {
+      String? reason,
+    }) async {
+      final List<TradeDate> guards = <TradeDate>[];
+      final _Rig rig = _Rig(
+        config: config,
+        preGuard: (TradeDate d) async => guards.add(d),
+      );
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+        _target(10),
+        _potTarget(),
+      ];
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(r.status, JobStatus.failed, reason: reason);
+      expect((r.error! as ModeGuardRejected).code, code, reason: reason);
+      expect(rig.beat.pings.last.$2, PingStatus.fail, reason: reason);
+      expect(rig.beat.pings.last.$3, contains(code), reason: reason);
+      expect(
+        rig.runLog.entries.single.status,
+        JobRunStatus.failed,
+        reason: reason,
+      );
+      expect(guards, isEmpty, reason: reason);
+      expect(rig.ledger.calls, isEmpty, reason: reason);
+      expect(rig.ledger.records, isEmpty, reason: reason);
+      expect(brokerTouches(rig), 0, reason: reason);
+
+      rig.at(_d1, 7, 0);
+      final JobRun<ReconReport> recon = await rig.jobs.runDailyReconcile();
+      expect(recon.status, JobStatus.success, reason: '$reason ${recon.error}');
+      expect(recon.report!.action, ReconAction.matched, reason: reason);
+      expect(rig.broker.balanceReads, greaterThan(0), reason: reason);
+      rig.at(_d1, 15, 45);
+      final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose();
+      expect(close.status, JobStatus.success, reason: '$reason ${close.error}');
+      expect(guards, <TradeDate>[_d1, _d1], reason: reason);
+      expect(rig.broker.submitCount, 0, reason: reason);
+    }
+
+    for (final Map<String, Object?> r in rows) {
+      final String name =
+          '${r['case']} — ${r['account_type']} · ${r['order']} · ${r['mode']}';
+      final String code = r['reason_code']! as String;
+      final String expected = r['expected']! as String;
+      final Map<String, TaxAccountType> types = <String, TaxAccountType>{
+        'pension': accounts[r['account_type']]!,
+      };
+      for (final RunMode mode
+          in r['mode'] == 'LIVE'
+              ? <RunMode>[RunMode.live]
+              : <RunMode>[RunMode.simInternal, RunMode.simBroker]) {
+        test('🔴 진리표 $name · ${mode.wire}', () async {
+          final KrOrderConfig config = _config(run: mode, types: types);
+          if (r['order'] == 'POT_QUERY') {
+            // 조회 = 대사 — 어떤 유형 · 모드에서도 막지 않는다.
+            final _Rig rig = _Rig(config: config);
+            rig.at(_d1, 7, 0);
+            final JobRun<ReconReport> q = await rig.jobs.runDailyReconcile();
+            expect(expected, 'ALLOW');
+            expect(q.status, JobStatus.success, reason: '${q.error}');
+            expect(rig.broker.balanceReads, greaterThan(0));
+            return;
+          }
+          if (expected == 'DENY') return expectHeld(config, code);
+          final _Rig rig = _Rig(config: config);
+          rig.ledger.positions[(P0sStrategyIds.pot, _potSym)] = 3; // 매도 행의 보유
+          rig.broker.holdings[_potSym] = 3;
+          rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+            _potTarget(
+              side: r['order'] == 'POT_SELL' ? OrderSide.sell : OrderSide.buy,
+            ),
+          ];
+          rig.at(_d1, 9, 10);
+          final JobRun<KrOrderOpenReport> o = await rig.jobs.runOpen();
+          expect(o.error, isNull);
+          expect(rig.broker.submitted.single.quantity, 3);
+          expect(
+            o.note,
+            '초안 1 · 이월 0 · 버림 0 · 대사 ${o.report!.recon!.action.code}'
+            '${expected == 'WARN_ALLOW' ? ' · $code' : ''}',
+          );
+        });
+      }
+    }
+
+    test(
+      '🔴 실전 · 별칭이 과세 계좌로 바뀐 판 · 모르는 별칭 · 별칭 없음 · 빈 목록 = 막힘(dryRun 도)',
+      () async {
+        for (final ExecPolicy exec in ExecPolicy.values) {
+          for (final (String name, KrOrderConfig c, String code)
+              in <(String, KrOrderConfig, String)>[
+                (
+                  '과세 별칭',
+                  _config(exec: exec, potAlias: 'general'),
+                  Saf309Codes.denyTaxableAccount,
+                ),
+                (
+                  '모르는 별칭',
+                  _config(exec: exec, potAlias: 'isa-2'),
+                  Saf309Codes.denyUnverifiedFailClosed,
+                ),
+                (
+                  '별칭 없음',
+                  _config(exec: exec, potAlias: null),
+                  Saf309Codes.denyUnverifiedFailClosed,
+                ),
+                (
+                  '빈 목록',
+                  _config(exec: exec, types: const <String, TaxAccountType>{}),
+                  Saf309Codes.denyUnverifiedFailClosed,
+                ),
+              ]) {
+            final String reason = '$name ${exec.wire}';
+            final _Rig rig = _Rig(config: c);
+            rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+            rig.at(_d1, 9, 10);
+            final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+            expect((r.error! as ModeGuardRejected).code, code, reason: reason);
+            expect(brokerTouches(rig), 0, reason: reason);
+            expect(rig.ledger.records, isEmpty, reason: reason);
+          }
+        }
+      },
+    );
+
+    test('🔴 고친 날 다시 — 막힌 배치는 의도 행이 없어 같은 날 그대로 낸다', () async {
+      final _Rig bad = _Rig(config: _config(potAlias: 'general'));
+      bad.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      bad.at(_d1, 9, 10);
+      expect((await bad.jobs.runOpen()).status, JobStatus.failed);
+      expect(bad.ledger.records, isEmpty);
+      final _Rig good = _Rig();
+      good.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      good.at(_d1, 9, 40);
+      final JobRun<KrOrderOpenReport> r = await good.jobs.runOpen();
+      expect(r.status, JobStatus.success, reason: '${r.error}');
+      expect(good.broker.submitted.single.quantity, 10);
+    });
+
+    test('🔴 모의 = 경고만 — 과세 POT 여도 다른 전략 · POT 모두 나가고 코드가 메모에 한 번', () async {
+      final _Rig rig = _Rig(
+        config: _config(
+          run: RunMode.simInternal,
+          types: const <String, TaxAccountType>{
+            'pension': TaxAccountType.taxable,
+          },
+        ),
+      );
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+        _target(10),
+        _potTarget(),
+      ];
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(rig.broker.submitCount, 2);
+      expect(
+        r.note!.split(Saf309Codes.warnTaxableAccount),
+        hasLength(2),
+        reason: r.note,
+      );
+      expect(r.alerts, isNot(contains(AlertCodes.orderRejected)));
+    });
   });
 
   group('🆕 E15a 모드 가드 — 세 잡 본체 앞 · 재개 가드보다 먼저(R81 V4 · C-19 ⑦ 실엔진)', () {

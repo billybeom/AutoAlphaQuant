@@ -788,6 +788,7 @@ void main() {
         brokers: <String, OrderBroker>{'pension': broker},
         ledger: ledger,
         lease: FakeLeaseGate(),
+        potGate: kPotGateOk,
         limitStateFor: (OrderIntentDraft d) async => portfolioOk(),
         limitConfig: kLimitConfig,
         buyCostRate: 0,

@@ -2063,6 +2063,7 @@ const Map<String, String> _rejectLabels = <String, String>{
   'UNKNOWN_UNRESOLVED': '확인되지 않은 주문이 남아 있어 주문을 내지 않았습니다',
   'RISK_UNAVAILABLE': '한도를 확인하지 못해 주문을 내지 않았습니다',
   'SAF309_DENY_UNVERIFIED_FAIL_CLOSED': '계좌 검증 전이라 주문을 내지 않았습니다',
+  'SAF309_DENY_TAXABLE_ACCOUNT': '절세계좌가 아니라서 주문을 내지 않았습니다',
   'SIM_INVALID_ORDER': '모의 주문 수량·꼴이 맞지 않아 접수하지 않았습니다',
   'BROKER_REJECTED': '브로커가 주문을 거부했습니다',
   'REJECT_UNKNOWN': '거부 사유가 기록되지 않았습니다',

@@ -267,6 +267,7 @@ void main() {
         buyCostRate: 0.00015,
         configHash: 'cfg-sim',
         fillCosts: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
+        accountTypes: const <String, TaxAccountType>{},
         instruments: const <String, InstrumentKind>{_sym: InstrumentKind.etf},
       ),
       targets: targets,

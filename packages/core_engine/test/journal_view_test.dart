@@ -1429,4 +1429,29 @@ void main() {
       const TradeDate('2026-08-31'),
     );
   });
+
+  test('🆕 R342 SAF-309 거부 글자 — 과세 계좌 · 확인 안 됨 둘 다 사람 말(「주문 전 검사」 통문장 아님)', () {
+    for (final (String code, String label) in <(String, String)>[
+      (Saf309Codes.denyTaxableAccount, '절세계좌가 아니라서 주문을 내지 않았습니다'),
+      (Saf309Codes.denyUnverifiedFailClosed, '계좌 검증 전이라 주문을 내지 않았습니다'),
+    ]) {
+      final DecisionDetailVm vm = decisionDetailVmOf(
+        _facts(
+          intents: <JournalIntentFact>[
+            _intent(
+              'pot',
+              decision: 'D-POT',
+              status: 'REJECTED',
+              strategy: P0sStrategyIds.pot,
+              account: 'general',
+              error: code,
+            ),
+          ],
+          decisions: <JournalDecisionFact>[_decision('D-POT')],
+        ),
+        'D-POT',
+      );
+      expect(jsonEncode(vm.toJson()), contains(label), reason: code);
+    }
+  });
 }

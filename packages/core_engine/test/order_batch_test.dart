@@ -35,6 +35,7 @@ Future<BatchOutcome> _run(
   FakeOrderLedger? ledger,
   Future<LimitState> Function(OrderIntentDraft)? limitStateFor,
   LeaseGate? lease,
+  PotAccountGate potGate = kPotGateOk,
 }) => runOrderBatch(
   drafts,
   brokers: brokers,
@@ -46,6 +47,7 @@ Future<BatchOutcome> _run(
   operatingMode: OperatingMode.autoTrade,
   configHash: 'cfg-test',
   lease: lease ?? FakeLeaseGate(),
+  potGate: potGate,
 );
 
 void main() {
