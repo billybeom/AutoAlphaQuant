@@ -4,6 +4,8 @@
 // 🔴 보관해 둔 옛 문자열을 다시 넣는 길은 없다 — 새 값의 지문이 옛 지문 가운데 하나면 `KEY_REUSED`.
 //    값은 받지 않는다(지문만 · core `secretFingerprint` = sha256 앞 8).
 // 🔴 시각 = 신뢰 시각 · 모르면 받지 않는다.
+// 🆕 R377(01 §8 미결 446) — 기록한 뒤 금고 값이 또 바뀌면 그 항목만 다시 «남음»([ReissueChecklist.reopen] · 읽기만 — 저장 0)이고, 다른 새 값은
+//    다시 받는다(마지막이 이김) · 🔴 같은 값 = `DUPLICATE` · 옛 값 = `KEY_REUSED` 그대로 · 확인만 항목 = 한 번 그대로.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show SafetyCommonResultCodes, X1ReissueItemCodes, X1ReissueResultCodes;
@@ -62,7 +64,7 @@ abstract final class ReissueCodes {
   /// 이 계정에서 쓰지 않는 항목.
   static const String notApplicable = X1ReissueResultCodes.notApplicable;
 
-  /// 이미 받은 항목.
+  /// 이미 받은 항목(🆕 R377 값이 있는 항목 = 같은 값일 때만).
   static const String duplicate = X1ReissueResultCodes.duplicate;
 
   /// 값이 필요한 항목인데 지문이 없다 · 꼴이 틀렸다.
@@ -94,7 +96,11 @@ class ReissueEntry {
 
 /// 재발급 체크리스트(불변 · [accept] 가 새 판을 돌려준다).
 class ReissueChecklist {
-  ReissueChecklist._(this.applicable, this.entries);
+  ReissueChecklist._(
+    this.applicable,
+    this.entries, [
+    this.reopened = const <ReissueItem>{},
+  ]);
 
   /// 시작 — [usedServices] = 이 계정에서 쓰는 항목(🔴 KIS 앱키는 넣지 않아도 늘 들어간다).
   factory ReissueChecklist.start(Set<ReissueItem> usedServices) =>
@@ -106,18 +112,30 @@ class ReissueChecklist {
   /// 해야 하는 항목.
   final Set<ReissueItem> applicable;
 
-  /// 받은 항목.
+  /// 받은 항목(다시 받은 항목 = 마지막 값).
   final Map<ReissueItem, ReissueEntry> entries;
+
+  /// 🆕 R377 — 받았지만 이 폰 금고 값이 그 뒤 바뀐 항목(다시 남음).
+  final Set<ReissueItem> reopened;
+
+  /// 🆕 R377(미결 446) — [stale] 가운데 받은 값 항목을 다시 «남음»으로(이 판의 읽기만 · 기록은 그대로).
+  ReissueChecklist reopen(Set<ReissueItem> stale) =>
+      ReissueChecklist._(applicable, entries, <ReissueItem>{
+        for (final ReissueItem i in stale)
+          if (i.hasSecret && entries.containsKey(i)) i,
+      });
 
   /// 해당 없음 항목(06 차례).
   List<ReissueItem> get notApplicable => ReissueItem.values
       .where((ReissueItem i) => !applicable.contains(i))
       .toList();
 
-  /// 남은 항목(06 차례).
+  /// 남은 항목(06 차례 · 🆕 R377 다시 열린 항목 포함).
   List<ReissueItem> get remaining => ReissueItem.values
       .where(
-        (ReissueItem i) => applicable.contains(i) && !entries.containsKey(i),
+        (ReissueItem i) =>
+            applicable.contains(i) &&
+            (!entries.containsKey(i) || reopened.contains(i)),
       )
       .toList();
 
@@ -130,7 +148,8 @@ class ReissueChecklist {
 
   /// 🔴 [item] 을 받는다 — 거부면 (null, 코드) · 받으면 (새 판, null).
   ///
-  /// [priorFingerprints] = 옛 값들의 지문(보관 문자열 · 백업 · 금고) · [fingerprint] = 새 값 지문(확인만 항목 = null).
+  /// [priorFingerprints] = 옛 값들의 지문(보관 문자열 · 백업 · 금고) · [fingerprint] = 새 값 지문(확인만 항목 = null) · 🆕 R377 값이 있는
+  /// 항목은 이미 받았어도 **다른** 새 값이면 다시 받는다(마지막이 이김).
   (ReissueChecklist?, String?) accept(
     ReissueItem item, {
     required String? fingerprint,
@@ -138,7 +157,7 @@ class ReissueChecklist {
     required DateTime? trustedNowUtc,
   }) {
     if (!applicable.contains(item)) return (null, ReissueCodes.notApplicable);
-    if (entries.containsKey(item)) return (null, ReissueCodes.duplicate);
+    final ReissueEntry? before = entries[item];
     if (item.hasSecret) {
       if (fingerprint == null || !_fp.hasMatch(fingerprint)) {
         return (null, ReissueCodes.fingerprintRequired);
@@ -146,6 +165,11 @@ class ReissueChecklist {
       if (priorFingerprints.contains(fingerprint)) {
         return (null, ReissueCodes.keyReused);
       }
+      if (before != null && before.fingerprint == fingerprint) {
+        return (null, ReissueCodes.duplicate);
+      }
+    } else if (before != null) {
+      return (null, ReissueCodes.duplicate);
     } else if (fingerprint != null) {
       return (null, ReissueCodes.fingerprintUnexpected);
     }
@@ -154,7 +178,7 @@ class ReissueChecklist {
       ReissueChecklist._(applicable, <ReissueItem, ReissueEntry>{
         ...entries,
         item: ReissueEntry._(item, fingerprint, trustedNowUtc.toUtc()),
-      }),
+      }, reopened.difference(<ReissueItem>{item})),
       null,
     );
   }

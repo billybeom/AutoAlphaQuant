@@ -14,7 +14,8 @@ import 'reissue_checklist.dart' show ReissueChecklist, ReissueItem;
 /// sim 원장 `command_inbox.kind` — 비상 회수(`lease_revoke`) 한 판의 기록.
 const String kX1EmergencyRevokeKind = 'X1_EMERGENCY_REVOKE';
 
-/// sim 원장 `command_inbox.kind` — 재발급 항목 하나의 기록(`command_id` = `{run_id}:{항목}`).
+/// sim 원장 `command_inbox.kind` — 재발급 항목 하나의 기록(`command_id` = `{run_id}:{항목}` · 🆕 R377 다시 기록 = `{run_id}:{항목}:{n}` ·
+/// n = 2부터 · 덧붙이기만 · 마지막이 이김).
 const String kX1ReissueRecordKind = 'X1_REISSUE_RECORD';
 
 /// 🔴 재발급 적용 항목(KIS 앱키는 [ReissueChecklist.start] 가 늘 넣는다) — 이 앱이 값을 쥐거나 로그인하는 서비스만.

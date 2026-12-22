@@ -1108,6 +1108,50 @@ void main() {
       expect(gh.level, UiLevel.act);
     });
 
+    test('🆕 R377(미결 446) — 다시 열린 항목 = «금고 값이 바뀜» · 자리 + 기록 · 다음 항목 = 글자만 · 복원 차례 닫힘', () {
+      final X1EmergencyFacts done = emergency(<X1ReissueRecord>[
+        got(ReissueItem.kisAppKey),
+        got(ReissueItem.watchdogPingKey),
+        got(ReissueItem.githubPat),
+        got(ReissueItem.supabaseSession),
+      ]);
+      expect(done.checklist.complete, isTrue);
+      final X1RecoveryVm vm = vmOf(
+        e: X1EmergencyFacts(
+          runId: done.runId,
+          operatorEpoch: done.operatorEpoch,
+          revokedAtUtc: done.revokedAtUtc,
+          checklist: done.checklist.reopen(<ReissueItem>{
+            ReissueItem.watchdogPingKey,
+            ReissueItem.githubPat,
+          }),
+        ),
+        trusted: _now.add(const Duration(days: 3)),
+        fencing: cfg,
+      );
+      expect(vm.headline, X1ScreenTexts.emergencyReissue);
+      final Map<String, X1ReissueRow> by = <String, X1ReissueRow>{
+        for (final X1ReissueRow r in vm.reissue) r.code: r,
+      };
+      final X1ReissueRow w = by[X1ReissueItemCodes.watchdogPingKey]!;
+      expect(w.stateLabel, X1ScreenTexts.reissueChanged);
+      expect(w.level, UiLevel.act);
+      expect(w.reissueSlotId, X1SlotIds.reissueSecret);
+      expect(w.recordAction?.args['item'], X1ReissueItemCodes.watchdogPingKey);
+      final X1ReissueRow g = by[X1ReissueItemCodes.githubPat]!;
+      expect(g.stateLabel, X1ScreenTexts.reissueChanged);
+      expect(g.level, UiLevel.info);
+      expect(g.reissueSlotId, isNull);
+      expect(g.recordAction, isNull);
+      for (final String i in <String>[
+        X1ReissueItemCodes.kisAppKey,
+        X1ReissueItemCodes.supabaseSession,
+      ]) {
+        expect(by[i]!.stateLabel, X1ScreenTexts.reissueDone, reason: i);
+        expect(by[i]!.recordAction, isNull, reason: i);
+      }
+    });
+
     test('신뢰 시각 모름 = 대기 · 줄 · 코드 · 🔴 펜싱 설정 없음 = 끝 시각 0 · 막힘 줄', () {
       final X1RecoveryVm u = vmOf(
         e: emergency(const <X1ReissueRecord>[]),

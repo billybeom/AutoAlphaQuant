@@ -19,6 +19,7 @@ import 'package:core_engine/core_engine.dart'
         Market,
         OperationsConfig,
         OrderBroker,
+        ReissueItem,
         SecretVault,
         TrustedClock,
         WatchdogRemote,
@@ -152,6 +153,11 @@ class OperatorRuntime {
 
   /// 🆕 D9g3(R364 DG10) — X1 비상 복원이 접수될 때마다 하나 오른다(엔진 깨어남 · 복구 화면이 live 원장을 다시 찾는 신호 · 원장 쓰기 0).
   final ValueNotifier<int> x1EmergencyRestored = ValueNotifier<int>(0);
+
+  /// 🆕 R377(설계 13 §8 R377 · 01 §8 미결 446) — 재발급을 기록한 뒤 이 폰 금고 값이 바뀐 항목(비상 화면이 읽을 때마다 다시 센다 · 화면 행 ·
+  /// 재발급 칸의 차례가 같은 값을 본다 · 🔴 항목 이름만 — 값 · 지문 0 · 원장 쓰기 0).
+  final ValueNotifier<Set<ReissueItem>> x1ReissueStale =
+      ValueNotifier<Set<ReissueItem>>(const <ReissueItem>{});
 
   /// 🆕 E11p3d-2(R109) — 시장 달력(감시 보드 · 엔진과 같은 동결 달력).
   final JobCalendars calendars;

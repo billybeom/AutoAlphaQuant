@@ -1286,6 +1286,8 @@ void main() {
             X1ScreenTexts.rejected(X1EmergencyRestoreCodes.reissueNotInVault),
           );
           expect((remoteCalls, bodyCalls.length), (0, 0));
+          // 🆕 R377(미결 446) — 막힘이 그 항목을 다시 연다(확인만 항목은 아님).
+          expect(r.x1ReissueStale.value, <ReissueItem>{ReissueItem.kisAppKey});
           // 금고에 새 값을 넣으면 통과.
           await r.vault!.write(SecretId('kis.live.app_key'), 'PS${'n' * 34}');
           expect(
