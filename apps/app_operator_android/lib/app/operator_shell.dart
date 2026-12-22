@@ -49,8 +49,6 @@ import 'package:data_sync/data_sync.dart'
         ContributionSettingSource,
         DeviceDraftStore,
         DeviceLocal,
-        SqliteAlertRepository,
-        SqliteLedgerRepository,
         SqliteOnboardingProgressStore,
         SupabaseBootstrapSql,
         SupabaseDeviceLedger,
@@ -210,6 +208,7 @@ import 'operator_archive.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
 import 'operator_block_board.dart';
+import 'operator_clock.dart' show operatorScreenClockOf;
 import 'operator_command_api.dart';
 import 'operator_documents.dart';
 import 'operator_golden.dart' show OperatorGolden;
@@ -228,6 +227,8 @@ import 'operator_performance.dart';
 import 'operator_pledge.dart';
 import 'operator_postmortem.dart';
 import 'operator_repair.dart';
+import 'operator_reread.dart'
+    show OperatorAlertRepository, OperatorLedgerRepository;
 import 'operator_resume.dart';
 import 'operator_rule_change.dart';
 import 'operator_runtime.dart';
@@ -1209,7 +1210,10 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
 List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   operatorRuntimeProvider.overrideWithValue(runtime),
   shellPlatformProvider.overrideWithValue(ShellPlatform.androidOperator),
-  shellClockProvider.overrideWithValue(runtime.clock),
+  // 🆕 R371(미결 452) — 시계 칸 넷 = 화면 시계(박자마다 새 객체 — 값이 그대로여도 화면이 신선도를 다시 본다).
+  shellClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   shellConfigRepositoryProvider.overrideWithValue(
     OperatorConfigRepository(
       runtime.view,
@@ -1218,7 +1222,7 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
     ),
   ),
   shellAlertRepositoryProvider.overrideWith(
-    (Ref ref) => SqliteAlertRepository(
+    (Ref ref) => OperatorAlertRepository(
       ref.watch(operatorDbProvider),
       clock: runtime.clock,
     ) as AlertRepository,
@@ -1375,12 +1379,14 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   ),
   // 🆕 R111 — 일지 패키지 주입: 원장 읽기(화면이 고른 원장) · 시계 · 링크 열기 = 셸과 같은 것(https = 바깥).
   journalLedgerRepositoryProvider.overrideWith(
-    (Ref ref) => SqliteLedgerRepository(
+    (Ref ref) => OperatorLedgerRepository(
       ref.watch(operatorDbProvider),
       clock: runtime.clock,
     ) as LedgerRepository,
   ),
-  journalClockProvider.overrideWithValue(runtime.clock),
+  journalClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   // 🆕 E11q-q4a — 일지 읽기(J-1 · J-2 · J-3R · 회차 범위) · 기간 프리셋 · 슬리브 = 셸 설정 원천 한 인스턴스.
   journalTimelineRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorJournalProvider),
@@ -1428,7 +1434,9 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   safetyRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorSafetyProvider),
   ),
-  analyticsClockProvider.overrideWithValue(runtime.clock),
+  analyticsClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   analyticsLinkOpenerProvider.overrideWith(
     (Ref ref) => ref.watch(shellLinkOpenerProvider),
   ),
@@ -1460,7 +1468,9 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   plannerCommandApiProvider.overrideWith(
     (Ref ref) => ref.watch(operatorCommandApiProvider),
   ),
-  settingsClockProvider.overrideWithValue(runtime.clock),
+  settingsClockProvider.overrideWith(
+    (Ref ref) => operatorScreenClockOf(ref, runtime.clock),
+  ),
   settingsLinkOpenerProvider.overrideWith(
     (Ref ref) => ref.watch(shellLinkOpenerProvider),
   ),
