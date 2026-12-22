@@ -23,6 +23,10 @@
 // 🆕 미결 294 ⓐ(설계 13 §8 R369) — 깨어남이 원장 거부 밖의 까닭으로 던지거나(엔진 조립 · 엔진 안 어느 단계든) 호스트가 서지 못하면
 //    FGS = «마지막 상태를 새로 쓰지 못했습니다» · 🔴 더 무거운 알림(P0 · 멈춤 · 풀리지 않은 원장 거부)은 덮지 않는다 · 은퇴한 기기 = 말하지
 //    않는다(띄우면 Kotlin 이 FGS 를 다시 세운다) · 화면 상태만 못 바꾼 것 = 말하지 않는다(FGS 는 이미 새것) · 다음 성공이 푼다.
+// 🆕 미결 294 ⓒ(설계 13 §8 R375) — 첫 열기가 실패한 프로세스: 깨어날 때마다 실행 묶음의 자리([OperatorRuntimeSlot])로 먼저 다시 열고 그
+//    묶음으로 엔진을 처음 조립한다(🔴 묶음 없는 엔진이 원장을 따로 열지 않는다 — 원격 리스 원천 · 뷰어 명령 없이 돌지 않게) · 못 열면
+//    지금과 같은 글자 · 묶음이 붙어야 하는 플랫폼 창구(깨어남 · o_11 실측)는 열렸을 때 한 번 · 명령 당김 = 묶음이 없으면 깨어남 한 번을
+//    잇는다(FGS 가 살아 있으면 앱을 다시 열어도 Kotlin 이 깨어남을 보내지 않는다 — «다시 켜 주세요»가 헛되지 않게).
 
 import 'dart:io' show Platform;
 
@@ -77,6 +81,7 @@ import 'package:trading_runtime/trading_runtime.dart'
 import '../app/operator_golden.dart' show OperatorGolden;
 import '../app/operator_onboarding.dart' show OnboardingProbe;
 import '../app/operator_runtime.dart';
+import '../app/operator_runtime_slot.dart' show OperatorRuntimeSlot;
 import '../app/operator_survival.dart'
     show OperatorSurvivalProbe, SurvivalAlarm;
 import '../app/operator_view.dart' show OperatorView;
@@ -146,11 +151,13 @@ Future<Duration> operatorPullForeground([AssetBundle? bundle]) async {
 
 /// 플랫폼을 띄운다 — Android 가 아니면 null(시험 · 다른 타깃) · 🆕 R299 [refusal] = 원장을 열지 못했다는 것을 화면에 알리는 자리 ·
 /// [platform] = 시험용 채널(넣으면 Android 로 본다) · 🆕 R362 [pullCadence] = 명령 당김 주기(없음 = 실 기기만 [operatorPullCadence] ·
-/// 시험 채널 = 주기 0 · [onWake] 를 넣으면 엔진이 없어 당김 0).
+/// 시험 채널 = 주기 0 · [onWake] 를 넣으면 엔진이 없어 당김 0) · 🆕 R375 [slot] = 실행 묶음의 자리(운영 — 못 열었으면 깨어남이 다시
+/// 연다) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 묶음 없는 조립(시험).
 Future<OperatorEngineHost?> startOperatorPlatform({
   WakeHandler? onWake,
   void Function(String link)? onLink,
   OperatorRuntime? runtime,
+  OperatorRuntimeSlot? slot,
   LedgerRefusal? refusal,
   AndroidOps? platform,
   CommandPullCadenceOf? pullCadence,
@@ -164,17 +171,9 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   late final OperatorEngineHost host;
   // 🆕 R362 — 엔진 처리기가 건네는 명령 당김(엔진 없음 = null · 당김 0).
   CommandPullHandler? pull;
+  final OperatorRuntimeSlot? at = _slotOf(slot, runtime);
   // 🆕 R306 — o_11 5분 실측(실행 묶음이 있을 때만) · 알람 = 호스트 목록에 얹고 깨어남마다 먼저 본다.
-  final OperatorSurvivalProbe? survival = runtime == null
-      ? null
-      : operatorSurvivalProbe(
-          runtime,
-          diagnose: ops.diagnose,
-          rearm: () async {
-            await host.rearm();
-            return host.lastExact;
-          },
-        );
+  OperatorSurvivalProbe? survival;
   host = OperatorEngineHost(
     ops: ops,
     calendars: cals,
@@ -185,7 +184,7 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           ops: ops,
           calendars: cals,
           fgs: () => host.fgs,
-          runtime: runtime,
+          slot: at,
           refusal: refusal,
           onPull: (CommandPullHandler p) => pull = p,
           retire: () => host.retire(),
@@ -193,31 +192,44 @@ Future<OperatorEngineHost?> startOperatorPlatform({
         ),
     onPull: () async => await pull?.call() ?? false,
     onLink: onLink,
-    extraAlarms: survival == null ? null : () => survivalAlarmItems(survival),
-    onAlarmProbe: survival == null
-        ? null
-        : (WakeEvent e) =>
-              survival.onAlarm(tag: e.tag, firedAtUtc: e.firedAtUtc),
+    extraAlarms: () => switch (survival) {
+      null => const <AlarmItem>[],
+      final OperatorSurvivalProbe p => survivalAlarmItems(p),
+    },
+    onAlarmProbe: (WakeEvent e) async =>
+        await survival?.onAlarm(tag: e.tag, firedAtUtc: e.firedAtUtc),
   );
-  // 🔴 R306 — 알람을 처음 걸기 전에: «재는 중» 행이 남아 있으면 앞 프로세스가 죽은 것이다.
-  survival?.onProcessStart();
+  at?.whenOpen(
+    (OperatorRuntime rt) => survival =
+        operatorSurvivalProbe(
+            rt,
+            diagnose: ops.diagnose,
+            rearm: () async {
+              await host.rearm();
+              return host.lastExact;
+            },
+          )
+          // 🔴 R306 — 알람을 처음 걸기 전에: «재는 중» 행이 남아 있으면 앞 프로세스가 죽은 것이다(🆕 R375 뒤에 열린 묶음도 같다 — 이
+          //    프로세스는 아직 잰 적이 없다).
+          ..onProcessStart(),
+  );
   try {
     await host.start();
   } on Object {
     // 🆕 미결 294 ⓐ(R369) — 이 프로세스에는 깨어남이 오지 않는다(알람 · 받기가 서지 못했다) → 앞 «정상»을 남기지 않고 그대로 던진다.
     final bool refused = await tellLedgerRefused(
       fgs: host.fgs,
-      runtime: runtime,
+      runtime: at?.runtime,
       refusal: refusal,
     );
     await tellWakeFailed(
       host.fgs,
-      WakeFailure(ledgerOpened: runtime != null && !refused),
+      WakeFailure(ledgerOpened: at?.runtime != null && !refused),
     );
     rethrow;
   }
   // 🆕 리뷰 3차 H1(R261) — 화면 동작 뒤 깨어남 창구 = 이 호스트의 줄(알람 깨어남과 한 줄).
-  runtime?.attachWake(host.wakeNow);
+  at?.whenOpen((OperatorRuntime rt) => rt.attachWake(host.wakeNow));
   // 🆕 R362(248 ⓐ) — 깨어남 사이 명령 당김 주기(엔진이 있을 때만 · 같은 줄) · 🆕 R366(434 ⓐ) 실 기기 앞 화면 간격 = 운영 설정.
   CommandPullCadenceOf? cadenceOf = pullCadence;
   if (cadenceOf == null && platform == null && pull != null) {
@@ -226,10 +238,20 @@ Future<OperatorEngineHost?> startOperatorPlatform({
         operatorPullCadence(p, foreground: foreground);
   }
   if (pull != null && cadenceOf != null) cadenceOf(host.pullNow);
-  if (survival != null) runtime!.attachSurvival(survival.start);
-  await tellLedgerRefused(fgs: host.fgs, runtime: runtime, refusal: refusal);
+  at?.whenOpen((OperatorRuntime rt) => rt.attachSurvival(survival!.start));
+  await tellLedgerRefused(
+    fgs: host.fgs,
+    runtime: at?.runtime,
+    refusal: refusal,
+  );
   return host;
 }
+
+/// 🆕 R375 — 받은 자리 · 없으면 이미 열린 묶음의 자리(시험) · 둘 다 없음 = null(묶음 없는 조립).
+OperatorRuntimeSlot? _slotOf(
+  OperatorRuntimeSlot? slot,
+  OperatorRuntime? runtime,
+) => slot ?? (runtime == null ? null : OperatorRuntimeSlot.opened(runtime));
 
 /// 🆕 미결 275(R299) — 깨어남이 오지 않은 프로세스도 거부를 말한다(잡 0 · 판정 0): 실행 묶음이 못 열렸거나([refusal]) 있는 live 가
 /// 열리지 않으면(🆕 R315 있어야 할 원장이 없어도) FGS BLOCKED · 열렸으면 아무 일 없음 · 던지지 않는다(알리기뿐 — 다음 깨어남이 다시
@@ -273,12 +295,14 @@ Future<void> tellWakeFailed(FgsPresenter fgs, WakeFailure failure) async {
 
 /// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 넷(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음 · 🆕 R369 끝까지 가지 못함) —
 /// [fgs] = 호스트의 표면(호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다) · 🆕 R362 [onPull] · [retire] = [engineWakeHandler]
-/// 그대로 · 🆕 R369 [retired] = 은퇴를 알았나(없음 = 아니다) — 🔴 은퇴한 기기는 FGS 를 내렸다: 깨어남이 던져도 띄우지 않는다.
+/// 그대로 · 🆕 R369 [retired] = 은퇴를 알았나(없음 = 아니다) — 🔴 은퇴한 기기는 FGS 를 내렸다: 깨어남이 던져도 띄우지 않는다 ·
+/// 🆕 R375 [slot] · [runtime] = [engineWakeHandler] 그대로.
 WakeHandler hostWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
   required FgsPresenter Function() fgs,
   OperatorRuntime? runtime,
+  OperatorRuntimeSlot? slot,
   LedgerRefusal? refusal,
   AnchoredTrustedClock? trusted,
   void Function(CommandPullHandler pull)? onPull,
@@ -296,6 +320,7 @@ WakeHandler hostWakeHandler({
   },
   fgsClear: () => fgs().clear(),
   runtime: runtime,
+  slot: slot,
   refusal: refusal,
   trusted: trusted,
   onPull: onPull,
@@ -329,6 +354,8 @@ List<AlarmItem> survivalAlarmItems(OperatorSurvivalProbe p) => <AlarmItem>[
 /// 2분마다 잰다 · 뒤는 당김이 잰다) · 🆕 R362(414) [retire] = 은퇴한 기기의 알람 · FGS 내리기(조립 = 호스트 `retire`).
 /// 🆕 미결 294 ⓐ(R369) [wakeFailed] = 깨어남이 원장 거부 밖의 까닭으로 던졌다 — 엔진까지 못 감(조립) = 여기서 · 엔진 안 = 엔진이 · 화면
 /// 상태(`runtime.onWake`)만 던진 것 = 알리지 않는다(FGS 는 그 앞에서 새로 썼다).
+/// 🆕 미결 294 ⓒ(R375) [slot] = 실행 묶음의 자리 — 아직 열리지 않았으면 깨어남마다 맨 먼저 다시 연다(열리면 그 묶음으로 엔진을 처음
+/// 조립 · 거부 = 엔진의 거부와 같은 알림 · 그 밖 = [wakeFailed]) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 엔진이 연다(시험).
 WakeHandler engineWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -337,51 +364,66 @@ WakeHandler engineWakeHandler({
   WakeFailedSink? wakeFailed,
   Future<void> Function()? fgsClear,
   OperatorRuntime? runtime,
+  OperatorRuntimeSlot? slot,
   LedgerRefusal? refusal,
   AnchoredTrustedClock? trusted,
   void Function(CommandPullHandler pull)? onPull,
   Future<void> Function()? retire,
 }) {
+  final OperatorRuntimeSlot? at = _slotOf(slot, runtime);
   OperatorEngine? engine;
-  final TrustedClock clock;
-  final Future<bool> Function()? refresh;
-  if (runtime != null) {
-    clock = runtime.trusted;
-    refresh = runtime.refreshTrusted;
-  } else {
-    final AnchoredTrustedClock own =
-        trusted ??
-        operatorTrustedClock(http: http.Client(), vault: AndroidSecretVault());
-    clock = own;
-    refresh = own.refresh;
+  // 묶음 없는 조립의 신뢰 시각(묶음이 있으면 그 묶음의 것 — 화면과 하나).
+  late final AnchoredTrustedClock own =
+      trusted ??
+      operatorTrustedClock(http: http.Client(), vault: AndroidSecretVault());
+  Future<bool> Function()? refreshOf(OperatorRuntime? rt) =>
+      rt == null ? own.refresh : rt.refreshTrusted;
+  // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다).
+  Future<void> tellRefused(LedgerOpenRefused refused) async {
+    refusal?.value = refused;
+    at?.runtime?.onLedgerRefused();
+    await ledgerRefused?.call(refused);
   }
-  Future<OperatorEngine> engineOf() async => engine ??= await _assemble(
-    ops,
-    calendars,
-    fgs,
-    // 🆕 R299 — 화면에 먼저(FGS 가 실패해도 화면은 안다) · 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
-    (LedgerOpenRefused refused) async {
-      refusal?.value = refused;
-      runtime?.onLedgerRefused();
-      await ledgerRefused?.call(refused);
-    },
-    wakeFailed,
-    () => refusal?.value = null,
-    fgsClear,
-    runtime,
-    clock,
-    retire,
-  );
+
+  Future<OperatorEngine> engineOf(OperatorRuntime? rt) async =>
+      engine ??= await _assemble(
+        ops,
+        calendars,
+        fgs,
+        tellRefused,
+        wakeFailed,
+        // 열리면 바로 걷는다(뒤 단계가 던져도 «열지 못했다»로 남지 않게).
+        () => refusal?.value = null,
+        fgsClear,
+        rt,
+        rt?.trusted ?? own,
+        retire,
+      );
   onPull?.call(() async {
-    if (refresh != null && clock.trustedNowUtc() == null) await refresh();
-    final EngineCommandPull r = await (await engineOf()).pullCommands();
+    final OperatorRuntime? rt = at?.runtime;
+    // 🆕 R375 — 묶음이 아직 없다: 당길 것이 없다 → 깨어남 한 번을 잇는다(호스트 `pullNow` — 그 깨어남이 다시 연다).
+    if (at != null && rt == null) return true;
+    if ((rt?.trusted ?? own).trustedNowUtc() == null) {
+      await refreshOf(rt)?.call();
+    }
+    final EngineCommandPull r = await (await engineOf(rt)).pullCommands();
     return r.changed;
   });
   return (WakeEvent event) async {
+    final OperatorRuntime? rt;
     final OperatorEngine e;
     try {
-      if (refresh != null) await refresh();
-      e = await engineOf();
+      rt = await at?.ensure();
+      await refreshOf(rt)?.call();
+      e = await engineOf(rt);
+    } on LedgerOpenRefused catch (refused) {
+      // 🆕 R375 — 다시 열어도 거부다: 엔진이 말하는 거부와 같다 · 알림의 실패가 까닭을 바꾸지 않는다.
+      try {
+        await tellRefused(refused);
+      } on Object {
+        // 알림을 못 띄운 것뿐이다 — 다음 깨어남이 다시 말한다.
+      }
+      rethrow;
     } on Object {
       // 🔴 받는 쪽([tellWakeFailed])은 던지지 않는다 — 처음 까닭이 그대로 나간다.
       await wakeFailed?.call(const WakeFailure());
@@ -392,7 +434,7 @@ WakeHandler engineWakeHandler({
       booting: b.booting,
       bootId: b.bootId,
     );
-    runtime?.onWake(r);
+    rt?.onWake(r);
   };
 }
 
@@ -408,7 +450,7 @@ Future<OperatorEngine> _assemble(
   TrustedClock trusted,
   Future<void> Function()? retire,
 ) async {
-  // 🔴 화면과 같은 원장(실행 묶음이 있으면 그 연결) — 없으면 엔진이 연다(시험 · 화면 없는 조립).
+  // 🔴 화면과 같은 원장(실행 묶음이 있으면 그 연결) — 없으면 엔진이 연다(🆕 R375 시험만 — 운영은 늘 묶음이 있다).
   // 🆕 미결 326(R346) — 화면 조립과 같은 여는 법([operatorLedgerFiles] — 원장 밖 표식 폴더까지).
   final OperatorPaths? paths = runtime == null ? await ops.paths() : null;
   const SystemClock clock = SystemClock();
@@ -658,7 +700,7 @@ LedgerFiles operatorLedgerFiles(OperatorPaths paths, {required Clock clock}) =>
       markerDirectory: paths.noBackup,
     );
 
-/// 🔴 화면 · 엔진 공용 실행 묶음을 연다 — Android 가 아니거나 폴더를 못 얻으면 null(엔진은 깨어날 때 다시 시도한다).
+/// 🔴 화면 · 엔진 공용 실행 묶음을 연다 — Android 가 아니거나 폴더를 못 얻으면 null(🆕 R375 — 깨어날 때마다 같은 자리로 다시 연다).
 ///
 /// 🆕 미결 275(R299) — 원장을 열지 못해 null 이면 그 까닭을 [onRefused] 로 알린다(다른 까닭의 null 과 가른다) · [platform] = 시험용
 /// 채널(넣으면 Android 로 본다).

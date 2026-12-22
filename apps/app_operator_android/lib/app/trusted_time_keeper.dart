@@ -38,6 +38,21 @@ class TrustedTimeKeeper {
   /// 주기가 켜져 있나.
   bool get running => _timer != null;
 
+  /// 🆕 R375(설계 13 §8 · 01 §8 미결 294 ⓒ) — 실행 묶음에 붙을 때 한 번: [now] = 지금 생명주기 · 뒤(hidden · paused · detached)면
+  /// 켜지 않는다(앞으로 올 때 켠다) · 그 밖(모름 = 막 뜬 프로세스) = 바로 켠다.
+  void begin(AppLifecycleState? now) {
+    switch (now) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        break;
+      case null:
+      case AppLifecycleState.resumed:
+      case AppLifecycleState.inactive:
+        start();
+    }
+  }
+
   /// 앞으로 왔다 — 바로 한 번 재고 주기를 켠다(이미 켜져 있으면 재기만).
   void start() {
     unawaited(_refresh());
