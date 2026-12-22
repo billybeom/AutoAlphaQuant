@@ -7,7 +7,13 @@ import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/bootstrap.dart'
     show kOperatorBootInputs, operatorBootInputs;
 import 'package:core_engine/core_engine.dart'
-    show kCredentialEnvMismatch, kSaf405;
+    show
+        P0sHumanInputs,
+        P0sOpsConfig,
+        P0sStrategyIds,
+        TaxAccountType,
+        kCredentialEnvMismatch,
+        kSaf405;
 import 'package:data_sync/data_sync.dart'
     show SqliteCredentialRegistry, SqliteModeStore, startupConfigApprovalOf;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -22,6 +28,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'support.dart';
+
+/// 🆕 R378 — POT 계좌 = 절세계좌(`isa`)인 설정.
+final P0sOpsConfig _isaConfig = P0sOpsConfig.of(
+  P0sHumanInputs(
+    aSymbol: '999990',
+    accountByStrategy: const <String, String>{
+      P0sStrategyIds.sleeveA: 'isa',
+      P0sStrategyIds.sleeveB: 'pension',
+      P0sStrategyIds.sleeveC: 'general',
+      P0sStrategyIds.pot: 'isa',
+    },
+  ),
+);
 
 void main() {
   tearDownAll(deleteTempDirs);
@@ -136,7 +155,11 @@ void main() {
       final EngineReady r =
           await bootEngine(f, clock: clock, inputs: inputs) as EngineReady;
       expect(r.runMode, RunMode.live);
-      expect(r.holds, <String>{SafetyHoldCodes.liveAwaitingKeys});
+      // 🆕 R378 — 이 개시 판에는 계좌 대응표가 없다(`{}`) = SAF-309 «모름» 도 함께 보인다.
+      expect(r.holds, <String>{
+        SafetyHoldCodes.liveAwaitingKeys,
+        SafetyHoldCodes.potAccountUnconfirmed,
+      });
     }
     live.execute('UPDATE config_versions SET approved = 0');
     final EngineBoot b = await bootEngine(f, clock: clock);
@@ -160,7 +183,10 @@ void main() {
     expect(identical(r.db, f.liveIfExists()), true);
     expect(r.runMode, RunMode.live);
     expect(r.execPolicy, ExecPolicy.dryRun);
-    expect(r.holds, <String>{SafetyHoldCodes.liveAwaitingKeys});
+    expect(r.holds, <String>{
+      SafetyHoldCodes.liveAwaitingKeys,
+      SafetyHoldCodes.potAccountUnconfirmed, // 🆕 R378 — 개시 판 없음 = 모름.
+    });
   });
 
   test('🆕 R196(207 ⓑ) 실키 검증 = 그 원장의 키 검증 기록 — 실전 세트 둘 다 OK 일 때만 hold 0 · 조립 앱 입력 = 기록 원천', () async {
@@ -174,12 +200,17 @@ void main() {
       live,
       clock: clock,
     );
+    // 🆕 R378 — POT 계좌가 절세계좌인 개시 판(실키 hold 만 가려 보려고).
+    writeLiveOpening(live, clock, _isaConfig);
     Future<Set<String>> holds() async => ((await bootEngine(
       f,
       clock: clock,
       inputs: BootInputs(
         approvedOf: (Database _, RunMode m) => 1,
         liveKeysVerified: kOperatorBootInputs.liveKeysVerified,
+        accountTypes: () async => const <String, TaxAccountType>{
+          'isa': TaxAccountType.isa,
+        },
       ),
     )) as EngineReady).holds;
     expect(await registryLiveKeysVerified(live), isFalse);

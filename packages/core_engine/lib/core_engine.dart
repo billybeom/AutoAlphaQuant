@@ -1922,6 +1922,7 @@ export 'src/safety/safety_text.dart'
         checkpointLabelOf,
         contractBreakerLevelOf,
         kFlagDictionary,
+        kOrderOnlyHolds,
         kSafetyHoldLabels,
         rampLevelOf,
         releaseProgressOf,

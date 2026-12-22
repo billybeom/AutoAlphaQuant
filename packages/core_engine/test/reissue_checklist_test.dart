@@ -154,6 +154,111 @@ void main() {
     expect(once.entries[ReissueItem.googleAccess]!.fingerprint, isNull);
   });
 
+  group('🆕 R377(미결 446) 다시 기록', () {
+    ReissueChecklist put(ReissueChecklist c, ReissueItem i, String? fp) => c
+        .accept(
+          i,
+          fingerprint: fp,
+          priorFingerprints: _prior,
+          trustedNowUtc: _t,
+        )
+        .$1!;
+    String? code(
+      ReissueChecklist c,
+      ReissueItem i,
+      String? fp, {
+      bool unknown = false,
+    }) => c
+        .accept(
+          i,
+          fingerprint: fp,
+          priorFingerprints: _prior,
+          trustedNowUtc: unknown ? null : _t,
+        )
+        .$2;
+
+    test(
+      '🔴 다른 새 값 = 다시 받는다(마지막이 이김) · 같은 값 = DUPLICATE · 옛 값 · 꼴 · 시각 = 거부 그대로',
+      () {
+        final ReissueChecklist one = put(
+          ReissueChecklist.start(const <ReissueItem>{}),
+          ReissueItem.kisAppKey,
+          'cccc3333',
+        );
+        expect(
+          code(one, ReissueItem.kisAppKey, 'cccc3333'),
+          ReissueCodes.duplicate,
+        );
+        expect(
+          code(one, ReissueItem.kisAppKey, _prior.first),
+          ReissueCodes.keyReused,
+        );
+        expect(
+          code(one, ReissueItem.kisAppKey, 'CCCC'),
+          ReissueCodes.fingerprintRequired,
+        );
+        expect(
+          code(one, ReissueItem.kisAppKey, 'dddd4444', unknown: true),
+          ReissueCodes.trustedTimeUnknown,
+        );
+        final ReissueChecklist two = put(
+          one,
+          ReissueItem.kisAppKey,
+          'dddd4444',
+        );
+        expect(two.entries, hasLength(1));
+        expect(two.entries[ReissueItem.kisAppKey]!.fingerprint, 'dddd4444');
+        expect(two.complete, isTrue);
+        expect(one.entries[ReissueItem.kisAppKey]!.fingerprint, 'cccc3333');
+        // 첫 값으로 되돌아가도 마지막 값과 다르면 받는다.
+        final ReissueChecklist back = put(
+          two,
+          ReissueItem.kisAppKey,
+          'cccc3333',
+        );
+        expect(back.entries[ReissueItem.kisAppKey]!.fingerprint, 'cccc3333');
+      },
+    );
+
+    test('🔴 다시 열림 = 받은 값 항목만 다시 남음 · 차례가 그 항목으로 · 다시 받으면 그 항목만 닫힌다', () {
+      ReissueChecklist c = ReissueChecklist.start(<ReissueItem>{
+        ReissueItem.watchdogPingKey,
+        ReissueItem.githubPat,
+        ReissueItem.supabaseSession,
+      });
+      c = put(c, ReissueItem.kisAppKey, 'cccc3333');
+      c = put(c, ReissueItem.watchdogPingKey, 'dddd4444');
+      c = put(c, ReissueItem.supabaseSession, null);
+      expect(c.reopened, isEmpty);
+      final ReissueChecklist r = c.reopen(ReissueItem.values.toSet());
+      expect(r.reopened, <ReissueItem>{
+        ReissueItem.kisAppKey,
+        ReissueItem.watchdogPingKey,
+      });
+      expect(r.remaining, <ReissueItem>[
+        ReissueItem.kisAppKey,
+        ReissueItem.watchdogPingKey,
+        ReissueItem.githubPat,
+      ]);
+      expect(r.secretTurn, ReissueItem.kisAppKey);
+      expect(r.entries, hasLength(3), reason: '기록은 그대로');
+      expect(c.remaining, <ReissueItem>[ReissueItem.githubPat]);
+      final ReissueChecklist k = put(r, ReissueItem.kisAppKey, 'eeee5555');
+      expect(k.reopened, <ReissueItem>{ReissueItem.watchdogPingKey});
+      expect(k.secretTurn, ReissueItem.watchdogPingKey);
+      final ReissueChecklist all = put(
+        put(k, ReissueItem.githubPat, 'ffff6666'),
+        ReissueItem.watchdogPingKey,
+        'abab7777',
+      );
+      expect(all.complete, isTrue);
+      expect(
+        all.reopen(<ReissueItem>{ReissueItem.githubPat}).complete,
+        isFalse,
+      );
+    });
+  });
+
   test('받을수록 남은 항목이 줄고 다 받으면 완료', () {
     ReissueChecklist c = ReissueChecklist.start(ReissueItem.values.toSet());
     expect(c.remaining, ReissueItem.values);

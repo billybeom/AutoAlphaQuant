@@ -426,7 +426,14 @@
 //    (01 §8). ⏸ 항목에 걸린 화면은 계속 «픽스처 고정 모드»다.
 
 /// 이 패키지가 표현하는 M2 계약의 버전.
-const String contractVersion = '1.55.0';
+// 🆕 '1.56.0'(실전 POT 계좌 확인 안 됨 = 주문 hold 표시 · 01 §64 · 13 §8 R378 · 발주자 위임 2026-11-14 — 권고대로 · K515~) — 미결 377 한 창
+//    (계약 + core 한 PR): `SafetyHoldCodes` += `POT_ACCOUNT_UNCONFIRMED`(3종 · 도메인 `safety_hold` 그대로) · 짝 문장 = core
+//    `kSafetyHoldLabels` · 싣는 자리 = core `modeStartupGate` 한 곳(실전에서 주문 배치가 막히는 조건과 같다) → 홈 배너 · S05 · 상시 알림이
+//    같은 문장 · 거부 코드 `SAF309_*` 는 화면에 오지 않는다 · 🆕 C-88 · 픽스처 420 → 420(개정 1 = `safety_states_holds` 셋째 행 ·
+//    나머지 버전 줄만) — 🆕 tool/gen_v156_pot_account_hold_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` ·
+//    뷰어 · read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.56.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

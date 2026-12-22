@@ -313,6 +313,9 @@ abstract final class X1ScreenTexts {
   /// 재발급 상태 — 남음.
   static const String reissueRemaining = '남음';
 
+  /// 🆕 R377(미결 446) — 기록한 뒤 이 폰 금고 값이 바뀌었다(다시 기록할 차례 · 하십시오체 · 줄표 0).
+  static const String reissueChanged = '금고 값이 바뀜';
+
   /// 재발급 상태 — 해당 없음.
   static const String reissueNotApplicable = '해당 없음';
 
@@ -1437,13 +1440,17 @@ X1FencingCard _fencingCard(FencingVerdict? v) {
 /// 🆕 E16t3c — 재발급 6행(`X1ReissueItemCodes.ordered` 차례 = [ReissueItem] 정의 차례).
 ///
 /// 🔴 시크릿 자리 = 남은 시크릿 항목 가운데 첫 하나만(같은 슬롯 이름 — 둘을 함께 열면 값이 어느 행 것인지 모른다) · 확인만 항목 =
-/// 기록 동작만 · 받음 · 해당 없음 = 동작 0 · 잠김 = 동작 · 자리 0.
+/// 기록 동작만 · 받음 · 해당 없음 = 동작 0 · 잠김 = 동작 · 자리 0 · 🆕 R377 다시 열린 항목 = 남은 항목과 같은 차례(글자만 «금고 값이 바뀜»).
 List<X1ReissueRow> x1ReissueRowsOf(
   String runId,
   ReissueChecklist c, {
   required bool act,
 }) {
   final ReissueItem? secretTurn = c.secretTurn;
+  // 🆕 R377 — 다시 열린 항목 = 까닭이 보이는 상태 글자.
+  String left(ReissueItem i) => c.reopened.contains(i)
+      ? X1ScreenTexts.reissueChanged
+      : X1ScreenTexts.reissueRemaining;
   X1ReissueRow row(
     ReissueItem i,
     String state,
@@ -1468,20 +1475,14 @@ List<X1ReissueRow> x1ReissueRowsOf(
     for (final ReissueItem i in ReissueItem.values)
       if (!c.applicable.contains(i))
         row(i, X1ScreenTexts.reissueNotApplicable, UiLevel.info)
-      else if (c.entries.containsKey(i))
+      else if (c.entries.containsKey(i) && !c.reopened.contains(i))
         row(i, X1ScreenTexts.reissueDone, UiLevel.ok)
       else if (!i.hasSecret)
         row(i, X1ScreenTexts.reissueRemaining, UiLevel.act, record: true)
       else if (i == secretTurn)
-        row(
-          i,
-          X1ScreenTexts.reissueRemaining,
-          UiLevel.act,
-          slot: true,
-          record: true,
-        )
+        row(i, left(i), UiLevel.act, slot: true, record: true)
       else
-        row(i, X1ScreenTexts.reissueRemaining, UiLevel.info),
+        row(i, left(i), UiLevel.info),
   ];
 }
 

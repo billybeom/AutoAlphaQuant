@@ -415,8 +415,9 @@ void main() {
         trustedNowUtc: t,
       );
       expect(put(ReissueItem.kisAppKey, '0123abcd'), isNull);
+      // 🆕 R377(미결 446) — 중복 = 같은 값일 때만(다른 새 값 = 아래 «다시 기록»).
       expect(
-        put(ReissueItem.kisAppKey, '0123abce'),
+        put(ReissueItem.kisAppKey, '0123abcd'),
         X1ReissueResultCodes.duplicate,
       );
       expect(put(ReissueItem.supabaseSession, null), isNull);
@@ -455,6 +456,90 @@ void main() {
       expect(s.facts()!.checklist.complete, isTrue);
     });
 
+    test('🆕 R377(미결 446) — 다른 새 값 = 새 행({판}:{항목}:n) · 앞 행 그대로 · 마지막이 이김 · 확인만 두 번 = 중복', () {
+      final SqliteX1EmergencyStore s = SqliteX1EmergencyStore(sim);
+      revoke(s);
+      String? put(ReissueItem i, String? fp) => s.recordReissue(
+        runId: 'rec-2026-12-08-1',
+        item: i,
+        fingerprint: fp,
+        priorFingerprints: const <String>{'ffff0000'},
+        trustedNowUtc: t,
+      );
+      expect(put(ReissueItem.kisAppKey, '0123abcd'), isNull);
+      expect(put(ReissueItem.supabaseSession, null), isNull);
+      expect(put(ReissueItem.kisAppKey, '0123abce'), isNull);
+      expect(put(ReissueItem.kisAppKey, '0123abcd'), isNull);
+      expect(
+        put(ReissueItem.kisAppKey, '0123abcd'),
+        X1ReissueResultCodes.duplicate,
+      );
+      expect(
+        put(ReissueItem.kisAppKey, 'ffff0000'),
+        X1ReissueResultCodes.keyReused,
+      );
+      expect(
+        put(ReissueItem.supabaseSession, null),
+        X1ReissueResultCodes.duplicate,
+      );
+      expect(
+        <(Object?, Object?)>[
+          for (final Row r in sim.select(
+            'SELECT command_id, payload_digest FROM command_inbox WHERE kind = ? ORDER BY rowid',
+            <Object?>[kX1ReissueRecordKind],
+          ))
+            (r['command_id'], r['payload_digest']),
+        ],
+        <(Object?, Object?)>[
+          ('rec-2026-12-08-1:KIS_APP_KEY', '0123abcd'),
+          ('rec-2026-12-08-1:SUPABASE_SESSION', ''),
+          ('rec-2026-12-08-1:KIS_APP_KEY:2', '0123abce'),
+          ('rec-2026-12-08-1:KIS_APP_KEY:3', '0123abcd'),
+        ],
+      );
+      expect(put(ReissueItem.kisAppKey, '89abcdef'), isNull);
+      final X1EmergencyFacts f = s.facts()!;
+      expect(
+        f.checklist.entries[ReissueItem.kisAppKey]!.fingerprint,
+        '89abcdef',
+      );
+      expect(f.checklist.reopened, isEmpty);
+      expect(f.checklist.secretTurn, ReissueItem.watchdogPingKey);
+      // 금고 값이 바뀐 항목 = 다시 남음(받지 않은 항목은 무시).
+      final X1EmergencyFacts g = s.facts(
+        stale: const <ReissueItem>{
+          ReissueItem.kisAppKey,
+          ReissueItem.githubPat,
+        },
+      )!;
+      expect(g.checklist.reopened, <ReissueItem>{ReissueItem.kisAppKey});
+      expect(g.checklist.secretTurn, ReissueItem.kisAppKey);
+    });
+
+    test('🔴 R377 — 다시 기록 이름 꼴이 아님(1 · 앞 0 · 글자 · 빈 칸) = FormatException', () {
+      for (final String tail in <String>[
+        'KIS_APP_KEY:1',
+        'KIS_APP_KEY:02',
+        'KIS_APP_KEY:x',
+        'KIS_APP_KEY:',
+        'KIS_APP_KEY:2:3',
+      ]) {
+        sim.execute('DELETE FROM command_inbox');
+        final SqliteX1EmergencyStore s = SqliteX1EmergencyStore(sim);
+        revoke(s);
+        sim.execute(
+          'INSERT INTO command_inbox(command_id, kind, ingested_at, state, state_label, decision_id, payload_digest) '
+          "VALUES (?, ?, ?, 'EXECUTED', '실행됨', 'rec-2026-12-08-1', '0123abcd')",
+          <Object?>[
+            'rec-2026-12-08-1:$tail',
+            kX1ReissueRecordKind,
+            t.toIso8601String(),
+          ],
+        );
+        expect(s.facts, throwsFormatException, reason: tail);
+      }
+    });
+
     test('🔴 어긋난 기록(꼴 아닌 epoch · 모르는 항목) = FormatException', () {
       final SqliteX1EmergencyStore s = SqliteX1EmergencyStore(sim);
       revoke(s);
@@ -486,6 +571,7 @@ void main() {
       bool? restoreOpen,
       bool damaged = false,
       bool refused = false,
+      Set<ReissueItem> stale = const <ReissueItem>{},
     }) =>
         SqliteX1Screens(
           live,
@@ -504,6 +590,7 @@ void main() {
           emergencyRestoreOpen: restoreOpen ?? kX1EmergencyRestoreOpen,
           liveDamaged: damaged,
           liveRefused: refused,
+          reissueStale: stale,
         );
 
     test('🔴 기록 0 = 시작 전 VM · 기록 = 펜싱 카드 · 재발급 6행 · 받기 갈래 = 기록 무시', () {
@@ -532,6 +619,14 @@ void main() {
       expect(vm.fencing!.endsAtText, '12-09 18:30 부터');
       expect(vm.reissue, hasLength(6));
       expect(vm.reissue.first.stateLabel, X1ScreenTexts.reissueDone);
+      // 🆕 R377(미결 446) — 바뀐 항목을 그대로 잇는다.
+      expect(
+        read(
+          trusted: _revoked,
+          stale: <ReissueItem>{ReissueItem.kisAppKey},
+        ).reissue.first.stateLabel,
+        X1ScreenTexts.reissueChanged,
+      );
       expect(
         read(trusted: null).reasonCode,
         SafetyCommonResultCodes.trustedTimeUnknown,

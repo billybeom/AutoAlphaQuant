@@ -36,7 +36,8 @@ abstract final class FixturePaths {
   static const String resumeReport1 = 'resume_report_1.json';
   static const String safetyStates = 'safety_states.json';
 
-  /// 🆕 v1.35(01 §44 · K295) — `SafetyState` hold 짝 문장 2행(`LIVE_AWAITING_KEYS` · `MIGRATION_IN_PROGRESS` — `holds[i]` ↔ `holdLabels[i]`).
+  /// 🆕 v1.35(01 §44 · K295) — `SafetyState` hold 짝 문장(`holds[i]` ↔ `holdLabels[i]`) — `LIVE_AWAITING_KEYS` · `MIGRATION_IN_PROGRESS` ·
+  /// 🆕 v1.56(01 §64) `POT_ACCOUNT_UNCONFIRMED` 셋째 행.
   static const String safetyStatesHolds = 'safety_states_holds.json';
 
   /// 🆕 v1.1 — `ConfigRepository.watchSleeves()` 의 입력(P0S — 새틀라이트 행 없음).

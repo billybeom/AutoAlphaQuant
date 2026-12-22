@@ -34,6 +34,28 @@ void main() {
     },
   );
 
+  test('🆕 R377(미결 446) — 같은 항목 둘 = 마지막 값 · 같은 값 둘 · 확인만 둘 = 어긋난 기록', () {
+    X1ReissueRecord r(ReissueItem i, String? fp) =>
+        X1ReissueRecord(item: i, fingerprint: fp, atUtc: at);
+    final ReissueChecklist c = reissueChecklistOf(<X1ReissueRecord>[
+      r(ReissueItem.kisAppKey, '0123abcd'),
+      r(ReissueItem.watchdogPingKey, '9999ffff'),
+      r(ReissueItem.kisAppKey, '4567abcd'),
+    ]);
+    expect(c.entries[ReissueItem.kisAppKey]!.fingerprint, '4567abcd');
+    expect(c.entries[ReissueItem.watchdogPingKey]!.fingerprint, '9999ffff');
+    for (final X1ReissueRecord one in <X1ReissueRecord>[
+      r(ReissueItem.kisAppKey, '0123abcd'),
+      r(ReissueItem.supabaseSession, null),
+    ]) {
+      expect(
+        () => reissueChecklistOf(<X1ReissueRecord>[one, one]),
+        throwsFormatException,
+        reason: one.item.wire,
+      );
+    }
+  });
+
   test('저장 차례로 다시 세운다 · 넷 다 받으면 끝', () {
     final ReissueChecklist one = reissueChecklistOf(<X1ReissueRecord>[
       X1ReissueRecord(
@@ -105,7 +127,7 @@ void main() {
         ),
         X1ReissueRecord(
           item: ReissueItem.kisAppKey,
-          fingerprint: '0123abce',
+          fingerprint: '0123abcd',
           atUtc: at,
         ),
       ],

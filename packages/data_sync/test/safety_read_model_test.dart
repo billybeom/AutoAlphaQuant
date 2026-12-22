@@ -126,6 +126,25 @@ void main() {
       expect(s.holdLabels, <String>[
         '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.',
       ]);
+      // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold 도 같은 길로 싣는다.
+      final SafetyState pot = SqliteSafetyRepository(
+        db,
+        mode: RunMode.live,
+        clock: clock,
+        trusted: trusted,
+        startupHolds: const <String>{
+          SafetyHoldCodes.potAccountUnconfirmed,
+          SafetyHoldCodes.liveAwaitingKeys,
+        },
+      ).state();
+      expect(pot.holds, <String>[
+        SafetyHoldCodes.liveAwaitingKeys,
+        SafetyHoldCodes.potAccountUnconfirmed,
+      ]);
+      expect(
+        pot.holdLabels.last,
+        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+      );
       expect(
         () => SqliteSafetyRepository(
           db,

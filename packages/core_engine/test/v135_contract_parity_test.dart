@@ -86,17 +86,18 @@ void main() {
   });
 
   group('ⓓ hold 짝 문장 — 엔진 사전 = 계약 코드 · 표본 문장', () {
-    test('사전 키 = SafetyHoldCodes 전량 · 차례 = 키 · 이전', () {
+    test('사전 키 = SafetyHoldCodes 전량 · 차례 = 키 · 이전 · 🆕 R378 POT 계좌', () {
       expect(kSafetyHoldLabels.keys.toSet(), SafetyHoldCodes.values);
       expect(kSafetyHoldLabels.keys.toList(), <String>[
         SafetyHoldCodes.liveAwaitingKeys,
         SafetyHoldCodes.migrationInProgress,
+        SafetyHoldCodes.potAccountUnconfirmed,
       ]);
     });
 
     test('문장 = 표본 safety_states_holds 짝 그대로 · 키 문장 = S05 RunModeCard.holdLabel(m9/operations_live_hold_keys)', () {
       final List<Map<String, Object?>> rows = _rows('safety_states_holds.json');
-      expect(rows, hasLength(2));
+      expect(rows, hasLength(3)); // 🆕 v1.56 +1(POT 계좌)
       for (final Map<String, Object?> r in rows) {
         final List<Object?> holds = r['holds']! as List<Object?>;
         final List<Object?> labels = r['hold_labels']! as List<Object?>;

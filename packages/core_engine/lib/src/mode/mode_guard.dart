@@ -96,15 +96,15 @@ class ModeStartupGate {
   /// 걸린 거부 사유(차례 = SAF-405 → 조합 → 자격증명 환경).
   final List<String> triggered;
 
-  /// 기동은 하되 배치를 멈추는 hold.
+  /// 기동은 하되 멈추는 hold(🔴 화면 · 상시 알림 표시용 — 막는 정본 = 주문 잡 앞 판정) · 🆕 R378 [orderHold] 도 싣는다.
   final Set<String> holds;
 
   /// 🆕 R342 — SAF-309 POT 절세계좌 판정(실전 = 허용 · 거부 · 모의 = 허용 · 경고).
   final Saf309Verdict pot;
 
   /// 🆕 R342 — 주문 배치(`kr_order`)만 멈추는 SAF-309 거부 코드(없음 = null).
-  /// 🔴 [holds] 에 넣지 않는다 — 그 칸은 화면 사전(`SafetyHoldCodes`)의 코드만 받고, 모르는 코드는 안전 상태 조립이 던진다
-  /// (표시 = 다음 계약 창 · 01 §8 미결 377).
+  /// 🔴 이 글자를 [holds] 에 넣지 않는다 — 그 칸은 화면 사전(`SafetyHoldCodes`)의 코드만 받고, 모르는 코드는 안전 상태 조립이
+  /// 던진다 · 🆕 R378 표시 = `POT_ACCOUNT_UNCONFIRMED`(미결 377).
   String? get orderHold => orderHoldOf(pot);
 }
 
@@ -136,6 +136,10 @@ ModeStartupGate modeStartupGate({
       kModeCombinationDenied,
     if (!credentialEnvironmentOk) kCredentialEnvMismatch,
   ];
+  final Saf309Verdict pot = PotAccountGate(
+    runMode: runMode,
+    accountTypes: accountTypes,
+  ).startup(potAlias: potAlias);
   return ModeStartupGate(
     start: triggered.isEmpty,
     triggered: triggered,
@@ -146,11 +150,9 @@ ModeStartupGate modeStartupGate({
         liveKeysVerified: liveKeysVerified,
       ))
         SafetyHoldCodes.liveAwaitingKeys,
+      if (orderHoldOf(pot) != null) SafetyHoldCodes.potAccountUnconfirmed,
     },
-    pot: PotAccountGate(
-      runMode: runMode,
-      accountTypes: accountTypes,
-    ).startup(potAlias: potAlias),
+    pot: pot,
   );
 }
 

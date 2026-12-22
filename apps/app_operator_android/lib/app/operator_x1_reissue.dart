@@ -62,9 +62,12 @@ class OperatorX1Reissue {
   /// 설정 동작.
   final SettingsActions settings;
 
-  /// 지금 차례(화면 행과 같은 규칙 · 회수 판 없음 · 다 기록함 = null).
+  /// 지금 차례(화면 행과 같은 규칙 · 🆕 R377 기록한 뒤 금고 값이 바뀐 항목 포함 · 회수 판 없음 · 다 기록함 = null).
   ReissueItem? turn() =>
-      SqliteX1EmergencyStore(_rt.files.sim).facts()?.checklist.secretTurn;
+      SqliteX1EmergencyStore(_rt.files.sim)
+          .facts(stale: _rt.x1ReissueStale.value)
+          ?.checklist
+          .secretTurn;
 
   /// 새 값이 이미 금고에 있나(지금 값이 회수 앞 값이 아니다) · 금고 못 읽음 = 던진다.
   Future<bool> held(ReissueItem item) async {

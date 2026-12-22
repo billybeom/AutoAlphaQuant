@@ -212,6 +212,7 @@ abstract class SafetyState with _$SafetyState {
 
     /// 🆕 v1.19(01 §28 · K21 · 엔진 E15b R82 W7) — 기동은 하되 배치를 멈추는 hold 사유(값 ⊆ `SafetyHoldCodes` ·
     /// 읽을 때 파생 = 엔진 `ModeStartupGate.holds`). 빈 = hold 없음. 🔴 기동 거부(`ModeStartupCodes`)는 여기 오지 않는다.
+    /// 🆕 v1.56(01 §64 · 미결 377) — 주문 배치만 멈춘 까닭(`POT_ACCOUNT_UNCONFIRMED`)도 여기 온다(대사 · 판정 잡은 그대로 돈다).
     /// 🆕 v1.35(01 §44 · K295 · 미결 219) — 🔴 **화면 미참조**(코드 축 · 표시는 [holdLabels]).
     @Default(<String>[]) List<String> holds,
 

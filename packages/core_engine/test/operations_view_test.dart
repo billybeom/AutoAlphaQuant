@@ -275,6 +275,38 @@ void main() {
       );
     });
 
+    test('🆕 R378 주문만 멈춘 hold = 엔진 줄도 «새 주문만»(대사 · 판정 잡은 돈다) · 배치 hold 가 하나라도 있으면 «배치» · 갈래 = 코드 전량', () {
+      OperationsVm of(Set<String> holds) => operationsVmOf(
+        _facts(
+          run: RunMode.live,
+          holds: holds,
+          observation: LiveObservationReport.notObserving,
+        ),
+      );
+      const String pot = SafetyHoldCodes.potAccountUnconfirmed;
+      const String keys = SafetyHoldCodes.liveAwaitingKeys;
+      final OperationsVm one = of(const <String>{pot});
+      expect(one.mode.level, UiLevel.watch);
+      expect(
+        one.mode.holdLabel,
+        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+      );
+      expect(
+        (one.control.stateLabel, one.control.level),
+        ('돌고 있습니다. 위 사유가 풀릴 때까지 새 주문만 내지 않습니다.', UiLevel.watch),
+      );
+      final OperationsVm both = of(const <String>{pot, keys});
+      expect(
+        both.mode.holdLabel,
+        '${kSafetyHoldLabels[keys]} ${kSafetyHoldLabels[pot]}',
+      );
+      expect(both.control.stateLabel, OperationsTexts.heldBatches);
+      // 🔴 새 hold 코드가 생기면 여기서 멈춘다 — «주문만» 인지 «배치 전부» 인지 정하고 넘어간다.
+      expect(SafetyHoldCodes.values.difference(kOrderOnlyHolds), <String>{
+        keys,
+      });
+    });
+
     test('🔴 엔진 줄 = 다음 잡(표본 꼴) · 기동 거부 = 막힘 + 코드 · 시작 · 중지 버튼 0(미결 173)', () {
       final EngineControl ok = operationsVmOf(_facts()).control;
       expect(
