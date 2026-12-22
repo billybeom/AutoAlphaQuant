@@ -2,11 +2,13 @@
 //
 // 🔵 잡는 것: ① 남은 «재는 중» 행 = 알람을 처음 걸기 **전에** 실패로 ② 화면이 시작하면 알람 목록에 얹힌다(잡 알람도 그대로)
 //    ③ 그 알람이 울리면 통과 · 처리기도 돈다 · 다음 재무장에는 없다 ④ 부정확하게 걸리면 실패 ⑤ 자가진단 두 칸을 읽는다
-//    ⑥ 플랫폼보다 먼저 연 화면도 시작한다 ⑦ 🔴 원장을 열지 못한 기동(R299)에서도 붙는다 ⑧ 실행 묶음 없음 = 실측 0.
+//    ⑥ 플랫폼보다 먼저 연 화면도 시작한다 ⑦ 🔴 원장을 열지 못한 기동(R299)에서도 붙는다 ⑧ 실행 묶음 없음 = 실측 0 ·
+//    🆕 ⑨ 묶음을 뒤에 다시 연 프로세스(R375 · 미결 294 ⓒ)도 같다.
 
 import 'dart:io';
 
 import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/app/operator_runtime_slot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
 import 'package:core_engine/core_engine.dart' show SurvivalProbeCodes;
@@ -218,4 +220,37 @@ void main() {
     expect(native.probe, isEmpty);
     expect(last()!.state, StepState.inProgress);
   });
+
+  test(
+    '🔴 🆕 R375 — 뒤에 열린 묶음: 남은 «재는 중» 행 = 실패로 · 실측이 붙어 알람이 울리면 통과',
+    () async {
+      progress().record('o_11', StepState.inProgress);
+      final OperatorRuntime r = rt();
+      bool blocked = true;
+      final OperatorRuntimeSlot slot = OperatorRuntimeSlot(
+        ({void Function(LedgerOpenRefused refused)? onRefused}) async =>
+            blocked ? null : r,
+      );
+      await startOperatorPlatform(
+        slot: slot,
+        platform: AndroidOps(),
+        onWake: (WakeEvent e) async => handled.add(e.tag),
+      );
+      final int jobs = native.armed.single.length;
+      await _wake('kr_order@20261208', clock.nowUtc().millisecondsSinceEpoch);
+      expect(last()!.state, StepState.inProgress, reason: '묶음이 없으면 손대지 않는다');
+      expect(native.probe, isEmpty);
+
+      blocked = false;
+      await slot.ensure();
+      expect(last()!.failureReasonCode, SurvivalProbeCodes.processRestarted);
+      await r.startSurvival();
+      expect(last()!.state, StepState.inProgress);
+      expect(native.armed.last, hasLength(jobs + 1));
+      final ({String tag, int atMs}) a = native.probe.single;
+      await _wake(a.tag, a.atMs);
+      expect(last()!.state, StepState.verified);
+      expect(handled, <String?>['kr_order@20261208', a.tag]);
+    },
+  );
 }

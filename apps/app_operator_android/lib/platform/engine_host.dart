@@ -28,7 +28,8 @@ import 'android_ops.dart';
 /// 깨어남 처리기(E11p3 가 잡 실행기를 넣는다).
 typedef WakeHandler = Future<void> Function(WakeEvent e);
 
-/// 🆕 R362 — 명령만 당기기 한 번(조립 = 엔진 `pullCommands`) — 받은 명령이 원장을 바꿨으면 true(호스트가 깨어남 한 번을 잇는다).
+/// 🆕 R362 — 명령만 당기기 한 번(조립 = 엔진 `pullCommands`) — 받은 명령이 원장을 바꿨으면 true(호스트가 깨어남 한 번을 잇는다) ·
+/// 🆕 R375 실행 묶음이 아직 열리지 않았어도 true(그 깨어남이 다시 연다).
 typedef CommandPullHandler = Future<bool> Function();
 
 /// 알람 계획 — 잡마다 다음 회차 1개(예정 시각 순).
