@@ -63,7 +63,8 @@ OccurrenceRecord? occurrenceRecordOf(
 /// 🔴 보드 행 재료 — [run] × [op] 의 감시 체크마다 마지막 회차 판정 하나.
 ///
 /// [entriesOf] = 잡 → 그 잡의 `job_run` 줄 · [notBeforeUtc] = 모드 시작(앞 회차 = 판정 안 함 · 행에서 뺀다) ·
-/// [graceOverride] = 잡 → 유예(config).
+/// [graceOverride] = 잡 → 유예(config) · 🆕 미결 449 ⓑ(R380) [onUnplannable] = 달력이 끝나 다음 회차를 정하지 못한 잡을 받는 곳(이미 온
+/// 회차의 행은 남는다 · 없으면 던진다).
 List<WatchdogBoardInput> watchdogBoardInputsFor({
   required RunMode run,
   required OperatingMode op,
@@ -72,6 +73,7 @@ List<WatchdogBoardInput> watchdogBoardInputsFor({
   required List<JobRunEntry> Function(String job) entriesOf,
   DateTime? notBeforeUtc,
   Map<String, Duration> graceOverride = const <String, Duration>{},
+  void Function(String job)? onUnplannable,
 }) {
   final Set<String> slugs = <String>{
     for (final WatchdogCheckSpec c in watchdogCheckSpecsFor(
@@ -92,6 +94,9 @@ List<WatchdogBoardInput> watchdogBoardInputsFor({
         calendars,
         from,
         nowUtc,
+        onUnplannable: onUnplannable == null
+            ? null
+            : () => onUnplannable(s.job),
       ))
         if (!o.scheduledUtc.isAfter(nowUtc) &&
             (notBeforeUtc == null || !o.scheduledUtc.isBefore(notBeforeUtc)))

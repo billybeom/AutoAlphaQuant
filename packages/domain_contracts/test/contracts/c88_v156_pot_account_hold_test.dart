@@ -3,7 +3,7 @@
 //
 // 정의: 「실전에서 POT 계좌가 절세계좌로 확인되지 않으면(SAF-309) 주문 배치가 멈춘다 — 그 사실이 `SafetyState.holds` 의 코드 하나
 //        `POT_ACCOUNT_UNCONFIRMED` 와 짝 문장으로 온다(화면 · 상시 알림 = 문장만 · 까닭 코드 `SAF309_*` 는 오지 않는다)」.
-//   ① 판 · 표본(1.56.0 · 420 · 신설 0 · 개정 1) ② 사전(3종 · 한 도메인 · 이웃 축과 다른 글자) ③ 표본 셋째 행 ④ 글자 규칙
+//   ① 판 · 표본(1.56.0 이상 · 420 이상 · 개정 1) ② 사전(3종 · 한 도메인 · 이웃 축과 다른 글자) ③ 표본 셋째 행 ④ 글자 규칙
 //   ⑤ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core 한 PR — DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` · 뷰어 · read_model_client 0줄.
 
@@ -25,12 +25,13 @@ String _lib(String rel) => File('${libDir.path}/src/$rel').readAsStringSync();
 
 void main() {
   group('C-88 계약 v1.56 (01 §64)', () {
+    // 🔵 v1.57(01 §65) — 판 글자 · 수 고정 = 최신 창 시험(C-89 ①)만.
     test(
-      'C-88 ① 판 · 표본 — 1.56.0 · 420(신설 0 · 개정 1 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
+      'C-88 ① 판 · 표본 — 1.56.0 이상 · 420 이상(개정 1 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
       () {
-        expect(contractVersion, '1.56.0');
-        expect(FixturePaths.all, hasLength(420));
-        expect(allFixtureFilesOnDisk(), hasLength(420));
+        expect(contractVersion.compareTo('1.56.0'), greaterThanOrEqualTo(0));
+        expect(FixturePaths.all.length, greaterThanOrEqualTo(420));
+        expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
         for (final String path in FixturePaths.all) {
           final Map<String, Object?> meta =
               _env(path)['meta']! as Map<String, Object?>;

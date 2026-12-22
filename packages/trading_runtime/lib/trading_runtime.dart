@@ -26,11 +26,14 @@ export 'package:core_engine/core_engine.dart'
         watchdogCheckName,
         watchdogCheckPrefix;
 
+// 🆕 미결 449(설계 13 §8 R380) — 다음 알람이 걸리지 않았다(상시 알림 · 감시 보드가 같은 말).
+export 'src/jobs/alarm_trouble.dart' show AlarmTrouble, alarmBoardRowsFor;
 export 'src/jobs/fgs_notice.dart'
     show
         FgsChannel,
         FgsNotice,
         FgsStatus,
+        buildFgsAlarmNotice,
         buildFgsLedgerRefusedNotice,
         buildFgsNotice,
         buildFgsWakeStaleNotice,

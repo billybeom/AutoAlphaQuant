@@ -183,17 +183,31 @@ FgsNotice buildFgsLedgerRefusedNotice({
 /// 🔴 등급 = 조치(ACT) — 이 깨어남의 회차가 돌지 않았을 수 있다 · 멈췄다고는 하지 않는다(다음 깨어남이 풀 수 있다).
 /// 🔴 채널 = `ops_status`(소리 0 — 알림 행이 없고, 실패가 되풀이돼도 다시 울리지 않게) · 탭 = 감시 보드(무엇이 돌지 않았나를 보는 곳 ·
 ///    알림 수신함에는 이 실패의 행이 없다).
-FgsNotice buildFgsWakeStaleNotice({({RunMode run, OperatingMode op})? mode}) {
-  final String head = mode == null
-      ? '${ModeMarkerText.unknown} · '
-      : fgsModeHead(mode.run, mode.op);
-  return FgsNotice(
-    channel: FgsChannel.opsStatus,
-    text: '$head${EngineWakeText.stale}',
-    level: UiLevel.act,
-    link: AppRoutes.opsWatchdog,
-  );
-}
+FgsNotice buildFgsWakeStaleNotice({({RunMode run, OperatingMode op})? mode}) =>
+    FgsNotice(
+      channel: FgsChannel.opsStatus,
+      text: '${_modeHeadOf(mode)}${EngineWakeText.stale}',
+      level: UiLevel.act,
+      link: AppRoutes.opsWatchdog,
+    );
+
+/// 🆕 미결 449(설계 13 §8 R380 · 01 §65) — 다음 알람이 걸리지 않았다([mode] = 마지막으로 안 모드 · 모르면 null = «모드 모름»).
+///
+/// 🔴 등급 = 조치(ACT) · 채널 = `ops_status`(소리 0) · 탭 = 감시 보드(까닭과 할 일이 거기 있다) — [buildFgsWakeStaleNotice] 와 같다.
+/// 🔴 «정상» · 마지막 대사는 붙이지 않는다 — 머리 하나로 할 일(앱 열기)이 보이게 한다.
+/// 🔴 덮는 규칙 = [staleMayReplace](P0 · 멈춤 · 원장 거부는 덮지 않는다).
+FgsNotice buildFgsAlarmNotice({({RunMode run, OperatingMode op})? mode}) =>
+    FgsNotice(
+      channel: FgsChannel.opsStatus,
+      text: '${_modeHeadOf(mode)}${EngineWakeText.alarmNotSet}',
+      level: UiLevel.act,
+      link: AppRoutes.opsWatchdog,
+    );
+
+/// 모드 표지 — 모르면 «모드 모름».
+String _modeHeadOf(({RunMode run, OperatingMode op})? mode) => mode == null
+    ? '${ModeMarkerText.unknown} · '
+    : fgsModeHead(mode.run, mode.op);
 
 /// 🆕 미결 294 ⓐ(R369) — «상태를 새로 쓰지 못했다»가 서 있는 알림 [standing] 을 덮어도 되나(없음 = 된다).
 ///

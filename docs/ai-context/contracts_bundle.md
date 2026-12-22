@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.56.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.57.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -652,7 +652,13 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    나머지 버전 줄만) — 🆕 tool/gen_v156_pot_account_hold_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 — 12-29 모의 개시 뒤 따로 한 창) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` ·
 //    뷰어 · read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.56.0';
+// 🆕 '1.57.0'(다음 알람이 걸리지 않음을 말하는 고정 글자 · 01 §65 · 13 §8 R380 · 발주자 위임 2026-11-14 — 권고대로 · K520~) — 미결 449 한 창
+//    (계약 글자 + trading_runtime + 운영 앱 한 PR): `EngineWakeText` += 다섯(`alarmNotSet` 머리 = 상시 알림 · 감시 보드 상태 글자 ·
+//    뜻 · 할 일 둘 · 작업 이름 앞 말) · 감시 보드 행의 꼴(`WatchdogCheck`)은 그대로(칸 0 · 엔진이 행을 더 실을 뿐) · 🆕 C-89 ·
+//    픽스처 420 → 420(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v157_alarm_not_set_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 12-29 모의 개시 뒤 따로 한 창 1.58.0) · DTO 칸 · 코드 사전 · 창구 · 라우트 ·
+//    동작 id · DDL · `ui_*` · 뷰어 · read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.57.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -893,6 +899,24 @@ abstract final class LedgerOpenRefusalText {
 abstract final class EngineWakeText {
   /// 장부는 열렸는데 이번 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리.
   static const String stale = '마지막 상태를 새로 쓰지 못했습니다';
+
+  /// 🆕 v1.57(01 §65 · 01 §8 미결 449) 다음 알람이 걸리지 않았다 — 상시 알림 머리 · 감시 보드 상태 글자(둘이 같은 말).
+  /// 🔴 까닭은 둘이다: ⓐ 거는 일이 실패([alarmNotSetTodo]) · ⓑ 다음 시각을 정하지 못한 작업이 있음([alarmUnplannedTodo]) —
+  ///    할 일이 달라 보드가 행으로 가른다. 은퇴한 폰의 빈 알람 목록은 실패가 아니라서 이 글자를 쓰지 않는다.
+  static const String alarmNotSet = '다음 알람을 걸지 못했습니다';
+
+  /// ⓐ 뜻(보드 둘째 줄).
+  static const String alarmNotSetMeaning = '이대로면 정해진 시각에 작업이 시작되지 않습니다.';
+
+  /// ⓐ 할 일(보드 셋째 줄) — 앱을 앞으로 가져오면 엔진이 스스로 다시 건다.
+  static const String alarmNotSetTodo =
+      '운영 폰에서 앱을 열면 다시 겁니다. 그래도 남으면 폰을 다시 켜 주세요.';
+
+  /// ⓑ 작업 이름 앞에 오는 말(보드 둘째 줄 = 이 말 + 작업 이름들).
+  static const String alarmUnplanned = '다음 시각을 정하지 못한 작업';
+
+  /// ⓑ 할 일(보드 셋째 줄) — 앱에 든 거래일 달력이 끝난 것이라 다시 켜도 풀리지 않는다.
+  static const String alarmUnplannedTodo = '앱을 새 판으로 올려 주세요.';
 }
 ```
 

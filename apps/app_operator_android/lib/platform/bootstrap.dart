@@ -27,6 +27,8 @@
 //    묶음으로 엔진을 처음 조립한다(🔴 묶음 없는 엔진이 원장을 따로 열지 않는다 — 원격 리스 원천 · 뷰어 명령 없이 돌지 않게) · 못 열면
 //    지금과 같은 글자 · 묶음이 붙어야 하는 플랫폼 창구(깨어남 · o_11 실측)는 열렸을 때 한 번 · 명령 당김 = 묶음이 없으면 깨어남 한 번을
 //    잇는다(FGS 가 살아 있으면 앱을 다시 열어도 Kotlin 이 깨어남을 보내지 않는다 — «다시 켜 주세요»가 헛되지 않게).
+// 🆕 미결 449 ⓐⓑ(설계 13 §8 R380) — 다음 알람이 걸리지 않은 것(호스트 `alarms`)을 실행 묶음에 넘긴다(감시 보드의 원천 · 뒤에 열린 묶음도
+//    열릴 때 한 번) · 상시 알림은 호스트가 스스로 말한다.
 
 import 'dart:io' show Platform;
 
@@ -76,7 +78,7 @@ import 'package:flutter/widgets.dart'
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show FgsStatus, JobCalendars;
+    show AlarmTrouble, FgsStatus, JobCalendars;
 
 import '../app/operator_golden.dart' show OperatorGolden;
 import '../app/operator_onboarding.dart' show OnboardingProbe;
@@ -198,7 +200,9 @@ Future<OperatorEngineHost?> startOperatorPlatform({
     },
     onAlarmProbe: (WakeEvent e) async =>
         await survival?.onAlarm(tag: e.tag, firedAtUtc: e.firedAtUtc),
+    onAlarms: (AlarmTrouble t) => at?.runtime?.alarms.value = t,
   );
+  at?.whenOpen((OperatorRuntime rt) => rt.alarms.value = host.alarms);
   at?.whenOpen(
     (OperatorRuntime rt) => survival =
         operatorSurvivalProbe(
@@ -287,6 +291,7 @@ Future<void> tellWakeFailed(FgsPresenter fgs, WakeFailure failure) async {
     await fgs.showStale(
       fgsNoticeForWakeFailed(failure),
       ledgerOpened: failure.ledgerOpened,
+      mode: failure.mode,
     );
   } on Object {
     // 알림을 못 띄운 것뿐이다.
