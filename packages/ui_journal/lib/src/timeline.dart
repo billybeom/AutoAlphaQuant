@@ -1071,6 +1071,11 @@ class _EmptyState extends StatelessWidget {
       EmptyKind.notApplicable => result.emptyLabel,
       EmptyKind.notLoaded => result.asOf.staleLabel,
     };
-    return label == null ? const SizedBox.shrink() : Center(child: Text(label));
+    if (label == null) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: Padding(padding: const EdgeInsets.all(16), child: Text(label)),
+    );
   }
 }
