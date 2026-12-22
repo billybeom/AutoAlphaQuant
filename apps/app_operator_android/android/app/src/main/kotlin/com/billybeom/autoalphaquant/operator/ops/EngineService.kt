@@ -4,6 +4,9 @@
 // 🔴 상시 알림은 사양이다(앱 04 §5-6) — ongoing · 스와이프 불가 · 끄는 버튼 없음.
 // 🔴 이 서비스가 엔진(FlutterEngine)을 소유한다(EngineHost) — 화면이 닫혀도 Dart 가 산다.
 // 🔵 깨어남을 처리하는 동안은 부분 wakelock(최대 10분) — Dart 가 `idle` 을 부르면 놓는다.
+// 🆕 미결 294 ⓑ(설계 13 §8 R369) — 시스템이 죽은 서비스를 되살리면(`START_STICKY` = 빈 인텐트) 그것도 깨어남이다: 기억한 옛 알림이 다음
+//    알람까지 남지 않게 실측 기록에 적고 Dart 로 보낸다(CPU 붙잡기 포함). 🔴 내린 서비스(`stopService` = 은퇴한 폰)는 시스템이 되살리지
+//    않는다.
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -26,7 +29,11 @@ class EngineService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
-        if (intent?.action == ACTION_WAKE) {
+        if (intent == null) {
+            val w = Wake(Wake.REVIVED, null, null, System.currentTimeMillis())
+            WakeLog.append(this, w)
+            OpsChannel.deliverWake(this, w)
+        } else if (intent.action == ACTION_WAKE) {
             OpsChannel.deliverWake(
                 this,
                 Wake(

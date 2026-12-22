@@ -5,6 +5,8 @@
 //    처리가 실패해도 재무장 · 놓기는 한다(다음 회차를 잃지 않게).
 // 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당기기(`pullNow`)도 같은 줄(원장 단일 쓰기) · 받은 명령이 집행되면 깨어남 한 번을 잇는다.
 // 🆕 R362(01 §8 미결 414) — 은퇴한 기기(`retire`) = 알람 비우기 → FGS 내리기 · 이 프로세스에서는 재무장 = 빈 목록.
+// 🆕 미결 294 ⓐ(설계 13 §8 R369) — «상태를 새로 쓰지 못했다»는 서 있는 알림을 보고 덮는다(`FgsPresenter.showStale` · 판정 =
+//    trading_runtime `staleMayReplace`).
 
 import 'dart:async';
 
@@ -18,7 +20,8 @@ import 'package:trading_runtime/trading_runtime.dart'
         buildFgsNotice,
         kJobTable,
         nextOccurrence,
-        shouldRepostFgs;
+        shouldRepostFgs,
+        staleMayReplace;
 
 import 'android_ops.dart';
 
@@ -66,11 +69,12 @@ AlarmPlan alarmPlanFor({
 
 /// FGS 알림 — 🔴 전이 때만 다시 띄운다(앱 04 §5-6 ③).
 class FgsPresenter {
-  /// 만든다 — [clear] = 플랫폼이 기억한 알림까지 걷기(없음 = 걷기 0).
-  FgsPresenter(this._post, {this._clear});
+  /// 만든다 — [clear] = 플랫폼이 기억한 알림까지 걷기(없음 = 걷기 0) · 🆕 R369 [standing] = 플랫폼이 기억한 알림 읽기(없음 = 모름).
+  FgsPresenter(this._post, {this._clear, this._standing});
 
   final Future<void> Function(FgsNotice n) _post;
   final Future<void> Function()? _clear;
+  final Future<FgsNotice?> Function()? _standing;
   FgsNotice? _shown;
   bool _cleared = false;
 
@@ -84,6 +88,23 @@ class FgsPresenter {
     await _post(n);
     _shown = n;
     return true;
+  }
+
+  /// 🆕 미결 294 ⓐ(설계 13 §8 R369) — «상태를 새로 쓰지 못했다» [n] 을 띄운다 — 서 있는 알림이 덮어도 되는 것일 때만([ledgerOpened] =
+  /// 이번 깨어남이 원장을 열었나 — 서 있는 원장 거부가 풀렸나를 가른다) · 실제로 띄웠으면 true.
+  /// 🔴 이 프로세스가 띄운 것이 없으면(새로 뜸 · 반쯤 실패한 띄우기) 플랫폼이 기억한 것을 본다 — 앞 프로세스의 P0 · 거부를 지우지 않게.
+  ///    읽지 못하면 모름 = 띄운다(«정상»을 남겨 두는 쪽이 더 나쁘다).
+  Future<bool> showStale(FgsNotice n, {required bool ledgerOpened}) async {
+    FgsNotice? standing = _shown;
+    if (standing == null) {
+      try {
+        standing = await _standing?.call();
+      } on Object {
+        standing = null;
+      }
+    }
+    if (!staleMayReplace(standing, ledgerOpened: ledgerOpened)) return false;
+    return showNotice(n);
   }
 
   /// 🆕 미결 275(R299) — 띄울 상태가 없다(온보딩 미완) → 플랫폼이 기억한 알림까지 걷고 앱 이름만 남긴다.
@@ -131,7 +152,11 @@ class OperatorEngineHost {
        _handler = onWake,
        _linkSink = onLink,
        _jobSpecs = specs,
-       fgs = FgsPresenter(ops.postFgs, clear: ops.clearFgs);
+       fgs = FgsPresenter(
+         ops.postFgs,
+         clear: ops.clearFgs,
+         standing: ops.lastFgs,
+       );
 
   final AndroidOps _ops;
   final JobCalendars _cals;

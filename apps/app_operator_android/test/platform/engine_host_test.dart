@@ -136,6 +136,57 @@ void main() {
     });
   });
 
+  group('🆕 미결 294 ⓐ(R369) — «새로 쓰지 못했다»는 서 있는 것을 보고 덮는다', () {
+    final FgsNotice stale = buildFgsWakeStaleNotice();
+    const FgsStatus ok = FgsStatus(
+      runMode: RunMode.live,
+      operatingMode: OperatingMode.autoTrade,
+      level: UiLevel.ok,
+    );
+    const FgsStatus stopped = FgsStatus(
+      runMode: RunMode.live,
+      operatingMode: OperatingMode.autoTrade,
+      level: UiLevel.blocked,
+      headline: '킬스위치',
+    );
+
+    test('🔴 이 프로세스가 띄운 것이 있으면 그것 · 없으면 기억한 것(묻는 것은 그때만)', () async {
+      final List<FgsNotice> sent = <FgsNotice>[];
+      int asked = 0;
+      final FgsPresenter f = FgsPresenter(
+        (FgsNotice n) async => sent.add(n),
+        standing: () async {
+          asked++;
+          return buildFgsNotice(stopped);
+        },
+      );
+      expect(await f.showStale(stale, ledgerOpened: true), isFalse);
+      expect(sent, isEmpty);
+      expect(asked, 1);
+      await f.show(ok);
+      expect(await f.showStale(stale, ledgerOpened: true), isTrue);
+      expect(await f.showStale(stale, ledgerOpened: true), isFalse);
+      expect(sent, <FgsNotice>[buildFgsNotice(ok), stale]);
+      await f.show(stopped);
+      expect(await f.showStale(stale, ledgerOpened: true), isFalse);
+      expect(asked, 1);
+    });
+
+    test('🔴 기억을 읽지 못함 · 읽을 자리 없음 = 띄운다', () async {
+      final List<FgsNotice> sent = <FgsNotice>[];
+      final FgsPresenter broken = FgsPresenter(
+        (FgsNotice n) async => sent.add(n),
+        standing: () async => throw StateError('채널'),
+      );
+      expect(await broken.showStale(stale, ledgerOpened: false), isTrue);
+      final FgsPresenter none = FgsPresenter(
+        (FgsNotice n) async => sent.add(n),
+      );
+      expect(await none.showStale(stale, ledgerOpened: false), isTrue);
+      expect(sent, <FgsNotice>[stale, stale]);
+    });
+  });
+
   group('엔진 호스트', () {
     OperatorEngineHost host({
       WakeHandler? onWake,

@@ -176,5 +176,38 @@ FgsNotice buildFgsLedgerRefusedNotice({
   );
 }
 
+/// 🆕 미결 294 ⓐ(설계 13 §8 R369) — 깨어남이 끝까지 가지 못해 상태를 새로 쓰지 못한 알림([mode] = 이번 깨어남의 기동 판정이 말한
+/// 모드 · 판정까지 가지 못했으면 null = «모드 모름»).
+///
+/// 🔴 까닭 · 마지막 대사 · 리밸런싱은 붙이지 않는다 — 이번 깨어남이 확인하지 못했다(지어내지 않는다).
+/// 🔴 등급 = 조치(ACT) — 이 깨어남의 회차가 돌지 않았을 수 있다 · 멈췄다고는 하지 않는다(다음 깨어남이 풀 수 있다).
+/// 🔴 채널 = `ops_status`(소리 0 — 알림 행이 없고, 실패가 되풀이돼도 다시 울리지 않게) · 탭 = 감시 보드(무엇이 돌지 않았나를 보는 곳 ·
+///    알림 수신함에는 이 실패의 행이 없다).
+FgsNotice buildFgsWakeStaleNotice({({RunMode run, OperatingMode op})? mode}) {
+  final String head = mode == null
+      ? '${ModeMarkerText.unknown} · '
+      : fgsModeHead(mode.run, mode.op);
+  return FgsNotice(
+    channel: FgsChannel.opsStatus,
+    text: '$head${EngineWakeText.stale}',
+    level: UiLevel.act,
+    link: AppRoutes.opsWatchdog,
+  );
+}
+
+/// 🆕 미결 294 ⓐ(R369) — «상태를 새로 쓰지 못했다»가 서 있는 알림 [standing] 을 덮어도 되나(없음 = 된다).
+///
+/// 🔴 더 무거운 말을 지우지 않는다 — P0 채널(다시 울리고 그 알림으로 가는 탭을 잃는다) · 멈춤(BLOCKED — 킬스위치 · 기동 거부)은 그대로.
+/// 🔴 원장 거부도 그대로 — 다만 이번 깨어남이 원장을 열었으면([ledgerOpened]) 그 거부는 풀린 것이라 덮는다(«장부를 열지 못했다»가
+///    거짓으로 남지 않게).
+bool staleMayReplace(FgsNotice? standing, {required bool ledgerOpened}) {
+  if (standing == null) return true;
+  if (standing.text.contains(LedgerOpenRefusalText.keepData)) {
+    return ledgerOpened;
+  }
+  return standing.channel != FgsChannel.opsP0 &&
+      standing.level != UiLevel.blocked;
+}
+
 /// 다시 띄울까 — 전이 때만(첫 알림 포함).
 bool shouldRepostFgs(FgsNotice? shown, FgsNotice next) => shown != next;
