@@ -900,6 +900,18 @@ void main() {
       expect(r.haltReason, isNull);
     });
 
+    test(
+      '주문을 내다가 꺼졌다(하나는 다 체결 · 하나는 못 나감 — 이월할 것이 없다) = 남은 몫을 다시 계산한다',
+      () async {
+        await lastSuccess(d0.yyyyMmDd);
+        plan(gold: true);
+        sent(d1, '1');
+        await job().run(_today);
+        expect((status('1'), held()), ('FILLED', 3));
+        expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
+      },
+    );
+
     test('실효가 이틀 전이면(더는 이월되지 않는다) 남은 몫을 다시 계산한다', () async {
       await lastSuccess(const TradeDate('2026-11-10').yyyyMmDd);
       plan(gold: true);
