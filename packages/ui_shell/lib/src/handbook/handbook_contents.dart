@@ -53,7 +53,7 @@ class HandbookContents extends ConsumerWidget {
         if (notice != null)
           Padding(
             key: const Key('b01-outdated'),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -63,34 +63,38 @@ class HandbookContents extends ConsumerWidget {
               ],
             ),
           ),
-        for (final (int i, HandbookEntry e) in v.entries.indexed) ...<Widget>[
-          ListTile(
-            key: ValueKey<String>('b01-entry-$i'),
-            leading: Icon(
-              _stateLook(cs, e.state).$1,
-              key: ValueKey<String>('b01-state-$i'),
-              size: 24,
-              color: _stateLook(cs, e.state).$2,
-            ),
-            title: Text(e.title),
-            subtitle: e.stateLabel == null ? null : Text(e.stateLabel!),
-            onTap: _tapOf(ref, e.deepLink),
-          ),
-          for (final (int j, HandbookEntry c) in e.children.indexed)
-            ListTile(
-              key: ValueKey<String>('b01-entry-$i-$j'),
-              contentPadding: const EdgeInsets.only(left: 40, right: 16),
-              leading: Icon(
-                _stateLook(cs, c.state).$1,
-                key: ValueKey<String>('b01-state-$i-$j'),
-                size: 24,
-                color: _stateLook(cs, c.state).$2,
+        for (final (int i, HandbookEntry e) in v.entries.indexed)
+          ShellRowGroup(
+            indent: 56,
+            rows: <Widget>[
+              ListTile(
+                key: ValueKey<String>('b01-entry-$i'),
+                leading: Icon(
+                  _stateLook(cs, e.state).$1,
+                  key: ValueKey<String>('b01-state-$i'),
+                  size: 24,
+                  color: _stateLook(cs, e.state).$2,
+                ),
+                title: Text(e.title),
+                subtitle: e.stateLabel == null ? null : Text(e.stateLabel!),
+                onTap: _tapOf(ref, e.deepLink),
               ),
-              title: Text(c.title),
-              subtitle: c.stateLabel == null ? null : Text(c.stateLabel!),
-              onTap: _tapOf(ref, c.deepLink),
-            ),
-        ],
+              for (final (int j, HandbookEntry c) in e.children.indexed)
+                ListTile(
+                  key: ValueKey<String>('b01-entry-$i-$j'),
+                  contentPadding: const EdgeInsets.only(left: 36, right: 20),
+                  leading: Icon(
+                    _stateLook(cs, c.state).$1,
+                    key: ValueKey<String>('b01-state-$i-$j'),
+                    size: 24,
+                    color: _stateLook(cs, c.state).$2,
+                  ),
+                  title: Text(c.title),
+                  subtitle: c.stateLabel == null ? null : Text(c.stateLabel!),
+                  onTap: _tapOf(ref, c.deepLink),
+                ),
+            ],
+          ),
       ],
     );
   }

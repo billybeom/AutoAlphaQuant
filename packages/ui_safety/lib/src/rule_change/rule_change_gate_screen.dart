@@ -206,7 +206,7 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
       key: Key('m59-cand-${c.candidateId}'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -288,7 +288,7 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
       key: Key('m59-row-${r.requestId}'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

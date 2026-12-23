@@ -48,31 +48,49 @@ class EmergencyStopCard extends ConsumerWidget {
       children: <Widget>[
         Padding(
           key: const Key('d03-title'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.title),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+          child: Text(
+            vm.title,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
-        for (final (int i, RunbookStep s) in vm.steps.indexed)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Row(
-              key: ValueKey<String>('d03-step-$i'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(s.orderText),
-                const SizedBox(width: 8),
-                Expanded(child: Text(s.text)),
-              ],
-            ),
+        if (vm.steps.isNotEmpty)
+          ShellRowGroup(
+            indent: 20,
+            rows: <Widget>[
+              for (final (int i, RunbookStep s) in vm.steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    key: ValueKey<String>('d03-step-$i'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        s.orderText,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(s.text)),
+                    ],
+                  ),
+                ),
+            ],
           ),
         Padding(
           key: const Key('d03-contact'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.contactLine),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Text(
+            vm.contactLine,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
         ),
         Padding(
           key: const Key('d03-notice'),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Text(vm.keepOnPaperNotice),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Text(vm.keepOnPaperNotice, style: shellQuietStyle(context)),
         ),
         if (printId != null && place != null)
           Padding(

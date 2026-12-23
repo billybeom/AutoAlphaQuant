@@ -23,7 +23,7 @@ class AnalyticsSkeleton extends StatelessWidget {
               height: 72,
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8.0),
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
           ),

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/shell_common.dart';
 import '../shell_providers.dart';
 
 /// 확인 버튼 + 접수증 글자 조각.
@@ -22,11 +23,15 @@ class AlertAckBlock extends ConsumerStatefulWidget {
     required this.keyBase,
     required this.alertId,
     required this.ack,
+    this.indent = 74,
   });
 
   final String keyBase;
   final String alertId;
   final AckState? ack;
+
+  /// 왼쪽 여백 — 목록은 아이콘 칸 다음 글자 자리, 상세는 본문 줄.
+  final double indent;
 
   @override
   ConsumerState<AlertAckBlock> createState() => _AlertAckBlockState();
@@ -76,11 +81,16 @@ class _AlertAckBlockState extends ConsumerState<AlertAckBlock> {
     final String base = widget.keyBase;
     final String? label = _label;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(44, 0, 16, 8),
+      padding: EdgeInsets.fromLTRB(widget.indent, 0, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(a.stateLabel, key: ValueKey<String>('$base-state')),
+          Text(
+            a.stateLabel,
+            key: ValueKey<String>('$base-state'),
+            style: shellQuietStyle(context),
+          ),
+          if (!a.acked && api != null) const SizedBox(height: 8),
           if (!a.acked && api != null)
             FilledButton(
               key: ValueKey<String>('$base-ack'),

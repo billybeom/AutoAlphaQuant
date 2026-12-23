@@ -382,11 +382,9 @@ class _JournalDraftFormState extends ConsumerState<JournalDraftForm> {
                   vertical: 4,
                 ),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
+                  decoration: ShapeDecoration(
+                    color: Theme.of(context).colorScheme.tertiaryContainer,
+                    shape: const StadiumBorder(),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -494,39 +492,41 @@ class _JournalDraftFormState extends ConsumerState<JournalDraftForm> {
                   horizontal: 16,
                   vertical: 4,
                 ),
-                child: DropdownButton<ReasonOption>(
-                  isExpanded: true,
-                  value: _effectiveRule(spec),
-                  hint: const Text(JournalLabels.draftRuleCited),
-                  itemHeight: _effectiveRule(spec) == null
-                      ? kMinInteractiveDimension
-                      : null,
-                  selectedItemBuilder: (BuildContext context) => spec
-                      .ruleCitedOptions
-                      .map(
-                        (ReasonOption o) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(o.label),
-                        ),
-                      )
-                      .toList(growable: false),
-                  items: spec.ruleCitedOptions
-                      .map(
-                        (ReasonOption o) => DropdownMenuItem<ReasonOption>(
-                          value: o,
-                          child: Text(o.label),
-                        ),
-                      )
-                      .toList(growable: false),
-                  onChanged: (locked || _submitting)
-                      ? null
-                      : (ReasonOption? v) {
-                          setState(() {
-                            _selectedRule = v;
-                            _pendingRuleCode = null;
-                          });
-                          _persist();
-                        },
+                child: JournalSelectBox(
+                  child: DropdownButton<ReasonOption>(
+                    isExpanded: true,
+                    value: _effectiveRule(spec),
+                    hint: const Text(JournalLabels.draftRuleCited),
+                    itemHeight: _effectiveRule(spec) == null
+                        ? kMinInteractiveDimension
+                        : null,
+                    selectedItemBuilder: (BuildContext context) => spec
+                        .ruleCitedOptions
+                        .map(
+                          (ReasonOption o) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(o.label),
+                          ),
+                        )
+                        .toList(growable: false),
+                    items: spec.ruleCitedOptions
+                        .map(
+                          (ReasonOption o) => DropdownMenuItem<ReasonOption>(
+                            value: o,
+                            child: Text(o.label),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (locked || _submitting)
+                        ? null
+                        : (ReasonOption? v) {
+                            setState(() {
+                              _selectedRule = v;
+                              _pendingRuleCode = null;
+                            });
+                            _persist();
+                          },
+                  ),
                 ),
               ),
 

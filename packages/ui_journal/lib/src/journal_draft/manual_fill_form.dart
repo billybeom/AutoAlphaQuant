@@ -392,13 +392,13 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
     return <Widget>[
       if (banner != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(banner, key: const Key('a3-banner')),
         ),
       _FillReferenceCard(key: const Key('a3-ref'), item: item),
       if (prefillLabel != null && prefillText != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: OutlinedButton(
             key: const Key('a3-prefill'),
             onPressed: locked
@@ -410,11 +410,11 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
           ),
         ),
       const Padding(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Text(JournalLabels.manualFillTradeDate),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: Wrap(
           spacing: 6,
           runSpacing: 4,
@@ -438,34 +438,36 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: DropdownButton<String>(
-          key: const Key('a3-symbol'),
-          isExpanded: true,
-          hint: const Text(JournalLabels.manualFillSymbol),
-          value: _known(_symbol, <String>[
-            for (final SymbolOption s in spec.symbols) s.symbol,
-          ]),
-          items: <DropdownMenuItem<String>>[
-            for (final SymbolOption s in spec.symbols)
-              DropdownMenuItem<String>(value: s.symbol, child: Text(s.label)),
-          ],
-          onChanged: locked
-              ? null
-              : (String? v) {
-                  setState(() {
-                    _symbol = v;
-                  });
-                  _persist();
-                },
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        child: JournalSelectBox(
+          child: DropdownButton<String>(
+            key: const Key('a3-symbol'),
+            isExpanded: true,
+            hint: const Text(JournalLabels.manualFillSymbol),
+            value: _known(_symbol, <String>[
+              for (final SymbolOption s in spec.symbols) s.symbol,
+            ]),
+            items: <DropdownMenuItem<String>>[
+              for (final SymbolOption s in spec.symbols)
+                DropdownMenuItem<String>(value: s.symbol, child: Text(s.label)),
+            ],
+            onChanged: locked
+                ? null
+                : (String? v) {
+                    setState(() {
+                      _symbol = v;
+                    });
+                    _persist();
+                  },
+          ),
         ),
       ),
       const Padding(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Text(JournalLabels.manualFillSide),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: Wrap(
           spacing: 6,
           runSpacing: 4,
@@ -488,7 +490,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: TextField(
           key: const Key('a3-quantity'),
           controller: _quantityCtrl,
@@ -499,7 +501,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: TextField(
           key: const Key('a3-price'),
           controller: _priceCtrl,
@@ -511,7 +513,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: TextField(
           key: const Key('a3-commission'),
           controller: _commissionCtrl,
@@ -522,7 +524,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
         child: TextField(
           key: const Key('a3-tax'),
           controller: _taxCtrl,
@@ -531,40 +533,42 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: DropdownButton<String>(
-          key: const Key('a3-account'),
-          isExpanded: true,
-          hint: const Text(JournalLabels.manualFillAccount),
-          value: _known(_account, <String>[
-            for (final AccountOption a in spec.accounts) a.alias,
-          ]),
-          items: <DropdownMenuItem<String>>[
-            for (final AccountOption a in spec.accounts)
-              DropdownMenuItem<String>(value: a.alias, child: Text(a.label)),
-          ],
-          onChanged: locked
-              ? null
-              : (String? v) {
-                  setState(() {
-                    _account = v;
-                  });
-                  _persist();
-                },
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        child: JournalSelectBox(
+          child: DropdownButton<String>(
+            key: const Key('a3-account'),
+            isExpanded: true,
+            hint: const Text(JournalLabels.manualFillAccount),
+            value: _known(_account, <String>[
+              for (final AccountOption a in spec.accounts) a.alias,
+            ]),
+            items: <DropdownMenuItem<String>>[
+              for (final AccountOption a in spec.accounts)
+                DropdownMenuItem<String>(value: a.alias, child: Text(a.label)),
+            ],
+            onChanged: locked
+                ? null
+                : (String? v) {
+                    setState(() {
+                      _account = v;
+                    });
+                    _persist();
+                  },
+          ),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Text(spec.appendOnlyNotice, key: const Key('a3-append-notice')),
       ),
       if (receipt != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Text(receipt.stateLabel, key: const Key('a3-receipt')),
         ),
       if (retryLabel != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: OutlinedButton(
             key: const Key('a3-retry'),
             onPressed: locked
@@ -577,7 +581,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       if (_submitNotAccepted)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(
             JournalLabels.submitNotAccepted,
             key: const Key('a3-submit-not-accepted'),
@@ -586,7 +590,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       if (_resubscribeFailed)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: TextButton(
             key: const Key('a3-resubscribe'),
             onPressed: _resubscribe,
@@ -595,7 +599,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
         ),
       if (blocked == null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: FilledButton(
             key: const Key('a3-submit'),
             onPressed: locked
@@ -627,7 +631,7 @@ class _FillReferenceCard extends StatelessWidget {
     final AdvicePriceBand? band = item.priceBand;
     final TextTheme tt = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

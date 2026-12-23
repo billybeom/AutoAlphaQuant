@@ -212,9 +212,9 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
               ),
               _padded(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: colors.outline),
-                    borderRadius: BorderRadius.circular(8),
+                  decoration: ShapeDecoration(
+                    color: Theme.of(context).colorScheme.tertiaryContainer,
+                    shape: const StadiumBorder(),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -439,6 +439,6 @@ class _JournalBlindReviewState extends ConsumerState<JournalBlindReview> {
 
 Widget _padded({Key? key, required Widget child}) => Padding(
   key: key,
-  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
   child: child,
 );

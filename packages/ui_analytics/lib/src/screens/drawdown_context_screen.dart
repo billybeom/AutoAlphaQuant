@@ -43,7 +43,7 @@ class DrawdownContextScreen extends ConsumerWidget {
             height: 72,
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8.0),
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         );
@@ -149,7 +149,7 @@ class DrawdownContextScreen extends ConsumerWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
         child: Text(text, style: analyticsTitleStyle(context)),
       ),
     );
@@ -170,15 +170,21 @@ class DrawdownContextScreen extends ConsumerWidget {
               const SizedBox(height: 10),
             ],
             ClipRRect(
-              borderRadius: BorderRadius.circular(4.0),
+              borderRadius: BorderRadius.circular(99),
               child: Container(
-                height: 16.0,
+                height: 12.0,
                 width: double.infinity,
                 color: colorScheme.surfaceContainerHighest,
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
                   widthFactor: vm.ddNormalized.clamp(0.0, 1.0),
-                  child: Container(color: colorScheme.primary),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: colorScheme.primary,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
                 ),
               ),
             ),

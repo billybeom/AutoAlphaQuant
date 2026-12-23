@@ -581,7 +581,7 @@ void main() {
         matching: find.byType(Card),
       );
       final Rect cardRect = tester.getRect(cardFinder);
-      expect(valueRect.right, closeTo(cardRect.right - 12, 0.5));
+      expect(valueRect.right, closeTo(cardRect.right - 18, 0.5));
     }
     expect(find.text(AnalyticsLabels.retryButton), findsNothing);
   });

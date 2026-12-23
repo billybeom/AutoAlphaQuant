@@ -211,7 +211,7 @@ class _LedgerEventFormState extends ConsumerState<LedgerEventForm> {
         else
           ..._formRows(context, vm),
         const Padding(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, 4),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
           child: Divider(height: 1),
         ),
         _pad(Text(vm.recentTitle, style: tt.titleMedium)),
@@ -232,7 +232,7 @@ class _LedgerEventFormState extends ConsumerState<LedgerEventForm> {
   }
 
   static Widget _pad(Widget child) =>
-      Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), child: child);
+      Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 6), child: child);
 
   /// 접수 글자(엔진) · 되묻기 버튼 · 접수 실패 1줄.
   List<Widget> _outcome(BuildContext context, {VoidCallback? onRetry}) {
@@ -369,16 +369,18 @@ class _LedgerEventFormState extends ConsumerState<LedgerEventForm> {
     required List<(T, String)> options,
     required void Function(T? v) onPicked,
   }) => _pad(
-    DropdownButton<T>(
-      key: key,
-      isExpanded: true,
-      hint: Text(hint),
-      value: _known(value, <T>[for (final (T v, String _) in options) v]),
-      items: <DropdownMenuItem<T>>[
-        for (final (T v, String label) in options)
-          DropdownMenuItem<T>(value: v, child: Text(label)),
-      ],
-      onChanged: _locked ? null : (T? v) => _edit(() => onPicked(v)),
+    JournalSelectBox(
+      child: DropdownButton<T>(
+        key: key,
+        isExpanded: true,
+        hint: Text(hint),
+        value: _known(value, <T>[for (final (T v, String _) in options) v]),
+        items: <DropdownMenuItem<T>>[
+          for (final (T v, String label) in options)
+            DropdownMenuItem<T>(value: v, child: Text(label)),
+        ],
+        onChanged: _locked ? null : (T? v) => _edit(() => onPicked(v)),
+      ),
     ),
   );
 
@@ -424,7 +426,7 @@ class _RecentRow extends StatelessWidget {
     final String? voidLabel = row.voidLabel;
     final String? confirm = row.voidConfirmText;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

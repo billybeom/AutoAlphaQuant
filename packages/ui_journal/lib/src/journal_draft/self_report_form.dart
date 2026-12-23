@@ -35,7 +35,7 @@ Widget _l3Header(AsOf asOf) =>
     JournalAsOfHeader(key: const Key('l3-asof'), asOf: asOf);
 
 Widget _l3Title(String text) => Padding(
-  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
   child: Builder(
     builder: (BuildContext context) => Text(
       text,
@@ -430,11 +430,11 @@ class _SelfReportFormState extends ConsumerState<SelfReportForm> {
             JournalSafetyBanners(safety: safety),
             _l3Title(session.titleText),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: Text(session.noticeText, key: const Key('l3-notice')),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: Text(
                 session.accountLabel,
                 key: const Key('l3-account'),
@@ -442,7 +442,7 @@ class _SelfReportFormState extends ConsumerState<SelfReportForm> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: Text(
                 session.asOfTradeDateText,
                 key: const Key('l3-trade-date'),

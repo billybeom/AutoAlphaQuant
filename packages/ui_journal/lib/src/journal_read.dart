@@ -60,7 +60,7 @@ class JournalReadContent extends ConsumerWidget {
       loading: () => const Card(
         // 🔴 JournalSkeleton(ListView) 금지 — J-3 ListView 안에서 중첩 오류
         key: Key('j3r-loading'),
-        margin: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        margin: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: SizedBox(height: 132),
       ),
       error: (Object e, _) => JournalErrorView(
@@ -80,7 +80,7 @@ class JournalReadContent extends ConsumerWidget {
             if (showAsOfHeader) JournalAsOfHeader(asOf: vm.asOf),
             if (showAsOfHeader && isStale) JournalStaleBanner(asOf: vm.asOf),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: Text(
                 vm.journalStateLabel,
                 key: const Key('j3r-state'),

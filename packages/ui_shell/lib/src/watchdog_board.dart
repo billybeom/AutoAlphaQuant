@@ -61,26 +61,32 @@ class WatchdogBoard extends ConsumerWidget {
         if (received != null)
           Padding(
             key: const Key('w01-received'),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(received),
           ),
-        for (final (int i, WatchdogCheck c) in vm.rows.indexed) _CheckRow(i, c),
+        if (vm.rows.isNotEmpty)
+          ShellRowGroup(
+            rows: <Widget>[
+              for (final (int i, WatchdogCheck c) in vm.rows.indexed)
+                _CheckRow(i, c),
+            ],
+          ),
         if (empty != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(empty, key: const Key('w01-empty')),
+          ShellEmpty(
+            icon: Icons.sensors_rounded,
+            text: Text(empty, key: const Key('w01-empty')),
           ),
         if (holiday != null)
           Padding(
             key: const Key('w01-holiday'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(holiday),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Text(holiday, style: shellQuietStyle(context)),
           ),
         if (limit != null)
           Padding(
             key: const Key('w01-limit'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Text(limit),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Text(limit, style: shellQuietStyle(context)),
           ),
       ],
     );
@@ -111,20 +117,30 @@ class _CheckRow extends ConsumerWidget {
               ref.read(shellLinkOpenerProvider).open(route);
             },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(look.$1, color: look.$2, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(check.label)),
+            ShellIconTile(
+              icon: look.$1,
+              foreground: look.$2,
+              background: look.$2.withValues(alpha: 0.1),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                check.label,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(check.stateLabel),
-                  Text(check.lastPingText),
-                  if (grace != null) Text(grace),
+                  Text(check.lastPingText, style: shellQuietStyle(context)),
+                  if (grace != null)
+                    Text(grace, style: shellQuietStyle(context)),
                 ],
               ),
             ),

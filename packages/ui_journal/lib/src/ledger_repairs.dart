@@ -86,9 +86,9 @@ class _RepairRow extends ConsumerWidget {
     final TextStyle? quiet = journalQuietStyle(context);
     return Card(
       // 정정의 정정 = 들여쓴 카드.
-      margin: EdgeInsets.fromLTRB(row.supersedes == null ? 12 : 36, 5, 12, 5),
+      margin: EdgeInsets.fromLTRB(row.supersedes == null ? 16 : 36, 6, 16, 6),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

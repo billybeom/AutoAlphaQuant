@@ -408,3 +408,4 @@ R10 절 §4 표의 🆕 v1.4 두 행대로 `reference/goal_path/` → `lib/src/g
 - 명령(packages/ui_analytics 에서 · 카드마다 그 파일 하나): `flutter test --update-goldens test/golden/s76ab_golden_test.dart` · `… s76c_golden_test.dart` · `… s77_golden_test.dart` · `… s710_golden_test.dart` → 옵션 없이 `flutter test` 전부 통과 · 🔴 다른 골든 테스트 파일·폴더를 넣지 않는다.
 
 - 🆕 2026-12-22 화면별 다듬기(`design/screens-polish` · 모양만 · 키 · 글자 · 순서 그대로) — 분석 골든 다시 찍기(`golden:approved` 필요) · `s76b` 캔버스 390×960 → 390×**1080**(`kS76bGoldenSize`) · `s76a` · `s71b` · `s72` · `s72g` 는 그대로.
+- 🆕 2026-12-23 요즘 앱처럼(`design/modern-ui` · 모양만 · 키 · 글자 · 순서 그대로) — 분석 골든 다시 찍기(`golden:approved` 필요) · 캔버스 크기 그대로 · 낙폭 · 기여 · 이행률 막대 = 둥근 꼴.

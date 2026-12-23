@@ -110,8 +110,11 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
       children: <Widget>[
         Padding(
           key: const Key('o04-headline'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.headline),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Text(
+            vm.headline,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         for (final (int i, OnboardingFinishStage st) in vm.stages.indexed)
           _StageBlock(
@@ -131,13 +134,13 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
         if (_failed)
           const Padding(
             key: Key('o04-not-accepted'),
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(ShellLabels.onboardingNotAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('o04-result'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -149,13 +152,13 @@ class _OnboardingFinishState extends ConsumerState<OnboardingFinish> {
         if (done != null)
           Padding(
             key: const Key('o04-done'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(done),
           ),
         for (final (int i, OnboardingFinishCheck c) in vm.checks.indexed)
           Padding(
             key: ValueKey<String>('o04-check-$i'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Row(
               children: <Widget>[
                 Icon(
@@ -202,19 +205,24 @@ class _StageBlock extends StatelessWidget {
     final OnboardingAction? action = stage.action;
     final void Function(OnboardingAction a)? run = onRun;
 
-    return Padding(
+    return ShellPanel(
       key: ValueKey<String>('o04-stage-$index'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(look.$1, color: look.$2, size: 20),
-              const SizedBox(width: 8),
-              Expanded(child: Text(stage.title)),
+              Icon(look.$1, color: look.$2, size: 24),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  stage.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
           ),
+          const SizedBox(height: 8),
           if (gate != null)
             Row(
               key: ValueKey<String>('o04-gate-$index'),
@@ -236,6 +244,8 @@ class _StageBlock extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
               child: place(slot),
             ),
+          if (link != null || (action != null && run != null))
+            const SizedBox(height: 14),
           if (link != null)
             FilledButton.tonal(
               key: ValueKey<String>('o04-link-$index'),

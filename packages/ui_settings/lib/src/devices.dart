@@ -125,19 +125,19 @@ class _DevicesState extends ConsumerState<Devices> {
         if (locked != null)
           Padding(
             key: const Key('m9s06-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         if (_failed)
           Padding(
             key: const Key('m9s06-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s06-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -244,7 +244,7 @@ class _DevicesState extends ConsumerState<Devices> {
         if (empty != null)
           Padding(
             key: const Key('m9s06-empty'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(empty, style: settingsQuietStyle(context)),
           ),
         SettingsPanel(
@@ -287,7 +287,7 @@ class _DevicesState extends ConsumerState<Devices> {
                 _open(link);
               },
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(20),
                 child: Row(
                   children: <Widget>[
                     Expanded(

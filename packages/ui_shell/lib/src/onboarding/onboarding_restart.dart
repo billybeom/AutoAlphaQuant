@@ -52,19 +52,21 @@ class OnboardingRestart extends ConsumerWidget {
       children: <Widget>[
         Padding(
           key: const Key('r01-headline'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.headline),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Text(
+            vm.headline,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         if (loginSlot != null && place != null)
           Padding(
             key: const Key('r01-login'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: place(loginSlot),
           ),
         if (ledger != null)
-          Padding(
+          ShellPanel(
             key: const Key('r01-ledger'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[for (final String line in ledger) Text(line)],
@@ -72,7 +74,7 @@ class OnboardingRestart extends ConsumerWidget {
           ),
         if (gate != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Row(
               key: const Key('r01-gate'),
               children: <Widget>[
@@ -88,7 +90,7 @@ class OnboardingRestart extends ConsumerWidget {
           ),
         for (final (int i, LinkAction b) in vm.branches.indexed)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: FilledButton.tonal(
               key: ValueKey<String>('r01-branch-$i'),
               onPressed: () {
@@ -100,8 +102,8 @@ class OnboardingRestart extends ConsumerWidget {
         if (inherit != null)
           Padding(
             key: const Key('r01-inherit'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(inherit),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: Text(inherit, style: shellQuietStyle(context)),
           ),
       ],
     );

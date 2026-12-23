@@ -296,12 +296,12 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
     return <Widget>[
       if (banner != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(banner, key: const Key('a4-banner')),
         ),
       _SkipReferenceCard(key: const Key('a4-ref'), item: item),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Text(spec.skipNoticeText, key: const Key('a4-notice')),
       ),
       if (blocked != null)
@@ -312,7 +312,7 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
       else ...<Widget>[
         for (final (int i, ReasonOption o) in spec.skipReasons.indexed)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton(
@@ -329,12 +329,12 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
       ],
       if (receipt != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Text(receipt.stateLabel, key: const Key('a4-receipt')),
         ),
       if (_submitNotAccepted)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Text(
             JournalLabels.submitNotAccepted,
             key: const Key('a4-submit-not-accepted'),
@@ -343,7 +343,7 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
         ),
       if (_resubscribeFailed)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: TextButton(
             key: const Key('a4-resubscribe'),
             onPressed: _resubscribe,
@@ -366,7 +366,7 @@ class _SkipReferenceCard extends StatelessWidget {
     final AdvicePriceBand? band = item.priceBand;
     final TextTheme tt = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

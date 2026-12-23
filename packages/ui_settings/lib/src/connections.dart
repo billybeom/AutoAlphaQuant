@@ -94,19 +94,19 @@ class _ConnectionsState extends ConsumerState<Connections> {
         if (vm.lockedLabel != null)
           Padding(
             key: const Key('m9s07-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(vm.lockedLabel!),
           ),
         if (_failed)
           Padding(
             key: const Key('m9s07-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s07-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -212,7 +212,7 @@ class _RowHead extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

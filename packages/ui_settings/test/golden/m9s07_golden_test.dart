@@ -15,8 +15,8 @@ import 'golden_support.dart';
 
 const Size _kM9s07Tall = Size(390, 1040);
 
-/// 행 0 은 카드 안에 있다 — 카드 위 여백(SettingsPanel margin vertical 5).
-const double _kPanelTop = 5.0;
+/// 행 0 은 카드 안에 있다 — 카드 위 여백(SettingsPanel margin vertical 6).
+const double _kPanelTop = 6.0;
 
 SettingsActions? _nullActions() => null;
 

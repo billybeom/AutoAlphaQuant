@@ -98,7 +98,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
       key: const Key('s77-aftertax'),
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -147,7 +147,7 @@ class _AnnualReviewScreenState extends ConsumerState<AnnualReviewScreen> {
             key: const Key('s77-cf-toggle'),
             onTap: () => setState(() => _cfOpen = !_cfOpen),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(18),
               child: Row(
                 children: <Widget>[
                   Expanded(

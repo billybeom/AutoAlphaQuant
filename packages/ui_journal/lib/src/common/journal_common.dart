@@ -82,6 +82,82 @@ class JournalTag extends StatelessWidget {
   }
 }
 
+/// 카드 안의 옅은 면 — 그 카드의 «답»(방향 · 수량 · 가격)을 담는다.
+class JournalInset extends StatelessWidget {
+  const JournalInset({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SizedBox(width: double.infinity, child: child),
+    ),
+  );
+}
+
+/// 상태 알약 — 상태 색 점 + 글자. 누를 수 없다.
+class JournalStatePill extends StatelessWidget {
+  const JournalStatePill({super.key, required this.color, required this.text});
+
+  final Color color;
+  final Text text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: color.withValues(alpha: 0.12),
+      shape: const StadiumBorder(),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 7),
+          Flexible(child: text),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 빈 상태 — 가운데 한 문장(엔진 · 화면 문구 그대로).
+class JournalEmpty extends StatelessWidget {
+  const JournalEmpty({super.key, required this.text, required this.icon});
+
+  final Text text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 56, 32, 40),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: <Widget>[
+            Icon(icon, size: 44, color: cs.outline),
+            const SizedBox(height: 14),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: cs.onSurfaceVariant),
+              textAlign: TextAlign.center,
+              child: text,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// «이름 값» 한 쌍 — 이름은 흐리게, 값은 또렷하게.
 class JournalPair extends StatelessWidget {
   const JournalPair({
@@ -157,7 +233,7 @@ class JournalAsOfHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: Text(asOf.label, style: journalQuietStyle(context)),
     );
   }
@@ -175,14 +251,14 @@ class JournalStaleBanner extends StatelessWidget {
     final ThemeData th = Theme.of(context);
     final Color ink = th.colorScheme.onTertiaryContainer;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: th.colorScheme.tertiaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -220,7 +296,7 @@ class JournalBlockingFlags extends StatelessWidget {
         ...flags.take(2).map((BlockFlag f) => _BlockFlagCard(flag: f)),
         if (overflowCount > 0)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text('+$overflowCount'),
           ),
       ],
@@ -237,43 +313,44 @@ class _BlockFlagCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String? clearLink = flag.clearDeepLink;
+    final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onErrorContainer;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: th.colorScheme.errorContainer,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(
-                  Icons.warning_amber_rounded,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(width: 8),
+                Icon(Icons.warning_amber_rounded, color: th.colorScheme.error),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     flag.label,
-                    style: Theme.of(context).textTheme.titleSmall,
+                    style: th.textTheme.titleSmall?.copyWith(color: ink),
                   ),
                 ),
                 // ⓔ arrow ABSENT (not disabled) when clearDeepLink == null
                 if (clearLink != null)
                   IconButton(
-                    icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                    icon: Icon(Icons.arrow_forward_ios, size: 16, color: ink),
                     onPressed: () =>
                         ref.read(journalLinkOpenerProvider).open(clearLink),
                   ),
               ],
             ),
-            Text(flag.clearInstruction),
+            const SizedBox(height: 4),
+            Text(flag.clearInstruction, style: TextStyle(color: ink)),
             // ⓔ checkpointLabel — rendered only when non-null
             if (flag.checkpointLabel != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   flag.checkpointLabel!,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: th.textTheme.bodySmall?.copyWith(color: ink),
                 ),
               ),
           ],
@@ -294,7 +371,7 @@ class JournalMarkerChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Wrap(
         spacing: 6,
         runSpacing: 4,
@@ -357,9 +434,9 @@ class JournalEntryCard extends ConsumerWidget {
     final TextStyle? quiet = journalQuietStyle(context);
 
     Widget card = Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -376,24 +453,26 @@ class JournalEntryCard extends ConsumerWidget {
                 if (isPrevented) const Icon(Icons.lock_outline, size: 18),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             // ── Symbol + account alias ─────────────────────────────────────
             Text(entry.symbolLabel, style: tt.titleMedium),
             if (entry.accountAlias != null)
               Text(entry.accountAlias!, style: quiet),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             // ── ⓐ Direction and values — *Text only; raw values not shown ─
-            // 방향 · 수량 · 가격 = 이 카드의 답 → 한 줄로 크게.
-            Wrap(
-              spacing: 12,
-              runSpacing: 2,
-              children: <Widget>[
-                Text(entry.sideLabel, style: tt.titleSmall),
-                Text(entry.quantityText, style: tt.titleSmall),
-                Text(entry.priceText, style: tt.titleSmall),
-              ],
+            // 방향 · 수량 · 가격 = 이 카드의 답 → 옅은 면에 한 줄로 크게.
+            JournalInset(
+              child: Wrap(
+                spacing: 14,
+                runSpacing: 2,
+                children: <Widget>[
+                  Text(entry.sideLabel, style: tt.titleSmall),
+                  Text(entry.quantityText, style: tt.titleSmall),
+                  Text(entry.priceText, style: tt.titleSmall),
+                ],
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             // ── 비용 · Metadata — 보조 줄 ──────────────────────────────────
             Wrap(
               spacing: 12,
@@ -411,7 +490,7 @@ class JournalEntryCard extends ConsumerWidget {
                 Text(entry.costSourceLabel, style: quiet),
               ],
             ),
-            if (entry.reasons.isNotEmpty) const SizedBox(height: 10),
+            if (entry.reasons.isNotEmpty) const SizedBox(height: 12),
             // ── ⓔ Reason chips — chip tap opens chip.detailDeepLink ───────
             Wrap(
               spacing: 6,
@@ -479,7 +558,7 @@ class JournalSkeleton extends StatelessWidget {
     return ListView.builder(
       itemCount: 6,
       itemBuilder: (BuildContext context, int index) => const Card(
-        margin: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        margin: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: SizedBox(height: 132),
       ),
     );
@@ -504,7 +583,16 @@ class JournalErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (lastAsOfLabel != null) Text(lastAsOfLabel!),
+          Icon(
+            Icons.cloud_off_rounded,
+            size: 44,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+          const SizedBox(height: 14),
+          if (lastAsOfLabel != null) ...<Widget>[
+            Text(lastAsOfLabel!, style: journalQuietStyle(context)),
+            const SizedBox(height: 14),
+          ],
           FilledButton(
             onPressed: onRetry,
             child: const Text(JournalLabels.retry),
@@ -541,4 +629,19 @@ class JournalSafetyBanners extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 고르는 칸의 바탕 — 글자 입력칸과 같은 면 · 같은 모서리로 보이게 한다(밑줄 없음).
+class JournalSelectBox extends StatelessWidget {
+  const JournalSelectBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+    decoration: const InputDecoration(
+      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+    ),
+    child: DropdownButtonHideUnderline(child: child),
+  );
 }
