@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:decimal/decimal.dart';
-import 'package:domain_contracts/domain_contracts.dart';
+import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:test/test.dart';
 import 'package:trading_runtime/trading_runtime.dart';
 
@@ -932,19 +932,6 @@ void main() {
       },
     );
 
-    test('마감 조회 실패 = 열린 의도 UNKNOWN(DAY_END_UNAVAILABLE) · P0', () async {
-      final _Rig rig = _Rig();
-      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
-      rig.at(_d1, 9, 10);
-      await rig.jobs.runOpen();
-      rig.broker.fillsError = StateError('조회 실패');
-      rig.at(_d1, 15, 45);
-      final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose();
-      expect(close.status, JobStatus.success);
-      expect(close.report!.fills.unresolved, hasLength(1));
-      expect(close.alerts, <String>{AlertCodes.orderOutcomeUnknown});
-    });
-
     test(
       '배치 직후 대사가 어긋나면 재대사 뒤 P0 RECON_MISMATCH · 다음 오전 배치는 SAF-407 로 막힌다',
       () async {
@@ -982,6 +969,406 @@ void main() {
       expect(rig.quotes.asked, isEmpty);
       expect(r.report!.recon!.action, ReconAction.matched);
       expect(r.note, startsWith('초안 0'));
+    });
+  });
+
+  group('🆕 R397(미결 494) — 마감 조회 실패는 열린 채로 두고 다음 회차가 이어받는다', () {
+    IntentStatus only(_Rig rig) => rig.ledger.records.values.single.status;
+
+    /// 09:10 에 10주를 내고 15:45 마감 조회가 실패한 하루.
+    Future<(_Rig, JobRun<KrOrderCloseReport>)> failedClose() async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.at(_d1, 9, 10);
+      await rig.jobs.runOpen();
+      rig.broker.fillsError = StateError('조회 실패');
+      rig.at(_d1, 15, 45);
+      return (rig, await rig.jobs.runClose());
+    }
+
+    test(
+      '🔴 조회 실패 = 주문은 열린 채(UNKNOWN 아님) · 그 회차 실패 · 전과 같은 P0 · 계획 정리 0',
+      () async {
+        final (_Rig rig, JobRun<KrOrderCloseReport> close) =
+            await failedClose();
+        expect(only(rig), IntentStatus.submitted);
+        expect(close.status, JobStatus.failed);
+        expect('${close.error}', startsWith('마감 체결 조회 실패 — 계좌 1곳'));
+        expect(rig.alerts.sent.single.$1, 'live-auto-kr_order_close');
+        expect(rig.alerts.sent.single.$2, <String>{
+          AlertCodes.orderOutcomeUnknown,
+        });
+        // 실패 회차 = 돈 것이 아니다 → 늦은 끝(23:59) 안의 다음 깨어남이 다시 돌린다.
+        expect(rig.runLog.entries.last.status, JobRunStatus.failed);
+        expect(rig.beat.pings.last.$2, PingStatus.fail);
+        // 🔴 바깥으로 나가는 핑 글자에 계좌 별칭 · 원문 오류를 싣지 않는다.
+        expect(rig.beat.pings.last.$3, isNot(contains('pension')));
+        expect(rig.beat.pings.last.$3, isNot(contains('Bad state')));
+        // 체결을 모르는 채 계획을 끝난 것으로 닫지 않는다.
+        expect(rig.plannedWork.calls, isEmpty);
+      },
+    );
+
+    test('🔴 같은 날 저녁 회차가 체결을 한 번만 적고 · 다음 날 이월도 평소와 같다', () async {
+      final (_Rig rig, _) = await failedClose();
+      rig.broker
+        ..fillsError = null
+        ..fills[_d1.yyyyMmDd] = <DailyFillRow>[_row(_d1, qty: 10, cum: 6)];
+      rig.at(_d1, 18, 30);
+      final JobRun<KrOrderCloseReport> again = await rig.jobs.runClose();
+      expect(again.status, JobStatus.success);
+      expect(again.alerts, isEmpty);
+      expect(rig.runLog.entries.last.status, JobRunStatus.late);
+      expect(only(rig), IntentStatus.expired);
+      expect(rig.ledger.positions.values.single, 6);
+      expect(rig.ledger.executions, hasLength(1));
+      expect(rig.plannedWork.calls, <TradeDate>[_d1]);
+      // 또 돌아도 그대로.
+      rig.at(_d1, 20, 0);
+      await rig.jobs.runClose();
+      expect(rig.ledger.executions, hasLength(1));
+
+      rig.brokers['pension'] = FakeOrderBroker(orderDate: _d2)
+        ..holdings['133690'] = 6;
+      rig.at(_d2, 9, 10);
+      final JobRun<KrOrderOpenReport> next = await rig.jobs.runOpen();
+      expect(next.status, JobStatus.success);
+      expect(rig.broker.submitted.single.quantity, 4);
+    });
+
+    test('킬스위치가 켜져 있어도 마감은 다시 묻고 체결을 적는다(조회는 주문이 아니다)', () async {
+      final (_Rig rig, _) = await failedClose();
+      rig.ledger.killSwitch = true;
+      rig.at(_d1, 18, 30);
+      expect((await rig.jobs.runClose()).status, JobStatus.failed);
+      rig.broker
+        ..fillsError = null
+        ..fills[_d1.yyyyMmDd] = <DailyFillRow>[_row(_d1, qty: 10, cum: 10)];
+      rig.at(_d1, 20, 0);
+      expect((await rig.jobs.runClose()).status, JobStatus.success);
+      expect(only(rig), IntentStatus.filled);
+      expect(rig.broker.submitCount, 1);
+    });
+
+    test('계좌 하나만 실패 = 다른 계좌는 그대로 적는다 · 원주문 행 없음은 지금처럼 UNKNOWN · P0', () async {
+      final _Rig rig = _Rig(
+        config: _config(potAlias: 'isa', types: _types),
+      );
+      rig.brokers['isa'] = FakeOrderBroker(orderDate: _d1);
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+        _target(10),
+        _potTarget(),
+      ];
+      rig.at(_d1, 9, 10);
+      await rig.jobs.runOpen();
+      expect(rig.ledger.records, hasLength(2));
+      // 연금 = 조회 실패 · ISA = 조회는 됐는데 원주문 행이 없다.
+      rig.broker.fillsError = StateError('조회 실패');
+      rig.at(_d1, 15, 45);
+      final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose();
+      expect(close.status, JobStatus.failed);
+      expect(
+        <String, IntentStatus>{
+          for (final FakeIntentRecord r in rig.ledger.records.values)
+            r.row.account: r.status,
+        },
+        <String, IntentStatus>{
+          'pension': IntentStatus.submitted,
+          'isa': IntentStatus.unknown,
+        },
+      );
+      expect(rig.alerts.sent.last.$2, <String>{AlertCodes.orderOutcomeUnknown});
+    });
+
+    test('🔴 알림을 적지 못해도 그 회차는 실패로 남는다(다시 돈다)', () async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.at(_d1, 9, 10);
+      await rig.jobs.runOpen();
+      rig.broker.fillsError = StateError('조회 실패');
+      rig.alerts.failing = true;
+      rig.at(_d1, 15, 45);
+      expect((await rig.jobs.runClose()).status, JobStatus.failed);
+      expect(rig.runLog.entries.last.status, JobRunStatus.failed);
+      expect(only(rig), IntentStatus.submitted);
+    });
+
+    group('🔴 지난 날 주문의 결과를 아직 모르면 같은 종목을 내지 않는다(04 §3-1 2.5단계)', () {
+      const TradeDate d3 = TradeDate('2026-11-06'); // 금
+      const String split = 'SEAS-A-OUT-2026-11-06';
+
+      /// 사흘 분할 9주(3 · 3 · 3) — 마지막 날 = 목표 − 누적 체결(시장가 · 03 §5-3-1).
+      Future<OrderTarget> share(_Rig rig, TradeDate today) async {
+        final SplitDay day = await seasonalShareToday(
+          rig.ledger,
+          logicalDecisionId: split,
+          strategyId: P0sStrategyIds.sleeveB,
+          symbol: '133690',
+          target: 9,
+          executionDays: const <TradeDate>[_d1, _d2, d3],
+          today: today,
+        );
+        return OrderTarget(
+          logicalDecisionId: split,
+          strategyId: P0sStrategyIds.sleeveB,
+          symbol: '133690',
+          side: OrderSide.buy,
+          sizing: ShareSizing(day.quantity),
+          instrument: InstrumentKind.etf,
+          marketOrder: day.marketOrder,
+        );
+      }
+
+      /// 첫날 3주 체결 · 둘째 날 3주도 실제로는 체결됐는데 그날 조회가 끝내 실패했다.
+      Future<_Rig> twoDays() async {
+        final _Rig rig = _Rig();
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[await share(rig, _d1)];
+        rig.at(_d1, 9, 10);
+        await rig.jobs.runOpen();
+        rig.broker.fills[_d1.yyyyMmDd] = <DailyFillRow>[
+          _row(_d1, qty: 3, cum: 3),
+        ];
+        rig.at(_d1, 15, 45);
+        await rig.jobs.runClose();
+        rig.brokers['pension'] = FakeOrderBroker(orderDate: _d2)
+          ..holdings['133690'] = 3;
+        rig.targets.byDay[_d2.yyyyMmDd] = <OrderTarget>[await share(rig, _d2)];
+        rig.at(_d2, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitted.single.quantity, 3);
+        rig.broker.fillsError = StateError('조회 실패');
+        rig.at(_d2, 15, 45);
+        await rig.jobs.runClose();
+        rig.brokers['pension'] = FakeOrderBroker(orderDate: d3)
+          ..holdings['133690'] = 6;
+        return rig;
+      }
+
+      test('마지막 날까지 모르면 0주 · 거부 까닭 = UNKNOWN_UNRESOLVED(이중 매수 0)', () async {
+        final _Rig rig = await twoDays();
+        // 원장은 3주만 안다 → 몫이 6주로 나온다(실제로 필요한 것은 3주).
+        final OrderTarget last = await share(rig, d3);
+        expect((last.sizing as ShareSizing).shares, 6);
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[last];
+        rig.at(d3, 9, 10);
+        final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+        expect(open.status, JobStatus.success);
+        expect(rig.broker.submitCount, 0);
+        final ExecutionOutcome o = open.report!.batch!.outcomes.single;
+        expect(o.status, ExecutionStatus.rejected);
+        expect(o.message, startsWith('UNKNOWN_UNRESOLVED: '));
+        // 스스로 풀리는 막힘이다(월말 계획이면 다음 날 다시 낸다 · R384).
+        expect(isTemporaryOrderBlock(o.message), isTrue);
+      });
+
+      test('아침에 어제 체결을 적으면 남은 3주만 나간다', () async {
+        final _Rig rig = await twoDays();
+        rig.broker.fills[_d2.yyyyMmDd] = <DailyFillRow>[
+          _row(_d2, qty: 3, cum: 3),
+        ];
+        rig.at(d3, 7, 5);
+        // 앱에서는 재개 가드(`ResumeJob` · R389)가 이 일을 한다 — 실물 = 운영 앱 시험.
+        await runFillSync(
+          ledger: rig.ledger,
+          brokers: rig.brokers,
+          tradeDate: _d2,
+          nowUtc: rig.clock,
+          dayEnd: true,
+          costs: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
+          keepOpenOnFailure: true,
+        );
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[await share(rig, d3)];
+        rig.at(d3, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitted.single.quantity, 3);
+      });
+
+      test('다른 종목 · 다른 전략은 막지 않는다 · 매도도 같은 종목이면 막는다', () async {
+        final _Rig rig = await twoDays();
+        rig.ledger.positions[(P0sStrategyIds.pot, _potSym)] = 3;
+        rig.broker.holdings[_potSym] = 3;
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[
+          _potTarget(side: OrderSide.sell),
+          OrderTarget(
+            logicalDecisionId: 'BAND-B-2026-11-06',
+            strategyId: P0sStrategyIds.sleeveB,
+            symbol: '133690',
+            side: OrderSide.sell,
+            sizing: const ShareSizing(1),
+            instrument: InstrumentKind.etf,
+          ),
+        ];
+        rig.at(d3, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitted.single.symbol, _potSym);
+      });
+
+      test('같은 종목이라도 다른 전략의 주문은 막지 않는다(범위 = 시장 · 종목 · 전략)', () async {
+        final _Rig rig = await twoDays();
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[
+          OrderTarget(
+            logicalDecisionId: 'POT-SMA-2026-11-05',
+            strategyId: P0sStrategyIds.pot,
+            symbol: '133690',
+            side: OrderSide.buy,
+            sizing: const ShareSizing(2),
+            instrument: InstrumentKind.etf,
+          ),
+        ];
+        rig.at(d3, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitted.single.quantity, 2);
+      });
+
+      test('같은 전략이라도 다른 종목은 막지 않는다', () async {
+        final _Rig rig = await twoDays();
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[
+          OrderTarget(
+            logicalDecisionId: 'B-SMA-2026-11-05',
+            strategyId: P0sStrategyIds.sleeveB,
+            symbol: _potSym,
+            side: OrderSide.buy,
+            sizing: const ShareSizing(2),
+            instrument: InstrumentKind.etf,
+          ),
+        ];
+        rig.at(d3, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitted.single.quantity, 2);
+      });
+
+      test('🔴 접수 결과를 모르는 주문(주문번호 없음 · UNKNOWN)은 전과 같이 같은 종목을 막는다', () async {
+        final _Rig rig = _Rig();
+        rig.broker.script.add(const FakeUnknown());
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(3)];
+        rig.at(_d1, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.ledger.records.values.single.status, IntentStatus.unknown);
+        // 열린 의도가 아니라서 지난 날 살피기에는 안 잡힌다 — 원장의 답이 막는다.
+        expect(await rig.ledger.openIntents(_d1), isEmpty);
+        rig.brokers['pension'] = FakeOrderBroker(orderDate: _d2);
+        rig.targets.byDay[_d2.yyyyMmDd] = <OrderTarget>[
+          OrderTarget(
+            logicalDecisionId: 'B-SMA-2026-11-02',
+            strategyId: P0sStrategyIds.sleeveB,
+            symbol: '133690',
+            side: OrderSide.buy,
+            sizing: const ShareSizing(3),
+            instrument: InstrumentKind.etf,
+          ),
+        ];
+        rig.at(_d2, 9, 10);
+        final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+        expect(rig.broker.submitCount, 0);
+        expect(
+          open.report!.batch!.outcomes.single.message,
+          startsWith('UNKNOWN_UNRESOLVED: '),
+        );
+      });
+
+      test('🔴 하루 주문 수 한도는 원장이 센 수로 막는다', () async {
+        final _Rig rig = await twoDays();
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[
+          for (int i = 0; i <= _limits.maxOrdersPerDay; i++)
+            OrderTarget(
+              logicalDecisionId: 'B-SMA-CAP-$i',
+              strategyId: P0sStrategyIds.sleeveB,
+              symbol: '${200000 + i}',
+              side: OrderSide.buy,
+              sizing: const ShareSizing(1),
+              instrument: InstrumentKind.etf,
+            ),
+        ];
+        rig.at(d3, 9, 10);
+        final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+        expect(rig.broker.submitCount, _limits.maxOrdersPerDay);
+        final ExecutionOutcome last = open.report!.batch!.outcomes.last;
+        expect(last.status, ExecutionStatus.rejected);
+        expect(last.message, startsWith('SAF-401'));
+      });
+
+      test('🔴 의도를 적은 뒤 킬스위치가 켜지면 SKIPPED 로 원장에 남는다 · 주문 0', () async {
+        final _Rig rig = await twoDays();
+        rig.ledger.failOn = (String method) {
+          if (method == 'insertIntent') rig.ledger.killSwitch = true;
+          return null;
+        };
+        rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[_potTarget()];
+        rig.at(d3, 9, 10);
+        await rig.jobs.runOpen();
+        expect(rig.broker.submitCount, 0);
+        expect(rig.ledger.records.values.last.status, IntentStatus.skipped);
+      });
+
+      test('🔴 지난 날 주문이 열려 있어도 다른 관문 · 기록은 원장 그대로다', () async {
+        // 관문 하나씩 세우고 열린 주문과 무관한 매수 하나를 낸다 → 그 관문의 까닭으로 거부.
+        for (final (void Function(FakeOrderLedger l) arm, String why)
+            in <(void Function(FakeOrderLedger), String)>[
+              ((FakeOrderLedger l) => l.killSwitch = true, 'KILL_SWITCH'),
+              (
+                (FakeOrderLedger l) => l.breaker = BreakerLevel.stopped,
+                'BREAKER_STOPPED',
+              ),
+              (
+                (FakeOrderLedger l) => l.flags.add(FlagIds.reconMismatch),
+                'SAF-407: RECON_MISMATCH',
+              ),
+              (
+                (FakeOrderLedger l) => l.journalMissingValue = true,
+                'SAF-407: JOURNAL_MISSING',
+              ),
+              (
+                (FakeOrderLedger l) => l.tierBUnjudgedValue = true,
+                'SAF-407: TIER_B_UNJUDGED',
+              ),
+              (
+                (FakeOrderLedger l) => l.registeredStrategies.clear(),
+                'SAF-406',
+              ),
+            ]) {
+          final _Rig rig = await twoDays();
+          arm(rig.ledger);
+          rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[_potTarget()];
+          rig.at(d3, 9, 10);
+          final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+          final ExecutionOutcome o = open.report!.batch!.outcomes.single;
+          expect((why, rig.broker.submitCount), (why, 0));
+          expect(o.status, ExecutionStatus.rejected);
+          expect(o.message, contains(why));
+        }
+        // 접수 뒤 기록 — 거절 · 결과 불명 · 판정 날짜도 원장까지 간다.
+        for (final (FakeSubmitStep step, IntentStatus status)
+            in <(FakeSubmitStep, IntentStatus)>[
+              (const FakeReject('40310000', '거절(시험)'), IntentStatus.rejected),
+              (const FakeUnknown(), IntentStatus.unknown),
+              (const FakeAccept(), IntentStatus.submitted),
+            ]) {
+          final _Rig rig = await twoDays();
+          rig.broker.script.add(step);
+          rig.targets.byDay[d3.yyyyMmDd] = <OrderTarget>[_potTarget()];
+          rig.at(d3, 9, 10);
+          await rig.jobs.runOpen();
+          expect(rig.ledger.records.values.last.status, status);
+          expect(rig.ledger.lastTierBDate, d3);
+        }
+      });
+
+      test('이월 상한(3세션) 안의 지난 날은 모두 본다', () async {
+        final _Rig rig = _Rig();
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+        rig.at(_d1, 9, 10);
+        await rig.jobs.runOpen();
+        const TradeDate later = TradeDate('2026-11-09'); // 세 세션 뒤(월)
+        rig.brokers['pension'] = FakeOrderBroker(orderDate: later);
+        rig.targets.byDay[later.yyyyMmDd] = <OrderTarget>[_target(1)];
+        rig.at(later, 9, 10);
+        final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+        expect(rig.broker.submitCount, 0);
+        expect(
+          open.report!.batch!.outcomes.single.message,
+          startsWith('UNKNOWN_UNRESOLVED: '),
+        );
+      });
     });
   });
 

@@ -4,8 +4,8 @@
 // 🔴 판정은 원주문 행으로 한다(취소 행 거름 — 07 §6-3). 체결 키 = R31 (a) 누적수량 — 같은 누적은 행을 만들지 않는다.
 // 🔴 일 마감(15:40 KST 뒤)에만 실효를 쓴다 — 잔여 > 0 인 원주문은 `EXPIRED`(취소가 아니다 · 취소 호출도 없다).
 //    장중 동기화(D10 «매도 → 체결조회»)는 같은 길을 타되 실효를 쓰지 않는다.
-// 🔴 일 마감 조회가 실패하면 이월하지 않는다 — 열린 의도를 UNKNOWN 으로 보낸다(04 §3-1 ③ ⑥). 접수했는데 조회에 원주문
-//    행이 없어도 UNKNOWN 이다(조용히 넘기지 않는다).
+// 🔴 일 마감 조회가 실패하면 이월하지 않는다 — 열린 채로 두고 다음 회차가 다시 묻는다(04 §3-1 ③ ⑥ · 🆕 R397 = 잡은 늘
+//    `keepOpenOnFailure` 로 부른다). 접수했는데 조회에 원주문 행이 없으면 UNKNOWN 이다(조용히 넘기지 않는다).
 // 🔵 이월(다음 날 의도) · UNKNOWN 해소는 E10e2 몫이다 — 여기는 실효 목록을 돌려줄 뿐이다.
 
 import 'package:decimal/decimal.dart';
@@ -266,8 +266,8 @@ class FillSyncReport {
 const Duration kDayEndCheckAfterKst = Duration(hours: 15, minutes: 40);
 
 /// 체결 동기화 — 계좌마다 그날 체결조회 → 판정 → 적용(R38 Z7). [dayEnd] 면 [nowUtc] 가 [tradeDate] 15:40 KST 뒤여야 한다.
-/// 🆕 R389 — [keepOpenOnFailure] = 지난 날의 마감을 마저 할 때: 조회 실패면 UNKNOWN 으로 보내지 않고 열린 채로 둔다(다음 회차가
-/// 다시 묻는다 · 실효로 쓰지 않으니 이월도 없다).
+/// 🆕 R389 — [keepOpenOnFailure] = 조회 실패면 UNKNOWN 으로 보내지 않고 열린 채로 둔다(다음 회차가 다시 묻는다 · 실효로 쓰지 않으니
+/// 이월도 없다) — 지난 날의 마감을 마저 할 때(R389)와 15:45 마감(🆕 R397 · 01 §8 미결 494)이 같이 쓴다.
 Future<FillSyncReport> runFillSync({
   required FillLedger ledger,
   required Map<String, OrderBroker> brokers,
