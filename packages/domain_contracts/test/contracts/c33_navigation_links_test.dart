@@ -147,13 +147,16 @@ void main() {
       // 🆕 v1.21 — 81 → 84(M5 3 · 01 §30).
       // 🆕 v1.32 — 84 → 85(`x5RepairTarget` · X5 정정 대상 · 01 §41 K248).
       // 🆕 v1.39 — 85 → 86(`m5Postmortem` · M5-4 postmortem · 01 §48 K345 · 맨 끝).
+      // 🆕 v1.59 — 86 → 87(`ledgerEvent` · L-4 입출금 · 분배금 기록 · 01 §67).
       //    🔴 개수가 바뀌면 01 · 04 셸 라우트 문단을 같은 PR 에서 고친다
       //    (셸은 `all` 을 전량 등록한다 — C-17·C-18 의 모집단이 곧 이 목록이다).
       expect(
         AppRoutes.all,
-        hasLength(86),
-        reason: '라우트 수가 계약(01 §48 · v1.39 = 86)과 다르다.',
+        hasLength(87),
+        reason: '라우트 수가 계약(01 §67 · v1.59 = 87)과 다르다.',
       );
+      expect(AppRoutes.all, contains(AppRoutes.ledgerEvent));
+      expect(AppRoutes.isRegistered(AppRoutes.ledgerEvent), isTrue);
       expect(AppRoutes.all, contains(AppRoutes.m5StoppedDecision));
       expect(AppRoutes.all, contains(AppRoutes.m5Pledge));
       expect(AppRoutes.all, contains(AppRoutes.m5RuleChangeGate));

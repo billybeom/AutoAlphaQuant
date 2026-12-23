@@ -177,4 +177,9 @@ abstract final class JournalLabels {
 
   /// A-3 계좌 필드 이름.
   static const String manualFillAccount = '계좌';
+
+  // ── 🆕 R393 — L-4 입출금 · 분배금 기록 ────────────────────────────────────
+
+  /// L-4 무효 확인에서 물러서는 버튼(나머지 글자 = 엔진).
+  static const String ledgerEventKeep = '그대로 두기';
 }

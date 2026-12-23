@@ -105,7 +105,9 @@ abstract interface class CommandApi {
 
   /// 🆕 v1.10 · ㊲ — 매매가 아닌데 원장을 바꾸는 사실(인출 · 분배금 · 기업행위 · 원천징수) 1건 ·
   /// `voidsEventId` 가 있으면 무효(상쇄만). 🔴 폰(operator) 전용 · 자동·안내 둘 다(설계 13 §8 R21 L3).
-  Future<CommandReceipt> recordLedgerEvent(LedgerEventRecord record);
+  /// 🆕 v1.59(01 §67 · K533) 인자 교체(구 `LedgerEventRecord record`) — 원문 [LedgerEventSubmission] · 와이어 [LedgerEventRecord] =
+  /// 구현(파싱 · 원 사건의 효력일 · 계좌 · 맥락) · 파싱 실패 · 빈칸 = 큐 적재 없는 rejected `INPUT_INVALID`.
+  Future<CommandReceipt> recordLedgerEvent(LedgerEventSubmission submission);
 
   /// 🆕 v1.12(01 §21 · K14 ⓐ) — 만료 확인 카드 「내일 다시」(폰 전용 · `AdviceItem.deferAvailable` 이 true 일 때만
   /// 버튼이 있다 · 02:947 «버튼은 명령을 직접 부르지 않는다» 의 예외 1건). 와이어 = [AdviceDeferConfirm](구현이 맥락을

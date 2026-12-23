@@ -62,6 +62,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         AppRoutes,
         CommandApi,
         DraftStore,
+        LedgerEventRepository,
         LedgerRepository,
         LedgerTrustRepository,
         OnboardingAction,
@@ -105,9 +106,11 @@ import 'package:ui_analytics/ui_analytics.dart'
 import 'package:ui_journal/journal_draft.dart'
     show
         JournalDraftForm,
+        LedgerEventForm,
         SelfReportForm,
         journalCommandApiProvider,
         journalDraftStoreProvider,
+        journalLedgerEventRepositoryProvider,
         journalSettingsActionsProvider;
 import 'package:ui_journal/ui_journal.dart'
     show
@@ -217,6 +220,7 @@ import 'operator_handover.dart';
 import 'operator_incident.dart';
 import 'operator_journal.dart';
 import 'operator_kill_switch.dart';
+import 'operator_ledger_event.dart';
 import 'operator_live_promotion.dart';
 import 'operator_migration.dart';
 import 'operator_onboarding.dart';
@@ -329,7 +333,15 @@ final Provider<OperatorCommandApi> operatorCommandApiProvider =
         ref.watch(operatorRuntimeProvider),
         // 🆕 E11q-q6 — 정기 실사 제출(L-3 · 같은 세션 장부).
         selfReport: ref.watch(operatorSelfReportProvider),
+        // 🆕 R393 — 입출금 · 분배금 기록 제출(L-4).
+        ledgerEvent: ref.watch(operatorLedgerEventProvider),
       ),
+    );
+
+/// 🆕 R393(미결 495) — `L-4` 입출금 · 분배금 기록(폼 · 제출 한 인스턴스).
+final Provider<OperatorLedgerEvent> operatorLedgerEventProvider =
+    Provider<OperatorLedgerEvent>(
+      (Ref ref) => OperatorLedgerEvent(ref.watch(operatorRuntimeProvider)),
     );
 
 /// 🆕 E11q-q6 — `L-3` 정기 실사(세션 장부 · 세션 VM · 제출 — 한 인스턴스: 보유 · 일지 가림이 같은 장부를 읽는다 ·
@@ -1112,6 +1124,8 @@ Widget _handbookIndex(Map<String, String> _) => const HandbookContents();
 
 Widget _ledgerRepairs(Map<String, String> _) => const LedgerRepairs();
 
+Widget _ledgerEvent(Map<String, String> _) => const LedgerEventForm();
+
 Widget _ledgerSelfReport(Map<String, String> p) {
   final String m = p['yyyyMm'] ?? '';
   final String alias = p['accountAlias'] ?? '';
@@ -1132,6 +1146,8 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
   // 🆕 E11p3d-3a(R111) — 원장 대조 · 수리 기록(실물 = `SqliteLedgerRepository` · 같은 원장).
   AppRoutes.ledgerDiffs: _ledgerDiffs,
   AppRoutes.ledgerRepairs: _ledgerRepairs,
+  // 🆕 R393(미결 495) — M6 L-4 입출금 · 분배금 기록(더보기 «운영» 카드 목적지 · 쓰기 = `OperatorCommandApi.recordLedgerEvent`).
+  AppRoutes.ledgerEvent: _ledgerEvent,
   // 🆕 E11q-q6 — M6 L-3 정기 실사(그 달 · 그 계좌 · 세션 = 이 폰 · 가드 = 투자 안내 전용 — `SELF_AUDIT_DUE` 알림 ·
   //    L-1 자가 보고 대조 행 · 실사 결과 «다음 계좌» 목적지).
   AppRoutes.ledgerSelfReport: _ledgerSelfReport,
@@ -1459,6 +1475,11 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
     (Ref ref) => OperatorLedgerTrustRepository(
       selfReport: ref.watch(operatorSelfReportProvider),
     ) as LedgerTrustRepository,
+  ),
+  // 🆕 R393 — L-4 입력 폼(제출 = 위 명령 API 한 인스턴스).
+  journalLedgerEventRepositoryProvider.overrideWith(
+    (Ref ref) =>
+        ref.watch(operatorLedgerEventProvider) as LedgerEventRepository,
   ),
   journalSettingsActionsProvider.overrideWith(
     (Ref ref) => OperatorSelfReportActions(

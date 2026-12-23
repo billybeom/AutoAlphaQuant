@@ -1,10 +1,12 @@
 // lib/src/shell_scaffold.dart
 //
-// ShellRoot · ShellBandOverlay · (private) _ShellNavigator · _PhoneHome ·
-// _JournalTab · _PlanTab · _WebFrame · _WebBody · _shellAlertsProvider.
+// ShellRoot · ShellBandOverlay · (private) _ShellNavigator · _PhoneBack ·
+// _TabBack · _PhoneHome · _JournalTab · _PlanTab · _WebFrame · _WebBody · _shellAlertsProvider.
 //
 // 🔴 도는 곳: Scaffold·AppBar·SafeArea·Navigator·MaterialPageRoute 소유(셸 몫).
 // 🔴 본문 위젯(ui_journal 등) import 없음 — ShellRouteBodies 레지스트리로만.
+
+import 'dart:async';
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
@@ -56,7 +58,9 @@ class ShellRoot extends ConsumerWidget {
     if (f != null) {
       return switch (ref.watch(shellPlatformProvider)) {
         ShellPlatform.androidOperator ||
-        ShellPlatform.iosViewer => const _ShellNavigator(home: _PhoneHome()),
+        ShellPlatform.iosViewer => const _PhoneBack(
+          child: _ShellNavigator(home: _TabBack(child: _PhoneHome())),
+        ),
         ShellPlatform.web => const _WebFrame(
           child: _ShellNavigator(home: _WebBody()),
         ),
@@ -85,6 +89,46 @@ class _ShellNavigator extends ConsumerWidget {
       key: ref.watch(shellNavigatorKeyProvider),
       onGenerateRoute: (RouteSettings s) =>
           MaterialPageRoute<void>(builder: (BuildContext c) => home),
+    );
+  }
+}
+
+// ── System back (phone) ────────────────────────────────────────────────────────
+
+/// 시스템 뒤로(버튼 · 밀기)를 셸 내비게이터에 건넨다 — 왼쪽 위 화살표와 같은 차례로 걷는다.
+///
+/// 🔴 시스템 뒤로는 바깥(MaterialApp) 내비게이터에만 온다 — 이것이 없으면 셸에 쌓인 화면을 두고 앱이 내려간다.
+class _PhoneBack extends ConsumerWidget {
+  const _PhoneBack({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final GlobalKey<NavigatorState> key = ref.watch(shellNavigatorKeyProvider);
+    return NavigatorPopHandler<void>(
+      onPopWithResult: (void _) => unawaited(key.currentState?.maybePop()),
+      child: child,
+    );
+  }
+}
+
+/// 걷을 화면이 없을 때의 뒤로 — 다른 탭 = 홈 탭으로 · 홈 탭 = 앱을 내린다(안드로이드 몫).
+class _TabBack extends ConsumerWidget {
+  const _TabBack({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopScope<void>(
+      canPop: ref.watch(shellTabIndexProvider) == 0,
+      onPopInvokedWithResult: (bool didPop, void _) {
+        if (!didPop) {
+          ref.read(shellTabIndexProvider.notifier).state = 0;
+        }
+      },
+      child: child,
     );
   }
 }

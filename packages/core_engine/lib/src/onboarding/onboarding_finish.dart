@@ -94,7 +94,7 @@ const GateBadge _order = GateBadge(
 
 GateBadge _unknown(String code, String what) => GateBadge(
   code: code,
-  label: '$what을 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.',
+  label: '$what 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.',
   state: GateState.unknown,
 );
 
@@ -131,7 +131,7 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
         : !v2
         ? _order
         : f.biometricSigned == null
-        ? _unknown('BIOMETRIC_SIGN', '생체 서명 상태')
+        ? _unknown('BIOMETRIC_SIGN', '생체 서명 상태를')
         : null,
     lines: const <String>[],
     slotId: !v3 && v2 && f.biometricSigned != null
@@ -171,7 +171,7 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
     gate: v5
         ? null
         : f.recoveryCardDone == null
-        ? _unknown('RECOVERY_CARD', '복구 카드 상태')
+        ? _unknown('RECOVERY_CARD', '복구 카드 상태를')
         : !v4
         ? _order
         : null,
@@ -216,7 +216,11 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
         case OperatingMode.advisory:
           final String? alias = f.advisoryOpeningAlias;
           if (alias == null) {
-            gate6 = _unknown('OPENING_ACCOUNT', '시작 금액을 적을 계좌');
+            gate6 = const GateBadge(
+              code: 'OPENING_ACCOUNT',
+              label: '투자 안내 방식으로는 아직 모의 운영을 시작할 수 없습니다. 지금은 «자동으로 맡기기»로만 시작할 수 있습니다.',
+              state: GateState.unknown,
+            );
           } else {
             link = LinkAction(
               label: '시작할 때의 보유·현금 적기',

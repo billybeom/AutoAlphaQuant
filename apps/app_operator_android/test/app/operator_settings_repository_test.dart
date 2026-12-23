@@ -587,44 +587,49 @@ void main() {
 
   // ── 🆕 R301(미결 290) — 런북 목록 · 핸드북 · 기기 점검으로 가는 길 ─────────────
 
-  test('🔴 R301 — 조립 레지스트리의 본문 = 세 카드가 선다(길) · 본문이 없는 조립 = 부재', () async {
-    rt.view.value = viewOf(files.sim);
-    final SettingsHomeVm vm = await OperatorSettingsRepository(
-      rt,
-      hasBody: kOperatorRouteBodies.byPattern.containsKey,
-    ).home();
-    for (final (String code, String title, String route)
-        in <(String, String, String)>[
-          ('SET_RUNBOOKS', '대응 절차 목록', AppRoutes.opsRunbooks),
-          ('SET_HANDBOOK', '핸드북', AppRoutes.handbookIndex),
-          ('SET_DEVICE_RISK', '기기 점검', AppRoutes.opsDeviceRisk),
-        ]) {
-      expect(
-        cardOf(vm, code),
-        SettingsCard(
-          code: code,
-          title: title,
-          level: UiLevel.info,
-          route: route,
-        ),
-        reason: code,
-      );
-      expect(
-        cardOf(
-          await OperatorSettingsRepository(rt, hasBody: onlyS02).home(),
-          code,
-        ),
-        isNull,
-        reason: code,
-      );
-    }
-    // 장애 때 = 더보기 맨 위(일반 설정 본문이 아직 없다 → 문서 두 줄이 첫 묶음).
-    expect(vm.groups.first.label, '일반');
-    expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
-      '대응 절차 목록',
-      '핸드북',
-    ]);
-  });
+  test(
+    '🔴 R301 · R393 — 조립 레지스트리의 본문 = 네 카드가 선다(길) · 본문이 없는 조립 = 부재',
+    () async {
+      rt.view.value = viewOf(files.sim);
+      final SettingsHomeVm vm = await OperatorSettingsRepository(
+        rt,
+        hasBody: kOperatorRouteBodies.byPattern.containsKey,
+      ).home();
+      for (final (String code, String title, String route)
+          in <(String, String, String)>[
+            ('SET_RUNBOOKS', '대응 절차 목록', AppRoutes.opsRunbooks),
+            ('SET_HANDBOOK', '핸드북', AppRoutes.handbookIndex),
+            ('SET_DEVICE_RISK', '기기 점검', AppRoutes.opsDeviceRisk),
+            // 🆕 R393(미결 495) — 입출금 · 분배금 기록.
+            ('SET_LEDGER_EVENT', '입출금 · 분배금 기록', AppRoutes.ledgerEvent),
+          ]) {
+        expect(
+          cardOf(vm, code),
+          SettingsCard(
+            code: code,
+            title: title,
+            level: UiLevel.info,
+            route: route,
+          ),
+          reason: code,
+        );
+        expect(
+          cardOf(
+            await OperatorSettingsRepository(rt, hasBody: onlyS02).home(),
+            code,
+          ),
+          isNull,
+          reason: code,
+        );
+      }
+      // 장애 때 = 더보기 맨 위(일반 설정 본문이 아직 없다 → 문서 두 줄이 첫 묶음).
+      expect(vm.groups.first.label, '일반');
+      expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
+        '대응 절차 목록',
+        '핸드북',
+      ]);
+    },
+  );
 
   test(
     '🔴 다시 낸다 — 월 납입 기록(화면 상태 원장) · 키 검증 기록(sim 진척) · 같은 값은 다시 내지 않는다',

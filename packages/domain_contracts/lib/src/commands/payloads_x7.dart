@@ -9,6 +9,7 @@
 // (§5-4 표는 기존 5종 계열과 이 8종을 한 표로 적는다 — 파일만 크기 규약상 나눴다.)
 // 🆕 v1.21(01 §30) — `KillChecklistAck.activation` + `KillActivationRecord`(카드 ④ 발동 뒤 기록 · 와이어 · 한 명령).
 // 🆕 v1.22(01 §31 · K60) — `KillChecklistSubmission`(«화면 제출» · `confirmKillChecklist` 인자 · 와이어 = 구현).
+// 🆕 v1.59(01 §67 · K533) — `LedgerEventSubmission`(«화면 제출» · `recordLedgerEvent` 인자 · 와이어 = 구현).
 
 import 'package:decimal/decimal.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -364,6 +365,39 @@ abstract class SelfReportSubmission with _$SelfReportSubmission {
       _$SelfReportSubmissionFromJson(json);
 }
 
+/// `L-4` 제출(→ 와이어 [LedgerEventRecord]) — 🆕 v1.59(01 §67 · K533).
+///
+/// 🔴 [voidsEventId] 가 있으면 «무효»다 — 나머지 값 칸은 보내지 않는다(구현이 원 사건의 효력일 · 계좌를 붙인다).
+///    정정 = 무효 + 새 기록 두 번(와이어 규칙 그대로).
+/// 🔴 금액은 사람이 친 원문이다(쉼표 허용) · 파싱 = 구현. 빈칸을 0 으로 바꾸지 않는다([taxText] 빈칸 = «모름» · '0' = 「없음」).
+@freezed
+abstract class LedgerEventSubmission with _$LedgerEventSubmission {
+  const factory LedgerEventSubmission({
+    required LedgerEventKind kind,
+
+    /// `TradeDateOption.date` 그대로. null = 고르지 않음(구현이 `INPUT_INVALID` 로 말한다).
+    @TradeDateConverter() TradeDate? effectiveDate,
+
+    /// `AccountOption.alias` 그대로.
+    String? accountAlias,
+
+    /// `SymbolOption.symbol` 그대로(칸이 없는 종류 = null).
+    String? symbol,
+    @Default('') String amountText,
+    @Default('') String taxText,
+    @Default('') String noteText,
+
+    /// non-null = 그 사건의 무효.
+    String? voidsEventId,
+
+    /// 사람이 누른 재제출 선택지의 `CommandReceipt.retryCode` 누적(`A-3` 과 같은 규칙 · 구현이 `duplicateAck` 로 옮긴다).
+    @Default(<String>[]) List<String> retryCodes,
+  }) = _LedgerEventSubmission;
+
+  factory LedgerEventSubmission.fromJson(Map<String, dynamic> json) =>
+      _$LedgerEventSubmissionFromJson(json);
+}
+
 /// 🆕 v1.12 와이어 — 만료 확인 카드 「내일 다시」(G-86 · K14 ⓐ). 엔진 = `advice_transition(cause_code='DEFER_CONFIRM')` 1행.
 /// 🔴 이미 한 번 미룬 안내(두 기기·두 번 탭) = 거부 `DEFER_ALREADY_USED`. 🔴 폰(operator) 전용 · 초안 영구 제외.
 @freezed
@@ -377,10 +411,8 @@ abstract class AdviceDeferConfirm with _$AdviceDeferConfirm {
       _$AdviceDeferConfirmFromJson(json);
 }
 
-// ⏸ `LedgerEventRecord` — 🔴 **결정 ㊲ 채택 시에만** 신설한다(J-6 · A-15).
-//    이름은 확정됐고 **코드는 만들지 않는다**. 채택되지 않으면 인출·분배금·기업행위·
-//    원천징수가 원장 밖에 남아 현금 추정이 단조적으로 어긋나고 그 위에서 안내 수량이
-//    계산된다 — 그 사실을 여기 주석으로 남겨 둔다.
+// 🔵 v1.59(01 §67) — `LedgerEventRecord` 의 엔진 · 화면이 생겼다(출금 · 분배금 · 원천징수 · 무효). 🔴 기업행위(분할 · 병합)는
+//    보유 수량 투영이 아직 없다 — 엔진이 `CORPORATE_ACTION_UNSUPPORTED` 로 돌려준다(01 §8 미결 498).
 
 /// 🆕 v1.10 · X7 ㊲ — **매매가 아닌데 원장을 바꾸는 사실** 1건(인출 · 분배금 · 기업행위 · 원천징수).
 ///

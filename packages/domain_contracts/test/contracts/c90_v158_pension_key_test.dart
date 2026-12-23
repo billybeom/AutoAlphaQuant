@@ -37,19 +37,17 @@ const List<String> _s02 = <String>[
 
 void main() {
   group('C-90 계약 v1.58 (01 §66)', () {
-    test(
-      'C-90 ① 판 · 표본 — 1.58.0 · 421(신설 1 · 개정 5 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
-      () {
-        expect(contractVersion, '1.58.0');
-        expect(FixturePaths.all, hasLength(421));
-        expect(allFixtureFilesOnDisk(), hasLength(421));
-        for (final String path in FixturePaths.all) {
-          final Map<String, Object?> meta =
-              _env(path)['meta']! as Map<String, Object?>;
-          expect(meta['contract_version'], contractVersion, reason: path);
-        }
-      },
-    );
+    // 🔵 v1.59(01 §67) — 판 글자 · 수 고정 = 최신 창 시험(C-91 ①)만.
+    test('C-90 ① 판 · 표본 — 1.58.0 이상 · 421 이상(신설 1 · 개정 5 · 나머지 버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.58.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(421));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
 
     test('C-90 ② 사전 — 세트 · 자리 하나씩 · 한 도메인 · 자리 = «SECRET_» + 세트', () {
       const String kind = CredentialKindCodes.kisPension;

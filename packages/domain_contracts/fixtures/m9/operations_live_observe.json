@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.58.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-14T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -30,7 +30,7 @@
         "explain_line": "규칙이 정한 대로 앱이 주문을 냅니다. 관찰 중에는 주문을 내지 않습니다.",
         "options": [
           { "mode": "AUTO_TRADE", "title": "자동으로 맡기기", "body": "규칙이 정한 대로 앱이 직접 주문을 냅니다.", "prep_line": "증권사 주문 권한이 필요하고, 새벽마다 앱이 자동으로 작업합니다.", "honesty_line": "사람이 할 일은 줄지만, 폰이 멈추면 매매도 모두 멈춥니다." },
-          { "mode": "ADVISORY", "title": "안내만 받기", "body": "무엇을 사고팔지 앱이 알려 주고, 주문은 직접 냅니다.", "prep_line": "잔고 읽기 권한만 있으면 됩니다.", "honesty_line": "직접 주문하다 보면 빠뜨리거나 골라서 따르게 됩니다. 안내와 실제 매매의 차이는 기록으로 남습니다." }
+          { "mode": "ADVISORY", "title": "안내만 받기", "body": "무엇을 사고팔지 앱이 알려 주고, 주문은 직접 냅니다.", "prep_line": "시세 조회용 KIS 앱키가 필요합니다.", "honesty_line": "직접 주문하다 보면 빠뜨리거나 골라서 따르게 됩니다. 안내와 실제 매매의 차이는 기록으로 남습니다." }
         ],
         "trust": { "grade": "RECONCILED", "level": "OK", "label": "증권사 잔고 대조 일치", "consequence_line": "오늘 07:02 잔고 대조에서 차이 0건입니다.", "upgrade_hint": null, "last_verified_on": "2026-08-31", "action_deep_link": null },
         "switch_gates": [
