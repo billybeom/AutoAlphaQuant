@@ -217,6 +217,29 @@ void main() {
     expect(src().wizard().reasonCode, SimToAutoCodes.safetyBlock);
   });
 
+  test('🔴 풀린 차단 플래그 = 판정 입력 아님 — 행은 남아도 막지 않고, 다시 서면 막는다(미결 500 ⓐ)', () {
+    simStarted();
+    seedOpening(sim, RunMode.simInternal, clock: clock, hash: hash);
+    sim.execute(
+      'INSERT INTO trading_block (flag_id, set_at, reason, cleared_at, cleared_by) VALUES (?, ?, ?, ?, ?)',
+      <Object?>[
+        FlagIds.resumeIncomplete,
+        _iso(_t0),
+        'x',
+        _iso(_t0),
+        'auto:RESUME',
+      ],
+    );
+    List<String> flags() =>
+        src().facts(trustedNowUtc: _t0, session: null).blockingFlags;
+    expect(flags(), isEmpty);
+    expect(src().wizard().reasonCode, isNot(SimToAutoCodes.safetyBlock));
+
+    sim.execute('UPDATE trading_block SET cleared_at = NULL');
+    expect(flags(), <String>[FlagIds.resumeIncomplete]);
+    expect(src().wizard().reasonCode, SimToAutoCodes.safetyBlock);
+  });
+
   test('킬스위치 켜짐 = 판정 입력(모의 파일 `kill_switch_state`)', () {
     simStarted();
     expect(

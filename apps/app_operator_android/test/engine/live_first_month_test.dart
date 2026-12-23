@@ -5,7 +5,7 @@
 // 가짜 = 시계 · 시세(날짜로만 정해지는 연습 값) · 원격 리스 · 바깥 감시 · KIS 서버([_Kis] — 계좌 셋 · 바깥 망 0 · 진짜 키 0).
 //
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 500~502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 501 · 502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
 //    실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 금액만 본다.
 
@@ -1042,10 +1042,6 @@ void _expectSilentMonth(_Phone p) {
   );
 }
 
-/// 풀린 거래 멈춤 행을 지운다 — 미결 500 을 고친 셈 친다.
-void dropClearedFlags(Database db) =>
-    db.execute('DELETE FROM trading_block WHERE cleared_at IS NOT NULL');
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late OperationsConfig ops;
@@ -1090,12 +1086,9 @@ void main() {
     return trialDir = p.seal();
   }
 
-  /// 위저드를 [start] 에 시작한 폰.
-  ///
-  /// 🔴 풀린 거래 멈춤 행을 지우고 시작한다 — 미결 500(ⓐ)을 고친 셈 친다(그대로면 아래 첫 시험처럼 시작하지 못한다).
+  /// 위저드를 [start] 에 시작한 폰(체험 ④ 의 풀린 재개 행이 남아 있는 원장 그대로).
   Future<_Phone> wizard(DateTime start) async {
     final _Phone p = await from(await trial(), kst(2027, 1, 26, 10, 0));
-    dropClearedFlags(p.files.sim);
     await p.alarmsUntil(start);
     final ActionResult r = await p.startHandover();
     expect(r.reasonCode, isNull, reason: r.headline);
@@ -1146,7 +1139,7 @@ void main() {
   });
 
   test(
-    '🔴 결함(미결 500 ⓐ) — 재개를 한 번 겪은 모의 원장은 체험을 다 채워도 실전 전환을 시작하지 못한다',
+    '🔴 재개를 한 번 겪어 풀린 멈춤 행이 남은 모의 원장도 체험을 다 채우면 실전 전환을 시작한다(미결 500 ⓐ)',
     () async {
       final _Phone p = await from(await trial(), kst(2027, 1, 26, 10, 0));
       // 체험 다섯은 다 찼고, 서 있는 거래 멈춤도 없다 — 풀린 재개 행 하나만 남아 있다.
@@ -1159,17 +1152,11 @@ void main() {
           <Object?>['RESUME_INCOMPLETE', 'auto:RESUME'],
         ],
       );
-      final ActionResult r = await p.startHandover();
-      knownDefect(
-        '500 ⓐ',
-        want: () => expect(r.reasonCode, isNull),
-        now: () {
-          expect(r.reasonCode, SimToAutoCodes.safetyBlock);
-          expect(p.files.liveIfExists(), isNull);
-        },
-      );
-      // 그 행만 없으면 시작된다 — 막은 것은 그 행 하나다.
-      dropClearedFlags(p.files.sim);
+      // 같은 행이 다시 서 있으면 시작하지 못한다.
+      p.files.sim.execute('UPDATE trading_block SET cleared_at = NULL');
+      expect((await p.startHandover()).reasonCode, SimToAutoCodes.safetyBlock);
+      expect(p.files.liveIfExists(), isNull);
+      p.files.sim.execute("UPDATE trading_block SET cleared_at = '2026-12-26'");
       expect((await p.startHandover()).reasonCode, isNull);
     },
     timeout: Timeout.none,
@@ -1492,21 +1479,16 @@ void main() {
     timeout: Timeout.none,
   );
 
-  test('🔴 결함(미결 500 ⓑ) — 관찰 중 하루 꺼지면 무결일 이틀을 다시 채워도 실주문을 켤 수 없다', () async {
+  test('🔴 관찰 중 하루 꺼져도 무결일 이틀을 다시 채우면 실주문을 켤 수 있다(미결 500 ⓑ)', () async {
     final _Phone p = await wizard(kst(2027, 1, 26, 10, 30));
     await p.alarmsUntil(kst(2027, 1, 27, 17, 0));
     expect((await p.commitHandover()).reasonCode, isNull);
     await p.alarmsUntil(kst(2027, 1, 27, 21, 0));
     await p.offUntil(kst(2027, 1, 29, 6, 30));
     await p.alarmsUntil(kst(2027, 2, 1, 16, 0));
+    // 서 있는 멈춤은 없고 풀린 재개 행만 남아 있다.
     expect(p.flags(), isEmpty);
-    final ActionResult r = await p.promote();
-    knownDefect(
-      '500 ⓑ',
-      want: () => expect(r.reasonCode, isNull),
-      now: () => expect(r.reasonCode, 'LIVE_OBSERVATION_TRADING_BLOCK'),
-    );
-    dropClearedFlags(p.live);
+    expect(p.count('trading_block'), 1);
     expect((await p.promote()).reasonCode, isNull);
   }, timeout: Timeout.none);
 }
