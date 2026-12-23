@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,10 +17,10 @@
       "headline": "기존 계정에서 다시 시작합니다",
       "login_slot_id": null,
       "ledger_lines": [
-        "구 폰: 거실 폰(Android)",
+        "기존 폰: 거실 폰(Android)",
         "마지막 접속: 확인하지 못함"
       ],
-      "lease_gate": { "code": "X3_LEASE", "label": "리스 상태를 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다", "state": "UNKNOWN", "blocked_reason_code": null },
+      "lease_gate": { "code": "X3_LEASE", "label": "운영 권한 상태를 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.", "state": "UNKNOWN", "blocked_reason_code": null },
       "branches": [],
       "inherit_notice": null
     }

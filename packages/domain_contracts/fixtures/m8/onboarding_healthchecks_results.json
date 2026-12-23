@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -26,7 +26,7 @@
       "action_run_id": "ar_hc_02",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "API key 와 Ping key 를 모두 붙여 넣으십시오.",
+      "headline": "API key와 Ping key를 모두 붙여 넣으세요.",
       "reason_code": "HEALTHCHECKS_INPUT_EMPTY",
       "handoff_route": null,
       "retryable": false
@@ -35,7 +35,7 @@
       "action_run_id": "ar_hc_03",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하십시오.",
+      "headline": "붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하세요.",
       "reason_code": "HEALTHCHECKS_INPUT_WHITESPACE",
       "handoff_route": null,
       "retryable": false
@@ -44,7 +44,7 @@
       "action_run_id": "ar_hc_04",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "API key 꼴이 아닙니다. API Access 화면의 키를 그대로 복사하십시오.",
+      "headline": "API key 형식이 아닙니다. API Access 화면의 키를 그대로 복사하세요.",
       "reason_code": "HEALTHCHECKS_API_KEY_INVALID",
       "handoff_route": null,
       "retryable": false
@@ -53,7 +53,7 @@
       "action_run_id": "ar_hc_05",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "Ping key 꼴이 아닙니다. API Access 화면의 키를 그대로 복사하십시오.",
+      "headline": "Ping key 형식이 아닙니다. API Access 화면의 키를 그대로 복사하세요.",
       "reason_code": "HEALTHCHECKS_PING_KEY_INVALID",
       "handoff_route": null,
       "retryable": false
@@ -62,7 +62,7 @@
       "action_run_id": "ar_hc_06",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.",
+      "headline": "키가 거절되었습니다. API Access 화면에서 키를 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_UNAUTHORIZED",
       "handoff_route": null,
       "retryable": false
@@ -71,7 +71,7 @@
       "action_run_id": "ar_hc_07",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "읽기 전용 키입니다. 읽기쓰기 API key 를 만들어 붙여 넣으십시오.",
+      "headline": "읽기 전용 키입니다. 읽기쓰기 API key를 만들어 붙여 넣으세요.",
       "reason_code": "HEALTHCHECKS_READ_ONLY_KEY",
       "handoff_route": null,
       "retryable": false
@@ -80,7 +80,7 @@
       "action_run_id": "ar_hc_08",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 확인하십시오.",
+      "headline": "체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_CHECK_LIMIT",
       "handoff_route": null,
       "retryable": false
@@ -89,7 +89,7 @@
       "action_run_id": "ar_hc_09",
       "id": "CONNECTION_TEST",
       "level": "WATCH",
-      "headline": "시도가 너무 잦습니다. 잠시 뒤 다시 확인하십시오.",
+      "headline": "시도가 너무 잦습니다. 잠시 뒤 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_RATE_LIMITED",
       "handoff_route": null,
       "retryable": true
@@ -98,7 +98,7 @@
       "action_run_id": "ar_hc_10",
       "id": "CONNECTION_TEST",
       "level": "WATCH",
-      "headline": "서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하십시오.",
+      "headline": "서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_SERVER_ERROR",
       "handoff_route": null,
       "retryable": true
@@ -107,7 +107,7 @@
       "action_run_id": "ar_hc_11",
       "id": "CONNECTION_TEST",
       "level": "BLOCKED",
-      "headline": "예상하지 못한 응답입니다. 잠시 뒤 다시 확인하십시오.",
+      "headline": "예상하지 못한 응답입니다. 잠시 뒤 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_BAD_RESPONSE",
       "handoff_route": null,
       "retryable": false
@@ -116,7 +116,7 @@
       "action_run_id": "ar_hc_12",
       "id": "CONNECTION_TEST",
       "level": "WATCH",
-      "headline": "연결되지 않았습니다. 망을 확인한 뒤 다시 확인하십시오.",
+      "headline": "연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 확인하세요.",
       "reason_code": "HEALTHCHECKS_NETWORK",
       "handoff_route": null,
       "retryable": true

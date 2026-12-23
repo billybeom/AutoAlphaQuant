@@ -438,7 +438,7 @@ void main() {
       expect(
         held.listNotice,
         const DeviceListNotice(
-          text: '조회 기기 목록은 12-08 09:00 에 읽은 것입니다. 지금은 읽지 못했습니다. $_network',
+          text: '조회 기기 목록은 12-08 09:00에 읽은 것입니다. 지금은 읽지 못했습니다. $_network',
           level: UiLevel.watch,
         ),
       );

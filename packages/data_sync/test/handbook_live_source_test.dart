@@ -95,7 +95,7 @@ void main() {
     expect(
       r.value,
       const HandbookLiveValue(
-        label: '금 비중 15% — 감시선 20% 안쪽입니다.',
+        label: '금 비중 15%: 감시 기준 20% 안입니다.',
         level: UiLevel.ok,
       ),
     );
@@ -112,7 +112,7 @@ void main() {
     expect(
       r.value,
       const HandbookLiveValue(
-        label: '금 비중 26.1% — 감시선 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
+        label: '금 비중 26.1%: 감시 기준 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
         level: UiLevel.watch,
       ),
     );
@@ -128,7 +128,7 @@ void main() {
     );
     expect(
       live(setup: P0sWarnSetup())[HandbookLiveKeys.goldCap]!.value.label,
-      '금 비중 15% — 감시선 20% 안쪽입니다.',
+      '금 비중 15%: 감시 기준 20% 안입니다.',
     );
   });
 

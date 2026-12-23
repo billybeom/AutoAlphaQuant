@@ -174,7 +174,7 @@ void main() {
     final LivePromotionOutcome o = promote();
     expect(o.ok, isTrue);
     expect(o.decisionId, 'PROMOTE-20270114-180000');
-    expect(o.headline, '실전 집행으로 올렸습니다 — 다음 회차부터 실제 주문을 냅니다.');
+    expect(o.headline, '실제 주문을 켰습니다. 다음 주문부터 실제로 나갑니다.');
     final Row d = live.select(
       'SELECT * FROM decision_log WHERE reason_code = ?',
       <Object?>[kLivePromotionReasonCode],
@@ -243,7 +243,7 @@ void main() {
       ]) {
         final LivePromotionOutcome o = promote(lease: v);
         expect(o.reasonCode, 'LEASE_INVALID');
-        expect(o.headline, '이 기기의 발주권(리스)을 확인할 수 없어 올리지 않았습니다.');
+        expect(o.headline, '이 기기의 주문 권한을 확인할 수 없어 실제 주문을 켜지 않았습니다.');
         nothingWritten();
       }
     });
@@ -256,7 +256,7 @@ void main() {
           LivePromotionCodes.configUnavailable,
           reason: because,
         );
-        expect(o.headline, startsWith('지금 운영 설정을 읽지 못해 올리지 않았습니다'));
+        expect(o.headline, startsWith('지금 운영 설정을 읽지 못해 실제 주문을 켜지 않았습니다'));
         nothingWritten();
       }
 
@@ -287,7 +287,7 @@ void main() {
       expect(o.ok, isFalse);
       expect(o.decisionId, isNull);
       expect(o.reasonCode, LivePromotionCodes.biometricUnavailable);
-      expect(o.headline, '생체 확인이 없어 올리지 않았습니다.');
+      expect(o.headline, '생체 인증을 하지 않아 실제 주문을 켜지 않았습니다.');
       nothingWritten();
     });
 
@@ -295,7 +295,7 @@ void main() {
       clock.at = _k('2027-01-13', 18);
       final LivePromotionOutcome o = promote();
       expect(o.reasonCode, 'LIVE_OBSERVATION_NOT_ENOUGH_DAYS');
-      expect(o.headline, '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)');
+      expect(o.headline, '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)');
       nothingWritten();
     });
 
@@ -386,7 +386,7 @@ void main() {
     );
     final LivePromotionOutcome o = promote();
     expect(o.reasonCode, LivePromotionCodes.rolledBack);
-    expect(o.headline, '실전 집행으로 올리지 못했습니다 — 바뀐 것은 없습니다. 다시 시도해 주세요.');
+    expect(o.headline, '실제 주문을 켜지 못했습니다. 바뀐 내용은 없습니다. 다시 시도해 주세요.');
     expect(_count(live, 'decision_log'), 2, reason: '개시 + 미리 넣은 충돌 행');
     expect(_count(live, 'mode_transition'), 1);
     expect(modes().current()!.execPolicy, ExecPolicy.dryRun);

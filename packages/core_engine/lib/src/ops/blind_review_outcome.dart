@@ -78,13 +78,13 @@ abstract final class BlindReviewOutcomeTexts {
   static const String hidden = '결과: 숨김';
 
   /// ⓑ.
-  static const String noFill = '체결 없음 — 결과 없음';
+  static const String noFill = '체결이 없어 결과 없음';
 
   /// ⓒ.
-  static const String uncountable = '셀 수 없음 — 결과 미확정';
+  static const String uncountable = '계산할 수 없어 결과 미확정';
 
   /// ⓓ(표본 `blind_review_card_revealed_open`).
-  static const String open = '미청산 — 결과 미확정';
+  static const String open = '아직 팔지 않아 결과 미확정';
 
   /// ⓔ(표본 «결과: 수익률 +0.6% · 보유 12거래일»).
   static String closed(String pctText, int sessions) =>

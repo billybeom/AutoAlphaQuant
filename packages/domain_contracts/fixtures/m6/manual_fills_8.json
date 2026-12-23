@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -37,17 +37,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0001", "intent_id": "i_mf_0001", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "연금저축",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-24", "authored_at": "2026-08-24T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-24", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0001",
       "as_of": { "observed_at": "2026-08-24T09:30:00Z", "trade_date": "2026-08-24", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-24" },
       "advice_id": "ad_0006"
@@ -76,17 +76,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0002", "intent_id": "i_mf_0002", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "연금저축",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-25", "authored_at": "2026-08-25T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-25", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0002",
       "as_of": { "observed_at": "2026-08-25T09:30:00Z", "trade_date": "2026-08-25", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-25" },
       "advice_id": "ad_0007"
@@ -115,17 +115,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0003", "intent_id": "i_mf_0003", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "일반",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-26", "authored_at": "2026-08-26T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-26", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0003",
       "as_of": { "observed_at": "2026-08-26T09:30:00Z", "trade_date": "2026-08-26", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-26" }
     },
@@ -153,17 +153,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0004", "intent_id": "i_mf_0004", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "일반",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-27", "authored_at": "2026-08-27T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-27", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0004",
       "as_of": { "observed_at": "2026-08-27T09:30:00Z", "trade_date": "2026-08-27", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-27" },
       "advice_id": "ad_0008"
@@ -192,17 +192,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0005", "intent_id": "i_mf_0005", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "연금저축",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-28", "authored_at": "2026-08-28T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-28", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0005",
       "as_of": { "observed_at": "2026-08-28T09:30:00Z", "trade_date": "2026-08-28", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-28" }
     },
@@ -215,7 +215,7 @@
       "symbol_label": "379810 KODEX 미국S&P500",
       "sleeve": "B",
       "side": "BUY",
-      "side_label": "역분개",
+      "side_label": "취소 기록",
       "quantity": -8,
       "price": "17420",
       "commission": "-120",
@@ -225,12 +225,12 @@
       "commission_text": "−120원",
       "tax_text": "0원",
       "status": "REVERSED",
-      "status_label": "상쇄됨",
+      "status_label": "취소됨",
       "status_tone": "CAUTION",
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0006", "intent_id": "i_mf_0006", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": true, "label": "정정으로 상쇄된 기록", "kind_code": "FILL_AMENDED", "journal_id": "mf_0002" },
@@ -240,7 +240,7 @@
       "backdate": { "trade_date": "2026-08-25", "authored_at": "2026-08-25T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-25", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0006",
       "as_of": { "observed_at": "2026-08-25T09:30:00Z", "trade_date": "2026-08-25", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-25" },
       "advice_id": "ad_0007"
@@ -254,7 +254,7 @@
       "symbol_label": "379810 KODEX 미국S&P500",
       "sleeve": "B",
       "side": "BUY",
-      "side_label": "재기재",
+      "side_label": "다시 적은 기록",
       "quantity": 11,
       "price": "17510",
       "commission": "165",
@@ -264,12 +264,12 @@
       "commission_text": "165원",
       "tax_text": "0원",
       "status": "RESTATED",
-      "status_label": "재기재됨",
+      "status_label": "다시 적음",
       "status_tone": "CAUTION",
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0007", "intent_id": "i_mf_0007", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": true, "label": "정정으로 다시 적은 기록", "kind_code": "FILL_AMENDED", "journal_id": "mf_0002" },
@@ -279,7 +279,7 @@
       "backdate": { "trade_date": "2026-08-25", "authored_at": "2026-08-25T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-25", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0007",
       "as_of": { "observed_at": "2026-08-25T09:30:00Z", "trade_date": "2026-08-25", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-25" },
       "advice_id": "ad_0007"
@@ -308,10 +308,10 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0008", "intent_id": "i_mf_0008", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "3거래일 소급 기록", "kind_code": "BACKDATED_FILL" },
+      "deviation": { "is_deviation": true, "label": "3거래일 지나서 기록", "kind_code": "BACKDATED_FILL" },
       "account_alias": "일반",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
@@ -320,14 +320,14 @@
         "authored_at": "2026-08-26T11:40:00Z",
         "backdate_trading_days": 3,
         "is_backdated": true,
-        "label": "3거래일 소급 기록",
+        "label": "3거래일 지나서 기록",
         "price_range_source_date": "2026-08-21",
         "crosses_closed_period": true,
         "closed_period_note": "마감된 월을 넘는 소급입니다. 월간 리포트에 각주가 붙습니다."
       },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0008",
       "as_of": { "observed_at": "2026-08-21T09:30:00Z", "trade_date": "2026-08-21", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-21" }
     }

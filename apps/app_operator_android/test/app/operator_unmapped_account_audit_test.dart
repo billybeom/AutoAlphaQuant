@@ -230,7 +230,7 @@ void main() {
     expect(flagged(), isTrue);
     expect(
       resultOf(now, '연금저축', '2026-09').diffs.single.deltaLabel,
-      contains('원장 0'),
+      contains('장부 0'),
     );
     expect(links(now), <String>['aaq://ledger/self-report/2026-10/연금저축']);
   });

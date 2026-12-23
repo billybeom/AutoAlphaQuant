@@ -44,7 +44,7 @@ abstract final class LivePromotionCodes {
 const String kLivePromotionReasonCode = 'LIVE_EXECUTE_PROMOTION';
 
 /// 승격 결정의 `decision_log.reason`(엔진 문구).
-const String kLivePromotionReason = '실전 집행 승격 — 관찰 뒤 생체 1회';
+const String kLivePromotionReason = '실제 주문 켜기: 관찰을 마친 뒤 생체 인증 1회';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -94,21 +94,22 @@ String? livePromotionReject({
 
 /// 엔진 머리말 — [code] = null 이면 성공 · 관찰 막힘이면 칩 문구([LiveObservationReport.promotionLabel]).
 String livePromotionHeadline(String? code, {LiveObservationReport? report}) {
-  if (code == null) return '실전 집행으로 올렸습니다 — 다음 회차부터 실제 주문을 냅니다.';
+  if (code == null) return '실제 주문을 켰습니다. 다음 주문부터 실제로 나갑니다.';
   for (final LiveObservationBlock b in LiveObservationBlock.values) {
     if (b.code == code) {
-      return report?.promotionLabel ?? '승격 불가 — 관찰 조건을 아직 채우지 못했습니다';
+      return report?.promotionLabel ?? '실제 주문을 켤 수 없습니다. 관찰 조건을 아직 채우지 못했습니다.';
     }
   }
   return switch (code) {
-    LivePromotionCodes.biometricUnavailable => '생체 확인이 없어 올리지 않았습니다.',
-    LivePromotionCodes.sessionInvalid => '확인 세션이 열려 있지 않거나 만료돼 올리지 않았습니다.',
-    LivePromotionCodes.notObserving => '실전 관찰 중이 아니라 올릴 것이 없습니다.',
-    LivePromotionCodes.notAutoTrade => '자동 매매가 아니라 올리지 않았습니다.',
-    LivePromotionCodes.clockBehind => '기기 시각이 관찰 시작보다 앞서 올리지 않았습니다.',
-    kLeaseInvalidCode => '이 기기의 발주권(리스)을 확인할 수 없어 올리지 않았습니다.',
+    LivePromotionCodes.biometricUnavailable => '생체 인증을 하지 않아 실제 주문을 켜지 않았습니다.',
+    LivePromotionCodes.sessionInvalid => '인증이 없거나 만료되어 실제 주문을 켜지 않았습니다.',
+    LivePromotionCodes.notObserving => '실전 관찰 중일 때만 실제 주문을 켤 수 있습니다.',
+    LivePromotionCodes.notAutoTrade => '자동 매매 방식이 아니어서 실제 주문을 켜지 않았습니다.',
+    LivePromotionCodes.clockBehind =>
+      '기기 시각이 관찰 시작 시각보다 앞서 있어 실제 주문을 켜지 않았습니다.',
+    kLeaseInvalidCode => '이 기기의 주문 권한을 확인할 수 없어 실제 주문을 켜지 않았습니다.',
     LivePromotionCodes.configUnavailable =>
-      '지금 운영 설정을 읽지 못해 올리지 않았습니다 — 바뀐 것은 없습니다. 설정 화면에서 설정을 먼저 확인하십시오.',
-    _ => '실전 집행으로 올리지 못했습니다 — 바뀐 것은 없습니다. 다시 시도해 주세요.',
+      '지금 운영 설정을 읽지 못해 실제 주문을 켜지 않았습니다. 바뀐 내용은 없습니다. 설정 화면에서 설정을 먼저 확인하세요.',
+    _ => '실제 주문을 켜지 못했습니다. 바뀐 내용은 없습니다. 다시 시도해 주세요.',
   };
 }

@@ -43,113 +43,114 @@ import 'self_report.dart'
 /// 해소 게이트 글자표(표본 `m5/self_audit_resolve_*` · `m5/held_review_results` 문장 꼴 — «(합성)» 없이).
 abstract final class SelfAuditResolveTexts {
   /// 머리 — 플래그 섬.
-  static const String headlineFlag = '신규 진입 안내가 멈춰 있습니다 — 원장 실사가 필요합니다';
+  static const String headlineFlag = '새로 사라는 안내가 멈춰 있습니다. 잔고 점검이 필요합니다.';
 
   /// 머리 — 보관 명령 · 무결성 점검 중.
-  static String headlineHeldBlocked(int n) => '보관된 명령 $n건 — 무결성 점검 중';
+  static String headlineHeldBlocked(int n) => '보관된 요청 $n건: 장부 점검 중';
 
   /// 머리 — 보관 명령 · 확정 기다림.
-  static String headlineHeld(int n) => '보관된 명령 $n건 — 확정을 기다립니다';
+  static String headlineHeld(int n) => '보관된 요청 $n건: 확정을 기다립니다';
 
   /// 머리 — 열린 자가 보고 차이.
-  static String headlineDiffs(int n) => '열린 자가 보고 차이 $n건 — 다음 실사에서 맞으면 닫힙니다';
+  static String headlineDiffs(int n) => '직접 보고한 잔고 차이 $n건 · 다음 점검에서 맞으면 해결됩니다';
 
   /// 머리 — 해소할 것 없음.
-  static const String headlineClear = '원장 실사로 해소할 것이 없습니다';
+  static const String headlineClear = '잔고 점검으로 해결할 문제가 없습니다';
 
   /// 플래그 줄 — «09-01부터».
   static String flagLine(String mmDd) =>
-      '원장 미검증 · $mmDd부터 · 청산 · 방어 안내는 그대로 냅니다';
+      '$mmDd부터 장부가 확인되지 않은 상태입니다. 매도와 방어 자산 안내는 그대로 보냅니다.';
 
   /// 플래그 줄 — 없음.
-  static const String flagNone = '원장 미검증 표식이 없습니다';
+  static const String flagNone = '장부가 확인되지 않았다는 표시가 없습니다';
 
   /// 해제 규칙(수동 해제 0).
   static const String releaseRule =
-      '대응 계좌의 실사가 모두 0오차로 통과하면 엔진이 스스로 풉니다 · 수동 해제는 없습니다';
+      '연결된 계좌를 모두 점검해 차이가 0이면 자동으로 풀립니다. 직접 풀 수는 없습니다.';
 
   /// 🆕 R392 해제 규칙 — 대응에서 빠진 계좌에 열린 차이가 남음(그 계좌를 이름으로 — «대응 계좌»만 적으면 다 마쳤는데 왜 안 풀리는지 모른다).
   static String releaseRuleLeftover(List<String> aliases) =>
-      '대응 계좌의 실사가 모두 0오차로 통과하고, 대응에서 빠진 '
-      '${aliases.map(SelfReportTexts.account).join(' · ')}의 열린 차이도 실사로 닫혀야 엔진이 스스로 풉니다 · '
-      '수동 해제는 없습니다';
+      '연결된 계좌를 모두 점검해 차이가 0이고, 연결에서 빠진 '
+      '${aliases.map(SelfReportTexts.account).join(' · ')}의 남은 차이도 '
+      '점검으로 해결되어야 자동으로 풀립니다. 직접 풀 수는 없습니다.';
 
   /// 미처리 갭.
   static String unprocessedGap(int n) => n == 0
-      ? '미처리 갭 — 0거래일'
-      : '미처리 갭 — 기록 없이 닫힌 안내 뒤 $n거래일(안내가 없던 날은 세지 않습니다)';
+      ? '기록하지 않은 안내: 0거래일'
+      : '기록하지 않은 안내: 기록 없이 끝난 안내부터 $n거래일(안내가 없던 날은 빼고 셉니다)';
 
   /// 미처리 갭 — 신뢰 시각 · 달력 모름.
   static const String unprocessedUnknown =
-      '미처리 갭 — 신뢰 시각이나 거래일 달력을 확인하지 못해 세지 않았습니다';
+      '기록하지 않은 안내: 정확한 시각이나 거래일 달력을 확인하지 못해 세지 않았습니다';
 
   /// 실사 갭 — 가장 큰 계좌.
   static String auditGap(String alias, int days) =>
-      '실사 갭 — ${SelfReportTexts.account(alias)} 마지막 실사 뒤 $days일';
+      '잔고 점검 간격: ${SelfReportTexts.account(alias)} 마지막 잔고 점검 뒤 $days일';
 
   /// 실사 갭 — 기록 0.
-  static const String auditGapNone = '실사 갭 — 아직 실사 기록이 없습니다';
+  static const String auditGapNone = '잔고 점검 간격: 아직 잔고 점검 기록이 없습니다';
 
   /// 실사 갭 — 신뢰 시각 모름.
-  static const String auditGapUnknown = '실사 갭 — 신뢰 시각을 확인하지 못해 세지 않았습니다';
+  static const String auditGapUnknown = '잔고 점검 간격: 정확한 시각을 확인하지 못해 세지 않았습니다';
 
   /// 열린 차이 없음.
-  static const String diffsEmpty = '열린 자가 보고 차이가 없습니다';
+  static const String diffsEmpty = '해결되지 않은 잔고 차이가 없습니다';
 
   /// 실사 링크 «연금저축 계좌 실사 하기».
   static String auditLink(String alias) =>
-      '${SelfReportTexts.account(alias)} 실사 하기';
+      '${SelfReportTexts.account(alias)} 잔고 점검 하기';
 
   /// 보관 명령 없음.
-  static const String heldEmpty = '보관된 명령이 없습니다';
+  static const String heldEmpty = '보관된 요청이 없습니다';
 
   /// 확정 막힘(무결성 점검 중).
-  static const String heldBlocked = '원장 무결성 점검이 끝나야 확정할 수 있습니다';
+  static const String heldBlocked = '장부 점검이 끝나야 확정할 수 있습니다';
 
   /// 확정 버튼.
-  static String confirm(int n) => '보관된 명령 $n건 확정';
+  static String confirm(int n) => '보관된 요청 $n건 확정';
 
   /// 보관 행 상태 글자(`CommandState` 짝).
-  static const String heldState = '보관 — 무결성 점검 뒤 확정';
+  static const String heldState = '보관: 장부 점검 뒤 확정';
 
   /// 보관 행 접수 시각 «2026-09-02 10:14 접수».
   static String receivedAt(String kstMinute) => '$kstMinute 접수';
 
   /// 보관 행 요약 — 수신함은 원문을 남기지 않는다(지문만 · 🔴 «초안에 있다» · «처리된다» 를 지어내지 않는다).
-  static const String heldSummary = '원문은 원장에 없습니다 — 접수 사실과 지문만 남아 있습니다';
+  static const String heldSummary = '요청의 원래 내용은 장부에 없고, 접수했다는 기록만 남아 있습니다';
 
   /// 확정 막힘 — 다시 처리할 수 있는지 확인되지 않은 명령이 있다(계약 v1.43 K382 · K386 · 표본 `self_audit_resolve_held_not_replayable`).
   static const String heldNotReady =
-      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정할 수 없습니다 · 보관된 명령은 그대로 남습니다';
+      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정할 수 없습니다. 보관된 요청은 그대로 남습니다.';
 
   /// 결과 — 같은 까닭(표본 `held_review_results` 다섯째 행).
   static const String notReplayable =
-      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다';
+      '다시 처리할 수 있는지 확인되지 않은 명령이 있어 확정하지 않았습니다. 보관된 요청은 그대로 남습니다.';
 
   /// 결과 — 생체 확인을 하지 못함.
   static const String biometricUnavailable =
-      '생체 확인을 하지 못해 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다';
+      '생체 인증을 하지 못해 확정하지 않았습니다. 보관된 요청은 그대로 남습니다.';
 
   /// 머리 — 보관 명령 · 확정 막힘.
-  static String headlineHeldNotReady(int n) => '보관된 명령 $n건 — 아직 확정할 수 없습니다';
+  static String headlineHeldNotReady(int n) => '보관된 요청 $n건: 아직 확정할 수 없습니다';
 
   /// 확정 뒤 수신함 상태 글자(`RECEIVED`).
   static String confirmedState(String kstMinute) =>
-      '접수됨 — $kstMinute 보관 확정 · 같은 명령의 원문이 다시 들어오면 처리합니다';
+      '접수됨: $kstMinute 보관 확정 · 같은 요청이 다시 들어오면 처리합니다';
 
   /// 결과 — 확정.
   static String confirmed(int n) =>
-      '보관된 명령 $n건을 접수로 되돌렸습니다 — 같은 명령의 원문이 다시 들어와야 처리됩니다';
+      '보관된 요청 $n건을 접수로 되돌렸습니다. 같은 요청이 다시 들어와야 처리됩니다.';
 
   /// 결과 — 그 사이 묶음이 바뀜.
-  static const String stale = '그 사이 보관 명령이 바뀌었습니다 — 화면을 다시 읽고 확정하십시오';
+  static const String stale = '그사이 보관된 요청이 바뀌었습니다. 화면을 다시 열고 확정하세요.';
 
   /// 결과 — 인자 꼴.
-  static const String argsInvalid = '확정 요청의 꼴이 맞지 않습니다 — 화면의 확정 버튼만 받습니다';
+  static const String argsInvalid =
+      '확정 요청의 형식이 맞지 않습니다. 화면의 확정 버튼으로만 할 수 있습니다.';
 
   /// 플래그 `trading_block.reason`(발동 까닭 — 원장 글자).
   static String raiseReason(int gap, int threshold) =>
-      '미처리 갭 $gap거래일 — 강등 문턱 $threshold거래일 이상';
+      '안내를 기록하지 않은 지 $gap거래일 · $threshold거래일부터 신뢰 등급이 내려갑니다';
 
   /// 명령 종류 글자(모르는 종류 = 일반 글자).
   static String kindLabel(String kindWire) {
@@ -157,23 +158,23 @@ abstract final class SelfAuditResolveTexts {
       if (k.wire == kindWire) {
         return switch (k) {
           CommandKind.killSwitchActivate => '킬스위치 발동',
-          CommandKind.journalDraft => '사전 저널 기록',
+          CommandKind.journalDraft => '사전 일지 기록',
           CommandKind.blindReviewScore => '사후 리뷰 점수',
           CommandKind.disclosureView => '공시 열람 기록',
           CommandKind.depositRegister => '실입금 등록',
-          CommandKind.manualFillRecord => '수기 체결 기록',
-          CommandKind.manualFillAmend => '수기 체결 정정',
-          CommandKind.manualFillVoid => '수기 체결 무효',
+          CommandKind.manualFillRecord => '체결 직접 기록',
+          CommandKind.manualFillAmend => '직접 기록한 체결 정정',
+          CommandKind.manualFillVoid => '직접 기록한 체결 무효',
           CommandKind.adviceSkip => '안내 미이행 기록',
-          CommandKind.selfReportBalance => '정기 실사 제출',
+          CommandKind.selfReportBalance => '정기 잔고 점검 제출',
           CommandKind.alertAck => '알림 확인',
           CommandKind.killChecklistConfirm => '킬스위치 점검 확인',
-          CommandKind.ledgerEventRecord => '원장 사건 기록',
+          CommandKind.ledgerEventRecord => '장부 사건 기록',
           CommandKind.adviceDeferConfirm => '만료 확인 미루기',
         };
       }
     }
-    return '기록 명령';
+    return '기록 요청';
   }
 }
 
@@ -664,7 +665,7 @@ SelfAuditResolveVm selfAuditResolveVmOf({
       tradeDate: TradeDate(today),
       source: AsOfSource.localSqlite,
       staleAfter: kSelfReportStaleAfter,
-      label: '실사 기준 ${kstMinuteText(nowUtc)}',
+      label: '잔고 점검 기준 ${kstMinuteText(nowUtc)}',
     ),
   );
 }

@@ -33,7 +33,7 @@ void main() {
     );
     expect(
       biometricSignResultText(BiometricOutcome.unavailable),
-      '생체 확인을 할 수 없어 진행하지 않았습니다.',
+      '생체 인증을 할 수 없어 진행하지 않았습니다.',
     );
     expect(kBiometricSignKind, 'ONBOARDING_BIOMETRIC_SIGN');
   });

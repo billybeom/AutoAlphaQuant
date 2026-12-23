@@ -47,7 +47,7 @@ BlockFlag _flag(String id) => BlockFlag.fromJson(<String, Object?>{
   'label': '$id 플래그',
   'set_at': '2026-08-28T01:00:00Z',
   'clear_route': 'WIZARD_ONLY',
-  'clear_instruction': '해소 안내',
+  'clear_instruction': '해결 안내',
 });
 
 final DateTime _now = DateTime.utc(2026, 8, 31, 21, 5);
@@ -188,7 +188,7 @@ void main() {
       final DepositPlan p = plans['한도 소진 — B 제외']!;
       expect(_shares(p), <SleeveId, Decimal>{SleeveId.a: _d('20000')});
       expect(p.residualKrwCash, _d('80000'));
-      expect(p.residualKrwCashText, '8만원은 원화 현금으로 대기합니다(다음 리밸런싱 재원).');
+      expect(p.residualKrwCashText, '8만원은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).');
       expect(p.orderDrafts, isEmpty);
       expect(p.ordersEmptyText, DepositPlanTexts.ordersEmpty);
       expect(p.costs.totalText, DepositPlanTexts.costNone);
@@ -267,7 +267,7 @@ void main() {
           SleeveId.c: _d('160001'),
         });
         expect(p.residualKrwCash, Decimal.one);
-        expect(p.residualKrwCashText, '1원은 원화 현금으로 대기합니다(다음 리밸런싱 재원).');
+        expect(p.residualKrwCashText, '1원은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).');
       },
     );
 

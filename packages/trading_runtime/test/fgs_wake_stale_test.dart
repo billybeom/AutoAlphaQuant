@@ -17,7 +17,7 @@ void main() {
   group('글자', () {
     test('🔴 모드를 모르면 «모드 모름» · 계약 글자 그대로 · ACT · ops_status · 탭 = 감시 보드', () {
       final FgsNotice n = buildFgsWakeStaleNotice();
-      expect(n.text, '모드 모름 · 마지막 상태를 새로 쓰지 못했습니다');
+      expect(n.text, '모드 모름 · 최신 상태를 저장하지 못했습니다');
       expect(n.level, UiLevel.act);
       expect(n.channel, FgsChannel.opsStatus);
       expect(n.link, AppRoutes.opsWatchdog);
@@ -49,7 +49,7 @@ void main() {
           mode: (run: RunMode.live, op: OperatingMode.autoTrade),
         ),
       ]) {
-        for (final String w in <String>['정상', '대사', '리밸런싱']) {
+        for (final String w in <String>['정상', '잔고 대조', '리밸런싱']) {
           expect(n.text, isNot(contains(w)));
         }
       }

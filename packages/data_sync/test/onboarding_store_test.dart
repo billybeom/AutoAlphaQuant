@@ -214,7 +214,7 @@ void main() {
       expect(declare(s).ok, isTrue);
       final OnboardingOutcome o = declare(s, cash: '20000000');
       expect(o.reasonCode, SimOpeningCodes.alreadyDeclared);
-      expect(o.headline, contains('폐기'));
+      expect(o.headline, contains('지우고 새로 시작'));
       expect(_count(sim, 'decision_log'), 1);
       expect(_count(sim, 'cash_flow'), 2);
     });
@@ -282,7 +282,7 @@ void main() {
       final OnboardingOutcome o = s.dryRunStart(card: _card);
       expect(o.ok, isTrue);
       expect(o.headline, contains('정기 리밸런싱'));
-      expect(o.headline, contains('현금으로 기다립니다'));
+      expect(o.headline, contains('현금으로 둡니다'));
       final ResultSet m = sim.select(
         'SELECT axis, mode, exec_policy, decision_id FROM mode_transition',
       );
@@ -412,7 +412,7 @@ void main() {
       );
       final OnboardingOutcome o = s.dryRunStart(card: _card);
       expect(o.reasonCode, OnboardingResultCodes.dryRunStartRolledBack);
-      expect(o.headline, contains('바뀐 것은 없습니다'));
+      expect(o.headline, contains('바뀐 내용은 없습니다'));
       expect(_count(sim, 'mode_transition'), 0);
       expect(_count(sim, 'strategy_state_log'), 0);
       expect(_count(sim, 'strategy_state_current'), 1);

@@ -49,11 +49,11 @@ void main() {
 
     test('C-89 ② 글자 고정 — 머리 1 · 뜻과 할 일 4', () {
       expect(_texts, <String>[
-        '다음 알람을 걸지 못했습니다',
+        '다음 알람을 설정하지 못했습니다',
         '이대로면 정해진 시각에 작업이 시작되지 않습니다.',
-        '운영 폰에서 앱을 열면 다시 겁니다. 그래도 남으면 폰을 다시 켜 주세요.',
+        '운영 폰에서 앱을 열면 다시 설정합니다. 그래도 이 표시가 남으면 폰을 다시 켜 주세요.',
         '다음 시각을 정하지 못한 작업',
-        '앱을 새 판으로 올려 주세요.',
+        '앱을 새 버전으로 올려 주세요.',
       ]);
     });
 
@@ -81,8 +81,8 @@ void main() {
       () {
         expect(EngineWakeText.alarmNotSetTodo, contains('앱을 열면'));
         expect(EngineWakeText.alarmNotSetTodo, contains('폰을 다시 켜'));
-        expect(EngineWakeText.alarmNotSetTodo, isNot(contains('새 판')));
-        expect(EngineWakeText.alarmUnplannedTodo, contains('새 판'));
+        expect(EngineWakeText.alarmNotSetTodo, isNot(contains('새 버전')));
+        expect(EngineWakeText.alarmUnplannedTodo, contains('새 버전'));
         expect(EngineWakeText.alarmUnplannedTodo, isNot(contains('다시 켜')));
       },
     );

@@ -202,11 +202,11 @@ void main() {
       recon('rc-$d', _k(d, 9, 20), matched: true);
     }
     clock.at = _k('2027-01-13', 18);
-    expect(judge().promotionLabel, '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)');
+    expect(judge().promotionLabel, '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)');
     clock.at = _k('2027-01-14', 18);
     final LiveObservationReport ok = judge();
     expect(ok.promotionAvailable, isTrue);
-    expect(ok.vm!.progressText, '무결 거래일 2/2');
+    expect(ok.vm!.progressText, '정상 거래일 2/2');
 
     unknownIntent('i1', 'UNKNOWN');
     expect(judge().block, LiveObservationBlock.unknownOrders);

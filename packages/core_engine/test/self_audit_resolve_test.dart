@@ -47,7 +47,7 @@ StoredLedgerDiff _diff(
     'account': alias,
     'candidates': kSelfReportDiffCandidates,
   }),
-  deltaLabel: '133690 수량 −3주 (원장 245 / 자가 보고 242)',
+  deltaLabel: '133690 수량 −3주 (장부 245 / 자가 보고 242)',
   severity: DiffSeverity.observational,
   status: status,
   detectedAtUtc: DateTime.utc(2026, 8, 31, 3, 10),
@@ -73,8 +73,8 @@ void main() {
       () {
         final LedgerDiffRow r = ledgerDiffRowOf(_diff('ld_sr_1'));
         expect(r.route, RepairRoute.auto);
-        expect(r.routeLabel, '다음 실사로 해소');
-        expect(r.actionLink?.label, '실사 결과 보기');
+        expect(r.routeLabel, '다음 잔고 점검으로 해결');
+        expect(r.actionLink?.label, '잔고 점검 결과 보기');
         expect(r.actionLink?.deepLink, 'aaq://ledger/self-report/2026-08/연금저축');
         expect(r.actionLink!.deepLink, isNot(contains('repair-wizard')));
       },
@@ -86,7 +86,7 @@ void main() {
         _diff('b', status: DiffStatus.resolved),
       );
       expect(closed.actionLink, isNull);
-      expect(closed.routeLabel, '다음 실사로 해소');
+      expect(closed.routeLabel, '다음 잔고 점검으로 해결');
       expect(ledgerDiffRowOf(_diff('c', alias: 'a/b')).actionLink, isNull);
       final StoredLedgerDiff noAlias = StoredLedgerDiff(
         diffId: 'd',
@@ -120,7 +120,7 @@ void main() {
         cashSkipped: null,
       );
       expect(res.diffs.single.actionLink, isNull);
-      expect(res.diffs.single.routeLabel, '다음 실사로 해소');
+      expect(res.diffs.single.routeLabel, '다음 잔고 점검으로 해결');
       expect(res.resolveLink?.deepLink, AppRoutes.m5SelfAuditResolve);
     });
 
@@ -332,8 +332,8 @@ void main() {
         auditGap: const SelfAuditGap('일반', 63),
       );
       expect(l, <String>[
-        '미처리 갭 — 기록 없이 닫힌 안내 뒤 6거래일(안내가 없던 날은 세지 않습니다)',
-        '실사 갭 — 일반 계좌 마지막 실사 뒤 63일',
+        '기록하지 않은 안내: 기록 없이 끝난 안내부터 6거래일(안내가 없던 날은 빼고 셉니다)',
+        '잔고 점검 간격: 일반 계좌 마지막 잔고 점검 뒤 63일',
       ]);
       expect(
         selfAuditCounterLinesOf(
@@ -342,7 +342,7 @@ void main() {
           unprocessed: 0,
           auditGap: null,
         ),
-        <String>['미처리 갭 — 0거래일', '실사 갭 — 아직 실사 기록이 없습니다'],
+        <String>['기록하지 않은 안내: 0거래일', '잔고 점검 간격: 아직 잔고 점검 기록이 없습니다'],
       );
       expect(
         selfAuditCounterLinesOf(
@@ -578,7 +578,7 @@ void main() {
     test('🔴 R392 해제 규칙 문장 — 빠진 계좌에 열린 차이가 남았으면 그 계좌를 이름으로 · 없으면 그대로', () {
       expect(
         SelfAuditResolveTexts.releaseRuleLeftover(const <String>['옛가', '옛나']),
-        '대응 계좌의 실사가 모두 0오차로 통과하고, 대응에서 빠진 옛가 계좌 · 옛나 계좌의 열린 차이도 실사로 닫혀야 엔진이 스스로 풉니다 · 수동 해제는 없습니다',
+        '연결된 계좌를 모두 점검해 차이가 0이고, 연결에서 빠진 옛가 계좌 · 옛나 계좌의 남은 차이도 점검으로 해결되어야 자동으로 풀립니다. 직접 풀 수는 없습니다.',
       );
       String rule(List<String> leftover) => selfAuditResolveVmOf(
         leftoverAccounts: leftover,
@@ -887,7 +887,7 @@ void main() {
             const <String, TradeDate>{'연금저축': TradeDate('2026-09-30')},
             const <String, TradeDate>{'연금저축': TradeDate('2026-09-30')},
           ),
-          <String>['일반 계좌 실사 하기 aaq://ledger/self-report/2026-09/일반'],
+          <String>['일반 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-09/일반'],
         );
         // 0오차라도 기준일이 발동일 앞이면 = 아직 필요하다.
         expect(
@@ -901,7 +901,7 @@ void main() {
               '연금저축': TradeDate('2026-09-30'),
             },
           ),
-          <String>['일반 계좌 실사 하기 aaq://ledger/self-report/2026-09/일반'],
+          <String>['일반 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-09/일반'],
         );
         // 발동 앞 기준일만 실사 = 해제에 필요한 첫 달 그대로 · 그 달을 차이로 마쳤으면 = 다음 달(같은 달 다시 실사 없음).
         expect(
@@ -910,8 +910,8 @@ void main() {
             '연금저축': TradeDate('2026-09-30'),
           }),
           <String>[
-            '일반 계좌 실사 하기 aaq://ledger/self-report/2026-09/일반',
-            '연금저축 계좌 실사 하기 aaq://ledger/self-report/2026-10/연금저축',
+            '일반 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-09/일반',
+            '연금저축 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-10/연금저축',
           ],
         );
         expect(
@@ -933,14 +933,14 @@ void main() {
             '일반': TradeDate('2026-10-30'),
             '연금저축': TradeDate('2026-09-30'),
           }),
-          <String>['일반 계좌 실사 하기 aaq://ledger/self-report/2026-11/일반'],
+          <String>['일반 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-11/일반'],
         );
         expect(links(both, both, open: const <String>{'연금저축'}), <String>[
-          '연금저축 계좌 실사 하기 aaq://ledger/self-report/2026-10/연금저축',
+          '연금저축 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-10/연금저축',
         ]);
         // 🔴 R392 — 대응에서 빠진 계좌의 열린 차이 = 그 계좌의 링크(닫을 길 · 미결 282).
         expect(links(both, both, open: const <String>{'옛계좌'}), <String>[
-          '옛계좌 계좌 실사 하기 aaq://ledger/self-report/2026-09/옛계좌',
+          '옛계좌 계좌 잔고 점검 하기 aaq://ledger/self-report/2026-09/옛계좌',
         ]);
       },
     );
@@ -1047,7 +1047,7 @@ void main() {
       );
       expect(
         got.first.headline,
-        '보관된 명령 1건을 접수로 되돌렸습니다 — 같은 명령의 원문이 다시 들어와야 처리됩니다',
+        '보관된 요청 1건을 접수로 되돌렸습니다. 같은 요청이 다시 들어와야 처리됩니다.',
       );
       final SafetyActionResult bio = heldReviewResultOf(
         actionRunId: 'x',
@@ -1059,7 +1059,7 @@ void main() {
           UiLevel.blocked,
           'BIOMETRIC_UNAVAILABLE',
           false,
-          '생체 확인을 하지 못해 확정하지 않았습니다 — 보관된 명령은 그대로 남습니다',
+          '생체 인증을 하지 못해 확정하지 않았습니다. 보관된 요청은 그대로 남습니다.',
         ),
       );
       expect(
@@ -1070,21 +1070,21 @@ void main() {
 
     test('보관 행 글자 = 종류 · 요약(원문 없음 — 초안 · 처리를 지어내지 않는다) · 접수 시각 · 상태', () {
       final HeldCommandRow r = heldCommandRowOf(_held('cmd_a', 14));
-      expect(r.kindLabel, '수기 체결 기록');
+      expect(r.kindLabel, '체결 직접 기록');
       expect(r.receivedAtText, '2026-09-02 10:14 접수');
-      expect(r.stateLabel, '보관 — 무결성 점검 뒤 확정');
+      expect(r.stateLabel, '보관: 장부 점검 뒤 확정');
       for (final CommandKind k in CommandKind.values) {
         final HeldCommandRow h = heldCommandRowOf(_held('k', 1, kind: k.wire));
-        expect(h.summaryText, '원문은 원장에 없습니다 — 접수 사실과 지문만 남아 있습니다');
+        expect(h.summaryText, '요청의 원래 내용은 장부에 없고, 접수했다는 기록만 남아 있습니다');
         expect(h.summaryText, isNot(contains('초안')));
       }
       expect(
         SelfAuditResolveTexts.kindLabel('SELF_REPORT_BALANCE'),
-        '정기 실사 제출',
+        '정기 잔고 점검 제출',
       );
-      expect(SelfAuditResolveTexts.kindLabel('NOT_A_KIND'), '기록 명령');
+      expect(SelfAuditResolveTexts.kindLabel('NOT_A_KIND'), '기록 요청');
       for (final CommandKind k in CommandKind.values) {
-        expect(SelfAuditResolveTexts.kindLabel(k.wire), isNot('기록 명령'));
+        expect(SelfAuditResolveTexts.kindLabel(k.wire), isNot('기록 요청'));
       }
     });
   });
@@ -1111,7 +1111,7 @@ void main() {
       for (final LinkAction l in v.auditLinks) {
         expect(l.deepLink, startsWith('aaq://ledger/self-report/'));
       }
-      expect(v.releaseRuleText, contains('수동 해제는 없습니다'));
+      expect(v.releaseRuleText, contains('직접 풀 수는 없습니다'));
     }
 
     test('표본 open 꼴 — 플래그 · 카운터 2 · 차이(수량 → 현금) · 실사 링크 · 보관 1 · 확정', () {
@@ -1136,7 +1136,7 @@ void main() {
         ],
         auditLinks: const <LinkAction>[
           LinkAction(
-            label: '일반 계좌 실사 하기',
+            label: '일반 계좌 잔고 점검 하기',
             deepLink: 'aaq://ledger/self-report/2026-09/일반',
           ),
         ],
@@ -1191,7 +1191,7 @@ void main() {
         ),
         want.auditLinks,
       );
-      expect(v.asOf.label, '실사 기준 2026-09-01 18:00');
+      expect(v.asOf.label, '잔고 점검 기준 2026-09-01 18:00');
       expect(v.asOf.label, want.asOf.label);
       expect(v.asOf.staleAfter, want.asOf.staleAfter);
     });
@@ -1282,13 +1282,13 @@ void main() {
       final SelfAuditResolveVm heldOnly = vm(
         held: <StoredHeldCommand>[_held('a', 1)],
       );
-      expect(heldOnly.headline, '보관된 명령 1건 — 확정을 기다립니다');
+      expect(heldOnly.headline, '보관된 요청 1건: 확정을 기다립니다');
       expect(heldOnly.level, UiLevel.watch);
-      expect(heldOnly.confirmHeld?.label, '보관된 명령 1건 확정');
+      expect(heldOnly.confirmHeld?.label, '보관된 요청 1건 확정');
       final SelfAuditResolveVm diffOnly = vm(
         diffs: <StoredLedgerDiff>[_diff('d')],
       );
-      expect(diffOnly.headline, '열린 자가 보고 차이 1건 — 다음 실사에서 맞으면 닫힙니다');
+      expect(diffOnly.headline, '직접 보고한 잔고 차이 1건 · 다음 점검에서 맞으면 해결됩니다');
       expect(diffOnly.level, UiLevel.watch);
       final SelfAuditResolveVm flagged = vm(
         flag: DateTime.utc(2026, 9, 1, 0, 30),
@@ -1346,7 +1346,7 @@ void main() {
       );
       expect(v.confirmHeld, isNull);
       expect(v.heldBlockedText, SelfAuditResolveTexts.heldNotReady);
-      expect(v.headline, '보관된 명령 1건 — 아직 확정할 수 없습니다');
+      expect(v.headline, '보관된 요청 1건: 아직 확정할 수 없습니다');
       expect(v.heldCommands, hasLength(1));
       final SelfAuditResolveVm busy = vm(integrity: true);
       invariants(busy);

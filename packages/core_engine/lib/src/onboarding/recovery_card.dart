@@ -53,22 +53,21 @@ abstract final class RecoveryCardTexts {
 
   /// 칸 안내(늘).
   static const String inputGuide =
-      '종이를 보고 직접 입력하십시오. 하이픈 · 띄어쓰기 · 대소문자는 상관없습니다. 입력한 값은 확인에만 쓰고 저장하지 않습니다.';
+      '종이를 보고 직접 입력하세요. 하이픈, 띄어쓰기, 대소문자는 달라도 됩니다. 입력한 값은 확인에만 쓰고 저장하지 않습니다.';
 
   /// 마친 단계 줄(🔴 코드 줄 0).
-  static const String doneLine = '복구 카드를 발급했습니다 — 복구 코드는 종이 카드에만 있습니다.';
+  static const String doneLine = '복구 카드를 발급했습니다. 복구 코드는 종이 카드에만 있습니다.';
 
   /// 마친 단계 줄 — 예전 카드.
   static const String existingLine =
-      '이 계정에는 예전 복구 카드가 있습니다 — 방금 적은 종이는 버리고 예전 카드를 보관하십시오.';
+      '이 계정에는 예전 복구 카드가 있습니다. 방금 적은 종이는 버리고 예전 카드를 보관하세요.';
 
   /// 대기 줄(확인됨 · 등록 남음).
   static const String pendingLine =
-      '종이의 복구 코드를 확인했습니다 — 서버 등록이 남았습니다. 종이는 그대로 보관하십시오.';
+      '종이의 복구 코드를 확인했습니다. 서버 등록이 남았습니다. 종이는 그대로 보관하세요.';
 
   /// 앞 카드가 거부돼 새로 낸 카드의 머리 줄.
-  static const String reissuedLine =
-      '앞서 적은 종이는 등록되지 않았습니다 — 버리고 아래 새 코드를 적으십시오.';
+  static const String reissuedLine = '앞서 적은 종이는 등록되지 않았습니다. 버리고 아래 새 코드를 적으세요.';
 
   /// 결과 — 발급 끝.
   static const String claimed = '복구 카드를 발급했습니다. 이 폰이 운영 기기로 등록됐습니다.';
@@ -77,7 +76,7 @@ abstract final class RecoveryCardTexts {
   static const String existing = existingLine;
 
   /// 결과 — 다름.
-  static const String mismatch = '카드의 복구 코드와 다릅니다 — 종이와 화면을 다시 맞춰 보고 입력하십시오.';
+  static const String mismatch = '카드의 복구 코드와 다릅니다. 종이와 화면을 다시 맞춰 보고 입력하세요.';
 
   /// 결과 — 카드 없음.
   static const String noCard = '지금 확인할 복구 카드가 없습니다.';
@@ -85,18 +84,18 @@ abstract final class RecoveryCardTexts {
   /// 결과 — 다른 기기(🆕 리뷰 3차 C-1 · D-01 · 01 §8 미결 236 ⓐ · R267 — 서버는 만료된 리스도 그 기기를 회수 · 은퇴하기 전에는
   /// 넘기지 않는다 → 옛 폰이 없으면 비상 이전 · 예전 복구 카드가 길이다).
   static const String heldByOther =
-      '다른 기기가 운영 기기로 남아 있어 등록하지 못했습니다 — 그 기기가 옆에 있으면 그 기기에서 기기 이전으로, '
-      '잃었으면 첫 화면 «기존 계정에서 다시 시작»의 비상 이전(예전 복구 카드)으로 옮기십시오. 이 종이는 버리십시오.';
+      '다른 기기가 운영 기기로 남아 있어 등록하지 못했습니다. 그 기기가 옆에 있으면 그 기기에서 기기 이전으로, '
+      '잃었으면 첫 화면 «기존 계정에서 다시 시작»의 비상 이전(예전 복구 카드)으로 옮기세요. 이 종이는 버리세요.';
 
   /// 결과 — 서버 거부.
-  static const String refused = '서버가 이 기기의 운영 등록을 받지 않았습니다 — 이 종이는 버리십시오.';
+  static const String refused = '서버가 이 기기의 운영 등록을 받지 않았습니다. 이 종이는 버리세요.';
 
   /// 결과 — 연결 · 로그인 없음.
-  static const String notConnected = 'Supabase 연결과 로그인(o_07)을 먼저 마치십시오.';
+  static const String notConnected = 'Supabase 연결과 로그인(o_07)을 먼저 마치세요.';
 
   /// 결과 — 잠시 뒤.
   static const String retryLater =
-      '종이의 복구 코드는 확인했지만 서버 등록을 마치지 못했습니다 — 잠시 뒤 «등록 다시 시도»를 누르십시오.';
+      '종이의 복구 코드는 확인했지만 서버 등록을 마치지 못했습니다. 잠시 뒤 «등록 다시 시도»를 누르세요.';
 }
 
 /// 열린 ⑤ 의 카드 줄(🔴 [code] = 이 줄에만 · 다른 문자열에 싣지 않는다) — [reissued] = 앞 카드가 거부돼 새로 냈다.
@@ -104,9 +103,9 @@ List<String> recoveryCardIssueLines(String code, {bool reissued = false}) =>
     <String>[
       if (reissued) RecoveryCardTexts.reissuedLine,
       '복구 코드: $code',
-      '준비 때 종이에 적어 둔 프로젝트 ref · 계정 이메일 · 데이터 저장소 주소를 이 코드와 함께 복구 카드에 손으로 옮겨 적으십시오. 공개 키는 적지 않습니다.',
-      '종이에만 적으십시오 — 사진 · 캡처 · 메모 앱에 남기지 않습니다.',
-      '확인을 마치기 전에 앱을 닫으면 새 코드가 나옵니다 — 그때는 이 종이를 버리십시오.',
+      '준비 때 종이에 적어 둔 프로젝트 ref, 계정 이메일, 데이터 저장소 주소를 이 코드와 함께 복구 카드에 직접 옮겨 적으세요. 공개 키는 적지 않습니다.',
+      '종이에만 적으세요. 사진, 화면 캡처, 메모 앱에는 남기지 마세요.',
+      '확인을 마치기 전에 앱을 닫으면 새 코드가 나옵니다. 그때는 이 종이를 버리세요.',
     ];
 
 /// 결과 → 문장(엔진).

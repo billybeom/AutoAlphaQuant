@@ -136,7 +136,7 @@ void main() {
         ),
       );
       await _until(tester, home);
-      final Finder card = inHome('규칙 변경 게이트');
+      final Finder card = inHome('규칙 변경 화면');
       await tester.scrollUntilVisible(
         card,
         200,
@@ -182,7 +182,7 @@ void main() {
       expect((count('decision_journal'), count('rule_change_request')), (1, 1));
       await _until(
         tester,
-        find.text('첫 승인을 요청했습니다 — 30일 냉각 뒤 승인할 수 있습니다.').hitTestable(),
+        find.text('첫 승인을 요청했습니다. 30일 대기 뒤 승인할 수 있습니다.').hitTestable(),
       );
       expect(find.text(RuleChangeGateTexts.stateCooling), findsOneWidget);
       await _at(tester, 'IT_RC_REQUESTED');

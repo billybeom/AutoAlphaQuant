@@ -125,10 +125,7 @@ void main() {
     await pumpEventQueue();
     _open(files.sim, 'SEV2-Y', 'SEV2', category: 'MANUAL_ORDER');
     await pumpEventQueue();
-    expect(got, <IncidentBannerVm>[
-      _none,
-      _due(UiLevel.blocked, '서킷브레이커 STOPPED'),
-    ]);
+    expect(got, <IncidentBannerVm>[_none, _due(UiLevel.blocked, '서킷브레이커 정지')]);
     // SEV1 이 닫히면(STOPPED 결정) 다음 무거운 건.
     _close(files.sim, 'SEV1-BREAKER_STOPPED-20261120');
     await pumpEventQueue();
@@ -153,7 +150,7 @@ void main() {
       await pumpEventQueue();
       _open(files.sim, 'SEV1-sim', 'SEV1');
       await pumpEventQueue();
-      expect(got.last, _due(UiLevel.blocked, '서킷브레이커 STOPPED'));
+      expect(got.last, _due(UiLevel.blocked, '서킷브레이커 정지'));
       r.view.value = _viewOf(files.sim); // 깨어남(같은 원장).
       await pumpEventQueue();
       expect(got, hasLength(2));
@@ -167,7 +164,7 @@ void main() {
       expect(got.last, _none);
       _open(live, 'SEV2-live', 'SEV2');
       await pumpEventQueue();
-      expect(got.last, _due(UiLevel.act, '서킷브레이커 STOPPED'));
+      expect(got.last, _due(UiLevel.act, '서킷브레이커 정지'));
       // 다른 원장으로 옮겨도 값이 같으면(둘 다 열린 SEV2) 다시 내지 않는다.
       final int n = got.length;
       r.view.value = _viewOf(files.sim);

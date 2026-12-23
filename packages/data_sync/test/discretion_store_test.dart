@@ -117,7 +117,7 @@ void main() {
     expect(command('c-1'), <Object?>[
       'DISCRETION_ADJUST',
       'REJECTED',
-      '거부됨 — COUNT_EXCEEDED · DELTA_EXCEEDED · JOURNAL_MISSING',
+      '거부됨: COUNT_EXCEEDED · DELTA_EXCEEDED · JOURNAL_MISSING',
       'COUNT_EXCEEDED',
       null,
     ]);
@@ -216,7 +216,7 @@ void main() {
     ]);
     expect(
       discretionBudgetText(store.budget()),
-      '재량 예산 소진 — 12개월 4회 중 4회 사용 · 다음 회복 2026-08-25',
+      '재량 예산 소진: 12개월 4회 중 4회 사용 · 다음 회복 2026-08-25',
     );
   });
 

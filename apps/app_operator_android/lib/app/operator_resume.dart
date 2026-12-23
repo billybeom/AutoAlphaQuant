@@ -59,7 +59,7 @@ class OperatorResumeGateRepository implements ResumeGateRepository {
 
   @override
   Stream<ResumeGateVm> watchGate() =>
-      _follow<ResumeGateVm>((OperatorView v) => _src(v).gate(), '재개 게이트');
+      _follow<ResumeGateVm>((OperatorView v) => _src(v).gate(), '재개 절차');
 
   @override
   Stream<ResumeReportVm> watchReport() =>

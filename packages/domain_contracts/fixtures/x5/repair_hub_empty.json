@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -27,7 +27,7 @@
       "correction": null,
       "baseline_label": null,
       "notice_text": null,
-      "done_label": "(합성) 열린 차이와 무결성 표시가 없습니다",
+      "done_label": "(합성) 해결할 차이나 장부 이상이 없습니다",
       "history_link": { "label": "(합성) 정정 이력 보기", "deep_link": "aaq://ledger/repairs" },
       "x1_guide_link": null,
       "locked_label": null,

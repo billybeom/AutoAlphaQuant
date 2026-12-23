@@ -165,28 +165,28 @@ void main() {
           'SUPABASE_CREDENTIALS_REJECTED',
           UiLevel.blocked,
           false,
-          '이메일 또는 비밀번호가 맞지 않습니다. 비밀번호 관리자의 값을 다시 확인하십시오.',
+          '이메일 또는 비밀번호가 맞지 않습니다. 비밀번호 관리자의 값을 다시 확인하세요.',
         ),
         (
           429,
           'SUPABASE_RATE_LIMITED',
           UiLevel.watch,
           true,
-          '시도가 너무 잦습니다. 잠시 뒤 다시 로그인하십시오.',
+          '시도가 너무 잦습니다. 잠시 뒤 다시 로그인하세요.',
         ),
         (
           401,
           'SUPABASE_UNAUTHORIZED',
           UiLevel.blocked,
           false,
-          '연결 키가 거절되었습니다. 연결 단계를 다시 확인하십시오.',
+          '연결 키가 거절되었습니다. 연결 단계를 다시 확인하세요.',
         ),
         (
           503,
           'SUPABASE_SERVER_ERROR',
           UiLevel.watch,
           true,
-          '서버가 응답하지 못했습니다. 잠시 뒤 다시 로그인하십시오.',
+          '서버가 응답하지 못했습니다. 잠시 뒤 다시 로그인하세요.',
         ),
       ]) {
     test('🔴 HTTP $code = $reason · 칸도 비운다 · 진척 그대로 · 금고 0', () async {
@@ -216,7 +216,7 @@ void main() {
     draft.password = null;
     final ActionResult r = await run();
     expect(r.reasonCode, 'SUPABASE_AUTH_INPUT_INVALID');
-    expect(r.headline, '이메일과 비밀번호를 모두 붙여 넣으십시오.');
+    expect(r.headline, '이메일과 비밀번호를 모두 붙여 넣으세요.');
     expect(requests, isEmpty);
   });
 
@@ -224,7 +224,7 @@ void main() {
     vault.failWritesTo.add('supabase.refresh_token');
     final ActionResult r = await run();
     expect(r.reasonCode, 'SUPABASE_AUTH_VAULT_FAILED');
-    expect(r.headline, '로그인 상태를 이 기기에 저장하지 못했습니다. 다시 로그인하십시오.');
+    expect(r.headline, '로그인 상태를 이 기기에 저장하지 못했습니다. 다시 로그인하세요.');
     expect(o07(), isNull);
   });
 

@@ -139,7 +139,7 @@ void main() {
       await until(
         () => got.isNotEmpty && got.last.step?.state == StepState.inProgress,
       );
-      expect(got.last.step!.verificationLabel, contains('5분 실측 중'));
+      expect(got.last.step!.verificationLabel, contains('5분 확인 중'));
       expect(got.last.step!.gate, isNull);
       expect(got.last.verify, isNull);
       expect(got.last.howText, contains('이 화면을 열면'));
@@ -406,7 +406,7 @@ void main() {
         (OnboardingStep s) => s.stepId == 'o_11',
       );
       expect(o11.state, StepState.verified);
-      expect(o11.verificationLabel, '상시 알림 5분 생존 · 정확 알람 1회');
+      expect(o11.verificationLabel, '상시 알림 5분 유지 · 정확한 알람 1회');
       expect(o11.gate, isNull);
       expect(o11.verifiedUntil, isNull);
     });

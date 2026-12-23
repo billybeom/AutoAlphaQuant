@@ -198,7 +198,7 @@ void main() {
       from: '2026-08-20',
     );
     expect(repairTargetTextOf(base), '숨김');
-    expect(repairLabelOf(base), '새 기준점 선언 · 다시 스탬프 · 2026-08-20부터 재계산');
+    expect(repairLabelOf(base), '새 기준점을 정하고 확인값을 다시 만듦 · 2026-08-20부터 재계산');
     final StoredLedgerRepair arch = _s(
       'ar',
       direction: 'DERIVED_RESYNC',
@@ -209,7 +209,7 @@ void main() {
     );
     expect(
       (repairTargetTextOf(arch), repairLabelOf(arch)),
-      ('아카이브 3일', '아카이브 3일을 다시 썼습니다'),
+      ('보관 기록 3일', '보관 기록 3일 치를 다시 썼습니다'),
     );
     // 🆕 미결 244 ⓑ(R271 O6) — 원격 사본 스탬프 재생성(파생 · 결정 없음).
     final StoredLedgerRepair stamps = _s(
@@ -223,7 +223,7 @@ void main() {
     );
     expect(
       (repairTargetTextOf(stamps), repairLabelOf(stamps)),
-      ('원격 스탬프 4일', '원격 사본에 스탬프 4일을 다시 보냈습니다 · 2026-08-20부터 재계산'),
+      ('원격 확인값 4일', '원격 사본에 4일 치 확인값을 다시 보냈습니다. 2026-08-20부터 재계산'),
     );
     expect(RepairTargetKind.ledgerStamps.canon, isFalse);
     expect(
@@ -248,7 +248,7 @@ void main() {
     );
     expect(
       (repairTargetTextOf(ts), repairLabelOf(ts)),
-      ('시계열 재계산', '시계열을 다시 계산했습니다 · 2026-08-10부터 재계산'),
+      ('시계열 재계산', '시계열을 다시 계산했습니다. 2026-08-10부터 재계산'),
     );
     final LedgerRepairRow row = ledgerRepairRowOf(ts, superseded: false);
     expect((row.directionTone, row.decisionLink), (ChipTone.neutral, null));

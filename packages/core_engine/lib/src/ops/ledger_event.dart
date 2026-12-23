@@ -72,7 +72,7 @@ abstract final class LedgerEventTexts {
 
   /// 머리 안내.
   static const String notice =
-      '매매가 아닌데 계좌 현금이 바뀐 일을 적는 자리입니다. 증권사 앱의 거래내역을 보고 적으십시오. 입금은 입금 계획 화면에서 등록합니다.';
+      '매매가 아닌데 계좌 현금이 바뀐 일을 적는 자리입니다. 증권사 앱의 거래내역을 보고 적으세요. 입금은 입금 계획 화면에서 등록합니다.';
 
   /// 종류 · 출금.
   static const String withdrawal = '출금';
@@ -93,7 +93,7 @@ abstract final class LedgerEventTexts {
 
   /// 종류 설명 — 분배금.
   static const String distributionHint =
-      'ETF 분배금입니다. 세금을 떼기 전 금액을 적고, 떼인 세금이 있으면 따로 적으십시오.';
+      'ETF 분배금입니다. 세금을 떼기 전 금액을 적고, 떼인 세금이 있으면 따로 적으세요.';
 
   /// 종류 설명 — 원천징수.
   static const String taxHint = '분배금과 따로 떼인 세금입니다. 예탁금 이용료에서 뗀 세금이 여기에 들어갑니다.';
@@ -117,16 +117,16 @@ abstract final class LedgerEventTexts {
   static const String taxAmount = '떼인 세금(원)';
 
   /// 분배금의 원천징수 칸.
-  static const String distributionTax = '떼인 세금(원) · 모르면 비워 두십시오';
+  static const String distributionTax = '떼인 세금(원) · 모르면 비워 두세요';
 
   /// 종목 칸.
   static const String symbol = '종목';
 
   /// 날짜 도움말.
-  static const String dateHint = '휴장일에 움직인 돈은 그다음 거래일로 적으십시오.';
+  static const String dateHint = '휴장일에 움직인 돈은 그다음 거래일로 적으세요.';
 
   /// 제출.
-  static const String submit = '원장에 적기';
+  static const String submit = '장부에 적기';
 
   /// 최근 기록 제목.
   static const String recentTitle = '최근 기록';
@@ -145,51 +145,51 @@ abstract final class LedgerEventTexts {
 
   /// 막힘 — 원장 개시 전.
   static const String blockedNotOpened =
-      '원장이 아직 시작되지 않아 적을 수 없습니다. 온보딩을 먼저 마치십시오';
+      '장부가 아직 시작되지 않아 적을 수 없습니다. 처음 설정을 먼저 마치세요';
 
   /// 막힘 — 고를 날짜 없음(달력 밖).
   static const String blockedNoDates =
-      '고를 수 있는 거래일이 없습니다. 앱을 새 판으로 바꾼 뒤 다시 여십시오';
+      '고를 수 있는 거래일이 없습니다. 앱을 새 버전으로 업데이트한 뒤 다시 여세요';
 
   /// 접수증 머리 — 거부.
   static const String refusedHead = '적지 않았습니다. ';
 
   /// 접수증 — 적음.
-  static const String recorded = '원장에 적었습니다';
+  static const String recorded = '장부에 적었습니다';
 
   /// 접수증 — 무효로 함.
-  static const String voidRecorded = '무효로 했습니다. 되돌리는 줄을 원장에 더했습니다';
+  static const String voidRecorded = '무효로 했습니다. 되돌리는 줄을 장부에 더했습니다';
 
   /// 접수증 꼬리 — 추정과 어긋난다(사실은 적는다).
-  static const String driftTail = '. 앱이 알던 값과 맞지 않습니다. 원장 실사에서 잔고를 확인하십시오';
+  static const String driftTail = '. 앱이 알던 값과 맞지 않습니다. 잔고 점검에서 다시 확인하세요';
 
   /// 접수증 — 무결성 점검 중.
-  static const String held = '적지 않았습니다. 원장 무결성을 점검하는 중입니다. 점검이 끝난 뒤 다시 적으십시오';
+  static const String held = '적지 않았습니다. 장부를 점검하는 중입니다. 점검이 끝난 뒤 다시 적으세요';
 
   /// 접수증 — 리스 봉인.
   static const String leaseSealed =
-      '적지 않았습니다. 이 폰의 운영 권한이 확인되지 않았습니다. 연결을 확인한 뒤 다시 적으십시오';
+      '적지 않았습니다. 이 폰의 운영 권한이 확인되지 않았습니다. 연결을 확인한 뒤 다시 적으세요';
 
   /// 까닭 — 날짜 미선택.
-  static const String dateBlank = '날짜를 고르십시오';
+  static const String dateBlank = '날짜를 고르세요';
 
   /// 까닭 — 계좌 미선택.
-  static const String accountBlank = '계좌를 고르십시오';
+  static const String accountBlank = '계좌를 고르세요';
 
   /// 까닭 — 모르는 계좌.
   static const String accountUnknown = '설정된 계좌가 아닙니다';
 
   /// 까닭 — 종목 미선택.
-  static const String symbolBlank = '종목을 고르십시오';
+  static const String symbolBlank = '종목을 고르세요';
 
   /// 까닭 — 금액 빈칸.
-  static const String amountBlank = '금액을 적으십시오';
+  static const String amountBlank = '금액을 적으세요';
 
   /// 까닭 — 금액 꼴.
-  static const String amountMalformed = '금액은 숫자와 쉼표로 적으십시오';
+  static const String amountMalformed = '금액은 숫자와 쉼표로 적으세요';
 
   /// 까닭 — 세금 꼴.
-  static const String taxMalformed = '떼인 세금은 숫자와 쉼표로 적으십시오. 모르면 비워 두십시오';
+  static const String taxMalformed = '떼인 세금은 숫자와 쉼표로 적으세요. 모르면 비워 두세요';
 
   /// 까닭 — 칸 조합.
   static const String fieldsMismatch = '이 종류에 맞지 않는 칸이 채워져 있습니다';
@@ -198,27 +198,27 @@ abstract final class LedgerEventTexts {
   static const String dateFuture = '아직 오지 않은 날입니다';
 
   /// 까닭 — 휴장일.
-  static const String dateHoliday = '휴장일입니다. 그다음 거래일로 적으십시오';
+  static const String dateHoliday = '휴장일입니다. 그다음 거래일로 적으세요';
 
   /// 까닭 — 달력 밖.
   static const String dateOutOfCalendar =
-      '거래일 달력에 없는 날입니다. 앱을 새 판으로 바꾼 뒤 다시 적으십시오';
+      '거래일 달력에 없는 날입니다. 앱을 새 버전으로 업데이트한 뒤 다시 적으세요';
 
   /// 까닭 — 개시일 앞.
   static String dateBeforeOpening(TradeDate openedOn) =>
-      '원장이 시작된 ${openedOn.yyyyMmDd} 앞의 날은 적지 않습니다. 그때까지의 돈은 시작 잔고에 들어 있습니다';
+      '장부가 시작된 ${openedOn.yyyyMmDd} 이전 날짜는 적지 않습니다. 그때까지의 돈은 시작 잔고에 들어 있습니다';
 
   /// 까닭 — 개시 전.
-  static const String dateNotOpened = '원장이 아직 시작되지 않았습니다';
+  static const String dateNotOpened = '장부가 아직 시작되지 않았습니다';
 
   /// 까닭 — 0 이하 · 원 미만.
-  static const String amountNotPositive = '금액은 1원 이상, 원 단위로 적으십시오';
+  static const String amountNotPositive = '금액은 1원 이상, 원 단위로 적으세요';
 
   /// 까닭 — 너무 큼(기술 한계).
-  static const String amountTooLarge = '금액이 너무 큽니다. 자릿수를 다시 보십시오';
+  static const String amountTooLarge = '금액이 너무 큽니다. 자릿수를 다시 확인하세요';
 
   /// 까닭 — 세금 음수 · 원 미만.
-  static const String taxNegative = '떼인 세금은 0원 이상, 원 단위로 적으십시오';
+  static const String taxNegative = '떼인 세금은 0원 이상, 원 단위로 적으세요';
 
   /// 까닭 — 세금 > 세전.
   static const String taxOverAmount = '떼인 세금이 분배금보다 큽니다';
@@ -229,7 +229,7 @@ abstract final class LedgerEventTexts {
 
   /// 까닭 — 분할 · 병합.
   static const String corporateActionUnsupported =
-      '분할과 병합은 아직 이 화면에서 받지 않습니다. 원장 실사에서 수량을 맞추십시오';
+      '분할과 병합은 아직 이 화면에서 받지 않습니다. 잔고 점검에서 수량을 맞추세요';
 
   /// 까닭 — 무효 대상 없음.
   static const String voidTargetNotActive = '무효로 할 기록이 없거나 이미 무효입니다';

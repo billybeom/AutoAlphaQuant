@@ -428,7 +428,7 @@ void main() {
             )
             .single
             .values,
-        <Object?>['TRUSTED_TIME_UNKNOWN', '거부됨 — TRUSTED_TIME_UNKNOWN'],
+        <Object?>['TRUSTED_TIME_UNKNOWN', '거부됨: TRUSTED_TIME_UNKNOWN'],
       );
       // 거부된 명령의 재전달 = 처음 거부 그대로(지금 다시 판정하지 않는다).
       final KillCommandResult again = store.confirmChecklist(

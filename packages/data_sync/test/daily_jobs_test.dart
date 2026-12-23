@@ -541,7 +541,7 @@ void main() {
       );
       expect(
         i['description'] as String,
-        startsWith('2026-11-04 드로다운 -50.00% — STOPPED 진입'),
+        startsWith('2026-11-04 낙폭 -50.00%: 서킷브레이커 정지 진입'),
       );
       r = await job().run(const TradeDate('2026-11-04'));
       expect(db.select('SELECT * FROM incidents'), hasLength(1));

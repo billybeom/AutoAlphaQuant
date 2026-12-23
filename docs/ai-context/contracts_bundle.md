@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 147개 · 계약 v1.59.0 · 조립일 2026-12-23(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 147개 · 계약 v1.60.0 · 조립일 2026-12-24(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -120,8 +120,8 @@ abstract final class BiometricPromptText {
 
   /// 🆕 v1.43(K381) `M5-13` 보관 명령 일괄 확정.
   static const BiometricPrompt heldCommandsConfirm = BiometricPrompt(
-    '보관된 명령 확정',
-    '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
+    '보관된 요청 확정',
+    '장부를 점검하는 동안 보관해 둔 기록 요청을 확정해 다시 처리합니다.',
   );
 
   /// 🆕 v1.50(01 §58 · K474) `S06` 조회 기기 연결 QR 발급 — 🔴 «조회»만 말한다(QR 하나가 이 계정의 기록을 볼 권한을 준다) ·
@@ -162,11 +162,11 @@ import 'enums/command.dart';
 /// 서버 판정 명령 상태 → 고정 글자.
 abstract final class CommandStatusText {
   /// `REQUESTED` — 보냄 · 운영 폰 수신 대기(ack 없음 ∧ 유효 리스).
-  static const String requested = '보냄 — 운영 폰이 아직 받지 않았습니다(처리 전)';
+  static const String requested = '보냈습니다. 운영 폰이 아직 받지 않았습니다.';
 
   /// `NO_OPERATOR` — 유효 리스 없음(X1 이전 창 · 비상 대기 · 운영 폰 꺼짐) ∧ 종단 ack 없음.
   static const String noOperator =
-      '받을 기기 없음 — 지금은 이 요청을 처리할 운영 폰이 없습니다. 급하면 증권사 앱에서 직접 미체결 주문을 취소하십시오.';
+      '지금은 이 요청을 처리할 운영 폰이 없습니다. 급하면 증권사 앱에서 직접 미체결 주문을 취소하세요.';
 
   /// 서버 판정 상태 → 글자 · 그 밖 상태 = null(최신 ack 의 엔진 글자를 쓴다).
   static String? of(CommandState s) => switch (s) {
@@ -672,7 +672,13 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    🆕 tool/gen_v159_ledger_event_form_fixtures.py.
 //    🔴 뺀 것 = 분할 · 병합 투영(01 §8 미결 498 — 접수하면 `CORPORATE_ACTION_UNSUPPORTED`) · 낙폭의 출금 보정(미결 499 — 발주자 안전 결정) ·
 //    앱 글자 문체 정리(미결 420 · 453 — 다음 창 1.60.0) · 코드 사전 · 동작 id · DDL · 뷰어 화면 · 새 의존 · 수치 0.
-const String contractVersion = '1.59.0';
+// 🆕 '1.60.0'(앱 화면 · 알림 글자를 쉬운 말로 · 01 §68 · 13 §8 R399 · 발주자 요청 2026-12-23 · 세부 = 발주자 위임 2026-11-14 — 권고대로 ·
+//    K546~) — 미결 420(+ 453 ⓐⓑⓓ) 한 창: 엔진 · 화면 · 운영 앱이 사람에게 보이는 글자만 고친다(줄표 · 반말 종결 · 내부 용어를 걷음) ·
+//    뜻 · 수치 · 코드 · 매매 설정 · 원장 그대로 · 453 = 운영 방식 고르는 화면의 틀린 설명 셋을 바로잡음 · 🆕 C-92 ·
+//    픽스처 425 → 425(신설 0 · 한글 글자 값만 개정) — 🆕 tool/gen_v160_plain_korean_fixtures.py(글자 밖은 그대로인지 대조).
+//    🔴 폰에 이미 저장된 옛 글자(일지 · 개입 기록의 보류 문구)는 계속 읽는다 · 뺀 것 = DTO 칸 · 코드 사전 · 창구 · 라우트 · 동작 id · DDL ·
+//    새 의존 · 수치 0.
+const String contractVersion = '1.60.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -849,32 +855,32 @@ final class LedgerOpenGuide {
 /// 장부를 열지 못한 까닭 → 글자.
 abstract final class LedgerOpenRefusalText {
   /// 화면 제목.
-  static const String title = '장부를 열지 못했습니다 — 새 주문은 나가지 않습니다';
+  static const String title = '장부를 열지 못해 새 주문을 내지 않습니다';
 
   /// 🔴 모든 종류에 함께 — FGS 꼬리 · 화면.
-  static const String keepData = '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다';
+  static const String keepData = '앱이나 앱 데이터를 지우지 마세요. 기록이 사라집니다.';
 
   /// ① 앱을 새 판으로 — 🔴 지우고 다시 깔면 장부가 사라진다.
   static const LedgerOpenGuide appTooOld = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 앱을 올려 주세요',
-    '장부가 이 앱보다 새 판입니다. 앱을 지우지 말고 최신 판을 덮어 설치해 주세요.',
+    '장부를 열지 못해 멈춤: 앱을 업데이트해 주세요',
+    '장부가 이 앱보다 새 버전입니다. 앱을 지우지 말고 최신 버전을 덮어 설치해 주세요.',
   );
 
   /// ② 저장 공간 확인 · 다시 켜기(되풀이되면 지원).
   static const LedgerOpenGuide checkStorage = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 저장 공간을 확인하고 다시 켜 주세요',
+    '장부를 열지 못해 멈춤: 저장 공간을 확인하고 다시 켜 주세요',
     '저장 공간을 확인하고 앱을 다시 켜 주세요. 다시 켜도 열리지 않으면 지원을 요청해 주세요.',
   );
 
   /// ③ 지원 요청.
   static const LedgerOpenGuide askSupport = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 지원을 요청해 주세요',
+    '장부를 열지 못해 멈춤: 지원을 요청해 주세요',
     '지원을 요청해 주세요. 이 화면의 영문 글자를 함께 알려 주세요.',
   );
 
   /// ④ 손상 — 🔴 실계좌 장부 ∧ 손상만 · 복원을 시키지 않는다(지원과 함께).
   static const LedgerOpenGuide damagedLedger = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다',
+    '장부를 열지 못해 멈춤: 백업 복원이 필요할 수 있습니다',
     '앱을 다시 켜도 열리지 않으면 지원을 요청해 주세요. 백업 복원이 필요할 수 있으니 혼자 시작하지 마세요.',
   );
 
@@ -882,7 +888,7 @@ abstract final class LedgerOpenRefusalText {
   /// 🔴 그리는 때 = **실계좌 장부 ∧ 열리지 않음 ∧ 비상 복원(D9g)이 열린 판**뿐 — 그 전 조립은 그리지 않는다(비상 경로를 시작하면 옛
   ///    폰만 끊기고 막다른 길에 선다) · 그때까지 [damagedLedger] «혼자 시작하지 마세요» 그대로 · 열리는 카드가 이 조건과 [damagedLedger]
   ///    글자를 함께 다시 정한다. [of] 의 할 일 넷은 이 글자를 고르지 않는다(링크 = 할 일 아래 한 줄).
-  static const String x1EmergencyLink = '검증된 백업으로 되살리기 — 기기 이전(비상) 안내 보기';
+  static const String x1EmergencyLink = '확인된 백업으로 복원하기: 비상 기기 이전 안내 보기';
 
   /// 까닭 [code](`LedgerOpenRefusalCodes` 다섯 ∪ `DB_OPEN_FAILED`) → 글자.
   ///
@@ -913,25 +919,25 @@ abstract final class LedgerOpenRefusalText {
 /// 엔진 깨어남의 고정 글자(미결 294 ⓐ — 조립은 그 카드).
 abstract final class EngineWakeText {
   /// 장부는 열렸는데 이번 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리.
-  static const String stale = '마지막 상태를 새로 쓰지 못했습니다';
+  static const String stale = '최신 상태를 저장하지 못했습니다';
 
   /// 🆕 v1.57(01 §65 · 01 §8 미결 449) 다음 알람이 걸리지 않았다 — 상시 알림 머리 · 감시 보드 상태 글자(둘이 같은 말).
   /// 🔴 까닭은 둘이다: ⓐ 거는 일이 실패([alarmNotSetTodo]) · ⓑ 다음 시각을 정하지 못한 작업이 있음([alarmUnplannedTodo]) —
   ///    할 일이 달라 보드가 행으로 가른다. 은퇴한 폰의 빈 알람 목록은 실패가 아니라서 이 글자를 쓰지 않는다.
-  static const String alarmNotSet = '다음 알람을 걸지 못했습니다';
+  static const String alarmNotSet = '다음 알람을 설정하지 못했습니다';
 
   /// ⓐ 뜻(보드 둘째 줄).
   static const String alarmNotSetMeaning = '이대로면 정해진 시각에 작업이 시작되지 않습니다.';
 
   /// ⓐ 할 일(보드 셋째 줄) — 앱을 앞으로 가져오면 엔진이 스스로 다시 건다.
   static const String alarmNotSetTodo =
-      '운영 폰에서 앱을 열면 다시 겁니다. 그래도 남으면 폰을 다시 켜 주세요.';
+      '운영 폰에서 앱을 열면 다시 설정합니다. 그래도 이 표시가 남으면 폰을 다시 켜 주세요.';
 
   /// ⓑ 작업 이름 앞에 오는 말(보드 둘째 줄 = 이 말 + 작업 이름들).
   static const String alarmUnplanned = '다음 시각을 정하지 못한 작업';
 
   /// ⓑ 할 일(보드 셋째 줄) — 앱에 든 거래일 달력이 끝난 것이라 다시 켜도 풀리지 않는다.
-  static const String alarmUnplannedTodo = '앱을 새 판으로 올려 주세요.';
+  static const String alarmUnplannedTodo = '앱을 새 버전으로 올려 주세요.';
 }
 ```
 
@@ -1221,7 +1227,7 @@ import 'enums/mode.dart';
 /// 실행 모드 이름(사람 글자 · `RunMode` 3값 하나씩).
 abstract final class RunModeText {
   /// 모의 — 앱 안 가상 체결.
-  static const String simInternal = '모의 · 내부 가상 체결';
+  static const String simInternal = '모의 · 앱 안에서 가상 체결';
 
   /// 모의 — 증권사 모의투자 서버.
   static const String simBroker = '모의 · KIS 모의투자 서버';
@@ -1282,32 +1288,32 @@ abstract final class ViewerGateText {
   /// `unsteady` · `badResponse`. 잠시 뒤 다시.
   static const ViewerGateNotice unreachable = ViewerGateNotice._(
     UiLevel.watch,
-    '서버에서 기록을 읽지 못했습니다. 잠시 뒤 다시 여십시오.',
+    '서버에서 기록을 읽지 못했습니다. 잠시 뒤 다시 여세요.',
   );
 
   /// ⓒ 연결 정보 · 세션이 없거나 거절됨 — `notPaired` · `notSignedIn` · `unauthorized`. 다시 연결(V-01).
   static const ViewerGateNotice signedOut = ViewerGateNotice._(
     UiLevel.act,
-    '이 기기의 연결 정보가 없거나 만료되었습니다. 운영 폰에서 QR 코드를 새로 띄워 다시 연결하십시오.',
+    '이 기기의 연결 정보가 없거나 만료되었습니다. 운영 폰에서 QR 코드를 새로 띄워 다시 연결하세요.',
   );
 
   /// ⓒ 폐기 — `revoked`(`PAIRING_TOKEN_REVOKED` · 자기 기기 행을 읽었을 때만). 운영 폰이 끊었다 · 다시 연결(V-01).
   static const ViewerGateNotice revoked = ViewerGateNotice._(
     UiLevel.act,
-    '운영 폰에서 이 기기의 연결을 끊었습니다. 다시 보려면 운영 폰에서 QR 코드를 새로 띄워 연결하십시오.',
+    '운영 폰에서 이 기기의 연결을 끊었습니다. 다시 보려면 운영 폰에서 QR 코드를 새로 띄워 연결하세요.',
   );
 
   /// 게이트 값 `degraded`(배너 + 본문 · 일부 카드 해당 없음) — 운영 폰 쪽 계약 부 판이 이 앱보다 크다(01 §8 미결 160).
   static const ViewerGateNotice degraded = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰의 앱이 이 앱보다 새 판이라 일부 카드는 보이지 않습니다. 이 앱을 업데이트하십시오.',
+    '운영 폰의 앱이 이 앱보다 새 버전이라 일부 카드는 보이지 않습니다. 이 앱을 업데이트하세요.',
   );
 
   /// 게이트 값 `incompatible`(본문 중단 · 안내만) — 스키마 · 해시 형식 · 계약 주 판이 다르거나 설정 행을 읽을 수 없다 ·
   /// 서버가 이 물음을 받지 않았다(`schema`). 어느 쪽이 낡았는지 모르므로 둘 다 말한다(160).
   static const ViewerGateNotice incompatible = ViewerGateNotice._(
     UiLevel.blocked,
-    '운영 폰과 이 앱의 기록 형식이 맞지 않아 내용을 보여 주지 않습니다. 운영 폰과 이 앱을 모두 최신 판으로 올리십시오.',
+    '운영 폰과 이 앱의 기록 형식이 맞지 않아 내용을 보여 주지 않습니다. 운영 폰과 이 앱을 모두 최신 버전으로 업데이트하세요.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
@@ -1329,31 +1335,31 @@ abstract final class ViewerCommandGateText {
   /// ⓐ 행 없음 — 운영 폰이 아직 실행 모드를 올리지 않았다(이주 SQL 뒤 첫 깨어남 전 · 운영 폰이 아직 리스를 쥐지 않음).
   static const ViewerGateNotice runModeNotPushed = ViewerGateNotice._(
     UiLevel.info,
-    '운영 폰이 아직 지금 실행 모드를 올리지 않아 명령을 보낼 수 없습니다. 운영 폰이 실행 모드를 올리면 열립니다.',
+    '운영 폰이 지금 모의인지 실전인지 아직 알려 주지 않아 요청을 보낼 수 없습니다. 운영 폰이 알려 주면 보낼 수 있습니다.',
   );
 
   /// ⓑ 세대 다름 — 행의 리스 세대 ≠ 지금 리스 세대(운영 폰 교체 · 비상 회수 뒤 새 운영 폰이 아직 덮지 않음). 옛 값을 지금 값으로 읽지 않는다.
   static const ViewerGateNotice runModeStale = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰이 바뀐 뒤 실행 모드가 아직 다시 올라오지 않아 명령을 보낼 수 없습니다. 지금 운영 폰이 실행 모드를 올리면 열립니다.',
+    '운영 폰이 바뀐 뒤 모의인지 실전인지 아직 알려 주지 않아 요청을 보낼 수 없습니다. 새 운영 폰이 알려 주면 보낼 수 있습니다.',
   );
 
   /// ⓒ 화면 모드 ≠ 운영 폰 지금 실행 모드 — 보내도 운영 폰이 «다른 실행 모드»로 거부한다(`RUN_MODE_MISMATCH` · 킬스위치 포함).
   static const ViewerGateNotice otherRunMode = ViewerGateNotice._(
     UiLevel.watch,
-    '이 화면은 운영 폰이 지금 도는 실행 모드와 다른 모드의 기록이라 여기서 명령을 보낼 수 없습니다.',
+    '이 화면은 운영 폰의 지금 모드(모의·실전)와 다른 모드의 기록입니다. 여기서는 요청을 보낼 수 없습니다.',
   );
 
   /// ⓓ 망 · 시간 초과 · 서버 오류 · 응답 꼴 — 읽지 못함. 잠시 뒤 다시(원천이 스스로 다시 읽는다).
   static const ViewerGateNotice runModeUnreachable = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰의 지금 실행 모드를 읽지 못해 명령을 보낼 수 없습니다. 잠시 뒤 다시 여십시오.',
+    '운영 폰이 지금 모의인지 실전인지 읽지 못해 요청을 보낼 수 없습니다. 잠시 뒤 다시 여세요.',
   );
 
   /// ⓔ 서버에 그 칸이 아직 없다(이주 SQL 을 붙이기 전 · 서버가 그 물음을 받지 않음 = `schema`) — 기다려도 풀리지 않는다(ⓓ 와 조치가 다르다).
   static const ViewerGateNotice serverNotReady = ViewerGateNotice._(
     UiLevel.act,
-    '서버가 아직 실행 모드 칸을 갖추지 않아 명령을 보낼 수 없습니다. 서버 갱신(이주 SQL 붙여 넣기)을 마치면 열립니다.',
+    '서버가 아직 업데이트되지 않아 요청을 보낼 수 없습니다. 서버 업데이트(SQL 실행)를 마치면 보낼 수 있습니다.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
@@ -1377,13 +1383,13 @@ abstract final class ViewerClockText {
   /// 서버 시각 모름 — 신선도를 모두 «오래됨»으로 둔 까닭(«오래된 데이터» 배너 곁 한 줄). 다음 읽기가 기준점을 세우면 풀린다.
   static const ViewerGateNotice serverTimeUnknown = ViewerGateNotice._(
     UiLevel.info,
-    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 풀립니다.',
+    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 표시가 사라집니다.',
   );
 
   /// 기기 시계가 서버와 크게 다름 — 신선도는 서버 시각으로 보므로 화면은 맞다 · 기기 설정을 고치라는 안내만.
   static const ViewerGateNotice deviceClockOff = ViewerGateNotice._(
     UiLevel.info,
-    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록의 신선도는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추십시오.',
+    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록이 최신인지는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추세요.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
@@ -1419,7 +1425,7 @@ import 'navigation/app_links.dart';
 /// `V-01` 고정 글자.
 abstract final class ViewerPairingText {
   /// 스캔 전 머리(`PairingVm.headline` · `result` null).
-  static const String waiting = '운영 폰에 뜬 QR 코드를 비추십시오.';
+  static const String waiting = '운영 폰에 뜬 QR 코드를 비추세요.';
 
   /// 결과가 있을 때의 머리(`PairingVm.headline`).
   static const String title = '조회 전용 기기 연결';
@@ -1433,17 +1439,17 @@ abstract final class ViewerPairingText {
   /// 모르는 코드.
   static const String unknown = '연결하지 못했습니다. $_again';
 
-  static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+  static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추세요.';
 
   static const String _same =
-      '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+      '같은 QR 코드를 다시 비추세요. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추세요.';
 
   static const String _broken = '연결 코드가 온전하지 않습니다. $_again';
 
   static const String _secret =
-      '연결 코드에 앱이 받지 않는 비밀 키가 있어 쓰지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하십시오.';
+      '연결 코드에 앱에서 쓰면 안 되는 비밀 키가 들어 있어 연결하지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하세요.';
 
-  static const String _unread = '서버의 답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
+  static const String _unread = '서버의 응답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
 
   /// 성공 결과 — 다음 링크는 이때만(K27).
   static PairingResult ok() => const PairingResult(
@@ -1480,20 +1486,20 @@ abstract final class ViewerPairingText {
         ),
         PairingRpcResultCodes.deviceNotEligible: (
           UiLevel.blocked,
-          '이 기기는 이 연결 코드로 연결할 수 없습니다. 운영 폰의 기기 목록을 확인하십시오.',
+          '이 기기는 이 연결 코드로 연결할 수 없습니다. 운영 폰의 기기 목록을 확인하세요.',
         ),
         OnboardingResultCodes.pairingTokenRevoked: (
           UiLevel.blocked,
-          '폐기된 연결 코드입니다. 운영 폰에서 새로 발급하십시오.',
+          '폐기된 연결 코드입니다. 운영 폰에서 새로 발급하세요.',
         ),
         // ── QR 을 읽지 못했다(망에 가지 않았다) ──
         PairingQrResultCodes.notRecognized: (
           UiLevel.act,
-          '이 앱의 연결 코드가 아닙니다. 운영 폰에 뜬 QR 코드를 비추십시오.',
+          '이 앱의 연결 코드가 아닙니다. 운영 폰에 뜬 QR 코드를 비추세요.',
         ),
         PairingQrResultCodes.versionUnsupported: (
           UiLevel.act,
-          '이 앱이 읽지 못하는 판의 연결 코드입니다. 두 기기의 앱을 모두 최신으로 맞추십시오.',
+          '이 앱에서 읽을 수 없는 버전의 연결 코드입니다. 두 기기의 앱을 모두 최신으로 맞추세요.',
         ),
         PairingQrResultCodes.invalid: (UiLevel.act, _broken),
         SupabaseInputResultCodes.empty: (UiLevel.act, _broken),
@@ -1505,13 +1511,13 @@ abstract final class ViewerPairingText {
         // ── 답을 받지 못했거나 믿을 답이 아니다 ──
         SupabaseTimeResultCodes.network: (
           UiLevel.watch,
-          '인터넷에 닿지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
+          '인터넷에 연결되지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
         ),
         SupabaseTimeResultCodes.server: (UiLevel.watch, _unread),
         SupabaseTimeResultCodes.badResponse: (UiLevel.watch, _unread),
         SupabaseAuthResultCodes.rateLimited: (
           UiLevel.watch,
-          '요청이 잦아 서버가 받지 않았습니다. 잠시 뒤 $_same',
+          '요청이 너무 잦아 서버가 거절했습니다. 잠시 뒤 $_same',
         ),
         SupabaseTimeResultCodes.unauthorized: (
           UiLevel.act,

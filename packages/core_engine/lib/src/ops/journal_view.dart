@@ -94,10 +94,10 @@ abstract final class JournalTexts {
   static const String sell = '매도';
 
   /// 역분개 행 방향(계약 주석 «정정 행은 "역분개"»).
-  static const String reversal = '역분개';
+  static const String reversal = '취소 기록';
 
   /// 재기재 행 방향.
-  static const String restatement = '재기재';
+  static const String restatement = '다시 적은 기록';
 
   /// 체결(표본).
   static const String filled = '체결';
@@ -112,16 +112,16 @@ abstract final class JournalTexts {
   static const String rejected = '거부';
 
   /// 이중 발주 차단(표본 필터 선택지 · 원천 없음 — 행 0).
-  static const String prevented = '이중 발주 차단';
+  static const String prevented = '중복 주문 차단';
 
   /// 상쇄됨(표본 필터 선택지).
-  static const String reversed = '상쇄됨';
+  static const String reversed = '취소됨';
 
   /// 재기재됨(표본 필터 선택지).
-  static const String restated = '재기재됨';
+  static const String restated = '다시 적음';
 
   /// 마감 실효(표본 `journal_expired_1`).
-  static const String expired = '마감 실효 · 다음 거래일로 이월';
+  static const String expired = '장 마감으로 주문 만료 · 다음 거래일로 넘김';
 
   /// 취소.
   static const String cancelled = '취소';
@@ -130,7 +130,7 @@ abstract final class JournalTexts {
   static const String skipped = '건너뜀';
 
   /// 🆕 진행 중(예약 · 전송 중 · 접수 — 체결 0 · 계약 열거에 «접수» 값이 없어 `PARTIAL` 축으로 싣는다).
-  static const String pending = '접수 — 체결 대기';
+  static const String pending = '접수: 체결 대기';
 
   /// 확정(표본).
   static const String settled = '확정';
@@ -148,19 +148,19 @@ abstract final class JournalTexts {
   static const String hidden = '숨김';
 
   /// 브로커 체결(표본).
-  static const String originBroker = '브로커 체결';
+  static const String originBroker = '증권사 체결';
 
   /// 수기 기록(표본).
-  static const String originManual = '수기 기록';
+  static const String originManual = '직접 기록';
 
   /// 모의 체결(표본).
   static const String originSimulated = '모의 체결';
 
   /// 브로커 복구(표본).
-  static const String originRecovered = '브로커 복구';
+  static const String originRecovered = '증권사 복구';
 
   /// 브로커 원장(표본 비용 출처).
-  static const String costBroker = '브로커 원장';
+  static const String costBroker = '증권사 기록';
 
   /// 직접 입력(표본).
   static const String costUser = '직접 입력';
@@ -172,15 +172,15 @@ abstract final class JournalTexts {
   static const String sameDay = '당일 기록';
 
   /// 소급 기록(표본 «1거래일 소급 기록»).
-  static String backdated(int days) => '$days거래일 소급 기록';
+  static String backdated(int days) => '$days거래일 지나서 기록';
 
   /// 빈 일지(표본 `journal_empty` · D-day = 홈과 같은 셈).
   static String empty(String? dDay) => dDay == null
-      ? '아직 기록된 거래가 없습니다 · 첫 주문은 리밸런싱일에 나갑니다'
-      : '아직 기록된 거래가 없습니다 · 첫 주문은 리밸런싱일에 나갑니다 · 다음 리밸런싱 $dDay';
+      ? '아직 기록된 거래가 없습니다. 첫 주문은 리밸런싱일에 나갑니다.'
+      : '아직 기록된 거래가 없습니다. 첫 주문은 리밸런싱일에 나갑니다. 다음 리밸런싱 $dDay';
 
   /// 모르는 · 기록 없는 회차(표본 `journal_rebalance_unknown`).
-  static const String rebalanceEmpty = '이 회차에 묶인 기록이 없습니다';
+  static const String rebalanceEmpty = '이 회차의 기록이 없습니다';
 
   /// 🆕 조건에 맞는 행 0(일지 자체는 있음).
   static const String filteredEmpty = '조건에 맞는 기록이 없습니다';
@@ -189,7 +189,7 @@ abstract final class JournalTexts {
   static String asOfLabel(String day) => '일지 기준 $day';
 
   /// 저널 기준(표본 `journal_read_*`).
-  static String journalAsOfLabel(String day) => '저널 기준 $day';
+  static String journalAsOfLabel(String day) => '일지 기준 $day';
 
   /// 확인 중 배지(표본 `journal_badges_2`).
   static String unknownBadge(int n) => '확인 중 $n건';
@@ -198,13 +198,13 @@ abstract final class JournalTexts {
   static String reviewBadge(int n) => '리뷰 대기 $n건';
 
   /// 출처 선택지(표본 `journal_filter_catalog`).
-  static const String optionBroker = '브로커 체결만';
+  static const String optionBroker = '증권사 체결만';
 
   /// 출처 선택지(표본).
-  static const String optionManual = '수기 기록만';
+  static const String optionManual = '직접 기록만';
 
   /// 출처 선택지(표본).
-  static const String optionRecovered = '브로커 복구만';
+  static const String optionRecovered = '증권사 복구만';
 
   /// 🆕 출처 선택지 — 엔진 내부 모의(가상 체결만 나는 원장).
   static const String optionSimulated = '모의 체결만';
@@ -231,49 +231,50 @@ abstract final class JournalTexts {
   static const String decisionLink = '이 결정 보기';
 
   /// 원행 보기(J-2 X2 재판정 child).
-  static const String parentLink = '원행 보기';
+  static const String parentLink = '원래 기록 보기';
 
   /// 저널 보기(J-2 → J-3R).
-  static const String journalReadLink = '저널 보기';
+  static const String journalReadLink = '일지 보기';
 
   /// 🆕 미결 220 ⓖ — 저널 작성(J-2 → J-3 · 표본 `m6/decision_detail_journal_draft_link`).
-  static const String journalDraftLink = '저널 작성';
+  static const String journalDraftLink = '일지 작성';
 
   /// 저널 작성됨(표본).
-  static const String journalWritten = '저널 작성됨';
+  static const String journalWritten = '일지 작성됨';
 
   /// 저널 미작성(표본).
-  static const String journalNotWritten = '저널 미작성';
+  static const String journalNotWritten = '일지 미작성';
 
   /// 규칙대로 — 저널 대상 아님(표본 J-2).
-  static const String journalNotTarget = '규칙대로 — 저널 대상이 아닙니다';
+  static const String journalNotTarget = '규칙대로: 일지 대상이 아닙니다';
 
   /// 저널 본문 작성 시각(표본 «2026-08-31 09:12 작성»).
   static String writtenAt(String kstMinute) => '$kstMinute 작성';
 
   /// 스냅샷 없음(계약 주석).
-  static const String snapshotMissing = '스냅샷 없음(구 버전 기록)';
+  static const String snapshotMissing = '당시 기록 없음(이전 버전에서 저장)';
 
   /// 잔여(표본 «잔여 40주 미체결»).
   static String remaining(int n) => '잔여 $n주 미체결';
 
   /// 미해소 고지(표본에서 시각만 뺌 — 확정 배치 시각은 엔진 일정이 정한다).
-  static const String pendingNotice = '브로커 결과 확인 중 — 다음 배치에서 조회로 확정됩니다';
+  static const String pendingNotice =
+      '증권사에 체결 결과를 확인하는 중입니다. 다음 작업 때 조회해서 확정합니다.';
 }
 
 /// 🆕 E11q-q4b — J-5 미해소 보드 글자(표본 `unknown_board_2` · `unknown_board_empty` · «(18:10)» 뺌 — 엔진 일정에 없는 시각).
 abstract final class UnknownBoardTexts {
   /// 빈 보드(표본).
-  static const String empty = '미해소 건이 없습니다';
+  static const String empty = '확인할 주문이 없습니다';
 
   /// 다음 배치 고지(표본에서 시각만 뺌).
-  static const String nextBatch = '다음 배치에서 조회로 확정됩니다';
+  static const String nextBatch = '다음 작업 때 조회해서 확정합니다';
 
   /// 효과 한 줄(표본 — NR-1 2.5단계 = 그 종목 · 전략의 새 주문만 막는다).
   static const String effect = '이 종목의 신규 주문이 막혀 있습니다';
 
   /// 장기 미해소 링크(표본).
-  static const String escalation = '장기 미해소 안내 보기';
+  static const String escalation = '오래 확인되지 않은 주문 안내 보기';
 
   /// 경과(표본 «발생 08-21 14:02 · 6영업일 경과»).
   static String elapsed(String mmddHhmm, int sessions) =>
@@ -283,25 +284,25 @@ abstract final class UnknownBoardTexts {
   static const String recorded = '기록됨';
 
   /// 표본.
-  static const String recordedWhy = '결과를 모르는 주문으로 기록했습니다';
+  static const String recordedWhy = '체결 여부를 모르는 주문으로 기록했습니다';
 
   /// 표본.
   static const String queryPending = '조회 대기';
 
   /// 표본.
-  static const String queryPendingWhy = '다음 배치에서 브로커에 체결 여부를 묻습니다';
+  static const String queryPendingWhy = '다음 작업 때 증권사에 체결 여부를 조회합니다';
 
   /// 표본.
-  static const String brokerConfirmed = '브로커 확인';
+  static const String brokerConfirmed = '증권사 확인';
 
   /// 표본.
-  static const String brokerConfirmedWhy = '브로커 답으로 체결·미체결을 확정합니다';
+  static const String brokerConfirmedWhy = '증권사 조회 결과로 체결 여부를 확정합니다';
 
   /// 표본.
-  static const String resolved = '해소';
+  static const String resolved = '해결';
 
   /// 표본.
-  static const String resolvedWhy = '원장에 반영하고 이 종목의 주문 차단을 풉니다';
+  static const String resolvedWhy = '장부에 반영하고 이 종목의 주문 차단을 풉니다';
 
   /// 단계 상태 글자(표본).
   static const String done = '완료';
@@ -326,7 +327,7 @@ abstract final class JournalStepTexts {
   static const String intent = '의도';
 
   /// 브로커 주문.
-  static const String brokerOrder = '브로커 주문';
+  static const String brokerOrder = '증권사 주문';
 
   /// 체결.
   static const String execution = '체결';
@@ -335,7 +336,7 @@ abstract final class JournalStepTexts {
   static const String trade = '거래';
 
   /// 저널.
-  static const String journal = '저널';
+  static const String journal = '일지';
 
   /// 완료.
   static const String done = '완료';
@@ -369,7 +370,7 @@ abstract final class JournalStepTexts {
 
   /// 의도 한 줄(«의도 i_0006 · 100주 매수»).
   static String intentLine(String id, int qty, String side) =>
-      '의도 $id · $qty주 $side';
+      '주문 계획 $id · $qty주 $side';
 
   /// 주문번호 한 줄(«주문번호 B0006»).
   static String orderLine(String no) => '주문번호 $no';
@@ -381,16 +382,16 @@ abstract final class JournalStepTexts {
   static String filledTimes(int times, int qty) => '$times회에 걸쳐 $qty주 체결';
 
   /// 원장 반영.
-  static const String settledLine = '원장 반영 · 확정';
+  static const String settledLine = '장부 반영 · 확정';
 
   /// 다음 배치 반영.
-  static const String nextBatch = '다음 배치에서 원장에 반영됩니다';
+  static const String nextBatch = '다음 작업 때 장부에 반영됩니다';
 
   /// 브로커 응답 없음.
-  static const String noResponse = '브로커 응답을 받지 못했습니다';
+  static const String noResponse = '증권사 응답을 받지 못했습니다';
 
   /// 규칙대로 집행.
-  static const String ruleFilled = '규칙대로 집행된 거래입니다';
+  static const String ruleFilled = '규칙대로 체결된 거래입니다';
 
   /// 규칙대로 나간 주문.
   static const String ruleSent = '규칙대로 나간 주문입니다';
@@ -2025,7 +2026,7 @@ ReasonChip? _statusChip(JournalIntentFact i) {
     case 'UNKNOWN':
       return const ReasonChip(
         code: 'BROKER_ERROR',
-        label: '브로커 응답이 확인되지 않았습니다',
+        label: '증권사 응답이 확인되지 않았습니다',
         tone: ChipTone.caution,
       );
     case 'EXPIRED':
@@ -2057,15 +2058,15 @@ String _rejectCodeOf(String msg) {
 }
 
 const Map<String, String> _rejectLabels = <String, String>{
-  JournalReasonCodes.leaseInvalid: '이 기기에 발주권이 없어 주문을 내지 않았습니다',
+  JournalReasonCodes.leaseInvalid: '이 기기에 주문 권한이 없어 주문을 내지 않았습니다',
   'KILL_SWITCH': '킬스위치가 켜져 있어 주문을 내지 않았습니다',
   'BREAKER_STOPPED': '서킷브레이커 정지로 주문을 내지 않았습니다',
   'UNKNOWN_UNRESOLVED': '확인되지 않은 주문이 남아 있어 주문을 내지 않았습니다',
   'RISK_UNAVAILABLE': '한도를 확인하지 못해 주문을 내지 않았습니다',
   'SAF309_DENY_UNVERIFIED_FAIL_CLOSED': '계좌 검증 전이라 주문을 내지 않았습니다',
   'SAF309_DENY_TAXABLE_ACCOUNT': '절세계좌가 아니라서 주문을 내지 않았습니다',
-  'SIM_INVALID_ORDER': '모의 주문 수량·꼴이 맞지 않아 접수하지 않았습니다',
-  'BROKER_REJECTED': '브로커가 주문을 거부했습니다',
+  'SIM_INVALID_ORDER': '모의 주문의 수량이나 형식이 맞지 않아 접수하지 않았습니다',
+  'BROKER_REJECTED': '증권사가 주문을 거부했습니다',
   'REJECT_UNKNOWN': '거부 사유가 기록되지 않았습니다',
 };
 
@@ -2079,16 +2080,16 @@ String _levelOf(String code) {
 }
 
 const Map<String, String> _levelLabels = <String, String>{
-  SafetyCheckLevelCodes.level1Position: '포지션 리스크 한도',
+  SafetyCheckLevelCodes.level1Position: '종목당 위험 한도',
   SafetyCheckLevelCodes.level2Sleeve: '슬리브 한도·종목 필터',
-  SafetyCheckLevelCodes.level3Portfolio: '포트폴리오·세금 게이트',
-  SafetyCheckLevelCodes.level4System: '시스템·주문 게이트',
+  SafetyCheckLevelCodes.level3Portfolio: '포트폴리오·세금 조건',
+  SafetyCheckLevelCodes.level4System: '시스템·주문 조건',
 };
 
 /// 결정 사유 칩 글자(표본에 있는 것은 표본 글자 · 없으면 결정 원장의 문장).
 const Map<String, String> _decisionChipLabels = <String, String>{
   'MONTHLY_REGULAR': '월간 정기 리밸런싱',
-  'REBALANCE_BAND': '밴드 이탈 리밸런싱',
+  'REBALANCE_BAND': '허용 범위(밴드)를 벗어났을 때의 리밸런싱',
   'DEPOSIT_ROUTING': '월 납입 배분',
   'SEASONAL_ENTRY': '계절 A 진입',
   'F1_ENTRY_LATE': '계절 A 연기 뒤 진입',
@@ -2103,8 +2104,8 @@ const Map<String, String> _decisionKindLabels = <String, String>{
   'WITHDRAWAL': '출금',
   'SAFETY': '안전 판정',
   'RESUME': '재개',
-  'LEDGER_FIX': '원장 정정',
-  'MANUAL': '수기',
+  'LEDGER_FIX': '장부 정정',
+  'MANUAL': '직접 입력',
 };
 
 String _kindLabel(JournalEventFact e) => switch (e.kindWire) {
@@ -2119,7 +2120,7 @@ DeviationBadge _deviation(JournalNoteFact? n) => n == null || !n.isDeviation
     : DeviationBadge(
         isDeviation: true,
         kindCode: n.kind,
-        label: '사전 저널이 있는 이탈',
+        label: '사전 일지가 있는 규칙 이탈',
         journalId: n.journalId,
       );
 

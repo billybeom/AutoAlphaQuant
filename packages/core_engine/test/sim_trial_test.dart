@@ -86,7 +86,7 @@ void main() {
     expect(r.started, isFalse);
     expect(r.complete, isFalse);
     expect(r.needsWarning, isTrue);
-    expect(r.counters.text, '체험 0일 · 배치 0회 · 리밸런싱 0회 · 경보 0건 · 개입 0회');
+    expect(r.counters.text, '체험 0일 · 작업 0회 · 리밸런싱 0회 · 경보 0건 · 개입 0회');
     expect(r.headline, '모의 체험을 아직 시작하지 않았습니다.');
     expect(
       <SimTrialItemState>[for (final SimTrialItemResult i in r.items) i.state],
@@ -107,7 +107,7 @@ void main() {
         SimTrialItem.twoTradingWeeks,
       );
       expect(i.state, SimTrialItemState.passed);
-      expect(i.detail, '연속 정상 배치 10세션 채움');
+      expect(i.detail, '연속 정상 작업 10세션 채움');
     });
 
     test('9세션 · 오늘 행 아직 없음 = 끊지 않고 9/10', () {
@@ -116,7 +116,7 @@ void main() {
         SimTrialItem.twoTradingWeeks,
       );
       expect(i.state, SimTrialItemState.open);
-      expect(i.detail, '연속 정상 배치 9/10세션');
+      expect(i.detail, '연속 정상 작업 9/10세션');
     });
 
     test('가운데 한 세션 빠짐 = 연속이 다시 센다', () {
@@ -125,7 +125,7 @@ void main() {
         SimTrialItem.twoTradingWeeks,
       );
       expect(i.state, SimTrialItemState.open);
-      expect(i.detail, '연속 정상 배치 6/10세션');
+      expect(i.detail, '연속 정상 작업 6/10세션');
     });
 
     test('한 번 채우면 뒤에 빠져도 유지', () {
@@ -183,7 +183,7 @@ void main() {
         SimTrialItem.monthEndRebalance,
       );
       expect(i.state, SimTrialItemState.passed);
-      expect(i.detail, '월말 계획 집행 확인');
+      expect(i.detail, '월말 계획 실행 확인');
     });
 
     test('집행 세션 kr_order 없음 · 다른 종류 · 시작 앞 계획 = 경고', () {
@@ -246,7 +246,7 @@ void main() {
           _facts(asOf: _k('2026-12-22', 18)),
           SimTrialItem.monthEndRebalance,
         ).detail,
-        '아직 없음 — 다음 정기 리밸런싱 2027-01-04 08:00 · 건너뛰면 경고 후 진행',
+        '아직 없음: 다음 정기 리밸런싱 2027-01-04 08:00 · 건너뛰려면 경고를 확인하고 진행',
       );
     });
   });
@@ -263,7 +263,7 @@ void main() {
         _facts(runMode: RunMode.simBroker, recons: rs, openDiffs: diffs),
         SimTrialItem.reconciliation,
       );
-      expect(b(const <SimTrialRecon>[]).detail, '대사 기록 없음');
+      expect(b(const <SimTrialRecon>[]).detail, '잔고 대조 기록 없음');
       final SimTrialItemResult bad = b(<SimTrialRecon>[
         SimTrialRecon(_k('2026-12-22', 16), matched: true),
         SimTrialRecon(_k('2026-12-23', 16), matched: false),
@@ -274,7 +274,7 @@ void main() {
         SimTrialRecon(_k('2026-12-22', 16), matched: true),
       ], diffs: 1);
       expect(open.state, SimTrialItemState.open);
-      expect(open.detail, '열린 차이 1건');
+      expect(open.detail, '해결되지 않은 차이 1건');
     });
 
     test('simBroker — 시작 앞 불일치는 보지 않음 · 뒤 전부 맞음 = 통과', () {
@@ -290,7 +290,7 @@ void main() {
         SimTrialItem.reconciliation,
       );
       expect(i.state, SimTrialItemState.passed);
-      expect(i.detail, '대사 2회 · 불일치 0');
+      expect(i.detail, '잔고 대조 2회 · 불일치 0');
     });
 
     test('모드 없음 = 미완', () {
@@ -355,7 +355,7 @@ void main() {
           _facts(kills: <SimTrialKillEvent>[_kill.first]),
           SimTrialItem.killSwitch,
         ).detail,
-        '발동됨 — 재개 대기',
+        '발동됨: 재개 대기',
       );
       final SimTrialItemResult early = _item(
         _facts(
@@ -367,7 +367,7 @@ void main() {
         SimTrialItem.killSwitch,
       );
       expect(early.state, SimTrialItemState.open);
-      expect(early.detail, '발동됨 — 재개 대기');
+      expect(early.detail, '발동됨: 재개 대기');
       final SimTrialItemResult before = _item(
         _facts(
           kills: <SimTrialKillEvent>[
@@ -406,7 +406,7 @@ void main() {
       );
       expect(r.complete, isTrue);
       expect(r.needsWarning, isTrue);
-      expect(r.headline, '체험 항목을 채웠습니다 — 월말 리밸런싱은 아직이라 경고 후 진행합니다.');
+      expect(r.headline, '체험 항목을 채웠습니다. 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다.');
     });
 
     test('단단한 문 하나 빠짐 = 미완 · 남은 수', () {
@@ -415,7 +415,7 @@ void main() {
         kr: _kr,
       );
       expect(r.complete, isFalse);
-      expect(r.headline, '모의 체험 진행 중 — 남은 항목 1개');
+      expect(r.headline, '모의 체험 진행 중, 남은 항목 1개');
     });
   });
 
@@ -444,7 +444,7 @@ void main() {
     expect(r.counters.rebalances, 2);
     expect(r.counters.alerts, 4);
     expect(r.counters.interventions, 1);
-    expect(r.counters.text, '체험 18일 · 배치 10회 · 리밸런싱 2회 · 경보 4건 · 개입 1회');
+    expect(r.counters.text, '체험 18일 · 작업 10회 · 리밸런싱 2회 · 경보 4건 · 개입 1회');
   });
 
   test('🆕 E15e1 정정 — 달력 범위 끝 날(2027-12-30)에도 답한다 · 다음 리밸런싱 모름 문구', () {
@@ -457,6 +457,9 @@ void main() {
       kr: _kr,
     );
     expect(r.counters.batches, 3);
-    expect(r.of(SimTrialItem.monthEndRebalance).detail, '아직 없음 — 건너뛰면 경고 후 진행');
+    expect(
+      r.of(SimTrialItem.monthEndRebalance).detail,
+      '아직 없음: 건너뛰려면 경고를 확인하고 진행',
+    );
   });
 }

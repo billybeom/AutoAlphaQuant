@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -26,7 +26,7 @@
       "action_run_id": "ar_onb_0102",
       "id": "CREDENTIAL_VERIFY",
       "level": "BLOCKED",
-      "headline": "접근토큰은 1분에 한 번만 발급됩니다. 잠시 뒤 다시 시도하십시오.",
+      "headline": "접근토큰은 1분에 한 번만 발급됩니다. 잠시 뒤 다시 시도하세요.",
       "reason_code": "EGW00133",
       "handoff_route": null,
       "retryable": true
@@ -35,7 +35,7 @@
       "action_run_id": "ar_onb_0103",
       "id": "CREDENTIAL_VERIFY",
       "level": "BLOCKED",
-      "headline": "앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하십시오.",
+      "headline": "앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하세요.",
       "reason_code": "CREDENTIAL_REJECTED",
       "handoff_route": null,
       "retryable": false

@@ -36,7 +36,7 @@ abstract final class BlockBoardTexts {
   static const String killSwitchRowId = 'KILL_SWITCH';
 
   /// 막힌 것 0 · 정상.
-  static const String clearHeadline = '막힌 것 없음 — 규칙대로 돌고 있습니다';
+  static const String clearHeadline = '막힌 것 없이 규칙대로 작동 중입니다';
 
   /// 빈 문장(행 0 ∧ 브레이커 정상).
   static const String empty = '지금 막힌 것이 없습니다';
@@ -48,7 +48,7 @@ abstract final class BlockBoardTexts {
   static const String killSwitchRowLink = '킬스위치 보기';
 
   /// 킬스위치 행 해제 성격.
-  static const String killSwitchClearKind = '재개 게이트로만 풀립니다';
+  static const String killSwitchClearKind = '재개 절차를 거쳐야만 풀립니다';
 
   /// STOPPED 재개 결정.
   static const String stoppedDecision = '재개 결정하기';
@@ -58,12 +58,12 @@ abstract final class BlockBoardTexts {
 
   /// «막힌 것 N — 이름 · 이름» · 브레이커가 정상이 아니면 « · 서킷브레이커 {단} 단계».
   static String rowsHeadline(List<String> names, String? breakerLabel) =>
-      '막힌 것 ${names.length} — ${names.join(' · ')}'
-      '${breakerLabel == null ? '' : ' · 서킷브레이커 $breakerLabel 단계'}';
+      '막힌 것 ${names.length}: '
+      '${names.join(' · ')}${breakerLabel == null ? '' : ' · 서킷브레이커 $breakerLabel 단계'}';
 
   /// 행 0 ∧ 브레이커 정상 아님 — «서킷브레이커 {단} 단계 — {사다리 조치}».
   static String breakerHeadline(String label, String action) =>
-      '서킷브레이커 $label 단계 — $action';
+      '서킷브레이커 $label 단계: $action';
 
   /// «MM-DD HH:mm부터»(한국).
   static String setAt(DateTime utc) {
@@ -75,19 +75,19 @@ abstract final class BlockBoardTexts {
   /// 해제 성격(`ClearRoute` 짝 글자).
   static String clearKind(ClearRoute r) => switch (r) {
     ClearRoute.automatic => '자동으로 풀립니다',
-    ClearRoute.causeCodeRequired => '원인 코드를 골라야 풀립니다',
+    ClearRoute.causeCodeRequired => '원인을 골라야 풀립니다',
     ClearRoute.noManualPath => '직접 풀 수 없습니다',
     ClearRoute.wizardOnly => '복구 절차에서만 풀립니다',
   };
 
   /// 머리 짧은 이름(플래그 — 표본 «재개 점검 · 일지» 꼴).
   static const Map<String, String> flagShort = <String, String>{
-    FlagIds.ledgerIntegrity: '원장 무결성',
-    FlagIds.reconMismatch: '대사 불일치',
+    FlagIds.ledgerIntegrity: '장부 이상',
+    FlagIds.reconMismatch: '잔고 불일치',
     FlagIds.resumeIncomplete: '재개 점검',
     FlagIds.ledgerFix: '정정',
-    FlagIds.adviceLedgerUnverified: '원장 실사',
-    FlagIds.selfAuditOverdue: '실사 기한',
+    FlagIds.adviceLedgerUnverified: '잔고 점검',
+    FlagIds.selfAuditOverdue: '잔고 점검 기한',
     FlagIds.journalMissing: '일지',
     FlagIds.tierBUnjudged: 'TIER B 판정',
   };
@@ -97,7 +97,7 @@ abstract final class BlockBoardTexts {
     AppRoutes.x2ResumeGate: '재개 화면 보기',
     AppRoutes.journalDraft: '일지 쓰기',
     AppRoutes.x5RepairWizard: '복구 절차 열기',
-    AppRoutes.m5SelfAuditResolve: '실사 해소 열기',
+    AppRoutes.m5SelfAuditResolve: '잔고 점검 해결 열기',
   };
 }
 

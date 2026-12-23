@@ -116,7 +116,7 @@ void main() {
     expect(row(got.last, 'o_01').state, StepState.verified);
     expect(row(got.last, 'o_01').gate, isNull);
     expect(row(got.last, 'o_07').gate, isNull);
-    expect(row(got.last, 'o_07').verificationLabel, '기기 행 쓰기-읽기 왕복 1회');
+    expect(row(got.last, 'o_07').verificationLabel, '기기 정보 저장하고 다시 읽기 1회');
     expect(row(got.last, 'o_01').verifiedUntil, isNull);
     final int n = trips;
     expect(n, 1);
@@ -203,7 +203,7 @@ void main() {
         (SupabaseRoundTripState.notSignedIn, 'SQL 단계가 남았습니다'),
         (SupabaseRoundTripState.signupOpen, '새 사용자 가입이 열려 있습니다'),
         (SupabaseRoundTripState.deviceBlocked, '은퇴했거나 회수된 기기입니다'),
-        (SupabaseRoundTripState.unreachable, '서버에 닿지 못해'),
+        (SupabaseRoundTripState.unreachable, '서버에 연결하지 못해'),
         (SupabaseRoundTripState.rejected, '서버가 확인을 받아 주지 않았습니다'),
       ]) {
     test('🔴 ${s.name} = 진행 중 그대로 · o_01 그대로 · 확인 글자만', () async {
@@ -329,7 +329,7 @@ void main() {
     await until(() => trips >= 2);
     expect(errors, isEmpty);
     expect(state('o_07'), StepState.inProgress);
-    expect(row(got.last, 'o_07').verificationLabel, '로그인됨 — SQL 단계가 남았습니다');
+    expect(row(got.last, 'o_07').verificationLabel, '로그인됨: SQL 단계가 남았습니다');
   });
 
   test('🔴 처음 화면 · 방식 고르기 · 마무리 · R-01 = 0번(R-01 = 쓰기 0)', () async {

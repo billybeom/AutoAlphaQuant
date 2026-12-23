@@ -679,7 +679,7 @@ void main() {
       );
       expect(o, isA<LedgerEventAccepted>());
       expect((o as LedgerEventAccepted).drifting, isTrue);
-      expect(o.stateLabel, '원장에 적었습니다. 앱이 알던 값과 맞지 않습니다. 원장 실사에서 잔고를 확인하십시오');
+      expect(o.stateLabel, '장부에 적었습니다. 앱이 알던 값과 맞지 않습니다. 잔고 점검에서 다시 확인하세요');
       final LedgerEventRecord dist = _record(
         kind: LedgerEventKind.distribution,
         symbol: '148070',
@@ -702,7 +702,7 @@ void main() {
         final LedgerEventAccepted o =
             _judge(_record(), facts: f) as LedgerEventAccepted;
         expect(o.drifting, isFalse);
-        expect(o.stateLabel, '원장에 적었습니다');
+        expect(o.stateLabel, '장부에 적었습니다');
       }
       expect(
         (_judge(

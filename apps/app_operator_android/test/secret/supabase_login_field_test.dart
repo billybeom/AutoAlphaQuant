@@ -118,7 +118,7 @@ void main() {
     await pump(tester);
     await paste(tester, SupabaseLoginField.email, _email);
     await paste(tester, SupabaseLoginField.email, 'owner at example');
-    expect(note(tester, SupabaseLoginField.email), '이메일과 비밀번호를 모두 붙여 넣으십시오.');
+    expect(note(tester, SupabaseLoginField.email), '이메일과 비밀번호를 모두 붙여 넣으세요.');
     expect(handoff.supabaseLoginDraft()!.email, _email);
     await paste(tester, SupabaseLoginField.email, 'second@example.com');
     expect(note(tester, SupabaseLoginField.email), isNull);

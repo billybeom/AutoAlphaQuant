@@ -25,7 +25,7 @@ final DateTime _waitingNow = DateTime.utc(2026, 11, 17, 12);
 final DateTime _readyNow = DateTime.utc(2026, 11, 18, 6);
 
 const KillActivationReplay _replay = KillActivationReplay(
-  ruleAction: '신규 진입을 멈추고 규칙 W3 를 다시 읽는다',
+  ruleAction: '신규 진입을 멈추고 규칙 W3를 다시 읽는다',
   reasonKind: KillReasonKind.emotion,
   emotion: '불안',
   intensity: 7,
@@ -46,7 +46,7 @@ ResumeChecklist _accept(List<ResumeItemAnswer> answers) {
 }
 
 const List<ResumeItemAnswer> _three = <ResumeItemAnswer>[
-  ResumeItemAnswer(1, text: '신규 진입 차단 유지 · 월말 계획대로'),
+  ResumeItemAnswer(1, text: '새 매수 차단 유지 · 월말 계획대로'),
   ResumeItemAnswer(2, emotion: '담담', intensity: 2, sleepHours: 7),
   ResumeItemAnswer(3, scenario: ScenarioStatus.resolved),
 ];
@@ -144,12 +144,12 @@ void main() {
         const ResumeItemAnswer(5, acknowledged: true),
       ]),
     );
-    expect(vm.items[1].replayText, '그때: 규칙이라고 적었다');
-    expect(vm.items[2].replayText, '그때 짚은 시나리오: 해당 없음');
+    expect(vm.items[1].replayText, '그때: 규칙에 따른 것이라고 적음');
+    expect(vm.items[2].replayText, '그때 고른 시나리오: 해당 없음');
     expect(vm.items[4].replayText, '그때 고른 범위: 전량 청산');
     expect(vm.items[3].answeredText, '충족');
     expect(vm.items[3].level, UiLevel.ok);
-    expect(vm.items[4].answeredText, '확인했다');
+    expect(vm.items[4].answeredText, '확인했습니다');
     expect(vm.nextItemNo, 6);
   });
 

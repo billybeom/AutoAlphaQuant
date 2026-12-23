@@ -149,7 +149,7 @@ P0sExposure p0sExposureOf({
 }) {
   final Decimal usdCash = cashUsdKrw ?? Decimal.zero;
   if (cashKrw < Decimal.zero || usdCash < Decimal.zero) {
-    throw const RiskCheckUnavailable('경고 계측 — 현금이 음수');
+    throw const RiskCheckUnavailable('경고 계측: 현금이 음수');
   }
   Decimal defensive = Decimal.zero;
   Decimal gold = Decimal.zero;
@@ -159,7 +159,7 @@ P0sExposure p0sExposureOf({
     if (h.quantity == 0) continue;
     final Decimal? px = closes[h.symbol];
     if (px == null || px <= Decimal.zero) {
-      throw RiskCheckUnavailable('경고 계측 — 종가 없음: ${h.symbol}');
+      throw RiskCheckUnavailable('경고 계측: 종가 없음: ${h.symbol}');
     }
     final Decimal v = px * Decimal.fromInt(h.quantity);
     if (map.defensiveStrategyIds.contains(h.strategyId)) defensive += v;
@@ -169,7 +169,7 @@ P0sExposure p0sExposureOf({
   }
   final Decimal total = positionsValueKrw(holdings, closes) + cashKrw + usdCash;
   if (total <= Decimal.zero) {
-    throw const RiskCheckUnavailable('경고 계측 — 총자산 0 이하');
+    throw const RiskCheckUnavailable('경고 계측: 총자산 0 이하');
   }
   return P0sExposure(
     totalKrw: total,
@@ -281,7 +281,7 @@ List<LedgerHolding> holdingsBeforeFills(
   for (final (String, String) k in keys) {
     final int v = q[k]!;
     if (v < 0) {
-      throw RiskCheckUnavailable('원장 재생 — 음수 보유: ${k.$1} ${k.$2} $v');
+      throw RiskCheckUnavailable('장부 재생: 음수 보유: ${k.$1} ${k.$2} $v');
     }
     if (v != 0) out.add(LedgerHolding(k.$1, k.$2, v));
   }
@@ -437,7 +437,7 @@ class P0sExposureTally {
 
   /// 잡 보고 한 줄.
   String get line =>
-      '307 초과 $usdOverDays/$tradingDays일 · 원화 유동성 밑 $krwLowDays일 · 계측 없음 $unmeasuredDays일';
+      '307 초과 $usdOverDays/$tradingDays일 · 원화 유동성 밑 $krwLowDays일 · 측정값 없음 $unmeasuredDays일';
 }
 
 final RegExp _yyyyMm = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
@@ -470,7 +470,7 @@ P0sExposureTally p0sMonthlyExposureTally({
   for (final P0sTallyDay x in days) {
     final P0sWarnInputs? i = x.inputs;
     if (i == null) {
-      none.add((x.date, x.reason ?? '계측 없음'));
+      none.add((x.date, x.reason ?? '측정값 없음'));
       continue;
     }
     final P0sDailyWarn j;

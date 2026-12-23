@@ -127,11 +127,11 @@ void main() {
       }
       expect(
         e.trigger.summary,
-        '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 모의투자 회차를 계획했습니다 — 주문 대상 2건.',
+        '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 모의투자 회차를 계획했습니다. 주문 대상 2건.',
       );
       expect(
         r.rows[1].trigger.summary,
-        '월간 정기 판정(2026-06-30 종가)으로 모의투자 회차를 계획했습니다 — 주문 대상 2건.',
+        '월간 정기 판정(2026-06-30 종가)으로 모의투자 회차를 계획했습니다. 주문 대상 2건.',
         reason: '집행일을 모르면 말하지 않는다',
       );
       expect(e.trigger.configHash, 'cfg_t');
@@ -157,8 +157,8 @@ void main() {
     expect(e.detailDeepLink, isNull);
     expect(
       e.trigger.summary,
-      '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 회차를 계획했습니다 — 주문 대상 0건. '
-      '시장 국면을 판정할 수 없어 슬리브 B 추세 조정은 보류했습니다.',
+      '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 회차를 계획했습니다. 주문 대상 0건. 시장 '
+      '국면을 판정할 수 없어 슬리브 B 추세 조정은 보류했습니다.',
     );
   });
 
@@ -188,7 +188,7 @@ void main() {
         'side': 'BUY',
         'target_shares': 120,
       }),
-      '계절 A 진입 판정 — 매수 120주.',
+      '계절 A 진입 판정: 매수 120주.',
     );
     expect(
       sum(<String, Object?>{
@@ -196,7 +196,7 @@ void main() {
         'side': 'BUY',
         'target_shares': 30,
       }),
-      '계절 A 연기 뒤 진입 판정 — 매수 30주.',
+      '계절 A 연기 뒤 진입 판정: 매수 30주.',
     );
     expect(
       sum(<String, Object?>{
@@ -205,15 +205,15 @@ void main() {
         'target_shares': 120,
         'liquidate_pot': true,
       }),
-      '계절 A 청산 판정 — 매도 120주 · POT 청산.',
+      '계절 A 청산 판정: 매도 120주 · POT 청산.',
     );
     expect(
       sum(<String, Object?>{'outcome': 'defer', 'target_shares': 0}),
-      '계절 A 진입 연기 — 주문 없음.',
+      '계절 A 진입 연기: 주문 없음.',
     );
     expect(
       sum(<String, Object?>{'outcome': 'breakerSkip'}),
-      '계절 A 브레이커로 건너뜀 — 주문 없음.',
+      '계절 A 서킷브레이커로 건너뜀: 주문 없음.',
     );
     final RebalanceEvent e = _list(<RebalanceEventFact>[
       _seasonal('2026-10-01', <String, Object?>{

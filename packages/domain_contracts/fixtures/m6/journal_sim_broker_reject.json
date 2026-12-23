@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-17T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -36,7 +36,7 @@
       "visibility": "AWAITING_CONFIRM",
       "visibility_label": "확인 대기",
       "reasons": [
-        { "code": "SIM_INVALID_ORDER", "label": "(합성) 모의 주문 수량·꼴이 맞지 않아 접수하지 않았습니다", "tone": "BLOCKED" }
+        { "code": "SIM_INVALID_ORDER", "label": "(합성) 모의 주문의 수량이나 형식이 맞지 않아 접수하지 않았습니다", "tone": "BLOCKED" }
       ],
       "decision": { "decision_id": "d_sim_a_0001", "intent_id": "i_s0001", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },

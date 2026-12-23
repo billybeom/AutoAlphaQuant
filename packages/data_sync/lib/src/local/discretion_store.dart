@@ -14,7 +14,19 @@ import '../market/market_store.dart' show inLedgerTransaction;
 /// `command_inbox.kind`.
 const String kDiscretionCommandKind = 'DISCRETION_ADJUST';
 
-const String _rejectedPrefix = '거부됨 — ';
+const String _rejectedPrefix = '거부됨: ';
+
+/// 문체 정리 전 앱이 원장에 남긴 접수증의 머리 — 같은 명령을 다시 받을 때 옛 행도 읽는다.
+const String _legacyRejectedPrefix = '거부됨 — ';
+
+List<String> _rejectedCodesOf(String label) {
+  for (final String head in <String>[_rejectedPrefix, _legacyRejectedPrefix]) {
+    if (label.startsWith(head)) {
+      return label.substring(head.length).split(' · ');
+    }
+  }
+  return const <String>[];
+}
 
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
 
@@ -135,9 +147,7 @@ class SqliteDiscretionStore {
       return DiscretionResult(
         executed: ok,
         replayed: true,
-        reasonCodes: ok || !label.startsWith(_rejectedPrefix)
-            ? const <String>[]
-            : label.substring(_rejectedPrefix.length).split(' · '),
+        reasonCodes: ok ? const <String>[] : _rejectedCodesOf(label),
         adjustmentId: ok ? 'DA-$id' : null,
       );
     }

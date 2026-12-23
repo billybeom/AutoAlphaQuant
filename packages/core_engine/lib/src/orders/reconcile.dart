@@ -162,11 +162,11 @@ class ReconDiff {
 
   /// 엔진 문장(`ledger_diff.delta_label`).
   String get label => switch (kind) {
-    ReconKind.quantity => '$account · $key 보유 — 원장 $ledger주 · 브로커 $broker주',
-    ReconKind.unmappedStrategy => '$key 보유 $ledger주 — 계좌를 모르는 전략(설정 맵에 없다)',
-    ReconKind.unknownOrder => '$account · 원장에 없는 주문 $key 체결 $broker주',
-    ReconKind.fillCount => '$account · 주문 $key 체결 — 원장 $ledger주 · 브로커 $broker주',
-    ReconKind.ghostFill => '$account · 주문 $key 체결 $ledger주 — 브로커 조회에 없다',
+    ReconKind.quantity => '$account · $key 보유: 장부 $ledger주 · 증권사 $broker주',
+    ReconKind.unmappedStrategy => '$key 보유 $ledger주: 계좌를 모르는 전략(설정 맵에 없다)',
+    ReconKind.unknownOrder => '$account · 장부에 없는 주문 $key 체결 $broker주',
+    ReconKind.fillCount => '$account · 주문 $key 체결: 장부 $ledger주 · 증권사 $broker주',
+    ReconKind.ghostFill => '$account · 주문 $key 체결 $ledger주: 증권사 조회에 없다',
   };
 
   /// JSON(로그용).
@@ -656,10 +656,10 @@ Future<ReconClearOutcome> clearRecon(
 }) async {
   if (decisionId.trim().isEmpty ||
       !await ledger.reconClearJournalExists(decisionId)) {
-    throw JournalRequired('대사 해제 저널(kind = RECON_CLEAR)이 없다: «$decisionId»');
+    throw JournalRequired('잔고 대조 해제 일지(kind = RECON_CLEAR)이 없다: «$decisionId»');
   }
   if (!kReconClearOriginCodes.contains(originCode)) {
-    throw RecheckRequired('원인 코드가 열거형 밖이다: «$originCode»');
+    throw RecheckRequired('원인이 열거형 밖이다: «$originCode»');
   }
   if (clearedBy.trim().isEmpty) {
     throw ArgumentError.value(clearedBy, 'clearedBy', '비었다');

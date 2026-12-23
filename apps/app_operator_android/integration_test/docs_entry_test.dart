@@ -132,7 +132,7 @@ void main() {
       await _until(tester, home);
       await _until(
         tester,
-        find.descendant(of: home, matching: find.text('런북 목록')),
+        find.descendant(of: home, matching: find.text('대응 절차 목록')),
       );
       await body(home);
     } finally {
@@ -161,7 +161,9 @@ void main() {
     await run(tester, MemorySecretVault(), (Finder home) async {
       // ① 더보기 맨 위 = 문서 두 줄(스크롤 없이 보인다).
       expect(
-        find.descendant(of: home, matching: find.text('런북 목록')).hitTestable(),
+        find
+            .descendant(of: home, matching: find.text('대응 절차 목록'))
+            .hitTestable(),
         findsOneWidget,
       );
       expect(
@@ -172,13 +174,16 @@ void main() {
 
       // ② 런북 목록 → 상세.
       final Finder list = find.byType(RunbookList);
-      await tapText(tester, home, '런북 목록');
+      await tapText(tester, home, '대응 절차 목록');
       await _until(tester, list);
       await _until(tester, find.byKey(const Key('d02-list-row-5')));
       await _at(tester, 'IT_DOC_RUNBOOKS');
       await tapText(tester, list, '운영 폰을 잃어버렸거나 고장 났을 때');
       await _until(tester, find.byType(RunbookDetail));
-      await _until(tester, find.textContaining('증권사 앱키를 새 폰의 키 금고에 다시 넣습니다.'));
+      await _until(
+        tester,
+        find.textContaining('증권사 앱키를 새 폰의 보안 저장소에 다시 넣습니다.'),
+      );
       await _at(tester, 'IT_DOC_RUNBOOK');
       await back(tester, find.byType(RunbookDetail));
 
@@ -199,7 +204,7 @@ void main() {
         find.descendant(of: contents, matching: find.text('① 전략 구조')),
       );
       await _at(tester, 'IT_DOC_HANDBOOK');
-      await tapText(tester, contents, '슬리브 B — 해외 지수·금 ETF');
+      await tapText(tester, contents, '슬리브 B: 해외 지수·금 ETF');
       await _until(tester, find.byType(HandbookPageView));
       await _at(tester, 'IT_DOC_PAGE');
       await back(tester, find.byType(HandbookPageView));
@@ -242,7 +247,7 @@ void main() {
         find.descendant(of: home, matching: find.text('증권사 키 상태를 읽지 못했습니다')),
       );
       await _at(tester, 'IT_DOC_NOVAULT');
-      await tapText(tester, home, '런북 목록');
+      await tapText(tester, home, '대응 절차 목록');
       await _until(tester, find.byKey(const Key('d02-list-row-5')));
       await tapText(tester, find.byType(RunbookList), '오래 자리를 비우거나 크게 아플 때');
       await _until(tester, find.byType(EmergencyStopCard));

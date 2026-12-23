@@ -27,7 +27,7 @@ FgsStatus _s(
 
 void main() {
   test('정상 줄 — 모의 · 안내 · 모의 × 안내 · 실전 × 자동 매매(표지 0 · 바이트 그대로)', () {
-    const String tail = '정상 · 마지막 대사 07:05 · 다음 리밸런싱 D-3';
+    const String tail = '정상 · 마지막 잔고 대조 07:05 · 다음 리밸런싱 D-3';
     expect(
       buildFgsNotice(_s(RunMode.simInternal, OperatingMode.autoTrade)).text,
       '모의투자 실행 중 · $tail',
@@ -56,10 +56,10 @@ void main() {
         RunMode.simInternal,
         OperatingMode.autoTrade,
         level: UiLevel.act,
-        headline: '대사 차이 1건',
+        headline: '잔고 차이 1건',
       ),
     );
-    expect(act.text, '모의투자 실행 중 · 대사 차이 1건 · 마지막 대사 07:05');
+    expect(act.text, '모의투자 실행 중 · 잔고 차이 1건 · 마지막 잔고 대조 07:05');
     expect(act.channel, FgsChannel.opsStatus);
     final FgsNotice p0 = buildFgsNotice(
       _s(
@@ -83,7 +83,7 @@ void main() {
           p0: 'A-1',
         ),
       ).text,
-      '주문 결과 불명 · 마지막 대사 07:05',
+      '주문 결과 불명 · 마지막 잔고 대조 07:05',
     );
   });
 

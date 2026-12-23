@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-19T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,8 +14,8 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 재개 점검을 마쳤습니다 — 막힌 계획이 없습니다",
-      "mode_label": "2거래일 미실행 — 평상",
+      "headline": "(합성) 재개 점검을 마쳤습니다. 막힌 계획이 없습니다.",
+      "mode_label": "2거래일 미실행: 평상",
       "level": "OK",
       "rows": [],
       "report_link": { "label": "(합성) 재개 리포트 보기", "deep_link": "aaq://x2/resume-report" },

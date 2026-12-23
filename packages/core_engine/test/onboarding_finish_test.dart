@@ -240,12 +240,12 @@ void main() {
       expect(v.stages, hasLength(6));
       expect(v.stages[0].lines, hasLength(2));
       expect(v.stages.map((OnboardingFinishStage s) => s.title), <String>[
-        'P0S 프로파일 확인',
+        '투자 배분 확인(P0S)',
         '본인 서약문 3문장',
         '생체 서명',
-        '골든벡터 셀프테스트',
+        '계산 자가 검사',
         '복구 카드 발급',
-        '모의 운영(DRY_RUN) 시작',
+        '모의 운영 시작',
       ]);
     });
   });

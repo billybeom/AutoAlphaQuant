@@ -257,9 +257,9 @@ void main() {
         .first;
     expect(vm.loginSlotId, isNull);
     expect(vm.ledgerLines, <String>[
-      '구 폰: 거실 폰(Android)',
+      '기존 폰: 거실 폰(Android)',
       '마지막 접속: 2026-12-08 08:57',
-      '리스 남은 시간: 약 27분',
+      '운영 권한 남은 시간: 약 27분',
     ]);
     expect(vm.leaseGate!.state, GateState.pass);
     expect(_links(vm), <String>[
@@ -440,7 +440,7 @@ void main() {
     final RestartVm cut = await read(marker: true);
     expect(cut.branches, plan);
     expect(cut.ledgerLines, <String>[
-      '구 폰: 거실 폰(Android)',
+      '기존 폰: 거실 폰(Android)',
       RestartTexts.lastSeen(now.subtract(const Duration(hours: 1))),
       RestartTexts.thisPhoneHolds,
       RestartTexts.planReceiveUnfinished,

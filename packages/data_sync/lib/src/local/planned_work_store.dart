@@ -36,7 +36,7 @@ String monthlyPlanOneLine(String monthEnd) => '${_month(monthEnd)}월말 정기 
 
 /// 계절 A 한 줄 — 매수 = 진입 · 매도 = 청산.
 String seasonalPlanOneLine(String anchor, OrderSide side) =>
-    '${_month(anchor)}월 계절 A ${side == OrderSide.buy ? '진입' : '청산'} 분할 집행';
+    '${_month(anchor)}월 계절 A ${side == OrderSide.buy ? '진입' : '청산'} 나눠서 주문';
 
 /// 등록(R74 M1 · M2) — 🔴 바깥 트랜잭션 안에서만(계획 저장과 같은 트랜잭션). 같은 결정 두 번 = 오류(트랜잭션째 실패).
 void registerPlannedWork(

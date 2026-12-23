@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -16,7 +16,7 @@
     {
       "progress_text": "0/0 완료",
       "rows": [],
-      "empty_label": "받은 준비물 목록이 없습니다. 운영 방식을 고른 뒤 다시 여십시오.",
+      "empty_label": "받은 준비물 목록이 없습니다. 운영 방식을 고른 뒤 다시 여세요.",
       "finish_deep_link": null
     }
   ]

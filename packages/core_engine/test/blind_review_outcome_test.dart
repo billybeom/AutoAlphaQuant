@@ -245,7 +245,7 @@ void main() {
           _facts(intents: <JournalIntentFact>[_intent('i', decision: 'd')]),
           'd',
         ),
-        '체결 없음 — 결과 없음',
+        '체결이 없어 결과 없음',
       );
       final JournalFacts reversed = _facts(
         intents: <JournalIntentFact>[
@@ -264,7 +264,7 @@ void main() {
           ),
         ],
       );
-      expect(_outcome(reversed, 'd'), '체결 없음 — 결과 없음');
+      expect(_outcome(reversed, 'd'), '체결이 없어 결과 없음');
     });
 
     test('🔴 정정 = 되돌린 원 체결 대신 새 판(RESTATEMENT) 가격으로 셈(X5-3 살아 있는 체결)', () {
@@ -312,7 +312,7 @@ void main() {
         ],
       );
       expect(_outcome(f, 'd_a'), '결과: 수익률 +0.6% · 보유 12거래일');
-      expect(_outcome(f, 'd_b'), '미청산 — 결과 미확정');
+      expect(_outcome(f, 'd_b'), '아직 팔지 않아 결과 미확정');
     });
 
     test('매도 결정 = 그 매도가 덜어낸 앞선 로트의 조각 · 보유 = 그 로트 취득일 → 매도일', () {
@@ -358,7 +358,7 @@ void main() {
     });
 
     test('🔴 ⓒ 셀 수 없음 — 매도가 앞선 로트보다 많음 · 축의 기업 행사 · 축 모르는 수기 체결 · 달력 밖', () {
-      const String want = '셀 수 없음 — 결과 미확정';
+      const String want = '계산할 수 없어 결과 미확정';
       final JournalFacts over = _facts(
         intents: <JournalIntentFact>[
           _intent(
@@ -493,8 +493,8 @@ void main() {
             ),
           ],
         );
-        expect(_outcome(f, 'd_sell'), '셀 수 없음 — 결과 미확정');
-        expect(_outcome(f, 'd_buy'), '셀 수 없음 — 결과 미확정');
+        expect(_outcome(f, 'd_sell'), '계산할 수 없어 결과 미확정');
+        expect(_outcome(f, 'd_buy'), '계산할 수 없어 결과 미확정');
       },
     );
 
@@ -512,7 +512,7 @@ void main() {
           ),
         ],
       );
-      expect(_outcome(f, 'd_c28'), '미청산 — 결과 미확정');
+      expect(_outcome(f, 'd_c28'), '아직 팔지 않아 결과 미확정');
     });
   });
 
@@ -616,7 +616,7 @@ void main() {
         (
           (_row0('m6/blind_review_card_revealed_open.json')['result']!
               as Map<String, Object?>)['process_score_text'],
-          '미청산 — 결과 미확정',
+          '아직 팔지 않아 결과 미확정',
         ),
       );
     });
@@ -634,7 +634,7 @@ void main() {
       ).result!;
       expect(
         (hidden.processScoreText, hidden.outcomeText),
-        ('과정 점수 4점 — 좋은 결정(4점 이상)', '결과: 숨김'),
+        ('과정 점수 4점: 좋은 결정(4점 이상)', '결과: 숨김'),
       );
       expect(hidden.detailLines, isEmpty);
       expect(hidden.decisionLink, isNotNull);
@@ -671,7 +671,7 @@ void main() {
       );
       expect(
         blindReviewCardOf(at('2026-09-01'), 'd_c28').result!.outcomeText,
-        '셀 수 없음 — 결과 미확정',
+        '계산할 수 없어 결과 미확정',
       );
     });
 

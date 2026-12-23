@@ -46,7 +46,7 @@ abstract final class ShellLabels {
 
   // 가드 안내
   static const String phoneOnly = '폰에서만 쓸 수 있습니다';
-  static const String journalDraftPhoneOnly = '사전 저널은 Android 운영 기기에서만 작성합니다';
+  static const String journalDraftPhoneOnly = '사전 일지는 Android 운영 기기에서만 작성합니다';
   static const String webAbsent = '웹에서는 아직 열 수 없습니다';
   static const String advisoryOnly = '투자 안내 모드에서만 열 수 있습니다';
   static const String unknownLink = '등록되지 않은 링크입니다';
@@ -63,12 +63,12 @@ abstract final class ShellLabels {
   static const String homeReconTitle = '기록 대조';
   static const String homeUpcomingTitle = '다음 예정';
   static const String homeMore = '더 보기';
-  static const String homeSelfAuditAction = '실사하기';
+  static const String homeSelfAuditAction = '잔고 점검하기';
   static const String homeDeployed = '투자분';
   static const String homeParking = '파킹';
 
   // ── 🆕 R14a — N-01·N-02 알림 ──────────────────────────────────────────────
-  static const String alertsP0Only = 'P0만 보기';
+  static const String alertsP0Only = '긴급 알림만 보기';
   static const String alertsAck = '확인했습니다';
   static const String alertsEvidence = '근거 보기';
   static const String alertsAckNotAccepted = '접수되지 않았습니다';

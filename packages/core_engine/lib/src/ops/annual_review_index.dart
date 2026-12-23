@@ -38,17 +38,16 @@ enum AnnualReviewWindow {
 /// S12 글자(엔진).
 abstract final class AnnualReviewTexts {
   /// 창 열림.
-  static const String open = '연간 점검 창이 열려 있습니다';
+  static const String open = '지금은 연간 점검 기간입니다';
 
   /// 창 닫힘.
-  static const String closed = '연간 점검 창이 닫혀 있습니다. 자료는 읽기만 됩니다.';
+  static const String closed = '연간 점검 기간이 아닙니다. 자료를 보기만 할 수 있습니다.';
 
   /// 첫 해.
   static const String firstYear = '첫 해라 비교 대상이 없습니다';
 
   /// 신뢰 시각 모름.
-  static const String unknown =
-      '연간 점검 창을 확인하지 못했습니다 — 믿을 수 있는 시각을 아직 받지 못했습니다.';
+  static const String unknown = '정확한 시각을 아직 받지 못해 연간 점검 기간인지 확인하지 못했습니다.';
 
   /// 서약 링크.
   static const String pledge = '본인 서약문 편집하기';
@@ -62,10 +61,10 @@ abstract final class AnnualReviewTexts {
 
 /// 목차 행(차례 = 표본) — M7 화면.
 const List<LinkAction> kAnnualReviewEntries = <LinkAction>[
-  LinkAction(label: '한 해의 결과 — 연간 리뷰', deepLink: AppRoutes.reportAnnual),
-  LinkAction(label: '이행 갭', deepLink: AppRoutes.ledgerExecutionGap),
+  LinkAction(label: '한 해의 결과: 연간 리뷰', deepLink: AppRoutes.reportAnnual),
+  LinkAction(label: '계획·실행 차이', deepLink: AppRoutes.ledgerExecutionGap),
   LinkAction(label: '리밸런싱 회차', deepLink: AppRoutes.rebalanceHistory),
-  LinkAction(label: '하락 구간 맥락', deepLink: AppRoutes.performanceDrawdown),
+  LinkAction(label: '하락했던 기간 살펴보기', deepLink: AppRoutes.performanceDrawdown),
 ];
 
 /// 첫 해 목차(표본 `_first_year` — 비교가 필요한 두 행은 없다).

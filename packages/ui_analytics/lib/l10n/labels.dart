@@ -24,7 +24,7 @@ abstract final class AnalyticsLabels {
   static const String valuesHideButton = '값 접기';
   static const String valuesColumnMain = '내 계좌';
   static const String valuesColumnBenchmark = '비교 기준';
-  static const String drawdownLinkButton = '낙폭 맥락 보기';
+  static const String drawdownLinkButton = '하락했던 기간 보기';
   static const String contributionLinkButton = '슬리브 기여 보기';
 
   // ── 🆕 R11a — S7-4 ──
@@ -39,7 +39,7 @@ abstract final class AnalyticsLabels {
   static const String plannerStepResultTitle = '결과';
   static const String plannerPensionLimitTitle = '연금 납입 한도';
   static const String plannerCostsHeader = '예상 비용';
-  static const String plannerFundingHeader = '연금 납입 조달 순서';
+  static const String plannerFundingHeader = '연금 납입금 마련 순서';
   static const String plannerRecalculateButton = '다시 계산';
   static const String plannerRegisterButton = '이 계획으로 입금 등록';
   static const String plannerRegisterNotAccepted =
@@ -55,8 +55,8 @@ abstract final class AnalyticsLabels {
   static const String rebalanceNextPreviewButton = '다음 예상';
   static const String rebalanceBeforeHeader = '리밸런싱 전';
   static const String rebalanceAfterHeader = '리밸런싱 후';
-  static const String rebalanceThresholdsHeader = '임계 대조';
-  static const String rebalanceSnapshotHeader = '당시 스냅샷';
+  static const String rebalanceThresholdsHeader = '기준값 비교';
+  static const String rebalanceSnapshotHeader = '당시 기록';
   static const String rebalanceQualityHeader = '실행 품질';
 
   // ── 🆕 R12b — S7-6c ──
@@ -64,5 +64,5 @@ abstract final class AnalyticsLabels {
   static const String rebalanceDraftCostsHeader = '예상 비용';
 
   // ── 🆕 R12d — S7-10 ──
-  static const String executionGapSkipReasonsHeader = '미이행 사유 분포';
+  static const String executionGapSkipReasonsHeader = '따르지 않은 이유';
 }

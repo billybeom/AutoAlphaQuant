@@ -27,8 +27,8 @@ abstract final class DepositPlanTexts {
   static const String ordersTitle = '주문 초안';
   static const String ordersEmpty =
       '이번 입금으로 낼 주문 초안이 없습니다. 입금액은 원화 현금으로 대기하고 다음 정기 리밸런싱에서 배분합니다.';
-  static const String routingB = '해외 ETF 는 연금저축 계좌에서 삽니다(과세 이연).';
-  static const String routingA = '계절 캘린더가 진입할 때까지 원화 현금으로 대기합니다.';
+  static const String routingB = '해외 ETF는 연금저축 계좌에서 삽니다(과세 이연).';
+  static const String routingA = '계절 규칙에 따라 살 때까지 원화 현금으로 대기합니다.';
   static const String routingC = '다음 정기 리밸런싱에서 채권·금으로 배분할 때까지 원화 현금으로 대기합니다.';
   static const String quotaExhausted =
       '올해 연금 납입한도를 다 써서 이번 달에는 슬리브 B 몫을 채우지 못합니다.';
@@ -39,7 +39,7 @@ abstract final class DepositPlanTexts {
   static const String reasonLink = 'handbook://plan/deposit';
   static const String costNone = '주문이 없어 예상 비용이 없습니다';
   static const String costSource = '추정치';
-  static const String costBasis = '수수료·세금은 접수 전 추정치이며 체결 후 브로커 원장으로 대체됩니다.';
+  static const String costBasis = '수수료·세금은 접수 전 추정치이며 체결되면 증권사에 기록된 금액으로 바뀝니다.';
 }
 
 /// 입금 미리보기 — [amountInput](입력칸 글자 그대로)과 상태로 결과 세 갈래 중 하나를 낸다(C-38 ①).
@@ -192,7 +192,7 @@ DepositPlan buildDepositPlan(
     pensionLimit: _pensionLimit(s, consumed, cfg, quotaBlocksB: quotaBlocksB),
     residualKrwCash: residual,
     residualKrwCashText: residual > Decimal.zero
-        ? '${wonText(residual)}은 원화 현금으로 대기합니다(다음 리밸런싱 재원).'
+        ? '${wonText(residual)}은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).'
         : null,
     orderDraftsTitle: DepositPlanTexts.ordersTitle,
     orderDrafts: drafts,

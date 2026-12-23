@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "action_run_id": "ar_rpr_01",
       "id": "REPAIR_ACCEPT",
       "level": "OK",
-      "headline": "(합성) 받아들였습니다 — 차이를 그대로 둡니다",
+      "headline": "(합성) 차이를 인정하고 그대로 두기로 했습니다",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -26,7 +26,7 @@
       "action_run_id": "ar_rpr_02",
       "id": "REPAIR_CORRECT",
       "level": "OK",
-      "headline": "(합성) 정정을 기록했습니다 — 포지션을 다시 셌습니다",
+      "headline": "(합성) 정정을 기록했습니다. 보유 수량을 다시 계산했습니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -35,7 +35,7 @@
       "action_run_id": "ar_rpr_03",
       "id": "REPAIR_CORRECT",
       "level": "BLOCKED",
-      "headline": "(합성) 방금 다시 대사한 결과가 달라졌습니다 — 처음부터 다시 보십시오",
+      "headline": "(합성) 방금 다시 대조한 결과가 달라졌습니다. 처음부터 다시 보세요.",
       "reason_code": "REPAIR_DELTA_CHANGED",
       "handoff_route": null,
       "retryable": false
@@ -53,7 +53,7 @@
       "action_run_id": "ar_rpr_05",
       "id": "REPAIR_CORRECT",
       "level": "WATCH",
-      "headline": "(합성) 냉각이 끝나지 않았습니다",
+      "headline": "(합성) 대기가 끝나지 않았습니다",
       "reason_code": "INTERVENTION_COOLING",
       "handoff_route": null,
       "retryable": false
@@ -62,7 +62,7 @@
       "action_run_id": "ar_rpr_06",
       "id": "REPAIR_BASELINE",
       "level": "OK",
-      "headline": "(합성) 새 기준점을 만들었습니다 — 무결성 표시를 풀었습니다",
+      "headline": "(합성) 새 기준점을 만들었습니다. 장부 이상 표시를 풀었습니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -71,7 +71,7 @@
       "action_run_id": "ar_rpr_07",
       "id": "REPAIR_BASELINE",
       "level": "BLOCKED",
-      "headline": "(합성) 무결성 표시가 서 있지 않습니다",
+      "headline": "(합성) 장부 이상 표시가 켜져 있지 않습니다",
       "reason_code": "BASELINE_FLAG_NOT_SET",
       "handoff_route": null,
       "retryable": false
@@ -89,7 +89,7 @@
       "action_run_id": "ar_rpr_09",
       "id": "INTERVENTION_JOURNAL",
       "level": "OK",
-      "headline": "(합성) 사전 저널을 남겼습니다",
+      "headline": "(합성) 사전 일지를 남겼습니다",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -98,7 +98,7 @@
       "action_run_id": "ar_rpr_10",
       "id": "INTERVENTION_JOURNAL",
       "level": "BLOCKED",
-      "headline": "(합성) 지금은 저널 단계가 아닙니다",
+      "headline": "(합성) 지금은 일지 단계가 아닙니다",
       "reason_code": "INTERVENTION_STAGE_OUT_OF_ORDER",
       "handoff_route": null,
       "retryable": false
@@ -107,7 +107,7 @@
       "action_run_id": "ar_rpr_11",
       "id": "REPAIR_CORRECT",
       "level": "BLOCKED",
-      "headline": "(합성) 생체 확인을 쓸 수 없습니다",
+      "headline": "(합성) 생체 인증을 쓸 수 없습니다",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false

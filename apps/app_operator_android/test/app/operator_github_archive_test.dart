@@ -234,7 +234,7 @@ void main() {
     final ActionResult r = await press(a);
     expect(r.id, SettingsActionId.connectionTest);
     expect(r.level, UiLevel.ok);
-    expect(r.headline, '비공개 저장소에 빈 커밋을 올렸습니다. 토큰 만료일을 달력에 적어 두십시오.');
+    expect(r.headline, '비공개 저장소에 시험 기록을 올렸습니다. 토큰 만료일을 달력에 적어 두세요.');
     expect(r.reasonCode, isNull);
     expect(gh.log, <String>[
       'REPO',
@@ -268,7 +268,7 @@ void main() {
     final ActionResult r = await press(acts());
     expect(r.level, UiLevel.blocked);
     expect(r.reasonCode, GithubInputResultCodes.empty);
-    expect(r.headline, '저장소 이름과 토큰을 모두 붙여 넣으십시오.');
+    expect(r.headline, '저장소 이름과 토큰을 모두 붙여 넣으세요.');
     expect(gh.log, isEmpty);
     expect(await vault.ids(), isEmpty);
     expect(await repoFile.read(), isNull);
@@ -283,7 +283,7 @@ void main() {
       final ActionResult r = await press(a);
       expect(r.level, UiLevel.blocked);
       expect(r.reasonCode, GithubArchiveResultCodes.repoPublic);
-      expect(r.headline, '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르십시오.');
+      expect(r.headline, '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르세요.');
       expect(gh.log.where((String l) => l.startsWith('COMMIT')), isEmpty);
       expect(store().lastRecord('o_08')!.failureReasonCode, r.reasonCode);
       expect(state(), StepState.failed);

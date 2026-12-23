@@ -204,7 +204,7 @@ void main() {
           )
           .single
           .values,
-      <Object?>['STOPPED_NOT_ELIGIBLE', '거부됨 — STOPPED_NOT_ELIGIBLE', null],
+      <Object?>['STOPPED_NOT_ELIGIBLE', '거부됨: STOPPED_NOT_ELIGIBLE', null],
     );
   });
 

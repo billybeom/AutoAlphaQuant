@@ -84,33 +84,33 @@ class KillActivationReplay {
 abstract final class KillResumeGateTexts {
   /// 재개판 7문항(SPEC 04 §3-6 ③ «재개판» · 01 §30 K38).
   static const List<String> items = <String>[
-    '그때 적은 «규칙이 지시한 행동»을 다시 읽었다 — 지금 규칙은 무엇을 지시하는가',
-    '그때의 감정 · 수면 기록을 다시 읽었다 — 지금 상태(감정 · 강도 · 수면)는',
-    '그때 짚은 시나리오가 지금 어떻게 됐는가',
-    '그때 적은 재개 조건이 지금 충족됐는가',
-    '발동 동안 생긴 일(미체결 취소 결과 · 체결 · 남은 UNKNOWN)을 확인했다',
-    '확인 시각부터 48h 가 지났음을 확인했다',
-    '재개 저널을 썼다 — 사전 필드 3 · decision_id',
+    '그때 적은 «규칙이 정한 행동»을 다시 읽으세요. 지금 규칙은 무엇을 하라고 하나요?',
+    '그때의 감정과 수면 기록을 다시 읽으세요. 지금 감정, 강도, 수면은 어떤가요?',
+    '그때 고른 시나리오는 지금 어떻게 됐나요?',
+    '그때 적은 재개 조건이 지금 충족됐나요?',
+    '킬스위치가 켜져 있는 동안 생긴 일(미체결 취소 결과, 체결, 결과를 모르는 주문)을 확인했습니다',
+    '확인한 때부터 48시간이 지났습니다',
+    '재개 일지를 썼습니다(필수 세 칸)',
   ];
 
   /// 냉각 게이지.
-  static const String cooldownLabel = '냉각 기간';
-  static const String cooldownDone = '냉각 완료';
-  static const String cooldownUnknown = '신뢰 시각 확인 중';
+  static const String cooldownLabel = '대기 기간';
+  static const String cooldownDone = '대기 완료';
+  static const String cooldownUnknown = '정확한 시각 확인 중';
   static String cooldownLeft(int hours) => '남은 $hours시간';
 
   /// 4번 미충족 뒤 막힘(SPEC 원문).
-  static const String conditionUnmet = '미충족이면 재개하지 않는다';
+  static const String conditionUnmet = '충족하지 않으면 재개하지 않습니다';
 
   /// 선택지(SPEC 원문).
-  static const String resolved = '해소됨';
+  static const String resolved = '해결됨';
   static const String ongoing = '진행 중';
   static const String notApplicable = '해당 없었음';
   static const String met = '충족';
   static const String unmet = '미충족';
 
   /// 5 · 6번 답(확인 문항).
-  static const String acknowledged = '확인했다';
+  static const String acknowledged = '확인했습니다';
 
   static String _hours(double h) =>
       h == h.roundToDouble() ? '${h.toInt()}' : '$h';
@@ -125,11 +125,11 @@ abstract final class KillResumeGateTexts {
     2 =>
       r.reasonKind == KillReasonKind.emotion
           ? '그때: ${(r.emotion ?? '').trim()} · 강도 ${r.intensity} · 수면 ${_hours(r.sleepHours ?? 0)}시간'
-          : '그때: 규칙이라고 적었다',
-    3 => '그때 짚은 시나리오: ${r.scenario?.trim() ?? '해당 없음'}',
+          : '그때: 규칙에 따른 것이라고 적음',
+    3 => '그때 고른 시나리오: ${r.scenario?.trim() ?? '해당 없음'}',
     4 => '그때 적은 재개 조건: ${r.resumeCondition.trim()}',
     5 =>
-      '그때 고른 범위: ${r.scope == KillScope.liquidateAll ? '전량 청산' : '신규 진입 차단만'}',
+      '그때 고른 범위: ${r.scope == KillScope.liquidateAll ? '전량 청산' : '새 매수만 막기'}',
     6 => confirmed,
     _ => null,
   };
@@ -156,20 +156,20 @@ abstract final class KillResumeGateTexts {
 
   /// 결과 — 완료.
   static const String done =
-      '재개 체크리스트 7번까지 마쳤습니다 — 킬스위치를 풀었습니다. 다음 회차부터 규칙대로 움직입니다.';
+      '재개 체크리스트 7번까지 마쳤습니다. 킬스위치를 풀었습니다. 다음 회차부터 규칙대로 움직입니다.';
 
   /// 결과 — 한 문항 받음.
-  static String accepted(int n) => '$n번 답을 받았습니다 — ${n + 1}번으로 넘어갑니다.';
+  static String accepted(int n) => '$n번 답을 받았습니다. ${n + 1}번으로 넘어갑니다.';
 
   /// 결과 — 문항별 빈칸.
   static String missing(int n) => switch (n) {
-    1 => '1번 칸이 비었습니다 — 지금 규칙이 무엇을 지시하는지 적으십시오.',
-    2 => '2번 칸이 비었습니다 — 감정 · 강도 · 수면을 모두 적으십시오.',
-    3 => '3번을 고르십시오 — 해소됨 · 진행 중 · 해당 없었음 중 하나입니다.',
-    4 => '4번을 고르십시오 — 충족 · 미충족 중 하나입니다.',
-    5 => '5번을 확인하십시오 — 발동 동안 생긴 일을 확인한 뒤 누르십시오.',
-    6 => '6번을 확인하십시오 — 48시간이 지났는지 확인한 뒤 누르십시오.',
-    _ => '7번 칸이 비었습니다 — 재개 저널의 사전 필드 3개를 모두 적으십시오.',
+    1 => '1번 칸이 비었습니다. 지금 규칙이 무엇을 지시하는지 적으세요.',
+    2 => '2번 칸이 비었습니다. 감정 · 강도 · 수면을 모두 적으세요.',
+    3 => '3번을 고르세요. 해결됨 · 진행 중 · 해당 없었음 중 하나입니다.',
+    4 => '4번을 고르세요. 충족 · 미충족 중 하나입니다.',
+    5 => '5번을 확인하세요. 발동 동안 생긴 일을 확인한 뒤 누르세요.',
+    6 => '6번을 확인하세요. 48시간이 지났는지 확인한 뒤 누르세요.',
+    _ => '7번 칸이 비었습니다. 재개 일지의 필수 세 칸을 모두 적으세요.',
   };
 }
 
@@ -359,7 +359,7 @@ SafetyActionResult killResumeResultOf({
     null => (UiLevel.info, KillResumeGateTexts.accepted(acceptedItemNo!)),
     'RESUME_TOO_SOON' => (
       UiLevel.watch,
-      '아직 기다리는 중입니다 — 해제 가능 예정 ${etaUtc == null ? '' : _mdHm(etaUtc)}.',
+      '아직 기다리는 중입니다. 해제 가능 예정 ${etaUtc == null ? '' : _mdHm(etaUtc)}.',
     ),
     'RESUME_ITEM_MISSING' => (
       UiLevel.act,
@@ -367,19 +367,19 @@ SafetyActionResult killResumeResultOf({
     ),
     'RESUME_ITEM_OUT_OF_ORDER' => (
       UiLevel.act,
-      '앞 문항을 먼저 마치십시오 — 지금 차례는 $nextItemNo번입니다.',
+      '앞 문항을 먼저 마치세요. 지금 차례는 $nextItemNo번입니다.',
     ),
     'RESUME_CONDITION_UNMET' => (
       UiLevel.blocked,
-      '재개 조건이 충족되지 않았습니다 — 재개하지 않습니다.',
+      '재개 조건이 충족되지 않았습니다. 재개하지 않습니다.',
     ),
     'RESUME_TRUSTED_TIME_UNKNOWN' => (
       UiLevel.blocked,
       '서버 시각을 확인하지 못해 재개를 막았습니다.',
     ),
-    'RESUME_CHECKLIST_NOT_CONFIRMED' => (UiLevel.act, '발동 뒤 체크리스트를 먼저 마치십시오.'),
-    'KILL_SWITCH_NOT_ACTIVE' => (UiLevel.info, '킬스위치가 꺼져 있습니다 — 재개할 것이 없습니다.'),
-    'JOURNAL_ID_TAKEN' => (UiLevel.act, '저널 번호가 이미 쓰였습니다 — 7번을 다시 제출하십시오.'),
+    'RESUME_CHECKLIST_NOT_CONFIRMED' => (UiLevel.act, '발동 뒤 체크리스트를 먼저 마치세요.'),
+    'KILL_SWITCH_NOT_ACTIVE' => (UiLevel.info, '킬스위치가 꺼져 있습니다. 재개할 것이 없습니다.'),
+    'JOURNAL_ID_TAKEN' => (UiLevel.act, '이미 쓴 일지 번호입니다. 7번을 다시 제출하세요.'),
     'RESUME_CHECKLIST_DONE' => (UiLevel.info, '재개 체크리스트를 이미 마쳤습니다.'),
     final String other => throw ArgumentError.value(
       other,

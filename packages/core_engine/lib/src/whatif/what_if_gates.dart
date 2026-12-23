@@ -20,40 +20,39 @@ import 'what_if_state.dart';
 
 /// 입금 미리보기 차단 문장.
 abstract final class DepositGateTexts {
-  static const String integrity = '원장 무결성 점검 중에는 미리보기를 계산하지 않습니다.';
-  static const String recovery =
-      '복구 모드에서는 미리보기를 계산하지 않습니다. 복구가 끝난 뒤 다시 계산해 주세요.';
+  static const String integrity = '장부 점검 중에는 미리보기를 계산하지 않습니다.';
+  static const String recovery = '복구 중에는 미리보기를 계산하지 않습니다. 복구가 끝난 뒤 다시 계산해 주세요.';
   static const String resume =
       '재개 점검이 끝나지 않아 미리보기를 계산하지 않습니다. 재개 리포트를 먼저 확인해 주세요.';
-  static const String mapping = '슬리브 B 의 연금저축 계좌가 지정되지 않아 미리보기를 계산하지 않습니다.';
+  static const String mapping = '슬리브 B의 연금저축 계좌가 지정되지 않아 미리보기를 계산하지 않습니다.';
   static const String registerRecon =
-      '브로커 잔고 대조가 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.';
+      '증권사 잔고 대조가 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.';
   static const String registerLedgerFix =
-      '원장 정정이 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.';
+      '장부 정정이 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.';
   static const String registerExpired =
       '이 계획은 만료되어 실입금을 등록할 수 없습니다. 다시 계산해 새 계획을 받아 주세요.';
 
   /// 🆕 E7b3(R22 D13 · 06 M3-2 ⓒ «금액 범위») — 그사이 남은 연금 납입 한도가 계획의 B 몫보다 작아졌다.
   static const String registerPensionQuota =
-      '연금 납입 한도가 그사이 줄어 이 계획의 연금 몫을 넣을 수 없습니다. 다시 계산해 새 계획을 받아 주세요.';
+      '연금 납입 한도가 그사이 줄어 이 계획의 연금 납입액을 넣을 수 없습니다. 다시 계산해 새 계획을 받아 주세요.';
 }
 
 /// 리밸런싱 미리보기 차단·경고 문장.
 abstract final class RebalanceGateTexts {
   static const String noPlannedDate = '예정된 리밸런싱 회차가 아직 없습니다.';
-  static const String integrity = '원장 무결성 점검 중에는 리밸런싱 초안을 계산하지 않습니다.';
+  static const String integrity = '장부 점검 중에는 리밸런싱 초안을 계산하지 않습니다.';
   static const String recovery =
-      '복구 모드에서는 리밸런싱 초안을 계산하지 않습니다. 복구가 끝난 뒤 다시 확인해 주세요.';
+      '복구 중에는 리밸런싱 초안을 계산하지 않습니다. 복구가 끝난 뒤 다시 확인해 주세요.';
   static const String resume =
       '재개 점검이 끝나지 않아 초안을 계산하지 않습니다. 재개 리포트를 먼저 확인해 주세요.';
-  static const String warnRecon = '브로커 잔고 대조가 끝나지 않아 초안의 수량이 실제 잔고와 다를 수 있습니다.';
-  static const String warnLedgerFix = '원장 정정이 끝나지 않아 초안의 수량이 실제 잔고와 다를 수 있습니다.';
+  static const String warnRecon = '증권사 잔고 대조가 끝나지 않아 초안의 수량이 실제 잔고와 다를 수 있습니다.';
+  static const String warnLedgerFix = '장부 정정이 끝나지 않아 초안의 수량이 실제 잔고와 다를 수 있습니다.';
 }
 
 /// 차단 버튼 이름(플래그별) — 목적지는 그 플래그의 `clearDeepLink`.
 const Map<String, String> kGateButtonLabels = <String, String>{
   FlagIds.resumeIncomplete: '재개 리포트 보기',
-  FlagIds.ledgerIntegrity: '복구 위저드 열기',
+  FlagIds.ledgerIntegrity: '복구 마법사 열기',
 };
 
 /// 관문 판정 — 차단이면 [blockedText](+ [blockedAction]) · 아니면 계획에 실을 [warningLines] · [registerBlockedText].

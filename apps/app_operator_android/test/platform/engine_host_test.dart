@@ -108,7 +108,7 @@ void main() {
         runMode: RunMode.live,
         operatingMode: OperatingMode.autoTrade,
         level: UiLevel.act,
-        headline: '대사 차이 1건',
+        headline: '잔고 차이 1건',
       );
       expect(await f.show(bad), isTrue);
       expect(await f.show(ok), isTrue);

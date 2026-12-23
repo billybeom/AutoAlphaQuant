@@ -133,7 +133,7 @@ final List<_Case> _cases = <_Case>[
     bad: 'fail badResponse',
   ),
   (
-    name: '리스',
+    name: '운영 권한',
     json: <Object?>[
       <String, Object?>{
         'code': null,

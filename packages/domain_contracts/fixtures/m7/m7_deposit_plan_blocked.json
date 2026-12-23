@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-30T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "blocked_text": "원장 무결성 점검 중에는 미리보기를 계산하지 않습니다."
+      "blocked_text": "장부 점검 중에는 미리보기를 계산하지 않습니다."
     },
     {
       "blocked_text": "재개 점검이 끝나지 않아 미리보기를 계산하지 않습니다. 재개 리포트를 먼저 확인해 주세요.",

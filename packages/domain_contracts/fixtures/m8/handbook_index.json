@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-04T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -26,7 +26,7 @@
         },
         {
           "anchor": "sleeves",
-          "title": "② 슬리브별 편입 메커니즘",
+          "title": "② 슬리브마다 사고파는 방식",
           "order": 2,
           "state": "READY",
           "state_label": null,
@@ -34,7 +34,7 @@
           "children": [
             {
               "anchor": "sleeve-a",
-              "title": "슬리브 A — 국내 지수 ETF",
+              "title": "슬리브 A: 국내 지수 ETF",
               "order": 1,
               "state": "READY",
               "state_label": null,
@@ -43,7 +43,7 @@
             },
             {
               "anchor": "sleeve-b",
-              "title": "슬리브 B — 해외 지수·금 ETF",
+              "title": "슬리브 B: 해외 지수·금 ETF",
               "order": 2,
               "state": "READY",
               "state_label": null,
@@ -52,7 +52,7 @@
             },
             {
               "anchor": "sleeve-c",
-              "title": "슬리브 C — 방어 자산",
+              "title": "슬리브 C: 방어 자산",
               "order": 3,
               "state": "READY",
               "state_label": null,
@@ -61,7 +61,7 @@
             },
             {
               "anchor": "satellite",
-              "title": "새틀라이트 — 지금은 쓰지 않음",
+              "title": "새틀라이트: 지금은 쓰지 않음",
               "order": 4,
               "state": "ARCHIVED",
               "state_label": "보관됨",
@@ -72,7 +72,7 @@
         },
         {
           "anchor": "trading",
-          "title": "③ 매매 메커니즘",
+          "title": "③ 주문이 나가는 과정",
           "order": 3,
           "state": "READY",
           "state_label": null,
@@ -81,7 +81,7 @@
         },
         {
           "anchor": "safety",
-          "title": "④ 안전장치 설명",
+          "title": "④ 안전장치",
           "order": 4,
           "state": "READY",
           "state_label": null,
@@ -99,7 +99,7 @@
         },
         {
           "anchor": "after-tax",
-          "title": "⑥ 세후 표기 규약",
+          "title": "⑥ 세금을 뺀 수익 표시 방법",
           "order": 6,
           "state": "PREPARING",
           "state_label": "준비 중",
@@ -108,7 +108,7 @@
         },
         {
           "anchor": "rejected-ideas",
-          "title": "⑦ 기각 등록부",
+          "title": "⑦ 채택하지 않은 아이디어",
           "order": 7,
           "state": "PREPARING",
           "state_label": "준비 중",

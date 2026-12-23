@@ -296,7 +296,7 @@ void main() {
       rig.reply = (http.Request r, int i) => http.Response('{}', 401);
       expect(
         (await rig.issue()).headline,
-        DevicePairingTexts.notSignedIn('QR 을 만들지 않았습니다'),
+        DevicePairingTexts.notSignedIn('QR을 만들지 않았습니다'),
       );
       for (final String code in <String>[
         LeaseRpcResultCodes.lost,
@@ -315,7 +315,7 @@ void main() {
       final ActionResult a = await none.issue();
       expect(
         (a.headline, a.reasonCode),
-        (DevicePairingTexts.notConfigured('QR 을 만들지 않았습니다'), null),
+        (DevicePairingTexts.notConfigured('QR을 만들지 않았습니다'), null),
       );
       expect(none.rpc, isEmpty);
       final String head = base64Url

@@ -28,14 +28,13 @@ import 'alert_ack_command.dart' show newCommandId;
 const Duration kSimOpeningTtl = Duration(minutes: 30);
 
 /// 로컬 거부 글자 — 금액 칸이 비었다.
-const String kSimOpeningCashBlank = '가상 초기금 칸이 비어 있습니다 — 금액을 적어 주세요.';
+const String kSimOpeningCashBlank = '가상 초기금 칸이 비어 있습니다. 금액을 적어 주세요.';
 
 /// 로컬 거부 글자 — 금액 칸이 숫자 꼴이 아니다.
 const String kSimOpeningCashMalformed = '가상 초기금 칸은 숫자로만 적어 주세요(쉼표는 세 자리마다).';
 
 /// 로컬 거부 글자 — 보유 종목 줄이 왔다(자동 매매 갈래 = 금액 한 칸).
-const String kSimOpeningLinesGiven =
-    '가상 초기금 선언은 금액 한 칸만 받습니다 — 보유 종목 줄은 넣지 않습니다.';
+const String kSimOpeningLinesGiven = '가상 초기금은 금액만 적으면 됩니다. 보유 종목은 적지 않습니다.';
 
 final RegExp _cashPattern = RegExp(r'^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$');
 

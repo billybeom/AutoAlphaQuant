@@ -616,7 +616,7 @@ void main() {
       final X1RecoveryVm vm = read(trusted: _revoked);
       expect(vm.startAction, isNull);
       expect(vm.reasonCode, X1FencingResultCodes.waiting);
-      expect(vm.fencing!.endsAtText, '12-09 18:30 부터');
+      expect(vm.fencing!.endsAtText, '12-09 18:30부터');
       expect(vm.reissue, hasLength(6));
       expect(vm.reissue.first.stateLabel, X1ScreenTexts.reissueDone);
       // 🆕 R377(미결 446) — 바뀐 항목을 그대로 잇는다.

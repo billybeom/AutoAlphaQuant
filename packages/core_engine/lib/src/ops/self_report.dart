@@ -39,17 +39,17 @@ const Duration kSelfReportStaleAfter = Duration(seconds: 93600);
 /// 실사 글자표(표본 문장 그대로 · 표본 밖 갈래 = 엔진 문장).
 abstract final class SelfReportTexts {
   /// «8월 정기 실사».
-  static String title(int month) => '$month월 정기 실사';
+  static String title(int month) => '$month월 정기 잔고 점검';
 
   /// 달을 모를 때의 제목.
-  static const String titleUnknown = '정기 실사';
+  static const String titleUnknown = '정기 잔고 점검';
 
   /// 세션 고지(B15).
   static const String notice =
-      '실사 중에는 이 폰의 화면에서 보유 수량·금액이 가려집니다 · 원장 값은 제출 뒤에 보입니다';
+      '잔고 점검 중에는 이 폰의 화면에서 보유 수량·금액이 가려집니다. 장부 값은 제출 뒤에 보입니다.';
 
   /// «2026-08-31 종가 기준으로 적으십시오».
-  static String asOfTradeDate(String yyyyMmDd) => '$yyyyMmDd 종가 기준으로 적으십시오';
+  static String asOfTradeDate(String yyyyMmDd) => '$yyyyMmDd 종가 기준으로 적으세요';
 
   /// 기준일을 정하지 못했을 때.
   static const String asOfUnknown = '기준일을 정하지 못했습니다';
@@ -58,132 +58,133 @@ abstract final class SelfReportTexts {
   static String account(String alias) => '$alias 계좌';
 
   /// 현금 칸 힌트(02 §3-10 — 원 단위).
-  static const String cashHint = '원화 현금 — 원 단위까지 적으십시오';
+  static const String cashHint = '원화 현금: 원 단위까지 적으세요';
 
   /// 확인 1단계.
-  static const String declareComplete = '이것이 전부입니다';
+  static const String declareComplete = '빠짐없이 적었습니다';
 
   /// 세션이 열려 있지 않다(시작 전 · 이탈 · 앱 재시작).
-  static const String sessionClosed = '실사 세션이 닫혔습니다 · 다시 시작하려면 화면을 다시 여십시오';
+  static const String sessionClosed = '잔고 점검이 중단되었습니다. 다시 시작하려면 화면을 다시 여세요.';
 
   /// 세션을 열지 못함 — 자동 매매 운영.
   static const String closedAutoTrade =
-      '자동 매매 운영에서는 원장 실사를 받지 않습니다 · 투자 안내 운영에서만 실사합니다';
+      '자동 매매 운영에서는 잔고 점검을 받지 않습니다. 투자 안내 운영에서만 잔고 점검합니다.';
 
   /// 세션을 열지 못함 — 계좌 대응 없음.
-  static const String closedNoAccounts = '전략 → 계좌 대응이 아직 정해지지 않아 실사할 수 없습니다';
+  static const String closedNoAccounts = '전략마다 쓸 계좌가 아직 정해지지 않아 잔고 점검할 수 없습니다';
 
   /// 세션을 열지 못함 — 설정에 없는 별칭.
   static const String closedUnknownAccount =
-      '설정된 계좌 별칭이 아닙니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오';
+      '설정에 없는 계좌 이름입니다. 홈이나 알림의 잔고 점검 링크로 다시 들어오세요.';
 
   /// 세션을 열지 못함 — 달 꼴이 틀렸거나 달력 밖.
   static const String closedUnknownMonth =
-      '실사할 달을 알아보지 못했습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오';
+      '잔고 점검할 달을 알아보지 못했습니다. 홈이나 알림의 잔고 점검 링크로 다시 들어오세요.';
 
   /// 세션을 열지 못함 — 신뢰 시각 모름(E11k-a · 기기 시계로 대신하지 않는다).
   static const String closedTrustedTimeUnknown =
-      '신뢰 시각을 확인하지 못해 실사 세션을 열지 않았습니다 · 서버 연결을 확인한 뒤 화면을 다시 여십시오';
+      '정확한 시각을 확인하지 못해 잔고 점검 세션을 열지 않았습니다. 서버 연결을 확인한 뒤 화면을 다시 여세요.';
 
   /// 세션을 열지 못함 — 기준일 종가가 아직 확정되지 않음.
   static String closedNotYet(String yyyyMmDd) =>
-      '$yyyyMmDd 종가가 아직 확정되지 않았습니다 · 그날 18시 뒤에 실사하십시오';
+      '$yyyyMmDd 종가가 아직 확정되지 않았습니다. 그날 18시 뒤에 잔고 점검하세요.';
 
   /// 🆕 R317 세션을 열지 못함 — 더 늦은 달([yyyyMm])을 낼 수 있다(지난 달은 받지 않는다 · 미결 280).
   static String closedOlderMonth(String yyyyMm) =>
-      '$yyyyMm 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오';
+      '지금은 $yyyyMm 잔고 점검 기간이라 지난달 점검은 받지 않습니다. 홈이나 알림의 잔고 점검 링크로 다시 들어오세요.';
 
   /// 세션을 열지 않음 — 이 달 이 계좌 실사가 이미 있다(결과만 보인다 · 동작 결과 글자).
-  static const String alreadyAudited = '이 달 이 계좌 실사는 이미 기록했습니다 · 결과만 보입니다';
+  static const String alreadyAudited = '이 달 이 계좌 잔고 점검은 이미 기록했습니다. 결과만 보입니다.';
 
   /// 결과 — 차이 없음.
-  static const String resultEmpty = '실사 결과가 원장과 맞습니다';
+  static const String resultEmpty = '잔고 점검 결과가 장부와 맞습니다';
 
   /// 🆕 R278 결과 — 차이 없음 · 현금 미대조(허용 오차 값 · 표식 둘 다 없음 — 표본 `m6/self_report_cash_2` 둘째 행).
   static const String resultCashNoTolerance =
-      '수량은 원장과 맞습니다 · 현금은 허용 오차가 정해지기 전이라 대조하지 않았습니다(적은 값은 기록에 남습니다)';
+      '수량은 장부와 맞습니다. 현금은 허용 오차가 정해지기 전이라 대조하지 않았습니다(적은 값은 기록에 남습니다)';
 
   /// 🆕 R278 결과 — 차이 없음 · 현금 미대조(그 계좌 원장 현금을 셀 수 없음 — 표본 밖 갈래 · K323 ①).
   static const String resultCashLedgerUnknown =
-      '수량은 원장과 맞습니다 · 현금은 계좌별 원장 현금을 셀 수 없어 대조하지 않았습니다(적은 값은 기록에 남습니다)';
+      '수량은 장부와 맞습니다. 현금은 계좌별 장부 금액을 계산할 수 없어 대조하지 않았습니다(적은 값은 기록에 남습니다)';
 
   /// 🆕 R278 차이 글자 «원화 현금이 기록과 다릅니다 (원장 412,300원 / 자가 보고 405,300원)»(L-1 엔진 사전 · 원 단위 정수).
   static String cashDelta(Decimal ledgerKrw, Decimal reportedKrw) =>
-      '원화 현금이 기록과 다릅니다 (원장 ${_cashWon(ledgerKrw)} / 자가 보고 ${_cashWon(reportedKrw)})';
+      '원화 현금이 기록과 다릅니다 (장부 ${_cashWon(ledgerKrw)} / 자가 보고 ${_cashWon(reportedKrw)})';
 
   /// 결과 — 해소 링크(→ `M5-13`).
-  static const String resolve = '차이 해소하기';
+  static const String resolve = '차이 해결하기';
 
   /// 🆕 R286(계약 v1.43 K389) — 자가 보고 차이의 경로 글자(같은 달 다시 실사 없음 — 그 계좌의 다음 실사에서 맞으면 닫힌다(대조한 축만 · 01 §46-8)).
-  static const String routeNextAudit = '다음 실사로 해소';
+  static const String routeNextAudit = '다음 잔고 점검으로 해결';
 
   /// 🆕 R286(K389) — 자가 보고 차이 행의 폰 조치(그 달 · 그 계좌 `L-3` = 결과만 열린다).
-  static const String viewResult = '실사 결과 보기';
+  static const String viewResult = '잔고 점검 결과 보기';
 
   /// 결과 — 다음 계좌.
-  static String nextAccount(String alias) => '다음 계좌 실사 — ${account(alias)}';
+  static String nextAccount(String alias) => '다음 계좌 잔고 점검: ${account(alias)}';
 
   /// 차이 글자 «133690 수량 −3주 (원장 245 / 자가 보고 242)».
   static String quantityDelta(String symbol, int ledger, int reported) {
     final int d = reported - ledger;
     final String signed = d < 0 ? '−${-d}' : '+$d';
-    return '$symbol 수량 $signed주 (원장 $ledger / 자가 보고 $reported)';
+    return '$symbol 수량 $signed주 (장부 $ledger / 자가 보고 $reported)';
   }
 
   /// 접수증 — 기록됨.
-  static const String executed = '기록됨 — 실사 보고가 원장과 대조되었습니다';
+  static const String executed = '기록됨: 잔고 점검 보고가 장부와 대조되었습니다';
 
   /// 접수증 — 세션 밖.
   static const String outsideSession =
-      '거부됨 — 열린 실사 세션이 없습니다. 화면을 다시 열어 실사를 시작하십시오. 입력값은 그대로 남아 있습니다';
+      '거부됨: 진행 중인 잔고 점검이 없습니다. 화면을 다시 열어 잔고 점검을 시작하세요. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 무결성 점검 중 보관.
   static const String held =
-      '보류됨 — 원장 무결성 점검 중이라 보관했습니다. 복구 뒤 일괄 확정 단계에서 처리됩니다';
+      '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.';
 
   /// 접수증 — 자동 매매 운영.
   static const String operatingModeMismatch =
-      '거부됨 — 자동 매매 운영에서는 원장 실사를 받지 않습니다. 입력값은 그대로 남아 있습니다';
+      '거부됨: 자동 매매 운영에서는 잔고 점검을 받지 않습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 리스 봉인(B19 · 원장 재해석 계열).
   static const String leaseExpired =
-      '거부됨 — 이 기기의 운영 리스가 봉인되어 실사를 기록하지 않았습니다. 입력값은 그대로 남아 있습니다';
+      '거부됨: 이 기기의 운영 권한이 잠겨 있어 잔고 점검을 기록하지 않았습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 신뢰 시각 모름.
   static const String trustedTimeUnknown =
-      '거부됨 — 신뢰 시각을 확인하지 못해 실사를 기록하지 않았습니다. 입력값은 그대로 남아 있습니다';
+      '거부됨: 정확한 시각을 확인하지 못해 잔고 점검을 기록하지 않았습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 로컬 거부(어느 칸인지).
-  static String inputInvalid(String what) => '거부됨 — $what. 입력값은 그대로 남아 있습니다';
+  static String inputInvalid(String what) =>
+      '거부됨: ${what.endsWith('.') ? what : '$what.'} 입력값은 그대로 남아 있습니다.';
 
   /// 칸 — 현금 꼴(표본).
-  static const String cashMalformed = '현금 칸을 숫자로 적으십시오';
+  static const String cashMalformed = '현금 칸을 숫자로 적으세요';
 
   /// 칸 — 현금 음수.
-  static const String cashNegative = '현금 칸에는 0 이상을 적으십시오';
+  static const String cashNegative = '현금 칸에는 0 이상을 적으세요';
 
   /// 칸 — 현금 원 미만.
-  static const String cashFraction = '현금 칸은 원 단위까지만 적으십시오(소수 없이)';
+  static const String cashFraction = '현금 칸은 원 단위까지만 적으세요(소수 없이)';
 
   /// 칸 — 종목 수량 빈칸(B14 — 빈칸 ≠ 0).
   static String quantityBlank(String label) =>
-      '$label 수량 칸이 비어 있습니다 — 보유하지 않으면 0 을 적으십시오';
+      '$label 수량 칸이 비어 있습니다. 보유하지 않으면 0을 적으세요.';
 
   /// 칸 — 종목 수량 꼴.
   static String quantityMalformed(String label) =>
-      '$label 수량 칸을 0 이상의 정수로 적으십시오';
+      '$label 수량 칸을 0 이상의 정수로 적으세요';
 
   /// 칸 — 목록에 없는 종목 줄.
-  static const String unknownLine = '실사 종목 목록에 없는 줄이 있습니다';
+  static const String unknownLine = '잔고 점검 종목 목록에 없는 줄이 있습니다';
 
   /// 칸 — 확인 1단계를 누르지 않음.
-  static const String notDeclared = '«이것이 전부입니다»를 확인하십시오';
+  static const String notDeclared = '«빠짐없이 적었습니다»를 확인하세요';
 
   /// 칸 — 달이 없음.
-  static const String monthMissing = '실사할 달이 없습니다';
+  static const String monthMissing = '잔고 점검할 달이 없습니다';
 
   /// 칸 — 세션 계좌와 다른 계좌.
-  static const String accountMismatch = '실사 계좌가 열린 세션의 계좌와 다릅니다';
+  static const String accountMismatch = '점검하려던 계좌와 다른 계좌입니다';
 }
 
 /// 표본 신뢰 배지 글자(`m6/self_report_1` · `m7/ledger_trust_4` 둘째 행).
@@ -192,10 +193,10 @@ abstract final class SelfReportTrustTexts {
   static const String label = '자가 보고';
 
   /// 까닭.
-  static const String consequence = '브로커 대사 대신 사용자가 보고한 잔고입니다.';
+  static const String consequence = '증권사에서 확인한 잔고가 아니라 직접 적은 잔고입니다.';
 
   /// 올라가는 길.
-  static const String upgradeHint = '증권사 연결을 마치면 대사 등급으로 올라갑니다.';
+  static const String upgradeHint = '증권사 연결을 마치면 «증권사 대조» 등급으로 올라갑니다.';
 }
 
 /// 실사 차이의 후보 원인(표본 `m6/self_report_diff_result`).
@@ -1011,7 +1012,7 @@ SelfReportSession selfReportSessionVmOf({
       tradeDate: TradeDate(day),
       source: AsOfSource.localSqlite,
       staleAfter: kSelfReportStaleAfter,
-      label: '실사 기준 $day',
+      label: '잔고 점검 기준 $day',
     ),
   );
 }

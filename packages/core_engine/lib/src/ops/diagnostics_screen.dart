@@ -42,13 +42,13 @@ abstract final class DiagnosticsScreenTexts {
   static const String goldenPendingSummary = GoldenSelfTestTexts.pendingSummary;
 
   /// 무결성 카드 제목.
-  static const String integrityTitle = '무결성 자가진단';
+  static const String integrityTitle = '장부 자가 진단';
 
   /// 무결성 검증 기록 없음.
   static const String integrityNever = '아직 검증하지 않았습니다';
 
   /// 무결성 실행 버튼.
-  static const String integrityRun = '무결성 자가진단 실행';
+  static const String integrityRun = '장부 자가 진단 실행';
 
   /// 차이 상세 링크.
   static const String diffsLink = '차이 상세 보기';
@@ -58,20 +58,20 @@ abstract final class DiagnosticsScreenTexts {
       '앱 업데이트 후 · 기기 이전 후 · 실전 전환 직전에 한 번씩 확인해 주세요.';
 
   /// 무결성 일치.
-  static const String integrityOk = '정본 자가 대조가 일치합니다.';
+  static const String integrityOk = '장부 자가 진단에서 이상이 없습니다.';
 
   /// 무결성 어긋남 앞머리(뒤 = 사유).
-  static const String integrityBlocked = '정본 자가 대조가 어긋나 신규 주문을 막았습니다 — ';
+  static const String integrityBlocked = '장부 자가 진단에서 이상이 나와 새 주문을 막았습니다: ';
 }
 
 /// 사유 → 쉬운 말(표본 글자).
 String integrityReasonText(LedgerIntegrityReason r) => switch (r) {
-  LedgerIntegrityReason.formatVersion => '해시 형식 판이 다릅니다.',
-  LedgerIntegrityReason.dateGap => '장부 날이 이어지지 않습니다.',
-  LedgerIntegrityReason.chainBroken => '해시 사슬이 끊겼습니다.',
-  LedgerIntegrityReason.dayHashMismatch => '다시 센 하루 해시가 다릅니다.',
-  LedgerIntegrityReason.rowsBeforeFirstStamp => '첫 마감 앞 날에 기록이 끼어들었습니다.',
-  LedgerIntegrityReason.attribution => '기록을 날짜에 나누지 못했습니다.',
+  LedgerIntegrityReason.formatVersion => '확인값의 형식 버전이 다릅니다.',
+  LedgerIntegrityReason.dateGap => '장부에 빠진 날이 있습니다.',
+  LedgerIntegrityReason.chainBroken => '날짜별 확인값이 이어지지 않습니다.',
+  LedgerIntegrityReason.dayHashMismatch => '다시 계산한 하루 확인값이 다릅니다.',
+  LedgerIntegrityReason.rowsBeforeFirstStamp => '첫 마감 이전 날짜에 기록이 끼어들었습니다.',
+  LedgerIntegrityReason.attribution => '기록을 날짜별로 나누지 못했습니다.',
   LedgerIntegrityReason.sqliteIntegrity => '장부 파일 점검에서 오류가 나왔습니다.',
 };
 

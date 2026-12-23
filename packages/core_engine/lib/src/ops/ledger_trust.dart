@@ -39,20 +39,20 @@ const String kSelfAuditCheck = 'self_audit';
 abstract final class LedgerTrustTexts {
   /// 실사 예정(표본 `m7/ledger_trust_self_audit_due`).
   static String dueLine(int gapDays) =>
-      '마지막 실사 후 $gapDays일 경과 — 이번 달 실사 1회로 등급이 유지됩니다';
+      '마지막 잔고 점검 후 $gapDays일이 지났습니다. 이번 달에 한 번 점검하면 등급이 유지됩니다.';
 
   /// 실사 기한 초과(01 §2-11 `consequenceLine` · 02 §2-2 `SELF_AUDIT_OVERDUE` 행의 예 글자).
   static String overdueLine(int gapDays) =>
-      '마지막 실사 후 $gapDays일 경과 — 실사 1회로 회복됩니다';
+      '마지막 잔고 점검 후 $gapDays일이 지났습니다. 한 번 점검하면 등급이 회복됩니다.';
 
   /// 어긋나는 중(표본 `m7/ledger_trust_4` 셋째 행 라벨).
-  static const String driftingLabel = '어긋나는 중';
+  static const String driftingLabel = '차이가 생기는 중';
 
   /// 회복 길(표본 `m7/ledger_trust_4` 셋째 행).
-  static const String driftingUpgradeHint = '실사를 마치면 등급이 회복됩니다.';
+  static const String driftingUpgradeHint = '잔고 점검을 마치면 등급이 회복됩니다.';
 
   /// 🆕 자동 매매 · 지금까지 브로커 대사 0(월간 «그 달 마감까지» 의 «지금» 판).
-  static const String noReconNowLine = '아직 브로커 대사 기록이 없습니다.';
+  static const String noReconNowLine = '아직 증권사 잔고 대조 기록이 없습니다.';
 }
 
 /// 실사 갭 단계(차례 = 무거운 쪽이 뒤 — 계좌 여럿이면 가장 무거운 계좌).
@@ -226,7 +226,7 @@ String? selfAuditLinkOfReason(String? reason) =>
 
 /// 실사 표식 reason(링크가 없으면 그 까닭 글자 — `trading_block.reason` NOT NULL).
 String selfAuditReasonOf(SelfAuditVerdict v) =>
-    v.link ?? '원장 실사 기한(목적지 없음 · ${v.yyyyMm ?? '달 모름'})';
+    v.link ?? '잔고 점검 기한(목적지 없음 · ${v.yyyyMm ?? '해당 월 모름'})';
 
 /// 실사 표식 · 알림 계획.
 class SelfAuditFlagPlan {

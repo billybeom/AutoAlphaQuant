@@ -88,7 +88,7 @@ void main() {
           (ReconKind.quantity, LedgerAxis.quantity, '411060', 2, 0),
         ],
       );
-      expect(d[1].label, 'pension · 133690 보유 — 원장 5주 · 브로커 3주');
+      expect(d[1].label, 'pension · 133690 보유: 장부 5주 · 증권사 3주');
     });
 
     test('체결 축 ⓐ 원장에 없는 주문의 체결 = UNKNOWN_ORDER · 누적 0 · 취소 행은 아니다', () {

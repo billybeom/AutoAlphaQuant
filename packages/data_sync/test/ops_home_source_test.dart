@@ -94,7 +94,7 @@ void main() {
     final OpsDailySummary s = src().today();
     expect(s.todayOrdersText, '오늘 주문 0건');
     expect(s.todayErrorsText, '오늘 오류 0건');
-    expect(s.discretionBudgetText, '재량 예산 — 신뢰 시각 확인 중');
+    expect(s.discretionBudgetText, '재량 예산: 정확한 시각 확인 중');
     expect(s.resumeLine, isNull);
     expect(s.asOf.observedAt, _t0);
     expect(s.nextRebalanceDDayText, 'D-1');

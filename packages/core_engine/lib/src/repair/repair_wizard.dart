@@ -102,7 +102,7 @@ const Map<String, String> kRepairOriginLabels = <String, String>{
   OriginCodes.misrecordedFill: '잘못 기록된 체결',
   OriginCodes.manualOrder: '앱 밖 수동 주문',
   OriginCodes.brokerError: '증권사 오류',
-  OriginCodes.chainBroken: '스탬프 사슬 끊김',
+  OriginCodes.chainBroken: '날짜별 확인값 끊김',
   OriginCodes.dbError: '저장 오류',
 };
 
@@ -125,7 +125,7 @@ String? x5TargetOfSession(String sessionId) {
 /// 마법사 글자(표본 문장 · 엔진 문장).
 abstract final class RepairWizardTexts {
   /// 고지.
-  static const String notice = '정정은 되돌리지 않습니다 — 잘못 고치면 정정의 정정만 남습니다.';
+  static const String notice = '정정은 되돌리지 않습니다. 잘못 고치면 그 정정을 다시 고친 기록만 더해집니다.';
 
   /// 이력 링크.
   static const String history = '정정 이력 보기';
@@ -134,54 +134,56 @@ abstract final class RepairWizardTexts {
   static const String x1Guide = '새 폰 복구 안내 보기';
 
   /// X1 머리(경계 X1 = 정정이 아니다).
-  static const String x1Headline = '원장 파일을 믿을 수 없습니다 — 정정이 아니라 새 폰 복구가 필요합니다';
+  static const String x1Headline =
+      '장부 파일에 이상이 있습니다. 정정으로는 고칠 수 없어 새 폰 복구 절차가 필요합니다.';
 
   /// 허브 — 대상 없음.
   static const String hubEmpty = '정정할 대상이 없습니다';
 
   /// 허브 — 대상 없음(끝 문장).
-  static const String hubEmptyDone = '열린 차이와 무결성 표시가 없습니다';
+  static const String hubEmptyDone = '해결할 차이나 장부 이상이 없습니다';
 
   /// 허브 — 대상 n 건.
-  static String hubTargets(int n) => '정정할 대상 $n건 — 하나를 고르십시오';
+  static String hubTargets(int n) => '정정할 대상 $n건: 하나를 고르세요';
 
   /// 허브 — 대상은 있는데 이 앱에 대상 화면이 없다.
-  static String hubNoBody(int n) => '정정할 대상 $n건 — 이 앱에서는 열 수 없습니다';
+  static String hubNoBody(int n) => '정정할 대상 $n건: 이 앱에서는 열 수 없습니다';
 
   /// 허브 — 무결성 표시가 서 있으나 대조가 깨끗하다.
   static const String integrityCleanFlag =
-      '무결성 표시가 서 있으나 지금 대조는 깨끗합니다 — 새 기준점을 세울 수 없습니다';
+      '장부 이상 표시가 켜져 있지만 지금 대조한 결과에는 이상이 없습니다. 새 기준점을 세울 수 없습니다.';
 
   /// 허브 — 첫 어긋난 날 모름.
   static const String integrityDateUnknown =
-      '지난 기록이 스탬프와 다르나 처음 어긋난 날을 모릅니다 — 새 기준점을 세울 수 없습니다';
+      '지난 기록이 마감 때의 확인값과 다르지만 처음 어긋난 날을 모릅니다. 새 기준점을 세울 수 없습니다.';
 
   /// 허브 링크 — 체결 차이(같은 글자가 둘이면 차이 문장을 붙인다).
   static String diffLink(StoredLedgerDiff d, {bool withDelta = false}) {
-    final String base = '체결 차이 — ${_mmdd(kstDateText(d.detectedAtUtc))} 탐지';
+    final String base = '체결 차이: ${_mmdd(kstDateText(d.detectedAtUtc))} 탐지';
     return withDelta ? '$base · ${d.deltaLabel}' : base;
   }
 
   /// 허브 링크 — 장부 무결성.
   static String integrityLink(String firstBadDate) =>
-      '장부 무결성 — 첫 어긋난 날 ${_mmdd(firstBadDate)}';
+      '장부 이상: 처음 어긋난 날 ${_mmdd(firstBadDate)}';
 
   /// diff — 기본 = 아무것도 안 하기.
-  static const String diffDefault = '체결 보고가 늦은 것으로 보입니다 — 기본은 아무것도 안 하기입니다';
+  static const String diffDefault = '체결 보고가 늦은 것으로 보입니다. 보통은 아무것도 하지 않아도 됩니다.';
 
   /// diff — 시작 전.
   static const String diffStart =
-      '이 차이를 정정하려면 다섯 단계를 거칩니다 — 아무것도 안 하기도 고를 수 있습니다';
+      '이 차이를 정정하려면 다섯 단계를 거칩니다. 아무것도 안 하기도 고를 수 있습니다.';
 
   /// 단계 진행 중.
   static String stageHeadline(int stage) =>
-      '정정 마찰 $stage단계 — ${stageNames[stage - 1]}';
+      '정정 $stage단계: ${stageNames[stage - 1]}';
 
   /// diff — 실행 가능.
   static const String diffReady = '정정을 실행할 수 있습니다';
 
   /// 무결성 — 실행 가능.
-  static const String integrityReady = '지난 기록이 스탬프와 다릅니다 — 새 기준점을 만들 수 있습니다';
+  static const String integrityReady =
+      '지난 기록이 마감 때의 확인값과 다릅니다. 새 기준점을 만들 수 있습니다.';
 
   /// 체결 후보 n 건.
   static String fillCount(int n) => '고칠 체결 후보 $n건';
@@ -192,34 +194,35 @@ abstract final class RepairWizardTexts {
     int n,
     int broker,
     int ledger,
-  ) => '${_mmdd(authoredDate)} 체결 $n건 — 증권사 $broker주 · 장부 $ledger주';
+  ) => '${_mmdd(authoredDate)} 체결 $n건: 증권사 $broker주 · 장부 $ledger주';
 
   /// 체결 후보 없음.
-  static const String noFills = '고칠 증권사 체결 후보가 없습니다 — 아무것도 안 하기만 고를 수 있습니다';
+  static const String noFills = '고칠 증권사 체결 후보가 없습니다. 아무것도 안 하기만 고를 수 있습니다.';
 
   /// 첫 어긋난 날.
-  static String firstBadDate(String day) => '첫 어긋난 날 ${_mmdd(day)}';
+  static String firstBadDate(String day) => '처음 어긋난 날 ${_mmdd(day)}';
 
   /// 끝 — 해소.
-  static const String doneResolved = '정정을 마쳤습니다 — 이 차이는 해소됐습니다';
+  static const String doneResolved = '정정을 마쳤습니다. 이 차이는 해결됐습니다.';
 
   /// 끝 — 받아들임.
-  static const String doneAccepted = '받아들인 차이입니다 — 그대로 둡니다';
+  static const String doneAccepted = '인정한 차이라 그대로 둡니다';
 
   /// 끝 — 정정 대상이 아닌 차이.
-  static const String notRepairable = '이 차이는 정정 대상이 아닙니다 — 자동 재동기화 또는 관측 항목입니다';
+  static const String notRepairable =
+      '이 차이는 정정 대상이 아닙니다. 자동으로 맞춰지거나 참고만 하는 항목입니다.';
 
   /// 모르는 대상.
   static const String unknownTarget = '이 대상은 정정 목록에 없습니다';
 
   /// 모르는 대상 · 바뀐 판정 — 끝 문장.
-  static const String pickAgain = '목록에서 다시 고르십시오';
+  static const String pickAgain = '목록에서 다시 고르세요';
 
   /// 무결성 — 표시 없음.
-  static const String integrityNone = '무결성 표시가 없습니다 — 새 기준점이 필요 없습니다';
+  static const String integrityNone = '장부 이상 표시가 없습니다. 새 기준점이 필요 없습니다.';
 
   /// 무결성 — 판정이 바뀜.
-  static const String integrityChanged = '무결성 판정이 바뀌었습니다';
+  static const String integrityChanged = '장부 점검 결과가 바뀌었습니다';
 
   /// 잠김.
   static const String locked = '이 기기에서는 정정할 수 없습니다';
@@ -229,10 +232,10 @@ abstract final class RepairWizardTexts {
 
   /// 단계 이름(1~5).
   static const List<String> stageNames = <String>[
-    '규칙 대비',
+    '규칙과 비교',
     '카드 · 서약 다시 읽기',
-    '사전 저널',
-    '냉각',
+    '사전 일지',
+    '대기',
     '실행 창',
   ];
 
@@ -246,52 +249,52 @@ abstract final class RepairWizardTexts {
   static const String current = '차례';
 
   /// 상태 — 3단계 차례.
-  static const String currentJournal = '차례 — 저널 세 칸을 적으십시오';
+  static const String currentJournal = '차례: 일지 세 칸을 적으세요';
 
   /// 상태 — 냉각 중.
-  static const String cooling = '냉각 중';
+  static const String cooling = '대기 중';
 
   /// 상태 — 5단계 차례.
-  static const String currentExecute = '차례 — 실행할 수 있습니다';
+  static const String currentExecute = '차례: 실행할 수 있습니다';
 
   /// 상태 — 대기.
   static const String waiting = '대기';
 
   /// 1단계 줄 — diff.
-  static const String ruleDiff = '규칙 대비 — 이 정정은 체결 기록을 바꿉니다';
+  static const String ruleDiff = '규칙과 비교: 이 정정은 체결 기록을 바꿉니다';
 
   /// 1단계 줄 — 무결성.
-  static const String ruleIntegrity = '규칙 대비 — 새 기준점은 첫 어긋난 날 이후 스탬프를 다시 씁니다';
+  static const String ruleIntegrity = '규칙과 비교: 새 기준점은 처음 어긋난 날부터 확인값을 다시 만듭니다';
 
   /// 2단계 줄 — 서약 없음.
   static const String noPledge = '서약이 아직 없습니다';
 
   /// 3단계 줄.
-  static const String journalLine = '무엇을 왜 고치는지 · 기대 결과 · 근거 규칙';
+  static const String journalLine = '무엇을 왜 고치는지, 기대하는 결과, 근거가 되는 규칙을 적습니다';
 
   /// 3단계 줄 — 재량 예산 소진.
   static const String journalNeedsNote =
-      '재량 예산을 다 써서 저널에 메모가 필요합니다 — 이 마법사의 저널로는 통과할 수 없습니다';
+      '재량 예산을 다 써서 일지에 메모가 필요합니다. 이 마법사의 일지로는 통과할 수 없습니다.';
 
   /// 4단계 줄.
-  static String coolingUntil(DateTime endUtc) => '${_mmddHm(endUtc)} 부터';
+  static String coolingUntil(DateTime endUtc) => '${_mmddHm(endUtc)}부터';
 
   /// 5단계 줄.
-  static String executeUntil(DateTime endUtc) => '실행 창 — ${_mmddHm(endUtc)} 까지';
+  static String executeUntil(DateTime endUtc) => '실행 창: ${_mmddHm(endUtc)}까지';
 
   /// 1단계 줄 — 다른 세션.
   static const String otherSession =
-      '다른 개입 세션이 열려 있습니다 — 그 세션을 끝내거나 그만둔 뒤 시작할 수 있습니다';
+      '진행 중인 다른 개입이 있습니다. 끝내거나 그만둔 뒤 시작할 수 있습니다.';
 
   /// 신뢰 시각 모름.
   static const String trustedUnknown =
-      '신뢰 시각을 모릅니다 — 시각을 확인할 때까지 단계를 진행하지 않습니다';
+      '정확한 시각을 확인하지 못했습니다. 시각을 확인할 때까지 단계를 진행하지 않습니다.';
 
   /// 동작 — 다음.
   static const String confirm = '확인했습니다';
 
   /// 동작 — 냉각 끝.
-  static const String cooled = '냉각을 마쳤습니다';
+  static const String cooled = '대기를 마쳤습니다';
 
   /// 동작 — 그만두기.
   static const String abandon = '그만두기';
@@ -361,7 +364,7 @@ String repairFillLabelOf(RepairFillCandidate f) {
   final String side = f.side == 'SELL' ? '매도' : '매수';
   final String base =
       '${_mmdd(f.tradeDate)} $side ${f.symbol} ${f.quantity}주 · ${_won(f.price)}원';
-  return f.restated ? '$base · 정정본' : base;
+  return f.restated ? '$base · 고친 기록' : base;
 }
 
 /// 정정 마법사 한 판의 사실(data_sync 가 모은다 · 대상 화면 몫 = [targetDiff] · [fills]).
@@ -1039,52 +1042,49 @@ enum RepairRunHold {
 /// 막힘 글자.
 abstract final class RepairResultTexts {
   /// 받아들임.
-  static const String accepted = '받아들였습니다 — 차이를 그대로 둡니다';
+  static const String accepted = '차이를 인정하고 그대로 두기로 했습니다';
 
   /// 정정.
-  static const String corrected = '정정을 기록했습니다 — 포지션을 다시 셌습니다';
+  static const String corrected = '정정을 기록했습니다. 보유 수량을 다시 계산했습니다.';
 
   /// 새 기준점.
-  static const String baselined = '새 기준점을 만들었습니다 — 무결성 표시를 풀었습니다';
+  static const String baselined = '새 기준점을 만들었습니다. 장부 이상 표시를 풀었습니다.';
 
   /// 저널.
-  static const String journaled = '사전 저널을 남겼습니다';
+  static const String journaled = '사전 일지를 남겼습니다';
 
   /// 단계 통과.
   static const String stepPassed = '단계를 기록했습니다';
 
   /// 단계 — 아무것도 안 하기.
-  static const String stepDoNothing = '아무것도 하지 않기로 하고 세션을 닫았습니다';
+  static const String stepDoNothing = '아무것도 하지 않기로 하고 마쳤습니다';
 
   /// 단계 — 그만두기.
-  static const String stepAbandoned = '그만두고 세션을 닫았습니다';
+  static const String stepAbandoned = '그만두고 마쳤습니다';
 
   /// 막힘 — 다른 정정.
-  static const String busy = '다른 정정이 진행 중입니다 — 잠시 뒤 다시 하십시오';
+  static const String busy = '다른 정정이 진행 중입니다. 잠시 뒤 다시 하세요.';
 
   /// 막힘 — 재대사 실패.
   static const String reconUnavailable =
-      '증권사 재조회를 하지 못해 정정하지 않았습니다 — 잠시 뒤 다시 하십시오';
+      '증권사 재조회를 하지 못해 정정하지 않았습니다. 잠시 뒤 다시 하세요.';
 }
 
 (UiLevel, String) _rejectText(SafetyActionId id, String code) => switch (code) {
   RepairResultCodes.deltaChanged => (
     UiLevel.blocked,
     id == SafetyActionId.repairBaseline
-        ? '무결성 판정이 바뀌었습니다 — 처음부터 다시 보십시오'
-        : '방금 다시 대사한 결과가 달라졌습니다 — 처음부터 다시 보십시오',
+        ? '장부 점검 결과가 바뀌었습니다. 처음부터 다시 보세요.'
+        : '방금 다시 대조한 결과가 달라졌습니다. 처음부터 다시 보세요.',
   ),
   RepairResultCodes.targetNotImmutable => (
     UiLevel.blocked,
     '이 기록은 정정 대상이 아닙니다',
   ),
-  RepairResultCodes.originNotAllowed => (
-    UiLevel.blocked,
-    '이 원인 코드로는 정정할 수 없습니다',
-  ),
+  RepairResultCodes.originNotAllowed => (UiLevel.blocked, '이 원인으로는 정정할 수 없습니다'),
   RepairResultCodes.decisionRequired => (
     UiLevel.blocked,
-    '결정 저널이 없어 정정하지 않았습니다',
+    '결정 일지가 없어 정정하지 않았습니다',
   ),
   RepairResultCodes.noChange => (UiLevel.info, '바뀌는 것이 없어 정정하지 않았습니다'),
   RepairResultCodes.diffNotOpen => (UiLevel.info, '이 차이는 이미 닫혔습니다'),
@@ -1094,22 +1094,25 @@ abstract final class RepairResultTexts {
   ),
   RepairResultCodes.orderOpen => (
     UiLevel.watch,
-    '주문이 아직 열려 있어 정정하지 않았습니다 — 주문이 끝난 뒤 다시 하십시오',
+    '주문이 아직 열려 있어 정정하지 않았습니다. 주문이 끝난 뒤 다시 하세요.',
   ),
   RepairResultCodes.positionDrift => (
     UiLevel.blocked,
-    '저장된 포지션이 체결 기록과 달라 정정하지 않았습니다',
+    '저장된 보유 수량이 체결 기록과 달라 정정하지 않았습니다',
   ),
   RepairResultCodes.positionNegative => (
     UiLevel.blocked,
-    '정정하면 포지션이 중간에 음수가 됩니다 — 정정하지 않았습니다',
+    '정정하면 보유 수량이 중간에 0보다 작아집니다. 정정하지 않았습니다.',
   ),
   BaselineResultCodes.notX5 => (UiLevel.blocked, '지금은 새 기준점을 세울 수 있는 상태가 아닙니다'),
   BaselineResultCodes.firstBadDateUnknown => (
     UiLevel.blocked,
     '처음 어긋난 날을 알 수 없습니다',
   ),
-  BaselineApplyResultCodes.flagNotSet => (UiLevel.blocked, '무결성 표시가 서 있지 않습니다'),
+  BaselineApplyResultCodes.flagNotSet => (
+    UiLevel.blocked,
+    '장부 이상 표시가 켜져 있지 않습니다',
+  ),
   AdviceRejectCodes.amendTargetNotActive => (
     UiLevel.blocked,
     '이미 되돌린 체결이라 고칠 수 없습니다',
@@ -1120,37 +1123,37 @@ abstract final class RepairResultTexts {
   ),
   AdviceRejectCodes.amendLimitExceeded => (
     UiLevel.blocked,
-    '이 체결은 더 고칠 수 없습니다(정정 횟수 상한) — 원장 전체를 다시 보십시오',
+    '이 체결은 더 고칠 수 없습니다(정정 횟수 상한): 장부 전체를 다시 보세요',
   ),
   InterventionResultCodes.closed => (UiLevel.info, '이미 닫힌 세션입니다'),
-  InterventionResultCodes.cooling => (UiLevel.watch, '냉각이 끝나지 않았습니다'),
+  InterventionResultCodes.cooling => (UiLevel.watch, '대기가 끝나지 않았습니다'),
   InterventionResultCodes.expired => (
     UiLevel.blocked,
-    '실행 창이 지났습니다 — 처음부터 다시 시작하십시오',
+    '실행 창이 지났습니다. 처음부터 다시 시작하세요.',
   ),
-  InterventionResultCodes.journalMissing => (UiLevel.act, '사전 저널이 연결되지 않았습니다'),
+  InterventionResultCodes.journalMissing => (UiLevel.act, '사전 일지가 연결되지 않았습니다'),
   InterventionResultCodes.outOfOrder => (
     UiLevel.blocked,
     id == SafetyActionId.interventionJournal
-        ? '지금은 저널 단계가 아닙니다'
+        ? '지금은 일지 단계가 아닙니다'
         : '지금은 그 단계 차례가 아닙니다',
   ),
-  InterventionResultCodes.sessionOpen => (UiLevel.watch, '다른 개입 세션이 열려 있습니다'),
+  InterventionResultCodes.sessionOpen => (UiLevel.watch, '진행 중인 다른 개입이 있습니다'),
   SafetyCommonResultCodes.trustedTimeUnknown => (
     UiLevel.watch,
-    '신뢰 시각을 몰라 기록하지 않았습니다',
+    '정확한 시각을 확인하지 못해 기록하지 않았습니다',
   ),
   SafetyCommonResultCodes.journalIdTaken => (
     UiLevel.blocked,
-    '같은 저널 번호가 이미 있어 기록하지 않았습니다',
+    '같은 일지 번호가 이미 있어 기록하지 않았습니다',
   ),
   SettingsResultCodes.biometricUnavailable => (
     UiLevel.blocked,
-    '생체 확인을 쓸 수 없습니다',
+    '생체 인증을 쓸 수 없습니다',
   ),
   RepairInputCodes.amountInvalid => (
     UiLevel.act,
-    '수량 · 가격 · 수수료 · 세금을 읽을 수 없습니다 — 숫자로 다시 적으십시오',
+    '수량 · 가격 · 수수료 · 세금을 읽을 수 없습니다. 숫자로 다시 적으세요.',
   ),
   final String other => throw ArgumentError.value(
     other,

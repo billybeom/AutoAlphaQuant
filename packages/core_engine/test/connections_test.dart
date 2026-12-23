@@ -169,12 +169,19 @@ void main() {
       final ConnectionRow s = _row(vm, ConnectionTargetCodes.supabase);
       expect(
         (s.label, s.statusCode, s.statusLabel, s.lastOkText, s.level, s.route),
-        ('미러(Supabase)', 'NOT_SET', '연결 안 됨', '연결한 적 없음', UiLevel.info, null),
+        (
+          '원격 사본(Supabase)',
+          'NOT_SET',
+          '연결 안 됨',
+          '연결한 적 없음',
+          UiLevel.info,
+          null,
+        ),
       );
-      expect(s.detailLine, '프로젝트 연결 전 — 실전 전에 필요합니다(운영 리스 · 읽기 미러)');
+      expect(s.detailLine, '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)');
       final ConnectionRow g = _row(vm, ConnectionTargetCodes.githubArchive);
-      expect((g.label, g.level), ('아카이브(GitHub)', UiLevel.info));
-      expect(g.detailLine, '아카이브 저장소 · 접근 토큰 등록 전');
+      expect((g.label, g.level), ('기록 저장소(GitHub)', UiLevel.info));
+      expect(g.detailLine, '기록 저장소 · 접근 토큰 등록 전');
     },
   );
 
@@ -224,7 +231,7 @@ void main() {
       (down.statusCode, down.statusLabel, down.level),
       ('FAILED', '신호 끊김', UiLevel.blocked),
     );
-    expect(down.detailLine, '체크 3개 중 1개 유예 초과');
+    expect(down.detailLine, '감시 항목 3개 중 1개 신호 끊김');
     expect(down.lastOkText, '3시간 전에 마지막 수신');
     final ConnectionRow late = at(<RemoteCheck>[
       _check(RemoteCheckStatus.up, ping: twoMin),
@@ -233,7 +240,7 @@ void main() {
     ]);
     expect(
       (late.statusCode, late.statusLabel, late.level, late.detailLine),
-      ('LATE', '늦음', UiLevel.watch, '체크 3개 중 1개 유예 중'),
+      ('LATE', '늦음', UiLevel.watch, '감시 항목 3개 중 1개 기다리는 중'),
     );
     expect(late.lastOkText, '2분 전에 수신');
     final ConnectionRow waiting = at(<RemoteCheck>[

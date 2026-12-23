@@ -115,7 +115,7 @@ void main() {
       expect(vm.cards.first.titleText, 'A · 국내 지수 ETF');
       expect(vm.emptyLabel, isNull);
       expect(vm.external, isNull);
-      expect(vm.asOf.label, '잔고 기준 2026-08-31 종가 · 엔진은 일 1회 배치');
+      expect(vm.asOf.label, '잔고 기준 2026-08-31 종가 · 하루 한 번 계산');
     });
 
     test('🔴 B 비중 줄 = 미리보기와 같은 생산 · 밴드 · 막대', () {
@@ -135,7 +135,7 @@ void main() {
       expect(b.deployedText, '420만원');
       expect(b.parkingText, '100만원');
       expect(b.parkingNoteText, HoldingsTexts.bParkingNote);
-      expect(b.trancheStateText, 'B 트랜치 2/3 — SMA 신호 2개 점등');
+      expect(b.trancheStateText, 'B 매수 신호 2/3: 이동평균 신호 2개 켜짐');
       expect(b.bandNoteText, isNull);
     });
 
@@ -143,7 +143,7 @@ void main() {
       final SleeveAllocationRow a = vm.cards[0].allocation;
       expect(
         a.bandNoteText,
-        'A 14.2% · 목표 20.0% — 계절 슬리브 · 밴드 판정 없음',
+        'A 14.2% · 목표 20.0%: 계절에 따라 움직이는 슬리브 · 밴드 판정 없음',
         reason: '(100만 + POT 10.5만) / 780.5만',
       );
       expect(a.sleeveWeight, isNull);
@@ -153,7 +153,7 @@ void main() {
       expect(a.engineColumnNote, HoldingsTexts.engineColumnNote);
       expect(a.sleeveLabel, '슬리브 A');
       final SleeveAllocationRow c = vm.cards[2].allocation;
-      expect(c.bandNoteText, 'C 6.4% · 목표 잔여 — 게이지 없음');
+      expect(c.bandNoteText, 'C 6.4%: 목표는 나머지 전부');
       expect(c.deployedText, '50만원', reason: 'C = 채권 50만(원화 현금 = 따로)');
       expect(c.parkingText, '0원', reason: '정확히 0 = «0원»(표본)');
       expect(c.deployedRatio, 1.0);
@@ -163,7 +163,7 @@ void main() {
       final List<HoldingRow> a = vm.cards[0].rows;
       expect(a.map((HoldingRow r) => r.symbol), <String>['229200', '133690']);
       expect(a.last.sleeve, SleeveId.pot);
-      expect(a.last.subBookLabel, 'POT 서브북 · A 하위(ISA)');
+      expect(a.last.subBookLabel, 'POT · 슬리브 A에 포함(ISA)');
       expect(a.first.subBookLabel, isNull);
       expect(a.first.symbolLabel, '229200', reason: '이름표 없음 = 코드 그대로');
       final List<HoldingRow> b = vm.cards[1].rows;
@@ -220,7 +220,7 @@ void main() {
       expect(b.deployedText, '420만원?');
       expect(b.deployedPctText, endsWith('%?'));
       expect(b.sleeveWeight!.label, endsWith(')?'));
-      expect(b.trancheStateText, 'B 트랜치 2/3 — SMA 신호 2개 점등');
+      expect(b.trancheStateText, 'B 매수 신호 2/3: 이동평균 신호 2개 켜짐');
       expect(b.deployedRatio, isNotNull);
       expect(b.gauge, isNotNull, reason: '기하 유지 · 글자만 «?»');
       expect(vm.cards[0].allocation.bandNoteText, endsWith('밴드 판정 없음?'));
@@ -237,7 +237,7 @@ void main() {
       holdingsOverviewVmOf(
         _facts(tranches: const <String, int?>{'133690': 2, '411060': 3}),
       ).cards[1].allocation.trancheStateText,
-      'B 트랜치 133690 2/3 · 411060 3/3 — SMA 신호 점등',
+      'B 매수 신호 133690 2/3 · 411060 3/3',
     );
     expect(
       holdingsOverviewVmOf(
@@ -387,7 +387,7 @@ void main() {
       ]);
       expect(a.rows.map((SleeveAllocationRow r) => r.sleeveLabel), <String>[
         '슬리브 A',
-        'POT 서브북 (A 하위)',
+        'POT (슬리브 A에 포함)',
         '슬리브 B',
         '슬리브 C',
         '원화 현금 대기',
@@ -408,7 +408,7 @@ void main() {
       final SleeveAllocationRow pot = a.rows[1];
       expect(pot.deployedText, '11만원');
       expect(pot.parkingText, '0원');
-      expect(pot.bandNoteText, 'POT 1.3% — A 에 포함(회계 기준)');
+      expect(pot.bandNoteText, 'POT 1.3%: 슬리브 A에 포함해 계산');
       expect(pot.engineColumnNote, HoldingsTexts.potEngineColumnNote);
       expect(pot.trancheStateText, HoldingsTexts.notApplicable);
       final SleeveAllocationRow cash = a.rows[4];
@@ -416,7 +416,7 @@ void main() {
       expect(cash.parkingText, '100만원');
       expect((cash.deployedRatio, cash.parkingRatio), (0.0, 1.0));
       expect((cash.deployedPctText, cash.parkingPctText), ('0.0%', '12.8%'));
-      expect(cash.bandNoteText, '원화 현금 대기 12.8% — 유휴가 아닙니다');
+      expect(cash.bandNoteText, '원화 현금 대기 12.8% · 다음 매수에 쓸 돈입니다');
       expect(cash.sleeveWeight, isNull);
     });
 
@@ -461,7 +461,7 @@ void main() {
         positions: const <HoldingPositionFact>[],
       );
       final SleeveAllocationVm c = sleeveAllocationVmOf(cashOnly);
-      expect(c.rows.last.bandNoteText, '원화 현금 대기 100.0% — 유휴가 아닙니다');
+      expect(c.rows.last.bandNoteText, '원화 현금 대기 100.0% · 다음 매수에 쓸 돈입니다');
       expect(holdingsOverviewVmOf(cashOnly).cards, isEmpty);
     });
   });
@@ -483,7 +483,7 @@ void main() {
       expect(d.recentEntries, isEmpty);
       expect(d.recentEmptyLabel, HoldingsTexts.recentEmpty);
       expect(d.pnlToggleLabel, HoldingsTexts.pnlToggle);
-      expect(d.asOf.label, '잔고 기준 2026-08-31 종가 · 엔진은 일 1회 배치');
+      expect(d.asOf.label, '잔고 기준 2026-08-31 종가 · 하루 한 번 계산');
     });
 
     test('A · POT = 계절 규칙 문장 · POT 슬리브 이름 · 체결이 있으면 «준비 중»(행을 지어내지 않는다)', () {
@@ -495,7 +495,7 @@ void main() {
         ),
         'h_P0S_POT_133690',
       );
-      expect(pot.sleeveLabel, 'A · 국내 지수 ETF · POT 서브북');
+      expect(pot.sleeveLabel, 'A · 국내 지수 ETF · POT');
       expect(pot.noStopLineText, HoldingsTexts.noStopSeasonal);
       expect(pot.recentEntries, isEmpty);
       expect(pot.recentEmptyLabel, HoldingsTexts.recentPending(3));

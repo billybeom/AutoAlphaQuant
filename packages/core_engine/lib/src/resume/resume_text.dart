@@ -26,15 +26,15 @@ String resumeModeName(ResumeMode mode) => switch (mode) {
 
 /// `ResumeReport.modeLabel` — «{n}거래일 미실행 — {이름}».
 String resumeModeLabel({required int gapSessions, required ResumeMode mode}) =>
-    '$gapSessions거래일 미실행 — ${resumeModeName(mode)}';
+    '$gapSessions거래일 미실행: ${resumeModeName(mode)}';
 
 /// verdict 라벨 5 — 모르는 코드 = [ArgumentError].
 String resumeVerdictLabel(String verdictCode) => switch (verdictCode) {
-  VerdictCodes.executedAsReevaluated => '재판정 값으로 집행 예정',
+  VerdictCodes.executedAsReevaluated => '다시 판정한 값으로 주문 예정',
   VerdictCodes.expired => '만료',
   VerdictCodes.superseded => '대체됨',
   VerdictCodes.blocked => '차단',
-  VerdictCodes.unrecoverable => '복구 불가',
+  VerdictCodes.unrecoverable => '복구할 수 없음',
   _ => throw ArgumentError.value(verdictCode, 'verdictCode', '모르는 재판정 코드'),
 };
 
@@ -48,19 +48,20 @@ String resumeReevaluatedLine({
   required TradeDate today,
 }) => switch (reasonCode) {
   ResumeReasonCodes.duePassed => '유효기한(${_monthDay(dueBy)})이 지났습니다',
-  ResumeReasonCodes.advisoryPending => '안내 모드 재개 조건 결정을 기다립니다',
-  ResumeReasonCodes.safetyStop => '안전 정지 — 기기와 원장 검증이 먼저입니다',
-  ResumeReasonCodes.observing => '관찰 회차라 다음 회차에 재판정합니다',
-  ResumeReasonCodes.reconMismatch => '대사 불일치가 남아 있어 미뤄 둡니다',
-  ResumeReasonCodes.unknownOrders => '결과를 모르는 주문이 남아 있어 미뤄 둡니다',
+  ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다',
+  ResumeReasonCodes.safetyStop => '안전 정지: 기기와 장부 검증이 먼저입니다',
+  ResumeReasonCodes.observing => '지금은 관찰만 하므로 다음 회차에 다시 판정합니다',
+  ResumeReasonCodes.reconMismatch => '잔고 불일치가 남아 있어 미뤄 둡니다',
+  ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 남아 있어 미뤄 둡니다',
   ResumeReasonCodes.residualOrders => '처리 중인 주문이 남아 있어 미뤄 둡니다',
   ResumeReasonCodes.humanDecision => '계절 진입은 직접 결정해야 합니다',
-  ResumeReasonCodes.conservativeDefer => '보수 모드라 다음 정기 회차로 넘겼습니다',
-  ResumeReasonCodes.reevaluatedEmpty => '${_monthDay(today)} 재판정 결과 할 일이 없습니다',
+  ResumeReasonCodes.conservativeDefer => '신중하게 운영하는 상태라 다음 정기 회차로 넘겼습니다',
+  ResumeReasonCodes.reevaluatedEmpty =>
+    '${_monthDay(today)} 다시 판정해 보니 할 일이 없습니다',
   ResumeReasonCodes.reevaluated =>
-    '${_monthDay(today)} 재판정 값으로 다음 주문 회차에 넘겼습니다',
+    '${_monthDay(today)} 다시 판정한 값을 다음 주문으로 넘겼습니다',
   ResumeReasonCodes.humanSkip => '직접 건너뛰었습니다',
-  ResumeReasonCodes.humanReduced => '직접 축소 진입을 골랐습니다',
+  ResumeReasonCodes.humanReduced => '직접 줄여서 진입을 골랐습니다',
   ResumeReasonCodes.humanAsIs => '직접 그대로 진입을 골랐습니다',
   ResumeReasonCodes.reevaluationFailed => '재판정에 필요한 자료가 없어 미뤄 둡니다',
   _ => throw ArgumentError.value(reasonCode, 'reasonCode', '모르는 재개 사유'),
@@ -118,17 +119,18 @@ String resumeHeadline({
   required ResumeCounts counts,
   required String? haltReason,
 }) =>
-    '$gapSessions거래일 미실행: 재판정 ${counts.executed} / 만료 ${counts.expired} / '
-    '대체 ${counts.superseded} / 차단 ${counts.blocked} / 복구 불가 ${counts.unrecoverable}. '
+    '$gapSessions거래일 미실행: 재판정 ${counts.executed} / 만료 '
+    '${counts.expired} / 대체 ${counts.superseded} / 차단 '
+    '${counts.blocked} / 복구할 수 없음 ${counts.unrecoverable}. '
     '${_tail(haltReason, counts)}';
 
 String _tail(String? haltReason, ResumeCounts counts) => switch (haltReason) {
-  null => counts.executed > 0 ? '주문은 다음 주문 회차가 냅니다.' : '새로 낼 주문은 없습니다.',
-  ResumeReasonCodes.observing => '관찰 회차라 발주하지 않습니다.',
-  ResumeReasonCodes.safetyStop => '안전 정지 — 매매하지 않습니다.',
-  ResumeReasonCodes.advisoryPending => '안내 모드 재개 조건 결정을 기다립니다.',
-  ResumeReasonCodes.reconMismatch => '대사 불일치가 풀릴 때까지 매매를 멈춰 둡니다.',
-  ResumeReasonCodes.unknownOrders => '결과를 모르는 주문이 풀릴 때까지 매매를 멈춰 둡니다.',
+  null => counts.executed > 0 ? '주문은 다음 주문 시간에 나갑니다.' : '새로 낼 주문은 없습니다.',
+  ResumeReasonCodes.observing => '지금은 관찰만 하므로 주문하지 않습니다.',
+  ResumeReasonCodes.safetyStop => '안전 정지: 매매하지 않습니다.',
+  ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다.',
+  ResumeReasonCodes.reconMismatch => '잔고 불일치가 풀릴 때까지 매매를 멈춰 둡니다.',
+  ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 확인될 때까지 매매를 멈춰 둡니다.',
   ResumeReasonCodes.residualOrders => '처리 중인 주문이 풀릴 때까지 매매를 멈춰 둡니다.',
   ResumeReasonCodes.reevaluationFailed => '재판정을 마치지 못해 매매를 멈춰 둡니다.',
   _ => throw ArgumentError.value(haltReason, 'haltReason', '모르는 정지 사유'),
@@ -144,7 +146,7 @@ String? resumeLineText({required int? gapSessions, required int pendingWork}) {
     throw ArgumentError.value(gapSessions, 'gapSessions', '음수');
   }
   final String work = pendingWork == 0 ? '없음' : '$pendingWork건';
-  return '마지막 성공 거래일 D+$gapSessions · 대기 작업 $work';
+  return '마지막으로 정상 작동한 날부터 $gapSessions거래일 지남 · 대기 작업 $work';
 }
 
 /// 🆕 E14e1(R78 T2) — 복구 불가 공백 라벨 — «{M}월 {D}일~{M}월 {D}일 평가액 스냅샷 없음 — 복구 불가»(하루면 한 날).
@@ -156,8 +158,8 @@ String resumeGapLabel({
   final String span = from.yyyyMmDd == to.yyyyMmDd
       ? _monthDay(from)
       : '${_monthDay(from)}~${_monthDay(to)}';
-  final String what = dataset == 'equity_snapshot' ? '평가액 스냅샷' : dataset;
-  return '$span $what 없음 — 복구 불가';
+  final String what = dataset == 'equity_snapshot' ? '평가액 기록' : dataset;
+  return '$span $what 없음: 복구할 수 없음';
 }
 
 /// 🆕 E14e1(R78 T3) — `planned_work.state` 라벨.

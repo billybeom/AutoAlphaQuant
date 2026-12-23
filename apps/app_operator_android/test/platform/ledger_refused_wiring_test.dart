@@ -137,14 +137,14 @@ void main() {
 
   // [spoil] = 다른 계열 → 종류 «이 앱의 원장이 아님».
   final Map<Object?, Object?> refusedNotice = noticeOf(
-    '모드 모름 · 장부를 열지 못해 멈춤 — 지원을 요청해 주세요 · '
-    '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_NOT_OURS',
+    '모드 모름 · 장부를 열지 못해 멈춤: 지원을 요청해 주세요. 앱이나 앱 데이터를 지우지 마세요. 기록이 '
+    '사라집니다. (LEDGER_NOT_OURS)',
   );
 
   // data_sync 의 거부가 아닌 것(형이 없는 던짐) = «열리지 않았다».
   final Map<Object?, Object?> unknownNotice = noticeOf(
-    '모드 모름 · 장부를 열지 못해 멈춤 — 저장 공간을 확인하고 다시 켜 주세요 · '
-    '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · DB_OPEN_FAILED',
+    '모드 모름 · 장부를 열지 못해 멈춤: 저장 공간을 확인하고 다시 켜 주세요. 앱이나 앱 데이터를 지우지 '
+    '마세요. 기록이 사라집니다. (DB_OPEN_FAILED)',
   );
 
   // 망에 가지 않는 신뢰 시각(연결 칸 없음).
@@ -218,12 +218,12 @@ void main() {
       expect(native.posted, <Map<Object?, Object?>>[
         refusedNotice,
         noticeOf(
-          '모드 모름 · 장부를 열지 못해 멈춤 — 앱을 올려 주세요 · '
-          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_NEWER_THAN_APP',
+          '모드 모름 · 장부를 열지 못해 멈춤: 앱을 업데이트해 주세요. 앱이나 앱 데이터를 지우지 마세요. 기록이 '
+          '사라집니다. (LEDGER_NEWER_THAN_APP)',
         ),
         noticeOf(
-          '모드 모름 · 장부를 열지 못해 멈춤 — 지원을 요청해 주세요 · '
-          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_BODY_MISMATCH',
+          '모드 모름 · 장부를 열지 못해 멈춤: 지원을 요청해 주세요. 앱이나 앱 데이터를 지우지 마세요. 기록이 '
+          '사라집니다. (LEDGER_BODY_MISMATCH)',
         ),
       ]);
     });
@@ -239,8 +239,8 @@ void main() {
       seed(live: true);
       expect(
         await textOf(LedgerFile.live),
-        '모드 모름 · 장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다 · '
-        '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · DB_OPEN_FAILED',
+        '모드 모름 · 장부를 열지 못해 멈춤: 백업 복원이 필요할 수 있습니다. 앱이나 앱 데이터를 지우지 마세요. '
+        '기록이 사라집니다. (DB_OPEN_FAILED)',
       );
       expect(await textOf(LedgerFile.sim), unknownNotice['text']);
     });

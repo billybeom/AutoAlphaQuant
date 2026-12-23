@@ -980,7 +980,7 @@ final class SqliteOrderLedger implements OrderPathLedger {
           <Object?>[
             FlagIds.reconMismatch,
             at,
-            '대사 불일치 ${record.blocking.length}건 — 재대사 뒤 잔존 (SAF-407 · $reconId)',
+            '잔고 불일치 ${record.blocking.length}건: 재대사 뒤 잔존 (SAF-407 · $reconId)',
           ],
         );
       }
@@ -1180,7 +1180,7 @@ final class SqliteOrderLedger implements OrderPathLedger {
       kReconClearKind,
       at.toIso8601String(),
       rejectCode == null ? 'EXECUTED' : 'REJECTED',
-      rejectCode == null ? '실행됨' : '거부됨 — $rejectCode',
+      rejectCode == null ? '실행됨' : '거부됨: $rejectCode',
       rejectCode,
       decisionId,
       digest,

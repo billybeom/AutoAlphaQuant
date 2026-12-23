@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-17T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -45,7 +45,7 @@
         "reasons": [
           {
             "code": "BROKER_ERROR",
-            "label": "브로커 응답이 확인되지 않았습니다",
+            "label": "증권사 응답이 확인되지 않았습니다",
             "tone": "CAUTION",
             "detail_deep_link": "handbook://unknown/resolve"
           }
@@ -75,7 +75,7 @@
         },
         "cost_source": "ESTIMATED",
         "cost_source_label": "추정치",
-        "origin_label": "브로커 체결",
+        "origin_label": "증권사 체결",
         "detail_deep_link": "aaq://journal/decision/d_20260821_a_15",
         "as_of": {
           "observed_at": "2026-08-21T09:30:00Z",
@@ -104,12 +104,12 @@
           "tone": "NEUTRAL",
           "occurred_at_text": "08-21 08:41",
           "detail_lines": [
-            "의도 i_0015 · 70주 매수"
+            "주문 계획 i_0015 · 70주 매수"
           ]
         },
         {
           "stage_code": "BROKER_ORDER",
-          "stage_label": "브로커 주문",
+          "stage_label": "증권사 주문",
           "state_label": "전송됨",
           "tone": "NEUTRAL",
           "occurred_at_text": "08-21 14:02",
@@ -123,7 +123,7 @@
           "state_label": "확인 중",
           "tone": "CAUTION",
           "detail_lines": [
-            "브로커 응답을 받지 못했습니다"
+            "증권사 응답을 받지 못했습니다"
           ]
         },
         {
@@ -135,7 +135,7 @@
         },
         {
           "stage_code": "JOURNAL",
-          "stage_label": "저널",
+          "stage_label": "일지",
           "state_label": "대상 아님",
           "tone": "NEUTRAL",
           "detail_lines": [
@@ -156,7 +156,7 @@
         "reasons": [
           {
             "code": "BROKER_ERROR",
-            "label": "브로커 응답이 확인되지 않았습니다",
+            "label": "증권사 응답이 확인되지 않았습니다",
             "tone": "CAUTION",
             "detail_deep_link": "handbook://unknown/resolve"
           }
@@ -173,8 +173,8 @@
       "thresholds": [],
       "reject_traces": [],
       "fills": [],
-      "pending_notice_text": "브로커 결과 확인 중 — 다음 배치(18:10)에서 조회로 확정됩니다",
-      "journal_state_label": "규칙대로 — 저널 대상이 아닙니다",
+      "pending_notice_text": "증권사 결과 확인 중: 다음 작업(18:10) 때 조회해서 확정합니다",
+      "journal_state_label": "규칙대로: 일지 대상이 아닙니다",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

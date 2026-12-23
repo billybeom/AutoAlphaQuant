@@ -27,32 +27,32 @@ final class LedgerOpenGuide {
 /// 장부를 열지 못한 까닭 → 글자.
 abstract final class LedgerOpenRefusalText {
   /// 화면 제목.
-  static const String title = '장부를 열지 못했습니다 — 새 주문은 나가지 않습니다';
+  static const String title = '장부를 열지 못해 새 주문을 내지 않습니다';
 
   /// 🔴 모든 종류에 함께 — FGS 꼬리 · 화면.
-  static const String keepData = '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다';
+  static const String keepData = '앱이나 앱 데이터를 지우지 마세요. 기록이 사라집니다.';
 
   /// ① 앱을 새 판으로 — 🔴 지우고 다시 깔면 장부가 사라진다.
   static const LedgerOpenGuide appTooOld = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 앱을 올려 주세요',
-    '장부가 이 앱보다 새 판입니다. 앱을 지우지 말고 최신 판을 덮어 설치해 주세요.',
+    '장부를 열지 못해 멈춤: 앱을 업데이트해 주세요',
+    '장부가 이 앱보다 새 버전입니다. 앱을 지우지 말고 최신 버전을 덮어 설치해 주세요.',
   );
 
   /// ② 저장 공간 확인 · 다시 켜기(되풀이되면 지원).
   static const LedgerOpenGuide checkStorage = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 저장 공간을 확인하고 다시 켜 주세요',
+    '장부를 열지 못해 멈춤: 저장 공간을 확인하고 다시 켜 주세요',
     '저장 공간을 확인하고 앱을 다시 켜 주세요. 다시 켜도 열리지 않으면 지원을 요청해 주세요.',
   );
 
   /// ③ 지원 요청.
   static const LedgerOpenGuide askSupport = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 지원을 요청해 주세요',
+    '장부를 열지 못해 멈춤: 지원을 요청해 주세요',
     '지원을 요청해 주세요. 이 화면의 영문 글자를 함께 알려 주세요.',
   );
 
   /// ④ 손상 — 🔴 실계좌 장부 ∧ 손상만 · 복원을 시키지 않는다(지원과 함께).
   static const LedgerOpenGuide damagedLedger = LedgerOpenGuide._(
-    '장부를 열지 못해 멈춤 — 백업 복원이 필요할 수 있습니다',
+    '장부를 열지 못해 멈춤: 백업 복원이 필요할 수 있습니다',
     '앱을 다시 켜도 열리지 않으면 지원을 요청해 주세요. 백업 복원이 필요할 수 있으니 혼자 시작하지 마세요.',
   );
 
@@ -60,7 +60,7 @@ abstract final class LedgerOpenRefusalText {
   /// 🔴 그리는 때 = **실계좌 장부 ∧ 열리지 않음 ∧ 비상 복원(D9g)이 열린 판**뿐 — 그 전 조립은 그리지 않는다(비상 경로를 시작하면 옛
   ///    폰만 끊기고 막다른 길에 선다) · 그때까지 [damagedLedger] «혼자 시작하지 마세요» 그대로 · 열리는 카드가 이 조건과 [damagedLedger]
   ///    글자를 함께 다시 정한다. [of] 의 할 일 넷은 이 글자를 고르지 않는다(링크 = 할 일 아래 한 줄).
-  static const String x1EmergencyLink = '검증된 백업으로 되살리기 — 기기 이전(비상) 안내 보기';
+  static const String x1EmergencyLink = '확인된 백업으로 복원하기: 비상 기기 이전 안내 보기';
 
   /// 까닭 [code](`LedgerOpenRefusalCodes` 다섯 ∪ `DB_OPEN_FAILED`) → 글자.
   ///
@@ -91,23 +91,23 @@ abstract final class LedgerOpenRefusalText {
 /// 엔진 깨어남의 고정 글자(미결 294 ⓐ — 조립은 그 카드).
 abstract final class EngineWakeText {
   /// 장부는 열렸는데 이번 깨어남이 끝까지 가지 못해 앞 문구가 남았을 때의 FGS 머리.
-  static const String stale = '마지막 상태를 새로 쓰지 못했습니다';
+  static const String stale = '최신 상태를 저장하지 못했습니다';
 
   /// 🆕 v1.57(01 §65 · 01 §8 미결 449) 다음 알람이 걸리지 않았다 — 상시 알림 머리 · 감시 보드 상태 글자(둘이 같은 말).
   /// 🔴 까닭은 둘이다: ⓐ 거는 일이 실패([alarmNotSetTodo]) · ⓑ 다음 시각을 정하지 못한 작업이 있음([alarmUnplannedTodo]) —
   ///    할 일이 달라 보드가 행으로 가른다. 은퇴한 폰의 빈 알람 목록은 실패가 아니라서 이 글자를 쓰지 않는다.
-  static const String alarmNotSet = '다음 알람을 걸지 못했습니다';
+  static const String alarmNotSet = '다음 알람을 설정하지 못했습니다';
 
   /// ⓐ 뜻(보드 둘째 줄).
   static const String alarmNotSetMeaning = '이대로면 정해진 시각에 작업이 시작되지 않습니다.';
 
   /// ⓐ 할 일(보드 셋째 줄) — 앱을 앞으로 가져오면 엔진이 스스로 다시 건다.
   static const String alarmNotSetTodo =
-      '운영 폰에서 앱을 열면 다시 겁니다. 그래도 남으면 폰을 다시 켜 주세요.';
+      '운영 폰에서 앱을 열면 다시 설정합니다. 그래도 이 표시가 남으면 폰을 다시 켜 주세요.';
 
   /// ⓑ 작업 이름 앞에 오는 말(보드 둘째 줄 = 이 말 + 작업 이름들).
   static const String alarmUnplanned = '다음 시각을 정하지 못한 작업';
 
   /// ⓑ 할 일(보드 셋째 줄) — 앱에 든 거래일 달력이 끝난 것이라 다시 켜도 풀리지 않는다.
-  static const String alarmUnplannedTodo = '앱을 새 판으로 올려 주세요.';
+  static const String alarmUnplannedTodo = '앱을 새 버전으로 올려 주세요.';
 }

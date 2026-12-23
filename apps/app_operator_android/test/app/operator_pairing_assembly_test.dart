@@ -537,7 +537,7 @@ void main() {
       expect(net.rpc, hasLength(1));
       expect(find.byKey(const Key('pairing-qr-code')), findsOneWidget);
       expect(find.text(PairingTicketCardTexts.headlineShowing), findsOneWidget);
-      expect(find.text('09:15 까지 유효'), findsOneWidget);
+      expect(find.text('09:15까지 유효'), findsOneWidget);
       expect(
         find.text(_resultFx('ar_s06_01')['headline']! as String),
         findsOneWidget,

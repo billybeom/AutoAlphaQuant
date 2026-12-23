@@ -197,7 +197,7 @@ void main() {
             workId: 'pw_done',
             oneLine: '슬리브 B 정기 리밸런싱',
             reasonCode: ResumeItemReasonCodes.reevaluated,
-            reasonLine: '12월 22일 재판정 값으로 다음 주문 회차에 넘겼습니다',
+            reasonLine: '12월 22일 다시 판정한 값을 다음 주문으로 넘겼습니다',
             verdictCode: VerdictCodes.executedAsReevaluated,
           ),
         ],
@@ -280,7 +280,7 @@ void main() {
       );
       expect(
         (open.headline, open.modeLabel, open.level),
-        (ResumeScreenTexts.gateInProgress, '3거래일 미실행 — 복구 관찰', UiLevel.blocked),
+        (ResumeScreenTexts.gateInProgress, '3거래일 미실행: 복구 관찰', UiLevel.blocked),
       );
       // 열린 회차는 행이 있어도 머리 = 진행 중(엔진 머리말이 아직 없다).
       final ResumeGateVm openRows = resumeGateVmOf(

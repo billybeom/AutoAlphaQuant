@@ -406,7 +406,7 @@ void main() {
           expect(RegExp(r'[0-9]').hasMatch(t), isFalse, reason: '수치 0 — $t');
         }
         // G-26 — «요청됨»이 «껐다»로 읽히지 않게 · 받을 기기 없음 = 지금 할 수 있는 길.
-        expect(CommandStatusText.requested, contains('처리 전'));
+        expect(CommandStatusText.requested, contains('아직 받지 않았습니다'));
         expect(CommandStatusText.noOperator, contains('증권사 앱'));
         expect(
           CommandStatusText.requested,

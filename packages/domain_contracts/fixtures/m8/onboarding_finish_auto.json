@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,13 +17,13 @@
       "headline": "마무리 여섯 단계를 순서대로 진행합니다.",
       "stages": [
         {
-          "title": "P0S 프로파일 확인",
+          "title": "투자 배분 확인(P0S)",
           "state": "VERIFIED",
           "gate": null,
           "lines": [
             "배분 A 20% · B 42% · 새틀라이트 0%(꺼짐) · 나머지 C",
             "금 상한 8%(설정값)",
-            "설정 해시 cfg_fake_0000000000000000"
+            "설정 확인값 cfg_fake_0000000000000000"
           ],
           "expectation_line": "규칙을 지켰을 때의 기대치는 전 계좌 세후 10.2% 안팎(최악 9.7%)입니다.",
           "slot_id": null,
@@ -51,9 +51,9 @@
           "action": null
         },
         {
-          "title": "골든벡터 셀프테스트",
+          "title": "계산 자가 검사",
           "state": "NOT_STARTED",
-          "gate": { "code": "SELFTEST_READY", "label": "셀프테스트 준비 상태를 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다", "state": "UNKNOWN", "blocked_reason_code": null },
+          "gate": { "code": "SELFTEST_READY", "label": "자가 검사를 할 준비가 됐는지 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.", "state": "UNKNOWN", "blocked_reason_code": null },
           "lines": [],
           "expectation_line": null,
           "slot_id": null,
@@ -71,12 +71,12 @@
           "action": null
         },
         {
-          "title": "모의 운영(DRY_RUN) 시작",
+          "title": "모의 운영 시작",
           "state": "NOT_STARTED",
           "gate": { "code": "STAGE_ORDER", "label": "앞 단계를 마치면 열립니다", "state": "BLOCK", "blocked_reason_code": null },
           "lines": [
-            "운영 램프 L1 · 모의투자(내부 시뮬레이션)",
-            "종착: 모의 · 자동 매매 · 실행"
+            "투자 규모 단계 L1 · 모의투자(내부 시뮬레이션)",
+            "마치면 시작되는 방식: 모의 · 자동 매매"
           ],
           "expectation_line": null,
           "slot_id": null,

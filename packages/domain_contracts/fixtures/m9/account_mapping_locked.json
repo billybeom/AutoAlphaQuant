@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,15 +17,15 @@
       "accounts": [
         { "label": "일반 위탁", "kind_label": "위탁 01", "masked_number_text": "****4821", "check_text": "잔고 확인 08-31 08:45", "badge_text": null, "level": "OK" },
         { "label": "연금저축", "kind_label": "연금저축 22", "masked_number_text": "****4821", "check_text": "잔고 확인 08-31 08:45", "badge_text": null, "level": "OK" },
-        { "label": "ISA", "kind_label": "ISA 중개형", "masked_number_text": "****7730", "check_text": "잔고 확인 08-28 08:45 — 3일 전", "badge_text": null, "level": "WATCH" },
-        { "label": "모의투자", "kind_label": "모의 01", "masked_number_text": "****5096", "check_text": "모의 서버 잔고 확인 08-31 08:46", "badge_text": "실전 매핑 대상 아님", "level": "INFO" },
+        { "label": "ISA", "kind_label": "ISA 중개형", "masked_number_text": "****7730", "check_text": "잔고 확인 08-28 08:45: 3일 전", "badge_text": null, "level": "WATCH" },
+        { "label": "모의투자", "kind_label": "모의 01", "masked_number_text": "****5096", "check_text": "모의 서버 잔고 확인 08-31 08:46", "badge_text": "실전 계좌 연결 대상 아님", "level": "INFO" },
         { "label": "퇴직연금 DC", "kind_label": "DC 55", "masked_number_text": "****3307", "check_text": null, "badge_text": "시스템 밖 자산(수동)", "level": "INFO" }
       ],
       "mappings": [
         {
           "sleeve_label": "슬리브 A",
           "account_label": "연금저축",
-          "subbook_line": "POT 서브북도 이 계좌에서 운용합니다(절세계좌).",
+          "subbook_line": "POT도 이 계좌에서 운용합니다(절세계좌).",
           "status_line": null,
           "level": "OK",
           "options": [
@@ -47,7 +47,7 @@
               "label": "일반 위탁 · ****4821",
               "selected": false,
               "impacts": [],
-              "blocked_text": "POT 서브북은 절세계좌에서만 운용합니다(SAF-309).",
+              "blocked_text": "POT은 절세계좌에서만 운용합니다(SAF-309).",
               "select_action": null
             }
           ]

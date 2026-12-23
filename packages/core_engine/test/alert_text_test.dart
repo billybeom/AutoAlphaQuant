@@ -176,7 +176,7 @@ void main() {
     expect(pull.title, isNot(handler.title));
     expect(pull.action, isNot(handler.action));
     expect(pull.action, isNot(kAlertTexts['READ_MODEL_PUSH_REJECTED']!.action));
-    expect(pull.body, contains('주문은 돌지 않습니다'));
+    expect(pull.body, contains('주문을 내지 않으므로'));
     expect(pull.body, isNot(contains('주문은 막지 않습니다')));
     expect(handler.body, isNot(contains('주문')));
     expect(handler.body, contains('다시 시도합니다'));

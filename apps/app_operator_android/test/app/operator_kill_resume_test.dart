@@ -131,7 +131,7 @@ void main() {
       const KillResumeItemSubmission(itemNo: 1, text: 'x'),
     );
     expect(soon.reasonCode, 'RESUME_TOO_SOON');
-    expect(soon.headline, '아직 기다리는 중입니다 — 해제 가능 예정 12-25 10:20.');
+    expect(soon.headline, '아직 기다리는 중입니다. 해제 가능 예정 12-25 10:20.');
     trusted.at = clock.nowUtc().add(const Duration(hours: 49));
 
     final List<KillResumeGateVm> got = <KillResumeGateVm>[];

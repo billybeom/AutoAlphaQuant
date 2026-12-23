@@ -27,8 +27,8 @@ void main() {
           _t0.add(const Duration(days: 7)),
         ),
       );
-      expect(i.description, startsWith('2026-11-05 대사 해제 — 원인 MANUAL_ORDER'));
-      expect(i.description, contains('저널 dj-1'));
+      expect(i.description, startsWith('2026-11-05 잔고 대조 해제: 원인 MANUAL_ORDER'));
+      expect(i.description, contains('일지 dj-1'));
       expect(kManualOrderPostmortemDue, const Duration(days: 7));
     });
 
@@ -139,7 +139,7 @@ void main() {
             '경보',
             'dd ≤ -15%',
             'dd > -13% · 20거래일 유지',
-            '알림 · 새틀라이트 신규 진입 · 증액 중단(지금은 대상 없음)',
+            '알림 · 새틀라이트 신규 매수·추가 매수 중단(지금은 대상 없음)',
             false,
           ),
           (
@@ -152,15 +152,15 @@ void main() {
           (
             '중지',
             'dd ≤ -25%',
-            'dd ≥ -15% · BULL 3일 연속 · 20거래일 유지',
+            'dd ≥ -15% · 강세 3일 연속 · 20거래일 유지',
             '새틀라이트 0%(지금은 대상 없음) · 슬리브 A 신규 매수 정지',
             true,
           ),
           (
             '정지',
             'dd ≤ -35%',
-            '자동 해제 없음 — 20거래일 · SEV1 postmortem · 가족 합의 · 결정 A/B/C',
-            '신규 주문 전면 중단 · 보유 유지 · 자동 청산 없음',
+            '자동으로 풀리지 않음: 20거래일 · 사후 검토 · 가족 합의 · 재개 결정(A/B/C)',
+            '새 주문 모두 중단 · 보유 유지 · 자동 매도 없음',
             false,
           ),
         ],
@@ -208,8 +208,8 @@ void main() {
       );
       expect(r[1].$3, 'dd > -10% · 15거래일 유지');
       expect(r[2].$3, 'dd ≥ -9% · 방향 점수 50 이상 · 15거래일 유지');
-      expect(r[3].$3, 'dd ≥ -11% · BULL 4일 연속 · 15거래일 유지');
-      expect(r[4].$3, startsWith('자동 해제 없음 — 15거래일'));
+      expect(r[3].$3, 'dd ≥ -11% · 강세 4일 연속 · 15거래일 유지');
+      expect(r[4].$3, startsWith('자동으로 풀리지 않음: 15거래일'));
       expect(r.last.$5, isTrue);
     });
 

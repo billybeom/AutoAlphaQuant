@@ -112,7 +112,7 @@ void main() {
     expect(await ledger().journalMissing(), isTrue);
     final JournalDraftWriteResult r = submit('J-R', note: '  메모  ');
     expect(r.state, CommandState.executed);
-    expect(r.stateLabel, '저장됨 — 사전 저널이 기록되었습니다');
+    expect(r.stateLabel, '저장됨: 사전 일지가 기록되었습니다');
     expect(r.replayed, isFalse);
     final Map<String, Object?> j = journal('J-R');
     expect(
@@ -153,7 +153,7 @@ void main() {
       (r.state, r.rejectCode),
       (CommandState.rejected, 'JOURNAL_ALREADY_EXISTS'),
     );
-    expect(r.stateLabel, startsWith('거부됨 — 이 결정의 사전 저널이 이미 있습니다'));
+    expect(r.stateLabel, startsWith('거부됨: 이 결정에는 이미 쓴 사전 일지가 있습니다'));
     expect(journal('J-R'), before);
     expect(
       (inbox('cmd-2')['state'], inbox('cmd-2')['decision_id']),
@@ -272,7 +272,7 @@ void main() {
     );
     final JournalDraftWriteResult held = submit('J-R', commandId: 'h');
     expect(held.state, CommandState.heldForIntegrity);
-    expect(held.stateLabel, startsWith('보류됨 — 원장 무결성 점검 중이라 보관했습니다'));
+    expect(held.stateLabel, startsWith('보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다'));
     expect(journal('J-R')['rationale_before'], isNull);
     expect(inbox('h')['state'], 'HELD_FOR_INTEGRITY');
     expect(submit('J-R', commandId: 'h').replayed, isTrue);

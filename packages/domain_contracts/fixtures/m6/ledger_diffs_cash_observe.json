@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-10-22T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -18,16 +18,16 @@
       "pair": "CANON_BROKER",
       "axis": "CASH",
       "authored_date": "2026-08-31",
-      "delta_label": "원화 현금이 기록과 다릅니다 (정본 412,300원 / 브로커 413,500원)",
+      "delta_label": "원화 현금이 기록과 다릅니다 (장부 412,300원 / 증권사 413,500원)",
       "severity": "OBSERVATIONAL",
       "candidate_origin_codes": ["EXTERNAL_CASHFLOW", "FILL_LAG"],
       "status": "OPEN",
       "route": "AUTO",
       "evidence_hash": "ev_c08d2f5a91e7",
       "applicable": true,
-      "pair_label": "브로커 대조",
+      "pair_label": "증권사 대조",
       "axis_label": "현금",
-      "severity_label": "관측 항목 — 주문을 막지 않습니다",
+      "severity_label": "참고 항목 · 주문을 막지 않습니다",
       "status_label": "열림",
       "route_label": "자동 재동기화",
       "candidate_origins": [

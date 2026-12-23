@@ -120,8 +120,8 @@ FgsNotice buildFgsNotice(FgsStatus s) {
     throw ArgumentError.value(s.level, 'level', '이상 레벨에는 엔진 문구가 있어야 한다');
   }
   final String recon = s.lastReconAtUtc == null
-      ? '대사 전'
-      : '마지막 대사 ${_kstHm(s.lastReconAtUtc!)}';
+      ? '잔고 대조 전'
+      : '마지막 잔고 대조 ${_kstHm(s.lastReconAtUtc!)}';
   final int? d = s.nextRebalanceInSessions;
   if (d != null && d < 0) {
     throw ArgumentError.value(d, 'nextRebalanceInSessions', '음수다');
@@ -165,12 +165,9 @@ FgsNotice buildFgsLedgerRefusedNotice({
   }
   return FgsNotice(
     channel: FgsChannel.opsStatus,
-    text: <String>[
-      ModeMarkerText.unknown,
-      guide.headline,
-      LedgerOpenRefusalText.keepData,
-      code.trim(),
-    ].join(' · '),
+    text:
+        '${ModeMarkerText.unknown} · ${guide.headline}. '
+        '${LedgerOpenRefusalText.keepData} (${code.trim()})',
     level: UiLevel.blocked,
     link: AppRoutes.alertsInbox,
   );

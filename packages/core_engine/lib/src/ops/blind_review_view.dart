@@ -62,7 +62,7 @@ import 'ledger_views.dart' show kstMinuteText;
 /// blind 리뷰 글자(표본 `m6/blind_review_*` · 엔진 정본).
 abstract final class BlindReviewTexts {
   /// 카드 안내(표본).
-  static const String prompt = '결과를 보기 전에 이 결정의 과정을 채점합니다';
+  static const String prompt = '결과를 보기 전에 이 결정을 내린 과정부터 채점합니다';
 
   /// 빈 큐(표본 `blind_review_queue_empty`).
   static const String empty = '리뷰할 결정이 없습니다';
@@ -75,19 +75,19 @@ abstract final class BlindReviewTexts {
       '$day · $symbolLabel · $sideLabel 결정';
 
   /// 문항 ①(표본 · 03_실행 §8-3).
-  static const String pitInfoOnly = '결정 시점에 가용했던 정보만 썼는가';
+  static const String pitInfoOnly = '결정할 때 알 수 있었던 정보만 썼나요?';
 
   /// 문항 ②.
-  static const String ruleFollowed = '규칙이 지시한 대로 했는가';
+  static const String ruleFollowed = '규칙이 정한 대로 했나요?';
 
   /// 문항 ③.
-  static const String pitInput = '입력 데이터가 그때 알 수 있었던 값(PIT)이었는가';
+  static const String pitInput = '계산에 쓴 자료가 그 시점에 이미 나와 있던 값이었나요?';
 
   /// 문항 ④.
-  static const String falsifierWritten = '사전에 반증 조건(이러면 내가 틀린 것)을 적었는가';
+  static const String falsifierWritten = '어떤 일이 생기면 내 판단이 틀린 것인지 미리 적었나요?';
 
   /// 문항 ⑤.
-  static const String writtenAtDecision = '저널을 결정 시점에 작성했는가';
+  static const String writtenAtDecision = '일지를 결정할 때 바로 썼나요?';
 
   /// 선택지(표본).
   static const String yes = '예';
@@ -96,31 +96,32 @@ abstract final class BlindReviewTexts {
   static const String no = '아니오';
 
   /// 문항 ② 근거(표본 «이탈 기록: …» — 이탈 배지 글자 그대로).
-  static String ruleEvidence(String deviationLabel) => '이탈 기록: $deviationLabel';
+  static String ruleEvidence(String deviationLabel) =>
+      '규칙 이탈 기록: $deviationLabel';
 
   /// 문항 ⑤ 근거(표본 «저널 작성 2026-08-11 13:55 · 주문 2026-08-11 14:39»).
   static String writtenEvidence(String journalAt, String orderAt) =>
-      '저널 작성 $journalAt · 주문 $orderAt';
+      '일지 작성 $journalAt · 주문 $orderAt';
 
   /// 과정 점수(표본 — 4점 이상 = 좋은 결정 · 03_실행 §8-3).
   static String processScore(int score) => score >= kBlindReviewGoodScore
-      ? '과정 점수 $score점 — 좋은 결정($kBlindReviewGoodScore점 이상)'
-      : '과정 점수 $score점 — 좋은 결정 기준($kBlindReviewGoodScore점) 미만';
+      ? '과정 점수 $score점: 좋은 결정($kBlindReviewGoodScore점 이상)'
+      : '과정 점수 $score점: 좋은 결정 기준($kBlindReviewGoodScore점) 미만';
 
   /// 접수증 — 기록(표본 `blind_review_receipts_6` EXECUTED).
-  static const String executed = '기록됨 — 과정 점수가 저장되었습니다';
+  static const String executed = '기록됨: 과정 점수가 저장되었습니다';
 
   /// 접수증 — 답이 카드와 맞지 않음(표본 REJECTED · ANSWERS_INVALID).
   static const String answersInvalid =
-      '거부됨 — 답이 카드의 문항과 맞지 않습니다. 고른 답은 그대로 남아 있습니다';
+      '거부됨: 답이 질문과 맞지 않습니다. 고른 답은 그대로 남아 있습니다.';
 
   /// 접수증 — 이미 채점(표본 REJECTED · ALREADY_SCORED).
   static const String alreadyScored =
-      '거부됨 — 이 결정은 이미 채점되었습니다. 먼저 기록된 채점이 유지됩니다';
+      '거부됨: 이 결정은 이미 채점되었습니다. 먼저 기록된 채점이 유지됩니다.';
 
   /// 🆕 E11q-j4s — 접수증 — 보관(표본 HELD_FOR_INTEGRITY · SPEC 02 §3-3 ①-2).
   static const String held =
-      '보류됨 — 원장 무결성 점검 중이라 보관했습니다. 복구 뒤 일괄 확정 단계에서 처리됩니다';
+      '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.';
 }
 
 /// 🆕 E11q-j4s — 점수 명령 TTL(표본 `blind_review_receipts_6` 의 요청 → 만료 30분 · J-3 · 알림 확인과 같은 값).

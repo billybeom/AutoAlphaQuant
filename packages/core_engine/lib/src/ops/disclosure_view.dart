@@ -42,10 +42,10 @@ const Duration kDisclosureViewTtl = Duration(minutes: 30);
 /// 게이트 · 명령 글자(표본 그대로).
 abstract final class DisclosureGateTexts {
   /// 열린 게이트 머리.
-  static const String openHeadline = '수익률은 결과이지 목표가 아닙니다.';
+  static const String openHeadline = '수익률은 결과일 뿐 목표가 아닙니다.';
 
   /// 닫힌 게이트 머리 — 닫힌 까닭(원장 무결성 점검).
-  static const String closedHeadline = '원장 점검이 끝날 때까지 수익률 화면을 열 수 없습니다.';
+  static const String closedHeadline = '장부 점검이 끝날 때까지 수익률 화면을 열 수 없습니다.';
 
   /// 이번 달 0회.
   static const String noViewsYet = '이번 달에는 아직 열어 보지 않으셨습니다';
@@ -55,16 +55,16 @@ abstract final class DisclosureGateTexts {
 
   /// 잦은 열람(5회 이상).
   static const String frictionFrequent =
-      '자주 볼수록 규칙을 버리기 쉽습니다. 이 화면을 여는 것도 기록으로 남습니다.';
+      '수익률을 자주 볼수록 규칙을 어기기 쉽습니다. 이 화면을 여는 것도 기록으로 남습니다.';
 
   /// 게이트 기준.
-  static String asOfLabel(String day) => '게이트 기준 $day';
+  static String asOfLabel(String day) => '조건 기준 $day';
 
   /// 접수증 — 기록됨.
-  static const String recorded = '기록됨 — 열람 기록이 남았습니다';
+  static const String recorded = '기록됨: 열람 기록이 남았습니다';
 
   /// 접수증 — 보류됨(원장 무결성 점검 중).
-  static const String held = '보류됨 — 원장 무결성 점검 중이라 보관했습니다';
+  static const String held = '보류됨: 장부 점검 중이라 보관했습니다';
 }
 
 /// 이번 달 열람 횟수 글자(0 = 아직 · n = 월간 리포트와 같은 글자).

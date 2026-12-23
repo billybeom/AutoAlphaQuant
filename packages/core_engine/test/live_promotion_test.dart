@@ -13,7 +13,7 @@ const LiveObservationReport _ok = LiveObservationReport(
   promotionAvailable: true,
   block: null,
   vm: null,
-  promotionLabel: '승격 가능 — 무결 거래일을 채웠습니다(2/2)',
+  promotionLabel: '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다(2/2)',
 );
 
 const LiveObservationReport _short = LiveObservationReport(
@@ -22,7 +22,7 @@ const LiveObservationReport _short = LiveObservationReport(
   promotionAvailable: false,
   block: LiveObservationBlock.notEnoughDays,
   vm: null,
-  promotionLabel: '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)',
+  promotionLabel: '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)',
 );
 
 String? _reject({
@@ -61,7 +61,7 @@ void main() {
       'PROMOTE-20270115-003000',
     );
     expect(kLivePromotionReasonCode, 'LIVE_EXECUTE_PROMOTION');
-    expect(kLivePromotionReason, '실전 집행 승격 — 관찰 뒤 생체 1회');
+    expect(kLivePromotionReason, '실제 주문 켜기: 관찰을 마친 뒤 생체 인증 1회');
     expect(
       LivePromotionCodes.biometricUnavailable,
       SettingsResultCodes.biometricUnavailable,
@@ -132,7 +132,7 @@ void main() {
       );
       expect(
         livePromotionHeadline('LEASE_INVALID'),
-        '이 기기의 발주권(리스)을 확인할 수 없어 올리지 않았습니다.',
+        '이 기기의 주문 권한을 확인할 수 없어 실제 주문을 켜지 않았습니다.',
       );
     });
 
@@ -160,7 +160,7 @@ void main() {
       );
       expect(
         livePromotionHeadline(LivePromotionCodes.configUnavailable),
-        '지금 운영 설정을 읽지 못해 올리지 않았습니다 — 바뀐 것은 없습니다. 설정 화면에서 설정을 먼저 확인하십시오.',
+        '지금 운영 설정을 읽지 못해 실제 주문을 켜지 않았습니다. 바뀐 내용은 없습니다. 설정 화면에서 설정을 먼저 확인하세요.',
       );
     });
 
@@ -200,19 +200,21 @@ void main() {
       ),
     };
     expect(got, <String?, String>{
-      null: '실전 집행으로 올렸습니다 — 다음 회차부터 실제 주문을 냅니다.',
-      'LIVE_OBSERVATION_NOT_ENOUGH_DAYS': '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)',
-      LivePromotionCodes.biometricUnavailable: '생체 확인이 없어 올리지 않았습니다.',
-      LivePromotionCodes.sessionInvalid: '확인 세션이 열려 있지 않거나 만료돼 올리지 않았습니다.',
-      LivePromotionCodes.notObserving: '실전 관찰 중이 아니라 올릴 것이 없습니다.',
-      LivePromotionCodes.notAutoTrade: '자동 매매가 아니라 올리지 않았습니다.',
-      LivePromotionCodes.clockBehind: '기기 시각이 관찰 시작보다 앞서 올리지 않았습니다.',
+      null: '실제 주문을 켰습니다. 다음 주문부터 실제로 나갑니다.',
+      'LIVE_OBSERVATION_NOT_ENOUGH_DAYS':
+          '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)',
+      LivePromotionCodes.biometricUnavailable: '생체 인증을 하지 않아 실제 주문을 켜지 않았습니다.',
+      LivePromotionCodes.sessionInvalid: '인증이 없거나 만료되어 실제 주문을 켜지 않았습니다.',
+      LivePromotionCodes.notObserving: '실전 관찰 중일 때만 실제 주문을 켤 수 있습니다.',
+      LivePromotionCodes.notAutoTrade: '자동 매매 방식이 아니어서 실제 주문을 켜지 않았습니다.',
+      LivePromotionCodes.clockBehind:
+          '기기 시각이 관찰 시작 시각보다 앞서 있어 실제 주문을 켜지 않았습니다.',
       LivePromotionCodes.rolledBack:
-          '실전 집행으로 올리지 못했습니다 — 바뀐 것은 없습니다. 다시 시도해 주세요.',
+          '실제 주문을 켜지 못했습니다. 바뀐 내용은 없습니다. 다시 시도해 주세요.',
     });
     expect(
       livePromotionHeadline('LIVE_OBSERVATION_KILL_SWITCH'),
-      '승격 불가 — 관찰 조건을 아직 채우지 못했습니다',
+      '실제 주문을 켤 수 없습니다. 관찰 조건을 아직 채우지 못했습니다.',
     );
     for (final String s in got.values) {
       expect(s, isNot(contains('DRY_RUN')));

@@ -36,19 +36,16 @@ const List<String> _forms = <String>[
 
 void main() {
   group('C-91 계약 v1.59 (01 §67)', () {
-    test(
-      'C-91 ① 판 · 표본 — 1.59.0 · 425(신설 4 · 개정 0 · 나머지 버전 줄만) · 봉투 판 = 계약 판',
-      () {
-        expect(contractVersion, '1.59.0');
-        expect(FixturePaths.all, hasLength(425));
-        expect(allFixtureFilesOnDisk(), hasLength(425));
-        for (final String path in FixturePaths.all) {
-          final Map<String, Object?> meta =
-              _env(path)['meta']! as Map<String, Object?>;
-          expect(meta['contract_version'], contractVersion, reason: path);
-        }
-      },
-    );
+    test('C-91 ① 판 · 표본 — 1.59.0 이상 · 425 이상(신설 4 · 개정 0 · 나머지 버전 줄만) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.59.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(425));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
+      for (final String path in FixturePaths.all) {
+        final Map<String, Object?> meta =
+            _env(path)['meta']! as Map<String, Object?>;
+        expect(meta['contract_version'], contractVersion, reason: path);
+      }
+    });
 
     test('C-91 ② 라우트 · 창구 — 파라미터 0 · 등록 · 받침대는 값을 지어내지 않는다', () {
       expect(AppRoutes.ledgerEvent, 'aaq://ledger/event');

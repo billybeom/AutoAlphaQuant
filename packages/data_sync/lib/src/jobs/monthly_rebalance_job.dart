@@ -524,7 +524,7 @@ class MonthlyRebalanceJob {
         ytd: null,
         previousYtd: null,
         exceeded: false,
-        unavailable: '금융소득 — 원장 행: ${e.message}',
+        unavailable: '금융소득: 장부 행: ${e.message}',
         alerts: const <String>[],
       );
     }
@@ -968,7 +968,7 @@ class MonthlyRebalanceJob {
           d,
           _mode.wire,
           P0sStrategyIds.deposit,
-          '월말 정기 리밸런싱 — 대상 ${targets.length}건 · 집행 $execution',
+          '월말 정기 리밸런싱: 대상 ${targets.length}건 · 주문일 $execution',
           regime.$2,
           _configHash,
         ],

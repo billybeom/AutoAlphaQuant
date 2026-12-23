@@ -161,7 +161,7 @@ String? migrationStartRejectCode({
 
 /// 🆕 D9e2(설계 13 §8 R340 · 계약 v1.37 K326 · 01 §8 미결 228 ⓓ) — 계획 이전 시작 결정 행의 `decision_log.reason`(엔진 문구 ·
 /// kind `SAFETY` · 사유 코드 `X1_D03_CONFIRMED` · 결정 id = `migration_run.decision_id`).
-const String kX1D03ConfirmedReason = '기기 이전 시작 — 긴급정지 카드(D-03) 확인';
+const String kX1D03ConfirmedReason = '기기 이전 시작: 긴급정지 카드(D-03) 확인';
 
 /// 이전 id — `mig-{시작 한국 날}-{순번}`(02 §2-6).
 String migrationRunIdOf(DateTime trustedNowUtc, int seq) {

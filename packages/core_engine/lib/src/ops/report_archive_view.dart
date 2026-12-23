@@ -41,7 +41,7 @@ abstract final class ReportArchiveTexts {
   static const String advisory = '투자 안내 방식의 월간 리포트는 아직 만들지 않습니다.';
 
   /// 빈 보관함(표본 `m7_report_archive_empty` 그대로).
-  static const String empty = '아직 발행된 리포트가 없습니다 · 첫 리포트는 월 마감 뒤에 만들어집니다';
+  static const String empty = '아직 발행된 리포트가 없습니다. 첫 리포트는 월 마감 뒤에 만들어집니다.';
 
   /// 달 이름(«2026년 8월»).
   static String month(String yyyyMm) =>
@@ -212,7 +212,7 @@ ReportArchiveVm reportArchiveVmOf(
       tradeDate: TradeDate(today),
       source: AsOfSource.localSqlite,
       staleAfter: kReportArchiveStaleAfter,
-      label: '아카이브 기준 $today',
+      label: '보관 기록 기준 $today',
     ),
   );
 }

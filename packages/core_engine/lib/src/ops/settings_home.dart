@@ -103,7 +103,7 @@ const String kSettingsAllocationMissingLabel = '운영 설정을 읽지 못했�
 const String kSettingsCredentialsMissingLabel = '증권사 키 상태를 읽지 못했습니다';
 
 /// 🆕 R301 — 런북 목록 카드 이름(런북 상세 «런북 목록에서 다시 고르십시오»가 부르는 이름 그대로).
-const String kSettingsRunbooksTitle = '런북 목록';
+const String kSettingsRunbooksTitle = '대응 절차 목록';
 
 /// 🆕 R301 — 핸드북 카드 이름(웹 사이드바와 같은 이름).
 const String kSettingsHandbookTitle = '핸드북';
@@ -112,7 +112,7 @@ const String kSettingsHandbookTitle = '핸드북';
 const String kSettingsDeviceRiskTitle = '기기 점검';
 
 /// 🆕 R295 — 규칙 변경 게이트 카드 이름(위저드 · 커밋 거부 글자가 부르는 이름 그대로).
-const String kSettingsRuleChangeTitle = '규칙 변경 게이트';
+const String kSettingsRuleChangeTitle = '규칙 변경 화면';
 
 /// 🆕 R295 — 규칙 변경 게이트를 읽지 못했을 때의 카드 글자.
 const String kSettingsRuleChangeMissingLabel = '규칙 변경 상태를 읽지 못했습니다';
@@ -180,7 +180,7 @@ EngineStatusChip settingsStatusChipOf(
   final String head = '${_runLabel(run)} · ${_operatingLabel(run, op)}';
   return run == RunMode.live
       ? EngineStatusChip(
-          label: '$head · 골든벡터 판정 보류',
+          label: '$head · 계산 검사 판정 보류',
           level: UiLevel.watch,
           promotionLabel: promotionLabel,
         )
@@ -376,7 +376,7 @@ SettingsHomeVm settingsHomeVmOf(
           ),
           (
             SettingTier.rule,
-            '규칙 · 12월 창에서만 적용',
+            '규칙 · 12월에만 변경',
             <SettingsCard?>[
               SettingsCard(
                 code: SettingsCardCodes.allocation,

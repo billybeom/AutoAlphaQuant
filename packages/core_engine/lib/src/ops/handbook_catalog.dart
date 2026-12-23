@@ -42,16 +42,16 @@ abstract final class HandbookTexts {
 
   /// 뒤처짐 고지(표본 `handbook_index_outdated` · `handbook_page_outdated`).
   static const String outdatedNotice =
-      '설명이 규칙보다 뒤처졌습니다. 규칙이 바뀐 뒤 아직 고치지 않은 장이 있습니다 — 본문보다 지금 설정이 먼저입니다.';
+      '규칙이 바뀐 뒤 아직 고치지 않은 장이 있습니다. 설명과 지금 설정이 다르면 설정이 맞습니다.';
 
   /// 모르는 앵커의 제목(표본 `handbook_page_missing`).
   static const String missingTitle = '핸드북';
 
   /// 모르는 앵커(표본 `handbook_page_missing`).
-  static const String missingLabel = '이 장은 핸드북에 없습니다. 목차에서 다른 장을 고르십시오.';
+  static const String missingLabel = '이 장은 핸드북에 없습니다. 목차에서 다른 장을 고르세요.';
 
   /// 🆕 목차에 있지만 원고가 아직 없는 장(엔진 사유 — 본문을 지어내지 않는다).
-  static const String preparingLabel = '이 장은 아직 준비 중입니다. 목차에서 다른 장을 고르십시오.';
+  static const String preparingLabel = '이 장은 아직 준비 중입니다. 목차에서 다른 장을 고르세요.';
 }
 
 /// «현재 상태» 값 키(원고 블록 ↔ 엔진이 읽은 값).
@@ -168,7 +168,7 @@ class HandbookLiveReading {
 const Duration kHandbookLiveStaleAfter = Duration(hours: 26);
 
 /// 🆕 E11q-d1b — «현재 상태» 값이 오래됐을 때의 문장(표본 `handbook_page_sleeve_b` 그대로).
-const String kHandbookLiveStaleLabel = '현재 상태 값이 오래됐습니다. 엔진이 다시 보내면 바뀝니다.';
+const String kHandbookLiveStaleLabel = '현재 상태가 오래된 값입니다. 앱이 새 값을 보내면 바뀝니다.';
 
 String _livePct(double x) {
   final String s = (x * 100).toStringAsFixed(1);
@@ -191,8 +191,8 @@ HandbookLiveReading goldCapLiveReadingOf({
   return HandbookLiveReading(
     value: HandbookLiveValue(
       label: over
-          ? '금 비중 $share — 감시선 $line를 넘었습니다. 알림만 하고 주문은 막지 않습니다.'
-          : '금 비중 $share — 감시선 $line 안쪽입니다.',
+          ? '금 비중 $share: 감시 기준 $line를 넘었습니다. 알림만 하고 주문은 막지 않습니다.'
+          : '금 비중 $share: 감시 기준 $line 안입니다.',
       level: over ? UiLevel.watch : UiLevel.ok,
     ),
     asOf: AsOf(
@@ -225,51 +225,51 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
     HandbookChapter(anchor: 'structure', title: '① 전략 구조'),
     HandbookChapter(
       anchor: 'sleeves',
-      title: '② 슬리브별 편입 메커니즘',
+      title: '② 슬리브마다 사고파는 방식',
       children: <HandbookChapter>[
-        HandbookChapter(anchor: 'sleeve-a', title: '슬리브 A — 국내 지수 ETF'),
+        HandbookChapter(anchor: 'sleeve-a', title: '슬리브 A: 국내 지수 ETF'),
         HandbookChapter(
           anchor: 'sleeve-b',
-          title: '슬리브 B — 해외 지수·금 ETF',
+          title: '슬리브 B: 해외 지수·금 ETF',
           linkAnchor: 'sleeves/sleeve-b',
         ),
-        HandbookChapter(anchor: 'sleeve-c', title: '슬리브 C — 방어 자산'),
+        HandbookChapter(anchor: 'sleeve-c', title: '슬리브 C: 방어 자산'),
         HandbookChapter(
           anchor: 'satellite',
-          title: '새틀라이트 — 지금은 쓰지 않음',
+          title: '새틀라이트: 지금은 쓰지 않음',
           archived: true,
         ),
       ],
     ),
-    HandbookChapter(anchor: 'trading', title: '③ 매매 메커니즘'),
-    HandbookChapter(anchor: 'safety', title: '④ 안전장치 설명'),
+    HandbookChapter(anchor: 'trading', title: '③ 주문이 나가는 과정'),
+    HandbookChapter(anchor: 'safety', title: '④ 안전장치'),
     HandbookChapter(anchor: 'glossary', title: '⑤ 용어 사전'),
-    HandbookChapter(anchor: 'after-tax', title: '⑥ 세후 표기 규약'),
-    HandbookChapter(anchor: 'rejected-ideas', title: '⑦ 기각 등록부'),
+    HandbookChapter(anchor: 'after-tax', title: '⑥ 세금을 뺀 수익 표시 방법'),
+    HandbookChapter(anchor: 'rejected-ideas', title: '⑦ 채택하지 않은 아이디어'),
     HandbookChapter(anchor: 'rule-value', title: '⑧ 규칙의 가치와 기대치의 한계'),
   ],
   aliases: <String, String>{'sleeves/sleeve-b': 'sleeve-b'},
   pages: <HandbookManuscriptPage>[
     HandbookManuscriptPage(
       anchor: 'sleeve-b',
-      title: '슬리브 B — 해외 지수·금 ETF',
+      title: '슬리브 B: 해외 지수·금 ETF',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 B 는 해외 지수와 금을 담습니다. 목표 비중은 엔진 설정에서 옵니다.',
+          '슬리브 B는 해외 지수와 금을 담습니다. 목표 비중은 앱의 운용 설정에서 정합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.live,
-          '현재 상태 — 엔진이 지금 보고 있는 값입니다.',
+          '현재 상태: 앱이 지금 보고 있는 값입니다.',
           liveKey: HandbookLiveKeys.goldCap,
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          'SMA 신호가 편입을 정하고, 밴드를 벗어나면 리밸런싱이 걸립니다.',
+          '이동평균(SMA) 신호로 살지 말지를 정하고, 비중이 허용 범위(밴드)를 벗어나면 리밸런싱합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
-          '금은 총자산에서 차지하는 비중을 따로 지켜봅니다. 감시선을 넘으면 알림만 하고, 매수를 멈추거나 팔지는 않습니다.',
+          '금은 총자산에서 차지하는 비중을 따로 지켜봅니다. 감시 기준을 넘으면 알림만 하고, 매수를 멈추거나 팔지는 않습니다.',
           deepLink: 'handbook://safety',
         ),
         HandbookManuscriptBlock(
@@ -280,25 +280,25 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
     ),
     HandbookManuscriptPage(
       anchor: 'satellite',
-      title: '새틀라이트 — 지금은 쓰지 않음',
+      title: '새틀라이트: 지금은 쓰지 않음',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '왜 없앴나 — 새틀라이트는 실측에서 수익을 보태지 못하고 위험과 규칙만 늘려 정본에서 뺐습니다. 이 장은 기록으로만 남깁니다.',
+          '왜 없앴나: 새틀라이트는 과거 데이터로 검증해 보니 수익에 보탬이 되지 않고 위험과 규칙만 늘려 최종 전략에서 뺐습니다. 이 장은 기록으로만 남깁니다.',
         ),
       ],
     ),
     HandbookManuscriptPage(
       anchor: 'rebalance/band',
-      title: '밴드 이탈 리밸런싱',
+      title: '허용 범위(밴드)를 벗어났을 때의 리밸런싱',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '목표 비중에서 밴드만큼 벗어나면 리밸런싱이 걸립니다.',
+          '목표 비중에서 밴드만큼 벗어나면 리밸런싱합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
-          '밴드 폭은 엔진 설정이 정합니다. 이 장의 설명이 설정보다 늦을 수 있습니다.',
+          '밴드 폭은 앱의 운용 설정에서 정합니다. 설정이 바뀐 뒤 이 설명이 늦게 바뀔 수 있습니다.',
           deepLink: 'handbook://safety',
         ),
       ],
@@ -310,16 +310,16 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '이 시스템은 돈을 역할이 다른 세 칸(슬리브)으로 나눠 굴립니다. 슬리브 A 는 국내 주식 지수를 계절에 맞춰 사고팔고, 슬리브 B 는 해외 지수와 금을 추세에 따라 담고, 슬리브 C 는 국채와 금으로 버팀목을 맡습니다.',
+          '이 시스템은 돈을 역할이 다른 세 칸(슬리브)으로 나눠 굴립니다. 슬리브 A는 국내 주식 지수를 계절에 맞춰 사고팔고, 슬리브 B는 해외 지수와 금을 추세에 따라 담고, 슬리브 C는 국채와 금으로 전체 자산의 흔들림을 줄입니다.',
           deepLink: 'handbook://sleeves',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '칸마다 몫(목표 비중)이 정해져 있고, 그 값은 엔진 설정에서 옵니다. 이 핸드북은 숫자를 적지 않습니다. 지금 값은 설정과 각 화면이 보여 줍니다.',
+          '칸마다 목표 비중이 정해져 있습니다. 이 핸드북에는 숫자를 적지 않습니다. 지금 값은 설정과 각 화면에서 볼 수 있습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 A 가 쉬는 철에는 그 돈을 놀리지 않고 슬리브 B 와 같은 방식으로 굴립니다. 이 몫을 POT 라고 부르며, 절세계좌에서만 주문합니다.',
+          '슬리브 A가 쉬는 철에는 그 돈을 놀리지 않고 슬리브 B와 같은 방식으로 굴립니다. 이 몫을 POT 라고 부르며, 절세계좌에서만 주문합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
@@ -327,7 +327,7 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '주문은 국내에 상장된 ETF 로만 냅니다. 해외 주식을 직접 사지 않고, 빚을 내거나 파생상품을 쓰지 않습니다.',
+          '주문은 국내에 상장된 ETF로만 냅니다. 해외 주식을 직접 사지 않고, 빚을 내거나 파생상품을 쓰지 않습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
@@ -338,45 +338,45 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
     ),
     HandbookManuscriptPage(
       anchor: 'sleeves',
-      title: '② 슬리브별 편입 메커니즘',
+      title: '② 슬리브마다 사고파는 방식',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브마다 언제 담고 언제 비우는지가 다릅니다. 이 장은 세 슬리브의 차이를 한눈에 보이고, 자세한 규칙은 각 장에 있습니다.',
+          '슬리브마다 언제 담고 언제 비우는지가 다릅니다. 이 장에서는 세 슬리브의 차이를 간단히 살펴봅니다. 자세한 규칙은 각 장에 있습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 A — 달력이 정합니다. 가을 끝에 사서 봄 끝에 팝니다.',
+          '슬리브 A: 달력이 정합니다. 가을 끝에 사서 봄 끝에 팝니다.',
           deepLink: 'handbook://sleeve-a',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 B — 추세가 정합니다. 달마다 한 번, 값이 최근 평균보다 위에 있는지를 봅니다.',
+          '슬리브 B: 추세가 정합니다. 달마다 한 번, 값이 최근 평균보다 위에 있는지를 봅니다.',
           deepLink: 'handbook://sleeves/sleeve-b',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 C — 늘 담아 둡니다. 국채와 금을 정해 둔 비율로 들고, 따로 쓸 곳이 정해지지 않은 돈도 여기로 모입니다.',
+          '슬리브 C: 늘 담아 둡니다. 국채와 금을 정해 둔 비율로 들고, 따로 쓸 곳이 정해지지 않은 돈도 여기로 모입니다.',
           deepLink: 'handbook://sleeve-c',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
-          '새틀라이트 — 지금은 쓰지 않습니다. 기록으로만 남아 있습니다.',
+          '새틀라이트: 지금은 쓰지 않습니다. 기록으로만 남아 있습니다.',
           deepLink: 'handbook://satellite',
         ),
       ],
     ),
     HandbookManuscriptPage(
       anchor: 'sleeve-a',
-      title: '슬리브 A — 국내 지수 ETF',
+      title: '슬리브 A: 국내 지수 ETF',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 A 는 코스닥 지수 ETF 하나를 계절에 맞춰 사고팝니다. 가을 끝에 사서 봄 끝에 파는 규칙이며, 이 철에 주가가 상대적으로 강했던 기록에 기댄 것입니다. 앞으로도 그렇다는 보장은 없습니다.',
+          '슬리브 A는 코스닥 지수 ETF 하나를 계절에 맞춰 사고팝니다. 가을 끝에 사서 봄 끝에 파는 규칙이며, 과거에 이 시기의 주가가 상대적으로 강했던 데서 나온 규칙입니다. 앞으로도 그렇다는 보장은 없습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '가을 끝에 들어갈지 판정합니다. 국내 시장의 추세 점수가 약하면 진입을 미루고, 다음 달 끝에 다시 봅니다. 미루는 데에는 끝이 있어서, 정해진 마지막 달에는 그대로 들어갑니다.',
+          '가을 끝에 살지 판정합니다. 국내 시장의 추세 점수가 약하면 진입을 미루고, 다음 달 끝에 다시 봅니다. 무한정 미루지는 않고, 정해진 마지막 달에는 그대로 삽니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
@@ -388,7 +388,7 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '쉬는 철에는 그 돈을 POT 로 굴리고, 다시 들어가는 날 POT 를 비워 매수 재원으로 씁니다.',
+          '쉬는 철에는 그 돈을 POT로 굴리고, 다시 들어가는 날 POT를 비워 매수 재원으로 씁니다.',
           deepLink: 'handbook://sleeves/sleeve-b',
         ),
         HandbookManuscriptBlock(
@@ -398,25 +398,25 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
-          '판정 날을 놓치면 앱이 대신 정하지 않습니다. 건너뛸지, 줄여 들어갈지, 그대로 들어갈지를 사람이 정합니다. 파는 날을 놓치면 다시 판정한 뒤 자동으로 팝니다.',
+          '판정 날을 놓치면 앱이 대신 정하지 않습니다. 건너뛸지, 줄여서 살지, 그대로 살지를 사람이 정합니다. 파는 날을 놓치면 다시 판정한 뒤 자동으로 팝니다.',
         ),
       ],
     ),
     HandbookManuscriptPage(
       anchor: 'sleeve-c',
-      title: '슬리브 C — 방어 자산',
+      title: '슬리브 C: 방어 자산',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 C 는 버팀목입니다. 미국 국채 ETF 와 금 ETF 를 정해 둔 비율로 담아, 주식이 흔들릴 때 전체가 덜 흔들리게 합니다.',
+          '슬리브 C는 자산을 지키는 역할입니다. 미국 국채 ETF와 금 ETF를 정해 둔 비율로 담아, 주식이 흔들릴 때 전체가 덜 흔들리게 합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '두 자산 모두 국내에 상장된 ETF 로 삽니다. 환헤지를 하지 않아 원화 환산 값에는 환율이 섞입니다.',
+          '두 자산 모두 국내에 상장된 ETF로 삽니다. 환헤지를 하지 않아 원화 환산 값에는 환율이 섞입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '따로 쓸 곳이 정해지지 않은 원화는 슬리브 C 로 들어가 국채와 금으로 나뉩니다.',
+          '따로 쓸 곳이 정해지지 않은 원화는 슬리브 C로 들어가 국채와 금으로 나뉩니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
@@ -424,26 +424,26 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '이와 별개로 엔진은 총자산에서 금이 차지하는 비중을 매일 지켜봅니다. 감시선을 넘으면 알림만 하고 주문은 막지 않습니다.',
+          '이와 별개로 앱은 총자산에서 금이 차지하는 비중을 매일 지켜봅니다. 감시 기준을 넘으면 알림만 하고 주문은 막지 않습니다.',
           deepLink: 'handbook://sleeves/sleeve-b',
         ),
       ],
     ),
     HandbookManuscriptPage(
       anchor: 'trading',
-      title: '③ 매매 메커니즘',
+      title: '③ 주문이 나가는 과정',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '엔진은 하루 일과를 정해 둔 순서로 돕니다. 장이 열리기 전에 장부와 증권사 잔고를 맞춰 보고, 장중에 그날 낼 주문을 내고, 장이 끝난 뒤 체결을 확인하고 그날의 평가를 남깁니다. 장중에 시세를 지켜보며 사고파는 일은 없습니다.',
+          '앱은 날마다 정해 둔 순서대로 움직입니다. 장이 열리기 전에 장부와 증권사 잔고를 맞춰 보고, 장중에 그날 낼 주문을 내고, 장이 끝난 뒤 체결을 확인하고 그날의 평가를 남깁니다. 장중에 시세를 지켜보며 사고파는 일은 없습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '큰 판단은 달마다 한 번입니다. 월말 종가로 슬리브 B 의 비율과 슬리브 C 의 재조정, 비중 되돌리기를 다음 거래일 아침에 판정하고 그날 냅니다. 슬리브 A 는 계절 판정 날에만 움직입니다.',
+          '큰 판단은 달마다 한 번입니다. 월말 종가로 슬리브 B의 비율과 슬리브 C의 재조정, 비중 되돌리기를 다음 거래일 아침에 판정하고 그날 냅니다. 슬리브 A는 계절 판정 날에만 움직입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '주문을 내기 전에 엔진은 차례로 확인합니다. 이 폰에 주문 권한이 있는지, 킬스위치나 정지 단계나 차단 표시가 없는지, 한도 안인지를 봅니다. 하나라도 걸리면 그 주문은 내지 않습니다.',
+          '주문을 내기 전에 앱은 차례로 확인합니다. 이 폰에 주문 권한이 있는지, 킬스위치나 정지 단계나 차단 표시가 없는지, 한도 안인지를 봅니다. 하나라도 걸리면 그 주문은 내지 않습니다.',
           deepLink: 'handbook://safety',
         ),
         HandbookManuscriptBlock(
@@ -460,11 +460,11 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '그날 다 채워지지 않은 주문은 장이 끝나면 실효로 적고, 다음 거래일에 새 주문으로 넘깁니다. 넘기는 날 수에는 끝이 있고, 그래도 남은 차이는 다음 월말 판정에서 맞춥니다.',
+          '그날 다 체결되지 않은 주문은 장이 끝나면 효력을 잃은 것(실효)으로 기록하고, 다음 거래일에 새 주문으로 넘깁니다. 넘길 수 있는 날수는 정해져 있고, 그래도 남은 차이는 다음 월말 판정에서 맞춥니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 B 의 몫이 목표에서 밴드만큼 벗어나면 벗어난 만큼을 자동으로 옮깁니다.',
+          '슬리브 B의 몫이 목표에서 밴드만큼 벗어나면 벗어난 만큼을 자동으로 옮깁니다.',
           deepLink: 'handbook://rebalance/band',
         ),
         HandbookManuscriptBlock(
@@ -475,35 +475,35 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
     ),
     HandbookManuscriptPage(
       anchor: 'safety',
-      title: '④ 안전장치 설명',
+      title: '④ 안전장치',
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '안전장치는 모르면 거래하지 않는다는 한 원칙에서 나옵니다. 확인할 수 없는 것이 있으면 엔진은 주문을 내지 않는 쪽을 고릅니다.',
+          '안전장치는 모르면 거래하지 않는다는 한 원칙을 따릅니다. 확인할 수 없는 것이 있으면 앱은 주문을 내지 않습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '하락 단계 — 전체 자산이 최고점에서 얼마나 내려왔는지에 따라 단계가 오릅니다. 깊은 단계에서는 슬리브 A 의 새 매수를 멈추고, 가장 깊은 정지 단계에서는 새 주문을 모두 멈춥니다. 가진 종목을 자동으로 팔지는 않습니다.',
+          '하락 단계: 전체 자산이 최고점에서 얼마나 내려왔는지에 따라 단계가 오릅니다. 깊은 단계에서는 슬리브 A의 새 매수를 멈추고, 가장 깊은 정지 단계에서는 새 주문을 모두 멈춥니다. 가진 종목을 자동으로 팔지는 않습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '단계는 나빠질 때는 바로 오르고, 좋아질 때는 정해진 기간을 기다린 뒤 한 계단씩만 내려옵니다. 정지 단계는 저절로 풀리지 않고 사람이 결정해야 풀립니다.',
+          '단계는 나빠질 때는 바로 오르고, 좋아질 때는 정해진 기간을 기다린 뒤 한 단계씩만 내려옵니다. 정지 단계는 저절로 풀리지 않고 사람이 결정해야 풀립니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '킬스위치 — 사람이 누르는 긴급 정지입니다. 누르면 확인 없이 새 주문을 바로 막고, 체결되지 않은 주문의 취소를 시도합니다. 다시 켜려면 체크리스트를 마치고 정해진 대기 시간이 지나야 합니다. 감정이 격한 순간에 끄고 켜기를 되풀이하지 않게 하려는 장치입니다.',
+          '킬스위치: 사람이 누르는 긴급 정지입니다. 누르면 확인 없이 새 주문을 바로 막고, 체결되지 않은 주문의 취소를 시도합니다. 다시 켜려면 체크리스트를 마치고 정해진 대기 시간이 지나야 합니다. 감정이 격한 순간에 끄고 켜기를 되풀이하지 않게 하려는 장치입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '대사 — 매일 장부와 증권사 잔고를 맞춰 봅니다. 다시 맞춰 봐도 어긋나면 모든 주문을 막고, 사람이 원인을 골라 기록해야 풀립니다. 엔진이 어긋남을 스스로 고치지 않습니다.',
+          '잔고 대조: 매일 장부와 증권사 잔고를 맞춰 봅니다. 다시 맞춰 봐도 어긋나면 모든 주문을 막고, 사람이 원인을 골라 기록해야 풀립니다. 앱이 어긋남을 스스로 고치지 않습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '한도 — 하루 주문 수, 한 번에 내는 금액, 위험자산 비중 같은 한도를 넘는 주문은 내지 않습니다. 한도를 확인할 수 없을 때도 내지 않습니다.',
+          '한도: 하루 주문 수, 한 번에 내는 금액, 위험자산 비중 같은 한도를 넘는 주문은 내지 않습니다. 한도를 확인할 수 없을 때도 내지 않습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '감시선 — 방어 몫이 너무 적을 때, 총자산에서 금 비중이 높을 때, 한 해 금융소득이 과세 기준을 넘을 때는 넘은 첫날 알림을 보내지만 주문은 막지 않습니다. 채택한 성적에 이미 이런 때가 들어 있어서, 막으면 다른 전략이 됩니다.',
+          '감시 기준: 방어 자산 비중이 너무 낮을 때, 총자산에서 금 비중이 높을 때, 한 해 금융소득이 과세 기준을 넘을 때는 넘은 첫날 알림을 보내지만 주문은 막지 않습니다. 과거 성과를 계산할 때 이런 시기도 포함했기 때문에, 이때 주문을 막으면 검증한 것과 다른 전략이 됩니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
@@ -511,7 +511,7 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.caution,
-          '폰을 쓸 수 없을 때는 가족이 종이 긴급 정지 카드로 멈출 수 있습니다. 카드는 런북 목록에서 엽니다.',
+          '폰을 쓸 수 없을 때는 가족이 종이 긴급 정지 카드로 멈출 수 있습니다. 카드는 대응 절차 목록에서 엽니다.',
         ),
       ],
     ),
@@ -521,79 +521,79 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
       blocks: <HandbookManuscriptBlock>[
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '슬리브 — 돈을 역할별로 나눈 칸입니다. A 는 계절, B 는 추세, C 는 방어를 맡습니다.',
+          '슬리브: 돈을 역할별로 나눈 칸입니다. A는 계절, B는 추세, C는 방어를 맡습니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '목표 비중 — 슬리브마다 정해 둔 몫입니다. 값은 엔진 설정에서 옵니다.',
+          '목표 비중: 슬리브마다 정해 둔 몫입니다. 값은 앱의 운용 설정에서 정합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          'POT — 슬리브 A 가 쉬는 철에 그 돈을 슬리브 B 방식으로 굴리는 작은 장부입니다.',
+          'POT: 슬리브 A가 쉬는 철에 그 돈을 슬리브 B 방식으로 굴리는 작은 장부입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '이동평균(SMA) — 최근 몇 달의 월말 종가를 평균한 값입니다. 값이 이보다 위에 있으면 오르는 추세로 봅니다.',
+          '이동평균(SMA): 최근 몇 달의 월말 종가를 평균한 값입니다. 값이 이보다 위에 있으면 오르는 추세로 봅니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '트랜치 — 슬리브 B 의 돈을 세 몫으로 나눠, 몫마다 다른 기간의 이동평균으로 따로 판단하는 단위입니다.',
+          '트랜치: 슬리브 B의 돈을 세 몫으로 나눈 것 가운데 하나입니다. 몫마다 다른 기간의 이동평균으로 따로 판단합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '국면 — 미국 시장 지표로 본 시장의 상태입니다. 강세·중립·약세로 나누고, 약세면 슬리브 B 를 줄입니다.',
+          '국면: 미국 시장 지표로 본 시장의 상태입니다. 강세·중립·약세로 나누고, 약세면 슬리브 B를 줄입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '파킹 — 슬리브 B 에서 빠진 돈을 같은 연금계좌 안의 아주 짧은 채권 ETF 에 두는 것입니다.',
+          '파킹: 슬리브 B에서 빠진 돈을 같은 연금계좌 안의 아주 짧은 채권 ETF에 두는 것입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '밴드 — 목표 비중 둘레에 둔 허용 폭입니다. 이 폭을 벗어나야 비중 되돌리기가 걸립니다.',
+          '밴드: 목표 비중 둘레에 둔 허용 폭입니다. 이 폭을 벗어나야 비중 되돌리기가 걸립니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '진입 게이트 — 국내 추세가 약하면 슬리브 A 의 가을 진입을 미루는 관문입니다.',
+          '진입 조건: 국내 주식의 추세가 약하면 슬리브 A의 가을 매수를 미루는 조건입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '분할 매수 — 한 번에 다 사지 않고 며칠에 나눠 사는 것입니다.',
+          '분할 매수: 한 번에 다 사지 않고 며칠에 나눠 사는 것입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '실효와 이월 — 그날 다 채워지지 않은 주문을 그날로 끝내고, 다음 거래일에 새 주문으로 내는 것입니다.',
+          '실효와 이월: 그날 다 체결되지 않은 주문은 그날로 끝나고(실효), 남은 수량을 다음 거래일에 새 주문으로 내는 것(이월)입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '결과 불명 — 주문이 증권사에 들어갔는지 모르는 상태입니다. 다시 보내지 않고 조회로 확인합니다.',
+          '결과 불명: 주문이 증권사에 들어갔는지 모르는 상태입니다. 다시 보내지 않고 조회로 확인합니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '대사 — 앱의 장부와 증권사 잔고를 맞춰 보는 일입니다.',
+          '잔고 대조: 앱의 장부와 증권사 잔고를 맞춰 보는 일입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '하락 단계(서킷브레이커) — 자산이 최고점에서 내려온 정도에 따라 매매를 줄이거나 멈추는 계단입니다.',
+          '하락 단계(서킷브레이커): 자산이 최고점에서 내려온 정도에 따라 매매를 줄이거나 멈추는 단계입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '킬스위치 — 사람이 누르는 긴급 정지입니다. 다시 켜려면 체크리스트와 대기 시간을 거칩니다.',
+          '킬스위치: 사람이 누르는 긴급 정지입니다. 다시 켜려면 체크리스트와 대기 시간을 거칩니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '일지 — 사람이 규칙에 끼어든 이유를 남기는 기록입니다.',
+          '일지: 사람이 규칙에 끼어든 이유를 남기는 기록입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '감시선 — 넘으면 알림만 하고 주문은 막지 않는 경고 기준입니다.',
+          '감시 기준: 넘으면 알림만 보내고 주문은 막지 않는 기준입니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '모의 운영 — 실제 돈 대신 가상으로 주문해 보는 운영입니다. 실제 주문 전에 먼저 돌려 봅니다.',
+          '모의 운영: 실제 돈 대신 가상으로 주문해 보는 운영입니다. 실제 주문 전에 먼저 돌려 봅니다.',
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '알림 등급 — 지금 바로 개입할 것, 오늘 안에 확인할 것, 기록만 하는 것의 세 단계입니다.',
+          '알림 등급: 지금 바로 개입할 것, 오늘 안에 확인할 것, 기록만 하는 것의 세 단계입니다.',
         ),
       ],
     ),

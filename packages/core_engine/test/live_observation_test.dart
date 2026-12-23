@@ -105,15 +105,15 @@ void main() {
     expect(r.observedTradingDays, 2);
     expect(r.promotionAvailable, isTrue);
     expect(r.block, isNull);
-    expect(r.promotionLabel, '승격 가능 — 무결 거래일을 채웠습니다(2/2)');
+    expect(r.promotionLabel, '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다(2/2)');
     final LiveDryRunObservationVm vm = r.vm!;
     expect(vm.observedTradingDays, 2);
     expect(vm.requiredTradingDays, 2);
-    expect(vm.progressText, '무결 거래일 2/2');
+    expect(vm.progressText, '정상 거래일 2/2');
     expect(vm.promotionAvailable, isTrue);
     expect(
       vm.stateLabel,
-      '실전 관찰 중 · 정기 리밸런싱 2027-02-01 09:10 전에 승격해야 첫 주문이 나갑니다',
+      '실전 관찰 중 · 정기 리밸런싱 2027-02-01 09:10 전에 실제 주문을 켜야 첫 주문이 나갑니다',
     );
     for (final String s in <String>[
       vm.progressText,
@@ -130,8 +130,8 @@ void main() {
     );
     expect(r.promotionAvailable, isFalse);
     expect(r.block, LiveObservationBlock.notEnoughDays);
-    expect(r.promotionLabel, '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)');
-    expect(r.vm!.progressText, '무결 거래일 1/2');
+    expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)');
+    expect(r.vm!.progressText, '정상 거래일 1/2');
     expect(r.vm!.promotionAvailable, isFalse);
   });
 
@@ -259,7 +259,7 @@ void main() {
     expect(r.promotionAvailable, isTrue);
     expect(
       r.vm!.stateLabel,
-      '실전 관찰 중 · 정기 리밸런싱 2027-03-02 09:10 전에 승격해야 첫 주문이 나갑니다',
+      '실전 관찰 중 · 정기 리밸런싱 2027-03-02 09:10 전에 실제 주문을 켜야 첫 주문이 나갑니다',
     );
   });
 
@@ -283,7 +283,7 @@ void main() {
       expect(r.promotionAvailable, isFalse);
       expect(r.vm!.promotionAvailable, isFalse);
       expect(r.block, LiveObservationBlock.killSwitch);
-      expect(r.promotionLabel, '승격 불가 — 킬스위치가 켜져 있습니다');
+      expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 킬스위치가 켜져 있습니다.');
     });
 
     test('주문 차단 플래그', () {
@@ -292,13 +292,13 @@ void main() {
         unknown: 2,
       );
       expect(r.block, LiveObservationBlock.tradingBlock);
-      expect(r.promotionLabel, '승격 불가 — 주문 차단 플래그 1개');
+      expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 주문 차단 표시 1개');
     });
 
     test('확인 안 된 주문', () {
       final LiveObservationReport r = blocked(unknown: 2);
       expect(r.block, LiveObservationBlock.unknownOrders);
-      expect(r.promotionLabel, '승격 불가 — 확인 안 된 주문 2건');
+      expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 확인 안 된 주문 2건');
       expect(r.observedTradingDays, 2);
     });
   });
@@ -310,14 +310,14 @@ void main() {
         LiveObservationConfig(requiredTradingDays: 3),
       );
       expect(three.promotionAvailable, isFalse);
-      expect(three.promotionLabel, '승격 불가 — 무결 거래일이 아직 모자랍니다(2/3)');
+      expect(three.promotionLabel, '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(2/3)');
       final LiveObservationReport one = _judge(
         _facts(runs: _runs(_two13), recons: _recons(_two13)),
         LiveObservationConfig(requiredTradingDays: 1),
       );
       expect(one.observedTradingDays, 2);
       expect(one.vm!.observedTradingDays, 2);
-      expect(one.vm!.progressText, '무결 거래일 1/1');
+      expect(one.vm!.progressText, '정상 거래일 1/1');
       expect(
         () => LiveObservationConfig(requiredTradingDays: 0),
         throwsArgumentError,
@@ -347,7 +347,7 @@ void main() {
   test('오늘이 정기 집행일이면 오늘을 마감으로 말한다', () {
     expect(
       _judge(_facts(asOf: _k('2027-02-01', 8))).vm!.stateLabel,
-      '실전 관찰 중 · 정기 리밸런싱 2027-02-01 09:10 전에 승격해야 첫 주문이 나갑니다',
+      '실전 관찰 중 · 정기 리밸런싱 2027-02-01 09:10 전에 실제 주문을 켜야 첫 주문이 나갑니다',
     );
     expect(
       _judge(_facts(asOf: _k('2027-01-29', 18))).vm!.stateLabel,

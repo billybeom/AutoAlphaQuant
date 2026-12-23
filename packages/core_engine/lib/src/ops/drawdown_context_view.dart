@@ -41,7 +41,7 @@ abstract final class DrawdownContextTexts {
       : '회복까지 걸린 최장 기간 ${(days / MonthlyReportTexts.monthDays).floor()}개월';
 
   /// 기준.
-  static String asOfLabel(String day) => '드로다운 기준 $day';
+  static String asOfLabel(String day) => '낙폭 기준 $day';
 }
 
 /// 낙폭 → «−6.4%» · 0 = «0.0%»(월간 리포트 C1 과 같은 꼴).

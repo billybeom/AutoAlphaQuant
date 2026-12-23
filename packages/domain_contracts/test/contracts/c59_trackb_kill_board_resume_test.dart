@@ -147,9 +147,9 @@ const Set<String> _badKeys = <String>{
 
 /// ③ core `safety/kill_switch.dart:149` · :154 · :158 · :165 `killSwitchViewOf` 글자.
 const String _off = '킬스위치 꺼짐';
-const String _on = '킬스위치 작동 중 — 신규 주문을 막고 있습니다';
-const String _checklistFirst = '체크리스트를 먼저 마치십시오 — 마친 때부터 48시간을 셉니다';
-const String _etaReady = '해제 가능 — 재개 체크리스트를 진행하십시오';
+const String _on = '킬스위치 작동 중: 신규 주문을 막고 있습니다';
+const String _checklistFirst = '체크리스트를 먼저 마치세요. 마친 때부터 48시간을 셉니다.';
+const String _etaReady = '해제 가능: 재개 체크리스트를 진행하세요';
 
 /// ③ 시각 꼴 — `kill_switch.dart:159` «체크리스트 확인 ${_kstMdHm(…)}» · :164 «해제 가능 예정 ${_kstMdHm(…)}».
 final RegExp _checklistDone = RegExp(r'^체크리스트 확인 \d\d-\d\d \d\d:\d\d$');
@@ -157,26 +157,26 @@ final RegExp _etaWait = RegExp(r'^해제 가능 예정 \d\d-\d\d \d\d:\d\d$');
 
 /// ⑤ SPEC v2.40 04 §3-6 표 «카드 ④(발동 뒤 기록)» 열 원문 7(01 §30 K38 정규화 — 굵게·🔴 제거 · 5번 선택지 분리).
 const List<String> _specItems = <String>[
-  '규칙이 지시한 행동은 무엇인가',
-  '지금 끄는 것이 규칙인가 감정인가(감정 · 강도 · 수면)',
-  '사전에 문서화한 시나리오인가(W번호 · 트리거 ID)',
-  '재개 조건을 지금 적을 수 있는가',
-  '끄는 범위',
-  '재개 최소 대기 시작 시각(48h)',
-  '저널 작성 완료(decision_id)',
+  '규칙은 무엇을 하라고 하나요?',
+  '규칙 때문에 멈추나요, 감정 때문에 멈추나요? (감정, 강도, 수면)',
+  '미리 적어 둔 시나리오에 해당하나요? (W번호, 트리거 ID)',
+  '언제 다시 시작할지 지금 적을 수 있나요?',
+  '멈출 범위',
+  '재개 대기(최소 48시간) 시작 시각',
+  '일지 작성 완료',
 ];
 
 /// ⑤ 03 §7-4 종이 카드 원문 보탬 줄(3·5번만 — K148).
 const Map<int, String> _hints = <int, String>{
-  3: '해당 없으면, 이것은 새로운 상황이 아니라 대개 새로운 감정이다.',
-  5: '전량 청산은 2단계 확인 + 대기 필요. 기본은 신규 진입 차단.',
+  3: '해당하는 시나리오가 없다면, 상황이 새로운 것이 아니라 감정이 새로운 경우가 많습니다.',
+  5: '전량 청산은 두 번 확인하고 기다려야 합니다. 보통은 새 매수만 막습니다.',
 };
 
 /// ⑤ core `safety/kill_checklist.dart:86` · :89 · :92 · :95 `KillAckAnswers` 주석 원문.
 const List<String> _ackLabels = <String>[
-  '미체결 주문을 조회했다',
-  '전량 취소했다',
-  '잔여 0 을 확인했다',
+  '미체결 주문을 조회했습니다',
+  '모두 취소했습니다',
+  '남은 주문이 없는 것을 확인했습니다',
   '1줄',
 ];
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -31,7 +31,7 @@
         },
         {
           "target": "SUPABASE",
-          "label": "미러 연결",
+          "label": "원격 사본 연결",
           "status_code": "OK",
           "status_label": "정상",
           "last_ok_text": "2분 전에 성공",
@@ -43,7 +43,7 @@
         },
         {
           "target": "GITHUB_ARCHIVE",
-          "label": "아카이브 커밋",
+          "label": "보관 기록 커밋",
           "status_code": "LAG",
           "status_label": "적체 중",
           "last_ok_text": "어제 23:40에 마지막으로 성공",
@@ -78,8 +78,8 @@
     "raised_at": "2026-08-31T00:05:00Z",
     "code": "BROKER_AUTH_FAILED",
     "title": "증권사 토큰이 만료되었습니다",
-    "body_text": "새벽 배치가 잔고를 읽지 못했습니다.",
-    "action_line": "설정에서 자격증명을 다시 등록하십시오.",
+    "body_text": "새벽 작업이 잔고를 읽지 못했습니다.",
+    "action_line": "설정에서 자격증명을 다시 등록하세요.",
     "grouped_count": 1,
     "deep_link": "aaq://settings/credentials"
   }

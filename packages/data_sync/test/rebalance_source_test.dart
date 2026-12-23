@@ -188,13 +188,13 @@ void main() {
       expect(m.sectionLabel, '모의투자 회차');
       expect(
         m.trigger.summary,
-        '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 모의투자 회차를 계획했습니다 — 주문 대상 3건.',
+        '월간 정기 판정(2026-07-31 종가)으로 2026-08-03 모의투자 회차를 계획했습니다. 주문 대상 3건.',
       );
       expect(m.before[0].label, startsWith('A 22.0% '));
       expect(m.after[1].label, startsWith('B 42.0% '));
       expect(m.detailDeepLink, 'aaq://rebalance/event/REB-MONTHLY-2026-07-31');
       expect(r.rows[1].before, isEmpty);
-      expect(r.rows[1].trigger.summary, '계절 A 할 일 없음 — 주문 없음.');
+      expect(r.rows[1].trigger.summary, '계절 A 할 일 없음: 주문 없음.');
       expect(s.event('REB-SEAS-2026-06-30'), r.rows[1]);
       expect(() => s.event('nope'), throwsStateError);
       expect(
@@ -253,7 +253,7 @@ void main() {
             'label': '정정',
             'set_at': '2026-08-28T01:00:00Z',
             'clear_route': 'WIZARD_ONLY',
-            'clear_instruction': '해소 안내',
+            'clear_instruction': '해결 안내',
             'clear_deep_link': null,
           }),
         ];
@@ -279,7 +279,7 @@ void main() {
           'label': '정정',
           'set_at': '2026-08-28T01:00:00Z',
           'clear_route': 'WIZARD_ONLY',
-          'clear_instruction': '해소 안내',
+          'clear_instruction': '해결 안내',
           'clear_deep_link': null,
         }),
       ];

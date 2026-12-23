@@ -42,13 +42,13 @@ typedef HealthchecksOnboardingOutcome = ({
 /// 어느 걸음의 결과인가(글자 끝 동사 · 키 거절 안내가 갈린다).
 enum HealthchecksOnboardingStep {
   /// o_10 연결 확인(붙여 넣은 키).
-  connect('확인하십시오'),
+  connect('확인하세요'),
 
   /// o_09 시험 알림 보내기(저장된 키).
-  notifySend('보내십시오'),
+  notifySend('보내세요'),
 
   /// o_09 받음 확인(저장된 키).
-  notifyConfirm('누르십시오');
+  notifyConfirm('누르세요');
 
   const HealthchecksOnboardingStep(this.verb);
 
@@ -62,27 +62,27 @@ abstract final class HealthchecksOnboardingText {
   static const String connected = '키를 확인하고 감시 체크를 만들었습니다. 첫 신호를 보냈습니다.';
 
   /// o_09 보냄(진행 중).
-  static const String notifySent = '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르십시오.';
+  static const String notifySent = '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.';
 
   /// o_09 받음 확인(VERIFIED).
   static const String notifyConfirmed = '알림 채널을 확인했습니다.';
 
   /// o_09 연동 0.
   static const String channelNone =
-      '붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내십시오.';
+      '붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내세요.';
 
   /// o_09 보낸 적 없음.
-  static const String notSent = '보낸 시험 알림이 없습니다. 시험 알림을 먼저 보내십시오.';
+  static const String notSent = '보낸 시험 알림이 없습니다. 시험 알림을 먼저 보내세요.';
 
   /// 입력 문제 4(망 0).
   static String input(String code) => switch (code) {
-    HealthchecksInputResultCodes.empty => 'API key 와 Ping key 를 모두 붙여 넣으십시오.',
+    HealthchecksInputResultCodes.empty => 'API key와 Ping key를 모두 붙여 넣으세요.',
     HealthchecksInputResultCodes.whitespace =>
-      '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하십시오.',
+      '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하세요.',
     HealthchecksInputResultCodes.apiKeyInvalid =>
-      'API key 꼴이 아닙니다. API Access 화면의 키를 그대로 복사하십시오.',
+      'API key 형식이 아닙니다. API Access 화면의 키를 그대로 복사하세요.',
     HealthchecksInputResultCodes.pingKeyInvalid =>
-      'Ping key 꼴이 아닙니다. API Access 화면의 키를 그대로 복사하십시오.',
+      'Ping key 형식이 아닙니다. API Access 화면의 키를 그대로 복사하세요.',
     _ => throw ArgumentError.value(code, 'code', '입력 문제 코드가 아니다'),
   };
 
@@ -92,26 +92,27 @@ abstract final class HealthchecksOnboardingText {
     final bool pasted = s == HealthchecksOnboardingStep.connect;
     return switch (k) {
       HealthchecksErrorKind.missingKey =>
-        '저장된 healthchecks.io 키가 없습니다. healthchecks.io 연결 단계를 먼저 끝내십시오.',
+        '저장된 healthchecks.io 키가 없습니다. healthchecks.io 연결 단계를 먼저 끝내세요.',
       HealthchecksErrorKind.badSlug => '체크 이름이 거절되었습니다. $again.',
       HealthchecksErrorKind.unknownCheck => '시험 체크를 찾지 못했습니다. $again.',
       HealthchecksErrorKind.ambiguousSlug =>
-        '같은 이름의 체크가 둘 이상입니다. healthchecks.io 에서 겹치는 체크를 지운 뒤 다시 ${s.verb}.',
+        '같은 이름의 체크가 둘 이상입니다. healthchecks.io에서 겹치는 체크를 지운 뒤 다시 ${s.verb}.',
       HealthchecksErrorKind.rateLimited => '시도가 너무 잦습니다. $again.',
       HealthchecksErrorKind.badRequest => '요청이 거절되었습니다. $again.',
       HealthchecksErrorKind.unauthorized =>
         pasted
-            ? '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.'
-            : '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하십시오.',
+            ? '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하세요.'
+            : '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하세요.',
       HealthchecksErrorKind.readOnlyKey =>
         pasted
-            ? '읽기 전용 키입니다. 읽기쓰기 API key 를 만들어 붙여 넣으십시오.'
-            : '읽기 전용 키입니다. healthchecks.io 연결 단계에서 읽기쓰기 API key 로 다시 연결하십시오.',
+            ? '읽기 전용 키입니다. 읽기쓰기 API key를 만들어 붙여 넣으세요.'
+            : '읽기 전용 키입니다. healthchecks.io 연결 단계에서 읽기쓰기 API key로 다시 연결하세요.',
       HealthchecksErrorKind.refusedPause => '시험 체크를 멈추지 못했습니다. $again.',
       HealthchecksErrorKind.checkLimit =>
         '체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 ${s.verb}.',
       HealthchecksErrorKind.server => '서버가 응답하지 못했습니다. $again.',
-      HealthchecksErrorKind.network => '연결되지 않았습니다. 망을 확인한 뒤 다시 ${s.verb}.',
+      HealthchecksErrorKind.network =>
+        '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 ${s.verb}.',
       HealthchecksErrorKind.badResponse => '예상하지 못한 응답입니다. $again.',
     };
   }

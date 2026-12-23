@@ -292,7 +292,7 @@ void main() {
       expect(
         live.live,
         const HandbookLiveValue(
-          label: '금 비중 30% — 감시선 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
+          label: '금 비중 30%: 감시 기준 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
           level: UiLevel.watch,
         ),
       );

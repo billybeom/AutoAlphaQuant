@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-10-22T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -37,7 +37,7 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ADVISORY_FILL", "label": "안내 모드의 수기 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
+        { "code": "ADVISORY_FILL", "label": "안내 모드에서 직접 기록한 체결", "tone": "NEUTRAL", "detail_deep_link": "handbook://advice/record" }
       ],
       "decision": { "decision_id": "d_mf_0101", "intent_id": "i_mf_0101", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": true, "label": "권장 수량보다 적게 기록", "kind_code": "ADVICE_QTY_DEVIATION" },
@@ -47,7 +47,7 @@
       "backdate": { "trade_date": "2026-08-31", "authored_at": "2026-08-31T11:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-31", "crosses_closed_period": false },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_mf_0101",
       "as_of": { "observed_at": "2026-08-31T09:30:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "기록 반영 2026-08-31" },
       "advice_id": "ad_0005"

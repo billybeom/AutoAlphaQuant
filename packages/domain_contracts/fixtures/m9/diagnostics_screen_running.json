@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-18T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,20 +14,20 @@
   "has_more": false,
   "rows": [
     {
-      "golden": { "title": "골든벡터 셀프테스트", "status_label": "실행 중", "level": "INFO", "last_run_text": "마지막 실행 11-17 09:00", "summary_text": null, "run_action": null },
+      "golden": { "title": "계산 자가 검사", "status_label": "실행 중", "level": "INFO", "last_run_text": "마지막 실행 11-17 09:00", "summary_text": null, "run_action": null },
       "integrity": {
-        "title": "무결성 자가진단",
+        "title": "장부 자가 진단",
         "status_label": "마지막 검증 11-18 03:10",
         "level": "OK",
         "last_run_text": null,
         "summary_text": null,
-        "run_action": { "id": "SELFTEST_INTEGRITY_RUN", "args": {}, "label": "무결성 자가진단 실행" }
+        "run_action": { "id": "SELFTEST_INTEGRITY_RUN", "args": {}, "label": "장부 자가 진단 실행" }
       },
       "board": {
         "cells": [
-          { "pair": "CANON_BROKER", "label": "브로커 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
-          { "pair": "CANON_SUPABASE", "label": "미러 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
-          { "pair": "CANON_GITHUB", "label": "아카이브 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
+          { "pair": "CANON_BROKER", "label": "증권사 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
+          { "pair": "CANON_SUPABASE", "label": "원격 사본 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
+          { "pair": "CANON_GITHUB", "label": "보관 기록 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
           { "pair": "CANON_CALENDAR", "label": "캘린더 대조", "applicable": true, "state_code": "OK", "state_label": "일치", "level": "OK" },
           { "pair": "CANON_SELF_REPORT", "label": "자가 보고 대조", "applicable": false, "state_code": "NOT_APPLICABLE", "state_label": "해당 없음", "level": "INFO" }
         ],

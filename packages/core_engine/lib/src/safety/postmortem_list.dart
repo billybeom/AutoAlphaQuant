@@ -57,34 +57,34 @@ abstract final class PostmortemTexts {
   static String overdue(String mdHm) => '기한이 지났습니다($mdHm)';
 
   /// 쓸 차례.
-  static const String stateDue = '쓸 차례';
+  static const String stateDue = '작성할 차례';
 
   /// SEV1 을 썼다(열린 채 — STOPPED 결정이 닫는다).
-  static const String stateWrittenStopped = '썼습니다 — STOPPED 결정이 닫습니다';
+  static const String stateWrittenStopped = '작성했습니다. 정지 상태에 대한 결정을 내리면 마무리됩니다.';
 
   /// SEV2 · SEV3 를 썼다(같은 트랜잭션에서 닫혀 보통 목록에 남지 않는다).
   static const String stateWritten = '썼습니다';
 
   /// 쓰기 칸.
   static const String prompt = '무슨 일이 있었고, 다음에는 무엇을 바꾸겠습니까?';
-  static const String hint = '원인 · 영향 · 바꿀 것 — 숫자보다 사실을 적습니다';
-  static const String notice = '한 번만 씁니다 — 고칠 일은 새 저널로 남깁니다';
-  static const String button = 'postmortem 저장';
+  static const String hint = '원인 · 영향 · 바꿀 것: 숫자보다 사실을 적습니다';
+  static const String notice = '한 번만 씁니다. 고칠 일은 새 일지로 남깁니다.';
+  static const String button = '사후 검토 저장';
 
   /// SEV1 을 쓴 뒤 링크.
-  static const String nextLink = 'STOPPED 결정으로';
+  static const String nextLink = '정지 상태 결정하기';
 
   /// 머리 — 기한 넘김 n건(넘김이 하나라도 있으면 이 글자).
-  static String headlineOverdue(int n) => '기한이 지난 postmortem $n건';
+  static String headlineOverdue(int n) => '기한이 지난 사후 검토 $n건';
 
   /// 머리 — 쓸 차례 n건.
-  static String headlineDue(int n) => '써야 할 postmortem $n건';
+  static String headlineDue(int n) => '써야 할 사후 검토 $n건';
 
   /// 머리 — 쓸 것이 없다(행 0 · 또는 쓴 행만).
-  static const String headlineNone = '써야 할 postmortem 이 없습니다';
+  static const String headlineNone = '써야 할 사후 검토가 없습니다';
 
   /// 빈 목록.
-  static const String empty = '열린 사건 가운데 postmortem 을 쓸 것이 없습니다';
+  static const String empty = '진행 중인 사건 가운데 사후 검토를 써야 할 것은 없습니다';
 
   /// 결과 — 저장.
   static const String saved = '사후 검토를 저장했습니다.';
@@ -96,7 +96,7 @@ abstract final class PostmortemTexts {
   static const String already = '이 사건의 사후 검토는 이미 있습니다.';
 
   /// 결과 — 건이 없다(닫혔거나 다른 원장 — 목록을 다시 본다).
-  static const String notFound = '이 사건을 찾지 못했습니다. 목록을 다시 확인하십시오.';
+  static const String notFound = '이 사건을 찾지 못했습니다. 목록을 다시 확인하세요.';
 }
 
 /// 관측 시각 봉투 — «사건 기준 YYYY-MM-DD HH:mm»(관측 = 기기 시각 · 낡음 = 대사 선례).

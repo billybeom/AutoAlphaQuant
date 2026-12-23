@@ -121,7 +121,7 @@ String? simToAutoConfigApprovalReject({
     : SimToAutoCommitCodes.configNotApproved;
 
 /// 실전 개시 결정의 `decision_log.reason`(엔진 문구).
-const String kLiveOpeningReason = '실전 개시 — 보유 0 확인 · 주문가능 예수금 기록';
+const String kLiveOpeningReason = '실전 시작: 보유 종목 없음 확인 · 주문 가능 예수금 기록';
 
 /// 실전 시딩 사유(`strategy_state_log.reason`).
 const String kLiveOpeningSeedReason = 'LIVE_OPENING';
@@ -311,29 +311,30 @@ String simToAutoCommitHeadline(String? code, {Map<String, int>? cash}) {
   if (code == null) {
     final Map<String, int> c = cash ?? const <String, int>{};
     final int total = c.values.fold(0, (int a, int b) => a + b);
-    return '실전 자동 매매로 옮겼습니다 — 계좌 ${c.length}곳 예수금 ${_won(total)}으로 개시했습니다. '
+    return '실전 자동 매매로 옮겼습니다. 계좌 ${c.length}곳 예수금 ${_won(total)}으로 시작했습니다. '
         '실전은 주문 없이 관찰부터 시작합니다.';
   }
   return switch (code) {
     SimToAutoCodes.trustedTimeUnavailable => '시각을 확인할 수 없어 확정하지 않았습니다.',
     HandoverSessionCodes.sessionInvalid =>
-      '전환 세션이 열려 있지 않거나 기한이 지났습니다 — 처음부터 다시 진행해 주세요.',
+      '진행 중인 전환 절차가 없거나 기한이 지났습니다. 처음부터 다시 진행해 주세요.',
     SimToAutoCommitCodes.alreadyCommitted => '이미 실전으로 옮겼습니다.',
     SimToAutoCommitCodes.probeMissing => '연결한 실전 계좌 가운데 조회하지 못한 곳이 있습니다.',
     SimToAutoCommitCodes.accountDuplicate => '연결한 실전 계좌 두 곳이 같은 계좌를 가리켜 확정하지 않았습니다. 키 관리에서 위탁, ISA, 연금저축 계좌번호를 다시 확인해 주세요.',
-    SimToAutoCommitCodes.snapshotStale => '계좌 조회가 오래됐습니다 — 다시 조회한 뒤 확정해 주세요.',
+    SimToAutoCommitCodes.snapshotStale => '계좌 조회가 오래됐습니다. 다시 조회한 뒤 확정해 주세요.',
     SimToAutoCommitCodes.holdingsNotZero =>
-      '실전 계좌에 보유 종목이 있어 확정하지 않았습니다 — 기존 보유를 넘겨받는 경로로 진행해 주세요.',
+      '실전 계좌에 보유 종목이 있어 확정하지 않았습니다. 기존 보유 종목을 넘겨받는 방법으로 진행해 주세요.',
     SimToAutoCommitCodes.brokerActivityToday =>
-      '오늘 실전 계좌에 주문 · 체결이 있어 확정하지 않았습니다 — 다음 거래일에 다시 확정해 주세요.',
+      '오늘 실전 계좌에 주문이나 체결이 있어 확정하지 않았습니다. 다음 거래일에 다시 확정해 주세요.',
     SimToAutoCommitCodes.cashUnknown => '실전 계좌 예수금을 알 수 없어 확정하지 않았습니다.',
     SimToAutoCommitCodes.zeroCash => '실전 계좌 예수금이 0원이라 확정하지 않았습니다.',
     SimToAutoCommitCodes.rolledBack =>
-      '저장에 실패해 아무것도 바꾸지 않았습니다 — 전환 세션을 닫았으니 처음부터 다시 진행해 주세요.',
-    kLeaseInvalidCode => '이 기기의 발주권(리스)을 확인할 수 없어 확정하지 않았습니다.',
+      '저장에 실패해 아무것도 바꾸지 않았습니다. 전환 절차를 취소했으니 처음부터 다시 진행해 주세요.',
+    kLeaseInvalidCode => '이 기기의 운영 권한을 확인할 수 없어 확정하지 않았습니다.',
     SimToAutoCommitCodes.leaseMismatch =>
-      '전환을 시작한 기기 · 발주권이 지금과 달라 확정하지 않았습니다 — 처음부터 다시 진행해 주세요.',
-    SimToAutoCommitCodes.configNotApproved => '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다 — 규칙 변경 게이트에서 승인(냉각 30일)을 받은 뒤 확정해 주세요.',
-    _ => '아직 확정할 수 없습니다 — 전환 단계를 확인해 주세요.',
+      '전환을 시작한 기기나 주문 권한이 지금과 달라 확정하지 않았습니다. 처음부터 다시 진행해 주세요.',
+    SimToAutoCommitCodes.configNotApproved =>
+      '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다. 규칙 변경 화면에서 승인(대기 30일)을 받은 뒤 확정해 주세요.',
+    _ => '아직 확정할 수 없습니다. 전환 단계를 확인해 주세요.',
   };
 }

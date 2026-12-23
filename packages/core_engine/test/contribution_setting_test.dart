@@ -99,15 +99,15 @@ void main() {
     test('12% 등가 — 같으면 충족 · 모자라면 부족', () {
       expect(
         contributionEquivalentNoteText(Decimal.fromInt(97000), cfg),
-        '12% 등가 납입액 대비 충족합니다.',
+        '연 12% 수익과 같은 효과를 내는 납입액을 채웠습니다.',
       );
       expect(
         contributionEquivalentNoteText(Decimal.fromInt(96999), cfg),
-        '12% 등가 납입액 대비 부족합니다.',
+        '연 12% 수익과 같은 효과를 내는 납입액보다 적습니다.',
       );
       expect(
         contributionEquivalentNoteText(Decimal.zero, cfg),
-        '12% 등가 납입액 대비 부족합니다.',
+        '연 12% 수익과 같은 효과를 내는 납입액보다 적습니다.',
       );
     });
 
@@ -119,15 +119,15 @@ void main() {
       );
       expect(
         contributionPensionLimitNoteText(Decimal.fromInt(800000), cfg),
-        '월 납입을 1년 모으면 960만원으로 세액공제 대상 구간(900만원)을 넘습니다 — 넘는 몫은 공제되지 않습니다.',
+        '월 납입을 1년 모으면 960만원으로 세액공제 대상 구간(900만원)을 넘습니다. 넘는 몫은 공제되지 않습니다.',
       );
       expect(
         contributionPensionLimitNoteText(Decimal.fromInt(1500000), cfg),
-        '월 납입을 1년 모으면 1,800만원으로 세액공제 대상 구간(900만원)을 넘습니다 — 넘는 몫은 공제되지 않습니다.',
+        '월 납입을 1년 모으면 1,800만원으로 세액공제 대상 구간(900만원)을 넘습니다. 넘는 몫은 공제되지 않습니다.',
       );
       expect(
         contributionPensionLimitNoteText(Decimal.fromInt(1600000), cfg),
-        '월 납입을 1년 모으면 1,920만원으로 연 합산 납입한도(1,800만원)를 넘습니다 — 넘는 몫은 연금 계좌에 넣을 수 없습니다.',
+        '월 납입을 1년 모으면 1,920만원으로 연 합산 납입한도(1,800만원)를 넘습니다. 넘는 몫은 연금 계좌에 넣을 수 없습니다.',
       );
     });
 
@@ -153,7 +153,7 @@ void main() {
         (
           '10만원',
           '100000',
-          '12% 등가 납입액 대비 충족합니다.',
+          '연 12% 수익과 같은 효과를 내는 납입액을 채웠습니다.',
           '다음 납입 주기(12월 1일)부터 이 금액이 적용됩니다.',
           '변경 기록 없음(기본값)',
           '월 납입만으로는 연 합산 납입한도에 닿지 않습니다.',
@@ -240,7 +240,7 @@ void main() {
         kr: _kr,
       );
       expect((zero.amountText, zero.amountInputText), ('0원', '0'));
-      expect(zero.equivalentNoteText, '12% 등가 납입액 대비 부족합니다.');
+      expect(zero.equivalentNoteText, '연 12% 수익과 같은 효과를 내는 납입액보다 적습니다.');
       expect(zero.pensionLimitNoteText, isNull);
     });
   });

@@ -1117,7 +1117,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BK. 🆕 계약 v1.59 (2026-12-23 · L-4 입출금 · 분배금 기록) — 이름 7
 
-`contractVersion` = **`1.59.0`**. 상태 = 🔄 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) 열림(R393). 결정 = 발주자 «495 진행»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §67 · 13 §8 R393 · 01 §8 미결 495).
+`contractVersion` = **`1.59.0`**. 상태 = ✅ 병합 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) squash `d683a205`(R393). 결정 = 발주자 «495 진행»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §67 · 13 §8 R393 · 01 §8 미결 495).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1128,3 +1128,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BK-5 | 🆕 `AppRoutes.ledgerEvent`(`aaq://ledger/event`) | `navigation/app_links.dart` · 화면 `L-4` · 본문 = Android 만 · 들어가는 길 = 설정 홈 «운영» 카드 |
 | BK-6 | 🆕 `FixturePaths.m6LedgerEventForm` · `…FormEmpty` · `…FormBlocked` · `m6LedgerEventReceipts8` | `fixtures/fixture_paths.dart` · 표본 4 |
 | BK-7 | 🆕 엔진 `judgeLedgerEvent` · `ledgerEventWireOf` · `LedgerEventTexts` · `SettingsCardCodes.ledgerEvent` · data_sync `SqliteLedgerEventStore` | core `ops/ledger_event.dart` · `ops/settings_home.dart` · data_sync `local/ledger_event_store.dart` · 판정(순수) · 제출 → 와이어 · 글자 · 카드 · 한 트랜잭션 쓰기 |
+
+## BL. 🆕 계약 v1.60 (2026-12-23 · 화면 · 알림 글자를 쉬운 말로) — 새 이름 0
+
+`contractVersion` = **`1.60.0`**. 상태 = 🔄 앱 PR [#475](https://github.com/billybeom/AutoAlphaQuant/pull/475) 열림(R399). 결정 = 발주자 요청(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §68 · 13 §8 R399 · 01 §8 미결 420 · 453). 코드 이름 · 코드값은 그대로이고 사람에게 보이는 글자만 바뀐다.

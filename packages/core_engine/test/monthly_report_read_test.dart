@@ -165,8 +165,8 @@ void main() {
       expect(b.level.wire, fx['level']);
       expect(b.label, fx['label']);
       expect(b.lastVerifiedOn?.yyyyMmDd, fx['last_verified_on']);
-      expect(fx['consequence_line'], '브로커 원장과 수량·현금이 맞습니다.');
-      expect(b.consequenceLine, '브로커 원장과 수량이 맞습니다. 현금은 아직 대조하지 않습니다.');
+      expect(fx['consequence_line'], '증권사 기록과 수량·현금이 맞습니다.');
+      expect(b.consequenceLine, '증권사 기록과 수량이 맞습니다. 현금은 아직 대조하지 않습니다.');
     });
 
     test(
@@ -334,7 +334,7 @@ void main() {
           reason: code,
         );
       }
-      expect(_item(r, 'C1_MAX_DRAWDOWN').valueText, startsWith('산출 불가'));
+      expect(_item(r, 'C1_MAX_DRAWDOWN').valueText, endsWith('계산할 수 없습니다'));
     });
 
     test('🔴 원천 없는 칸(«산출 불가») · 본문 없는 화면 · hasBody 없음 = 링크 0', () {

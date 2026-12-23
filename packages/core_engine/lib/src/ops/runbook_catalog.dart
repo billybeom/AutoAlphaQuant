@@ -28,17 +28,18 @@ abstract final class RunbookTexts {
       '확인 표시는 이 화면에서만 보입니다. 저장되지 않고, 아무것도 실행하지 않습니다.';
 
   /// 모르는 id 의 제목(표본 `runbook_missing`).
-  static const String missingTitle = '런북';
+  static const String missingTitle = '대응 절차';
 
   /// 모르는 id(표본 `runbook_missing`).
-  static const String missingLabel = '이 런북은 지금 목록에 없습니다. 런북 목록에서 다시 고르십시오.';
+  static const String missingLabel =
+      '이 대응 절차는 지금 목록에 없습니다. 대응 절차 목록에서 다시 고르세요.';
 
   /// 🆕 목록에 있지만 원고가 아직 없는 런북(엔진 사유 — 단계를 지어내지 않는다).
   static const String preparingLabel =
-      '이 런북의 단계는 아직 준비 중입니다. 런북 목록에서 다른 런북을 고르십시오.';
+      '이 대응 절차의 단계는 아직 준비 중입니다. 대응 절차 목록에서 다른 대응 절차를 고르세요.';
 
   /// 행 0(표본 `runbook_index_empty`).
-  static const String emptyLabel = '등록된 런북이 없습니다.';
+  static const String emptyLabel = '등록된 대응 절차가 없습니다.';
 }
 
 /// 런북 한 편의 본문(원고).
@@ -92,17 +93,17 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
     runbookId: 'host-lost',
     deepLink: _runbookLink('host-lost'),
     body: const RunbookBody(
-      introText: '다시 세우기 전에 주문이 겹치지 않게 하는 것이 먼저입니다. 기록은 백업에서 되살립니다.',
+      introText: '다시 시작하기 전에 주문이 겹치지 않게 하는 일이 먼저입니다. 기록은 백업에서 복원합니다.',
       steps: <RunbookStep>[
         RunbookStep(orderText: '1.', text: '새 폰에 앱을 설치하고 복구 카드로 로그인합니다.'),
         RunbookStep(
           orderText: '2.',
           text: '예전 폰을 잃어버린 경우의 이전 절차를 시작하고, 예전 폰의 권한이 끊길 때까지 기다립니다.',
         ),
-        RunbookStep(orderText: '2-1.', text: '증권사 앱키를 새 폰의 키 금고에 다시 넣습니다.'),
+        RunbookStep(orderText: '2-1.', text: '증권사 앱키를 새 폰의 보안 저장소에 다시 넣습니다.'),
         RunbookStep(
           orderText: '3.',
-          text: '백업에서 기록을 되살린 뒤 증권사 잔고와 맞춰 봅니다. 차이가 있으면 새 주문을 막아 둔 채로 둡니다.',
+          text: '백업에서 기록을 복원한 뒤 증권사 잔고와 맞춰 봅니다. 차이가 있으면 새 주문을 막아 둔 채로 둡니다.',
         ),
         RunbookStep(
           orderText: '4.',
@@ -136,7 +137,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         ),
         RunbookStep(
           orderText: '4.',
-          text: '새 폰 복구가 필요하다고 나오면, 같은 폰이라도 앱이 보여 주는 새 폰 복구 안내를 따릅니다. «운영 폰을 잃어버렸거나 고장 났을 때» 런북과 같은 절차입니다.',
+          text: '새 폰 복구가 필요하다고 나오면, 같은 폰이라도 앱이 보여 주는 새 폰 복구 안내를 따릅니다. «운영 폰을 잃어버렸거나 고장 났을 때» 대응 절차와 같은 절차입니다.',
         ),
         RunbookStep(
           orderText: '5.',
@@ -179,7 +180,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         ),
         RunbookStep(
           orderText: '4.',
-          text: '연결이 돌아오면 앱이 증권사 잔고와 맞춰 봅니다. 손으로 낸 주문 때문에 어긋남이 뜨면 원인으로 «수동 주문»을 골라 해소하고, 앱이 여는 일지에 왜 손으로 냈는지 적습니다.',
+          text: '연결이 돌아오면 앱이 증권사 잔고와 맞춰 봅니다. 손으로 낸 주문 때문에 어긋남이 뜨면 원인으로 «수동 주문»을 골라 해결하고, 앱이 여는 일지에 왜 손으로 냈는지 적습니다.',
         ),
         RunbookStep(
           orderText: '5.',
@@ -206,7 +207,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         ),
         RunbookStep(
           orderText: '3.',
-          text: '인증서나 보안 매체를 잃어버렸다면 증권사 고객센터나 지점에서 분실 신고와 재발급을 합니다. 남이 쓸 수 있었다면 «키가 새어 나갔을 때» 런북을 먼저 따릅니다.',
+          text: '인증서나 보안 매체를 잃어버렸다면 증권사 고객센터나 지점에서 분실 신고와 재발급을 합니다. 남이 쓸 수 있었다면 «키가 새어 나갔을 때» 대응 절차를 먼저 따릅니다.',
         ),
         RunbookStep(
           orderText: '4.',
@@ -247,7 +248,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         RunbookStep(orderText: '3.', text: '앱의 «증권사 키» 화면에서 새 키로 바꾸고 검증합니다.'),
         RunbookStep(
           orderText: '4.',
-          text: '같은 곳에 있던 다른 열쇠도 새어 나갔다고 보고 차례로 바꿉니다. 알림 채널 토큰, 미러와 아카이브 접속 토큰, 생존 신호 키가 여기에 듭니다.',
+          text: '같은 곳에 있던 다른 키도 새어 나갔다고 보고 차례로 바꿉니다. 알림 채널 토큰, 원격 사본과 기록 저장소의 접속 토큰, 외부 감시 신호 키도 포함됩니다.',
         ),
         RunbookStep(
           orderText: '5.',
@@ -255,11 +256,11 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         ),
         RunbookStep(
           orderText: '6.',
-          text: '모르는 주문 때문에 앱이 어긋남을 알리면, 증권사 확인이 끝날 때까지 해소하지 않고 막아 둔 채로 둡니다.',
+          text: '모르는 주문 때문에 앱이 어긋남을 알리면, 증권사 확인이 끝날 때까지 해결하지 않고 막아 둔 채로 둡니다.',
         ),
         RunbookStep(
           orderText: '7.',
-          text: '열쇠를 다 바꾸고 확인이 끝나면 킬스위치를 재개 절차(체크리스트와 대기 시간)로 끕니다.',
+          text: '키를 모두 바꾸고 확인이 끝나면 킬스위치를 재개 절차(체크리스트와 대기 시간)로 끕니다.',
         ),
       ],
     ),

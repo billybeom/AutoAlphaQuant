@@ -126,7 +126,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('m5-bio-sign')));
         await _until(tester, find.byKey(const Key('m5-bio-result')));
-        expect(find.text('생체 확인을 할 수 없어 진행하지 않았습니다.'), findsOneWidget);
+        expect(find.text('생체 인증을 할 수 없어 진행하지 않았습니다.'), findsOneWidget);
         expect(
           files.sim.select(
             'SELECT COUNT(*) AS n FROM command_inbox WHERE kind = ?',

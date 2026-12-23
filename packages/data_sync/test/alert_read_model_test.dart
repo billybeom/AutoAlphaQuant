@@ -115,11 +115,11 @@ void main() {
     final AlertDetailVm d = await repo
         .watchAlert('AL-2026-11-05-kr_order-WATCHDOG_LATE')
         .first;
-    expect(d.item!.title, '잡이 제때 돌지 않았습니다');
+    expect(d.item!.title, '자동 작업이 제때 실행되지 않았습니다');
     final AlertDetailVm m = await repo.watchAlert('AL-NONE').first;
     expect(
       (m.item, m.missingLabel),
-      (null, '이 알림은 더 이상 없습니다. 알림 센터에서 최근 알림을 확인하십시오.'),
+      (null, '이 알림은 더 이상 없습니다. 알림 센터에서 최근 알림을 확인하세요.'),
     );
     final AlertCenterVm p0Only = await repo.watchCenter(p0Only: true).first;
     expect(p0Only.sections, isEmpty);

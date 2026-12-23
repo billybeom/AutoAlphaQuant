@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-30T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -25,7 +25,7 @@
         "deposit_amount_text": "10만원",
         "allocations": [
           { "sleeve": "A", "label": "A · 국내 지수 ETF", "amount": "20000", "amount_text": "2만원", "account_alias": "연금저축" },
-          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "routing_reason_text": "해외 ETF 는 연금저축 계좌에서 삽니다(과세 이연)." },
+          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "routing_reason_text": "해외 ETF는 연금저축 계좌에서 삽니다(과세 이연)." },
           { "sleeve": "C", "label": "C · 방어 자산", "amount": "38000", "amount_text": "3만 8천원", "account_alias": "일반" }
         ],
         "pension_limit_consumed": "720000",
@@ -94,14 +94,14 @@
             "quantity_text": "2주",
             "pending_note_text": "직전 매도 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.",
             "reasons": [
-              { "code": "PENSION_FUNDING", "label": "연금 납입 조달", "tone": "NEUTRAL", "detail_deep_link": "handbook://plan/deposit" }
+              { "code": "PENSION_FUNDING", "label": "연금 납입금 마련", "tone": "NEUTRAL", "detail_deep_link": "handbook://plan/deposit" }
             ]
           }
         ],
-        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결 후 브로커 원장으로 대체됩니다." },
+        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결되면 증권사에 기록된 금액으로 바뀝니다." },
         "preview_notice": "미리보기입니다. 실제 입금이 확인되면 다시 계산합니다.",
         "warning_lines": [],
-        "register_blocked_text": "브로커 잔고 대조가 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.",
+        "register_blocked_text": "증권사 잔고 대조가 끝나지 않아 이 계획으로는 입금을 등록할 수 없습니다.",
         "funding_steps": [
           { "order": 1, "source_sleeve": "C", "symbol": "0085P0", "symbol_label": "0085P0 ACE 미국10년국채액티브", "quantity": 2, "expected_proceeds": "20500", "rule_cited": "03 §5-5b", "label": "원화 현금이 모자라 방어 자산 2주를 팔아 연금 납입을 조달합니다." }
         ]

@@ -461,7 +461,7 @@ void main() {
         'derived_epoch': 1,
         'candidates': <String>['ARCHIVE_LAG'],
       });
-      expect(x.label, '아카이브가 2026-11-12 에 멈춰 있습니다 — 정본 2026-11-14');
+      expect(x.label, '보관 기록이 2026-11-12에 멈춰 있습니다. 장부는 2026-11-14까지 있습니다.');
     });
 
     test('EMPTY = 정본 첫 날 귀속 · 문장에 금액 · «DRY_RUN» 0', () {

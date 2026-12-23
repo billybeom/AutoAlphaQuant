@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-17T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,8 +14,8 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "2거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 1 / 복구 불가 0. 새로 낼 주문은 없습니다.",
-      "mode_label": "2거래일 미실행 — 평상",
+      "headline": "2거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 1 / 복구할 수 없음 0. 새로 낼 주문은 없습니다.",
+      "mode_label": "2거래일 미실행: 평상",
       "level": "WATCH",
       "rows": [
         {

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-10-08T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -47,7 +47,7 @@
             "limit_price": "16380",
             "limit_price_text": "16,380원",
             "reasons": [
-              { "code": "REBALANCE_BAND", "label": "B 목표 대비 이탈 조정", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+              { "code": "REBALANCE_BAND", "label": "B 목표 비중에서 벗어난 만큼 조정", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
             ]
           },
           {
@@ -62,11 +62,11 @@
             "limit_price": "19150",
             "limit_price_text": "19,150원",
             "reasons": [
-              { "code": "REBALANCE_BAND", "label": "B 목표 대비 이탈 조정", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+              { "code": "REBALANCE_BAND", "label": "B 목표 비중에서 벗어난 만큼 조정", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
             ]
           }
         ],
-        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 가정 비율의 추정치이며 체결 뒤 실측으로 바뀝니다." },
+        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 가정 비율의 추정치이며 체결되면 실제 금액으로 바뀝니다." },
         "preview_notice": "미리보기입니다. 회차일 종가로 다시 계산하며 주문을 내지 않습니다.",
         "warning_lines": []
       }

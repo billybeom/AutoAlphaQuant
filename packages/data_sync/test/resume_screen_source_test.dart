@@ -135,7 +135,7 @@ void main() {
     expect((r.periodText, r.phaseLabel), ('12-22 09:12 ~ 09:41', '재개 마침'));
     final ResumeGateVm g = src().gate();
     expect(g.headline, '엔진 머리말');
-    expect(g.modeLabel, '2거래일 미실행 — 평상');
+    expect(g.modeLabel, '2거래일 미실행: 평상');
     expect(g.level, UiLevel.watch);
     expect(
       <String>[for (final ResumeGateRow x in g.rows) x.workId],
@@ -180,12 +180,7 @@ void main() {
     final ResumeGateVm g = src().gate();
     expect(
       (g.headline, g.modeLabel, g.level, g.rows.length),
-      (
-        ResumeScreenTexts.gateInProgress,
-        '3거래일 미실행 — 복구 관찰',
-        UiLevel.blocked,
-        0,
-      ),
+      (ResumeScreenTexts.gateInProgress, '3거래일 미실행: 복구 관찰', UiLevel.blocked, 0),
     );
     expect(src().report().report!.resumeRunId, 'RR-2026-12-20-1');
     // 플래그가 풀리면 BLOCKED 가 아니다.

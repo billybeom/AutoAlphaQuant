@@ -146,7 +146,7 @@ class OperatorJournalRepository implements JournalRepository {
   @override
   Stream<DecisionJournalVm> watchDecisionJournal(String decisionId) => _follow(
     (SqliteJournalSource s) => s.decisionJournal(decisionId),
-    '사전 저널',
+    '사전 일지',
   );
 
   @override
@@ -200,7 +200,7 @@ class OperatorJournalRepository implements JournalRepository {
   /// 🆕 E11q-q4b — J-5 미해소 보드.
   @override
   Stream<UnknownBoardVm> watchUnknownBoard() =>
-      _follow((SqliteJournalSource s) => s.unknownBoard(), '미해소 보드');
+      _follow((SqliteJournalSource s) => s.unknownBoard(), '해결할 일');
 
   /// 🆕 E11q-j4 — J-4 대기 목록(K24 · 모의 원장 = 해당 없음 빈 봉투).
   @override
@@ -208,14 +208,14 @@ class OperatorJournalRepository implements JournalRepository {
     RunMode mode = RunMode.live,
   }) => _follow(
     (SqliteJournalSource s) => s.blindReviewQueue(mode: mode),
-    'blind 리뷰 대기',
+    '결과를 가린 리뷰 대기',
   );
 
   /// 🆕 E11q-j4 — J-4 카드 1건(모르는 · 대상 아닌 결정 = 오류).
   @override
   Stream<BlindReviewCard> watchBlindReviewCard(String decisionId) => _follow(
     (SqliteJournalSource s) => s.blindReviewCard(decisionId),
-    'blind 리뷰 카드',
+    '결과를 가린 리뷰 카드',
   );
 }
 

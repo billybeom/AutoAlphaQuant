@@ -49,7 +49,7 @@ void main() {
       final AccountRow mock = vm.accounts.single;
       expect(
         (mock.label, mock.kindLabel, mock.maskedNumberText, mock.badgeText),
-        ('모의투자', '모의 01', '****5096', '실전 매핑 대상 아님'),
+        ('모의투자', '모의 01', '****5096', '실전 계좌 연결 대상 아님'),
       );
       expect(mock.checkText, '모의 서버 잔고 확인 12-01 08:46');
       expect(mock.level, UiLevel.info);
@@ -59,7 +59,7 @@ void main() {
       );
       for (final SleeveMappingRow m in vm.mappings) {
         expect(m.accountLabel, isNull);
-        expect(m.statusLine, '미지정 — 이 슬리브의 주문은 내지 않습니다.');
+        expect(m.statusLine, '계좌를 정하지 않았습니다. 이 슬리브의 주문은 내지 않습니다.');
         expect(m.level, UiLevel.act);
         expect(m.options, isEmpty);
         expect(m.subbookLine, isNull);
@@ -102,7 +102,10 @@ void main() {
         ('슬리브 C', '일반', UiLevel.ok),
       ],
     );
-    expect(vm.mappings[0].subbookLine, 'POT 서브북도 이 계좌에서 운용합니다.');
+    expect(
+      vm.mappings[0].subbookLine,
+      'POT(슬리브 A가 쉬는 동안 굴리는 돈)도 이 계좌에서 운용합니다.',
+    );
     expect(vm.mappings[1].subbookLine, isNull);
     expect(vm.mappings[0].statusLine, isNull);
     expect(vm.mappings[1].options, const <AccountMappingOption>[
@@ -124,7 +127,7 @@ void main() {
     final AccountRow isa = vm.accounts[1];
     expect(
       (isa.maskedNumberText, isa.checkText, isa.level),
-      ('등록 전', '실전 키 등록 전 — 잔고를 확인할 수 없습니다', UiLevel.watch),
+      ('등록 전', '실전 키 등록 전: 잔고를 확인할 수 없습니다', UiLevel.watch),
     );
     // POT 가 다른 계좌면 A 행 줄 없음.
     expect(
@@ -162,12 +165,15 @@ void main() {
           .map((SleeveMappingRow m) => (m.accountLabel, m.statusLine, m.level))
           .toList(),
       <(String?, String?, UiLevel)>[
-        ('ISA', '모의 개시 전 — 시작하면 이 계좌로 운영합니다.', UiLevel.info),
-        ('연금저축', '모의 개시 전 — 시작하면 이 계좌로 운영합니다.', UiLevel.info),
-        ('일반 위탁', '모의 개시 전 — 시작하면 이 계좌로 운영합니다.', UiLevel.info),
+        ('ISA', '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.', UiLevel.info),
+        ('연금저축', '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.', UiLevel.info),
+        ('일반 위탁', '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.', UiLevel.info),
       ],
     );
-    expect(pending.mappings.first.subbookLine, 'POT 서브북도 이 계좌에서 운용합니다.');
+    expect(
+      pending.mappings.first.subbookLine,
+      'POT(슬리브 A가 쉬는 동안 굴리는 돈)도 이 계좌에서 운용합니다.',
+    );
     expect(pending.mappings.first.options, const <AccountMappingOption>[
       AccountMappingOption(label: 'ISA', selected: true),
     ]);
@@ -197,7 +203,7 @@ void main() {
       ).mappings.first.statusLine,
       kSleeveUnmappedLine,
     );
-    expect(kSleevePendingLine, '모의 개시 전 — 시작하면 이 계좌로 운영합니다.');
+    expect(kSleevePendingLine, '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.');
   });
 
   test('🔴 버튼 · 잠김 = 없음(동작 · 실전 키 · 생체 전) · 기준 = 지금 · 26시간 · KST', () {

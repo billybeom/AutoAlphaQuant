@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "action_run_id": "ar_s03_01",
       "id": "ACCOUNT_MAP_SLEEVE",
       "level": "OK",
-      "headline": "슬리브 B 를 연금저축에 연결했습니다. 다음 회차부터 이 계좌로 주문합니다.",
+      "headline": "슬리브 B를 연금저축에 연결했습니다. 다음 회차부터 이 계좌로 주문합니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -35,7 +35,7 @@
       "action_run_id": "ar_s03_03",
       "id": "ACCOUNT_MAP_SLEEVE",
       "level": "BLOCKED",
-      "headline": "POT 서브북은 절세계좌에서만 운용합니다 — 일반 계좌로 바꾸지 않았습니다.",
+      "headline": "POT은 절세계좌에서만 운용합니다. 일반 계좌로 바꾸지 않았습니다.",
       "reason_code": "SAF309_DENY_TAXABLE_ACCOUNT",
       "handoff_route": null,
       "retryable": false
@@ -53,7 +53,7 @@
       "action_run_id": "ar_s03_05",
       "id": "ACCOUNT_MAP_SLEEVE",
       "level": "BLOCKED",
-      "headline": "생체 확인이 없어 바꾸지 않았습니다.",
+      "headline": "생체 인증이 없어 바꾸지 않았습니다.",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false
@@ -80,7 +80,7 @@
       "action_run_id": "ar_s03_08",
       "id": "ACCOUNT_VERIFY_MAPPING",
       "level": "ACT",
-      "headline": "슬리브 C 가 미지정이라 검증을 마치지 못했습니다.",
+      "headline": "슬리브 C가 미지정이라 검증을 마치지 못했습니다.",
       "reason_code": "MAPPING_VERIFY_FAILED",
       "handoff_route": null,
       "retryable": false

@@ -124,7 +124,7 @@ void main() {
       ).state();
       expect(s.holds, <String>[SafetyHoldCodes.liveAwaitingKeys]);
       expect(s.holdLabels, <String>[
-        '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.',
+        '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.',
       ]);
       // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold 도 같은 길로 싣는다.
       final SafetyState pot = SqliteSafetyRepository(
@@ -143,7 +143,7 @@ void main() {
       ]);
       expect(
         pot.holdLabels.last,
-        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.',
       );
       expect(
         () => SqliteSafetyRepository(
@@ -246,12 +246,12 @@ void main() {
       <(String, String)>[
         ('DD_RECOVERY', '회복 완료'),
         ('HOLD', '유지 완료'),
-        ('BULL_STREAK', 'BULL 연속 5/5일'),
+        ('BULL_STREAK', '강세 연속 5/5일'),
         ('COOLDOWN', '남은 24시간'),
       ],
     );
     trusted.at = null;
-    expect(repo.state().releaseProgress.last.valueText, '신뢰 시각 확인 중');
+    expect(repo.state().releaseProgress.last.valueText, '정확한 시각 확인 중');
     // 결정 B 재개 행이 마지막 날에 있으면 재생 = HALTED → 자격 꺼짐(저장 스냅숏 레벨은 그대로 STOPPED).
     db.execute(
       "INSERT INTO breaker_release(release_id, trade_date, decision_id, created_at) VALUES ('BR-1', '2026-09-25', 'J-B', 't')",
@@ -273,7 +273,7 @@ void main() {
         l3,
         FlagIds.selfAuditOverdue,
         '2026-09-30T09:30:00.000Z',
-        '원장 실사 기한(목적지 없음 · 달 모름)',
+        '잔고 점검 기한(목적지 없음 · 해당 월 모름)',
       ],
     );
     expect(

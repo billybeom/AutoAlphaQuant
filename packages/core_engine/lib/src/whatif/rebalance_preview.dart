@@ -31,7 +31,7 @@ abstract final class RebalancePreviewTexts {
   static const String warnEmpty = '예정일까지 가격이 움직이면 초안이 생길 수 있습니다.';
   static const String costNone = '예상 비용 없음';
   static const String costSource = '추정치';
-  static const String costBasis = '수수료·세금은 가정 비율의 추정치이며 체결 뒤 실측으로 바뀝니다.';
+  static const String costBasis = '수수료·세금은 가정 비율의 추정치이며 체결되면 실제 금액으로 바뀝니다.';
   static const String pending = '직전 주문 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.';
   static const String fundingRule = '03 §5-5b';
 
@@ -49,7 +49,7 @@ const Map<MonthEndActionKind, (String, String, String?)> _reasons =
       ),
       MonthEndActionKind.sleeveBFundingSell: (
         RebalanceReasonCodes.rebalanceBand,
-        'B 목표 대비 이탈 조정',
+        'B 목표 비중에서 벗어난 만큼 조정',
         'handbook://rebalance/band',
       ),
       MonthEndActionKind.sleeveCOrder: (
@@ -64,7 +64,7 @@ const Map<MonthEndActionKind, (String, String, String?)> _reasons =
       ),
       MonthEndActionKind.raiseKrw: (
         LedgerEventCodes.pensionFunding,
-        '연금 납입 조달',
+        '연금 납입금 마련',
         null,
       ),
     };

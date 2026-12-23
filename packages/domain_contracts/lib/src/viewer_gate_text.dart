@@ -34,32 +34,32 @@ abstract final class ViewerGateText {
   /// `unsteady` · `badResponse`. 잠시 뒤 다시.
   static const ViewerGateNotice unreachable = ViewerGateNotice._(
     UiLevel.watch,
-    '서버에서 기록을 읽지 못했습니다. 잠시 뒤 다시 여십시오.',
+    '서버에서 기록을 읽지 못했습니다. 잠시 뒤 다시 여세요.',
   );
 
   /// ⓒ 연결 정보 · 세션이 없거나 거절됨 — `notPaired` · `notSignedIn` · `unauthorized`. 다시 연결(V-01).
   static const ViewerGateNotice signedOut = ViewerGateNotice._(
     UiLevel.act,
-    '이 기기의 연결 정보가 없거나 만료되었습니다. 운영 폰에서 QR 코드를 새로 띄워 다시 연결하십시오.',
+    '이 기기의 연결 정보가 없거나 만료되었습니다. 운영 폰에서 QR 코드를 새로 띄워 다시 연결하세요.',
   );
 
   /// ⓒ 폐기 — `revoked`(`PAIRING_TOKEN_REVOKED` · 자기 기기 행을 읽었을 때만). 운영 폰이 끊었다 · 다시 연결(V-01).
   static const ViewerGateNotice revoked = ViewerGateNotice._(
     UiLevel.act,
-    '운영 폰에서 이 기기의 연결을 끊었습니다. 다시 보려면 운영 폰에서 QR 코드를 새로 띄워 연결하십시오.',
+    '운영 폰에서 이 기기의 연결을 끊었습니다. 다시 보려면 운영 폰에서 QR 코드를 새로 띄워 연결하세요.',
   );
 
   /// 게이트 값 `degraded`(배너 + 본문 · 일부 카드 해당 없음) — 운영 폰 쪽 계약 부 판이 이 앱보다 크다(01 §8 미결 160).
   static const ViewerGateNotice degraded = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰의 앱이 이 앱보다 새 판이라 일부 카드는 보이지 않습니다. 이 앱을 업데이트하십시오.',
+    '운영 폰의 앱이 이 앱보다 새 버전이라 일부 카드는 보이지 않습니다. 이 앱을 업데이트하세요.',
   );
 
   /// 게이트 값 `incompatible`(본문 중단 · 안내만) — 스키마 · 해시 형식 · 계약 주 판이 다르거나 설정 행을 읽을 수 없다 ·
   /// 서버가 이 물음을 받지 않았다(`schema`). 어느 쪽이 낡았는지 모르므로 둘 다 말한다(160).
   static const ViewerGateNotice incompatible = ViewerGateNotice._(
     UiLevel.blocked,
-    '운영 폰과 이 앱의 기록 형식이 맞지 않아 내용을 보여 주지 않습니다. 운영 폰과 이 앱을 모두 최신 판으로 올리십시오.',
+    '운영 폰과 이 앱의 기록 형식이 맞지 않아 내용을 보여 주지 않습니다. 운영 폰과 이 앱을 모두 최신 버전으로 업데이트하세요.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
@@ -81,31 +81,31 @@ abstract final class ViewerCommandGateText {
   /// ⓐ 행 없음 — 운영 폰이 아직 실행 모드를 올리지 않았다(이주 SQL 뒤 첫 깨어남 전 · 운영 폰이 아직 리스를 쥐지 않음).
   static const ViewerGateNotice runModeNotPushed = ViewerGateNotice._(
     UiLevel.info,
-    '운영 폰이 아직 지금 실행 모드를 올리지 않아 명령을 보낼 수 없습니다. 운영 폰이 실행 모드를 올리면 열립니다.',
+    '운영 폰이 지금 모의인지 실전인지 아직 알려 주지 않아 요청을 보낼 수 없습니다. 운영 폰이 알려 주면 보낼 수 있습니다.',
   );
 
   /// ⓑ 세대 다름 — 행의 리스 세대 ≠ 지금 리스 세대(운영 폰 교체 · 비상 회수 뒤 새 운영 폰이 아직 덮지 않음). 옛 값을 지금 값으로 읽지 않는다.
   static const ViewerGateNotice runModeStale = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰이 바뀐 뒤 실행 모드가 아직 다시 올라오지 않아 명령을 보낼 수 없습니다. 지금 운영 폰이 실행 모드를 올리면 열립니다.',
+    '운영 폰이 바뀐 뒤 모의인지 실전인지 아직 알려 주지 않아 요청을 보낼 수 없습니다. 새 운영 폰이 알려 주면 보낼 수 있습니다.',
   );
 
   /// ⓒ 화면 모드 ≠ 운영 폰 지금 실행 모드 — 보내도 운영 폰이 «다른 실행 모드»로 거부한다(`RUN_MODE_MISMATCH` · 킬스위치 포함).
   static const ViewerGateNotice otherRunMode = ViewerGateNotice._(
     UiLevel.watch,
-    '이 화면은 운영 폰이 지금 도는 실행 모드와 다른 모드의 기록이라 여기서 명령을 보낼 수 없습니다.',
+    '이 화면은 운영 폰의 지금 모드(모의·실전)와 다른 모드의 기록입니다. 여기서는 요청을 보낼 수 없습니다.',
   );
 
   /// ⓓ 망 · 시간 초과 · 서버 오류 · 응답 꼴 — 읽지 못함. 잠시 뒤 다시(원천이 스스로 다시 읽는다).
   static const ViewerGateNotice runModeUnreachable = ViewerGateNotice._(
     UiLevel.watch,
-    '운영 폰의 지금 실행 모드를 읽지 못해 명령을 보낼 수 없습니다. 잠시 뒤 다시 여십시오.',
+    '운영 폰이 지금 모의인지 실전인지 읽지 못해 요청을 보낼 수 없습니다. 잠시 뒤 다시 여세요.',
   );
 
   /// ⓔ 서버에 그 칸이 아직 없다(이주 SQL 을 붙이기 전 · 서버가 그 물음을 받지 않음 = `schema`) — 기다려도 풀리지 않는다(ⓓ 와 조치가 다르다).
   static const ViewerGateNotice serverNotReady = ViewerGateNotice._(
     UiLevel.act,
-    '서버가 아직 실행 모드 칸을 갖추지 않아 명령을 보낼 수 없습니다. 서버 갱신(이주 SQL 붙여 넣기)을 마치면 열립니다.',
+    '서버가 아직 업데이트되지 않아 요청을 보낼 수 없습니다. 서버 업데이트(SQL 실행)를 마치면 보낼 수 있습니다.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).
@@ -129,13 +129,13 @@ abstract final class ViewerClockText {
   /// 서버 시각 모름 — 신선도를 모두 «오래됨»으로 둔 까닭(«오래된 데이터» 배너 곁 한 줄). 다음 읽기가 기준점을 세우면 풀린다.
   static const ViewerGateNotice serverTimeUnknown = ViewerGateNotice._(
     UiLevel.info,
-    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 풀립니다.',
+    '서버 시각을 아직 확인하지 못해 모든 기록을 오래된 데이터로 표시합니다. 서버에서 기록을 다시 읽으면 표시가 사라집니다.',
   );
 
   /// 기기 시계가 서버와 크게 다름 — 신선도는 서버 시각으로 보므로 화면은 맞다 · 기기 설정을 고치라는 안내만.
   static const ViewerGateNotice deviceClockOff = ViewerGateNotice._(
     UiLevel.info,
-    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록의 신선도는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추십시오.',
+    '이 기기의 시계가 서버 시각과 많이 다릅니다. 기록이 최신인지는 서버 시각으로 판단합니다. 기기 설정에서 날짜와 시간을 자동으로 맞추세요.',
   );
 
   /// 전부(차례 = 위 그대로 — 시험 · 조립 표 확인용).

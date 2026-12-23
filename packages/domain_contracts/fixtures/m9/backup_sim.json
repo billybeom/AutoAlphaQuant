@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-18T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "last_backup_text": "백업 기록 없음",
       "age_badge_text": null,
       "level": "INFO",
-      "notice_text": "모의투자 원장은 백업하지 않습니다. 실전으로 전환한 뒤 실전 원장에서 만듭니다.",
+      "notice_text": "모의투자 장부는 백업하지 않습니다. 실전으로 전환한 뒤 실전 장부에서 만듭니다.",
       "run_action": null,
       "locked_label": null,
       "points": [],

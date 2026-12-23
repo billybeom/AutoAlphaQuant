@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -26,7 +26,7 @@
       "action_run_id": "ar_onb_0002",
       "id": "ONBOARDING_OPERATING_MODE_SELECT",
       "level": "BLOCKED",
-      "headline": "온보딩을 마쳐 여기서는 바꿀 수 없습니다. 바꾸려면 설정의 전환 절차를 거칩니다.",
+      "headline": "온보딩을 마쳐 여기서는 바꿀 수 없습니다. 바꾸려면 설정에서 전환 절차를 진행하세요.",
       "reason_code": "ONBOARDING_CHOICE_COMMITTED",
       "handoff_route": null,
       "retryable": false

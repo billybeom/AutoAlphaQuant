@@ -790,7 +790,7 @@ class OperatorMigrationActions {
     switch (step) {
       case RecoveryStep.restored:
       case RecoveryStep.gapRebuilt:
-        return _closed('X1 ${step.wire}(백업 바이트 D9 · 브로커 체결 연결)');
+        return _closed('X1 ${step.wire}(백업 바이트 D9 · 증권사 체결 연결)');
       case RecoveryStep.goldenSelfTest:
         if (_rt.golden == null) return _closed('X1 골든(실행기 없음)');
         final ({bool? passed, String? rejectCode}) g = await gate

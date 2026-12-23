@@ -56,17 +56,17 @@ const SimTrialReport _open = SimTrialReport(
     SimTrialItemResult(
       SimTrialItem.twoTradingWeeks,
       SimTrialItemState.open,
-      '연속 정상 배치 6/10세션',
+      '연속 정상 작업 6/10세션',
     ),
     SimTrialItemResult(
       SimTrialItem.monthEndRebalance,
       SimTrialItemState.openWarn,
-      '아직 없음 — 다음 정기 리밸런싱 2026-09-01 08:00 · 건너뛰면 경고 후 진행',
+      '아직 없음: 다음 정기 리밸런싱 2026-09-01 08:00 · 건너뛰려면 경고를 확인하고 진행',
     ),
     SimTrialItemResult(
       SimTrialItem.reconciliation,
       SimTrialItemState.autoPassed,
-      '내부 가상 체결 — 브로커 대사 없음(자동 통과)',
+      '앱 안에서 가상으로 체결해 증권사 잔고와 대조하지 않음(자동 통과)',
     ),
     SimTrialItemResult(
       SimTrialItem.resume,
@@ -88,7 +88,7 @@ const SimTrialReport _open = SimTrialReport(
     alerts: 2,
     interventions: 0,
   ),
-  headline: '모의 체험 진행 중 — 남은 항목 2개',
+  headline: '모의 체험 진행 중, 남은 항목 2개',
 );
 
 const Map<String, String> _accounts = <String, String>{
@@ -382,7 +382,7 @@ void main() {
           '마침',
           '마침',
           '마침',
-          '생체 확인 2027-01-11 10:00',
+          '생체 인증 2027-01-11 10:00',
           '확정 2027-01-12 12:30',
         ],
       );
@@ -505,7 +505,7 @@ void main() {
         complete: true,
         needsWarning: true,
         counters: SimTrialCounters.zero,
-        headline: '체험 항목을 채웠습니다 — 월말 리밸런싱은 아직이라 경고 후 진행합니다.',
+        headline: '체험 항목을 채웠습니다. 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다.',
       );
       final HandoverWizardVm vm = _vm(
         _facts(

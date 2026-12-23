@@ -105,7 +105,7 @@ void main() {
     );
     final CommandReceipt no = c.receipt(
       executed: false,
-      stateLabel: '거부됨 — INPUT_INVALID',
+      stateLabel: '거부됨: INPUT_INVALID',
       rejectReasonCode: 'INPUT_INVALID',
     );
     expect(no.state, CommandState.rejected);

@@ -391,7 +391,7 @@ void main() {
       expect(db.select('SELECT * FROM ledger_repair'), hasLength(1));
       expect(db.select('SELECT * FROM ledger_repair_detail'), hasLength(1));
       final StoredLedgerRepair s = storedLedgerRepairs(db).single;
-      expect(repairLabelOf(s), '아카이브 3일을 다시 썼습니다 · 2026-11-02부터 재계산');
+      expect(repairLabelOf(s), '보관 기록 3일 치를 다시 썼습니다. 2026-11-02부터 재계산');
     });
 
     test('이미 OPEN 인 REBASED diff 를 RESOLVED 로', () {

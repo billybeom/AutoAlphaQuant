@@ -332,7 +332,7 @@ void main() {
         expect(vm(upload: false).level, UiLevel.info);
         expect(vm(upload: false).noticeText, BackupScreenTexts.uploadOffNotice);
         recordRemoteBackupPoint(backups, name);
-        expect(vm().lastBackupText, '마지막 백업 11-05 06:30 · 바깥 저장소에 올림');
+        expect(vm().lastBackupText, '마지막 백업 11-05 06:30 · 외부 저장소에 올림');
         expect(vm().level, UiLevel.ok);
         expect(vm().noticeText, BackupScreenTexts.uploadedNotice);
         expect(vm().points, hasLength(1));

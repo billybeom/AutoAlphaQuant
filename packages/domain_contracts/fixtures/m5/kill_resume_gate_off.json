@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-19T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -21,7 +21,7 @@
       "items": [
         {
           "item_no": 1,
-          "label": "그때 적은 «규칙이 지시한 행동»을 다시 읽었다 — 지금 규칙은 무엇을 지시하는가",
+          "label": "그때 적은 «규칙이 정한 행동»을 다시 읽으세요. 지금 규칙은 무엇을 하라고 하나요?",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
@@ -29,7 +29,7 @@
         },
         {
           "item_no": 2,
-          "label": "그때의 감정 · 수면 기록을 다시 읽었다 — 지금 상태(감정 · 강도 · 수면)는",
+          "label": "그때의 감정과 수면 기록을 다시 읽으세요. 지금 감정, 강도, 수면은 어떤가요?",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
@@ -37,19 +37,19 @@
         },
         {
           "item_no": 3,
-          "label": "그때 짚은 시나리오가 지금 어떻게 됐는가",
+          "label": "그때 고른 시나리오는 지금 어떻게 됐나요?",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
           "choices": [
-            { "label": "해소됨", "scenario": "RESOLVED", "condition": null },
+            { "label": "해결됨", "scenario": "RESOLVED", "condition": null },
             { "label": "진행 중", "scenario": "ONGOING", "condition": null },
             { "label": "해당 없었음", "scenario": "NOT_APPLICABLE", "condition": null }
           ]
         },
         {
           "item_no": 4,
-          "label": "그때 적은 재개 조건이 지금 충족됐는가",
+          "label": "그때 적은 재개 조건이 지금 충족됐나요?",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
@@ -60,7 +60,7 @@
         },
         {
           "item_no": 5,
-          "label": "발동 동안 생긴 일(미체결 취소 결과 · 체결 · 남은 UNKNOWN)을 확인했다",
+          "label": "킬스위치가 켜져 있는 동안 생긴 일(미체결 취소 결과, 체결, 결과를 모르는 주문)을 확인했습니다",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
@@ -68,7 +68,7 @@
         },
         {
           "item_no": 6,
-          "label": "확인 시각부터 48h 가 지났음을 확인했다",
+          "label": "확인한 때부터 48시간이 지났습니다",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",
@@ -76,7 +76,7 @@
         },
         {
           "item_no": 7,
-          "label": "재개 저널을 썼다 — 사전 필드 3 · decision_id",
+          "label": "재개 일지를 썼습니다(필수 세 칸)",
           "replay_text": null,
           "answered_text": null,
           "level": "INFO",

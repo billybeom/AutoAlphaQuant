@@ -123,9 +123,9 @@ void main() {
       LedgerTrustBadge(
         grade: LedgerTrustGrade.drifting,
         level: UiLevel.act,
-        label: '어긋나는 중',
-        consequenceLine: '마지막 실사 후 60일 경과 — 실사 1회로 회복됩니다',
-        upgradeHint: '실사를 마치면 등급이 회복됩니다.',
+        label: '차이가 생기는 중',
+        consequenceLine: '마지막 잔고 점검 후 60일이 지났습니다. 한 번 점검하면 등급이 회복됩니다.',
+        upgradeHint: '잔고 점검을 마치면 등급이 회복됩니다.',
         lastVerifiedOn: TradeDate('2026-07-31'),
         actionDeepLink: 'aaq://ledger/self-report/2026-08/연금저축',
       ),
@@ -142,7 +142,7 @@ void main() {
     final SelfAuditVerdict v63 = at(2026, 10, 2);
     expect(
       (selfAuditTrustBadgeOf(v63).consequenceLine, v63.yyyyMm),
-      ('마지막 실사 후 63일 경과 — 실사 1회로 회복됩니다', '2026-09'),
+      ('마지막 잔고 점검 후 63일이 지났습니다. 한 번 점검하면 등급이 회복됩니다.', '2026-09'),
     );
   });
 
@@ -289,7 +289,7 @@ void main() {
       accountAlias: '연금저축',
       gapDays: 70,
     );
-    expect(selfAuditReasonOf(noMonth), '원장 실사 기한(목적지 없음 · 달 모름)');
+    expect(selfAuditReasonOf(noMonth), '잔고 점검 기한(목적지 없음 · 해당 월 모름)');
     expect(selfAuditLinkOfReason(selfAuditReasonOf(noMonth)), isNull);
     const SelfAuditVerdict badAlias = SelfAuditVerdict(
       stage: SelfAuditStage.due,
@@ -298,7 +298,7 @@ void main() {
       gapDays: 31,
     );
     expect(badAlias.link, isNull);
-    expect(selfAuditReasonOf(badAlias), '원장 실사 기한(목적지 없음 · 2026-08)');
+    expect(selfAuditReasonOf(badAlias), '잔고 점검 기한(목적지 없음 · 2026-08)');
   });
 
   group('대사 → 배지 한 판정(R231 · 지금)', () {
@@ -339,7 +339,7 @@ void main() {
           LedgerTrustGrade.unverifiable,
           UiLevel.watch,
           MonthlyTrustTexts.unverifiableLabel,
-          '아직 브로커 대사 기록이 없습니다.',
+          '아직 증권사 잔고 대조 기록이 없습니다.',
         ),
       );
     });

@@ -284,9 +284,9 @@ void main() {
       );
       final KillSwitchView pre = killSwitchViewOf(_rec(), _eta);
       expect(pre.active, isTrue);
-      expect(pre.stateLabel, '킬스위치 작동 중 — 신규 주문을 막고 있습니다');
+      expect(pre.stateLabel, '킬스위치 작동 중: 신규 주문을 막고 있습니다');
       expect((pre.activatedAt, pre.activatedByDeviceLabel), (_act, '내 폰'));
-      expect(pre.checklistStateLabel, '체크리스트를 먼저 마치십시오 — 마친 때부터 48시간을 셉니다');
+      expect(pre.checklistStateLabel, '체크리스트를 먼저 마치세요. 마친 때부터 48시간을 셉니다.');
       expect(pre.releaseEtaText, isNull);
       final KillSwitchView wait = killSwitchViewOf(
         _rec(confirmed: _conf),
@@ -300,7 +300,7 @@ void main() {
       );
       expect(
         killSwitchViewOf(_rec(confirmed: _conf), _eta).releaseEtaText,
-        '해제 가능 — 재개 체크리스트를 진행하십시오',
+        '해제 가능: 재개 체크리스트를 진행하세요',
       );
     });
   });

@@ -153,9 +153,9 @@ void main() {
         );
         expect(vm.sessionClosedText, isNull);
         expect(vm.result, isNull);
-        expect(vm.titleText, '8월 정기 실사');
+        expect(vm.titleText, '8월 정기 잔고 점검');
         expect(vm.accountLabel, '연금저축 계좌');
-        expect(vm.asOfTradeDateText, '2026-08-31 종가 기준으로 적으십시오');
+        expect(vm.asOfTradeDateText, '2026-08-31 종가 기준으로 적으세요');
         expect(
           <String>[for (final SymbolOption s in vm.symbols) s.symbol],
           <String>['069500', '133690', '214980', '411060', '0085P0'],
@@ -237,7 +237,7 @@ void main() {
       await until(() => seen.isNotEmpty);
       final CommandReceipt r = sr.submit(_sub(), random: Random(3));
       expect(r.state, CommandState.executed);
-      expect(r.stateLabel, '기록됨 — 실사 보고가 원장과 대조되었습니다');
+      expect(r.stateLabel, '기록됨: 잔고 점검 보고가 장부와 대조되었습니다');
       expect(r.kind, CommandKind.selfReportBalance);
       expect(r.issuedByDeviceId, _dev);
       expect(sr.sessions.anyOpen(), isFalse, reason: '원장 값은 제출 뒤에 보인다');
@@ -258,10 +258,10 @@ void main() {
       await until(() => seen.last.result != null);
       final SelfReportResult res = seen.last.result!;
       expect(seen.last.sessionClosedText, isNull);
-      expect(res.diffs.single.deltaLabel, '133690 수량 −3주 (원장 245 / 자가 보고 242)');
+      expect(res.diffs.single.deltaLabel, '133690 수량 −3주 (장부 245 / 자가 보고 242)');
       expect(res.diffs.single.actionLink, isNull);
       expect(res.resolveLink, isNull, reason: 'M5-13 본문 없음 = 링크 0');
-      expect(res.nextAccountLink?.label, '다음 계좌 실사 — 일반 계좌');
+      expect(res.nextAccountLink?.label, '다음 계좌 잔고 점검: 일반 계좌');
       expect(
         res.nextAccountLink?.deepLink,
         'aaq://ledger/self-report/2026-08/일반',
@@ -271,7 +271,7 @@ void main() {
       expect(
         sr.sessionOf(rt.view.value!, '2026-08', '연금저축').result?.resolveLink,
         const LinkAction(
-          label: '차이 해소하기',
+          label: '차이 해결하기',
           deepLink: 'aaq://m5/self-audit-resolve',
         ),
       );
@@ -313,7 +313,7 @@ void main() {
         // 🆕 R278(K323 ④) — 운영 설정 없음 · 표식 없음 = 현금은 대조하지 않는다(원장 0원 ≠ 적은 1,000,000원이어도 차이 0).
         expect(
           res.emptyLabel,
-          '수량은 원장과 맞습니다 · 현금은 허용 오차가 정해지기 전이라 대조하지 않았습니다(적은 값은 기록에 남습니다)',
+          '수량은 장부와 맞습니다. 현금은 허용 오차가 정해지기 전이라 대조하지 않았습니다(적은 값은 기록에 남습니다)',
         );
         expect(
           count("SELECT COUNT(*) FROM ledger_diff WHERE axis = 'CASH'"),
@@ -381,7 +381,7 @@ void main() {
         expect(held.state, CommandState.heldForIntegrity);
         expect(
           held.stateLabel,
-          '보류됨 — 원장 무결성 점검 중이라 보관했습니다. 복구 뒤 일괄 확정 단계에서 처리됩니다',
+          '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.',
         );
         expect(count('SELECT COUNT(*) FROM self_report_balance'), 0);
         expect(
@@ -467,7 +467,7 @@ void main() {
         expect(r.level, UiLevel.blocked);
         expect(
           r.headline,
-          '2026-09 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오',
+          '지금은 2026-09 잔고 점검 기간이라 지난달 점검은 받지 않습니다. 홈이나 알림의 잔고 점검 링크로 다시 들어오세요.',
         );
         expect(vm('2026-08').sessionClosedText, r.headline);
         expect(vm('2026-08').result, isNull, reason: '원장 수량을 보여 주지 않는다');
@@ -517,7 +517,7 @@ void main() {
         expect(sr.sessions.anyOpen(), isFalse);
         expect(
           vm('2026-08').sessionClosedText,
-          startsWith('2026-09 실사를 낼 수 있어'),
+          startsWith('지금은 2026-09 잔고 점검 기간이라'),
         );
         expect(vm('2026-08').result, isNull);
       },
@@ -615,7 +615,7 @@ void main() {
         sr.start('f1', args('2026-08'));
         expect(submit('2026-08').state, CommandState.executed);
         const LinkAction next = LinkAction(
-          label: '다음 계좌 실사 — 일반 계좌',
+          label: '다음 계좌 잔고 점검: 일반 계좌',
           deepLink: 'aaq://ledger/self-report/2026-08/일반',
         );
         expect(vm('2026-08').result?.nextAccountLink, next);
@@ -702,7 +702,7 @@ void main() {
       expect(row.axis, LedgerAxis.cash);
       expect(row.pair, LedgerPair.canonSelfReport);
       expect(row.severity, DiffSeverity.observational);
-      expect(row.deltaLabel, '원화 현금이 기록과 다릅니다 (원장 0원 / 자가 보고 1,000,000원)');
+      expect(row.deltaLabel, '원화 현금이 기록과 다릅니다 (장부 0원 / 자가 보고 1,000,000원)');
       expect(row.actionLink, isNull);
       expect(bad.emptyLabel, isNull);
       expect(bad.resolveLink, isNotNull, reason: 'M5-13 본문 있음 · 열린 차이');
@@ -721,7 +721,7 @@ void main() {
       sr.submit(_sub(b: '245'), random: Random(1));
       expect(
         resultOf('연금저축').diffs.single.deltaLabel,
-        '원화 현금이 기록과 다릅니다 (원장 999,999원 / 자가 보고 1,000,000원)',
+        '원화 현금이 기록과 다릅니다 (장부 999,999원 / 자가 보고 1,000,000원)',
       );
       expect(count("SELECT COUNT(*) FROM ledger_diff WHERE axis = 'CASH'"), 1);
     });
@@ -849,7 +849,7 @@ void main() {
           ),
           (
             LedgerTrustGrade.selfReported,
-            '마지막 실사 후 33일 경과 — 이번 달 실사 1회로 등급이 유지됩니다',
+            '마지막 잔고 점검 후 33일이 지났습니다. 이번 달에 한 번 점검하면 등급이 유지됩니다.',
             'aaq://ledger/self-report/2026-08/연금저축',
           ),
         );

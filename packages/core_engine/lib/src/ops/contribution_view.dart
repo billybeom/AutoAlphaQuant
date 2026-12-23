@@ -102,7 +102,7 @@ enum ContributionEventKind {
   corporateAction('기업행위'),
 
   /// 수기 체결(브로커 주문 없음 — 포지션 재생 밖).
-  manualFill('수기 체결');
+  manualFill('직접 적은 체결');
 
   const ContributionEventKind(this.label);
 
@@ -125,26 +125,26 @@ class ContributionEvent {
 /// `S7-3b` 글자(표본 그대로 · 🆕 = 표본 밖 상태).
 abstract final class ContributionTexts {
   /// 전 행 산출 — 산식 주석(표본 3sleeve).
-  static const String methodFull = '슬리브 기여는 엔진이 분해합니다. 화면이 더하거나 나누지 않습니다.';
+  static const String methodFull = '슬리브별 기여도는 앱이 계산한 값을 그대로 보여 줍니다.';
 
   /// 산출 불가 행이 있을 때 — 산식 주석(표본 partial).
   static const String methodPartial =
-      '산출할 수 없는 슬리브는 비워 둡니다. 나머지를 100%로 다시 맞추지 않습니다.';
+      '계산할 수 없는 슬리브는 비워 둡니다. 나머지를 억지로 100%에 맞추지 않습니다.';
 
   /// 환율 주석(표본 — B = 환노출 비헤지 · 환율 기여 분리 규약은 03 §17 미결 4).
   static const String fxNote = '환헤지를 하지 않으므로 원화 환산 결과에 환율이 섞여 있습니다.';
 
   /// 산출 불가 행의 값 글자.
-  static const String unavailableValue = '산출 불가';
+  static const String unavailableValue = '계산할 수 없음';
 
   /// 산출 불가 사유 한 줄(표본 꼴).
-  static String unavailable(String reason) => '$reason — 이 슬리브는 산출할 수 없습니다';
+  static String unavailable(String reason) => '$reason: 이 슬리브는 계산할 수 없습니다';
 
   /// 마감 종가 결측.
-  static String priceGap(String days) => '$days 가격 결측';
+  static String priceGap(String days) => '$days 가격 빠짐';
 
   /// 🆕 구간 안 마감 평가 0(시작 기준만 있다).
-  static const String noCloseYet = '이 기간 마감 평가 아직 없음';
+  static const String noCloseYet = '이 기간의 마감 평가액 아직 없음';
 
   /// 🆕 귀속 규칙 전 원장 사건.
   static String event(String day, ContributionEventKind kind) =>
@@ -154,7 +154,8 @@ abstract final class ContributionTexts {
   static String unknownStrategy(String id) => '$id 전략 기록(슬리브 귀속 불가)';
 
   /// 🆕 보유 재구성 음수.
-  static String holdingMismatch(String day) => '${dayText(day)} 보유 수량 재구성 불일치';
+  static String holdingMismatch(String day) =>
+      '${dayText(day)} 기록으로 다시 계산한 보유 수량이 맞지 않음';
 
   /// 기간 이름 — 1일부터 같은 달 = «2026년 8월» · 그 밖 = 두 날.
   static String period(String from, String to) =>

@@ -40,7 +40,7 @@ void main() {
     });
     expect(
       kSimToAutoWatchdogPrepareFailedHeadline,
-      startsWith('바깥 감시를 준비하지 못해 전환하지 않았습니다'),
+      startsWith('외부 감시를 준비하지 못해 전환하지 않았습니다'),
     );
     expect(kLiveKeyRegistryAlias, <String, String>{
       CredentialKindCodes.kisLive: 'kis_live',

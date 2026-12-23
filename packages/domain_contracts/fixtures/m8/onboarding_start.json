@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,12 +14,12 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "이 폰을 어떻게 쓸지 고르십시오.",
+      "headline": "이 폰을 어떻게 쓸지 고르세요.",
       "tracks": [
         { "track": "FRESH", "title": "처음 시작하기", "estimated_text": "약 60~90분", "deep_link": "aaq://onboarding/mode" },
         { "track": "RECONNECT", "title": "기존 계정에서 다시 시작하기", "estimated_text": "약 15분 + 대기", "deep_link": "aaq://onboarding/restart" }
       ],
-      "viewer_track": { "track": "VIEWER_PAIRING", "title": "이 폰은 조회만 할 거예요", "estimated_text": "QR 스캔 약 2분", "deep_link": "aaq://onboarding/pairing" }
+      "viewer_track": { "track": "VIEWER_PAIRING", "title": "이 폰에서는 보기만 할게요", "estimated_text": "QR 스캔 약 2분", "deep_link": "aaq://onboarding/pairing" }
     }
   ]
 }

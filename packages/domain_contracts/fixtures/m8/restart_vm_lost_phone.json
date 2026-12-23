@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,16 +17,16 @@
       "headline": "기존 계정에서 다시 시작합니다",
       "login_slot_id": null,
       "ledger_lines": [
-        "구 폰: 거실 폰(Android)",
+        "기존 폰: 거실 폰(Android)",
         "마지막 접속: 2026-08-29 21:40",
-        "리스 남은 시간: 약 3시간"
+        "운영 권한 남은 시간: 약 3시간"
       ],
-      "lease_gate": { "code": "X3_LEASE", "label": "리스를 확인했습니다", "state": "PASS", "blocked_reason_code": null },
+      "lease_gate": { "code": "X3_LEASE", "label": "운영 권한을 확인했습니다", "state": "PASS", "blocked_reason_code": null },
       "branches": [
-        { "label": "구 폰이 옆에 있어요 — 계획 이전(QR)", "deep_link": "aaq://x1/migration/plan" },
-        { "label": "잃어버렸어요 — 비상 이전", "deep_link": "aaq://x1/migration/emergency" }
+        { "label": "기존 폰이 옆에 있어요: 계획 이전(QR)", "deep_link": "aaq://x1/migration/plan" },
+        { "label": "잃어버렸어요: 비상 이전", "deep_link": "aaq://x1/migration/emergency" }
       ],
-      "inherit_notice": "킬스위치와 차단 플래그는 켜진 그대로 이어받습니다."
+      "inherit_notice": "킬스위치와 주문 차단은 켜진 상태 그대로 넘겨받습니다."
     }
   ]
 }

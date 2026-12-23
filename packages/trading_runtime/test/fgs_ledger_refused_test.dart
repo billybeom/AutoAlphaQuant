@@ -24,8 +24,8 @@ void main() {
       final FgsNotice n = _notice();
       expect(
         n.text,
-        '모드 모름 · 장부를 열지 못해 멈춤 — 지원을 요청해 주세요 · '
-        '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · LEDGER_NOT_OURS',
+        '모드 모름 · 장부를 열지 못해 멈춤: 지원을 요청해 주세요. 앱이나 앱 데이터를 지우지 마세요. 기록이 '
+        '사라집니다. (LEDGER_NOT_OURS)',
       );
       expect(n.level, UiLevel.blocked);
       expect(n.channel, FgsChannel.opsStatus);
@@ -38,8 +38,8 @@ void main() {
       final FgsNotice n = _notice(g, '  DB_OPEN_FAILED\n');
       expect(
         n.text,
-        '${ModeMarkerText.unknown} · ${g.headline} · '
-        '${LedgerOpenRefusalText.keepData} · DB_OPEN_FAILED',
+        '${ModeMarkerText.unknown} · ${g.headline}. '
+        '${LedgerOpenRefusalText.keepData} (DB_OPEN_FAILED)',
       );
       // 🔴 X1 로 보내지 않는다 — 복원 글자여도 탭은 알림 수신함.
       expect(n.link, AppRoutes.alertsInbox);
@@ -53,7 +53,7 @@ void main() {
       for (final String unknown in <String>[
         kSimMarker,
         kAdvisoryMarker,
-        '대사',
+        '잔고 대조',
         '리밸런싱',
         '정상',
       ]) {

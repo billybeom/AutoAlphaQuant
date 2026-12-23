@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-17T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -45,7 +45,7 @@
         "reasons": [
           {
             "code": "REBALANCE_BAND",
-            "label": "밴드 이탈 리밸런싱",
+            "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
             "tone": "NEUTRAL",
             "detail_deep_link": "handbook://rebalance/band"
           }
@@ -74,8 +74,8 @@
           "crosses_closed_period": false
         },
         "cost_source": "BROKER",
-        "cost_source_label": "브로커 원장",
-        "origin_label": "브로커 체결",
+        "cost_source_label": "증권사 기록",
+        "origin_label": "증권사 체결",
         "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
         "as_of": {
           "observed_at": "2026-08-10T09:30:00Z",
@@ -104,12 +104,12 @@
           "tone": "NEUTRAL",
           "occurred_at_text": "08-10 08:41",
           "detail_lines": [
-            "의도 i_0006 · 100주 매수"
+            "주문 계획 i_0006 · 100주 매수"
           ]
         },
         {
           "stage_code": "BROKER_ORDER",
-          "stage_label": "브로커 주문",
+          "stage_label": "증권사 주문",
           "state_label": "완료",
           "tone": "NEUTRAL",
           "occurred_at_text": "08-10 14:39",
@@ -134,16 +134,16 @@
           "state_label": "반영 대기",
           "tone": "CAUTION",
           "detail_lines": [
-            "다음 배치에서 원장에 반영됩니다"
+            "다음 작업 때 장부에 반영됩니다"
           ]
         },
         {
           "stage_code": "JOURNAL",
-          "stage_label": "저널",
+          "stage_label": "일지",
           "state_label": "대상 아님",
           "tone": "NEUTRAL",
           "detail_lines": [
-            "규칙대로 집행된 거래입니다"
+            "규칙대로 체결된 거래입니다"
           ]
         }
       ],
@@ -160,7 +160,7 @@
         "reasons": [
           {
             "code": "REBALANCE_BAND",
-            "label": "밴드 이탈 리밸런싱",
+            "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
             "tone": "NEUTRAL",
             "detail_deep_link": "handbook://rebalance/band"
           }
@@ -171,7 +171,7 @@
             "band_gap_pp": "−2.4%p",
             "sleeve": "A"
           },
-          "summary": "밴드 이탈 — A 슬리브가 목표보다 2.4%p 낮습니다 (허용 ±2.0%p)"
+          "summary": "밴드 이탈: A 슬리브가 목표보다 2.4%p 낮습니다 (허용 ±2.0%p)"
         },
         "summary": "밴드를 벗어나 A 슬리브를 보충 매수했습니다."
       },
@@ -182,7 +182,7 @@
           "observed_text": "−2.4%p",
           "threshold_text": "±2.0%p 이내",
           "passed": false,
-          "verdict_label": "이탈 — 리밸런싱 대상"
+          "verdict_label": "이탈: 리밸런싱 대상"
         }
       ],
       "reject_traces": [],
@@ -212,7 +212,7 @@
           "reasons": [
             {
               "code": "REBALANCE_BAND",
-              "label": "밴드 이탈 리밸런싱",
+              "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
               "tone": "NEUTRAL",
               "detail_deep_link": "handbook://rebalance/band"
             }
@@ -241,8 +241,8 @@
             "crosses_closed_period": false
           },
           "cost_source": "BROKER",
-          "cost_source_label": "브로커 원장",
-          "origin_label": "브로커 체결",
+          "cost_source_label": "증권사 기록",
+          "origin_label": "증권사 체결",
           "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
           "as_of": {
             "observed_at": "2026-08-10T09:30:00Z",
@@ -278,7 +278,7 @@
           "reasons": [
             {
               "code": "REBALANCE_BAND",
-              "label": "밴드 이탈 리밸런싱",
+              "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
               "tone": "NEUTRAL",
               "detail_deep_link": "handbook://rebalance/band"
             }
@@ -307,8 +307,8 @@
             "crosses_closed_period": false
           },
           "cost_source": "BROKER",
-          "cost_source_label": "브로커 원장",
-          "origin_label": "브로커 체결",
+          "cost_source_label": "증권사 기록",
+          "origin_label": "증권사 체결",
           "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
           "as_of": {
             "observed_at": "2026-08-10T09:30:00Z",
@@ -344,7 +344,7 @@
           "reasons": [
             {
               "code": "REBALANCE_BAND",
-              "label": "밴드 이탈 리밸런싱",
+              "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
               "tone": "NEUTRAL",
               "detail_deep_link": "handbook://rebalance/band"
             }
@@ -373,8 +373,8 @@
             "crosses_closed_period": false
           },
           "cost_source": "BROKER",
-          "cost_source_label": "브로커 원장",
-          "origin_label": "브로커 체결",
+          "cost_source_label": "증권사 기록",
+          "origin_label": "증권사 체결",
           "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
           "as_of": {
             "observed_at": "2026-08-10T09:30:00Z",
@@ -387,7 +387,7 @@
         }
       ],
       "remaining_text": "잔여 40주 미체결",
-      "journal_state_label": "규칙대로 — 저널 대상이 아닙니다",
+      "journal_state_label": "규칙대로: 일지 대상이 아닙니다",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

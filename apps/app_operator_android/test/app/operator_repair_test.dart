@@ -195,7 +195,7 @@ void main() {
       ),
     );
     expect(early.reasonCode, 'INTERVENTION_STAGE_OUT_OF_ORDER');
-    expect(early.headline, '지금은 저널 단계가 아닙니다');
+    expect(early.headline, '지금은 일지 단계가 아닙니다');
     expect(wakes, 1, reason: '단계 1 = 1 · 거부 = 0');
     await a.run(
       SafetyActionId.interventionStep,

@@ -155,7 +155,10 @@ void main() {
     expect(v.level, UiLevel.ok);
     expect(v.headline, SelfAuditResolveTexts.headlineClear);
     expect(v.flagLine, SelfAuditResolveTexts.flagNone);
-    expect(v.counterLines, <String>['미처리 갭 — 0거래일', '실사 갭 — 아직 실사 기록이 없습니다']);
+    expect(v.counterLines, <String>[
+      '기록하지 않은 안내: 0거래일',
+      '잔고 점검 간격: 아직 잔고 점검 기록이 없습니다',
+    ]);
     expect(v.diffsEmptyLabel, SelfAuditResolveTexts.diffsEmpty);
     expect(v.heldEmptyLabel, SelfAuditResolveTexts.heldEmpty);
     expect(v.confirmHeld, isNull);
@@ -189,16 +192,16 @@ void main() {
       );
       await until(() => seen.last.diffs.isNotEmpty);
       final LedgerDiffRow r = seen.last.diffs.single;
-      expect(seen.last.headline, '열린 자가 보고 차이 1건 — 다음 실사에서 맞으면 닫힙니다');
-      expect(r.routeLabel, '다음 실사로 해소');
+      expect(seen.last.headline, '직접 보고한 잔고 차이 1건 · 다음 점검에서 맞으면 해결됩니다');
+      expect(r.routeLabel, '다음 잔고 점검으로 해결');
       expect(
         r.actionLink,
         const LinkAction(
-          label: '실사 결과 보기',
+          label: '잔고 점검 결과 보기',
           deepLink: 'aaq://ledger/self-report/2026-08/연금저축',
         ),
       );
-      expect(seen.last.counterLines.last, '실사 갭 — 연금저축 계좌 마지막 실사 뒤 2일');
+      expect(seen.last.counterLines.last, '잔고 점검 간격: 연금저축 계좌 마지막 잔고 점검 뒤 2일');
       await sub.cancel();
     },
   );
@@ -215,7 +218,7 @@ void main() {
     SelfAuditResolveVm v() => repo.resolveOf(rt.view.value!);
     expect(v().level, UiLevel.act);
     expect(v().headline, SelfAuditResolveTexts.headlineFlag);
-    expect(v().flagLine, '원장 미검증 · 08-20부터 · 청산 · 방어 안내는 그대로 냅니다');
+    expect(v().flagLine, '08-20부터 장부가 확인되지 않은 상태입니다. 매도와 방어 자산 안내는 그대로 보냅니다.');
     expect(v().auditLinks.map((LinkAction l) => l.deepLink), <String>[
       'aaq://ledger/self-report/2026-08/일반',
       'aaq://ledger/self-report/2026-08/연금저축',
@@ -229,7 +232,7 @@ void main() {
     final SelfReportResult shown = sr
         .sessionOf(rt.view.value!, '2026-08', '연금저축')
         .result!;
-    expect(shown.diffs.single.deltaLabel, contains('원장 245'));
+    expect(shown.diffs.single.deltaLabel, contains('장부 245'));
     expect(shown.resolveLink?.deepLink, AppRoutes.m5SelfAuditResolve);
 
     // 보여 준 원장 수량(245)을 베껴 다시 — 받지 않는다.
@@ -248,7 +251,7 @@ void main() {
     // 실사 링크 = 이미 마친 8월이 아니라 다음 달.
     expect(v().auditLinks, const <LinkAction>[
       LinkAction(
-        label: '연금저축 계좌 실사 하기',
+        label: '연금저축 계좌 잔고 점검 하기',
         deepLink: 'aaq://ledger/self-report/2026-09/연금저축',
       ),
     ]);
@@ -271,10 +274,10 @@ void main() {
     held('cmd_1', '2026-09-02T01:14:00.000Z');
     flag(FlagIds.ledgerIntegrity, '2026-09-02T00:00:00.000Z');
     SelfAuditResolveVm v = repo.resolveOf(rt.view.value!);
-    expect(v.headline, '보관된 명령 1건 — 무결성 점검 중');
+    expect(v.headline, '보관된 요청 1건: 장부 점검 중');
     expect(v.confirmHeld, isNull);
     expect(v.heldBlockedText, SelfAuditResolveTexts.heldBlocked);
-    expect(v.heldCommands.single.kindLabel, '정기 실사 제출');
+    expect(v.heldCommands.single.kindLabel, '정기 잔고 점검 제출');
     expect(v.heldCommands.single.receivedAtText, '2026-09-02 10:14 접수');
     int wakes = 0;
     rt.attachWake(() async => wakes++);
@@ -301,7 +304,7 @@ void main() {
     v = repo.resolveOf(rt.view.value!);
     expect(v.confirmHeld, isNull);
     expect(v.heldBlockedText, SelfAuditResolveTexts.heldNotReady);
-    expect(v.headline, '보관된 명령 1건 — 아직 확정할 수 없습니다');
+    expect(v.headline, '보관된 요청 1건: 아직 확정할 수 없습니다');
     expect(
       await code(const <String, String>{'review_id': '전부 확정'}),
       HeldReviewResultCodes.argsInvalid,
@@ -360,10 +363,10 @@ void main() {
     audit('연금저축', '2026-09', '245');
     expect(unverified(), isNotNull, reason: '일반 9월 실사 = 차이');
     expect(v().headline, SelfAuditResolveTexts.headlineFlag);
-    expect(v().diffs.single.deltaLabel, '133690 수량 +5주 (원장 0 / 자가 보고 5)');
+    expect(v().diffs.single.deltaLabel, '133690 수량 +5주 (장부 0 / 자가 보고 5)');
     expect(v().auditLinks, const <LinkAction>[
       LinkAction(
-        label: '일반 계좌 실사 하기',
+        label: '일반 계좌 잔고 점검 하기',
         deepLink: 'aaq://ledger/self-report/2026-10/일반',
       ),
     ]);

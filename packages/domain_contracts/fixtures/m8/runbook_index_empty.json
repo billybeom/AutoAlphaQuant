@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-04T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -15,7 +15,7 @@
   "rows": [
     {
       "rows": [],
-      "empty_label": "등록된 런북이 없습니다."
+      "empty_label": "등록된 대응 절차가 없습니다."
     }
   ]
 }

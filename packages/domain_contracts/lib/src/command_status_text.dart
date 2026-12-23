@@ -12,11 +12,11 @@ import 'enums/command.dart';
 /// 서버 판정 명령 상태 → 고정 글자.
 abstract final class CommandStatusText {
   /// `REQUESTED` — 보냄 · 운영 폰 수신 대기(ack 없음 ∧ 유효 리스).
-  static const String requested = '보냄 — 운영 폰이 아직 받지 않았습니다(처리 전)';
+  static const String requested = '보냈습니다. 운영 폰이 아직 받지 않았습니다.';
 
   /// `NO_OPERATOR` — 유효 리스 없음(X1 이전 창 · 비상 대기 · 운영 폰 꺼짐) ∧ 종단 ack 없음.
   static const String noOperator =
-      '받을 기기 없음 — 지금은 이 요청을 처리할 운영 폰이 없습니다. 급하면 증권사 앱에서 직접 미체결 주문을 취소하십시오.';
+      '지금은 이 요청을 처리할 운영 폰이 없습니다. 급하면 증권사 앱에서 직접 미체결 주문을 취소하세요.';
 
   /// 서버 판정 상태 → 글자 · 그 밖 상태 = null(최신 ack 의 엔진 글자를 쓴다).
   static String? of(CommandState s) => switch (s) {

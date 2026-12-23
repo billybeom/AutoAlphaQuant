@@ -22,7 +22,7 @@ BlockFlag _flag(String id) => BlockFlag.fromJson(<String, Object?>{
   'label': '$id 플래그',
   'set_at': '2026-08-28T01:00:00Z',
   'clear_route': 'WIZARD_ONLY',
-  'clear_instruction': '해소 안내',
+  'clear_instruction': '해결 안내',
 });
 
 /// 2026-08-31(월) ~ 09-08(화) — 09-05·06 주말.

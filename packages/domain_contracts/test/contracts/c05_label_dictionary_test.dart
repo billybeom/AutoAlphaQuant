@@ -344,7 +344,7 @@ void main() {
         for (int i = 0; i < lines.length; i++) {
           final String l = lines[i];
           if (l.contains('램프') &&
-              !l.contains('운영 램프') &&
+              !l.contains('투자 규모 단계') &&
               !l.contains('초기 진입')) {
             offenders.add('$name/lib/l10n/labels.dart:${i + 1}: $l');
           }

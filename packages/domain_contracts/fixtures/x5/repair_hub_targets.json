@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,10 +14,10 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 정정할 대상 2건 — 하나를 고르십시오",
+      "headline": "(합성) 정정할 대상 2건: 하나를 고르세요",
       "level": "ACT",
       "reason_code": null,
-      "target_links": [{ "label": "(합성) 체결 차이 — 08-28 탐지", "deep_link": "aaq://x5/repair-wizard/ld_0001" }, { "label": "(합성) 장부 무결성 — 첫 어긋난 날 08-27", "deep_link": "aaq://x5/repair-wizard/li_0001" }],
+      "target_links": [{ "label": "(합성) 체결 차이: 08-28 탐지", "deep_link": "aaq://x5/repair-wizard/ld_0001" }, { "label": "(합성) 장부 이상: 처음 어긋난 날 08-27", "deep_link": "aaq://x5/repair-wizard/li_0001" }],
       "diff": null,
       "target_lines": [],
       "do_nothing_default": false,

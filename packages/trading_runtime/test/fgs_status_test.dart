@@ -54,7 +54,7 @@ void main() {
     expect(s.p0AlertId, isNull);
     expect(s.lastReconAtUtc, recon);
     expect(s.nextRebalanceInSessions, 3);
-    expect(buildFgsNotice(s).text, '정상 · 마지막 대사 09:05 · 다음 리밸런싱 D-3');
+    expect(buildFgsNotice(s).text, '정상 · 마지막 잔고 대조 09:05 · 다음 리밸런싱 D-3');
   });
 
   test('브레이커 단계 대응(R93)', () {
@@ -68,7 +68,7 @@ void main() {
   test('🔴 플래그(ACT)가 경보 브레이커(WATCH)보다 무겁다 — 문구 = 플래그 라벨', () {
     final FgsStatus s = of(safety[1]);
     expect(s.level, UiLevel.act);
-    expect(s.headline, '분기 실사 기한이 다가옵니다');
+    expect(s.headline, '분기 잔고 점검 기한이 다가옵니다');
   });
 
   test('🔴 같은 ACT 면 중지 브레이커가 P0 · 플래그보다 먼저 — P0 는 채널 · 링크로 남는다', () {
@@ -122,11 +122,11 @@ void main() {
     expect(s.p0AlertId, isNull);
     expect(
       buildFgsNotice(s).text,
-      '키 검증 전 문장 · 마지막 대사 09:05',
+      '키 검증 전 문장 · 마지막 잔고 대조 09:05',
       reason: '«정상» 이 아니다',
     );
     expect(of(held(safety[0]), alert: p0).headline, p0.title);
-    expect(of(held(safety[1])).headline, '분기 실사 기한이 다가옵니다');
+    expect(of(held(safety[1])).headline, '분기 잔고 점검 기한이 다가옵니다');
     final SafetyState watchOnly = held(
       safety[1].copyWith(activeFlags: const <BlockFlag>[]),
     );

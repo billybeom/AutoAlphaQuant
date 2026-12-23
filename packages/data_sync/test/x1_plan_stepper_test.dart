@@ -806,8 +806,8 @@ void main() {
       // 저널 칸만(앱을 다시 열었다 — 메모리 티켓 없음).
       final X1TicketCard j = wizard().ticket!;
       expect(j.ticketSlotId, X1SlotIds.ticketQrDisplay);
-      expect(j.expiresText, '10:40 까지 유효');
-      expect(j.lines, <String>['백업 ${b['date']} · 체인 $chain8']);
+      expect(j.expiresText, '10:40까지 유효');
+      expect(j.lines, <String>['백업 ${b['date']} · 확인값 $chain8']);
 
       // 재발급(저널 쓰기 0) → 메모리 티켓 = 새 만료 → 카드 = 메모리.
       retire.next = LeaseRpcResult.answered(
@@ -818,7 +818,7 @@ void main() {
       expect(await s.reissueTicket(run), isNull);
       final TransferTicket t = s.ticket!;
       final X1TicketCard h = wizard(held: (runId: run, ticket: t)).ticket!;
-      expect(h.expiresText, '11:55 까지 유효');
+      expect(h.expiresText, '11:55까지 유효');
       expect(h.lines, j.lines);
       expect('${h.expiresText}${h.lines}', isNot(contains(t.nonce)));
       // 다른 run 의 메모리 티켓 = 쓰지 않는다(저널 칸).

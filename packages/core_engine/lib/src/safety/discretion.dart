@@ -189,10 +189,10 @@ DiscretionBudget discretionBudgetOf(Iterable<String> useDates, String today) {
 
 /// 게이지 문장(R64 W7) — 신뢰 시각 모름 = null.
 String discretionBudgetText(DiscretionBudget? b) {
-  if (b == null) return '재량 예산 — 신뢰 시각 확인 중';
+  if (b == null) return '재량 예산: 정확한 시각 확인 중';
   final String head = '12개월 ${b.max}회 중 ${b.used}회 사용';
   final String tail = b.nextRecoveryDate == null
       ? ''
       : ' · 다음 회복 ${b.nextRecoveryDate}';
-  return b.exhausted ? '재량 예산 소진 — $head$tail' : '재량 예산 $head$tail';
+  return b.exhausted ? '재량 예산 소진: $head$tail' : '재량 예산 $head$tail';
 }

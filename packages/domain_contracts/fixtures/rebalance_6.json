@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -18,7 +18,7 @@
       "mode": "LIVE",
       "trade_date": "2026-10-30",
       "kind": "SEASONAL",
-      "kind_label": "계절 진입 게이트",
+      "kind_label": "계절 진입 조건",
       "before": [
         { "sleeve": "A", "basis": "ACCOUNTING", "weight": 0.152, "target_weight": 0.2, "band_low": 0.15, "band_high": 0.25, "label": "A 15.2% (목표 20.0%, 편차 −4.8%p, 밴드 여유 0.2%p)" },
         { "sleeve": "B", "basis": "ACCOUNTING", "weight": 0.436, "target_weight": 0.42, "band_low": 0.37, "band_high": 0.47, "label": "B 43.6% (목표 42.0%, 편차 +1.6%p, 밴드 여유 3.4%p)" },
@@ -37,10 +37,10 @@
         "config_hash": "cfg_fake_0000000000000000",
         "raw_values": { "trend_score_kr": "0.42", "band_breach_sleeve": "B", "days_since_last": "31" },
         "threshold_registered": 0.35,
-        "summary": "계절 진입 게이트 판정으로 2026-10-30 리밸런싱을 실행했습니다."
+        "summary": "계절 진입 조건 판정으로 2026-10-30 리밸런싱을 실행했습니다."
       },
       "thresholds": [
-        { "metric_key": "trend_score_kr", "metric_label": "추세 점수", "observed_text": "0.42", "threshold_text": "0.35 이상", "passed": true, "verdict_label": "진입 게이트 통과" }
+        { "metric_key": "trend_score_kr", "metric_label": "추세 점수", "observed_text": "0.42", "threshold_text": "0.35 이상", "passed": true, "verdict_label": "진입 조건 통과" }
       ],
       "order_intent_ids": ["i_re_20261030_01_1", "i_re_20261030_01_2"],
       "detail_deep_link": "aaq://rebalance/event/re_20261030_01",
@@ -133,7 +133,7 @@
         "raw_values": { "trend_score_kr": "0.42", "band_breach_sleeve": "B", "band_breach_width": "0.058" },
         "trigger_price": "17420",
         "threshold_registered": 0.05,
-        "summary": "슬리브 B 가 목표에서 5.8%p 벗어나 밴드 상단(47.0%)을 넘어 리밸런싱했습니다."
+        "summary": "슬리브 B가 목표에서 5.8%p 벗어나 밴드 상단(47.0%)을 넘어 리밸런싱했습니다."
       },
       "thresholds": [
         { "metric_key": "band_breach_width", "metric_label": "B 목표 대비 이탈폭", "observed_text": "5.8%p", "threshold_text": "5.0%p 초과", "passed": true, "verdict_label": "발동" }

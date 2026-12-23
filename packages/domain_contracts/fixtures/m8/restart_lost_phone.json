@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -18,7 +18,7 @@
       "track": "RECONNECT",
       "order": 1,
       "title": "기존 계정 확인",
-      "why_line": "이미 쓰던 원장이 있는지 확인합니다.",
+      "why_line": "이미 쓰던 장부가 있는지 확인합니다.",
       "estimated_seconds": 180,
       "estimated_text": "약 3분",
       "requirement": "REQUIRED",
@@ -72,7 +72,7 @@
       "step_id": "r_04",
       "track": "RECONNECT",
       "order": 5,
-      "title": "원장 내려받기",
+      "title": "장부 내려받기",
       "why_line": "지난 기록을 되찾습니다.",
       "estimated_seconds": 540,
       "estimated_text": "약 9분",
@@ -85,8 +85,8 @@
       "step_id": "r_05",
       "track": "RECONNECT",
       "order": 6,
-      "title": "대사 한 번",
-      "why_line": "브로커와 어긋난 곳이 없는지 봅니다.",
+      "title": "잔고 대조 한 번",
+      "why_line": "증권사와 어긋난 곳이 없는지 봅니다.",
       "estimated_seconds": 420,
       "estimated_text": "약 7분",
       "requirement": "REQUIRED",
@@ -95,5 +95,5 @@
       "requirement_label": "필수"
     }
   ],
-  "lease_notice": "이전 기기의 리스가 살아 있는 동안에는 새 기기가 굴리지 않습니다."
+  "lease_notice": "이전 기기의 운영 권한이 살아 있는 동안에는 새 기기가 굴리지 않습니다."
 }

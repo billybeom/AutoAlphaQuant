@@ -100,11 +100,11 @@ void main() {
       final Map<String, (UiLevel, String)> want = <String, (UiLevel, String)>{
         LeaseRpcResultCodes.lost: (
           UiLevel.blocked,
-          DevicePairingTexts.leaseLost('QR 을 만들지 않았습니다'),
+          DevicePairingTexts.leaseLost('QR을 만들지 않았습니다'),
         ),
         LeaseRpcResultCodes.deviceNotEligible: (
           UiLevel.blocked,
-          DevicePairingTexts.notOperator('QR 을 만들지 않았습니다'),
+          DevicePairingTexts.notOperator('QR을 만들지 않았습니다'),
         ),
         PairingRpcResultCodes.ticketInvalid: (
           UiLevel.blocked,
@@ -185,12 +185,12 @@ void main() {
           <PairingCallFailure, (UiLevel, String, String?)>{
             PairingCallFailure.notConfigured: (
               UiLevel.blocked,
-              DevicePairingTexts.notConfigured('QR 을 만들지 않았습니다'),
+              DevicePairingTexts.notConfigured('QR을 만들지 않았습니다'),
               null,
             ),
             PairingCallFailure.notSignedIn: (
               UiLevel.act,
-              DevicePairingTexts.notSignedIn('QR 을 만들지 않았습니다'),
+              DevicePairingTexts.notSignedIn('QR을 만들지 않았습니다'),
               null,
             ),
             PairingCallFailure.unreachable: (
@@ -205,7 +205,7 @@ void main() {
             ),
             PairingCallFailure.noLease: (
               UiLevel.blocked,
-              DevicePairingTexts.noLease('QR 을 만들지 않았습니다'),
+              DevicePairingTexts.noLease('QR을 만들지 않았습니다'),
               null,
             ),
             PairingCallFailure.noTicketTtl: (
@@ -357,7 +357,7 @@ void main() {
         actionRunId: _run,
         expiresAtUtc: DateTime.utc(2026, 12, 8, 3, 4, 59),
       );
-      expect(r.headline, 'QR 을 만들었습니다. 12:04 까지 스캔하세요.');
+      expect(r.headline, 'QR을 만들었습니다. 12:04까지 스캔하세요.');
     });
   });
 
@@ -485,7 +485,7 @@ void main() {
         ),
       );
       expect(c.qrSlotId, SettingsSlotIds.pairingQrDisplay);
-      expect(c.expiresText, '09:15 까지 유효');
+      expect(c.expiresText, '09:15까지 유효');
     });
 
     test(

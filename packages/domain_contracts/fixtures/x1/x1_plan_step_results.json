@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "action_run_id": "ar_x1s_01",
       "id": "X1_PLAN_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 백업을 바깥 저장소에 올리지 못했습니다 — 지점은 이 폰에 남아 있습니다 · 다시 하십시오",
+      "headline": "(합성) 백업을 외부 저장소에 올리지 못했습니다. 만든 백업은 이 폰에 남아 있습니다. 다시 하세요.",
       "reason_code": "X1_BACKUP_PUSH_FAILED",
       "handoff_route": null,
       "retryable": true
@@ -26,7 +26,7 @@
       "action_run_id": "ar_x1s_02",
       "id": "X1_PLAN_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 이번 백업이 바깥 저장소에 없습니다 — 다시 하십시오",
+      "headline": "(합성) 이번 백업이 외부 저장소에 없습니다. 다시 하세요.",
       "reason_code": "X1_BACKUP_NOT_UPLOADED",
       "handoff_route": null,
       "retryable": true
@@ -35,7 +35,7 @@
       "action_run_id": "ar_x1s_03",
       "id": "X1_PLAN_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 바깥 저장소의 백업이 이 폰의 백업과 다릅니다",
+      "headline": "(합성) 외부 저장소의 백업이 이 폰의 백업과 다릅니다",
       "reason_code": "X1_BACKUP_NOT_CONFIRMED",
       "handoff_route": null,
       "retryable": false
@@ -44,7 +44,7 @@
       "action_run_id": "ar_x1s_04",
       "id": "X1_PLAN_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 서버에 기기 은퇴 기능이 아직 없습니다 — 서버 이주 SQL 을 붙인 뒤 다시 하십시오",
+      "headline": "(합성) 서버에 기기 사용 종료 기능이 아직 없습니다. 서버 업데이트 SQL을 실행한 뒤 다시 하세요.",
       "reason_code": "X1_RETIRE_NOT_MIGRATED",
       "handoff_route": null,
       "retryable": false

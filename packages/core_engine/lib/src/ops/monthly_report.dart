@@ -80,7 +80,7 @@ enum MonthlyReportSlot {
   timeUnderWater('C2_TIME_UNDER_WATER', 'C', '회복까지 걸린 기간'),
 
   /// D 국면 전환 횟수.
-  regimeSwitches('D1_REGIME_SWITCHES', 'D', '국면 전환 횟수'),
+  regimeSwitches('D1_REGIME_SWITCHES', 'D', '시장 상태가 바뀐 횟수'),
 
   /// D 슬리브 배분 현황(🆕 메모 = SAF-307 · 원화 유동성 월 집계).
   allocation('D2_ALLOCATION', 'D', '슬리브 배분 현황'),
@@ -98,10 +98,10 @@ enum MonthlyReportSlot {
   scoring2x2('F1_SCORING_2X2', 'F', '2×2 채점'),
 
   /// G 표본 고지.
-  sampleNotice('G1_SAMPLE_NOTICE', 'G', '표본 고지'),
+  sampleNotice('G1_SAMPLE_NOTICE', 'G', '기록 기간 안내'),
 
   /// G 운영 램프 단계.
-  opsRamp('G2_OPS_RAMP', 'G', '운영 램프 단계');
+  opsRamp('G2_OPS_RAMP', 'G', '투자 규모 단계');
 
   const MonthlyReportSlot(this.code, this.sectionCode, this.title);
 
@@ -121,10 +121,10 @@ enum MonthlyReportSlot {
 /// 월간 리포트 글자(엔진 · 표본에 있는 것은 글자 그대로).
 abstract final class MonthlyReportTexts {
   /// 엔진 원천이 아직 없는 칸(🆕 R199 — 03 §3 «산출 불가» 꼴).
-  static const String notComputed = '산출 불가 — 아직 계산하지 않는 항목입니다';
+  static const String notComputed = '아직 계산하지 않는 항목입니다';
 
   /// 목표 경로 판정 보류(표본 `m7_monthly_gap`).
-  static const String goalWithheld = '목표 경로 대비 판정을 보류합니다.';
+  static const String goalWithheld = '목표 경로와의 비교를 보류합니다.';
 
   /// 🆕 R238 — 목표 줄(판정 갈래마다 · 유보 = [goalWithheld] · 앞섬 = 표본 `_2026_08` · 유지 · 이탈 = 목표 경로 판정 문장).
   static String goalLine(GoalVerdict? v) => switch (v) {
@@ -144,20 +144,20 @@ abstract final class MonthlyReportTexts {
   static String asOfLabel(String yyyyMmDd) => '리포트 기준 $yyyyMmDd';
 
   /// 🆕 R205 — 그 달 결측 세션(표본 `m7_monthly_gap` A1).
-  static String missingSessions(int n) => '산출 불가 — $n거래일이 결측입니다';
+  static String missingSessions(int n) => '$n거래일의 기록이 빠져 계산할 수 없습니다';
 
   /// 🆕 R205 — 결측 구간이 있어 누적 · 낙폭을 내지 않는다(표본 `m7_monthly_gap` A2 · C1 · C2).
-  static const String gapInHistory = '산출 불가 — 결측 구간이 있습니다';
+  static const String gapInHistory = '기록이 빠진 기간이 있어 계산할 수 없습니다';
 
   /// 🆕 R205 — C1 메모(표본 `m7_monthly_gap`).
-  static const String gapSegmentedNote = '결측 구간이 있어 분절해 표시합니다.';
+  static const String gapSegmentedNote = '기록이 빠진 기간이 있어 선을 끊어서 표시합니다.';
 
   /// 🆕 R205 — 결측 날 메모 «8월 20~21일 스냅샷이 없습니다.»(표본) · [runs] = 이어진 결측 세션 묶음(첫 날 · 끝 날).
   static String missingDatesNote(int month, List<(int, int)> runs) {
     final List<String> parts = <String>[
       for (final (int a, int b) in runs) a == b ? '$a일' : '$a~$b일',
     ];
-    return '$month월 ${parts.join(' · ')} 스냅샷이 없습니다.';
+    return '$month월 ${parts.join(' · ')} 기록이 없습니다.';
   }
 
   /// 🆕 R205 — 가장 긴 물속 기간 «최장 3개월»(표본 · 달 = 일 ÷ [monthDays] 내림 · 1달 미만 · 0 = 따로).
@@ -172,7 +172,7 @@ abstract final class MonthlyReportTexts {
 
   /// 🆕 R208 — 재량 예산 값 «12개월 4회 중 1회 사용»(게이지 `discretionBudgetText` 머리와 같은 글자) · 소진 = «소진 — » 앞붙임.
   static String discretionValue(DiscretionBudget b) =>
-      '${b.exhausted ? '소진 — ' : ''}12개월 ${b.max}회 중 ${b.used}회 사용';
+      '${b.exhausted ? '소진: ' : ''}12개월 ${b.max}회 중 ${b.used}회 사용';
 
   /// 🆕 R208 — 재량 메모 «이번 달 1회 사용».
   static String discretionThisMonth(int n) => '이번 달 $n회 사용';
@@ -197,10 +197,10 @@ abstract final class MonthlyReportTexts {
   static String killSwitch(String stateLabel) => '킬스위치 $stateLabel';
 
   /// 🆕 R208 — 차단 플래그 없음(표본 `m7_monthly_2026_08` E1).
-  static const String noBlockFlags = '차단 플래그 없음';
+  static const String noBlockFlags = '차단 표시 없음';
 
   /// 🆕 R208 — 차단 플래그 수 «차단 플래그 2개»(이름 = 메모).
-  static String blockFlags(int n) => '차단 플래그 $n개';
+  static String blockFlags(int n) => '차단 표시 $n개';
 
   /// 🆕 R210 — 규칙 이행 «규칙대로 21건 · 재량 1건»(표본 `m7_monthly_2026_08` D3 꼴) · 이행률 조각 = [executionRate].
   static String executionCounts(int rule, int deviation) =>
@@ -213,60 +213,61 @@ abstract final class MonthlyReportTexts {
   static String regimeSwitches(int n) => '이번 달 $n회';
 
   /// 🆕 R214 — 국면 메모 «국면을 판정할 수 없던 날 2일».
-  static String regimeUnknownDays(int n) => '국면을 판정할 수 없던 날 $n일';
+  static String regimeUnknownDays(int n) => '시장 상태를 판정할 수 없던 날 $n일';
 
   /// 🆕 R214 — 표본 고지(한 달 이상) «관측 표본은 24개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.»(표본 글자).
   static String sampleMonths(int months) =>
-      '관측 표본은 $months개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.';
+      '기록이 $months개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.';
 
   /// 🆕 R214 — 표본 고지(한 달 미만) «관측 표본은 21거래일입니다. 이 길이로는 아무것도 판정할 수 없습니다.»(표본 글자).
   static String sampleDays(int days) =>
-      '관측 표본은 $days거래일입니다. 이 길이로는 아무것도 판정할 수 없습니다.';
+      '기록이 $days거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.';
 
   /// 🆕 R214 — 운영 램프 «운영 램프 L3»(표본).
-  static String opsRamp(RampLevel l) => '운영 램프 ${l.name.toUpperCase()}';
+  static String opsRamp(RampLevel l) => '투자 규모 단계 ${l.name.toUpperCase()}';
 
-  /// 🆕 R231 — «산출 불가» 글자 머리(값이 없는 칸 — 「자세히」 링크를 달지 않는다).
-  static const String notComputedHead = '산출 불가';
+  /// 🆕 R231 — 값이 없는 칸 문장의 끝([missingSessions] · [gapInHistory] — 「자세히」 링크를 달지 않는다).
+  static const String notComputedTail = '계산할 수 없습니다';
 
   /// 🆕 R231 — 무결성 점검 중 칸(표본 `m7_monthly_masked_integrity`).
-  static const String integrityHidden = '숨김 — 원장 무결성 점검 중';
+  static const String integrityHidden = '장부 점검 중이라 숨김';
 
   /// 🆕 R231 — 무결성 점검 중 목표 줄(표본).
-  static const String integrityGoal = '원장 무결성 점검이 끝날 때까지 표시하지 않습니다.';
+  static const String integrityGoal = '장부 점검이 끝날 때까지 표시하지 않습니다.';
 
   /// 🆕 R231 — 대사 어긋남 D2 메모(표본 `m7_monthly_masked_recon`).
-  static const String allocationUnsettled = '브로커 원장과 어긋난 종목이 있어 비중이 미확정입니다.';
+  static const String allocationUnsettled =
+      '증권사 잔고와 다른 종목이 있어 비중을 아직 확정하지 못했습니다.';
 }
 
 /// 🆕 R231 — 월간 리포트 머리 신뢰 배지 글자(자동 매매 · 브로커 대사 · 표본에 있는 것은 글자 그대로).
 abstract final class MonthlyTrustTexts {
   /// 대사 완료(표본 `m7_monthly_2026_08` 라벨).
-  static const String reconciledLabel = '대사 완료';
+  static const String reconciledLabel = '잔고 대조 완료';
 
   /// 🔴 표본 «브로커 원장과 수량·현금이 맞습니다.» 대신 — 대사의 현금 축은 관측만(`reconcile.dart` 머리 · 결제일 모델 전).
-  static const String reconciledLine = '브로커 원장과 수량이 맞습니다. 현금은 아직 대조하지 않습니다.';
+  static const String reconciledLine = '증권사 기록과 수량이 맞습니다. 현금은 아직 대조하지 않습니다.';
 
   /// 어긋남(표본 `m7_monthly_masked_recon`).
-  static const String driftingLabel = '어긋남 확인 중';
+  static const String driftingLabel = '차이 확인 중';
 
   /// 어긋남 결과 줄(표본).
-  static const String driftingLine = '브로커 원장과 수량이 어긋난 종목이 있습니다.';
+  static const String driftingLine = '증권사 기록과 수량이 어긋난 종목이 있습니다.';
 
   /// 확인 불가(표본 `ledger_trust_4` 라벨).
   static const String unverifiableLabel = '확인 불가';
 
   /// 🆕 그 달 마감까지 브로커 대사 0.
-  static const String noReconLine = '그 달 마감까지 브로커 대사 기록이 없습니다.';
+  static const String noReconLine = '그 달 마감까지 증권사 잔고 대조 기록이 없습니다.';
 
   /// 🆕 마지막 대사 = 대조 못 한 계좌 있음(`UNAVAILABLE`).
-  static const String reconUnavailableLine = '마지막 대사에서 대조하지 못한 계좌가 있습니다.';
+  static const String reconUnavailableLine = '마지막 잔고 대조에서 대조하지 못한 계좌가 있습니다.';
 
   /// 무결성 점검 중(표본 `m7_monthly_masked_integrity` 라벨).
-  static const String integrityLabel = '검증 불가';
+  static const String integrityLabel = '확인할 수 없음';
 
   /// 무결성 점검 중 결과 줄(표본).
-  static const String integrityLine = '원장을 믿을 수 없어 수치를 숨겼습니다.';
+  static const String integrityLine = '장부에 이상이 있어 숫자를 숨겼습니다.';
 }
 
 /// 🆕 R205 — A1 · A2 · C1 · C2 원천.
@@ -689,10 +690,11 @@ String monthlyExposureNoteOf(P0sExposureTally t) {
   if (t.tradingDays <= 0) {
     throw ArgumentError.value(t.tradingDays, 'tally', '거래일 0 — 집계할 달이 아니다');
   }
-  return '${t.tradingDays}거래일 중 '
-      '달러 노출 ${_thresholdPct(t.config.usdBaselinePct)}% 넘은 날 ${t.usdOverDays}일 · '
-      '원화 유동성 ${_thresholdPct(t.config.krwLiquidityFloorPct)}% 밑 ${t.krwLowDays}일 · '
-      '계측 없음 ${t.unmeasuredDays}일';
+  return '${t.tradingDays}거래일 중 달러 노출 '
+      '${_thresholdPct(t.config.usdBaselinePct)}% 넘은 날 '
+      '${t.usdOverDays}일 · 원화 유동성 '
+      '${_thresholdPct(t.config.krwLiquidityFloorPct)}% 밑 '
+      '${t.krwLowDays}일 · 측정값 없음 ${t.unmeasuredDays}일';
 }
 
 /// 머리 검사(달 꼴 · 월말 세션 · 생성 날 ≥ 월말 · 열람 수 ≥ 0) — 생성 날(한국) 글자.
@@ -731,9 +733,11 @@ AsOf _reportAsOf(DateTime generatedAtUtc, TradeDate monthEnd) => AsOf(
   label: MonthlyReportTexts.asOfLabel(monthEnd.yyyyMmDd),
 );
 
-/// 값이 있는 칸인가(«산출 불가» 아님).
+/// 값이 있는 칸인가(값이 없는 칸 = [MonthlyReportTexts.notComputed] 또는 «…계산할 수 없습니다»).
 bool _computed((String, String?)? v) =>
-    v != null && !v.$1.startsWith(MonthlyReportTexts.notComputedHead);
+    v != null &&
+    v.$1 != MonthlyReportTexts.notComputed &&
+    !v.$1.endsWith(MonthlyReportTexts.notComputedTail);
 
 /// 🔴 마감된 달의 월간 리포트를 짓는다 — 13칸 고정 · 원천이 있는 칸(A1 · A2 · C1 · C2 · D1 · D2 · D3 · D4 · E1 · G1 · G2)만 ·
 /// 나머지(B1 · F1) = «산출 불가».

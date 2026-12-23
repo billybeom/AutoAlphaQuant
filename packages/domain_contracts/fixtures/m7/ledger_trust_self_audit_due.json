@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-10-22T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,8 +17,8 @@
       "grade": "SELF_REPORTED",
       "level": "INFO",
       "label": "자가 보고",
-      "consequence_line": "마지막 실사 후 31일 경과 — 이번 달 실사 1회로 등급이 유지됩니다",
-      "upgrade_hint": "증권사 연결을 마치면 대사 등급으로 올라갑니다.",
+      "consequence_line": "마지막 잔고 점검 후 31일이 지났습니다. 이번 달에 한 번 점검하면 등급이 유지됩니다.",
+      "upgrade_hint": "증권사 연결을 마치면 «증권사 대조» 등급으로 올라갑니다.",
       "last_verified_on": "2026-07-31",
       "action_deep_link": "aaq://ledger/self-report/2026-08/연금저축"
     }

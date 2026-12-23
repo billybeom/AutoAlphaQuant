@@ -9,7 +9,7 @@ import 'enums/mode.dart';
 /// 실행 모드 이름(사람 글자 · `RunMode` 3값 하나씩).
 abstract final class RunModeText {
   /// 모의 — 앱 안 가상 체결.
-  static const String simInternal = '모의 · 내부 가상 체결';
+  static const String simInternal = '모의 · 앱 안에서 가상 체결';
 
   /// 모의 — 증권사 모의투자 서버.
   static const String simBroker = '모의 · KIS 모의투자 서버';

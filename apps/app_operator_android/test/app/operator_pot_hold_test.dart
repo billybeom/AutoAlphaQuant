@@ -31,8 +31,8 @@ import 'package:trading_runtime/trading_runtime.dart'
 import '../engine/support.dart';
 
 const String _potLine =
-    'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.';
-const String _keysLine = '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.';
+    'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.';
+const String _keysLine = '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.';
 
 P0sOpsConfig _cfg(String potAlias) => P0sOpsConfig.of(
   P0sHumanInputs(

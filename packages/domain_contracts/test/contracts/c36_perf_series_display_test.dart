@@ -495,7 +495,7 @@ void main() {
         _Mutation('⑤ 점이 있는데 불가 문장', '둘은 짝이다', _unavailableViolations, daily, (
           Map<String, Object?> j,
         ) {
-          j['unavailable_label'] = '이 기간은 산출할 수 없습니다.';
+          j['unavailable_label'] = '이 기간은 계산할 수 없습니다.';
         }),
         _Mutation('⑤ 점이 없는데 불가 문장 없음', '둘은 짝이다', _unavailableViolations, gone, (
           Map<String, Object?> j,

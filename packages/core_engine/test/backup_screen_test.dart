@@ -331,7 +331,7 @@ void main() {
       () {
         final DateTime later = _at1.add(const Duration(hours: 3, minutes: 5));
         final BackupVm vm = backupVmOf(_facts(remote: _on(later)));
-        expect(vm.lastBackupText, '마지막 백업 11-18 00:45 · 바깥 저장소에 올림');
+        expect(vm.lastBackupText, '마지막 백업 11-18 00:45 · 외부 저장소에 올림');
         expect(vm.level, UiLevel.ok);
         expect(vm.noticeText, BackupScreenTexts.uploadedNotice);
         expect(vm.points, hasLength(2), reason: '목록 = 기기 안 지점만');
@@ -340,7 +340,7 @@ void main() {
 
     test('🔴 바깥 지점 0 · 기기 안 있음 = 못 올림 WATCH + 아직 올린 지점 없음', () {
       final BackupVm vm = backupVmOf(_facts(remote: _on()));
-      expect(vm.lastBackupText, '마지막 백업 11-17 21:40 · 바깥 저장소에 못 올림');
+      expect(vm.lastBackupText, '마지막 백업 11-17 21:40 · 외부 저장소에 못 올림');
       expect(vm.level, UiLevel.watch);
       expect(vm.noticeText, BackupScreenTexts.remoteNoneNotice);
     });
@@ -355,7 +355,7 @@ void main() {
       final BackupVm only = backupVmOf(
         _facts(remote: _on(_at1), points: const <BackupPointFacts>[]),
       );
-      expect(only.lastBackupText, '마지막 백업 11-17 21:40 · 바깥 저장소에 올림');
+      expect(only.lastBackupText, '마지막 백업 11-17 21:40 · 외부 저장소에 올림');
       expect(only.level, UiLevel.ok);
       expect(only.pointsEmptyLabel, BackupScreenTexts.pointsEmpty);
     });

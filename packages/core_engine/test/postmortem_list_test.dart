@@ -178,7 +178,7 @@ void main() {
         canWrite: false,
         hasBody: _all,
       ).rows.single;
-      expect((r.form, r.stateLabel, r.writtenText), (null, '쓸 차례', null));
+      expect((r.form, r.stateLabel, r.writtenText), (null, '작성할 차례', null));
     });
 
     test(
@@ -193,14 +193,14 @@ void main() {
         );
         expect(
           (vm.headline, vm.level, vm.emptyLabel),
-          ('써야 할 postmortem 이 없습니다', UiLevel.info, null),
+          ('써야 할 사후 검토가 없습니다', UiLevel.info, null),
         );
         final PostmortemRow r = vm.rows.single;
         expect(
           (r.nextLink, r.form, r.dueText, r.writtenText),
           (null, null, null, '썼다'),
         );
-        expect(r.stateLabel, '썼습니다 — STOPPED 결정이 닫습니다');
+        expect(r.stateLabel, '작성했습니다. 정지 상태에 대한 결정을 내리면 마무리됩니다.');
       },
     );
 
@@ -245,7 +245,7 @@ void main() {
         ),
       );
       expect(r.headline, PostmortemTexts.notFound);
-      expect(r.headline, '이 사건을 찾지 못했습니다. 목록을 다시 확인하십시오.');
+      expect(r.headline, '이 사건을 찾지 못했습니다. 목록을 다시 확인하세요.');
       expect(
         () => postmortemActionResultOf(actionRunId: 'ar-1', code: 'NOPE'),
         throwsArgumentError,
@@ -277,12 +277,9 @@ void main() {
       ], hasBody: _none).banner!;
       expect(
         (noBody.title, noBody.level, noBody.actionLink),
-        ('써야 할 postmortem 이 있습니다', UiLevel.blocked, null),
+        ('작성할 사후 검토가 있습니다', UiLevel.blocked, null),
       );
-      expect(
-        noBody.bodyText,
-        '서킷브레이커 STOPPED 사건의 postmortem 을 기한 08-31 14:02 까지 써야 합니다.',
-      );
+      expect(noBody.bodyText, '서킷브레이커 정지 사건의 사후 검토를 08-31 14:02까지 써야 합니다.');
     });
 
     test('🔴 첫 건 = 엔진 차례(쓴 SEV1 이 앞이면 other) — 목록은 둘 다 보인다', () {

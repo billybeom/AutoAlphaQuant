@@ -253,7 +253,10 @@ void main() {
           .listen(got.add);
       addTearDown(sub.cancel);
       await until(() => got.isNotEmpty);
-      expect(got.last.rows.last.bandNoteText, '원화 현금 대기 100.0% — 유휴가 아닙니다');
+      expect(
+        got.last.rows.last.bandNoteText,
+        '원화 현금 대기 100.0% · 다음 매수에 쓸 돈입니다',
+      );
       hold(P0sStrategyIds.sleeveB, '133690', 200, 'D-B');
       await until(() => got.last.rows[2].deployedText != '0원');
       expect(got.last.rows.map((SleeveAllocationRow x) => x.sleeve), <SleeveId>[

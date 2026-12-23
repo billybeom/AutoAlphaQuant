@@ -38,37 +38,37 @@ const String kGithubArchiveOnboardingCommitMessage =
 /// 🔴 결과 글자(표본 `m8/onboarding_github_results` 글자 그대로).
 abstract final class GithubArchiveOnboardingText {
   /// 통과.
-  static const String connected = '비공개 저장소에 빈 커밋을 올렸습니다. 토큰 만료일을 달력에 적어 두십시오.';
+  static const String connected = '비공개 저장소에 시험 기록을 올렸습니다. 토큰 만료일을 달력에 적어 두세요.';
 
   /// 입력 문제 5(망 0).
   static String input(String code) => switch (code) {
-    GithubInputResultCodes.empty => '저장소 이름과 토큰을 모두 붙여 넣으십시오.',
-    GithubInputResultCodes.whitespace => '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하십시오.',
-    GithubInputResultCodes.repoInvalid => '저장소 이름은 소유자/이름 꼴로 붙여 넣으십시오.',
+    GithubInputResultCodes.empty => '저장소 이름과 토큰을 모두 붙여 넣으세요.',
+    GithubInputResultCodes.whitespace => '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하세요.',
+    GithubInputResultCodes.repoInvalid => '저장소 이름은 소유자/이름 형식으로 붙여 넣으세요.',
     GithubInputResultCodes.classicToken =>
-      'Classic 토큰은 받지 않습니다. 저장소 하나에만 권한을 준 Fine-grained 토큰을 만드십시오.',
-    GithubInputResultCodes.tokenInvalid => '토큰 꼴이 아닙니다. 만든 토큰을 그대로 복사하십시오.',
+      'Classic 토큰은 받지 않습니다. 저장소 하나에만 권한을 준 Fine-grained 토큰을 만드세요.',
+    GithubInputResultCodes.tokenInvalid => '토큰 형식이 아닙니다. 만든 토큰을 그대로 복사하세요.',
     _ => throw ArgumentError.value(code, 'code', '입력 문제 코드가 아니다'),
   };
 
   /// 호출 실패 10(계약 `GithubArchiveResultCodes` 와 1:1 · 🆕 v1.51 머리 움직임 +1).
   static String failure(String code) => switch (code) {
     GithubArchiveResultCodes.unauthorized =>
-      '토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으십시오.',
+      '토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으세요.',
     GithubArchiveResultCodes.repoNotFound =>
-      '저장소를 찾지 못했습니다. 이름과 토큰의 저장소 범위를 확인하십시오.',
+      '저장소를 찾지 못했습니다. 이름과 토큰의 저장소 범위를 확인하세요.',
     GithubArchiveResultCodes.repoPublic =>
-      '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르십시오.',
+      '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르세요.',
     GithubArchiveResultCodes.repoEmpty =>
-      '저장소가 비어 있습니다. README 하나로 첫 커밋을 만든 뒤 다시 확인하십시오.',
+      '저장소가 비어 있습니다. README 파일을 하나 만들어 첫 커밋을 올린 뒤 다시 확인하세요.',
     GithubArchiveResultCodes.noWriteAccess =>
-      '토큰에 쓰기 권한이 없습니다. Contents 권한을 Read and write 로 주십시오.',
-    GithubArchiveResultCodes.rateLimited => '시도가 너무 잦습니다. 잠시 뒤 다시 확인하십시오.',
-    GithubArchiveResultCodes.serverError => '서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하십시오.',
-    GithubArchiveResultCodes.network => '연결되지 않았습니다. 망을 확인한 뒤 다시 확인하십시오.',
-    GithubArchiveResultCodes.badResponse => '예상하지 못한 응답입니다. 잠시 뒤 다시 확인하십시오.',
+      '토큰에 쓰기 권한이 없습니다. Contents 권한을 Read and write로 주세요.',
+    GithubArchiveResultCodes.rateLimited => '시도가 너무 잦습니다. 잠시 뒤 다시 확인하세요.',
+    GithubArchiveResultCodes.serverError => '서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하세요.',
+    GithubArchiveResultCodes.network => '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 확인하세요.',
+    GithubArchiveResultCodes.badResponse => '예상하지 못한 응답입니다. 잠시 뒤 다시 확인하세요.',
     GithubArchiveResultCodes.headMoving =>
-      '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하십시오.',
+      '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하세요.',
     _ => throw ArgumentError.value(code, 'code', 'GitHub 결과 코드가 아니다'),
   };
 }

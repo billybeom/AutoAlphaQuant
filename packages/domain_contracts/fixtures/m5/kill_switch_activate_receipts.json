@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-19T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "command_id": "cmd_ks_01",
       "kind": "KILL_SWITCH_ACTIVATE",
       "state": "EXECUTED",
-      "state_label": "켜짐 — 신규 주문을 막았습니다",
+      "state_label": "켜짐: 신규 주문을 막았습니다",
       "requested_at": "2026-12-23T01:02:00Z",
       "expires_at": "2026-12-23T01:32:00Z",
       "nonce": "n_ks5d0e2a7b01",
@@ -27,7 +27,7 @@
       "command_id": "cmd_ks_02",
       "kind": "KILL_SWITCH_ACTIVATE",
       "state": "REQUESTED",
-      "state_label": "(합성) 요청됨 — 운영 폰이 받으면 막습니다",
+      "state_label": "(합성) 요청됨: 운영 폰이 받으면 막습니다",
       "requested_at": "2026-12-23T01:02:00Z",
       "expires_at": "2026-12-23T01:32:00Z",
       "nonce": "n_ks5d0e2a7b02",

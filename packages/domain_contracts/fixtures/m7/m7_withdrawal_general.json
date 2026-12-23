@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -48,7 +48,7 @@
           ]
         }
       ],
-      "costs": { "commission": "640", "tax": "1480", "total": "2120", "total_text": "약 2,120원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결 후 브로커 원장으로 대체됩니다." },
+      "costs": { "commission": "640", "tax": "1480", "total": "2120", "total_text": "약 2,120원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결되면 증권사에 기록된 금액으로 바뀝니다." },
       "after_tax": null,
       "preview_notice": "일반 계좌에서 먼저 인출하는 미리보기입니다.",
       "config_hash": "cfg_fake_0000000000000000"

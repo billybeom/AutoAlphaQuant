@@ -192,7 +192,7 @@ void main() {
         'PW-SEAS-A-IN-2025-10-31',
         'SEASONAL_WINDOW',
         '2025-10-31',
-        '10월 계절 A 진입 분할 집행',
+        '10월 계절 A 진입 나눠서 주문',
         'PLANNED',
       ),
     );
@@ -292,7 +292,7 @@ void main() {
     final Row w = db.select('SELECT * FROM planned_work').single;
     expect(
       (w['work_id'], w['due_by'], w['one_line']),
-      ('PW-SEAS-A-OUT-2026-04-30', '2026-04-30', '4월 계절 A 청산 분할 집행'),
+      ('PW-SEAS-A-OUT-2026-04-30', '2026-04-30', '4월 계절 A 청산 나눠서 주문'),
     );
     expect(
       db

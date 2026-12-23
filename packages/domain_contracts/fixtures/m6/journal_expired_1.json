@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-04T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -32,7 +32,7 @@
       "commission_text": "0원",
       "tax_text": "0원",
       "status": "EXPIRED",
-      "status_label": "마감 실효 · 다음 거래일로 이월",
+      "status_label": "장 마감으로 주문 만료 · 다음 거래일로 넘김",
       "status_tone": "NEUTRAL",
       "visibility": "SETTLED",
       "visibility_label": "확정",
@@ -48,7 +48,7 @@
       "backdate": { "trade_date": "2026-08-28", "authored_at": "2026-08-28T07:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-28", "crosses_closed_period": false },
       "cost_source": "ESTIMATED",
       "cost_source_label": "추정치",
-      "origin_label": "브로커 체결",
+      "origin_label": "증권사 체결",
       "rebalance_event_id": null,
       "detail_deep_link": "aaq://journal/decision/d_20260828_b_21",
       "as_of": { "observed_at": "2026-08-28T07:40:00Z", "trade_date": "2026-08-28", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 2026-08-28 16:40" }

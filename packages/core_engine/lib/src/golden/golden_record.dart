@@ -36,10 +36,10 @@ const String kGoldenReconPrefix = 'gv-';
 /// 골든 셀프테스트 글자(엔진).
 abstract final class GoldenSelfTestTexts {
   /// 카드 제목.
-  static const String title = '골든벡터 셀프테스트';
+  static const String title = '계산 자가 검사';
 
   /// 실행기 «전량» 전 · 자산을 읽기 전.
-  static const String pending = '골든벡터 판정 보류';
+  static const String pending = '계산 검사 판정 보류';
 
   /// [pending] 요약.
   static const String pendingSummary = '실행기를 준비하는 중이라 아직 돌릴 수 없습니다.';
@@ -63,17 +63,17 @@ abstract final class GoldenSelfTestTexts {
   static const String failed = '불일치';
 
   /// 실행 버튼.
-  static const String runLabel = '골든벡터 실행';
+  static const String runLabel = '계산 자가 검사 실행';
 
   /// 결과 — 전량 통과.
-  static const String okHeadline = '골든벡터 셀프테스트를 전량 통과했습니다.';
+  static const String okHeadline = '계산 자가 검사를 모두 통과했습니다.';
 
   /// 실행하지 못함(자산 · 기록 실패 — 칸이 보여 준다 · 통과를 지어내지 않는다).
-  static const String runFailed = '골든벡터를 돌리지 못했습니다 — 다시 시도해 주세요.';
+  static const String runFailed = '계산 자가 검사를 하지 못했습니다. 다시 시도해 주세요.';
 
   /// 결과 — 불일치.
   static const String actHeadline =
-      '골든벡터 셀프테스트에서 불일치가 나왔습니다. 실전 전환과 업데이트를 멈추고 확인해 주세요.';
+      '계산 자가 검사에서 불일치가 나왔습니다. 실전 전환과 업데이트를 멈추고 확인해 주세요.';
 }
 
 String _two(int v) => v.toString().padLeft(2, '0');

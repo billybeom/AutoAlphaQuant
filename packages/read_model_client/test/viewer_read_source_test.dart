@@ -1150,7 +1150,7 @@ void main() {
         for (final http.Response Function(http.Request) f
             in <http.Response Function(http.Request)>[
               (http.Request r) => throw http.ClientException('끊김', r.url),
-              (http.Request r) => throw FormatException('꼴', '${r.url}'),
+              (http.Request r) => throw FormatException('형식', '${r.url}'),
               (http.Request r) => throw ArgumentError('${r.url}'),
               (http.Request r) => throw StateError('${r.headers}'),
               (http.Request r) => FakePostgrest.error(401, '${r.url}'),

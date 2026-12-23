@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -60,7 +60,7 @@
         { "date": "2026-08-28", "label": "8/28(금)" },
         { "date": "2026-08-31", "label": "8/31(월)" }
       ],
-      "skip_notice_text": "이 안내는 오늘로 닫히고, 다음 배치는 지금 보유 상태로 다시 계산합니다",
+      "skip_notice_text": "이 안내는 오늘로 닫히고, 다음 작업은 지금 보유 상태로 다시 계산합니다",
       "as_of": {
         "observed_at": "2026-08-27T09:00:00Z",
         "trade_date": "2026-08-27",

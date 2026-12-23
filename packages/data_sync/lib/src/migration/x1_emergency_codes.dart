@@ -10,4 +10,4 @@ export 'package:core_engine/core_engine.dart'
 /// 🆕 비상 선언 결정 행의 `decision_log.reason`(엔진 문구 · kind `SAFETY` · 사유 코드 계약 `X1_EMERGENCY_DECLARED` · 결정 id = sim 회수 행의
 /// `decision_id`(`X1EMG-<명령 id>` · R244 W6)) — 복원한 원장에 같은 id 로 1행(계약 v1.37 K326).
 const String kX1EmergencyDeclaredReason =
-    '기기 비상 복원 — 종이 복구 코드로 리스 회수 · 바깥 백업에서 복원';
+    '기기 비상 복원: 종이 복구 코드로 운영 권한 회수 · 외부 백업에서 복원';

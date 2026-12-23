@@ -561,7 +561,7 @@ void main() {
             nextRebalanceInSessions: 6,
           ),
         );
-        expect(n.text, '정상 · 마지막 대사 09:12 · 다음 리밸런싱 D-6');
+        expect(n.text, '정상 · 마지막 잔고 대조 09:12 · 다음 리밸런싱 D-6');
         expect(
           (n.channel, n.channel.id, n.level, n.link),
           (
@@ -579,7 +579,7 @@ void main() {
               level: UiLevel.ok,
             ),
           ).text,
-          '정상 · 대사 전',
+          '정상 · 잔고 대조 전',
         );
         expect(
           buildFgsNotice(
@@ -591,7 +591,7 @@ void main() {
               nextRebalanceInSessions: 0,
             ),
           ).text,
-          '정상 · 마지막 대사 09:12 · 오늘 리밸런싱',
+          '정상 · 마지막 잔고 대조 09:12 · 오늘 리밸런싱',
         );
       },
     );
@@ -602,11 +602,11 @@ void main() {
           runMode: RunMode.live,
           operatingMode: OperatingMode.autoTrade,
           level: UiLevel.act,
-          headline: '대사 불일치 — 주문 멈춤',
+          headline: '잔고 불일치: 주문 멈춤',
           lastReconAtUtc: recon,
         ),
       );
-      expect(n.text, '대사 불일치 — 주문 멈춤 · 마지막 대사 09:12');
+      expect(n.text, '잔고 불일치: 주문 멈춤 · 마지막 잔고 대조 09:12');
       expect(
         (n.channel, n.link),
         (FgsChannel.opsStatus, AppRoutes.alertsInbox),
@@ -651,7 +651,7 @@ void main() {
           runMode: RunMode.live,
           operatingMode: OperatingMode.autoTrade,
           level: UiLevel.blocked,
-          headline: '결과 불명 주문',
+          headline: '결과 모름 주문',
           p0AlertId: 'al/1',
         ),
       );

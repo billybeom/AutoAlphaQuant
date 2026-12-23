@@ -119,9 +119,9 @@ void main() {
       expect(
         ledgerDiffRowOf(_diff('b', status: DiffStatus.resolved, detected: _now))
             .statusLabel,
-        '해소됨',
+        '해결됨',
       );
-      expect(statusLabelOf(DiffStatus.accepted, null), '받아들임');
+      expect(statusLabelOf(DiffStatus.accepted, null), '차이 인정');
       // 닫힌 차단 행 = 조치 링크 없음.
       expect(
         ledgerDiffRowOf(_diff('c', status: DiffStatus.resolved, detected: _now))
@@ -361,7 +361,7 @@ void main() {
             const BrokerReconSummary(reconRan: false),
           ),
         ),
-        ('NOT_CHECKED', '아직 대사 전 — 점검 안 함', UiLevel.info, false),
+        ('NOT_CHECKED', '아직 대조 전 · 점검 안 함', UiLevel.info, false),
       );
       String mis(Set<LedgerAxis> a) => brokerCellOf(
         OperatingMode.autoTrade,
@@ -399,7 +399,7 @@ void main() {
             ),
           ),
         ),
-        ('UNAVAILABLE', '대사하지 못했습니다', UiLevel.watch, true),
+        ('UNAVAILABLE', '증권사 잔고와 대조하지 못했습니다', UiLevel.watch, true),
       );
       expect(
         c(
@@ -408,7 +408,7 @@ void main() {
             const BrokerReconSummary(reconRan: true, openObservational: true),
           ),
         ),
-        ('CASH_OBSERVED', '현금이 기록과 다릅니다(관측)', UiLevel.watch, true),
+        ('CASH_OBSERVED', '현금이 기록과 다릅니다(참고)', UiLevel.watch, true),
       );
       expect(c(brokerCellOf(OperatingMode.autoTrade, ran)), (
         'OK',
@@ -426,7 +426,7 @@ void main() {
             const DerivedPairSummary(connected: false),
           ),
         ),
-        ('NOT_CHECKED', '아직 연결 전 — 점검 안 함', UiLevel.info, false),
+        ('NOT_CHECKED', '아직 연결 전: 점검 안 함', UiLevel.info, false),
       );
       DiagnosticCell d(LedgerPair p, List<List<String>> open) => derivedCellOf(
         p,
@@ -444,7 +444,7 @@ void main() {
             <String>['ARCHIVE_LAG'],
           ]),
         ),
-        ('LAG', '아카이브가 뒤처집니다', UiLevel.watch, true),
+        ('LAG', '보관 기록이 뒤처집니다', UiLevel.watch, true),
       );
       expect(
         c(
@@ -546,7 +546,7 @@ void main() {
               LedgerPair.canonGithub: open('ARCHIVE_LAG'),
             },
           ),
-          '다섯 칸 중 한 칸이 뒤처집니다. 파생 불일치는 주문을 막지 않습니다.',
+          '다섯 칸 중 한 칸이 뒤처집니다. 사본의 차이는 주문을 막지 않습니다.',
         ),
         (
           vm(
@@ -557,7 +557,7 @@ void main() {
             ),
             none,
           ),
-          '다섯 칸 중 한 칸을 확인해 주십시오.',
+          '다섯 칸 중 한 칸을 확인해 주세요.',
         ),
         (
           vm(
@@ -571,7 +571,7 @@ void main() {
               LedgerPair.canonSupabase: open('PUSH_LAG'),
             },
           ),
-          '다섯 칸 중 두 칸이 어긋납니다. 파생 불일치는 주문을 막지 않습니다.',
+          '다섯 칸 중 두 칸이 어긋납니다. 사본의 차이는 주문을 막지 않습니다.',
         ),
         (
           vm(
@@ -664,7 +664,7 @@ void main() {
         DateTime.utc(2026, 9, 1),
       );
       expect(routeOf(DiffSeverity.blocking), RepairRoute.approval);
-      expect(routeLabelOf(RepairRoute.x1Emergency), '긴급 경로');
+      expect(routeLabelOf(RepairRoute.x1Emergency), '긴급 절차');
       expect(severityLabelOf(DiffSeverity.blocking), '주문 차단');
     });
 

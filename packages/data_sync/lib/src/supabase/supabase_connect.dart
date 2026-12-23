@@ -27,16 +27,15 @@ abstract final class SupabaseConnectText {
 
   /// 입력 문제 6.
   static String input(SupabaseInputProblem p) => switch (p) {
-    SupabaseInputProblem.empty => '주소와 키를 모두 붙여 넣으십시오.',
-    SupabaseInputProblem.whitespace => '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하십시오.',
+    SupabaseInputProblem.empty => '주소와 키를 모두 붙여 넣으세요.',
+    SupabaseInputProblem.whitespace => '붙여 넣은 값에 빈칸이나 따옴표가 섞였습니다. 다시 복사하세요.',
     SupabaseInputProblem.notProjectUrl =>
-      '프로젝트 주소 꼴이 아닙니다. 설정 화면의 주소를 그대로 복사하십시오.',
-    SupabaseInputProblem.secretKey =>
-      '비밀 키는 앱에 넣지 않습니다. publishable 키를 복사하십시오.',
+      '프로젝트 주소 형식이 아닙니다. 설정 화면의 주소를 그대로 복사하세요.',
+    SupabaseInputProblem.secretKey => '비밀 키는 앱에 넣지 않습니다. publishable 키를 복사하세요.',
     SupabaseInputProblem.serviceRoleKey =>
-      'service_role 키는 앱에 넣지 않습니다. publishable 키를 복사하십시오.',
+      'service_role 키는 앱에 넣지 않습니다. publishable 키를 복사하세요.',
     SupabaseInputProblem.notPublishableKey =>
-      '공개 키 꼴이 아닙니다. publishable 키를 그대로 복사하십시오.',
+      '공개 키 형식이 아닙니다. publishable 키를 그대로 복사하세요.',
   };
 }
 
@@ -72,31 +71,31 @@ SupabaseConnectOutcome supabaseTimeOutcome(SupabaseTimeFailure f) =>
     switch (f) {
       SupabaseTimeFailure.unauthorized => (
         level: UiLevel.blocked,
-        headline: '키가 거절되었습니다. 설정 화면에서 키를 다시 확인하십시오.',
+        headline: '키가 거절되었습니다. 설정 화면에서 키를 다시 확인하세요.',
         reasonCode: f.wire,
         retryable: false,
       ),
       SupabaseTimeFailure.server => (
         level: UiLevel.watch,
-        headline: '서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하십시오.',
+        headline: '서버가 응답하지 못했습니다. 잠시 뒤 다시 확인하세요.',
         reasonCode: f.wire,
         retryable: true,
       ),
       SupabaseTimeFailure.badResponse => (
         level: UiLevel.blocked,
-        headline: '예상하지 못한 응답입니다. 주소를 다시 확인하십시오.',
+        headline: '예상하지 못한 응답입니다. 주소를 다시 확인하세요.',
         reasonCode: f.wire,
         retryable: false,
       ),
       SupabaseTimeFailure.noDate => (
         level: UiLevel.blocked,
-        headline: '서버 시각을 읽지 못했습니다. 잠시 뒤 다시 확인하십시오.',
+        headline: '서버 시각을 읽지 못했습니다. 잠시 뒤 다시 확인하세요.',
         reasonCode: f.wire,
         retryable: true,
       ),
       SupabaseTimeFailure.network => (
         level: UiLevel.watch,
-        headline: '연결되지 않았습니다. 망을 확인한 뒤 다시 확인하십시오.',
+        headline: '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 확인하세요.',
         reasonCode: f.wire,
         retryable: true,
       ),
@@ -141,8 +140,8 @@ const SupabaseConnectOutcome kSupabaseSignInOk = (
 const SupabaseConnectOutcome kSupabaseSignupOpen = (
   level: UiLevel.blocked,
   headline:
-      '로그인했지만 이 Supabase 프로젝트는 누구나 가입할 수 있게 열려 있습니다. '
-      'Authentication 설정에서 새 사용자 가입(Allow new users to sign up)을 끈 뒤 다시 로그인하십시오.',
+      '로그인했지만 이 Supabase 프로젝트는 누구나 가입할 수 있게 열려 있습니다. Authentication '
+      '설정에서 새 사용자 가입(Allow new users to sign up)을 끈 뒤 다시 로그인하세요.',
   reasonCode: SupabaseSignupResultCodes.signupOpen,
   retryable: true,
 );
@@ -162,42 +161,42 @@ SupabaseConnectOutcome supabaseSignInOutcome(SupabaseAuthFailure f) {
   return switch (f) {
     SupabaseAuthFailure.badInput => row(
       UiLevel.blocked,
-      '이메일과 비밀번호를 모두 붙여 넣으십시오.',
+      '이메일과 비밀번호를 모두 붙여 넣으세요.',
       false,
     ),
     SupabaseAuthFailure.invalidCredentials => row(
       UiLevel.blocked,
-      '이메일 또는 비밀번호가 맞지 않습니다. 비밀번호 관리자의 값을 다시 확인하십시오.',
+      '이메일 또는 비밀번호가 맞지 않습니다. 비밀번호 관리자의 값을 다시 확인하세요.',
       false,
     ),
     SupabaseAuthFailure.rateLimited => row(
       UiLevel.watch,
-      '시도가 너무 잦습니다. 잠시 뒤 다시 로그인하십시오.',
+      '시도가 너무 잦습니다. 잠시 뒤 다시 로그인하세요.',
       true,
     ),
     SupabaseAuthFailure.vault => row(
       UiLevel.blocked,
-      '로그인 상태를 이 기기에 저장하지 못했습니다. 다시 로그인하십시오.',
+      '로그인 상태를 이 기기에 저장하지 못했습니다. 다시 로그인하세요.',
       false,
     ),
     SupabaseAuthFailure.unauthorized => row(
       UiLevel.blocked,
-      '연결 키가 거절되었습니다. 연결 단계를 다시 확인하십시오.',
+      '연결 키가 거절되었습니다. 연결 단계를 다시 확인하세요.',
       false,
     ),
     SupabaseAuthFailure.server => row(
       UiLevel.watch,
-      '서버가 응답하지 못했습니다. 잠시 뒤 다시 로그인하십시오.',
+      '서버가 응답하지 못했습니다. 잠시 뒤 다시 로그인하세요.',
       true,
     ),
     SupabaseAuthFailure.badResponse => row(
       UiLevel.blocked,
-      '예상하지 못한 응답입니다. 잠시 뒤 다시 로그인하십시오.',
+      '예상하지 못한 응답입니다. 잠시 뒤 다시 로그인하세요.',
       false,
     ),
     SupabaseAuthFailure.network => row(
       UiLevel.watch,
-      '연결되지 않았습니다. 망을 확인한 뒤 다시 로그인하십시오.',
+      '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 로그인하세요.',
       true,
     ),
     SupabaseAuthFailure.notConfigured ||

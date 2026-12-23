@@ -13,29 +13,30 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 /// 🔴 이 위젯의 글자(조립 앱 몫 — 계약 VM 밖의 플랫폼 칸).
 abstract final class SupabaseSqlLabels {
   /// 제목(판).
-  static String title(String edition) => 'SQL 전문 · 판 $edition';
+  static String title(String edition) => 'SQL 전체 · 버전 $edition';
 
   /// 안내.
   static const String guide =
-      'Supabase 대시보드의 SQL Editor 에 전문을 그대로 붙여 넣고 Run 을 한 번 누르십시오. '
-      '아래에서 로그인해 두면 이 화면이 스스로 확인합니다(1분마다).';
+      'Supabase 대시보드의 SQL Editor에 전문을 그대로 붙여 넣고 Run을 한 번 누르세요. 아래에서 '
+      '로그인해 두면 이 화면이 스스로 확인합니다(1분마다).';
 
   /// PC 에서 할 때.
   static const String pc =
-      'PC 에서 하려면 앱 저장소의 packages/data_sync/sql/supabase_bootstrap_full.sql 을 쓰십시오. '
-      '첫 줄의 판이 위와 같아야 합니다.';
+      'PC에서 하려면 앱 저장소의 '
+      'packages/data_sync/sql/supabase_bootstrap_full.sql을 쓰세요. 첫 줄의 '
+      '버전이 위와 같아야 합니다.';
 
   /// 복사 버튼.
-  static const String copy = 'SQL 전문 복사';
+  static const String copy = 'SQL 전체 복사';
 
   /// 복사함.
   static const String copied = '복사했습니다.';
 
   /// 복사 실패.
-  static const String failed = '복사하지 못했습니다 — 다시 누르십시오.';
+  static const String failed = '복사하지 못했습니다. 다시 누르세요.';
 
   /// 미완 판.
-  static const String incomplete = '이 앱에 담긴 SQL 이 아직 완성되지 않았습니다 — 붙여 넣지 마십시오.';
+  static const String incomplete = '이 앱에 들어 있는 SQL은 아직 완성되지 않았습니다. 붙여 넣지 마세요.';
 }
 
 /// o_07 ① SQL 전문 칸.

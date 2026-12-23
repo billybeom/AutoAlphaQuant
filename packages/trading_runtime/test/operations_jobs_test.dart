@@ -57,26 +57,26 @@ void main() {
     for (final JobRow r in rs) {
       expect(
         (r.statusCode, r.stateLabel, r.level, r.lastRunText, r.detailLine),
-        ('NONE', '아직 없음', UiLevel.info, '아직 돈 적 없음', null),
+        ('NONE', '아직 없음', UiLevel.info, '아직 실행한 적 없음', null),
       );
     }
   });
 
   test('🔴 일정 글자 = 잡 표 주기 · 시각 · 유예(새 숫자 0 · 표본 꼴)', () {
     final List<JobRow> rs = rows(const <String, List<JobRunEntry>>{});
-    expect(row(rs, 'kr_order').scheduleText, '평일 09:10 · 유예 1시간');
-    expect(row(rs, 'daily_reconcile').scheduleText, '평일 07:00 · 유예 2시간');
+    expect(row(rs, 'kr_order').scheduleText, '평일 09:10 · 허용 지연 1시간');
+    expect(row(rs, 'daily_reconcile').scheduleText, '평일 07:00 · 허용 지연 2시간');
     expect(
       row(rs, 'monthly_rebalance').scheduleText,
-      '월말 다음 거래일 08:00 · 유예 1시간',
+      '월말 다음 거래일 08:00 · 허용 지연 1시간',
     );
-    expect(row(rs, 'us_data').scheduleText, '미국 거래일 다음 날 07:30 · 유예 2시간');
+    expect(row(rs, 'us_data').scheduleText, '미국 거래일 다음 날 07:30 · 허용 지연 2시간');
     expect(
       operationsScheduleTextOf(
         jobSpecOf('kr_order'),
         grace: const Duration(minutes: 45),
       ),
-      '평일 09:10 · 유예 45분',
+      '평일 09:10 · 허용 지연 45분',
     );
   });
 
@@ -129,7 +129,7 @@ void main() {
     final JobRow b = row(rs, 'kr_order');
     expect(
       (b.statusCode, b.stateLabel, b.level, b.lastRunText),
-      ('LATE', '지연 — 성공', UiLevel.watch, '오늘 10:31 끝남'),
+      ('LATE', '지연: 성공', UiLevel.watch, '오늘 10:31 끝남'),
     );
     final JobRow c = row(rs, 'daily_data');
     expect(
@@ -145,7 +145,7 @@ void main() {
     final JobRow d = row(rs, 'us_data');
     expect(
       (d.statusCode, d.stateLabel, d.level, d.lastRunText),
-      ('HOLIDAY', '휴장', UiLevel.info, '오늘 07:30 — 휴장이라 본체를 돌리지 않았습니다'),
+      ('HOLIDAY', '휴장', UiLevel.info, '오늘 07:30: 휴장일이라 작업하지 않았습니다'),
     );
   });
 

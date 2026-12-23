@@ -481,7 +481,7 @@ void main() {
         expect(
           h,
           endsWith(
-            '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.',
+            '같은 QR 코드를 다시 비추세요. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추세요.',
           ),
           reason: code,
         );
@@ -493,7 +493,7 @@ void main() {
         PairingQrResultCodes.invalid,
       }) {
         final String h = ViewerPairingText.failed(code).headline;
-        expect(h, endsWith('운영 폰에서 QR 코드를 새로 띄워 비추십시오.'), reason: code);
+        expect(h, endsWith('운영 폰에서 QR 코드를 새로 띄워 비추세요.'), reason: code);
         expect(h, isNot(contains('같은 QR')), reason: code);
       }
       expect(

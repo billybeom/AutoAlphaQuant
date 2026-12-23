@@ -730,7 +730,7 @@ void main() {
         _statusRow(
           sent.commandId,
           'REJECTED',
-          label: '거부됨 — 엔진',
+          label: '거부됨: 앱',
           code: CommandContextRejectCodes.runModeMismatch,
         ),
       ]);

@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-19T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,11 +17,11 @@
       "state_label": "킬스위치 꺼짐",
       "level": "OK",
       "activated_text": null,
-      "activate_label": "킬스위치 켜기 — 신규 주문을 바로 막습니다",
+      "activate_label": "킬스위치 켜기: 신규 주문을 바로 막습니다",
       "path_lines": [
-        "이 폰: 이 버튼 — 네트워크를 기다리지 않고 막습니다",
-        "다른 기기: 뷰어·웹의 킬스위치 — 서버 명령으로 막습니다",
-        "기기를 쓸 수 없을 때: 긴급정지 카드 절차"
+        "이 폰: 이 버튼을 누르면 인터넷 연결과 상관없이 바로 막습니다",
+        "다른 기기: 조회 기기나 웹의 킬스위치를 누르면 서버를 거쳐 막습니다",
+        "기기를 쓸 수 없을 때: 긴급 정지 카드 절차를 따릅니다"
       ],
       "cancel_headline": null,
       "cancel_rows": [],

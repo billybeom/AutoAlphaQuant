@@ -340,7 +340,7 @@ void main() {
         (UiLevel.blocked, 'SUPABASE_SIGNUP_OPEN', true),
       );
       expect(open.headline, contains('누구나 가입할 수 있게 열려 있습니다'));
-      expect(open.headline, contains('다시 로그인하십시오'));
+      expect(open.headline, contains('다시 로그인하세요'));
       expect(open.headline, isNot(contains(RegExp(r'\d|SUPABASE_'))));
     });
 

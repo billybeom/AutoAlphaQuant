@@ -180,7 +180,7 @@ void main() {
           )
           .single;
       expect(b['cleared_by'], kResumeClearedBy);
-      expect(r.items.single.verdictLabel, '재판정 값으로 집행 예정');
+      expect(r.items.single.verdictLabel, '다시 판정한 값으로 주문 예정');
       // 다시 돌리면 = 갭 그대로지만 열린 회차 0 · 플래그 0 → 새 회차(이미 끝난 항목은 건드리지 않음).
       final ResumeJobReport again = await job().run(_today);
       expect(again.resumeRunId, 'RR-2026-11-13-2');
@@ -223,7 +223,7 @@ void main() {
       db.select('SELECT state FROM planned_work').single['state'],
       'BLOCKED',
     );
-    expect(r.items.single.reevaluatedLine, '관찰 회차라 다음 회차에 재판정합니다');
+    expect(r.items.single.reevaluatedLine, '지금은 관찰만 하므로 다음 회차에 다시 판정합니다');
     expect(
       (r.flagReleased, flag(), r.haltReason),
       (false, true, ResumeReasonCodes.observing),
@@ -232,7 +232,7 @@ void main() {
       kResumeTradingHaltedAlertCode,
       kResumeDataGapAlertCode,
     });
-    expect(r.headline, endsWith('관찰 회차라 발주하지 않습니다.'));
+    expect(r.headline, endsWith('지금은 관찰만 하므로 주문하지 않습니다.'));
     expect(run1()['finished_at'], isNotNull);
   });
 
@@ -313,7 +313,7 @@ void main() {
         'p',
         'r',
         'EXECUTED_AS_REEVALUATED',
-        '재판정 값으로 집행 예정',
+        '다시 판정한 값으로 주문 예정',
         'REEVALUATED',
       ],
     );
@@ -557,7 +557,7 @@ void main() {
     for (final (String name, void Function() block)
         in <(String, void Function())>[
           (
-            '차단 플래그',
+            '차단 표시',
             () => db.execute(
               "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', 'x', 'y')",
             ),
@@ -570,7 +570,7 @@ void main() {
             ),
           ),
           (
-            '차단기 정지 STOPPED — 사람이 풀 때까지',
+            '차단기 정지 STOPPED: 사람이 풀 때까지',
             () => db.execute(
               'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, '
               "drawdown, mode, breaker_level) VALUES ('2026-11-02', 1, 1, 0, 1, 0, 'SIM_INTERNAL', 'STOPPED')",
@@ -1079,7 +1079,7 @@ void main() {
     final ResumeGateRow after = row();
     expect(
       (after.reasonCode, after.reasonLabel, after.level),
-      (ResumeItemReasonCodes.humanReduced, '직접 축소 진입을 골랐습니다', UiLevel.info),
+      (ResumeItemReasonCodes.humanReduced, '직접 줄여서 진입을 골랐습니다', UiLevel.info),
     );
     expect(after.actions, isEmpty);
     // 같은 행 두 번 = 이미 결정(재개 실행기 위임과 같은 코드).
@@ -1219,7 +1219,7 @@ void main() {
       expect(rep.headline, r.headline);
       expect(
         (rep.mode, rep.gapTradingDays, rep.phase, rep.modeLabel),
-        (ResumeMode.conservative, 4, ResumePhase.r8, '4거래일 미실행 — 보수'),
+        (ResumeMode.conservative, 4, ResumePhase.r8, '4거래일 미실행: 보수'),
       );
       expect(rep.finishedAt, isNotNull);
       final DataGapRow g = rep.unrecoverableGaps.single;
@@ -1229,7 +1229,7 @@ void main() {
           'equity_snapshot',
           false,
           'RESUME_GAP',
-          '11월 9일~11월 12일 평가액 스냅샷 없음 — 복구 불가',
+          '11월 9일~11월 12일 평가액 기록 없음: 복구할 수 없음',
         ),
       );
     });
@@ -1304,7 +1304,7 @@ void main() {
         expect(
           status().resumeLine(_today),
           const LinkAction(
-            label: '마지막 성공 거래일 D+0 · 대기 작업 없음',
+            label: '마지막으로 정상 작동한 날부터 0거래일 지남 · 대기 작업 없음',
             deepLink: AppRoutes.x2ResumeReport,
           ),
         );
@@ -1329,9 +1329,15 @@ void main() {
           verdictCode: VerdictCodes.superseded,
         );
         await lastSuccess('2026-11-06');
-        expect(status().resumeLine(_today)!.label, '마지막 성공 거래일 D+0 · 대기 작업 2건');
+        expect(
+          status().resumeLine(_today)!.label,
+          '마지막으로 정상 작동한 날부터 0거래일 지남 · 대기 작업 2건',
+        );
         db.execute("DELETE FROM job_run WHERE session_day = '2026-11-12'");
-        expect(status().resumeLine(_today)!.label, '마지막 성공 거래일 D+4 · 대기 작업 2건');
+        expect(
+          status().resumeLine(_today)!.label,
+          '마지막으로 정상 작동한 날부터 4거래일 지남 · 대기 작업 2건',
+        );
       },
     );
 

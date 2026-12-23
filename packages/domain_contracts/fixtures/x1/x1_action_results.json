@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -62,7 +62,7 @@
       "action_run_id": "ar_x1_06",
       "id": "X1_PLAN_ABORT",
       "level": "BLOCKED",
-      "headline": "(합성) 강등 뒤에는 되돌릴 수 없습니다",
+      "headline": "(합성) 운영 권한을 내려놓은 뒤에는 되돌릴 수 없습니다",
       "reason_code": "X1_PAST_NO_RETURN",
       "handoff_route": null,
       "retryable": false
@@ -98,7 +98,7 @@
       "action_run_id": "ar_x1_10",
       "id": "X1_REISSUE_RECORD",
       "level": "BLOCKED",
-      "headline": "(합성) 옛 키를 다시 쓸 수 없습니다 — 새로 발급하십시오",
+      "headline": "(합성) 예전 키를 다시 쓸 수 없습니다. 새로 발급하세요.",
       "reason_code": "KEY_REUSED",
       "handoff_route": null,
       "retryable": false
@@ -116,7 +116,7 @@
       "action_run_id": "ar_x1_12",
       "id": "X1_RECOVERY_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 골든 자가시험이 실패했습니다",
+      "headline": "(합성) 계산 자가 검사에 실패했습니다",
       "reason_code": "X1_GOLDEN_FAILED",
       "handoff_route": null,
       "retryable": false
@@ -134,7 +134,7 @@
       "action_run_id": "ar_x1_14",
       "id": "X1_RECOVERY_STEP",
       "level": "BLOCKED",
-      "headline": "(합성) 생체 확인을 쓸 수 없습니다",
+      "headline": "(합성) 생체 인증을 쓸 수 없습니다",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false

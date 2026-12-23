@@ -147,7 +147,7 @@ void main() {
     final CommandReceipt unknown = await api.acknowledgeAlert('al_nope');
     expect(
       (unknown.state, unknown.rejectReasonCode, unknown.stateLabel),
-      (CommandState.rejected, 'INPUT_INVALID', '거부됨 — INPUT_INVALID'),
+      (CommandState.rejected, 'INPUT_INVALID', '거부됨: INPUT_INVALID'),
     );
     final String p2 = await raise(AlertCodes.contributionChanged);
     final CommandReceipt noLadder = await api.acknowledgeAlert(p2);

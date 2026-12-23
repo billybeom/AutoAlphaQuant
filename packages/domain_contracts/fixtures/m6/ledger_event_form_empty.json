@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-12-23T03:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -21,7 +21,7 @@
   "rows": [
     {
       "title_text": "입출금 · 분배금 기록",
-      "notice_text": "매매가 아닌데 계좌 현금이 바뀐 일을 적는 자리입니다. 증권사 앱의 거래내역을 보고 적으십시오. 입금은 입금 계획 화면에서 등록합니다.",
+      "notice_text": "매매가 아닌데 계좌 현금이 바뀐 일을 적는 자리입니다. 증권사 앱의 거래내역을 보고 적으세요. 입금은 입금 계획 화면에서 등록합니다.",
       "kinds": [
         {
           "kind": "WITHDRAWAL",
@@ -35,10 +35,10 @@
         {
           "kind": "DISTRIBUTION",
           "label": "분배금",
-          "hint_text": "ETF 분배금입니다. 세금을 떼기 전 금액을 적고, 떼인 세금이 있으면 따로 적으십시오.",
+          "hint_text": "ETF 분배금입니다. 세금을 떼기 전 금액을 적고, 떼인 세금이 있으면 따로 적으세요.",
           "date_label": "분배금이 들어온 날",
           "amount_label": "세금 떼기 전 금액(원)",
-          "tax_label": "떼인 세금(원) · 모르면 비워 두십시오",
+          "tax_label": "떼인 세금(원) · 모르면 비워 두세요",
           "symbol_label": "종목"
         },
         {
@@ -158,8 +158,8 @@
           "label": "12월 1일(화)"
         }
       ],
-      "date_hint_text": "휴장일에 움직인 돈은 그다음 거래일로 적으십시오.",
-      "submit_label": "원장에 적기",
+      "date_hint_text": "휴장일에 움직인 돈은 그다음 거래일로 적으세요.",
+      "submit_label": "장부에 적기",
       "recent_title": "최근 기록",
       "recent": [],
       "recent_empty_label": "아직 적은 기록이 없습니다",

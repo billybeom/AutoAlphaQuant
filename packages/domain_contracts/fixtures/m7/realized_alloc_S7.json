@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-09-06T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,12 +17,12 @@
       "sleeve": "A",
       "sleeve_label": "슬리브 A",
       "basis": "ACCOUNTING",
-      "engine_column_note": "엔진 열에서는 POT 를 A 에 합산해 봅니다.",
+      "engine_column_note": "앱 열에서는 POT를 A에 합산해 봅니다.",
       "deployed_text": "1,340만원",
       "parking_text": "660만원",
       "deployed_ratio": 0.67,
       "parking_ratio": 0.33,
-      "parking_note_text": "계절 게이트 판정 전이라 파킹에 남아 있습니다.",
+      "parking_note_text": "계절 조건 판정 전이라 파킹에 남아 있습니다.",
       "tranche_state_text": "트랜치 2/3 진행 중",
       "deployed_pct_text": "13.4%",
       "parking_pct_text": "6.6%"
@@ -54,10 +54,10 @@
     },
     {
       "sleeve": "POT",
-      "sleeve_label": "POT 서브북 (A 하위)",
+      "sleeve_label": "POT (슬리브 A에 포함)",
       "basis": "ACCOUNTING",
       "parent_sleeve": "A",
-      "engine_column_note": "회계상 POT 는 A 로 올라갑니다(03 §2-9-3).",
+      "engine_column_note": "POT는 슬리브 A에 넣어 계산합니다.",
       "deployed_text": "0원",
       "parking_text": "400만원",
       "deployed_ratio": 0.0,

@@ -110,10 +110,10 @@ void main() {
         rt,
         hasBody: wizardOnly,
       ).watchOperations().first;
-      expect(bare.statusChip.label, '모의 · 내부 가상 체결 · 자동 매매');
+      expect(bare.statusChip.label, '모의 · 앱 안에서 가상 체결 · 자동 매매');
       expect(
         (bare.mode.label, bare.mode.level, bare.mode.holdLabel),
-        ('모의 · 내부 가상 체결', UiLevel.info, null),
+        ('모의 · 앱 안에서 가상 체결', UiLevel.info, null),
       );
       expect(bare.mode.switchActions, isEmpty);
       expect(bare.mode.promotionAction, isNull);
@@ -121,7 +121,7 @@ void main() {
       expect(bare.ramp.emptyLabel, OperationsTexts.rampSimEmpty);
       expect(bare.jobs, hasLength(kJobTable.length));
       expect(bare.jobs.every((j) => j.statusCode == 'NONE'), isTrue);
-      expect(bare.control.stateLabel, startsWith('돌고 있음 — 다음 잡: 오늘 20:00 '));
+      expect(bare.control.stateLabel, startsWith('작동 중 · 다음 작업: 오늘 20:00 '));
       expect(bare.control.stopActions, isEmpty);
       expect(bare.control.startAction, isNull);
       expect(
@@ -167,10 +167,13 @@ void main() {
         );
         final OperationsVm vm = await repo.operations();
         expect((vm.mode.label, vm.mode.level), ('실전 · 관찰 중', UiLevel.watch));
-        expect(vm.mode.observation?.progressText, '무결 거래일 0/2');
+        expect(vm.mode.observation?.progressText, '정상 거래일 0/2');
         expect(vm.mode.promotionAction, isNull);
         expect(vm.trial, isNull);
-        expect(vm.statusChip.promotionLabel, '승격 불가 — 무결 거래일이 아직 모자랍니다(0/2)');
+        expect(
+          vm.statusChip.promotionLabel,
+          '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(0/2)',
+        );
         final SettingsHomeVm home = await repo.home();
         expect(home.statusChip, vm.statusChip);
         // 🆕 R301(미결 290) — 관찰 판정을 못 읽음(시차 없는 시각) = S05 는 오류 그대로 · S01 은 승격 줄만 없고 선다(길이 남는다).
@@ -229,7 +232,7 @@ void main() {
       final OperationsVm no = await OperatorSettingsRepository(rt).operations();
       expect(
         (no.control.stateLabel, no.control.level),
-        ('멈춤 — 기동 판정이 시작을 거부했습니다(SAF-405)', UiLevel.blocked),
+        ('멈춤: 시작 전 점검을 통과하지 못했습니다(SAF-405)', UiLevel.blocked),
       );
       final Database live = writeLiveMode(dir, clock);
       addTearDown(live.close);
@@ -243,7 +246,7 @@ void main() {
       expect(
         (ramp.ramp.levelLabel, ramp.ramp.level, ramp.ramp.dstNoticeText),
         (
-          'L2 · 15% — DST 주간이라 한 단계 낮춤(원래 L3)',
+          'L2 · 15%: 미국 서머타임 전환 주간이라 한 단계 낮춤(원래 L3)',
           UiLevel.watch,
           OperationsTexts.rampDstNotice,
         ),

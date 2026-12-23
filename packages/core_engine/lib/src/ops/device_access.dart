@@ -44,7 +44,7 @@ const Duration kDeviceAccessStaleAfter = Duration(hours: 26);
 const String kDeviceAccessNoViewers = '연결된 조회 전용 기기가 없습니다.';
 
 /// 기기 이전 링크 글자(표본).
-const String kDeviceAccessMigrationLabel = '기기 이전 · 강등 · 비상 복구';
+const String kDeviceAccessMigrationLabel = '기기 이전 · 비상 복구';
 
 /// 기기 화면 사실.
 class DeviceAccessFacts {
@@ -106,7 +106,7 @@ const String _statusActive = 'ACTIVE';
 const String _statusRevoked = 'REVOKED';
 
 String _viewerRevokeConfirm(String label) =>
-    '$label의 조회 연결을 지금 끊습니다. 즉시 조회가 차단되고, 다시 쓰려면 QR 로 새로 연결해야 합니다.';
+    '$label의 조회 연결을 지금 끊습니다. 즉시 조회가 차단되고, 다시 쓰려면 QR로 새로 연결해야 합니다.';
 
 /// 한국 시각 «MM-DD HH:MM»(해가 다르면 «YYYY-MM-DD HH:MM»).
 String _kstStamp(DateTime atUtc, DateTime nowUtc) {
@@ -139,7 +139,7 @@ DeviceListNotice? _viewerListNotice(
   if (f == null) return null;
   final (String todo, UiLevel level) = _viewerFailOf(f);
   final String head = heldAtUtc != null
-      ? '조회 기기 목록은 ${_kstStamp(heldAtUtc, nowUtc)} 에 읽은 것입니다. 지금은 읽지 못했습니다.'
+      ? '조회 기기 목록은 ${_kstStamp(heldAtUtc, nowUtc)}에 읽은 것입니다. 지금은 읽지 못했습니다.'
       : '조회 기기 목록을 읽지 못했습니다.';
   return DeviceListNotice(text: '$head $todo', level: level);
 }
@@ -151,23 +151,23 @@ DeviceListNotice? _viewerListNotice(
 ) => switch (v) {
   LeaseVerdict.valid => (
     '이 폰(운영)',
-    run == RunMode.simInternal ? '유효 — 이 폰 단독 리스(모의)' : '유효',
+    run == RunMode.simInternal ? '유효 · 이 폰이 혼자 운영(모의)' : '유효',
     UiLevel.ok,
     '사용 중',
     UiLevel.ok,
   ),
   LeaseVerdict.invalid => (
-    '없음 — 리스가 봉인됐습니다',
-    '무효 — 주문이 멈춰 있습니다',
+    '없음 · 운영 권한이 잠겼습니다',
+    '무효 · 주문이 멈춰 있습니다',
     UiLevel.blocked,
-    '주문 멈춤 — 리스 없음',
+    '주문 멈춤 · 운영 권한 없음',
     UiLevel.watch,
   ),
   LeaseVerdict.unknown => (
     '확인할 수 없음',
-    '확인 대기 — 최근 리스 확인 기록이 없습니다 · 주문 직전에 다시 확인하고, 확인되지 않으면 주문이 막힙니다',
+    '확인 대기: 최근에 운영 권한을 확인한 기록이 없습니다. 주문 직전에 다시 확인하고, 확인되지 않으면 주문을 막습니다.',
     UiLevel.blocked,
-    '주문 대기 — 리스를 확인할 수 없음',
+    '주문 대기 · 운영 권한을 확인할 수 없음',
     UiLevel.watch,
   ),
 };

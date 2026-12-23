@@ -119,7 +119,7 @@ void main() {
         EquityPoint('2026-08-07', 99), // 05 · 06 결측
       ], isSession: _weekday);
       expect(v.maxDdText, '최대 낙폭 −3.0% (결측 2거래일 제외)');
-      expect(v.asOf.label, '드로다운 기준 2026-08-07');
+      expect(v.asOf.label, '낙폭 기준 2026-08-07');
       expect(v.asOf.tradeDate, TradeDate('2026-08-07'));
       expect(v.asOf.observedAt, _now);
     });

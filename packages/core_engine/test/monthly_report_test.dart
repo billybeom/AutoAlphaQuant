@@ -17,8 +17,8 @@ final DateTime _gen = DateTime.utc(2026, 8, 31, 23); // KST 09-01 08:00(월 잡)
 const LedgerTrustBadge _trust = LedgerTrustBadge(
   grade: LedgerTrustGrade.reconciled,
   level: UiLevel.ok,
-  label: '대사 완료',
-  consequenceLine: '브로커 원장과 수량·현금이 맞습니다.',
+  label: '잔고 대조 완료',
+  consequenceLine: '증권사 기록과 수량·현금이 맞습니다.',
   lastVerifiedOn: TradeDate('2026-08-31'),
 );
 
@@ -169,7 +169,7 @@ void main() {
       expect(d2.valueText, '회계 기준 A 20.0% · B 42.0% · C 32.0%');
       expect(
         d2.noteText,
-        '21거래일 중 달러 노출 50% 넘은 날 18일 · 원화 유동성 1% 밑 0일 · 계측 없음 1일',
+        '21거래일 중 달러 노출 50% 넘은 날 18일 · 원화 유동성 1% 밑 0일 · 측정값 없음 1일',
       );
     });
 
@@ -190,7 +190,7 @@ void main() {
         monthlyExposureNoteOf(
           _tally(days: 22, usd: 3, krw: 2, none: const <(String, String)>[]),
         ),
-        '22거래일 중 달러 노출 50% 넘은 날 3일 · 원화 유동성 1% 밑 2일 · 계측 없음 0일',
+        '22거래일 중 달러 노출 50% 넘은 날 3일 · 원화 유동성 1% 밑 2일 · 측정값 없음 0일',
       );
     });
 
@@ -206,7 +206,7 @@ void main() {
             ),
           ),
         ),
-        '21거래일 중 달러 노출 60% 넘은 날 18일 · 원화 유동성 2.5% 밑 0일 · 계측 없음 1일',
+        '21거래일 중 달러 노출 60% 넘은 날 18일 · 원화 유동성 2.5% 밑 0일 · 측정값 없음 1일',
       );
     });
 
@@ -243,7 +243,7 @@ void main() {
       expect(identical(t.config, c), isTrue);
       expect(
         _d2(_report(tally: t)).noteText,
-        '4거래일 중 달러 노출 70% 넘은 날 2일 · 원화 유동성 5% 밑 1일 · 계측 없음 1일',
+        '4거래일 중 달러 노출 70% 넘은 날 2일 · 원화 유동성 5% 밑 1일 · 측정값 없음 1일',
       );
       final P0sExposureTally dflt = p0sMonthlyExposureTally(
         month: '2026-08',
@@ -305,7 +305,7 @@ void main() {
     test('🔴 목표 = 판정 보류 · 버튼 · 세후 · 미생성 고지 0 · 표본 글자', () {
       final MonthlyReport r = _report(allocation: _alloc, footnote: '전월 정정 1건');
       expect(r.yyyyMm, '2026-08');
-      expect(r.goalLine, '목표 경로 대비 판정을 보류합니다.');
+      expect(r.goalLine, '목표 경로와의 비교를 보류합니다.');
       expect(r.goalDeepLink, isNull);
       expect(r.afterTax, isNull);
       expect(r.pendingNoticeText, isNull);
@@ -316,7 +316,7 @@ void main() {
       expect(_report(views: 0).disclosureViewCountText, '이번 달 0번 열어 보셨습니다');
       expect(_report(noTally: true).backdateFootnote, isNull);
       // 03 §3 «산출 불가» 꼴 — 원천 없는 칸의 한 문장(R199).
-      expect(MonthlyReportTexts.notComputed, '산출 불가 — 아직 계산하지 않는 항목입니다');
+      expect(MonthlyReportTexts.notComputed, '아직 계산하지 않는 항목입니다');
     });
 
     test('🔴 생성 = 한국 날 · asOf = 생성 시각 · 월말 세션 · 26시간 · «리포트 기준»', () {
@@ -440,8 +440,8 @@ void main() {
         const EquityPoint('2026-08-19', 100),
         const EquityPoint('2026-08-20', 100),
       ], aug); // 결측 = 3 · 21 · 24 · 31
-      expect(item(r, 'A1_PERIOD_RETURN').valueText, '산출 불가 — 4거래일이 결측입니다');
-      expect(item(r, 'A1_PERIOD_RETURN').noteText, '8월 3일 · 21~31일 스냅샷이 없습니다.');
+      expect(item(r, 'A1_PERIOD_RETURN').valueText, '4거래일의 기록이 빠져 계산할 수 없습니다');
+      expect(item(r, 'A1_PERIOD_RETURN').noteText, '8월 3일 · 21~31일 기록이 없습니다.');
     });
 
     test('🔴 개시 날 앞 세션 = 결측 아님 · 개시가 이 달이면 A1 = 첫 점부터', () {
@@ -582,8 +582,8 @@ void main() {
         for (final String s in aug)
           if (s != '2026-08-05') EquityPoint(s, 100),
       ], aug);
-      expect(item(r, 'A1_PERIOD_RETURN').valueText, '산출 불가 — 1거래일이 결측입니다');
-      expect(item(r, 'A1_PERIOD_RETURN').noteText, '8월 5일 스냅샷이 없습니다.');
+      expect(item(r, 'A1_PERIOD_RETURN').valueText, '1거래일의 기록이 빠져 계산할 수 없습니다');
+      expect(item(r, 'A1_PERIOD_RETURN').noteText, '8월 5일 기록이 없습니다.');
       expect(
         item(r, 'C2_TIME_UNDER_WATER').valueText,
         MonthlyReportTexts.gapInHistory,
@@ -744,7 +744,7 @@ void main() {
         ]),
         'D4_DISCRETION_BUDGET',
       );
-      expect(a.valueText, '소진 — 12개월 4회 중 4회 사용');
+      expect(a.valueText, '소진: 12개월 4회 중 4회 사용');
       expect(a.noteText, '이번 달 1회 사용 · 다음 회복 2026-09-16');
       final ReportItem b = item(
         d4(const <String>[
@@ -756,7 +756,7 @@ void main() {
         ]),
         'D4_DISCRETION_BUDGET',
       );
-      expect(b.valueText, '소진 — 12개월 4회 중 5회 사용');
+      expect(b.valueText, '소진: 12개월 4회 중 5회 사용');
       expect(b.noteText, '이번 달 2회 사용 · 다음 회복 2027-01-11');
     });
 
@@ -798,7 +798,7 @@ void main() {
         e1(const <String>['ACTIVE'], 1),
         'E1_STRATEGY_STATE',
       ); // SELF_AUDIT_DUE = 표식
-      expect(m.valueText, '정상 · 차단 플래그 없음');
+      expect(m.valueText, '정상 · 차단 표시 없음');
       expect(m.noteText, isNull);
     });
 
@@ -811,8 +811,8 @@ void main() {
         ),
         'E1_STRATEGY_STATE',
       );
-      expect(a.valueText, '보호관찰 · 계층 B B2 · B3 충족 · 차단 플래그 2개');
-      expect(a.noteText, '브로커 원장과 어긋납니다 · 일지가 비어 있습니다');
+      expect(a.valueText, '보호관찰 · 계층 B B2 · B3 충족 · 차단 표시 2개');
+      expect(a.noteText, '증권사 기록과 어긋납니다 · 일지가 비어 있습니다');
       expect(
         item(
           e1(
@@ -822,7 +822,7 @@ void main() {
           ),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '정상 · 계층 B B1 충족 · 차단 플래그 없음',
+        '정상 · 계층 B B1 충족 · 차단 표시 없음',
       );
       expect(
         item(
@@ -833,7 +833,7 @@ void main() {
           ),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '정상 · 계층 B B2 충족 · 차단 플래그 없음',
+        '정상 · 계층 B B2 충족 · 차단 표시 없음',
       );
       expect(
         item(
@@ -844,7 +844,7 @@ void main() {
           ),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '정상 · 차단 플래그 없음',
+        '정상 · 차단 표시 없음',
       );
     });
 
@@ -853,8 +853,8 @@ void main() {
         e1(const <String>['ACTIVE'], 4),
         'E1_STRATEGY_STATE',
       );
-      expect(a.valueText, '정상 · 킬스위치 작동 중 · 차단 플래그 1개');
-      expect(a.noteText, '원장 무결성 점검이 필요합니다');
+      expect(a.valueText, '정상 · 킬스위치 작동 중 · 차단 표시 1개');
+      expect(a.noteText, '장부 점검이 필요합니다');
     });
 
     test('E1 가드 · 없음 = «산출 불가»', () {
@@ -879,21 +879,21 @@ void main() {
           e1(const <String>['RETIRED', 'RETIRED'], 0),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '은퇴 · 차단 플래그 없음',
+        '은퇴 · 차단 표시 없음',
       );
       expect(
         item(
           e1(const <String>['PROBATION', 'RETIRED'], 0),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '은퇴 · 차단 플래그 없음',
+        '은퇴 · 차단 표시 없음',
       );
       expect(
         item(
           e1(const <String>['ACTIVE', 'PROBATION'], 0),
           'E1_STRATEGY_STATE',
         ).valueText,
-        '보호관찰 · 차단 플래그 없음',
+        '보호관찰 · 차단 표시 없음',
       );
     });
   });
@@ -1050,10 +1050,10 @@ void main() {
         'NEUTRAL',
       ]);
       expect(a.valueText, '이번 달 2회');
-      expect(a.noteText, '국면을 판정할 수 없던 날 3일');
+      expect(a.noteText, '시장 상태를 판정할 수 없던 날 3일');
       final ReportItem b = d1('BULL', const <String?>['UNKNOWN', 'BULL']);
       expect(b.valueText, '이번 달 0회');
-      expect(b.noteText, '국면을 판정할 수 없던 날 1일');
+      expect(b.noteText, '시장 상태를 판정할 수 없던 날 1일');
       expect(
         d1('BEAR', const <String?>['BULL']).valueText,
         '이번 달 1회',
@@ -1100,7 +1100,7 @@ void main() {
           ],
           const <String>['2026-08-31'],
         ).valueText,
-        '관측 표본은 1개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.',
+        '기록이 1개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.',
       ); // 31일
       expect(
         g1(
@@ -1110,7 +1110,7 @@ void main() {
           ],
           const <String>['2026-08-31'],
         ).valueText,
-        '관측 표본은 1개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.',
+        '기록이 1개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.',
       ); // 47일 = 1.54개월 → 내림
     });
 
@@ -1130,7 +1130,7 @@ void main() {
             .readAsStringSync(),
       ) as Map<String, Object?>;
       expect(jsonEncode(pf), contains(a.valueText));
-      expect(a.valueText, '관측 표본은 21거래일입니다. 이 길이로는 아무것도 판정할 수 없습니다.');
+      expect(a.valueText, '기록이 21거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.');
       expect(
         g1(
           const <EquityPoint>[
@@ -1139,7 +1139,7 @@ void main() {
           ],
           const <String>['2026-08-31'],
         ).valueText,
-        '관측 표본은 2거래일입니다. 이 길이로는 아무것도 판정할 수 없습니다.',
+        '기록이 2거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.',
       ); // 30일 = 한 달 미만
     });
 
@@ -1178,8 +1178,8 @@ void main() {
         'G2_OPS_RAMP',
       );
       expect(g2(0).valueText, normal['G2_OPS_RAMP']); // L3
-      expect(g2(2).valueText, '운영 램프 L2');
-      expect(g2(3).valueText, '운영 램프 L1');
+      expect(g2(2).valueText, '투자 규모 단계 L2');
+      expect(g2(3).valueText, '투자 규모 단계 L1');
       expect(g2(0).noteText, isNull);
       expect(
         item(_report(noTally: true), 'G2_OPS_RAMP').valueText,

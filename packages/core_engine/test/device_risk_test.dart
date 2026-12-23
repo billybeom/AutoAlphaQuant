@@ -42,9 +42,9 @@ void main() {
   test('🔴 저장공간 — 띠 넷(4GB 이상 OK · 2~4GB WATCH · 2GB 미만 ACT · 0.5GB 미만 BLOCKED) · 경계 = 미만', () {
     DeviceRiskItem at(int b) => _one(_vm(free: b));
     expect(at(3100000000).currentText, '남은 공간 3.1GB');
-    expect(at(3100000000).thresholdText, '임계 2GB 미만');
+    expect(at(3100000000).thresholdText, '기준 2GB 미만');
     expect(at(3100000000).level, UiLevel.watch);
-    expect(at(3100000000).actionText, '여유가 줄고 있습니다 — 정리 일정을 잡으세요');
+    expect(at(3100000000).actionText, '남은 공간이 줄고 있습니다. 정리 일정을 잡으세요.');
     expect(at(4000000000).level, UiLevel.ok);
     expect(at(4000000000).actionText, '조치 필요 없음');
     expect(at(3999999999).level, UiLevel.watch);
@@ -72,7 +72,7 @@ void main() {
     DeviceRiskItem at({String? h, int? c}) => _one(_vm(health: h, cycles: c));
     final DeviceRiskItem good = at(h: DeviceBatteryHealth.good, c: 312);
     expect(good.currentText, '충전 312회 · 상태 양호');
-    expect(good.thresholdText, '임계 충전 800회 또는 상태 이상');
+    expect(good.thresholdText, '기준: 충전 800회 또는 상태 이상');
     expect((good.level, good.actionText), (UiLevel.ok, '조치 필요 없음'));
     expect(at(h: DeviceBatteryHealth.good, c: 499).level, UiLevel.ok);
     expect(at(h: DeviceBatteryHealth.good, c: 500).level, UiLevel.watch);
@@ -94,7 +94,7 @@ void main() {
     expect(at(h: DeviceBatteryHealth.dead).currentText, '수명 다함(충전 횟수 모름)');
     final DeviceRiskItem hot = at(h: DeviceBatteryHealth.overheat, c: 10);
     expect((hot.level, hot.currentText), (UiLevel.act, '충전 10회 · 과열'));
-    expect(hot.actionText, '충전기를 빼고 식히세요 — 되풀이되면 배터리 교체를 계획하세요');
+    expect(hot.actionText, '충전기를 빼고 식히세요. 되풀이되면 배터리 교체를 계획하세요.');
     final DeviceRiskItem cold = at(h: DeviceBatteryHealth.cold, c: 10);
     expect((cold.level, cold.actionText), (UiLevel.watch, '따뜻한 실내에 두세요'));
     // 저온이라도 충전 횟수가 임계면 ACT(더 무거운 쪽).
@@ -102,7 +102,7 @@ void main() {
     expect(at(h: DeviceBatteryHealth.good).currentText, '상태 양호(충전 횟수 모름)');
     expect(at(c: 900).currentText, '충전 900회');
     expect(at(c: 900).level, UiLevel.act);
-    expect(at(h: DeviceBatteryHealth.good, c: 10).label, '배터리 열화');
+    expect(at(h: DeviceBatteryHealth.good, c: 10).label, '배터리 성능 저하');
   });
 
   test(
@@ -112,7 +112,7 @@ void main() {
       DeviceRiskItem at(String p) => _one(_vm(patch: p));
       final DeviceRiskItem fresh = at('2026-10-05');
       expect(fresh.currentText, '보안 패치 2026-10-05');
-      expect(fresh.thresholdText, '임계 패치가 6개월 넘게 멈춤');
+      expect(fresh.thresholdText, '기준: 보안 업데이트가 6개월 넘게 없음');
       expect(fresh.level, UiLevel.ok);
       expect(fresh.label, 'OS 보안 패치');
       expect(at('2026-08-17').level, UiLevel.ok); // 92일
@@ -122,7 +122,7 @@ void main() {
       expect(at('2026-05-17').level, UiLevel.act); // 184일
       expect(
         at('2026-05-17').actionText,
-        '제조사 보안 지원이 끝났을 수 있습니다 — 새 폰 이전 일정을 잡으세요(X1 기기 이전)',
+        '제조사 보안 지원이 끝났을 수 있습니다. 새 폰으로 옮길 일정을 잡으세요(기기 이전)',
       );
       expect(at(' 2026-10-05 ').currentText, '보안 패치 2026-10-05');
       expect(_vm(patch: '2026-10').rows, isEmpty);
@@ -138,7 +138,7 @@ void main() {
   test('🔴 기기 온도 — 40도부터 WATCH · 45도 넘음 ACT', () {
     DeviceRiskItem at(int t) => _one(_vm(temp: t));
     expect(at(365).currentText, '현재 36.5도');
-    expect(at(365).thresholdText, '임계 45도 넘음');
+    expect(at(365).thresholdText, '기준 45도 넘음');
     expect(at(399).level, UiLevel.ok);
     expect(at(400).level, UiLevel.watch);
     expect(at(400).actionText, '통풍이 되는 곳에 두세요');
@@ -158,7 +158,7 @@ void main() {
     );
     expect(all.rows.map((DeviceRiskItem r) => r.label).toList(), <String>[
       '저장공간',
-      '배터리 열화',
+      '배터리 성능 저하',
       'OS 보안 패치',
       '기기 온도',
     ]);

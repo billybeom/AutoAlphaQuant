@@ -63,41 +63,42 @@ abstract final class OperationsTexts {
 
   /// 실전 전환 부작용 고지(표본 그대로).
   static const String switchNotice =
-      '실전 전환을 요청하면 기존 계획이 무효화되고 다음 정규 사이클에 재계산됩니다.';
+      '실전 전환을 요청하면 기존 계획은 취소되고 다음 정기 일정에 다시 계산합니다.';
 
   /// 승격 버튼.
-  static const String promote = '실전 집행으로 올리기';
+  static const String promote = '실제 주문 켜기';
 
   /// 실전 전환 요청 접수 → 위저드(표본 `ar_s05_01`).
-  static const String switchRequested = '실전 전환 요청을 받았습니다. 실전 전환 위저드로 넘어갑니다.';
+  static const String switchRequested = '실전 전환 요청을 받았습니다. 실전 전환 절차로 넘어갑니다.';
 
   /// 운영 방식 전환 위저드 게이트 이름(표본 `M5_11_WIZARD`).
-  static const String wizardGate = '운영 방식 전환 위저드';
+  static const String wizardGate = '운영 방식 전환 절차';
 
   /// 모의 램프 빈 까닭(표본 그대로).
   static const String rampSimEmpty =
-      '모의 계좌에서는 승급 조건을 세지 않습니다. 실전으로 바꾸면 L1 부터 셉니다.';
+      '모의투자에서는 단계를 올리지 않습니다. 실전으로 바꾸면 L1부터 시작합니다.';
 
   /// 🆕 실전 램프 빈 까닭 — 승급 조건 집계 원천 전(미결 172).
-  static const String rampLiveEmpty = '승급 조건 집계는 아직 준비 중입니다. 지금 단계를 그대로 둡니다.';
+  static const String rampLiveEmpty =
+      '다음 단계로 올라갈 조건은 아직 준비 중입니다. 지금 단계를 유지합니다.';
 
   /// DST 표식(표본 그대로 · 🔴 주문 차단이 아니다).
   static const String rampDstNotice =
-      '미국 서머타임 전환 주간이라 램프를 한 단계 낮춰 두었습니다. 주문 차단이 아니라 상태 표식입니다.';
+      '미국 서머타임 전환 주간이라 투자 규모를 한 단계 낮춰 두었습니다. 주문이 막힌 것은 아닙니다.';
 
   /// 엔진 돎 — 다음 잡(표본 꼴).
   static String running(String? nextJob) =>
-      nextJob == null ? '돌고 있음' : '돌고 있음 — 다음 잡: $nextJob';
+      nextJob == null ? '작동 중' : '작동 중 · 다음 작업: $nextJob';
 
   /// 🆕 hold — 기동은 했지만 배치를 멈춘 동안(사유 = 모드 카드 줄).
-  static const String heldBatches = '돌고 있음 — 위 사유가 풀릴 때까지 배치를 돌리지 않습니다';
+  static const String heldBatches = '앱은 켜져 있지만, 위 문제가 풀릴 때까지 자동 작업을 하지 않습니다';
 
   /// 🆕 R378(미결 377) — 주문만 멈춘 hold(`kOrderOnlyHolds`) — 대사 · 판정 잡은 도니 «배치를 돌리지 않습니다» 라 하지 않는다.
-  static const String heldOrders = '돌고 있습니다. 위 사유가 풀릴 때까지 새 주문만 내지 않습니다.';
+  static const String heldOrders = '작동 중입니다. 위 문제가 해결될 때까지 새 주문만 내지 않습니다.';
 
   /// 🆕 기동 거부 — 잡을 하나도 돌리지 않는다(사유 = 엔진 거부 코드 차례 그대로).
   static String rejected(List<String> codes) =>
-      '멈춤 — 기동 판정이 시작을 거부했습니다(${codes.join(' · ')})';
+      '멈춤: 시작 전 점검을 통과하지 못했습니다(${codes.join(' · ')})';
 }
 
 /// 운용 관리 사실(조립 앱이 모은다 · 🔴 판정 · 글자 = 이 파일).
@@ -288,7 +289,7 @@ RampBoard operationsRampOf({
   final bool dst = pre != null && pre > l;
   return RampBoard(
     levelLabel: dst
-        ? 'L$l · ${kOpsRampPercent[l]}% — DST 주간이라 한 단계 낮춤(원래 L$pre)'
+        ? 'L$l · ${kOpsRampPercent[l]}%: 미국 서머타임 전환 주간이라 한 단계 낮춤(원래 L$pre)'
         : _rampLabel(l, live: true),
     level: dst ? UiLevel.watch : UiLevel.info,
     emptyLabel: OperationsTexts.rampLiveEmpty,

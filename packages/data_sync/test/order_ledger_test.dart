@@ -1319,7 +1319,7 @@ void main() {
         ),
         ('CANON_BROKER', 'QUANTITY', '2026-11-02', 'BLOCKING', 'OPEN', 1, null),
       );
-      expect(d['delta_label'], 'pension · 133690 보유 — 원장 5주 · 브로커 3주');
+      expect(d['delta_label'], 'pension · 133690 보유: 장부 5주 · 증권사 3주');
       expect(flag()['cleared_at'], isNull);
       expect(flag()['reason'], contains(r.reconId));
       final Object? setAt = flag()['set_at'];
@@ -1806,7 +1806,7 @@ void main() {
       final Row t = command('t1');
       expect(
         (t['state_label'], t['reject_reason_code']),
-        ('거부됨 — JOURNAL_ID_TAKEN', 'JOURNAL_ID_TAKEN'),
+        ('거부됨: JOURNAL_ID_TAKEN', 'JOURNAL_ID_TAKEN'),
       );
       expect(await ledger.reconBlocked(), isTrue);
       expect(db.autocommit, isTrue);

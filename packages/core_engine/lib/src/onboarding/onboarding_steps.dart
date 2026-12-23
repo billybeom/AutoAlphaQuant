@@ -160,7 +160,7 @@ class _Spec {
   final Map<String, String> failureTexts;
 }
 
-const String _connUnknown = '연결 상태를 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다';
+const String _connUnknown = '연결 상태를 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.';
 const (String, String) _conn = ('CONNECTION_STATE', _connUnknown);
 
 /// 🔴 카탈로그(v1.16 표본 그대로 · R122 O1).
@@ -173,10 +173,10 @@ const List<_Spec> _catalogue = <_Spec>[
     estimatedText: '약 3분',
     auto: _Place(StepRequirement.required_, 1),
     advisory: _Place(StepRequirement.required_, 1),
-    verificationLabel: '이 폰을 운영 기기로 등록함',
+    verificationLabel: '이 폰을 운영 기기로 등록',
     // 🆕 R287 — 원천 = o_07 ④ 왕복이 되읽은 이 폰의 기기 행(등록 동작은 따로 없다).
-    howText: 'Supabase 연결 단계에서 이 폰의 기기 행을 서버에 쓰고 되읽어 함께 확인합니다.',
-    unknownGate: ('DEVICE_LEDGER', '기기 원장을 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다'),
+    howText: 'Supabase 연결 단계에서 이 폰의 정보를 서버에 저장하고 다시 읽어서 확인합니다.',
+    unknownGate: ('DEVICE_LEDGER', '기기 등록 기록을 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.'),
   ),
   _Spec(
     id: 'o_02',
@@ -189,10 +189,10 @@ const List<_Spec> _catalogue = <_Spec>[
       StepRequirement.required_,
       2,
       title: 'KIS 모의 앱키(시세)',
-      why: '수기 기록의 가격 범위 검증에 시세가 필요합니다.',
+      why: '직접 적은 체결 가격이 맞는 범위인지 확인하려면 시세가 필요합니다.',
     ),
     verificationLabel: '토큰 발급 + 모의 잔고 조회 1회',
-    whereText: '한국투자증권 KIS Developers 누리집의 모의투자 메뉴에서 앱키와 앱시크릿을 발급받습니다.',
+    whereText: '한국투자증권 KIS Developers 홈페이지의 모의투자 메뉴에서 앱키와 앱시크릿을 발급받습니다.',
     howText: '토큰을 한 번 발급하고 모의 잔고를 한 번 조회해 확인합니다.',
     verify: OnboardingAction(
       id: SettingsActionId.credentialVerify,
@@ -202,64 +202,63 @@ const List<_Spec> _catalogue = <_Spec>[
     secretSlotId: OnboardingSlotIds.secretKisMock,
     // 🆕 E11p4b(R125) — 키 검증 거절(표본 `_verify_results` 글자).
     failureTexts: <String, String>{
-      'CREDENTIAL_REJECTED': '앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하십시오.',
+      'CREDENTIAL_REJECTED': '앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하세요.',
     },
   ),
   _Spec(
     id: 'o_03',
-    title: '계좌 매핑 · 절세계좌 판정',
-    why: '슬리브와 계좌를 잇고 절세계좌 판정을 한 번 통과합니다.',
+    title: '계좌 연결 · 절세계좌 확인',
+    why: '슬리브(역할별로 나눈 돈)마다 쓸 계좌를 연결하고, 절세계좌가 맞는지 한 번 확인합니다.',
     seconds: 600,
     estimatedText: '약 10분',
     auto: _Place(StepRequirement.required_, 3),
     advisory: _Place(StepRequirement.required_, 3),
     // 🆕 R305 — VERIFIED = POT 계좌가 절세계좌로 판정됨(SAF-309 시작 시 검사 · 실전 잣대 · 사람이 누르는 동작 0).
     verificationLabel: '절세계좌 판정 1회 통과',
-    howText: '앱에 실린 슬리브별 계좌 대응표를 씁니다. 모의 앱키를 확인하면 POT 계좌가 절세계좌인지 자동으로 판정합니다.',
+    howText: '앱에 정해 둔 슬리브별 계좌 연결표를 씁니다. 모의 앱키를 확인하면 POT 계좌가 절세계좌인지 자동으로 판정합니다.',
     unknownGate: _conn,
     after: ('o_02', '모의 앱키'),
     failureTexts: <String, String>{
-      Saf309Codes.denyTaxableAccount:
-          'POT 계좌가 일반 계좌로 정해져 있어 절세계좌 판정을 통과하지 못했습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+      Saf309Codes.denyTaxableAccount: 'POT 계좌가 일반 계좌로 정해져 있어 절세계좌 판정을 통과하지 못했습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.',
       Saf309Codes.denyUnverifiedFailClosed:
-          'POT 계좌의 유형을 확인하지 못해 절세계좌 판정을 통과하지 못했습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+          'POT 계좌의 유형을 확인하지 못해 절세계좌 판정을 통과하지 못했습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.',
     },
   ),
   _Spec(
     id: 'o_05',
     title: '알림 권한',
-    why: '안내와 경보를 놓치지 않게 합니다.',
+    why: '안내와 경보를 놓치지 않으려면 필요합니다.',
     seconds: 120,
     estimatedText: '약 2분',
     auto: _Place(StepRequirement.recommended, 4),
     advisory: _Place(StepRequirement.recommended, 5),
     failureTexts: <String, String>{
-      'PERMISSION_DENIED': '알림 권한이 꺼져 있습니다. 휴대폰 설정에서 켠 뒤 다시 확인하십시오.',
+      'PERMISSION_DENIED': '알림 권한이 꺼져 있습니다. 휴대폰 설정에서 켠 뒤 다시 확인하세요.',
     },
   ),
   _Spec(
     id: 'o_06',
     title: '배터리 최적화 예외',
-    why: '새벽 배치가 잠들지 않게 합니다.',
+    why: '새벽 자동 작업이 절전 때문에 멈추지 않게 합니다.',
     seconds: 240,
     estimatedText: '약 4분',
     auto: _Place(StepRequirement.recommended, 5),
     whereText: '휴대폰 설정 → 배터리 → 앱 최적화 제외에서 이 앱을 고릅니다.',
-    howText: '다음 새벽 배치가 깨어나면 엔진이 확인합니다.',
+    howText: '다음 새벽 작업이 시작되면 앱이 확인합니다.',
   ),
   _Spec(
     id: 'o_07',
     title: 'Supabase 연결',
-    why: '다른 기기가 읽을 기록을 올립니다.',
+    why: '다른 기기에서도 볼 수 있게 기록을 올립니다.',
     seconds: 600,
     estimatedText: '약 10분',
     auto: _Place(StepRequirement.required_, 6),
     advisory: _Place(StepRequirement.required_, 6),
     // 🆕 R287 — VERIFIED = ④ 왕복 통과(가입 닫힘 ∧ 이 폰의 기기 행을 쓰고 되읽음 — 미결 250).
-    verificationLabel: '기기 행 쓰기-읽기 왕복 1회',
+    verificationLabel: '기기 정보 저장하고 다시 읽기 1회',
     // 🆕 E11k-c(R206 · 계약 v1.29 01 §39 · 표본 `m8/onboarding_step_detail_supabase`) — 첫 판 = ② 주소 · 공개 키 → 서버 시각
     //    1회(진행 중 · VERIFIED = 쓰기-읽기 왕복 뒤 — 로그인 · SQL = E11k-d · e · 그때 VERIFIED 글자를 단다).
-    inProgressLabel: '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다',
+    inProgressLabel: '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다',
     whereText: 'Supabase 프로젝트 설정의 API Keys 화면에서 프로젝트 주소와 publishable 키를 복사합니다. 비밀 키와 service_role 키는 넣지 않습니다.',
     howText: '서버 시각을 한 번 읽어 연결을 확인합니다. 로그인과 SQL 실행은 다음 단계에서 합니다.',
     verify: OnboardingAction(
@@ -271,15 +270,15 @@ const List<_Spec> _catalogue = <_Spec>[
     // 🆕 E11k-d2(R216 · 계약 v1.31 01 §40 K241 · 표본 `m8/onboarding_step_detail_supabase_login`) — ② 통과(진척 IN_PROGRESS) 뒤
     //    같은 단계에서 ③ 로그인 칸 · `supabaseSignIn{}` · 로그인 통과 = 여전히 진행 중 + 확인 글자만 바뀜(VERIFIED = 왕복 뒤).
     stageLabels: <String, String>{
-      kOnboardingStageSignedIn: '로그인됨 — SQL 단계가 남았습니다',
+      kOnboardingStageSignedIn: '로그인됨: SQL 단계가 남았습니다',
       kOnboardingStageSignupOpen:
-          '로그인됨 — 새 사용자 가입이 열려 있습니다. Authentication 설정에서 끄면 확인을 이어 갑니다',
+          '로그인됨: 새 사용자 가입이 열려 있습니다. Authentication 설정에서 끄면 확인을 이어 갑니다.',
       kOnboardingStageDeviceBlocked:
-          '로그인됨 — 이 폰은 은퇴했거나 회수된 기기입니다. 첫 화면의 다시 시작하기로 들어가십시오',
+          '로그인됨: 이 폰은 은퇴했거나 회수된 기기입니다. 첫 화면의 다시 시작하기로 들어가세요.',
       kOnboardingStageUnreachable:
-          '로그인됨 — 서버에 닿지 못해 확인을 마치지 못했습니다. 잠시 뒤 다시 확인합니다',
+          '로그인됨: 서버에 연결하지 못해 확인을 마치지 못했습니다. 잠시 뒤 다시 확인합니다.',
       kOnboardingStageRejected:
-          '로그인됨 — 서버가 확인을 받아 주지 않았습니다. SQL 실행 결과와 연결 단계를 다시 보십시오',
+          '로그인됨: 서버가 확인을 받아 주지 않았습니다. SQL 실행 결과와 연결 단계를 다시 보세요.',
     },
     inProgressPhase: _Phase(
       whereText: 'Supabase 프로젝트의 Authentication 화면에서 만든 계정의 이메일과 비밀번호를 비밀번호 관리자에서 복사합니다.',
@@ -303,9 +302,9 @@ const List<_Spec> _catalogue = <_Spec>[
     advisory: _Place(StepRequirement.required_, 7),
     // 🆕 R308(계약 v1.48 01 §56 K451 · K455 · 표본 `m8/onboarding_step_detail_github`) — 저장소 이름 + Fine-grained 토큰 →
     //    꼴(망 0 · Classic 거부) → 저장소 읽기(공개 = 거부) → 빈 커밋 1회 → 통과한 뒤에만 저장 → VERIFIED(기한 = 토큰 만료일).
-    verificationLabel: '토큰으로 빈 커밋 1회',
-    whereText: 'GitHub 의 Settings → Developer settings → Fine-grained tokens 에서 데이터 저장소 하나에만 Contents 읽기쓰기를 준 토큰을 만들어 복사합니다. 저장소 이름은 소유자/이름 꼴입니다.',
-    howText: '저장소가 비공개인지 확인하고 토큰으로 빈 커밋을 한 번 올립니다. 통과해야 토큰을 저장하고 만료일을 보여 줍니다.',
+    verificationLabel: '토큰으로 시험 기록 1회',
+    whereText: 'GitHub의 Settings → Developer settings → Fine-grained tokens에서 데이터 저장소 하나에만 Contents 읽기쓰기를 준 토큰을 만들어 복사합니다. 저장소 이름은 소유자/이름 형식입니다.',
+    howText: '저장소가 비공개인지 확인하고 토큰으로 내용 없는 시험 기록(빈 커밋)을 한 번 올립니다. 통과해야 토큰을 저장하고 만료일을 보여 줍니다.',
     verify: OnboardingAction(
       id: SettingsActionId.connectionTest,
       args: <String, String>{'target': ConnectionTargetCodes.githubArchive},
@@ -316,23 +315,23 @@ const List<_Spec> _catalogue = <_Spec>[
     // 🔴 실패 문장 = 진척 FAILED 로 적는 것(사람이 토큰 · 저장소를 고칠 것)만 — 입력 문제(망 0) · 망 · 서버 · 과속 · 응답 꼴 = 진척
     //    그대로(결과 글자만) · 글자 = 결과 표본 `m8/onboarding_github_results` 의 BLOCKED 줄 그대로.
     failureTexts: <String, String>{
-      'TOKEN_EXPIRED': '저장소 토큰이 만료되었습니다. 새로 발급해 다시 검증하십시오.',
+      'TOKEN_EXPIRED': '저장소 토큰이 만료되었습니다. 새로 발급해 다시 검증하세요.',
       GithubArchiveResultCodes.unauthorized:
-          '토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으십시오.',
+          '토큰이 거절되었습니다. 만료되었거나 틀린 토큰입니다. 새로 만들어 붙여 넣으세요.',
       GithubArchiveResultCodes.repoNotFound:
-          '저장소를 찾지 못했습니다. 이름과 토큰의 저장소 범위를 확인하십시오.',
+          '저장소를 찾지 못했습니다. 이름과 토큰의 저장소 범위를 확인하세요.',
       GithubArchiveResultCodes.repoPublic:
-          '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르십시오.',
+          '공개 저장소에는 기록을 올리지 않습니다. 비공개 저장소를 고르세요.',
       GithubArchiveResultCodes.repoEmpty:
-          '저장소가 비어 있습니다. README 하나로 첫 커밋을 만든 뒤 다시 확인하십시오.',
+          '저장소가 비어 있습니다. README 파일을 하나 만들어 첫 커밋을 올린 뒤 다시 확인하세요.',
       GithubArchiveResultCodes.noWriteAccess:
-          '토큰에 쓰기 권한이 없습니다. Contents 권한을 Read and write 로 주십시오.',
+          '토큰에 쓰기 권한이 없습니다. Contents 권한을 Read and write로 주세요.',
     },
   ),
   _Spec(
     id: 'o_09',
-    title: '알림 채널 · 워치독 채널',
-    why: '안내를 못 받는 것도 사고입니다.',
+    title: '알림 채널 · 외부 감시 채널',
+    why: '알림을 못 받으면 문제가 생겨도 알 수 없습니다.',
     seconds: 480,
     estimatedText: '약 8분',
     auto: _Place(StepRequirement.required_, 8),
@@ -340,7 +339,7 @@ const List<_Spec> _catalogue = <_Spec>[
     // 🆕 R307(계약 v1.48 01 §56 K452 · 표본 `m8/onboarding_step_detail_notify_send` · `_notify_confirm`) — 두 걸음 · 두 동작:
     //    ① 보내기 = `connectionTest{NOTIFY_CHANNEL}`(시험 체크에 `/fail` → 진행 중) ② 받음 확인 = `notifyTestConfirm{}` → VERIFIED.
     verificationLabel: '시험 알림 받음 확인',
-    inProgressLabel: '시험 알림을 보냈습니다 — 받았으면 받음 확인을 누르십시오',
+    inProgressLabel: '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.',
     whereText: 'healthchecks.io 프로젝트의 Integrations 화면에 이메일과 텔레그램을 붙여 둡니다.',
     howText: '시험 알림을 한 번 보냅니다. 휴대폰과 메일에서 받은 것을 확인한 뒤 받음 확인을 누릅니다.',
     verify: OnboardingAction(
@@ -349,7 +348,7 @@ const List<_Spec> _catalogue = <_Spec>[
       label: '시험 알림 보내기',
     ),
     inProgressPhase: _Phase(
-      whereText: 'healthchecks.io 가 보낸 시험 알림(DOWN)을 이메일과 텔레그램에서 찾습니다.',
+      whereText: 'healthchecks.io가 보낸 시험 알림(DOWN)을 이메일과 텔레그램에서 찾습니다.',
       howText:
           '받았으면 받음 확인을 누릅니다. 받지 못했으면 연동을 고친 뒤 다시 보냅니다. 확인하면 시험 체크를 정상으로 되돌립니다.',
       verify: OnboardingAction(
@@ -364,15 +363,15 @@ const List<_Spec> _catalogue = <_Spec>[
     after: ('o_10', 'healthchecks.io 연결'),
     failureTexts: <String, String>{
       NotifyTestResultCodes.channelNone:
-          '붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내십시오.',
+          '붙인 알림 채널이 없습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 보내세요.',
       HealthchecksResultCodes.unauthorized:
-          '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하십시오.',
+          '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하세요.',
     },
   ),
   _Spec(
     id: 'o_10',
     title: 'healthchecks.io 연결',
-    why: '폰이 멈추면 바깥에서 알려 줍니다.',
+    why: '폰이 멈추면 외부 감시 서비스가 알려 줍니다.',
     seconds: 300,
     estimatedText: '약 5분',
     auto: _Place(StepRequirement.required_, 9),
@@ -380,7 +379,7 @@ const List<_Spec> _catalogue = <_Spec>[
     // 🆕 R307(계약 v1.48 01 §56 K454 · 표본 `m8/onboarding_step_detail_healthchecks`) — 두 키 → 목록 · 시험 체크 첫 신호 · 잡 체크 만들기 →
     //    통과한 뒤에만 금고 → VERIFIED.
     verificationLabel: '키 확인 · 감시 체크 만들기 · 첫 신호 1회',
-    whereText: 'healthchecks.io 프로젝트의 Settings → API Access 화면에서 API key(읽기쓰기)와 Ping key 를 만들어 복사합니다. 읽기 전용 키는 넣지 않습니다.',
+    whereText: 'healthchecks.io 프로젝트의 Settings → API Access 화면에서 API key(읽기쓰기)와 Ping key를 만들어 복사합니다. 읽기 전용 키는 넣지 않습니다.',
     howText: '키를 확인하고 운영 방식에 맞는 감시 체크를 만든 뒤 첫 신호를 한 번 보냅니다. 모두 통과해야 키를 저장합니다.',
     verify: OnboardingAction(
       id: SettingsActionId.connectionTest,
@@ -392,45 +391,45 @@ const List<_Spec> _catalogue = <_Spec>[
     // 🔴 실패 문장 = 진척 FAILED 로 적는 것(사람이 키 · 프로젝트를 고칠 것)만 — 입력 문제(망 0) · 망 · 서버 = 진척 그대로(결과 글자만).
     failureTexts: <String, String>{
       HealthchecksResultCodes.unauthorized:
-          '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.',
+          '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하세요.',
       HealthchecksResultCodes.readOnlyKey:
-          '읽기 전용 키입니다. 읽기쓰기 API key 를 만들어 붙여 넣으십시오.',
+          '읽기 전용 키입니다. 읽기쓰기 API key를 만들어 붙여 넣으세요.',
       HealthchecksResultCodes.checkLimit:
-          '체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 확인하십시오.',
+          '체크를 더 만들 수 없습니다. 쓰지 않는 체크를 지운 뒤 다시 확인하세요.',
     },
   ),
   _Spec(
     id: 'o_11',
-    title: 'Android 권한 실측',
-    why: '상시 알림 5분 생존과 정확 알람 1회를 확인합니다.',
+    title: 'Android 권한 실제 확인',
+    why: '상시 알림이 5분 동안 유지되는지, 알람이 제시간에 울리는지 확인합니다.',
     seconds: 420,
     estimatedText: '약 7분',
     auto: _Place(StepRequirement.required_, 10),
     advisory: _Place(
       StepRequirement.recommended,
       10,
-      why: '무인 발주가 없어 위험이 낮지만, 배치가 안 돌면 안내도 나오지 않습니다.',
+      why: '앱이 주문을 내지 않아 위험은 낮지만, 자동 작업이 멈추면 안내도 나오지 않습니다.',
     ),
     // 🆕 R306 — VERIFIED = 같은 프로세스에서 5분 뒤 정확 알람이 울렸고 그때도 상시 알림이 떠 있다.
-    verificationLabel: '상시 알림 5분 생존 · 정확 알람 1회',
-    inProgressLabel: '5분 실측 중 — 앱을 강제 종료하지 말고 5분 뒤 다시 보십시오',
+    verificationLabel: '상시 알림 5분 유지 · 정확한 알람 1회',
+    inProgressLabel: '5분 확인 중입니다. 앱을 강제 종료하지 말고 5분 뒤 다시 보세요.',
     whereText: '휴대폰 설정 → 앱 → 이 앱 → 알람 및 리마인더에서 허용을 켭니다.',
-    howText: '이 화면을 열면 5분 실측을 시작합니다. 화면을 꺼도 되지만 앱을 강제 종료하지 않습니다.',
+    howText: '이 화면을 열면 5분 확인을 시작합니다. 화면을 꺼도 되지만 앱을 강제 종료하지 않습니다.',
     unknownGate: _conn,
     failureTexts: <String, String>{
       SurvivalProbeCodes.exactAlarmDenied:
-          '정확 알람이 허용되어 있지 않습니다. 휴대폰 설정에서 켠 뒤 이 화면을 다시 여십시오.',
+          '정확 알람이 허용되어 있지 않습니다. 휴대폰 설정에서 켠 뒤 이 화면을 다시 여세요.',
       SurvivalProbeCodes.fgsStopped:
-          '상시 알림이 떠 있지 않습니다. 앱을 다시 켠 뒤 이 화면을 다시 여십시오.',
+          '상시 알림이 떠 있지 않습니다. 앱을 다시 켠 뒤 이 화면을 다시 여세요.',
       SurvivalProbeCodes.processRestarted:
-          '5분 사이에 앱이 멈췄다가 다시 켜졌습니다. 배터리 최적화 예외를 켠 뒤 이 화면을 다시 여십시오.',
-      SurvivalProbeCodes.unreadable: '휴대폰 상태를 읽지 못했습니다. 이 화면을 다시 여십시오.',
+          '5분 사이에 앱이 멈췄다가 다시 켜졌습니다. 배터리 최적화 예외를 켠 뒤 이 화면을 다시 여세요.',
+      SurvivalProbeCodes.unreadable: '휴대폰 상태를 읽지 못했습니다. 이 화면을 다시 여세요.',
     },
   ),
   _Spec(
     id: 'o_12',
-    title: 'KIS 대사 전용 키',
-    why: '잔고 대조에만 쓰는 키입니다.',
+    title: 'KIS 잔고 확인용 키',
+    why: '증권사 잔고를 확인하는 데만 쓰는 키입니다.',
     seconds: 600,
     estimatedText: '약 10분',
     auto: _Place(
@@ -441,7 +440,7 @@ const List<_Spec> _catalogue = <_Spec>[
     advisory: _Place(
       StepRequirement.recommended,
       4,
-      why: '등록하지 않으면 원장 신뢰 등급이 자기 보고로 고정됩니다. 진행은 막지 않습니다.',
+      why: '등록하지 않으면 장부 신뢰 등급이 «직접 보고»에 머무릅니다. 그래도 다음 단계로 넘어갈 수 있습니다.',
     ),
   ),
   _Spec(
@@ -462,17 +461,17 @@ List<String> get onboardingStepIds => <String>[
 
 /// 고르기 전 빈 문장(표본 `_steps_empty`).
 const String kOnboardingStepsEmptyLabel =
-    '받은 준비물 목록이 없습니다. 운영 방식을 고른 뒤 다시 여십시오.';
+    '받은 준비물 목록이 없습니다. 운영 방식을 고른 뒤 다시 여세요.';
 
 /// 목록에 없는 단계(표본 `_step_detail_missing`).
 const String kOnboardingStepMissingLabel =
-    '이 단계는 지금 목록에 없습니다. 단계 목록에서 다시 고르십시오.';
+    '이 단계는 지금 목록에 없습니다. 단계 목록에서 다시 고르세요.';
 
 /// 권장 경고(표본).
-const String kOnboardingRecommendedWarning = '권장 단계가 남았습니다 — 진행은 막지 않습니다';
+const String kOnboardingRecommendedWarning = '권장 단계가 남았지만 계속 진행할 수 있습니다';
 
 /// 실패 문장 — 단계 사전에 없는 코드(표본 밖 · 조치 = 다시 확인).
-const String kOnboardingFailureFallback = '확인에 실패했습니다. 안내를 따라 다시 확인하십시오.';
+const String kOnboardingFailureFallback = '확인에 실패했습니다. 안내를 따라 다시 확인하세요.';
 
 String _needLabel(StepRequirement r) => switch (r) {
   StepRequirement.required_ => '필수',

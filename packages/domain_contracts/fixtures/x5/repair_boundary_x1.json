@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 원장 파일을 믿을 수 없습니다 — 정정이 아니라 새 폰 복구가 필요합니다",
+      "headline": "(합성) 장부 파일에 이상이 있습니다. 정정으로는 고칠 수 없어 새 폰 복구 절차가 필요합니다.",
       "level": "BLOCKED",
       "reason_code": "DB_OPEN_FAILED",
       "target_links": [],

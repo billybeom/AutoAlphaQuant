@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.59.0",
+    "contract_version": "1.60.0",
     "generated_at": "2026-11-03T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -26,7 +26,7 @@
       "action_run_id": "ar_onb_0402",
       "id": "ONBOARDING_DRY_RUN_START",
       "level": "BLOCKED",
-      "headline": "시작하지 못해 운영 방식 확정도 함께 되돌렸습니다.",
+      "headline": "시작하지 못했습니다. 운영 방식 확정도 취소했습니다.",
       "reason_code": "DRY_RUN_START_ROLLED_BACK",
       "handoff_route": null,
       "retryable": false
