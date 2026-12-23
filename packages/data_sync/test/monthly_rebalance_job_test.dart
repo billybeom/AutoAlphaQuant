@@ -99,6 +99,21 @@ void _snapshot(
 int _count(Database db, String table) =>
     db.select('SELECT COUNT(*) AS n FROM $table').first['n'] as int;
 
+// 접수했고 아직 체결을 확인하지 못한 주문 하나.
+void _openOrder(Database db, String day) {
+  db.execute(
+    'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+    'decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES '
+    "('o1', 'ko1', 'x', ?, 'KR', 'main', ?, ?, '411060', 'BUY', 'LIMIT', 1, 'SUBMITTED', 'c', 'x', 'LIVE')",
+    <Object?>[day, P0sStrategyIds.deposit, 'DEP-1@$day'],
+  );
+  db.execute(
+    'INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status, filled_qty, remaining_qty) '
+    "VALUES (?, 'o1', 'x', 'SUBMITTED', 0, 1)",
+    <Object?>['$day:1'],
+  );
+}
+
 void main() {
   late Directory template;
 
@@ -153,6 +168,22 @@ void main() {
     configHash: 'cfg_plan',
     tierBCard: tierBCard,
     refill: refill,
+  );
+
+  test(
+    '🔴 R389 — 체결을 확인하지 못한 지난 주문이 있으면 월말 계획을 만들지 않는다 · 오늘 주문은 막지 않는다',
+    () async {
+      final String today = _Clock()
+          .nowUtc()
+          .add(const Duration(hours: 9))
+          .toIso8601String()
+          .substring(0, 10);
+      _openOrder(db, '2026-07-30');
+      await expectLater(job().run(_me), throwsA(isA<MonthlyRebalanceError>()));
+      expect(db.select('SELECT 1 FROM plan_snapshot'), isEmpty);
+      db.execute('UPDATE order_intents SET trade_date = ?', <Object?>[today]);
+      expect((await job().run(_me)).created, isTrue);
+    },
   );
 
   test(
@@ -632,6 +663,31 @@ void main() {
         ),
       );
     });
+
+    test(
+      '🔴 R389 — 체결을 확인하지 못한 지난 주문이 있으면 재판정하지 않는다(보유를 모른다 · 쓰기 0) · 확인하면 한다',
+      () async {
+        await jh().run(_me);
+        valuationBars();
+        _openOrder(db, '2026-08-04');
+        await expectLater(
+          replan(jh()),
+          throwsA(
+            isA<MonthlyRebalanceError>().having(
+              (MonthlyRebalanceError e) => e.reason,
+              'reason',
+              '체결을 확인하지 못한 지난 주문이 있다(2026-08-04)',
+            ),
+          ),
+        );
+        expect(
+          db.select("SELECT 1 FROM plan_snapshot WHERE plan_id LIKE '%#%'"),
+          isEmpty,
+        );
+        db.execute("UPDATE order_intents SET status = 'FILLED'");
+        expect(await replan(jh()), greaterThan(0));
+      },
+    );
 
     test('같은 날 다시 = 있는 child 그대로 · 원 계획 없음 = 오류', () async {
       await jh().run(_me);

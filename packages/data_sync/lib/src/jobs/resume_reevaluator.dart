@@ -17,6 +17,10 @@ import 'monthly_rebalance_job.dart'
 String resumeChildDecisionIdOf(String workId, TradeDate today) =>
     '$workId#RESUME-${today.yyyyMmDd}';
 
+/// 🆕 R389 — [workId] 가 [today] 에 만든 재개 child 의 계획 행인가.
+bool isResumeChildOfDay(String workId, TradeDate today) =>
+    workId.endsWith(resumeChildDecisionIdOf('', today));
+
 /// 재판정 실물(R76).
 class SqliteResumeReevaluator implements ResumeReevaluator {
   /// 재판정을 만든다 — [monthly] = 월말 계획기 · [carry] = 계절 분할 진행.

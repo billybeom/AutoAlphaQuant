@@ -266,6 +266,8 @@ class FillSyncReport {
 const Duration kDayEndCheckAfterKst = Duration(hours: 15, minutes: 40);
 
 /// 체결 동기화 — 계좌마다 그날 체결조회 → 판정 → 적용(R38 Z7). [dayEnd] 면 [nowUtc] 가 [tradeDate] 15:40 KST 뒤여야 한다.
+/// 🆕 R389 — [keepOpenOnFailure] = 지난 날의 마감을 마저 할 때: 조회 실패면 UNKNOWN 으로 보내지 않고 열린 채로 둔다(다음 회차가
+/// 다시 묻는다 · 실효로 쓰지 않으니 이월도 없다).
 Future<FillSyncReport> runFillSync({
   required FillLedger ledger,
   required Map<String, OrderBroker> brokers,
@@ -273,6 +275,7 @@ Future<FillSyncReport> runFillSync({
   required DateTime nowUtc,
   required bool dayEnd,
   required FillCostRates costs,
+  bool keepOpenOnFailure = false,
 }) async {
   if (dayEnd) {
     final DateTime checkAfter = DateTime.parse(
@@ -307,7 +310,7 @@ Future<FillSyncReport> runFillSync({
     }
     if (rows == null) {
       unavailable.add(account);
-      if (dayEnd) {
+      if (dayEnd && !keepOpenOnFailure) {
         // 🔴 확인 못 한 의도는 이월하지 않는다 — UNKNOWN 경로(04 §3-1 ③ ⑥).
         for (final OpenIntent it in intents) {
           final String message = 'DAY_END_UNAVAILABLE: $failure';

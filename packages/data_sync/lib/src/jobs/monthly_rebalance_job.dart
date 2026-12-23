@@ -31,7 +31,8 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
-import '../local/order_ledger.dart' show kBrokerRejectedPrefix;
+import '../local/order_ledger.dart'
+    show SqliteOrderLedger, kBrokerRejectedPrefix;
 import '../local/planned_work_store.dart'
     show monthlyPlanOneLine, plannedWorkIdOf, registerPlannedWork;
 import '../local/position_replay_sql.dart'
@@ -304,6 +305,26 @@ String? blockedPlanDay(Database db, Map<String, Object?> outputs) {
   return last;
 }
 
+/// 🆕 R389 — [decisionId] 의 월말 계획에서 [session] 에 실효된 주문이 있나(있으면 다음 세션에 그대로 이월된다 —
+/// 그 계획까지 다시 계산하면 두 번 산다 · child 는 논리 id 가 달라 서로를 모른다).
+bool planExpiredOn(Database db, String decisionId, TradeDate session) {
+  final String? planId = rebalancePlanIdOfDecision(decisionId);
+  if (planId == null) return false;
+  final ResultSet rs = db.select(
+    "SELECT outputs FROM plan_snapshot WHERE plan_id = ? AND kind = 'REBALANCE'",
+    <Object?>[planId],
+  );
+  if (rs.isEmpty) return false;
+  return _targetsOf(
+    jsonDecode(rs.first['outputs'] as String) as Map<String, Object?>,
+  ).any(
+    (OrderTarget t) => db.select(
+      "SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND trade_date = ? AND status = 'EXPIRED' LIMIT 1",
+      <Object?>[t.logicalDecisionId, t.symbol, t.side.wire, session.yyyyMmDd],
+    ).isNotEmpty,
+  );
+}
+
 /// 🆕 E14c2(R74 M4) — 계획의 대상 가운데 아직 낸 적 없는 것(`StoredPlanTargetSource` · 평시 정리가 같은 축).
 List<OrderTarget> unissuedPlanTargets(
   Database db,
@@ -403,6 +424,17 @@ class MonthlyRebalanceJob {
     if (why.isNotEmpty) {
       throw MonthEndDataGapError('종가 없음($d): ${why.join(' · ')}');
     }
+  }
+
+  /// 🔴 R389(미결 492) — [today] 앞 주문 가운데 체결을 아직 확인하지 못한 것이 있으면 보유를 모르는 것이다 → 계획하지 않는다
+  /// (이미 산 것을 또 산다). 마감은 `ResumeJob` 이 주문 잡마다 다시 확인한다.
+  void _requireSettled(TradeDate today) {
+    final List<TradeDate> open = SqliteOrderLedger.openDaysBefore(_db, today);
+    if (open.isEmpty) return;
+    throw MonthlyRebalanceError(
+      '체결을 확인하지 못한 지난 주문이 있다'
+      '(${open.map((TradeDate d) => d.yyyyMmDd).join(' · ')})',
+    );
   }
 
   (DirectionState?, String?) _regimeAt(String day) =>
@@ -632,6 +664,7 @@ class MonthlyRebalanceJob {
     final P0sRiskCaps caps = P0sRiskCaps.fromJson(original['risk_caps']);
     final TradeDate valuationDay = _kr.nthSessionBefore(today, 1);
     final String valuation = valuationDay.yyyyMmDd;
+    _requireSettled(today);
     await _refill?.kr();
     final List<LedgerHolding> held = await _holdings();
     _requireCloses(valuationDay, held);
@@ -785,6 +818,16 @@ class MonthlyRebalanceJob {
       );
     }
 
+    _requireSettled(
+      TradeDate(
+        _clock
+            .nowUtc()
+            .toUtc()
+            .add(const Duration(hours: 9))
+            .toIso8601String()
+            .substring(0, 10),
+      ),
+    );
     // 🆕 R381 — 🔴 판정 · 국면 계산 앞에 빈 시세를 먼저 받는다(국면 행은 덧붙이기만이라 첫 계산이 그대로 남는다).
     await _refill?.kr();
     await _refill?.us();

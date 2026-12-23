@@ -363,6 +363,37 @@ void main() {
       },
     );
 
+    test('🆕 R389 — 지난 날 마감을 마저 할 때(keepOpenOnFailure) 조회 실패 · 브로커 없음 = 열린 채로 · 되면 실효까지 쓴다', () async {
+      final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+          await submitted();
+      Future<FillSyncReport> late(Map<String, OrderBroker> brokers) =>
+          runFillSync(
+            ledger: ledger,
+            brokers: brokers,
+            tradeDate: _day,
+            nowUtc: DateTime.utc(2026, 11, 2, 22, 5),
+            dayEnd: true,
+            costs: _rates,
+            keepOpenOnFailure: true,
+          );
+      broker.fillsError = StateError('조회 실패');
+      for (final Map<String, OrderBroker> b in <Map<String, OrderBroker>>[
+        <String, OrderBroker>{'pension': broker},
+        <String, OrderBroker>{},
+      ]) {
+        final FillSyncReport r = await late(b);
+        expect(r.unavailableAccounts, <String>['pension']);
+        expect(r.unresolved, isEmpty);
+        expect(ledger.records.values.single.status, IntentStatus.submitted);
+      }
+      broker.fillsError = null;
+      broker.fills['2026-11-02'] = <DailyFillRow>[_row(remaining: 5)];
+      expect(
+        (await late(<String, OrderBroker>{'pension': broker})).expired,
+        hasLength(1),
+      );
+    });
+
     test('일 마감에 원주문 행이 없으면 UNKNOWN(ORDER_MISSING)', () async {
       final (FakeOrderLedger ledger, FakeOrderBroker broker) =
           await submitted();
