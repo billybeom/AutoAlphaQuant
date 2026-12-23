@@ -867,6 +867,34 @@ export 'src/ops/ledger_boundary.dart'
         kBoundaryX1Headline,
         ledgerBoundaryOf;
 // 🆕 E11h1 — X5-1 정규 직렬화 · day_hash · 해시 체인(설계 13 §8 R51).
+export 'src/ops/ledger_event.dart'
+    show
+        LedgerEventAccepted,
+        LedgerEventCashRow,
+        LedgerEventCommand,
+        LedgerEventEntry,
+        LedgerEventFacts,
+        LedgerEventHeld,
+        LedgerEventOutcome,
+        LedgerEventRejected,
+        LedgerEventTexts,
+        LedgerEventWireReady,
+        LedgerEventWireRefused,
+        LedgerEventWireResult,
+        StoredLedgerEvent,
+        judgeLedgerEvent,
+        kLedgerEventDateChoices,
+        kLedgerEventDuplicateWindow,
+        kLedgerEventKindOptions,
+        kLedgerEventRecentLimit,
+        kLedgerEventTtl,
+        ledgerEventDateOptions,
+        ledgerEventDecisionIdOf,
+        ledgerEventFormVmOf,
+        ledgerEventIdOf,
+        ledgerEventKindLabel,
+        ledgerEventRepairRowOf,
+        ledgerEventWireOf;
 export 'src/ops/ledger_hash.dart'
     show
         LedgerHashError,

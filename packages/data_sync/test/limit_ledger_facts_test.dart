@@ -31,11 +31,12 @@ void main() {
     <Object?>[day, equity, equity],
   );
 
-  void flow(String id, String day, double amount) => db.execute(
-    'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, recorded_at, account_alias) '
-    "VALUES (?, ?, ?, 'KRW', 'DEPOSIT', 'x', 'acct')",
-    <Object?>[id, day, amount],
-  );
+  void flow(String id, String day, double amount, {String kind = 'DEPOSIT'}) =>
+      db.execute(
+        'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, recorded_at, account_alias) '
+        "VALUES (?, ?, ?, 'KRW', ?, 'x', 'acct')",
+        <Object?>[id, day, amount, kind],
+      );
 
   test('빈 원장 = 평가 없음 · 입출금 0', () {
     final LimitLedgerFacts f = SqliteLimitLedgerFacts(db)
@@ -67,5 +68,19 @@ void main() {
         .factsFor(const TradeDate('2026-11-16'));
     expect(f.flowsBefore, 1050000);
     expect(f.flowsToday, 70000);
+  });
+
+  // 🆕 미결 495(R393) — 분배금 · 원천징수 · 단주 대금은 벌고 치른 돈이다(외부 입출금이 아니다 — C-45 ①). 그날 손익에서 빼면 안 된다.
+  test('🔴 외부 입출금만 센다 — 분배금 · 원천징수 · 단주 대금은 손익에 남는다', () {
+    flow('f1', '2026-11-13', 1000000);
+    flow('f2', '2026-11-13', 12345, kind: 'DISTRIBUTION');
+    flow('f3', '2026-11-16', -500000, kind: 'WITHDRAWAL');
+    flow('f4', '2026-11-16', 7000, kind: 'DISTRIBUTION');
+    flow('f5', '2026-11-16', -1078, kind: 'TAX_WITHHELD');
+    flow('f6', '2026-11-16', 300, kind: 'CASH_IN_LIEU');
+    final LimitLedgerFacts f = SqliteLimitLedgerFacts(db)
+        .factsFor(const TradeDate('2026-11-16'));
+    expect(f.flowsBefore, 1000000);
+    expect(f.flowsToday, -500000);
   });
 }

@@ -54,6 +54,10 @@ const Map<String, Set<String>> _readOnlyFieldNames = <String, Set<String>>{
   'packages/domain_contracts/lib/src/dto/operations.dart': <String>{
     'updateGate',
   },
+  // 🆕 v1.59(01 §67) — `LedgerEventFormVm.submitLabel` = 제출 버튼에 찍을 엔진 글자(쓰기 표면이 아니다).
+  'packages/domain_contracts/lib/src/dto/ledger_event.dart': <String>{
+    'submitLabel',
+  },
 };
 
 /// 🆕 v1.2 — 접미 없는 **맨** 쓰기 동사 메서드(`save(`·`delete(` …). [_writeVerb] 는 `…[A-Z_]` 만

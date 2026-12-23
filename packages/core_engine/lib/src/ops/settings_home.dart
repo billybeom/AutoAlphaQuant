@@ -36,6 +36,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         UiLevel;
 
 import 'annual_review_index.dart' show annualReviewHomeLinkOf;
+import 'ledger_event.dart' show LedgerEventTexts;
 import 'ledger_views.dart' show kstDateText;
 
 /// 설정 홈 신선도(표본 `stale_after_seconds` 93600 = 26시간).
@@ -75,6 +76,9 @@ abstract final class SettingsCardCodes {
 
   /// 전략 · 배분.
   static const String allocation = 'SET_ALLOCATION';
+
+  /// 🆕 R393(미결 495) — 입출금 · 분배금 기록(`L-4`).
+  static const String ledgerEvent = 'SET_LEDGER_EVENT';
 
   /// 🆕 R301(미결 290) — 런북 목록(`D-02`).
   static const String runbooks = 'SET_RUNBOOKS';
@@ -336,6 +340,12 @@ SettingsHomeVm settingsHomeVmOf(
                   '월 납입',
                   AppRoutes.settingsContribution,
                 ),
+              // 🆕 R393(미결 495) — 출금 · 분배금 · 원천징수를 원장에 적는 자리(운영 폰만 본문이 있다).
+              bare(
+                SettingsCardCodes.ledgerEvent,
+                LedgerEventTexts.title,
+                AppRoutes.ledgerEvent,
+              ),
               bare(
                 SettingsCardCodes.devices,
                 '기기·접근',

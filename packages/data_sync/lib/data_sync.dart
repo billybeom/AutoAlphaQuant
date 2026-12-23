@@ -73,6 +73,8 @@ export 'src/local/kill_switch_store.dart';
 export 'src/local/lease_store.dart';
 export 'src/local/ledger_archive_writer.dart';
 export 'src/local/ledger_database.dart';
+// 🆕 미결 495(R393) — 입출금 · 분배금 기록(`LEDGER_EVENT_RECORD`).
+export 'src/local/ledger_event_store.dart';
 export 'src/local/ledger_fix.dart';
 export 'src/local/ledger_hash_stamper.dart';
 export 'src/local/ledger_integrity_check.dart';

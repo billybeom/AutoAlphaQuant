@@ -69,6 +69,7 @@
 //   `UnimplementedSafetyActions` +2(`runRuleChangeRequest` · `runReconClear` · `Future` 에러).
 //   🆕 계약 v1.37(01 §46 · K318) — `UnimplementedSelfAuditResolveRepository`(동기 throw · `M5-13`).
 //   🆕 계약 v1.39(01 §48 · K345) — `UnimplementedPostmortemRepository`(동기 throw · `M5-4`).
+//   🆕 계약 v1.59(01 §67) — `UnimplementedLedgerEventRepository`(동기 throw · `L-4`) · `UnimplementedCommandApi.recordLedgerEvent(LedgerEventSubmission)`(인자 교체).
 //
 // 🔴 `lib/` 의 화면 코드에서 import 하지 않는다 — `test/` 에서만 쓴다(배럴에 없다).
 // 🔴 받침대는 **값을 지어내지 않는다** — 기본 동작은 전부 `UnimplementedError` 다. 값은
@@ -551,7 +552,7 @@ class UnimplementedCommandApi implements CommandApi {
   ) => throw UnimplementedError('confirmKillChecklist');
 
   @override
-  Future<CommandReceipt> recordLedgerEvent(LedgerEventRecord record) =>
+  Future<CommandReceipt> recordLedgerEvent(LedgerEventSubmission submission) =>
       throw UnimplementedError('recordLedgerEvent');
 
   /// 🆕 v1.12(01 §21 · K14 ⓐ) — 만료 확인 카드 「내일 다시」.
@@ -640,6 +641,13 @@ class UnimplementedSelfAuditResolveRepository
   @override
   Stream<SelfAuditResolveVm> watchResolve() =>
       throw UnimplementedError('watchResolve');
+}
+
+/// 🆕 계약 v1.59(01 §67 · K534) — [LedgerEventRepository] 받침대(`L-4`). 🔴 동기로 던진다.
+class UnimplementedLedgerEventRepository implements LedgerEventRepository {
+  @override
+  Stream<LedgerEventFormVm> watchLedgerEventForm() =>
+      throw UnimplementedError('watchLedgerEventForm');
 }
 
 /// 🆕 계약 v1.39(01 §48 · K345) — [PostmortemRepository] 받침대(`M5-4`). 🔴 동기로 던진다.

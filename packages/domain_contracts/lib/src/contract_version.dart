@@ -445,7 +445,15 @@
 //    «실전 · 위탁 01» · 🆕 C-90 · 픽스처 420 → 421(신설 1 · 개정 5 · 나머지 버전 줄만) — 🆕 tool/gen_v158_pension_key_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 다음 창 1.59.0) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` lib · 뷰어 ·
 //    read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.58.0';
+// 🆕 '1.59.0'(L-4 입출금 · 분배금 기록 · 01 §67 · 13 §8 R393 · 발주자 «495 진행» 2026-12-23 · 세부 = 발주자 위임 2026-11-14 — 권고대로 ·
+//    K532~) — 미결 495(v1.10 01 §19 가 와이어 · 표 · 사전만 두고 화면을 뒤로 미뤘다) · 계약 + core · data_sync · read_model_client ·
+//    ui_journal · ui_shell · 운영 앱 한 PR: 🆕 «화면 제출» `LedgerEventSubmission` · 🔵 `CommandApi.recordLedgerEvent(LedgerEventSubmission)`
+//    (구현 0 이던 인자 꼴 교체) · 🆕 `LedgerEventFormVm` · `LedgerEventKindOption` · `LedgerEventRow` · 창구 `LedgerEventRepository` ·
+//    라우트 `AppRoutes.ledgerEvent`(87) · 🆕 C-91 · 픽스처 421 → 425(신설 4 · 개정 0 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v159_ledger_event_form_fixtures.py.
+//    🔴 뺀 것 = 분할 · 병합 투영(01 §8 미결 498 — 접수하면 `CORPORATE_ACTION_UNSUPPORTED`) · 낙폭의 출금 보정(미결 499 — 발주자 안전 결정) ·
+//    앱 글자 문체 정리(미결 420 · 453 — 다음 창 1.60.0) · 코드 사전 · 동작 id · DDL · 뷰어 화면 · 새 의존 · 수치 0.
+const String contractVersion = '1.59.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

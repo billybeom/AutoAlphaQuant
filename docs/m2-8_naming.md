@@ -1106,7 +1106,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BJ. 🆕 계약 v1.58 (2026-12-23 · 연금저축 전용 실전 앱키) — 이름 4
 
-`contractVersion` = **`1.58.0`**. 상태 = 🔄 PR [#468](https://github.com/billybeom/AutoAlphaQuant/pull/468) 열림(R387). 결정 = 발주자 «고쳐 줘»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §66 · 13 §8 R387).
+`contractVersion` = **`1.58.0`**. 상태 = ✅ 병합 PR [#468](https://github.com/billybeom/AutoAlphaQuant/pull/468) squash `2edfdbfb`(R387). 결정 = 발주자 «고쳐 줘»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §66 · 13 §8 R387).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1114,3 +1114,17 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BJ-2 | 🆕 `SettingsSlotIds.secretKisPension`(`SECRET_KIS_PENSION`) | 같은 파일 · S02 연금저축 키 입력 자리(BJ-1 의 짝) |
 | BJ-3 | 🆕 `FixturePaths.m9CredentialsSimPension`(`m9/credentials_sim_pension.json`) | `fixtures/fixture_paths.dart` · SIM · 연금저축만 미등록 |
 | BJ-4 | 🆕 엔진 `LiveCredentialTexts.slotOf` · 운영 앱 `kisOnlyProductOf` · `KisPasteProblem.notPensionProduct` | core `onboarding/credential_list.dart` · 운영 앱 `secret/secret_handoff.dart` · 세트 → 자리 · 그 칸이 받는 유일한 상품코드 · `8자리-22` 꼴이 아님 |
+
+## BK. 🆕 계약 v1.59 (2026-12-23 · L-4 입출금 · 분배금 기록) — 이름 7
+
+`contractVersion` = **`1.59.0`**. 상태 = ⬜ PR 대기(R393). 결정 = 발주자 «495 진행»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §67 · 13 §8 R393 · 01 §8 미결 495).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BK-1 | 🆕 `LedgerEventSubmission` | `commands/payloads_x7.dart` · «화면 제출» — 종류 · 날짜 · 계좌 · 종목 · 금액 원문 · 세금 원문(빈칸 = 모름) · 메모 · 무효 대상 · 다시 내기 코드 |
+| BK-2 | 🔵 `CommandApi.recordLedgerEvent(LedgerEventSubmission)` | `commands/command_api.dart` · 인자 교체(구 `LedgerEventRecord` · 구현 0) · 와이어는 구현이 만든다 |
+| BK-3 | 🆕 `LedgerEventFormVm` · `LedgerEventKindOption` · `LedgerEventRow` | `dto/ledger_event.dart` · 한 화면(선택지 · 최근 기록 · 막힘 문장) · 종류 하나(칸 = 라벨의 null 여부) · 기록 한 줄(무효 버튼 = 라벨과 확인 문장의 짝) |
+| BK-4 | 🆕 `LedgerEventRepository.watchLedgerEventForm()` | `repositories/ledger_event_repository.dart` · 읽기 창구 하나 |
+| BK-5 | 🆕 `AppRoutes.ledgerEvent`(`aaq://ledger/event`) | `navigation/app_links.dart` · 화면 `L-4` · 본문 = Android 만 · 들어가는 길 = 설정 홈 «운영» 카드 |
+| BK-6 | 🆕 `FixturePaths.m6LedgerEventForm` · `…FormEmpty` · `…FormBlocked` · `m6LedgerEventReceipts8` | `fixtures/fixture_paths.dart` · 표본 4 |
+| BK-7 | 🆕 엔진 `judgeLedgerEvent` · `ledgerEventWireOf` · `LedgerEventTexts` · `SettingsCardCodes.ledgerEvent` · data_sync `SqliteLedgerEventStore` | core `ops/ledger_event.dart` · `ops/settings_home.dart` · data_sync `local/ledger_event_store.dart` · 판정(순수) · 제출 → 와이어 · 글자 · 카드 · 한 트랜잭션 쓰기 |

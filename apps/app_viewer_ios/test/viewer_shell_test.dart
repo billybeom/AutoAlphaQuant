@@ -69,6 +69,7 @@ const Map<String, String> _excluded = <String, String>{
   AppRoutes.performanceContribution: '기본 구간 = 엔진 함수',
   AppRoutes.ledgerSelfReport: '운영 폰 실사',
   AppRoutes.ledgerRepairs: '운영 폰 정정',
+  AppRoutes.ledgerEvent: '운영 폰 전용 명령(입출금 · 분배금 기록)',
 };
 
 /// 패턴의 인자 조각을 표본 값으로.

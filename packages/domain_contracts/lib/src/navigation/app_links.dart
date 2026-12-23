@@ -146,6 +146,10 @@ abstract final class AppRoutes {
   /// 등록 = 전 플랫폼 · 본문 = **Android 만** · iOS·웹 = 셸 «폰에서만» 부재 안내(`rm_ledger_repair` 없음 · 01 §8 미결 117).
   static const String ledgerRepairs = 'aaq://ledger/repairs';
 
+  /// 🆕 v1.59(01 §67 · K535) — `L-4` 입출금 · 분배금 기록(쓰기 · `LedgerEventForm()`). 들어오는 길 = 설정 홈 «운영» 카드(엔진이 링크를 싣는다).
+  /// 등록 = 전 플랫폼 · 본문 = **Android 만** · iOS · 웹 = 셸 «폰에서만» 부재 안내. 🔴 자동매매 모드에서도 열린다(R21 L3 — 안내 전용 가드에 넣지 않는다).
+  static const String ledgerEvent = 'aaq://ledger/event';
+
   /// `S7-10` 이행 갭 — 🆕 v1.6 주석: `S7-10` 은 **M7(03 §14-b) 화면**이다 · 이 묶음 표기는 역사적(H63).
   /// 인자 없는 진입(「계획」 탭 ⑤) = 엔진 기본 달 · 셸 본문 = `ExecutionGapScreen()`.
   static const String ledgerExecutionGap = 'aaq://ledger/execution-gap';
@@ -408,6 +412,7 @@ abstract final class AppRoutes {
     ledgerTrust,
     ledgerDiffs,
     ledgerRepairs,
+    ledgerEvent, // 🆕 v1.59 = 87(01 §67 · 파라미터 0 — 첫 일치 겹침 0)
     ledgerExecutionGap,
     ledgerExecutionGapMonth,
     reportArchive,
