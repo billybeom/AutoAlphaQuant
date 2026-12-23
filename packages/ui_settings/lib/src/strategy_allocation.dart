@@ -70,7 +70,7 @@ class StrategyAllocation extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                       child: Text(
                         section.title,
                         style: settingsHeadStyle(context),
@@ -80,7 +80,7 @@ class StrategyAllocation extends ConsumerWidget {
                         in section.rows.indexed)
                       Padding(
                         key: ValueKey<String>('m9s04-row-$i-$j'),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -101,7 +101,7 @@ class StrategyAllocation extends ConsumerWidget {
         ),
         Padding(
           key: const Key('m9s04-path'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

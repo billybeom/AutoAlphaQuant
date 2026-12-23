@@ -66,38 +66,41 @@ class AlertDetail extends ConsumerWidget {
         ShellAsOfHeader(key: const Key('n02-asof'), asOf: vm.asOf),
         if (stale) ShellStaleBanner(asOf: vm.asOf),
         if (missing != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(missing, key: const Key('n02-missing')),
+          ShellEmpty(
+            icon: Icons.notifications_none_rounded,
+            text: Text(missing, key: const Key('n02-missing')),
           ),
         if (item != null) ...<Widget>[
           Padding(
             key: const Key('n02-title'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
               item.title,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),
           if (when != null)
             Padding(
               key: const Key('n02-time'),
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(when),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(when, style: shellQuietStyle(context)),
             ),
           Padding(
             key: const Key('n02-body'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(item.bodyText),
           ),
-          Padding(
+          // 할 일 한 줄 = 이 화면의 답 → 카드에 또렷하게.
+          ShellPanel(
             key: const Key('n02-action'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(item.actionLine),
+            child: Text(
+              item.actionLine,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           ),
           if (link != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
@@ -109,7 +112,12 @@ class AlertDetail extends ConsumerWidget {
                 ),
               ),
             ),
-          AlertAckBlock(keyBase: 'n02', alertId: item.alertId, ack: item.ack),
+          AlertAckBlock(
+            keyBase: 'n02',
+            alertId: item.alertId,
+            ack: item.ack,
+            indent: 20,
+          ),
         ],
       ],
     );

@@ -51,7 +51,7 @@ class AnnualReviewEntry extends ConsumerWidget {
           SettingsStaleBanner(key: const Key('m9s12-stale'), asOf: vm.asOf),
         Padding(
           key: const Key('m9s12-head'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -71,7 +71,7 @@ class AnnualReviewEntry extends ConsumerWidget {
                   _open(ref, entry);
                 },
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                   child: Row(
                     children: <Widget>[
                       Expanded(
@@ -94,7 +94,7 @@ class AnnualReviewEntry extends ConsumerWidget {
               _open(ref, pledge);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Row(
                 children: <Widget>[
                   Expanded(

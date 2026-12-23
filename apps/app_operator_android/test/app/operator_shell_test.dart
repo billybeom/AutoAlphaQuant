@@ -363,15 +363,26 @@ void main() {
     expect(find.byKey(const Key('s01-home-slot')), findsNothing);
     expect(find.byType(OpsHome), findsOneWidget);
     expect(find.byKey(const Key('h01-asof')), findsOneWidget);
-    // 블록 7 = 엔진 문장 그대로(빈 원장 = 0건 · 정의 없는 칸 = 판정 보류).
-    expect(find.text('오늘 주문 0건'), findsOneWidget);
-    expect(find.text('오늘 오류 0건'), findsOneWidget);
-    expect(find.text('신호 일치 판정 보류'), findsOneWidget);
     // 🆕 R172 — 슬리브 비중 = 원장 배분(개시 전 = 엔진 빈 문장) · 🔴 원천 없는 둘(안내 · 실사 카드) = 부재.
     expect(find.byKey(const Key('h01-alloc-fail')), findsNothing);
     expect(find.byKey(const Key('h01-alloc')), findsOneWidget);
     expect(find.text(HoldingsTexts.allocationEmpty), findsOneWidget);
     expect(find.byKey(const Key('h01-fail')), findsNothing);
+    // 블록 7 = 엔진 문장 그대로(빈 원장 = 0건 · 정의 없는 칸 = 판정 보류).
+    // 지연 목록의 아래쪽이라 스크롤해야 만들어진다.
+    await tester.scrollUntilVisible(
+      find.text('신호 일치 판정 보류'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(OpsHome),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('오늘 주문 0건'), findsOneWidget);
+    expect(find.text('오늘 오류 0건'), findsOneWidget);
+    expect(find.text('신호 일치 판정 보류'), findsOneWidget);
     // 🆕 E11q-q4a — J-1 등록(자리표시자 → 일지 본문 · 빈 원장 = 엔진 빈 문장).
     await open(tester, AppRoutes.journalTimeline);
     expect(tester.takeException(), isNull);
@@ -1399,7 +1410,11 @@ void main() {
         await tester.ensureVisible(f);
         await tester.enterText(f, t);
       }
+      // 마지막 칸의 커서를 보이게 하는 스크롤(100ms)이 끝난 뒤에 버튼으로 내린다.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.ensureVisible(find.byKey(const Key('m5-8-save')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('m5-8-save')));
       await tester.pump();
       await tester.pump();
@@ -1780,6 +1795,10 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(
+        find.byKey(const Key('s72-link-contribution')),
+      );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('s72-link-contribution')));
       await settle();
       expect(tester.takeException(), isNull);

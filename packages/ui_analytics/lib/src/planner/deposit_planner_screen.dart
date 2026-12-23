@@ -311,7 +311,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                   key: const Key('s74-blocked-card'),
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -347,7 +347,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: Text(
             plan.previewNotice,
             key: const Key('s74-preview-notice'),
@@ -426,7 +426,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                   key: const Key('s74-pension-limit'),
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -485,7 +485,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: Text(
             plan.previewNotice,
             key: const Key('s74-preview-notice'),
@@ -594,7 +594,7 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                   key: const Key('s74-costs'),
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

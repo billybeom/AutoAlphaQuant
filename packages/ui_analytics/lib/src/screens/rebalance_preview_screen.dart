@@ -120,7 +120,7 @@ class _RebalancePreviewScreenState
         ),
         if (preview != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Text(
               preview.previewNotice,
               key: const Key('s76c-notice'),
@@ -138,7 +138,7 @@ class _RebalancePreviewScreenState
                   key: const Key('s76c-countdown'),
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -248,7 +248,7 @@ class _RebalancePreviewScreenState
                       Card(
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         child: Padding(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(18),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
@@ -286,7 +286,7 @@ class _RebalancePreviewScreenState
                     key: const Key('s76c-blocked'),
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[

@@ -82,7 +82,7 @@ Future<void> pumpAdviceInbox(
   WidgetTester tester, {
   required List<Override> overrides,
 }) async {
-  tester.view.physicalSize = const Size(390, 4000);
+  tester.view.physicalSize = const Size(390, 5200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -242,7 +242,7 @@ Future<void> pumpAdviceHistory(
   WidgetTester tester, {
   required List<Override> overrides,
 }) async {
-  tester.view.physicalSize = const Size(390, 4000);
+  tester.view.physicalSize = const Size(390, 5200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

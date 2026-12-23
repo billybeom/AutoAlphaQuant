@@ -13,6 +13,9 @@ import 'package:ui_shell/ui_shell.dart';
 import '../shell_fakes.dart';
 import 'golden_support.dart';
 
+/// 카드로 묶어 길어졌다(844 → 1200) — 맨 아래 줄까지 한 장에 담는다.
+const Size _kTallPhone = Size(390, 1200);
+
 class _Flow {
   const _Flow({
     required this.name,
@@ -54,7 +57,7 @@ void main() {
           tester,
           const HandbookContents(),
           brightness: b,
-          logicalSize: kGoldenPhoneSize,
+          logicalSize: _kTallPhone,
           wrapApp: (Widget app) => ProviderScope(
             overrides: handbookOverrides(
               clock: FixedClock(kGoldenNowUtc),
@@ -73,9 +76,10 @@ void main() {
 
         expect(
           tester.getBottomLeft(find.byKey(flow.bottom)).dy,
-          lessThan(kGoldenPhoneSize.height),
+          lessThan(_kTallPhone.height),
         );
-        expect(tester.getTopLeft(find.byKey(flow.head)).dy, 0.0);
+        // 첫 줄 = 카드 바깥 여백 6 + 안 여백 6 (위에 다른 것이 없다).
+        expect(tester.getTopLeft(find.byKey(flow.head)).dy, 12.0);
 
         await expectGolden(flow.name, b);
       });

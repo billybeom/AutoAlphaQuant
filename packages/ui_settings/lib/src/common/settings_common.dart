@@ -21,6 +21,36 @@ import '../../l10n/labels.dart';
   UiLevel.blocked => (Icons.block, cs.error),
 };
 
+/// 상태 아이콘 칸 — [settingsLevelLook] 아이콘을 옅은 상태 색 면 위에.
+class SettingsLevelTile extends StatelessWidget {
+  const SettingsLevelTile({super.key, required this.level, this.iconKey});
+
+  final UiLevel level;
+
+  /// 아이콘에 붙는 키(화면 시험이 아이콘 · 색을 찾는 자리).
+  final Key? iconKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData, Color) look = settingsLevelLook(
+      Theme.of(context).colorScheme,
+      level,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: look.$2.withValues(alpha: 0.1),
+        borderRadius: const BorderRadius.all(Radius.circular(13)),
+      ),
+      child: SizedBox.square(
+        dimension: 42,
+        child: Center(
+          child: Icon(look.$1, key: iconKey, size: 24, color: look.$2),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Text roles · panel (모양만 — 글자 · 순서 · 키는 화면이 정한다) ─────────────
 
 /// 묶음 제목 — 한 묶음의 이름이나 지금 값.
@@ -44,7 +74,7 @@ class SettingsPanel extends StatelessWidget {
   const SettingsPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(20),
   });
 
   final Widget child;
@@ -54,7 +84,7 @@ class SettingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     clipBehavior: Clip.antiAlias,
     child: Padding(
       padding: padding,
@@ -74,7 +104,7 @@ class SettingsAsOfLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Text(asOf.label, style: settingsQuietStyle(context)),
     );
   }
@@ -94,14 +124,14 @@ class SettingsStaleBanner extends StatelessWidget {
     final ThemeData th = Theme.of(context);
     final Color ink = th.colorScheme.onTertiaryContainer;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: th.colorScheme.tertiaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -133,7 +163,7 @@ class SettingsSkeleton extends StatelessWidget {
     return ListView.builder(
       itemCount: 6,
       itemBuilder: (BuildContext context, int index) => const Card(
-        margin: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        margin: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: SizedBox(height: 72),
       ),
     );
@@ -160,7 +190,16 @@ class SettingsErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (label != null) Text(label),
+          Icon(
+            Icons.cloud_off_rounded,
+            size: 44,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+          const SizedBox(height: 14),
+          if (label != null) ...<Widget>[
+            Text(label, style: settingsQuietStyle(context)),
+            const SizedBox(height: 14),
+          ],
           FilledButton(onPressed: onRetry, child: Text(SettingsLabels.retry)),
         ],
       ),

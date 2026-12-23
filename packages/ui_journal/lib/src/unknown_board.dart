@@ -99,7 +99,7 @@ class _UnknownBoardContent extends StatelessWidget {
             ),
           if (vm.nextBatchNoticeText != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text(vm.nextBatchNoticeText!),
             ),
         ],
@@ -126,18 +126,18 @@ class _UnknownCard extends ConsumerWidget {
     final ShapeBorder shape = item.emphasized
         ? RoundedRectangleBorder(
             side: BorderSide(color: cs.error, width: 2),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(20),
           )
         : RoundedRectangleBorder(
             side: BorderSide(color: cs.outlineVariant),
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            borderRadius: const BorderRadius.all(Radius.circular(20)),
           );
 
     final Widget cardBody = Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       shape: shape,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

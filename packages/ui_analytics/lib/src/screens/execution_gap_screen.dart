@@ -75,15 +75,16 @@ class ExecutionGapScreen extends ConsumerWidget {
                       SizedBox(
                         key: const Key('s710-gauge'),
                         height: 8,
-                        child: ColoredBox(
-                          color: colorScheme.surfaceContainerHighest,
-                          child: FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: report.complianceRateNormalized!.clamp(
-                              0.0,
-                              1.0,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: ColoredBox(
+                            color: colorScheme.surfaceContainerHighest,
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: report.complianceRateNormalized!
+                                  .clamp(0.0, 1.0),
+                              child: ColoredBox(color: colorScheme.primary),
                             ),
-                            child: ColoredBox(color: colorScheme.primary),
                           ),
                         ),
                       ),

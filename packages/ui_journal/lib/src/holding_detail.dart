@@ -67,7 +67,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
         if (_isStale(vm, clock)) JournalStaleBanner(asOf: vm.asOf),
         JournalSafetyBanners(safety: safety),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Text(
             vm.sleeveLabel,
             key: const Key('h62-sleeve'),
@@ -76,7 +76,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
         ),
         Padding(
           key: const Key('h62-summary'),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -177,7 +177,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
         if (pnl != null)
           Padding(
             key: const Key('h62-pnl'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -194,7 +194,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: OutlinedButton(
             key: const Key('h62-entry-link'),
             onPressed: () {
@@ -206,7 +206,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
           child: Text(
             JournalLabels.holdingsStopLines,
             style: Theme.of(context).textTheme.titleMedium,
@@ -215,7 +215,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
         for (final (int i, StopLineNormalized s) in vm.stopLines.indexed)
           Padding(
             key: ValueKey<String>('h62-stop-$i'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -237,7 +237,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
           ),
         if (noStop != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Text(
               noStop,
               key: const Key('h62-no-stop'),
@@ -245,7 +245,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
           child: Text(
             JournalLabels.holdingsRecentEntries,
             style: Theme.of(context).textTheme.titleMedium,
@@ -255,7 +255,7 @@ class _HoldingDetailState extends ConsumerState<HoldingDetail> {
           JournalEntryCard(key: ValueKey<String>('h62-entry-$k'), entry: e),
         if (recentEmpty != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Text(
               recentEmpty,
               key: const Key('h62-recent-empty'),

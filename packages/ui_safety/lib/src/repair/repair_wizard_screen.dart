@@ -495,7 +495,7 @@ class _DiffCard extends StatelessWidget {
       key: const Key('x5-diff'),
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -563,11 +563,11 @@ class _StageRow extends StatelessWidget {
     final (IconData icon, Color tone) = safetyLevelLook(cs, row.level);
     return Container(
       key: Key('x5-stage-$index'),
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        border: Border.all(color: cs.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+        color: theme.cardTheme.color ?? cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

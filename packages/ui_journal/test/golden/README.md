@@ -435,3 +435,4 @@ final RecordingDraftStore store = RecordingDraftStore(
 
 - 🆕 2026-12-22 화면별 다듬기(`design/screens-polish` · 모양만 · 키 · 글자 · 순서 그대로) — 일지 골든 다시 찍기(`golden:approved` 필요) · `a1` 캔버스 390×3800 → 390×**4000**(`_kTallPhone` · 카드 여백이 늘어 `a1-history-link` dy 3912).
 - 🆕 2026-12-22 J-1 빈 화면 안내 글 여백(`fix/journal-empty-padding`) — `_EmptyState` 글에 다른 빈 화면과 같은 16 여백(앞 = 0 · 두 줄이 되면 화면 끝에 닿음) · `j1_empty` light · dark 2장만 다시 찍음(`golden:approved` 필요) · 글자 · 픽스처 그대로.
+- 🆕 2026-12-23 요즘 앱처럼(`design/modern-ui` · 모양만 · 키 · 글자 · 순서 그대로) — 일지 골든 다시 찍기(`golden:approved` 필요) · `a1` 캔버스 390×4000 → 390×**5200**(`_kTallPhone`) · `h63` 390×1100 → 390×**1500** · 고르는 칸 = `JournalSelectBox`(입력칸과 같은 면).

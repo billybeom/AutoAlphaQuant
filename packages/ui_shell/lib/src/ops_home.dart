@@ -129,16 +129,10 @@ class _OpsHomeState extends ConsumerState<OpsHome> with WidgetsBindingObserver {
 
     final ColorScheme cs = Theme.of(context).colorScheme;
 
-    final TextTheme tt = Theme.of(context).textTheme;
-
     return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 28),
       children: <Widget>[
-        // 머리 — 기준일은 작고 조용하게(이 화면 안에서만 · 공용 머리 모양은 그대로).
-        DefaultTextStyle.merge(
-          style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-          child: ShellAsOfHeader(key: const Key('h01-asof'), asOf: today.asOf),
-        ),
+        ShellAsOfHeader(key: const Key('h01-asof'), asOf: today.asOf),
         if (stale) ShellStaleBanner(asOf: today.asOf),
 
         // hold 배너 — 블록 아님(배너 층 · 01 §44 K295)
@@ -214,31 +208,63 @@ class _Block1Status extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData th = Theme.of(context);
-    final (IconData, Color) look = _breakerLook(
+    final (IconData icon, Color tone, Color ink) = _breakerLook(
       th.colorScheme,
       safety.breakerLevel,
     );
-    // 화면의 기억점 하나 — 안전 상태를 왼쪽 색 띠 + 아이콘 + 굵은 한 줄로.
-    return _HomeCard(
-      rail: look.$2,
-      child: InkWell(
-        key: const Key('h01-status'),
-        onTap: () {
-          ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
-        },
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Row(
+    // 화면의 기억점 하나 — 앱을 열자마자 «괜찮은가»를 색으로 답한다. 카드 전체가 안전 상태의 색이다.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Material(
+        color: tone,
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const Key('h01-status'),
+          onTap: () {
+            ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
+          },
+          child: Stack(
             children: <Widget>[
-              Icon(look.$1, color: look.$2, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  safety.breakerLabel,
-                  style: th.textTheme.titleLarge,
+              Positioned(
+                right: -26,
+                bottom: -34,
+                child: ExcludeSemantics(
+                  child: Icon(
+                    icon,
+                    size: 172,
+                    color: ink.withValues(alpha: 0.13),
+                  ),
                 ),
               ),
-              Icon(Icons.chevron_right, color: th.colorScheme.onSurfaceVariant),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        ShellIconTile(
+                          icon: icon,
+                          background: ink.withValues(alpha: 0.18),
+                          foreground: ink,
+                        ),
+                        const Spacer(),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 28,
+                          color: ink.withValues(alpha: 0.8),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      safety.breakerLabel,
+                      style: th.textTheme.displaySmall?.copyWith(color: ink),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -262,15 +288,18 @@ class _Block2Resume extends ConsumerWidget {
     }
     return _HomeNotice(
       tone: _NoticeTone.watch,
-      icon: Icons.play_circle_outline,
+      icon: Icons.play_circle_rounded,
       child: InkWell(
         key: const Key('h01-resume'),
         onTap: () {
           ref.read(shellLinkOpenerProvider).open(line.deepLink);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
-          child: Text(line.label),
+          padding: const EdgeInsets.fromLTRB(0, 16, 18, 16),
+          child: Text(
+            line.label,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
         ),
       ),
     );
@@ -294,19 +323,20 @@ class _Block3Blocked extends ConsumerWidget {
     }
     return _HomeNotice(
       tone: _NoticeTone.blocked,
-      icon: Icons.block,
+      icon: Icons.block_rounded,
       child: InkWell(
         key: const Key('h01-blocked'),
         onTap: () {
           ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(0, 16, 18, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: <Widget>[
-              for (final BlockFlag f in blocking) Text(f.label),
+              for (final BlockFlag f in blocking)
+                Text(f.label, style: Theme.of(context).textTheme.titleSmall),
             ],
           ),
         ),
@@ -330,24 +360,28 @@ class _Block3bAdvice extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onPrimaryContainer;
     final TextStyle? sub = th.textTheme.bodySmall?.copyWith(
-      color: th.colorScheme.onSurfaceVariant,
+      color: ink.withValues(alpha: 0.78),
     );
     return _HomeNotice(
       tone: _NoticeTone.act,
-      icon: Icons.inbox_outlined,
+      icon: Icons.inbox_rounded,
       child: InkWell(
         key: const Key('h01-advice'),
         onTap: () {
           ref.read(shellLinkOpenerProvider).open(AppRoutes.adviceInbox);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(0, 16, 18, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
             children: <Widget>[
-              Text(s.headline, style: th.textTheme.titleSmall),
+              Text(
+                s.headline,
+                style: th.textTheme.titleSmall?.copyWith(color: ink),
+              ),
               if (!s.hasSuppressedNotice) ...<Widget>[
                 if (dueSoon != null) Text(dueSoon, style: sub),
                 Text(s.trust.label, style: sub),
@@ -385,9 +419,9 @@ class _Block4Alloc extends ConsumerWidget {
           ref.read(shellLinkOpenerProvider).open(AppRoutes.holdingsAllocation);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               for (final (int i, SleeveAllocationRow row)
                   in top.indexed) ...<Widget>[
@@ -419,40 +453,262 @@ class _AllocRow extends StatelessWidget {
     final SleeveWeight? w = row.sleeveWeight;
     final String? band = row.bandStateLabel;
     final String? note = row.bandNoteText;
+    final SleeveBandGauge? gauge = row.gauge;
+    final double? deployed = row.deployedRatio;
+    final double? parking = row.parkingRatio;
     final ThemeData th = Theme.of(context);
     final ColorScheme cs = th.colorScheme;
     final TextStyle? sub = th.textTheme.bodySmall?.copyWith(
       color: cs.onSurfaceVariant,
     );
-    final TextStyle? key = th.textTheme.labelMedium?.copyWith(
-      color: cs.onSurfaceVariant,
-    );
-    final TextStyle? value = th.textTheme.titleSmall;
     return Padding(
       key: ValueKey<String>('h01-sleeve-$index'),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 15),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(row.sleeveLabel, style: th.textTheme.titleMedium),
-          if (w != null) Text(w.label, style: sub),
-          if (band != null) Text(band, style: sub),
-          if (note != null) Text(note, style: sub),
-          const SizedBox(height: 4),
-          Row(
+          Text(row.sleeveLabel, style: th.textTheme.titleSmall),
+          // 숫자 → 막대 → 설명 차례로 보이게 아래에서 위로 쌓는다(읽는 글자 순서는 그대로).
+          Column(
+            verticalDirection: VerticalDirection.up,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(ShellLabels.homeDeployed, style: key),
-              const SizedBox(width: 6),
-              Expanded(child: Text(row.deployedPctText, style: value)),
-              Text(ShellLabels.homeParking, style: key),
-              const SizedBox(width: 6),
-              Expanded(child: Text(row.parkingPctText, style: value)),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    if (w != null) Text(w.label, style: sub),
+                    if (band != null)
+                      ShellPill(
+                        text: band,
+                        background: cs.primaryContainer,
+                        foreground: cs.onPrimaryContainer,
+                      ),
+                    if (note != null) Text(note, style: sub),
+                  ],
+                ),
+              ),
+              if (gauge != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _BandGauge(gauge: gauge),
+                ),
+              if (deployed != null && parking != null)
+                _SplitBar(deployed: deployed, parking: parking),
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _BigValue(
+                        label: ShellLabels.homeDeployed,
+                        value: row.deployedPctText,
+                        dot: cs.primary,
+                      ),
+                    ),
+                    Expanded(
+                      child: _BigValue(
+                        label: ShellLabels.homeParking,
+                        value: row.parkingPctText,
+                        dot: cs.outlineVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
       ),
     );
   }
+}
+
+/// 이름(작게) + 값(크게) 한 줄. [dot] = 막대에서 이 값이 차지하는 색.
+class _BigValue extends StatelessWidget {
+  const _BigValue({
+    required this.label,
+    required this.value,
+    required this.dot,
+  });
+
+  final String label;
+  final String value;
+  final Color dot;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData th = Theme.of(context);
+    return Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        DecoratedBox(
+          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          child: const SizedBox.square(dimension: 8),
+        ),
+        Text(
+          label,
+          style: th.textTheme.labelMedium?.copyWith(
+            color: th.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Text(value, style: th.textTheme.titleLarge),
+      ],
+    );
+  }
+}
+
+/// 투자분 · 파킹 막대(파킹 = 회색 · 02 §4-3) — 엔진이 준 두 비율을 그대로 폭으로 쓴다(화면은 더하거나 나누지 않는다).
+class _SplitBar extends StatelessWidget {
+  const _SplitBar({required this.deployed, required this.parking});
+
+  final double deployed;
+  final double parking;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 10,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _SplitBarPainter(
+            deployed: deployed,
+            parking: parking,
+            strong: cs.primary,
+            soft: cs.outlineVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SplitBarPainter extends CustomPainter {
+  const _SplitBarPainter({
+    required this.deployed,
+    required this.parking,
+    required this.strong,
+    required this.soft,
+  });
+
+  final double deployed;
+  final double parking;
+  final Color strong;
+  final Color soft;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double gap = 3;
+    final Radius r = Radius.circular(size.height / 2);
+    void bar(double left, double right, Color c) {
+      if (right - left <= 0) return;
+      canvas.drawRRect(
+        RRect.fromLTRBR(left, 0, right, size.height, r),
+        Paint()..color = c,
+      );
+    }
+
+    final double cut = size.width * deployed.clamp(0.0, 1.0);
+    final double tail = size.width * parking.clamp(0.0, 1.0);
+    bar(0, cut, strong);
+    bar(cut > 0 ? cut + gap : 0, cut + tail, soft);
+  }
+
+  @override
+  bool shouldRepaint(_SplitBarPainter old) =>
+      old.deployed != deployed ||
+      old.parking != parking ||
+      old.strong != strong ||
+      old.soft != soft;
+}
+
+/// 밴드 게이지 — 옅은 구간 = 밴드 · 세로 선 = 목표 · 점 = 지금(엔진 정규화 값 그대로).
+class _BandGauge extends StatelessWidget {
+  const _BandGauge({required this.gauge});
+
+  final SleeveBandGauge gauge;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 18,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _BandGaugePainter(
+            gauge: gauge,
+            track: cs.surfaceContainer,
+            band: cs.primaryContainer,
+            target: cs.outline,
+            now: cs.primary,
+            ring: Theme.of(context).cardTheme.color ?? cs.surfaceContainerLow,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BandGaugePainter extends CustomPainter {
+  const _BandGaugePainter({
+    required this.gauge,
+    required this.track,
+    required this.band,
+    required this.target,
+    required this.now,
+    required this.ring,
+  });
+
+  final SleeveBandGauge gauge;
+  final Color track;
+  final Color band;
+  final Color target;
+  final Color now;
+  final Color ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double x(double v) => size.width * v.clamp(0.0, 1.0);
+    final double mid = size.height / 2;
+    RRect lane(double l, double r) =>
+        RRect.fromLTRBR(l, mid - 5, r, mid + 5, const Radius.circular(5));
+    canvas.drawRRect(lane(0, size.width), Paint()..color = track);
+    canvas.drawRRect(
+      lane(x(gauge.bandLowNormalized), x(gauge.bandHighNormalized)),
+      Paint()..color = band,
+    );
+    final double t = x(gauge.targetNormalized);
+    canvas.drawLine(
+      Offset(t, mid - 8),
+      Offset(t, mid + 8),
+      Paint()
+        ..color = target
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round,
+    );
+    final Offset at = Offset(
+      x(gauge.actualNormalized).clamp(9.0, size.width - 9),
+      mid,
+    );
+    canvas.drawCircle(at, 9, Paint()..color = ring);
+    canvas.drawCircle(at, 6.5, Paint()..color = now);
+  }
+
+  @override
+  bool shouldRepaint(_BandGaugePainter old) =>
+      old.gauge != gauge ||
+      old.track != track ||
+      old.band != band ||
+      old.target != target ||
+      old.now != now ||
+      old.ring != ring;
 }
 
 // ── Block 5 ────────────────────────────────────────────────────────────────────
@@ -467,14 +723,17 @@ class _Block5Process extends StatelessWidget {
     return _HomeCard(
       child: Padding(
         key: const Key('h01-process'),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            _ProcessLine(icon: Icons.repeat, text: today.streakText),
-            _ProcessLine(icon: Icons.tune, text: today.discretionBudgetText),
+            _ProcessLine(icon: Icons.bolt_rounded, text: today.streakText),
             _ProcessLine(
-              icon: Icons.event_outlined,
+              icon: Icons.tune_rounded,
+              text: today.discretionBudgetText,
+            ),
+            _ProcessLine(
+              icon: Icons.event_rounded,
               text: today.nextRebalanceDDayText,
             ),
           ],
@@ -502,15 +761,15 @@ class _Block6Recon extends ConsumerWidget {
           ref.read(shellLinkOpenerProvider).open(AppRoutes.ledgerDiffs);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(ShellLabels.homeReconTitle, style: tt.titleMedium),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               for (final (int i, DiagnosticCell cell) in vm.cells.indexed)
                 _CellLine(index: i, cell: cell, cs: cs),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 vm.headline,
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -536,12 +795,12 @@ class _CellLine extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     return Padding(
       key: ValueKey<String>('h01-cell-$index'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: <Widget>[
-          Icon(look.$1, color: look.$2, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(cell.label)),
+          Icon(look.$1, color: look.$2, size: 22),
+          const SizedBox(width: 12),
+          Expanded(child: Text(cell.label, style: tt.bodyLarge)),
           Text(cell.stateLabel, style: tt.labelLarge?.copyWith(color: look.$2)),
         ],
       ),
@@ -567,15 +826,32 @@ class _Block7Today extends ConsumerWidget {
           ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Wrap(
-            spacing: 18,
-            runSpacing: 6,
-            children: <Widget>[
-              Text(today.todayOrdersText, style: chip),
-              Text(today.todayErrorsText, style: chip),
-              Text(today.signalMatchText, style: chip),
-            ],
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final (int i, String text) in <String>[
+                  today.todayOrdersText,
+                  today.todayErrorsText,
+                  today.signalMatchText,
+                ].indexed) ...<Widget>[
+                  if (i > 0) const VerticalDivider(width: 1),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Center(
+                        child: Text(
+                          text,
+                          textAlign: TextAlign.center,
+                          style: chip,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -596,15 +872,16 @@ class _Block8Upcoming extends ConsumerWidget {
     return _HomeCard(
       child: Padding(
         key: const Key('h01-upcoming'),
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(ShellLabels.homeUpcomingTitle, style: tt.titleMedium),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             for (final (int i, OpsRhythmRow r) in today.upcoming.indexed)
               _UpcomingRow(index: i, row: r),
-            TextButton(
+            const SizedBox(height: 12),
+            OutlinedButton(
               key: const Key('h01-more'),
               onPressed: () {
                 ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
@@ -636,7 +913,7 @@ class _UpcomingRow extends ConsumerWidget {
         ref.read(shellLinkOpenerProvider).open(AppRoutes.opsRhythm);
       },
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 6, 8, 6),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -652,19 +929,10 @@ class _UpcomingRow extends ConsumerWidget {
               ),
             ),
             if (dDay != null)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: const BorderRadius.all(Radius.circular(8)),
-                ),
-                child: Text(
-                  dDay,
-                  style: tt.labelLarge?.copyWith(color: cs.onPrimaryContainer),
-                ),
+              ShellPill(
+                text: dDay,
+                background: cs.primaryContainer,
+                foreground: cs.onPrimaryContainer,
               ),
           ],
         ),
@@ -701,12 +969,12 @@ class _Block9bAudit extends ConsumerWidget {
     return Card(
       key: const Key('h01-audit'),
       color: _levelColor(cs, trust.level),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
           children: <Widget>[
             Text(trust.label, style: tt.titleMedium),
             Text(trust.consequenceLine),
@@ -749,28 +1017,17 @@ class _BlockRetry extends StatelessWidget {
 
 // ── 홈 카드 · 안내 줄 · 과정 칸 (모양만 · 글자는 블록이 그대로 넘긴다) ──────────────
 
-/// 홈 블록 카드 — 가로 12 · 세로 5 여백. [rail] 이 있으면 왼쪽 색 띠(상태 블록 전용).
+/// 홈 블록 카드 — 테두리 없는 흰 면(가로 16 · 세로 6 여백).
 class _HomeCard extends StatelessWidget {
-  const _HomeCard({required this.child, this.rail});
+  const _HomeCard({required this.child});
 
   final Widget child;
-  final Color? rail;
 
   @override
-  Widget build(BuildContext context) {
-    final Color? r = rail;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      child: r == null
-          ? child
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: r, width: 5)),
-              ),
-              child: child,
-            ),
-    );
-  }
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    child: child,
+  );
 }
 
 enum _NoticeTone { watch, act, blocked }
@@ -796,10 +1053,10 @@ class _HomeNotice extends StatelessWidget {
       _NoticeTone.blocked => (cs.errorContainer, cs.onErrorContainer),
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Material(
         color: bg,
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: DefaultTextStyle.merge(
           style: TextStyle(color: fg),
@@ -807,7 +1064,7 @@ class _HomeNotice extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 10, 0),
+                padding: const EdgeInsets.fromLTRB(18, 16, 12, 0),
                 child: Icon(icon, color: fg, size: 22),
               ),
               Expanded(child: child),
@@ -830,12 +1087,12 @@ class _ProcessLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData th = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 18, color: th.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: th.textTheme.labelLarge)),
+          ShellIconTile(icon: icon),
+          const SizedBox(width: 14),
+          Expanded(child: Text(text, style: th.textTheme.titleSmall)),
         ],
       ),
     );
@@ -844,14 +1101,28 @@ class _ProcessLine extends StatelessWidget {
 
 // ── Color & icon helpers ────────────────────────────────────────────────────────
 
-(IconData, Color) _breakerLook(ColorScheme cs, BreakerLevel l) => switch (l) {
-  BreakerLevel.normal => (Icons.verified_outlined, cs.primary),
-  BreakerLevel.alert => (Icons.visibility_outlined, cs.tertiary),
-  BreakerLevel.reduced => (Icons.trending_down, cs.tertiary),
-  // ⏸ 는 hold 줄 전용 아이콘(HL-03) — 정지는 다른 모양.
-  BreakerLevel.halted => (Icons.do_not_disturb_on_outlined, cs.error),
-  BreakerLevel.stopped => (Icons.stop_circle_outlined, cs.error),
-};
+/// 단계 → (아이콘, 카드 색, 카드 위 글자 색).
+(IconData, Color, Color) _breakerLook(ColorScheme cs, BreakerLevel l) =>
+    switch (l) {
+      BreakerLevel.normal => (Icons.verified_rounded, cs.primary, cs.onPrimary),
+      BreakerLevel.alert => (
+        Icons.visibility_rounded,
+        cs.tertiary,
+        cs.onTertiary,
+      ),
+      BreakerLevel.reduced => (
+        Icons.trending_down_rounded,
+        cs.tertiary,
+        cs.onTertiary,
+      ),
+      // ⏸ 는 hold 줄 전용 아이콘(HL-03) — 정지는 다른 모양.
+      BreakerLevel.halted => (
+        Icons.do_not_disturb_on_rounded,
+        cs.error,
+        cs.onError,
+      ),
+      BreakerLevel.stopped => (Icons.stop_circle_rounded, cs.error, cs.onError),
+    };
 
 Color _levelColor(ColorScheme cs, UiLevel l) => switch (l) {
   UiLevel.ok => cs.surfaceContainerHighest,

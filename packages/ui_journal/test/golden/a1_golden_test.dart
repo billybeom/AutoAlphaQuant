@@ -12,7 +12,7 @@ import 'package:ui_journal/ui_journal.dart';
 import '../advice_fakes.dart';
 import 'golden_support.dart';
 
-const Size _kTallPhone = Size(390, 4000);
+const Size _kTallPhone = Size(390, 5200);
 
 class _Flow {
   const _Flow({

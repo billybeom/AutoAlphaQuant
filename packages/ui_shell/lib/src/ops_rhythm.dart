@@ -60,9 +60,9 @@ class OpsRhythm extends ConsumerWidget {
           ShellAsOfHeader(key: const Key('h02-asof'), asOf: r.asOf),
           if (stale) ShellStaleBanner(asOf: r.asOf),
           if (empty != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(empty, key: const Key('h02-empty')),
+            ShellEmpty(
+              icon: Icons.event_available_outlined,
+              text: Text(empty, key: const Key('h02-empty')),
             ),
         ],
       );
@@ -76,16 +76,31 @@ class OpsRhythm extends ConsumerWidget {
         if (stale) ShellStaleBanner(asOf: r.asOf),
         Padding(
           key: const Key('h02-head'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(36, 8, 36, 2),
           child: Row(
             children: <Widget>[
-              Expanded(child: Text(ShellLabels.rhythmColumnItem)),
-              Expanded(child: Text(ShellLabels.rhythmColumnNext)),
+              Expanded(
+                child: Text(
+                  ShellLabels.rhythmColumnItem,
+                  style: shellQuietStyle(context),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  ShellLabels.rhythmColumnNext,
+                  style: shellQuietStyle(context),
+                ),
+              ),
             ],
           ),
         ),
-        for (final (int i, OpsRhythmRow row) in r.rows.indexed)
-          _RhythmRow(i, row),
+        ShellRowGroup(
+          indent: 20,
+          rows: <Widget>[
+            for (final (int i, OpsRhythmRow row) in r.rows.indexed)
+              _RhythmRow(i, row),
+          ],
+        ),
       ],
     );
   }
@@ -111,12 +126,16 @@ class _RhythmRow extends ConsumerWidget {
               ref.read(shellLinkOpenerProvider).open(route);
             },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Expanded(
-              child: Text(row.title, key: ValueKey<String>('h02-title-$index')),
+              child: Text(
+                row.title,
+                key: ValueKey<String>('h02-title-$index'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
             Expanded(
               child: Wrap(
@@ -125,7 +144,16 @@ class _RhythmRow extends ConsumerWidget {
                 children: <Widget>[
                   Text(row.whenText, key: ValueKey<String>('h02-when-$index')),
                   if (dDay != null)
-                    Text(dDay, key: ValueKey<String>('h02-dday-$index')),
+                    ShellPill(
+                      text: dDay,
+                      textKey: ValueKey<String>('h02-dday-$index'),
+                      background: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      foreground: Theme.of(context)
+                          .colorScheme
+                          .onPrimaryContainer,
+                    ),
                 ],
               ),
             ),

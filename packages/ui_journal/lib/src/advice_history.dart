@@ -98,7 +98,7 @@ class AdviceHistory extends ConsumerWidget {
         JournalSafetyBanners(safety: safety),
         if (rangeLabel != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(rangeLabel, key: const Key('ah-range')),
           ),
         for (final (int i, AdviceItem item) in list.rows.indexed)

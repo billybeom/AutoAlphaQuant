@@ -43,7 +43,7 @@ class ContributionScreen extends ConsumerWidget {
             height: 72,
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8.0),
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         );
@@ -141,7 +141,7 @@ class ContributionScreen extends ConsumerWidget {
       return Card(
         margin: const EdgeInsets.symmetric(vertical: 4.0),
         child: Padding(
-          padding: const EdgeInsets.all(12.0),
+          padding: const EdgeInsets.all(18.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -169,7 +169,7 @@ class ContributionScreen extends ConsumerWidget {
               else
                 ClipRRect(
                   key: ValueKey<String>('bar_${row.sleeve.name}'),
-                  borderRadius: BorderRadius.circular(4.0),
+                  borderRadius: BorderRadius.circular(99),
                   child: Container(
                     height: 12.0,
                     width: double.infinity,
@@ -177,7 +177,13 @@ class ContributionScreen extends ConsumerWidget {
                     alignment: Alignment.centerLeft,
                     child: FractionallySizedBox(
                       widthFactor: row.normalized.clamp(0.0, 1.0),
-                      child: Container(color: colorScheme.primary),
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: colorScheme.primary,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),

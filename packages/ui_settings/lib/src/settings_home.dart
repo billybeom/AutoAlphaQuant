@@ -56,19 +56,15 @@ class SettingsHome extends ConsumerWidget {
       children: <Widget>[
         if (stale)
           SettingsStaleBanner(key: const Key('m9s01-stale'), asOf: vm.asOf),
-        Padding(
+        SettingsPanel(
           key: const Key('m9s01-chip'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(
-                settingsLevelLook(cs, vm.statusChip.level).$1,
-                key: const Key('m9s01-chip-level'),
-                size: 24,
-                color: settingsLevelLook(cs, vm.statusChip.level).$2,
+              SettingsLevelTile(
+                iconKey: const Key('m9s01-chip-level'),
+                level: vm.statusChip.level,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,25 +85,28 @@ class SettingsHome extends ConsumerWidget {
           ),
         ),
         if (vm.annualReviewLink != null)
-          InkWell(
-            key: const Key('m9s01-review'),
-            onTap: () {
-              ref
-                  .read(settingsLinkOpenerProvider)
-                  .open(vm.annualReviewLink!.deepLink);
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      vm.annualReviewLink!.label,
-                      style: settingsTitleStyle(context),
+          SettingsPanel(
+            padding: EdgeInsets.zero,
+            child: InkWell(
+              key: const Key('m9s01-review'),
+              onTap: () {
+                ref
+                    .read(settingsLinkOpenerProvider)
+                    .open(vm.annualReviewLink!.deepLink);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        vm.annualReviewLink!.label,
+                        style: settingsTitleStyle(context),
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  ],
+                ),
               ),
             ),
           ),
@@ -115,7 +114,7 @@ class SettingsHome extends ConsumerWidget {
             in vm.groups.indexed) ...<Widget>[
           Padding(
             key: ValueKey<String>('m9s01-group-$g'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
             child: Row(
               children: <Widget>[
                 Flexible(
@@ -142,7 +141,8 @@ class SettingsHome extends ConsumerWidget {
               children: <Widget>[
                 for (final (int c, SettingsCard card)
                     in group.cards.indexed) ...<Widget>[
-                  if (c > 0) const Divider(height: 1, indent: 52),
+                  if (c > 0)
+                    const Divider(height: 1, indent: 76, endIndent: 20),
                   _CardRow(
                     key: ValueKey<String>('m9s01-card-$g-$c'),
                     card: card,
@@ -201,17 +201,14 @@ class _CardRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(
-              settingsLevelLook(cs, card.level).$1,
-              key: ValueKey<String>('m9s01-level-$groupIndex-$cardIndex'),
-              size: 24,
-              color: settingsLevelLook(cs, card.level).$2,
+            SettingsLevelTile(
+              iconKey: ValueKey<String>('m9s01-level-$groupIndex-$cardIndex'),
+              level: card.level,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,7 +222,7 @@ class _CardRow extends StatelessWidget {
             if (attention != null)
               Padding(
                 key: ValueKey<String>('m9s01-attention-$groupIndex-$cardIndex'),
-                padding: const EdgeInsets.only(left: 8, top: 2),
+                padding: const EdgeInsets.only(left: 8, right: 4),
                 child: Badge(label: Text(attention)),
               ),
             if (route != null)

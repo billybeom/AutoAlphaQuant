@@ -48,20 +48,20 @@ class OnboardingStepList extends ConsumerWidget {
       children: <Widget>[
         Padding(
           key: const Key('o01-progress'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(vm.progressText, style: th.textTheme.titleMedium),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+          child: Text(vm.progressText, style: th.textTheme.headlineSmall),
         ),
         for (final (int i, OnboardingStep s) in vm.rows.indexed)
           _StepRow(index: i, step: s, last: i == vm.rows.length - 1),
         if (empty != null)
           Padding(
             key: const Key('o01-empty'),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Text(empty),
           ),
         if (finish != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: FilledButton(
               key: const Key('o01-finish'),
               onPressed: () {
@@ -109,7 +109,7 @@ class _StepRow extends ConsumerWidget {
             },
       // 단계 = 순서 있는 과정 — 상태 아이콘을 세로 선으로 잇는다(진행 경로).
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,10 +235,10 @@ class _Tag extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: strong ? cs.primaryContainer : cs.surfaceContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(6)),
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
           text,
           style: th.textTheme.labelMedium?.copyWith(

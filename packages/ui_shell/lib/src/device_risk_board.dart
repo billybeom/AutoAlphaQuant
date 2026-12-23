@@ -59,9 +59,8 @@ class DeviceRiskBoard extends ConsumerWidget {
         ShellAsOfHeader(key: const Key('h03-asof'), asOf: vm.asOf),
         if (stale) ShellStaleBanner(key: const Key('h03-stale'), asOf: vm.asOf),
         for (final (int i, DeviceRiskItem r) in vm.rows.indexed)
-          Padding(
+          ShellPanel(
             key: ValueKey<String>('h03-row-$i'),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -76,11 +75,16 @@ class DeviceRiskBoard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(r.label),
+                      Text(
+                        r.label,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 2),
                       Text(r.currentText),
-                      Text(r.thresholdText),
+                      Text(r.thresholdText, style: shellQuietStyle(context)),
+                      const SizedBox(height: 6),
                       Text(r.actionText),
-                      Text(r.lastCheckedText),
+                      Text(r.lastCheckedText, style: shellQuietStyle(context)),
                     ],
                   ),
                 ),
@@ -88,15 +92,15 @@ class DeviceRiskBoard extends ConsumerWidget {
             ),
           ),
         if (empty != null)
-          Padding(
+          ShellEmpty(
             key: const Key('h03-empty'),
-            padding: const EdgeInsets.all(16),
-            child: Text(empty),
+            icon: Icons.phone_android_rounded,
+            text: Text(empty),
           ),
         Padding(
           key: const Key('h03-guidance'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.guidanceText),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Text(vm.guidanceText, style: shellQuietStyle(context)),
         ),
       ],
     );

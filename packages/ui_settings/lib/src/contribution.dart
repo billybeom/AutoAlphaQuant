@@ -113,7 +113,7 @@ class _MonthlyContributionState extends ConsumerState<MonthlyContribution> {
         if (locked != null)
           Padding(
             key: const Key('m9s13-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         SettingsPanel(
@@ -133,7 +133,7 @@ class _MonthlyContributionState extends ConsumerState<MonthlyContribution> {
         if (actions != null && change != null)
           Padding(
             key: const Key('m9s13-edit'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -162,13 +162,13 @@ class _MonthlyContributionState extends ConsumerState<MonthlyContribution> {
         if (_failed)
           Padding(
             key: const Key('m9s13-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s13-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[

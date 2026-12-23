@@ -508,7 +508,7 @@ class _BadgeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Wrap(
         spacing: 6,
         runSpacing: 4,
@@ -596,7 +596,7 @@ class _FilterBar extends ConsumerWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         children: <Widget>[
           // "필터" trigger chip
@@ -1047,7 +1047,7 @@ class _DateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
       child: Text(
         label,
         style: Theme.of(context).textTheme.titleSmall
@@ -1075,7 +1075,7 @@ class _EmptyState extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Center(
-      child: Padding(padding: const EdgeInsets.all(16), child: Text(label)),
+      child: JournalEmpty(icon: Icons.receipt_long_outlined, text: Text(label)),
     );
   }
 }

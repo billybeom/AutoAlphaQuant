@@ -68,7 +68,7 @@ class _AlertCenterState extends ConsumerState<AlertCenter> {
         ShellAsOfHeader(key: const Key('n01-asof'), asOf: vm.asOf),
         if (stale) ShellStaleBanner(asOf: vm.asOf),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: Align(
             alignment: Alignment.centerLeft,
             child: FilterChip(
@@ -79,14 +79,19 @@ class _AlertCenterState extends ConsumerState<AlertCenter> {
             ),
           ),
         ),
-        for (final (int i, AlertItem a) in vm.pinned.indexed)
-          _AlertTile(keyBase: 'n01-pin-$i', item: a),
+        if (vm.pinned.isNotEmpty)
+          ShellRowGroup(
+            rows: <Widget>[
+              for (final (int i, AlertItem a) in vm.pinned.indexed)
+                _AlertTile(keyBase: 'n01-pin-$i', item: a),
+            ],
+          ),
         for (final (int s, AlertSection sec) in vm.sections.indexed)
           _SectionBlock(index: s, section: sec),
         if (empty != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(empty, key: const Key('n01-empty')),
+          ShellEmpty(
+            icon: Icons.notifications_none_rounded,
+            text: Text(empty, key: const Key('n01-empty')),
           ),
       ],
     );
@@ -110,13 +115,23 @@ class _SectionBlock extends StatelessWidget {
       children: <Widget>[
         Padding(
           key: ValueKey<String>('n01-sec-$s'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(section.headerText),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+          child: Text(
+            section.headerText,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
-        for (final (int i, AlertItem a) in section.rows.indexed)
-          _AlertTile(keyBase: 'n01-row-$s-$i', item: a),
-        if (digest != null)
-          _DigestBlock(index: s, label: digest, rows: section.digestRows),
+        if (section.rows.isNotEmpty || digest != null)
+          ShellRowGroup(
+            rows: <Widget>[
+              for (final (int i, AlertItem a) in section.rows.indexed)
+                _AlertTile(keyBase: 'n01-row-$s-$i', item: a),
+              if (digest != null)
+                _DigestBlock(index: s, label: digest, rows: section.digestRows),
+            ],
+          ),
       ],
     );
   }
@@ -152,10 +167,15 @@ class _DigestBlockState extends State<_DigestBlock> {
           key: ValueKey<String>('n01-digest-$s'),
           onTap: () => setState(() => _open = !_open),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: Row(
               children: <Widget>[
-                Expanded(child: Text(widget.label)),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
                 Icon(_open ? Icons.expand_less : Icons.expand_more),
               ],
             ),
@@ -197,17 +217,26 @@ class _AlertTile extends ConsumerWidget {
                   ref.read(shellLinkOpenerProvider).open(link);
                 },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Row(
               children: <Widget>[
-                Icon(look.$1, color: look.$2, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(item.title)),
+                ShellIconTile(
+                  icon: look.$1,
+                  foreground: look.$2,
+                  background: look.$2.withValues(alpha: 0.1),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
                 if (grouped != null) Badge(label: Text(grouped)),
                 if (when != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
-                    child: Text(when),
+                    child: Text(when, style: shellQuietStyle(context)),
                   ),
               ],
             ),

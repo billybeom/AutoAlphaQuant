@@ -195,7 +195,7 @@ class _GoalPathScreenState extends ConsumerState<GoalPathScreen> {
               Card(
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[

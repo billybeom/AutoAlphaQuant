@@ -131,7 +131,7 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
       key: Key('m54-row-${r.incidentId}'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

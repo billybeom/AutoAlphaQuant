@@ -220,7 +220,7 @@ class _DiffCard extends StatelessWidget {
       key: Key('m513-diff-${row.diffId}'),
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -283,7 +283,7 @@ class _HeldCard extends StatelessWidget {
       key: Key('m513-held-${row.commandId}'),
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

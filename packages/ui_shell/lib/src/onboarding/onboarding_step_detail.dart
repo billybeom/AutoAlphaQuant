@@ -94,44 +94,37 @@ class _OnboardingStepDetailState extends ConsumerState<OnboardingStepDetail> {
         if (missing != null)
           Padding(
             key: const Key('o02-missing'),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Text(missing),
           ),
         if (s != null)
           Padding(
             key: const Key('o02-head'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(s.title),
+                Text(s.title, style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 6),
                 Text(s.whyLine),
-                Text(s.estimatedText),
-                if (until != null) Text(until),
+                Text(s.estimatedText, style: shellQuietStyle(context)),
+                if (until != null) Text(until, style: shellQuietStyle(context)),
               ],
             ),
           ),
         if (where != null)
-          Padding(
-            key: const Key('o02-where'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(where),
-          ),
+          ShellPanel(key: const Key('o02-where'), child: Text(where)),
         if (how != null)
-          Padding(
-            key: const Key('o02-how'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(how),
-          ),
+          ShellPanel(key: const Key('o02-how'), child: Text(how)),
         if (slotId != null && builder != null)
           Padding(
             key: const Key('o02-secret'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: builder(slotId),
           ),
         if (verify != null && actions != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: FilledButton(
               key: const Key('o03-run'),
               onPressed: _busy
@@ -145,7 +138,7 @@ class _OnboardingStepDetailState extends ConsumerState<OnboardingStepDetail> {
         if (_failed)
           const Padding(
             key: Key('o03-not-accepted'),
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(ShellLabels.onboardingNotAccepted),
           ),
         if (r != null)
@@ -178,7 +171,7 @@ class _VerifyResult extends StatelessWidget {
 
     return Padding(
       key: const Key('o03-result'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -187,7 +180,12 @@ class _VerifyResult extends StatelessWidget {
             children: <Widget>[
               Icon(look.$1, color: look.$2, key: const Key('o03-level')),
               const SizedBox(width: 8),
-              Expanded(child: Text(result.headline)),
+              Expanded(
+                child: Text(
+                  result.headline,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
             ],
           ),
           if (code != null) Text(code),

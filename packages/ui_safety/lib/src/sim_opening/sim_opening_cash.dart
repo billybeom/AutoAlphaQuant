@@ -127,7 +127,7 @@ class _SimOpeningCashState extends ConsumerState<SimOpeningCash> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Text(
             SafetyLabels.simOpeningCashTitle,
             key: const Key('m5-14-title'),
@@ -135,11 +135,11 @@ class _SimOpeningCashState extends ConsumerState<SimOpeningCash> {
           ),
         ),
         const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           child: Text(SafetyLabels.simOpeningCashNote, key: Key('m5-14-note')),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: TextField(
             key: const Key('m5-14-cash'),
             controller: _cash,
@@ -152,7 +152,7 @@ class _SimOpeningCashState extends ConsumerState<SimOpeningCash> {
         ),
         if (r != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(
               r.stateLabel,
               key: const Key('m5-14-receipt'),
@@ -163,7 +163,7 @@ class _SimOpeningCashState extends ConsumerState<SimOpeningCash> {
           ),
         if (_notAccepted)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(
               SafetyLabels.submitNotAccepted,
               key: const Key('m5-14-not-accepted'),
@@ -172,7 +172,7 @@ class _SimOpeningCashState extends ConsumerState<SimOpeningCash> {
           ),
         if (api != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: FilledButton(
               key: const Key('m5-14-submit'),
               onPressed: _locked ? null : () => unawaited(_submit()),

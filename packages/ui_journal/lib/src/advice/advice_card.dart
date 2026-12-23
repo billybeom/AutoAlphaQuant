@@ -25,9 +25,9 @@ class AdviceCard extends ConsumerWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     final TextStyle? quiet = journalQuietStyle(context);
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -56,15 +56,22 @@ class AdviceCard extends ConsumerWidget {
                   if (side != null) Text(side, style: tt.titleSmall),
                 ],
               ),
-              const SizedBox(height: 4),
-              if (phoneOnly != null) Text(phoneOnly),
-              Text(item.sizingLabel),
-              // 체결할 가격 범위 = 사람이 증권 앱에서 쓰는 값 → 또렷하게.
-              if (band != null) Text(band.label, style: tt.titleSmall),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
+              // 얼마나 · 얼마에 = 사람이 증권 앱에서 쓰는 값 → 옅은 면에 또렷하게.
+              JournalInset(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (phoneOnly != null) Text(phoneOnly),
+                    Text(item.sizingLabel),
+                    if (band != null) Text(band.label, style: tt.titleSmall),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               Text(item.validityLabel, style: quiet),
               Text(item.progressLabel, style: quiet),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
                 children: <Widget>[
                   if (item.isUrgent) ...<Widget>[
@@ -88,7 +95,7 @@ class AdviceCard extends ConsumerWidget {
               const SizedBox(height: 6),
               _reasonChips(),
             ],
-            if (item.actions.isNotEmpty) const SizedBox(height: 10),
+            if (item.actions.isNotEmpty) const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 4,

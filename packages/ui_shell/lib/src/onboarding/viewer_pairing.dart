@@ -51,19 +51,21 @@ class ViewerPairing extends ConsumerWidget {
       children: <Widget>[
         Padding(
           key: const Key('v01-headline'),
-          padding: const EdgeInsets.all(16),
-          child: Text(vm.headline),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Text(
+            vm.headline,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         if (scannerSlot != null && place != null)
           Padding(
             key: const Key('v01-scanner'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: place(scannerSlot),
           ),
         if (r != null)
-          Padding(
+          ShellPanel(
             key: const Key('v01-result'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -75,7 +77,12 @@ class ViewerPairing extends ConsumerWidget {
                       key: const Key('v01-level'),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(r.headline)),
+                    Expanded(
+                      child: Text(
+                        r.headline,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
                   ],
                 ),
                 if (code != null) Text(code),
@@ -84,7 +91,7 @@ class ViewerPairing extends ConsumerWidget {
           ),
         if (next != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: FilledButton(
               key: const Key('v01-next'),
               onPressed: () {

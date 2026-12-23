@@ -49,9 +49,9 @@ class IncidentBannerSlot extends ConsumerWidget {
 
     return Material(
       key: const Key('d01-banner'),
-      color: cs.surfaceContainerHighest,
+      color: _levelColor(cs, b.level).withValues(alpha: 0.12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -66,7 +66,7 @@ class IncidentBannerSlot extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(b.title),
+                  Text(b.title, style: Theme.of(context).textTheme.titleSmall),
                   Text(b.bodyText),
                   if (a != null)
                     TextButton(

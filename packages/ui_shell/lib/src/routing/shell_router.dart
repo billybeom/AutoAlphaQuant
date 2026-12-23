@@ -224,7 +224,7 @@ class ShellRouteBody extends ConsumerWidget {
     if (m == null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Text(
             ShellLabels.unknownLink,
             key: const Key('s01-unknown-link'),
@@ -257,7 +257,7 @@ class ShellRouteBody extends ConsumerWidget {
       ShellGuard.draftReadOnly => Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Text(
               ShellLabels.journalDraftPhoneOnly,
               key: const Key('s01-guard'),
@@ -280,7 +280,7 @@ class _GuardNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Text(text, key: const Key('s01-guard')),
       ),
     );

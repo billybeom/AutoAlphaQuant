@@ -100,7 +100,7 @@ class RebalanceTimelineScreen extends ConsumerWidget {
 
   Widget _buildRow(WidgetRef ref, ColorScheme colorScheme, RebalanceEvent e) {
     final Widget body = Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

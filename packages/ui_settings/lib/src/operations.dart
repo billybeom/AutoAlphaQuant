@@ -113,19 +113,19 @@ class _OperationsState extends ConsumerState<Operations> {
         if (locked != null)
           Padding(
             key: const Key('m9s05-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         if (_failed)
           Padding(
             key: const Key('m9s05-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s05-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -154,7 +154,7 @@ class _OperationsState extends ConsumerState<Operations> {
           ),
         Padding(
           key: const Key('m9s05-chip'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -224,7 +224,7 @@ class _OperationsState extends ConsumerState<Operations> {
         if (lastRequest != null)
           Padding(
             key: const Key('m9s05-last-request'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(lastRequest, style: settingsQuietStyle(context)),
           ),
         SettingsAsOfLine(key: const Key('m9s05-asof'), asOf: vm.asOf),

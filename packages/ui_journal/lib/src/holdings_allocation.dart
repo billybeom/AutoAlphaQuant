@@ -74,9 +74,9 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
         if (_isStale(vm, clock)) JournalStaleBanner(asOf: vm.asOf),
         JournalSafetyBanners(safety: safety),
         if (label != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(label, key: const Key('h63-empty')),
+          JournalEmpty(
+            icon: Icons.pie_chart_outline_rounded,
+            text: Text(label, key: const Key('h63-empty')),
           ),
         _buildNext(next),
       ],
@@ -99,7 +99,7 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
         JournalSafetyBanners(safety: safety),
         if (notice != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
               notice,
               key: const Key('h63-notice'),
@@ -130,9 +130,9 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
     return Card(
       key: ValueKey<String>('h63-row-$i'),
       // 하위 서브북 = 들여쓴 카드.
-      margin: EdgeInsets.fromLTRB(r.parentSleeve == null ? 12 : 36, 5, 12, 5),
+      margin: EdgeInsets.fromLTRB(r.parentSleeve == null ? 16 : 36, 6, 16, 6),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -170,56 +170,53 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
                 style: journalQuietStyle(context),
               ),
             if (state != null && stateLabel != null)
-              Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.circle,
-                    size: 12,
-                    color: _bandColor(context, state),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: JournalStatePill(
+                  color: _bandColor(context, state),
+                  text: Text(
+                    stateLabel,
+                    key: ValueKey<String>('h63-state-$i'),
+                    style: Theme.of(context).textTheme.labelMedium,
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      stateLabel,
-                      key: ValueKey<String>('h63-state-$i'),
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  ),
-                ],
+                ),
               ),
             if (g != null && state != null) ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               SizedBox(
                 key: ValueKey<String>('h63-gauge-$i'),
                 width: double.infinity,
-                height: 16,
+                height: 18,
                 child: CustomPaint(
                   painter: _GaugePainter(
                     gauge: g,
                     colors: cs,
                     mark: _bandColor(context, state),
+                    ring:
+                        Theme.of(context).cardTheme.color ??
+                        cs.surfaceContainerLow,
                   ),
                 ),
               ),
             ],
             if (deployed != null && parked != null) ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               SizedBox(
                 key: ValueKey<String>('h63-bar-$i'),
-                height: 8,
+                height: 10,
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  borderRadius: const BorderRadius.all(Radius.circular(5)),
                   child: LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints c) => Row(
                       children: <Widget>[
                         SizedBox(
                           width: c.maxWidth * deployed,
-                          height: 8,
+                          height: 10,
                           child: ColoredBox(color: cs.primary),
                         ),
                         SizedBox(
                           width: c.maxWidth * parked,
-                          height: 8,
+                          height: 10,
                           child: ColoredBox(color: cs.outlineVariant),
                         ),
                       ],
@@ -228,7 +225,7 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
                 ),
               ),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 18,
               runSpacing: 2,
@@ -282,7 +279,7 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
         final String? route = n.previewRoute;
         return Padding(
           key: const Key('h63-next'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
           child: InkWell(
             onTap: route == null
                 ? null
@@ -326,40 +323,52 @@ class _GaugePainter extends CustomPainter {
     required this.gauge,
     required this.colors,
     required this.mark,
+    required this.ring,
   });
 
   final SleeveBandGauge gauge;
   final ColorScheme colors;
   final Color mark;
 
+  /// 지금 자리 점의 테 — 카드 바탕색.
+  final Color ring;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = colors.surfaceContainerHighest,
+    // 홈(H-01) 게이지와 같은 꼴 — 둥근 길 · 밴드 · 목표 눈금 · 지금 자리 점.
+    double x(double v) => size.width * v.clamp(0.0, 1.0);
+    final double mid = size.height / 2;
+    RRect lane(double l, double r) =>
+        RRect.fromLTRBR(l, mid - 5, r, mid + 5, const Radius.circular(5));
+    canvas.drawRRect(
+      lane(0, size.width),
+      Paint()..color = colors.surfaceContainer,
     );
-    canvas.drawRect(
-      Rect.fromLTRB(
-        w * gauge.bandLowNormalized,
-        0,
-        w * gauge.bandHighNormalized,
-        size.height,
-      ),
-      Paint()..color = colors.secondaryContainer,
+    canvas.drawRRect(
+      lane(x(gauge.bandLowNormalized), x(gauge.bandHighNormalized)),
+      Paint()..color = colors.primaryContainer,
     );
-    canvas.drawRect(
-      Rect.fromLTWH(w * gauge.targetNormalized, 0, 2, size.height),
-      Paint()..color = colors.outline,
+    final double t = x(gauge.targetNormalized);
+    canvas.drawLine(
+      Offset(t, mid - 8),
+      Offset(t, mid + 8),
+      Paint()
+        ..color = colors.outline
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(
-      Offset(w * gauge.actualNormalized, size.height / 2),
-      6,
-      Paint()..color = mark,
+    final Offset at = Offset(
+      x(gauge.actualNormalized).clamp(9.0, size.width - 9),
+      mid,
     );
+    canvas.drawCircle(at, 9, Paint()..color = ring);
+    canvas.drawCircle(at, 6, Paint()..color = mark);
   }
 
   @override
   bool shouldRepaint(_GaugePainter old) =>
-      old.gauge != gauge || old.mark != mark || old.colors != colors;
+      old.gauge != gauge ||
+      old.mark != mark ||
+      old.ring != ring ||
+      old.colors != colors;
 }
