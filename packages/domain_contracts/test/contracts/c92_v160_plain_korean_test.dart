@@ -10,7 +10,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:domain_contracts/domain_contracts.dart';
-import 'package:domain_contracts/testing.dart';
 import 'package:test/test.dart';
 
 import 'c00_support.dart';
