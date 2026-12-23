@@ -218,7 +218,7 @@ class _PerformanceExploreBodyState
                   final Widget disclosureCard = Card(
                     key: const Key('s72-disclosure'),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[

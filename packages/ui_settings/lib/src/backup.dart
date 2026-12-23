@@ -90,7 +90,7 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
         if (locked != null)
           Padding(
             key: const Key('m9s09-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         SettingsPanel(
@@ -120,7 +120,7 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
         ),
         if (actions != null && run != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
@@ -137,13 +137,13 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
         if (_failed)
           Padding(
             key: const Key('m9s09-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s09-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -173,7 +173,7 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
         if (notice != null)
           Padding(
             key: const Key('m9s09-notice'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(notice, style: settingsQuietStyle(context)),
           ),
         SettingsPanel(
@@ -206,7 +206,7 @@ class _BackupRestoreState extends ConsumerState<BackupRestore> {
               _open(migration);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Row(
                 children: <Widget>[
                   Expanded(

@@ -96,8 +96,8 @@ class _OnboardingModePickState extends ConsumerState<OnboardingModePick> {
       children: <Widget>[
         Padding(
           key: const Key('o00b-headline'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-          child: Text(vm.headline, style: th.textTheme.titleMedium),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Text(vm.headline, style: th.textTheme.headlineSmall),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -125,19 +125,19 @@ class _OnboardingModePickState extends ConsumerState<OnboardingModePick> {
         if (locked != null)
           Padding(
             key: const Key('o00b-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(locked),
           ),
         if (_failed)
           const Padding(
             key: Key('o00b-not-accepted'),
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(ShellLabels.onboardingNotAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('o00b-result'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -148,27 +148,27 @@ class _OnboardingModePickState extends ConsumerState<OnboardingModePick> {
           ),
         Padding(
           key: const Key('o00b-record-gap'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Text(vm.recordGapNotice, style: quiet),
         ),
         Padding(
           key: const Key('o00b-honesty'),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           // 기대치 문장 — 결정에 쓰는 숫자라 옅은 면에 따로 묶는다.
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: th.colorScheme.surfaceContainer,
-              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              borderRadius: const BorderRadius.all(Radius.circular(20)),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(18),
               child: Text(vm.honestyText),
             ),
           ),
         ),
         if (next != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: FilledButton(
               key: const Key('o00b-next'),
               onPressed: () {
@@ -213,16 +213,15 @@ class _ModeCard extends StatelessWidget {
             )
           : null,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: picked ? cs.primary : cs.outlineVariant,
-          width: 2,
-        ),
+        borderRadius: BorderRadius.circular(24),
+        side: picked
+            ? BorderSide(color: cs.primary, width: 2)
+            : BorderSide.none,
       ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

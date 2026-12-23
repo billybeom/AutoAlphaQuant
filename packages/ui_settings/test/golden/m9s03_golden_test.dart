@@ -13,7 +13,7 @@ import 'package:ui_settings/ui_settings.dart';
 import '../settings_fakes.dart';
 import 'golden_support.dart';
 
-const Size _kM9s03Tall = Size(390, 1640);
+const Size _kM9s03Tall = Size(390, 2000);
 
 class _Flow {
   const _Flow({

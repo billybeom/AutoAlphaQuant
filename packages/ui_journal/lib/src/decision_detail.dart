@@ -118,7 +118,7 @@ class _DecisionDetailContent extends ConsumerWidget {
 
         // ── Top summary ───────────────────────────────────────────────────────
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -170,7 +170,7 @@ class _DecisionDetailContent extends ConsumerWidget {
         // ── pendingNoticeText ─────────────────────────────────────────────────
         if (vm.pendingNoticeText != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(vm.pendingNoticeText!),
           ),
 
@@ -193,7 +193,7 @@ class _DecisionDetailContent extends ConsumerWidget {
           JournalEntryCard(entry: f, tappable: false),
         if (vm.remainingText != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(vm.remainingText!),
           ),
 
@@ -202,7 +202,7 @@ class _DecisionDetailContent extends ConsumerWidget {
           _SnapshotSection(snapshot: vm.snapshot!)
         else if (vm.snapshotMissingLabel != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(vm.snapshotMissingLabel!),
           ),
 
@@ -215,7 +215,7 @@ class _DecisionDetailContent extends ConsumerWidget {
 
         // ── journalStateLabel + journalLink (02 §3-2 ⓖ «하단») ────────────────
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           child: Text(vm.journalStateLabel),
         ),
         if (vm.journalLink != null)
@@ -288,7 +288,7 @@ class _ChainStepRow extends ConsumerWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: bg,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -313,7 +313,7 @@ class _ChainStepRow extends ConsumerWidget {
     );
     // 결정 사슬 = 순서 있는 과정 → 점을 세로 선으로 잇는다(온보딩 목록과 같은 꼴).
     final Widget content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,7 +372,7 @@ class _LinkButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       child: OutlinedButton(
         onPressed: () =>
             ref.read(journalLinkOpenerProvider).open(link.deepLink),
@@ -406,7 +406,7 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
         InkWell(
           onTap: () => setState(() => _expanded = !_expanded),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -422,16 +422,16 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
         ),
         if (_expanded) ...<Widget>[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(snap.kindLabel),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(snap.trigger.summary),
           ),
           // configHash — monospace, 1 line, ellipsis; long-press copies
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: GestureDetector(
               onLongPress: () async {
                 await Clipboard.setData(
@@ -452,12 +452,12 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(snap.summary),
           ),
           // Snapshot reasons
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Wrap(
               spacing: 6,
               runSpacing: 4,
@@ -483,7 +483,7 @@ class _ThresholdTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -542,7 +542,7 @@ class _RejectTraceSectionState extends State<_RejectTraceSection> {
         InkWell(
           onTap: () => setState(() => _expanded = !_expanded),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -559,7 +559,7 @@ class _RejectTraceSectionState extends State<_RejectTraceSection> {
         if (_expanded)
           for (final RejectTrace trace in widget.traces)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

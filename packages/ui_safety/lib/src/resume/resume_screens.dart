@@ -123,7 +123,7 @@ class _ReportItem extends StatelessWidget {
       key: Key('x2r-item-${item.workId}'),
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -278,7 +278,7 @@ class _GateRow extends StatelessWidget {
       key: Key('x2g-row-${row.workId}'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

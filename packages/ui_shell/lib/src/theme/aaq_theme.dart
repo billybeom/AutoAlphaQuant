@@ -1,8 +1,10 @@
-// lib/src/theme/aaq_theme.dart — 공용 테마 «차분한 계기판» (운영 앱 · 뷰어 iOS 가 같이 쓴다)
+// lib/src/theme/aaq_theme.dart — 공용 테마 «상태가 곧 색» (운영 앱 · 뷰어 iOS 가 같이 쓴다)
 //
 // 🔵 셸 몫(Scaffold · AppBar · SafeArea 와 같은 자리) — 화면 본문은 색 · 글자를 Theme 에서만 꺼낸다.
 //    이 파일만 바꾸면 전 화면의 색 · 글자 · 카드 · 버튼 · 칩 · 입력칸 · 앱바 · 탭바가 함께 바뀐다.
-// 🔴 주 색 = 청록. 한국식 손익 색(오름 = 빨강 · 내림 = 파랑)과 겹치지 않게 빨강 · 파랑을 주 색으로 쓰지 않는다.
+// 🔵 선이 아니라 «면»으로 나눈다 — 카드 · 버튼 · 입력칸에 테두리를 긋지 않는다(누를 수 있는 칩만 예외 — 표식과 갈리게).
+// 🔵 모서리 = 크기에 맞춰 네 단계(카드 24 · 버튼 · 입력칸 16 · 작은 면 12 · 칩 = 알약).
+// 🔴 주 색 = 솔잎색. 한국식 손익 색(오름 = 빨강 · 내림 = 파랑)과 겹치지 않게 빨강 · 파랑을 주 색으로 쓰지 않는다.
 // 🔴 위젯 골든은 이 테마를 쓰지 않는다(각 패키지 golden_support = 기본 테마 · 시험 글꼴) — 골든 = 배치 계약.
 //
 // 글꼴 = Pretendard(SIL OFL 1.1 · ui_shell/fonts) · 숫자는 전부 고정폭(tnum) — 금액 · 비율 열이 흔들리지 않게.
@@ -25,82 +27,82 @@ abstract final class AaqTheme {
 
   // ── 색 ──────────────────────────────────────────────────────────────────────
 
-  /// 청록 잉크 — 주 색의 씨앗.
-  static const Color _teal = Color(0xFF0E5E63);
+  /// 솔잎 — 주 색의 씨앗.
+  static const Color _pine = Color(0xFF00775F);
 
   static ColorScheme _lightScheme() =>
       ColorScheme.fromSeed(
-        seedColor: _teal,
+        seedColor: _pine,
         dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
       ).copyWith(
-        primary: _teal,
+        primary: _pine,
         onPrimary: const Color(0xFFFFFFFF),
-        primaryContainer: const Color(0xFFCFE8E6),
-        onPrimaryContainer: const Color(0xFF04363A),
-        secondary: const Color(0xFF4A6266),
+        primaryContainer: const Color(0xFFD5F2E8),
+        onPrimaryContainer: const Color(0xFF003D30),
+        secondary: const Color(0xFF3D4A57),
         onSecondary: const Color(0xFFFFFFFF),
-        secondaryContainer: const Color(0xFFDCE6E7),
-        onSecondaryContainer: const Color(0xFF16292C),
-        // 모의 모드 띠 · 진행 중 — 청록과 갈리는 차분한 보라 회색.
-        tertiary: const Color(0xFF55578F),
+        secondaryContainer: const Color(0xFFE6EAEE),
+        onSecondaryContainer: const Color(0xFF1B252F),
+        // 모의 모드 띠 · 지켜보기 — 솔잎과 또렷이 갈리는 보라.
+        tertiary: const Color(0xFF5B45D6),
         onTertiary: const Color(0xFFFFFFFF),
-        tertiaryContainer: const Color(0xFFE2E1F5),
-        onTertiaryContainer: const Color(0xFF1D1F52),
-        error: const Color(0xFFB42318),
+        tertiaryContainer: const Color(0xFFEAE6FF),
+        onTertiaryContainer: const Color(0xFF2A1A7A),
+        error: const Color(0xFFD5291C),
         onError: const Color(0xFFFFFFFF),
-        errorContainer: const Color(0xFFFCE4E1),
-        onErrorContainer: const Color(0xFF5E0B05),
-        // 면 — 바탕은 차가운 광물 회색, 카드는 흰색(한 단 위).
-        surface: const Color(0xFFF1F4F5),
-        onSurface: const Color(0xFF17242A),
-        onSurfaceVariant: const Color(0xFF56666D),
+        errorContainer: const Color(0xFFFFE7E3),
+        onErrorContainer: const Color(0xFF7D130A),
+        // 면 — 바탕은 옅은 회색, 카드는 흰색. 둘의 밝기 차이만으로 카드가 선다.
+        surface: const Color(0xFFF2F4F6),
+        onSurface: const Color(0xFF161C23),
+        onSurfaceVariant: const Color(0xFF5C6773),
         surfaceContainerLowest: const Color(0xFFFFFFFF),
-        surfaceContainerLow: const Color(0xFFF7F9FA),
-        surfaceContainer: const Color(0xFFEAEFF0),
-        surfaceContainerHigh: const Color(0xFFE4EAEC),
-        surfaceContainerHighest: const Color(0xFFDDE4E6),
-        outline: const Color(0xFF85959A),
-        outlineVariant: const Color(0xFFD3DBDE),
-        inverseSurface: const Color(0xFF223035),
-        onInverseSurface: const Color(0xFFE9F0F1),
-        inversePrimary: const Color(0xFF7FD3CC),
+        surfaceContainerLow: const Color(0xFFF8F9FA),
+        surfaceContainer: const Color(0xFFEDF0F3),
+        surfaceContainerHigh: const Color(0xFFE9EDF0),
+        surfaceContainerHighest: const Color(0xFFE1E6EA),
+        outline: const Color(0xFF87929D),
+        outlineVariant: const Color(0xFFE1E6EA),
+        inverseSurface: const Color(0xFF262E36),
+        onInverseSurface: const Color(0xFFF3F5F7),
+        inversePrimary: const Color(0xFF6BE3C2),
       );
 
   static ColorScheme _darkScheme() =>
       ColorScheme.fromSeed(
-        seedColor: _teal,
+        seedColor: _pine,
         brightness: Brightness.dark,
         dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
       ).copyWith(
-        primary: const Color(0xFF5FC7C0),
-        onPrimary: const Color(0xFF00363A),
-        primaryContainer: const Color(0xFF0B4C50),
-        onPrimaryContainer: const Color(0xFFBDEDEA),
-        secondary: const Color(0xFFA9C2C5),
-        onSecondary: const Color(0xFF14282B),
-        secondaryContainer: const Color(0xFF2A3E41),
-        onSecondaryContainer: const Color(0xFFD3E6E8),
-        tertiary: const Color(0xFFB9BAF0),
-        onTertiary: const Color(0xFF262960),
-        tertiaryContainer: const Color(0xFF3B3E77),
-        onTertiaryContainer: const Color(0xFFE2E1FF),
-        error: const Color(0xFFFF8A7E),
-        onError: const Color(0xFF5E0B05),
-        errorContainer: const Color(0xFF7A1A12),
-        onErrorContainer: const Color(0xFFFFDAD5),
-        surface: const Color(0xFF0F1719),
-        onSurface: const Color(0xFFE3EBEC),
-        onSurfaceVariant: const Color(0xFF9DB0B5),
-        surfaceContainerLowest: const Color(0xFF0A1113),
-        surfaceContainerLow: const Color(0xFF152023),
-        surfaceContainer: const Color(0xFF192428),
-        surfaceContainerHigh: const Color(0xFF1F2C30),
-        surfaceContainerHighest: const Color(0xFF263539),
-        outline: const Color(0xFF6E8187),
-        outlineVariant: const Color(0xFF2F4146),
-        inverseSurface: const Color(0xFFE3EBEC),
-        onInverseSurface: const Color(0xFF223035),
-        inversePrimary: _teal,
+        primary: const Color(0xFF4FD6B0),
+        onPrimary: const Color(0xFF00382C),
+        primaryContainer: const Color(0xFF0D4A3C),
+        onPrimaryContainer: const Color(0xFFC3F5E5),
+        secondary: const Color(0xFFB9C4CE),
+        onSecondary: const Color(0xFF1B252F),
+        secondaryContainer: const Color(0xFF333C45),
+        onSecondaryContainer: const Color(0xFFE2E8ED),
+        tertiary: const Color(0xFFB6A9FF),
+        onTertiary: const Color(0xFF251570),
+        tertiaryContainer: const Color(0xFF3A2F7D),
+        onTertiaryContainer: const Color(0xFFE9E4FF),
+        error: const Color(0xFFFF8778),
+        onError: const Color(0xFF5C0A03),
+        errorContainer: const Color(0xFF6E1F17),
+        onErrorContainer: const Color(0xFFFFDCD6),
+        surface: const Color(0xFF12161A),
+        onSurface: const Color(0xFFEEF1F4),
+        onSurfaceVariant: const Color(0xFFA3AEB8),
+        surfaceContainerLowest: const Color(0xFF0D1013),
+        surfaceContainerLow: const Color(0xFF1D2329),
+        surfaceContainer: const Color(0xFF262D34),
+        surfaceContainerHigh: const Color(0xFF2B333A),
+        surfaceContainerHighest: const Color(0xFF343D46),
+        outline: const Color(0xFF75818C),
+        outlineVariant: const Color(0xFF303840),
+        inverseSurface: const Color(0xFFEEF1F4),
+        onInverseSurface: const Color(0xFF262E36),
+        inversePrimary: _pine,
       );
 
   // ── 글자 ────────────────────────────────────────────────────────────────────
@@ -120,21 +122,22 @@ abstract final class AaqTheme {
         leadingDistribution: TextLeadingDistribution.even,
       );
 
+  /// 제목은 크고 굵게, 설명은 작고 흐리게 — 단계 사이를 넓게 벌려 숫자가 먼저 읽히게 한다.
   static TextTheme _text() => TextTheme(
-    displayLarge: _t(48, 56, FontWeight.w700, -1.2),
-    displayMedium: _t(40, 48, FontWeight.w700, -1.0),
-    displaySmall: _t(32, 40, FontWeight.w700, -0.8),
-    headlineLarge: _t(28, 36, FontWeight.w700, -0.6),
-    headlineMedium: _t(24, 32, FontWeight.w700, -0.5),
-    headlineSmall: _t(21, 29, FontWeight.w700, -0.4),
-    titleLarge: _t(19, 26, FontWeight.w600, -0.3),
-    titleMedium: _t(16.5, 24, FontWeight.w600, -0.2),
-    titleSmall: _t(15, 21, FontWeight.w600, -0.15),
-    bodyLarge: _t(16, 25, FontWeight.w400, -0.15),
-    bodyMedium: _t(15, 23, FontWeight.w400, -0.1),
-    bodySmall: _t(13, 19, FontWeight.w400, -0.05),
-    labelLarge: _t(15, 20, FontWeight.w600, -0.1),
-    labelMedium: _t(13, 18, FontWeight.w500, 0),
+    displayLarge: _t(48, 56, FontWeight.w700, -1.4),
+    displayMedium: _t(40, 48, FontWeight.w700, -1.2),
+    displaySmall: _t(34, 42, FontWeight.w700, -1.0),
+    headlineLarge: _t(30, 38, FontWeight.w700, -0.8),
+    headlineMedium: _t(26, 34, FontWeight.w700, -0.7),
+    headlineSmall: _t(22, 30, FontWeight.w700, -0.5),
+    titleLarge: _t(20, 28, FontWeight.w700, -0.45),
+    titleMedium: _t(17.5, 25, FontWeight.w700, -0.35),
+    titleSmall: _t(16, 23, FontWeight.w600, -0.25),
+    bodyLarge: _t(16, 25, FontWeight.w400, -0.2),
+    bodyMedium: _t(15, 23, FontWeight.w400, -0.15),
+    bodySmall: _t(13.5, 20, FontWeight.w400, -0.1),
+    labelLarge: _t(15.5, 21, FontWeight.w600, -0.2),
+    labelMedium: _t(13, 18, FontWeight.w500, -0.05),
     labelSmall: _t(12, 16, FontWeight.w500, 0),
   );
 
@@ -157,14 +160,18 @@ abstract final class AaqTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
     );
     final TextTheme tt = base.textTheme;
-    const BorderRadius r8 = BorderRadius.all(Radius.circular(8));
     const BorderRadius r12 = BorderRadius.all(Radius.circular(12));
-    final BorderSide hair = BorderSide(color: cs.outlineVariant);
+    const BorderRadius r16 = BorderRadius.all(Radius.circular(16));
+    const BorderRadius r24 = BorderRadius.all(Radius.circular(24));
+    // 누르는 면 · 입력칸 — 바탕 위에서도 흰 카드 위에서도 보이는 옅은 회색.
+    final Color fill = light ? cs.surfaceContainerHigh : cs.surfaceContainer;
 
     return base.copyWith(
       scaffoldBackgroundColor: cs.surface,
       canvasColor: cs.surface,
       dividerColor: cs.outlineVariant,
+      splashColor: cs.onSurface.withValues(alpha: 0.05),
+      highlightColor: cs.onSurface.withValues(alpha: 0.04),
       appBarTheme: AppBarTheme(
         backgroundColor: cs.surface,
         foregroundColor: cs.onSurface,
@@ -173,15 +180,15 @@ abstract final class AaqTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 4,
+        toolbarHeight: 60,
         titleTextStyle: tt.titleLarge?.copyWith(color: cs.onSurface),
-        shape: Border(bottom: hair),
       ),
       cardTheme: CardThemeData(
         color: card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-        shape: RoundedRectangleBorder(borderRadius: r12, side: hair),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        shape: const RoundedRectangleBorder(borderRadius: r24),
         clipBehavior: Clip.antiAlias,
       ),
       dividerTheme: DividerThemeData(
@@ -190,8 +197,8 @@ abstract final class AaqTheme {
         space: 1,
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        minVerticalPadding: 12,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        minVerticalPadding: 14,
         iconColor: cs.onSurfaceVariant,
         titleTextStyle: tt.titleSmall?.copyWith(color: cs.onSurface),
         subtitleTextStyle: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -201,26 +208,35 @@ abstract final class AaqTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const RoundedRectangleBorder(borderRadius: r12),
-          textStyle: tt.labelLarge,
+          minimumSize: const Size(64, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          shape: const RoundedRectangleBorder(borderRadius: r16),
+          textStyle: tt.labelLarge?.copyWith(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
+      // 둘째 버튼 — 테두리 대신 옅은 면.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const RoundedRectangleBorder(borderRadius: r12),
-          side: BorderSide(color: cs.outline),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+          side: BorderSide.none,
+          backgroundColor: fill,
+          disabledBackgroundColor: fill.withValues(alpha: 0.5),
           foregroundColor: cs.onSurface,
           textStyle: tt.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 44),
-          shape: const RoundedRectangleBorder(borderRadius: r8),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          shape: const RoundedRectangleBorder(borderRadius: r12),
           textStyle: tt.labelLarge,
         ),
       ),
@@ -228,56 +244,103 @@ abstract final class AaqTheme {
         style: ElevatedButton.styleFrom(
           elevation: 0,
           minimumSize: const Size(64, 48),
-          backgroundColor: cs.secondaryContainer,
-          foregroundColor: cs.onSecondaryContainer,
-          shape: const RoundedRectangleBorder(borderRadius: r12),
+          backgroundColor: fill,
+          foregroundColor: cs.onSurface,
+          shape: const RoundedRectangleBorder(borderRadius: r16),
           textStyle: tt.labelLarge,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 44)),
+          side: const WidgetStatePropertyAll<BorderSide>(BorderSide.none),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(
+            RoundedRectangleBorder(borderRadius: r16),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (Set<WidgetState> s) =>
+                s.contains(WidgetState.selected) ? cs.onSurface : fill,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (Set<WidgetState> s) => s.contains(WidgetState.selected)
+                ? cs.surface
+                : cs.onSurfaceVariant,
+          ),
+          textStyle: WidgetStatePropertyAll<TextStyle?>(tt.labelLarge),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: card,
         selectedColor: cs.primaryContainer,
-        side: hair,
-        shape: const RoundedRectangleBorder(borderRadius: r8),
-        labelStyle: tt.labelMedium?.copyWith(color: cs.onSurface),
+        // 누를 수 있는 칩만 선을 가진다 — 누를 수 없는 표식(선 없음)과 눈으로 갈린다.
+        side: BorderSide(color: cs.outlineVariant, width: 1.2),
+        shape: const StadiumBorder(),
+        labelStyle: tt.labelMedium?.copyWith(
+          color: cs.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         showCheckmark: false,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: card,
+        fillColor: fill,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 18,
+          vertical: 18,
         ),
-        border: OutlineInputBorder(borderRadius: r12, borderSide: hair),
-        enabledBorder: OutlineInputBorder(borderRadius: r12, borderSide: hair),
+        border: const OutlineInputBorder(
+          borderRadius: r16,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: r16,
+          borderSide: BorderSide.none,
+        ),
+        disabledBorder: const OutlineInputBorder(
+          borderRadius: r16,
+          borderSide: BorderSide.none,
+        ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: r12,
+          borderRadius: r16,
           borderSide: BorderSide(color: cs.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: r12,
-          borderSide: BorderSide(color: cs.error),
+          borderRadius: r16,
+          borderSide: BorderSide(color: cs.error, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: r16,
+          borderSide: BorderSide(color: cs.error, width: 2),
         ),
         labelStyle: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+        floatingLabelStyle: tt.labelMedium?.copyWith(
+          color: cs.onSurfaceVariant,
+        ),
         hintStyle: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
         helperStyle: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
       ),
+      // 탭바 — 고른 탭은 알약이 아니라 «채운 아이콘 + 진한 글자»로.
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 68,
-        indicatorColor: cs.primaryContainer,
-        indicatorShape: const RoundedRectangleBorder(borderRadius: r12),
+        height: 66,
+        indicatorColor: Colors.transparent,
+        overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (Set<WidgetState> s) => IconThemeData(
+            size: 27,
+            color: s.contains(WidgetState.selected) ? cs.onSurface : cs.outline,
+          ),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (Set<WidgetState> s) => tt.labelMedium?.copyWith(
+          (Set<WidgetState> s) => tt.labelSmall?.copyWith(
             color: s.contains(WidgetState.selected)
                 ? cs.onSurface
                 : cs.onSurfaceVariant,
             fontWeight: s.contains(WidgetState.selected)
-                ? FontWeight.w600
+                ? FontWeight.w700
                 : FontWeight.w500,
           ),
         ),
@@ -287,27 +350,27 @@ abstract final class AaqTheme {
         indicatorColor: cs.primaryContainer,
         selectedLabelTextStyle: tt.labelMedium?.copyWith(
           color: cs.onSurface,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
         unselectedLabelTextStyle: tt.labelMedium?.copyWith(
           color: cs.onSurfaceVariant,
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelStyle: tt.titleSmall,
+        labelStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
         unselectedLabelStyle: tt.titleSmall?.copyWith(
           fontWeight: FontWeight.w500,
         ),
         labelColor: cs.onSurface,
         unselectedLabelColor: cs.onSurfaceVariant,
-        indicatorColor: cs.primary,
-        dividerColor: cs.outlineVariant,
+        indicatorColor: cs.onSurface,
+        dividerColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(18)),
+          borderRadius: BorderRadius.all(Radius.circular(28)),
         ),
         titleTextStyle: tt.titleLarge?.copyWith(color: cs.onSurface),
         contentTextStyle: tt.bodyMedium?.copyWith(color: cs.onSurface),
@@ -316,9 +379,10 @@ abstract final class AaqTheme {
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: cs.outline,
+        dragHandleColor: cs.outlineVariant,
+        dragHandleSize: const Size(40, 5),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -326,19 +390,19 @@ abstract final class AaqTheme {
         backgroundColor: cs.inverseSurface,
         contentTextStyle: tt.bodyMedium?.copyWith(color: cs.onInverseSurface),
         actionTextColor: cs.inversePrimary,
-        shape: const RoundedRectangleBorder(borderRadius: r12),
+        shape: const RoundedRectangleBorder(borderRadius: r16),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: cs.primary,
         linearTrackColor: cs.surfaceContainerHighest,
-        linearMinHeight: 6,
-        borderRadius: const BorderRadius.all(Radius.circular(3)),
+        linearMinHeight: 8,
+        borderRadius: const BorderRadius.all(Radius.circular(4)),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(5)),
+          borderRadius: BorderRadius.all(Radius.circular(7)),
         ),
-        side: BorderSide(color: cs.outline, width: 1.5),
+        side: BorderSide(color: cs.outline, width: 1.6),
       ),
       expansionTileTheme: ExpansionTileThemeData(
         shape: const Border(),
@@ -349,9 +413,12 @@ abstract final class AaqTheme {
       badgeTheme: BadgeThemeData(
         backgroundColor: cs.error,
         textColor: cs.onError,
+        textStyle: tt.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+        largeSize: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: r8),
+        decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: r12),
         textStyle: tt.bodySmall?.copyWith(color: cs.onInverseSurface),
       ),
     );

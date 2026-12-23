@@ -13,8 +13,8 @@ import 'package:ui_shell/ui_shell.dart';
 import '../shell_fakes.dart';
 import 'golden_support.dart';
 
-// 🆕 공용 테마 PR — 홈 블록을 카드로 묶어 길어졌다(1120 → 1400 · 블록 순서 · 글자 그대로 · 가장 긴 경우 = 실사 카드 1359).
-const Size _kTallPhone = Size(390, 1400);
+// «상태가 곧 색» — 안전 상태 카드 · 비중 막대로 길어졌다(1400 → 2000 · 블록 순서 · 글자 그대로 · 가장 긴 경우 = 실사 카드 1925).
+const Size _kTallPhone = Size(390, 2000);
 
 class _Flow {
   const _Flow({

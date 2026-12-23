@@ -154,7 +154,7 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
       key: Key('m52-item-${row.itemNo}'),
       color: current ? cs.secondaryContainer : null,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -256,7 +256,7 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
           Card(
             key: const Key('m52-pledge'),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

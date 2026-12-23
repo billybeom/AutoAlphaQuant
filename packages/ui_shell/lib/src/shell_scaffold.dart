@@ -153,11 +153,21 @@ class _PhoneHome extends ConsumerWidget {
     final ShellRouteBodies bodies = ref.watch(shellRouteBodiesProvider);
     final ShellSlotBuilder? place = ref.watch(shellOpsSlotBuilderProvider);
 
+    final ThemeData th = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          shellTitle(flags, _tabLabels[index]),
-          key: const Key('s01-title'),
+        titleSpacing: 20,
+        // 접두(모의투자 · 투자 안내)까지 길어도 탭 이름이 잘리지 않게 — 자리가 모자라면 글자를 줄인다.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            shellTitle(flags, _tabLabels[index]),
+            key: const Key('s01-title'),
+            style: th.textTheme.headlineSmall?.copyWith(
+              color: th.colorScheme.onSurface,
+            ),
+          ),
         ),
         actions: <Widget>[
           if (place != null)
@@ -190,42 +200,52 @@ class _PhoneHome extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        key: const Key('s01-tabs'),
-        selectedIndex: index,
-        onDestinationSelected: (int i) {
-          ref.read(shellTabIndexProvider.notifier).state = i;
-        },
-        destinations: <Widget>[
-          NavigationDestination(
-            icon: p0
-                ? const Badge(
-                    key: Key('s01-p0-dot'),
-                    child: Icon(Icons.home_outlined),
-                  )
-                : const Icon(Icons.home_outlined),
-            label: ShellLabels.tabHome,
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            label: ShellLabels.tabJournal,
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: ShellLabels.tabHoldings,
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.event_note_outlined),
-            label: ShellLabels.tabPlan,
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.more_horiz),
-            label: ShellLabels.tabMore,
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: th.dividerColor)),
+        ),
+        position: DecorationPosition.foreground,
+        child: NavigationBar(
+          key: const Key('s01-tabs'),
+          selectedIndex: index,
+          onDestinationSelected: (int i) {
+            ref.read(shellTabIndexProvider.notifier).state = i;
+          },
+          destinations: <Widget>[
+            NavigationDestination(
+              icon: _dot(p0, const Icon(Icons.home_outlined)),
+              selectedIcon: _dot(p0, const Icon(Icons.home_rounded)),
+              label: ShellLabels.tabHome,
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories_rounded),
+              label: ShellLabels.tabJournal,
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.pie_chart_outline_rounded),
+              selectedIcon: Icon(Icons.pie_chart_rounded),
+              label: ShellLabels.tabHoldings,
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_today_rounded),
+              label: ShellLabels.tabPlan,
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.menu_rounded),
+              selectedIcon: Icon(Icons.menu_rounded),
+              label: ShellLabels.tabMore,
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// P0 가 남아 있으면 홈 아이콘에 빨간 점 — 고른 탭이든 아니든 같은 점.
+  Widget _dot(bool p0, Icon icon) =>
+      p0 ? Badge(key: const Key('s01-p0-dot'), child: icon) : icon;
 
   Widget _homeOf(ShellRouteBodies b) {
     final WidgetBuilder? h = b.home;
@@ -301,12 +321,25 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
 
 // ── Plan tab ───────────────────────────────────────────────────────────────────
 
-const List<(String, String)> _planItems = <(String, String)>[
-  (AppRoutes.rebalancePreview, ShellLabels.planNextRebalance),
-  (AppRoutes.planDeposit, ShellLabels.planDeposit),
-  (AppRoutes.reportArchive, ShellLabels.planMonthlyReport),
-  (AppRoutes.rebalanceHistory, ShellLabels.planRebalanceHistory),
-];
+const List<(String, String, IconData)> _planItems =
+    <(String, String, IconData)>[
+      (
+        AppRoutes.rebalancePreview,
+        ShellLabels.planNextRebalance,
+        Icons.autorenew_rounded,
+      ),
+      (AppRoutes.planDeposit, ShellLabels.planDeposit, Icons.savings_outlined),
+      (
+        AppRoutes.reportArchive,
+        ShellLabels.planMonthlyReport,
+        Icons.insert_chart_outlined_rounded,
+      ),
+      (
+        AppRoutes.rebalanceHistory,
+        ShellLabels.planRebalanceHistory,
+        Icons.history_rounded,
+      ),
+    ];
 
 /// 계획 탭 — M7 로 들어가는 고정 항목(04 §3-1). 본문을 품지 않는다 — 누르면 새 화면.
 class _PlanTab extends ConsumerWidget {
@@ -320,9 +353,9 @@ class _PlanTab extends ConsumerWidget {
         .watch(shellFlagsProvider)
         .valueOrNull
         ?.operatingMode;
-    final List<(String, String)> items = _planItems
+    final List<(String, String, IconData)> items = _planItems
         .where(
-          ((String, String) e) =>
+          ((String, String, IconData) e) =>
               bodies.byPattern.containsKey(e.$1) &&
               shellGuardFor(e.$1, platform, mode) == ShellGuard.open,
         )
@@ -332,15 +365,25 @@ class _PlanTab extends ConsumerWidget {
     }
     return ListView(
       key: const Key('s01-plan-slot'),
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.only(top: 4, bottom: 28),
       children: <Widget>[
-        for (final (String link, String label) in items)
-          ListTile(
-            key: ValueKey<String>('s01-plan-$link'),
-            title: Text(label),
-            onTap: () {
-              ref.read(shellLinkOpenerProvider).open(link);
-            },
+        for (final (String link, String label, IconData icon) in items)
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: ListTile(
+              key: ValueKey<String>('s01-plan-$link'),
+              minTileHeight: 82,
+              horizontalTitleGap: 14,
+              leading: ShellIconTile(icon: icon),
+              title: Text(
+                label,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                ref.read(shellLinkOpenerProvider).open(link);
+              },
+            ),
           ),
       ],
     );
@@ -494,6 +537,7 @@ class ShellBandOverlay extends ConsumerWidget {
     final Color tone = flags.runMode.isSim
         ? cs.tertiaryContainer
         : cs.primaryContainer;
+    final Color ink = flags.runMode.isSim ? cs.tertiary : cs.primary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -504,14 +548,17 @@ class ShellBandOverlay extends ConsumerWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
               child: Wrap(
-                spacing: 8,
+                spacing: 6,
+                runSpacing: 4,
                 children: <Widget>[
                   for (final (int i, String l) in labels.indexed)
-                    Chip(
+                    ShellPill(
                       key: ValueKey<String>('s01-band-chip-$i'),
-                      label: Text(l),
+                      text: l,
+                      background: ink,
+                      foreground: tone,
                     ),
                 ],
               ),

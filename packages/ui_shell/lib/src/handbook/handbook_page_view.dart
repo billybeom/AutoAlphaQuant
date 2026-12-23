@@ -69,7 +69,7 @@ class HandbookPageView extends ConsumerWidget {
         if (notice != null)
           Padding(
             key: const Key('b02-outdated'),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -81,13 +81,16 @@ class HandbookPageView extends ConsumerWidget {
           ),
         Padding(
           key: const Key('b02-title'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(v.title),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+          child: Text(
+            v.title,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         if (missing != null)
           Padding(
             key: const Key('b02-missing'),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Text(missing),
           ),
         for (final (int i, HandbookBlock blk) in v.blocks.indexed)
@@ -108,7 +111,7 @@ Widget _blockView(WidgetRef ref, ColorScheme cs, int i, HandbookBlock blk) {
             ref.read(shellLinkOpenerProvider).open(link);
           },
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

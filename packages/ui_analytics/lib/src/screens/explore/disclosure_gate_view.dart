@@ -138,7 +138,7 @@ class DisclosureGateView extends ConsumerWidget {
       key: const Key('s72g-card'),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(

@@ -1,6 +1,6 @@
 > **사본 · 정본은 `packages/domain_contracts/fixtures/README.md`.** 부록의 파일 목록은 조립 시점 실측입니다.
 
-# `fixtures/` — 모의 데이터 픽스처 (**계약 v1.59 · 425파일**(🆕 v1.59 L-4 입출금 · 분배금 기록 · 2026-12-23 · 🔄 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) 열림(R393) · 신설 4 · 개정 0 · 버전 줄만 421) · ~~계약 v1.58 · 421파일~~(🆕 v1.58 연금저축 전용 실전 앱키 · 2026-12-23 · ✅ 병합 PR [#468](https://github.com/billybeom/AutoAlphaQuant/pull/468) squash `2edfdbfb`(R387) · 신설 1 · 개정 5 · 버전 줄만 415) · ~~계약 v1.57 · 420파일~~(🆕 v1.57 다음 알람이 걸리지 않은 것을 말한다 · 2026-12-22 · ✅ 병합 PR [#457](https://github.com/billybeom/AutoAlphaQuant/pull/457) squash `35e87227`(R380) · 신설 0 · 개정 0 · 버전 줄만 420) · ~~계약 v1.56 · 420파일~~(🆕 v1.56 실전 POT 계좌 확인 안 됨 = 주문 hold 표시 · 2026-12-22 · ✅ 병합 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) squash `2c9cd0e2`(R378) · 신설 0 · 개정 1 · 버전 줄만 419) · ~~계약 v1.55 · 420파일~~(🆕 v1.55 S06 조회 기기 목록 읽기 실패 칸 · 2026-12-22 · ✅ 병합 PR [#451](https://github.com/billybeom/AutoAlphaQuant/pull/451) squash `a5356c41` · 신설 2 · 개정 6 · 버전 줄만 412) · ~~계약 v1.54 · 418파일~~(🆕 v1.54 X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리 · 2026-12-22 · ✅ 병합 PR [#445](https://github.com/billybeom/AutoAlphaQuant/pull/445) squash `690c831b` · 신설 2 · 버전 줄만 416) · ~~계약 v1.53 · 416파일~~(🆕 v1.53 뷰어 명령 소비 알림 둘 · 2026-12-22 · ✅ 병합 PR [#444](https://github.com/billybeom/AutoAlphaQuant/pull/444) squash `5bf9d43b` · 신설 0 · 버전 줄만 416) · ~~계약 v1.52 · 416파일~~(🆕 v1.52 새 폰 받기 거부 결과 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자 · 2026-12-12 · ✅ 병합 PR [#435](https://github.com/billybeom/AutoAlphaQuant/pull/435) squash `cce9b7ca` · 신설 1 · 버전 줄만 415) · ~~계약 v1.51 · 415파일~~(🆕 v1.51 운영 폰 «지금 실행 모드» · 월간 리포트 발행 알림 · o_08 머리 움직임 · 2026-12-11 · ✅ 병합 PR [#426](https://github.com/billybeom/AutoAlphaQuant/pull/426) squash `17fba287` · 개정 1 · 버전 줄만 414) · ~~계약 v1.50 · 415파일~~(🆕 v1.50 D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자 · 2026-12-11 · ✅ 병합 PR [#418](https://github.com/billybeom/AutoAlphaQuant/pull/418) squash `b363b574` · 신설 5 · 버전 줄만 410) · ~~계약 v1.49 · 410파일~~(🆕 v1.49 킬스위치가 미체결을 다 취소하지 못했다는 경보 · 2026-12-08 · ✅ 병합 PR [#402](https://github.com/billybeom/AutoAlphaQuant/pull/402) squash `1989e7df` · 버전 줄만 410) · ~~계약 v1.48 · 410파일~~(🆕 v1.48 온보딩 남은 셋의 입력 칸(o_10 · o_09 · o_08) · 2026-12-03 · ✅ 병합 PR [#409](https://github.com/billybeom/AutoAlphaQuant/pull/409) squash `ca17e1ae` · 신설 7 · 버전 줄만 403) · ~~계약 v1.47 · 403파일~~(🆕 v1.47 수기 체결이 스스로 말하는 칸(배치 F `executions` += 10) · 2026-12-01 · 🔄 PR [#398](https://github.com/billybeom/AutoAlphaQuant/pull/398) 열림 · 버전 줄만 403) · ~~계약 v1.46 · 403파일~~(🆕 v1.46 원장(장부)을 열지 못한 까닭의 종류별 글자 · 2026-12-01 · 🔄 PR [#397](https://github.com/billybeom/AutoAlphaQuant/pull/397) 열림 · 버전 줄만 403) · ~~계약 v1.45 · 403파일~~(🆕 v1.45 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그) · 2026-12-01 · 🔄 PR [#394](https://github.com/billybeom/AutoAlphaQuant/pull/394) 열림 · 버전 줄만 403 · 1.44.0 = R304 자리(비어 있음)) · ~~계약 v1.43 · 403파일~~(🆕 v1.43 보관 명령 확정의 조건 · `M5-13` 글자 · 2026-11-30 · 🔄 PR [#371](https://github.com/billybeom/AutoAlphaQuant/pull/371) 열림 · 신설 1 · 개정 4 · 버전 줄만 398) · ~~계약 v1.42 · 402파일~~(🆕 v1.42 실사 현금 판정 원장 기록(`self_report_balance.cash_check` · `SelfReportCashCheck`) · 2026-11-27 · ~~⬜ PR #363 대기~~ ✅ 병합 PR #363 squash `3f72a80e`(2026-11-28 · 발주자 «푸시해 · #363 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.41 · 402파일~~(🆕 v1.41 뷰어 페어링 · 명령 표 읽기(`pairing_*` · `command_open` · `command_status`) · 배치 D 명령 표 정정 · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #355 squash `e511e1b7`(2026-11-25 · 발주자 «#355 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.40 · 402파일~~(🆕 v1.40 운영 폰 공유 표 push RPC(`op_push`) · 배치 D 옛 4표 select · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #353 squash `335889fa`(2026-11-25 · 발주자 «#353 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.39 · 402파일~~(🆕 v1.39 뷰어 목록 열 · postmortem 목록 · 리뷰 3차 등재 · 생체 목적 · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #352 squash `95db4d5b`(2026-11-25 · 발주자 «#352 병합해» · CI 3/3 · `golden:approved`) · 신설 4 · 개정 1 · 버전 줄만 397) · ~~계약 v1.38 · 398파일~~(🆕 v1.38 읽기 모델 push RPC 표 · 2026-11-24 · ~~⬜ PR 대기~~ ✅ 병합 PR #335 squash `7f83be8b`(2026-11-24 · 발주자 «#335 병합해» · CI 3/3(골든 check 굳음 → 재실행 통과) · 병합 직전 main `3992beb0`(E11q-s05 · s71b — 계약 0줄 · 합친 트리 계약 +697 · 운영 앱 analyze 0) · squash 트리 = 검증 트리) · 버전 줄만 398) · ~~계약 v1.37 · 398파일~~(🆕 v1.37 M5 판 — `M5-13` 해소 게이트 · `L-3` 현금 축 · X1 리스 넘김 · 2026-11-24 · ~~⬜ PR 대기~~ ✅ 병합 PR #334 squash `f3270253`(2026-11-24 · CI 3/3) · 신설 5 · 개정 0 · 버전 줄만 393) · ~~계약 v1.36 · 393파일~~(🆕 v1.36 D15 읽기 모델 열 표 · 2026-11-23 · ~~⬜ PR 대기~~ ✅ 병합 PR #328 squash `542dd644`(2026-11-23 · 발주자 «#328 병합해» · CI 3/3 · 병합 직전 main `0e87b3ed`(#326 — 계약 0줄 · 합친 트리 재시험 통과)) · 버전 줄만 393) · ~~계약 v1.35 · 393파일~~(🆕 v1.35 쌓인 계약 숙제 창 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #319 squash `e26760a0`(2026-11-21 · CI 3/3 · 병합 직전 main `269aeb4c`(#316 · #318 — 계약 0줄 · 합친 트리 재시험 통과)) · 신설 3 · 개정 1 · 버전 줄만 389) · ~~계약 v1.34 · 390파일~~(🆕 v1.34 미결 214 작은 계약 창 — Supabase 신원 모델 DDL · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #311 squash `3dfe0dad`(2026-11-21 · CI 3/3 · 병합 직전 main `2d2eeb34`(#312 · #313 · #314 — 겹침 0 · 합친 검사 통과)) · 신설 0 · 개정 0 · 버전 줄만 390) · ~~계약 v1.33 · 390파일~~(🆕 v1.33 E16j-b 계약 창 — X1 기기 이전 화면 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #305 squash `ec203163`(2026-11-21 · CI 3/3) · 신설 15 · 개정 0 · 🆕 폴더 `x1/`) · ~~계약 v1.32 · 375파일~~(🆕 v1.32 E16j-a 계약 창 — X5 정정 마법사 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #299 squash `268d6bff`(2026-11-21 · CI 3/3) · 신설 8 · 개정 0 · 🆕 폴더 `x5/`) · ~~계약 v1.31 · 367파일~~(🆕 v1.31 E11k-d2 계약 창 — o_07 ③ Supabase 로그인 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #298 squash `922df462`(2026-11-21 · CI 3/3) · 신설 2 · 개정 0) · ~~계약 v1.30 · 365파일~~(🆕 v1.30 E16i 계약 창 — X1 · X5 엔진 글자 사전 25무리 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #293 squash `2fdfefb5`(2026-11-21 · CI 3/3) · 신설 0 · 개정 0 · 버전 줄만 365) · ~~계약 v1.29 · 365파일~~(🆕 v1.29 E11k-b 계약 창 — o_07 Supabase 연결 · 리스 RPC 표 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #288 squash `b979ae33`(2026-11-21 · CI 3/3) · 신설 2 · 개정 0) · ~~계약 v1.28 · 363파일~~(🆕 v1.28 S04 첫 판 — M9 `S04` 배분 화면 보기 전용 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #282 squash `9c7ff349`(2026-11-20 · CI 3/3) · 신설 2 · 개정 0 · 🆕 K208(R196) +1 `m9/credentials_sim_unregistered`) · ~~계약 v1.27 · 360파일~~(🆕 v1.27 E3d 계약 창 — 엔진 등재 대기 알림 5(SAF 경고 4 · `DERIVED_FORK`) · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #274 squash `551282e0`(2026-11-20 · CI 3/3) · 신설 1 · 개정 0) · ~~계약 v1.26 · 359파일~~(🆕 v1.26 트랙 C 선행 — M5-11 simToAuto 위저드 · M5-9 SAF-405 첫 승인 최소판 · M5-5 RECON 해제 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #270 squash `09d3580d`(2026-11-20 · CI 3/3) · 신설 20 · 개정 2) · ~~계약 v1.25 · 339파일~~(🆕 v1.25 트랙 B 선행 — M5-1 킬스위치 화면 · 발동 뒤 기록 폼 · M5-5 차단 보드 · X2 재개 리포트 감싸개 · 2026-11-19 · ~~⬜ PR 대기~~ ✅ 병합 PR #256 squash `233adda8`(2026-11-19 · CI 3/3) · 신설 17 · 개정 0) · ~~계약 v1.24 · 322파일~~(🆕 v1.24 R9 선행 — M9 `S09` 백업·복원 · `S10` 진단 · `S12` 연간 리뷰 목차 · 2026-11-18 · ~~⬜ 로컬 커밋 — PR 대기(🔴 병합 = R8a 병합 뒤)~~ ✅ 병합 PR #235 squash `bbed5ef`(2026-11-18 · R8a 병합 뒤) · 신설 17 · 개정 0) · ~~계약 v1.23 · 305파일~~(v1.23 R8a 선행 — M9 `S13` 월 납입 설정 · 2026-11-17 · ✅ 병합 PR #227 squash `e3e8f7a`(2026-11-17) · 신설 7 · 개정 0) · ~~계약 v1.22 · 298파일~~(🆕 v1.22 엔진 예고 2/2 — E13 나머지 · 사다리 · X2 재개 · simToAuto · F8 · 2026-11-17 · ~~⬜ 로컬 커밋 — PR 대기~~ ✅ 병합 PR #214 squash `67630bc`(2026-11-17) · 신설 15 · 개정 2) · ~~계약 v1.21 · 283파일~~(v1.21 엔진 예고 1/2 — M5 안전 쓰기 포트 + 체험 길 · 2026-11-15 · ~~⬜ 로컬 커밋 — PR 대기(🔴 R7a 병합 뒤 병합)~~ ✅ 병합 PR #189 squash `81bf79c`(2026-11-16 · R7a 병합 뒤) · 신설 12 · 개정 1) · ~~계약 v1.20 · 271파일~~(R7 선행 + 엔진 겹침 몫 · 2026-11-15 · ✅ 병합 PR #187 squash `52f2fc9` · 신설 15 · 개정 1) · ~~계약 v1.19 · 256파일~~(R6c 선행 + 엔진 E15i 굳은 몫 · 2026-11-14 · ✅ 병합 PR #163 squash `6b8ed02` · 신설 8 · 개정 0) · ~~계약 v1.18 · 248파일~~(R6 선행 + 엔진 등재형 7 · 2026-11-13 · ✅ 병합 PR #142 squash `b582c49` · 신설 8 · 개정 1) · ~~계약 v1.17 · 240파일~~(R16 선행 + 엔진 E10 D11 · 2026-11-04 · ✅ 병합 PR #123 squash `0249f61` · 신설 21 · 개정 3) · ~~계약 v1.16 · 219파일~~(R15 선행 · 2026-11-03 · ✅ 병합 PR #96 squash `dd9e162` · 신설 32 · 개정 6) · ~~계약 v1.15 · 187파일~~(R14 선행 · 2026-10-30 · ✅ 병합 PR #86 squash `e9e71c8` · 신설 11 · 개정 5) · ~~계약 v1.13 · 176파일~~(✅ 병합 PR #72 squash `638fca4` · v1.14 = 봉투 버전 줄만) · ~~계약 v1.12 · 174파일~~(v1.12 R5·R13 선행 15 · 2026-10-22 · ✅ 병합 PR #68 squash `fb67caf` · v1.9~v1.11 = 봉투 버전 줄만) — G4 77 + `m6/journal_empty.json` + 🆕 v1.1 신규 18 · 2026-09-17 + 🆕 R2 준비 1(`m6/journal_draft_receipts_5.json`) · 2026-09-23 + 🆕 v1.2 R2b 선행 7 · 2026-09-25 + 🆕 v1.3 R10 선행 11 · 2026-09-28 + 🆕 v1.4 R11 선행 7 · 2026-09-30 + 🆕 v1.5 R12 선행 4 · 2026-10-07 + 🆕 v1.6 R12 선행 9 · 2026-10-08 · ✅ 병합 PR #25 squash `995c1f4` + 🆕 v1.7 J-4 선행 6 · 2026-10-20 · ✅ 병합 PR #32 squash `0905377` + 🆕 v1.8 R4 선행 18(보유 `H6-1`~`H6-3`) · 2026-10-21 · ✅ 병합 PR #48 squash `dcac7ec` + 🆕 v1.12 R5·R13 선행 15(X7 `A-*`·`L-3` · X5 `L-1`·`L-2` · 리듬) · 2026-10-22 + 🆕 v1.13 R13b 선행 2(대조 보드 전부 일치 · 억제 + 기한) · 2026-10-26)
+# `fixtures/` — 모의 데이터 픽스처 (**계약 v1.60 · 425파일**(🆕 v1.60 화면 · 알림 글자를 쉬운 말로 · 2026-12-23 · 🔄 앱 PR [#475](https://github.com/billybeom/AutoAlphaQuant/pull/475) 열림(R399) · 신설 0 · 한글 글자 값만 개정) · ~~계약 v1.59 · 425파일~~(🆕 v1.59 L-4 입출금 · 분배금 기록 · 2026-12-23 · ✅ 병합 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) squash `d683a205`(R393) · 신설 4 · 개정 0 · 버전 줄만 421) · ~~계약 v1.58 · 421파일~~(🆕 v1.58 연금저축 전용 실전 앱키 · 2026-12-23 · ✅ 병합 PR [#468](https://github.com/billybeom/AutoAlphaQuant/pull/468) squash `2edfdbfb`(R387) · 신설 1 · 개정 5 · 버전 줄만 415) · ~~계약 v1.57 · 420파일~~(🆕 v1.57 다음 알람이 걸리지 않은 것을 말한다 · 2026-12-22 · ✅ 병합 PR [#457](https://github.com/billybeom/AutoAlphaQuant/pull/457) squash `35e87227`(R380) · 신설 0 · 개정 0 · 버전 줄만 420) · ~~계약 v1.56 · 420파일~~(🆕 v1.56 실전 POT 계좌 확인 안 됨 = 주문 hold 표시 · 2026-12-22 · ✅ 병합 PR [#453](https://github.com/billybeom/AutoAlphaQuant/pull/453) squash `2c9cd0e2`(R378) · 신설 0 · 개정 1 · 버전 줄만 419) · ~~계약 v1.55 · 420파일~~(🆕 v1.55 S06 조회 기기 목록 읽기 실패 칸 · 2026-12-22 · ✅ 병합 PR [#451](https://github.com/billybeom/AutoAlphaQuant/pull/451) squash `a5356c41` · 신설 2 · 개정 6 · 버전 줄만 412) · ~~계약 v1.54 · 418파일~~(🆕 v1.54 X1 비상 복원 거부 등재 · S06 QR 연결 결과 머리 · 2026-12-22 · ✅ 병합 PR [#445](https://github.com/billybeom/AutoAlphaQuant/pull/445) squash `690c831b` · 신설 2 · 버전 줄만 416) · ~~계약 v1.53 · 416파일~~(🆕 v1.53 뷰어 명령 소비 알림 둘 · 2026-12-22 · ✅ 병합 PR [#444](https://github.com/billybeom/AutoAlphaQuant/pull/444) squash `5bf9d43b` · 신설 0 · 버전 줄만 416) · ~~계약 v1.52 · 416파일~~(🆕 v1.52 새 폰 받기 거부 결과 · 바깥 백업 올리기 거부 알림 · 뷰어 시각 까닭 글자 · 2026-12-12 · ✅ 병합 PR [#435](https://github.com/billybeom/AutoAlphaQuant/pull/435) squash `cce9b7ca` · 신설 1 · 버전 줄만 415) · ~~계약 v1.51 · 415파일~~(🆕 v1.51 운영 폰 «지금 실행 모드» · 월간 리포트 발행 알림 · o_08 머리 움직임 · 2026-12-11 · ✅ 병합 PR [#426](https://github.com/billybeom/AutoAlphaQuant/pull/426) squash `17fba287` · 개정 1 · 버전 줄만 414) · ~~계약 v1.50 · 415파일~~(🆕 v1.50 D9 올리기 묶음 · X1 진행기 결과 · S06 QR 생체 · 뷰어 게이트 글자 · 2026-12-11 · ✅ 병합 PR [#418](https://github.com/billybeom/AutoAlphaQuant/pull/418) squash `b363b574` · 신설 5 · 버전 줄만 410) · ~~계약 v1.49 · 410파일~~(🆕 v1.49 킬스위치가 미체결을 다 취소하지 못했다는 경보 · 2026-12-08 · ✅ 병합 PR [#402](https://github.com/billybeom/AutoAlphaQuant/pull/402) squash `1989e7df` · 버전 줄만 410) · ~~계약 v1.48 · 410파일~~(🆕 v1.48 온보딩 남은 셋의 입력 칸(o_10 · o_09 · o_08) · 2026-12-03 · ✅ 병합 PR [#409](https://github.com/billybeom/AutoAlphaQuant/pull/409) squash `ca17e1ae` · 신설 7 · 버전 줄만 403) · ~~계약 v1.47 · 403파일~~(🆕 v1.47 수기 체결이 스스로 말하는 칸(배치 F `executions` += 10) · 2026-12-01 · 🔄 PR [#398](https://github.com/billybeom/AutoAlphaQuant/pull/398) 열림 · 버전 줄만 403) · ~~계약 v1.46 · 403파일~~(🆕 v1.46 원장(장부)을 열지 못한 까닭의 종류별 글자 · 2026-12-01 · 🔄 PR [#397](https://github.com/billybeom/AutoAlphaQuant/pull/397) 열림 · 버전 줄만 403) · ~~계약 v1.45 · 403파일~~(🆕 v1.45 뷰어 페어링 글자(QR 페이로드 · `V-01` 카탈로그) · 2026-12-01 · 🔄 PR [#394](https://github.com/billybeom/AutoAlphaQuant/pull/394) 열림 · 버전 줄만 403 · 1.44.0 = R304 자리(비어 있음)) · ~~계약 v1.43 · 403파일~~(🆕 v1.43 보관 명령 확정의 조건 · `M5-13` 글자 · 2026-11-30 · 🔄 PR [#371](https://github.com/billybeom/AutoAlphaQuant/pull/371) 열림 · 신설 1 · 개정 4 · 버전 줄만 398) · ~~계약 v1.42 · 402파일~~(🆕 v1.42 실사 현금 판정 원장 기록(`self_report_balance.cash_check` · `SelfReportCashCheck`) · 2026-11-27 · ~~⬜ PR #363 대기~~ ✅ 병합 PR #363 squash `3f72a80e`(2026-11-28 · 발주자 «푸시해 · #363 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.41 · 402파일~~(🆕 v1.41 뷰어 페어링 · 명령 표 읽기(`pairing_*` · `command_open` · `command_status`) · 배치 D 명령 표 정정 · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #355 squash `e511e1b7`(2026-11-25 · 발주자 «#355 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.40 · 402파일~~(🆕 v1.40 운영 폰 공유 표 push RPC(`op_push`) · 배치 D 옛 4표 select · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #353 squash `335889fa`(2026-11-25 · 발주자 «#353 병합해» · CI 3/3) · 버전 줄만 402) · ~~계약 v1.39 · 402파일~~(🆕 v1.39 뷰어 목록 열 · postmortem 목록 · 리뷰 3차 등재 · 생체 목적 · 2026-11-25 · ~~⬜ PR 대기~~ ✅ 병합 PR #352 squash `95db4d5b`(2026-11-25 · 발주자 «#352 병합해» · CI 3/3 · `golden:approved`) · 신설 4 · 개정 1 · 버전 줄만 397) · ~~계약 v1.38 · 398파일~~(🆕 v1.38 읽기 모델 push RPC 표 · 2026-11-24 · ~~⬜ PR 대기~~ ✅ 병합 PR #335 squash `7f83be8b`(2026-11-24 · 발주자 «#335 병합해» · CI 3/3(골든 check 굳음 → 재실행 통과) · 병합 직전 main `3992beb0`(E11q-s05 · s71b — 계약 0줄 · 합친 트리 계약 +697 · 운영 앱 analyze 0) · squash 트리 = 검증 트리) · 버전 줄만 398) · ~~계약 v1.37 · 398파일~~(🆕 v1.37 M5 판 — `M5-13` 해소 게이트 · `L-3` 현금 축 · X1 리스 넘김 · 2026-11-24 · ~~⬜ PR 대기~~ ✅ 병합 PR #334 squash `f3270253`(2026-11-24 · CI 3/3) · 신설 5 · 개정 0 · 버전 줄만 393) · ~~계약 v1.36 · 393파일~~(🆕 v1.36 D15 읽기 모델 열 표 · 2026-11-23 · ~~⬜ PR 대기~~ ✅ 병합 PR #328 squash `542dd644`(2026-11-23 · 발주자 «#328 병합해» · CI 3/3 · 병합 직전 main `0e87b3ed`(#326 — 계약 0줄 · 합친 트리 재시험 통과)) · 버전 줄만 393) · ~~계약 v1.35 · 393파일~~(🆕 v1.35 쌓인 계약 숙제 창 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #319 squash `e26760a0`(2026-11-21 · CI 3/3 · 병합 직전 main `269aeb4c`(#316 · #318 — 계약 0줄 · 합친 트리 재시험 통과)) · 신설 3 · 개정 1 · 버전 줄만 389) · ~~계약 v1.34 · 390파일~~(🆕 v1.34 미결 214 작은 계약 창 — Supabase 신원 모델 DDL · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #311 squash `3dfe0dad`(2026-11-21 · CI 3/3 · 병합 직전 main `2d2eeb34`(#312 · #313 · #314 — 겹침 0 · 합친 검사 통과)) · 신설 0 · 개정 0 · 버전 줄만 390) · ~~계약 v1.33 · 390파일~~(🆕 v1.33 E16j-b 계약 창 — X1 기기 이전 화면 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #305 squash `ec203163`(2026-11-21 · CI 3/3) · 신설 15 · 개정 0 · 🆕 폴더 `x1/`) · ~~계약 v1.32 · 375파일~~(🆕 v1.32 E16j-a 계약 창 — X5 정정 마법사 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #299 squash `268d6bff`(2026-11-21 · CI 3/3) · 신설 8 · 개정 0 · 🆕 폴더 `x5/`) · ~~계약 v1.31 · 367파일~~(🆕 v1.31 E11k-d2 계약 창 — o_07 ③ Supabase 로그인 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #298 squash `922df462`(2026-11-21 · CI 3/3) · 신설 2 · 개정 0) · ~~계약 v1.30 · 365파일~~(🆕 v1.30 E16i 계약 창 — X1 · X5 엔진 글자 사전 25무리 · 2026-11-21 · ~~⬜ PR 대기~~ ✅ 병합 PR #293 squash `2fdfefb5`(2026-11-21 · CI 3/3) · 신설 0 · 개정 0 · 버전 줄만 365) · ~~계약 v1.29 · 365파일~~(🆕 v1.29 E11k-b 계약 창 — o_07 Supabase 연결 · 리스 RPC 표 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #288 squash `b979ae33`(2026-11-21 · CI 3/3) · 신설 2 · 개정 0) · ~~계약 v1.28 · 363파일~~(🆕 v1.28 S04 첫 판 — M9 `S04` 배분 화면 보기 전용 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #282 squash `9c7ff349`(2026-11-20 · CI 3/3) · 신설 2 · 개정 0 · 🆕 K208(R196) +1 `m9/credentials_sim_unregistered`) · ~~계약 v1.27 · 360파일~~(🆕 v1.27 E3d 계약 창 — 엔진 등재 대기 알림 5(SAF 경고 4 · `DERIVED_FORK`) · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #274 squash `551282e0`(2026-11-20 · CI 3/3) · 신설 1 · 개정 0) · ~~계약 v1.26 · 359파일~~(🆕 v1.26 트랙 C 선행 — M5-11 simToAuto 위저드 · M5-9 SAF-405 첫 승인 최소판 · M5-5 RECON 해제 · 2026-11-20 · ~~⬜ PR 대기~~ ✅ 병합 PR #270 squash `09d3580d`(2026-11-20 · CI 3/3) · 신설 20 · 개정 2) · ~~계약 v1.25 · 339파일~~(🆕 v1.25 트랙 B 선행 — M5-1 킬스위치 화면 · 발동 뒤 기록 폼 · M5-5 차단 보드 · X2 재개 리포트 감싸개 · 2026-11-19 · ~~⬜ PR 대기~~ ✅ 병합 PR #256 squash `233adda8`(2026-11-19 · CI 3/3) · 신설 17 · 개정 0) · ~~계약 v1.24 · 322파일~~(🆕 v1.24 R9 선행 — M9 `S09` 백업·복원 · `S10` 진단 · `S12` 연간 리뷰 목차 · 2026-11-18 · ~~⬜ 로컬 커밋 — PR 대기(🔴 병합 = R8a 병합 뒤)~~ ✅ 병합 PR #235 squash `bbed5ef`(2026-11-18 · R8a 병합 뒤) · 신설 17 · 개정 0) · ~~계약 v1.23 · 305파일~~(v1.23 R8a 선행 — M9 `S13` 월 납입 설정 · 2026-11-17 · ✅ 병합 PR #227 squash `e3e8f7a`(2026-11-17) · 신설 7 · 개정 0) · ~~계약 v1.22 · 298파일~~(🆕 v1.22 엔진 예고 2/2 — E13 나머지 · 사다리 · X2 재개 · simToAuto · F8 · 2026-11-17 · ~~⬜ 로컬 커밋 — PR 대기~~ ✅ 병합 PR #214 squash `67630bc`(2026-11-17) · 신설 15 · 개정 2) · ~~계약 v1.21 · 283파일~~(v1.21 엔진 예고 1/2 — M5 안전 쓰기 포트 + 체험 길 · 2026-11-15 · ~~⬜ 로컬 커밋 — PR 대기(🔴 R7a 병합 뒤 병합)~~ ✅ 병합 PR #189 squash `81bf79c`(2026-11-16 · R7a 병합 뒤) · 신설 12 · 개정 1) · ~~계약 v1.20 · 271파일~~(R7 선행 + 엔진 겹침 몫 · 2026-11-15 · ✅ 병합 PR #187 squash `52f2fc9` · 신설 15 · 개정 1) · ~~계약 v1.19 · 256파일~~(R6c 선행 + 엔진 E15i 굳은 몫 · 2026-11-14 · ✅ 병합 PR #163 squash `6b8ed02` · 신설 8 · 개정 0) · ~~계약 v1.18 · 248파일~~(R6 선행 + 엔진 등재형 7 · 2026-11-13 · ✅ 병합 PR #142 squash `b582c49` · 신설 8 · 개정 1) · ~~계약 v1.17 · 240파일~~(R16 선행 + 엔진 E10 D11 · 2026-11-04 · ✅ 병합 PR #123 squash `0249f61` · 신설 21 · 개정 3) · ~~계약 v1.16 · 219파일~~(R15 선행 · 2026-11-03 · ✅ 병합 PR #96 squash `dd9e162` · 신설 32 · 개정 6) · ~~계약 v1.15 · 187파일~~(R14 선행 · 2026-10-30 · ✅ 병합 PR #86 squash `e9e71c8` · 신설 11 · 개정 5) · ~~계약 v1.13 · 176파일~~(✅ 병합 PR #72 squash `638fca4` · v1.14 = 봉투 버전 줄만) · ~~계약 v1.12 · 174파일~~(v1.12 R5·R13 선행 15 · 2026-10-22 · ✅ 병합 PR #68 squash `fb67caf` · v1.9~v1.11 = 봉투 버전 줄만) — G4 77 + `m6/journal_empty.json` + 🆕 v1.1 신규 18 · 2026-09-17 + 🆕 R2 준비 1(`m6/journal_draft_receipts_5.json`) · 2026-09-23 + 🆕 v1.2 R2b 선행 7 · 2026-09-25 + 🆕 v1.3 R10 선행 11 · 2026-09-28 + 🆕 v1.4 R11 선행 7 · 2026-09-30 + 🆕 v1.5 R12 선행 4 · 2026-10-07 + 🆕 v1.6 R12 선행 9 · 2026-10-08 · ✅ 병합 PR #25 squash `995c1f4` + 🆕 v1.7 J-4 선행 6 · 2026-10-20 · ✅ 병합 PR #32 squash `0905377` + 🆕 v1.8 R4 선행 18(보유 `H6-1`~`H6-3`) · 2026-10-21 · ✅ 병합 PR #48 squash `dcac7ec` + 🆕 v1.12 R5·R13 선행 15(X7 `A-*`·`L-3` · X5 `L-1`·`L-2` · 리듬) · 2026-10-22 + 🆕 v1.13 R13b 선행 2(대조 보드 전부 일치 · 억제 + 기한) · 2026-10-26)
 
 정본: `11_앱설계/01_M2_도메인계약_초안.md` **§5** · `docs/contracts_inventory.md` **§8** ·
 화면 명세 02 «모의 데이터» · 03 §15 · 04 §10.
@@ -14,7 +14,7 @@
   아래 «픽스처 계좌 별칭 표»가 정본이다.
 - 티커는 실제 국내 ETF를 쓰되 **수량·가격은 가공값**이다. **가짜 데이터만** 넣는다.
 - 위반은 §7 **C-14**가 잡는다. 판정부는 `lib/src/fixtures/fixture_loader.dart` 의
-  `scanForSecrets` 이며 현재 425파일(🆕 2026-12-23 v1.59 · 신설 4 · 개정 0) 전량 **적발 0건**이다.
+  `scanForSecrets` 이며 현재 425파일(🆕 2026-12-23 v1.60 · 신설 0 · 글자만 개정) 전량 **적발 0건**이다.
 - 어떤 AI에게도 실키를 붙여넣지 않는다. 실키는 완성된 M9 화면에서 발주자가 직접 입력한다.
 
 ## 🔴 누가 고치나
@@ -59,7 +59,9 @@
    (`docs/toolchain_notes.md` §4-1). ⚠️ 01 §5 봉투 예시의 `"38250.00"` 은 「문자열이다」가 요점이며
    자릿수 규약이 아니다. 숫자 리터럴로 쓰면 C-8이 실패한다.
 2. **`meta.contract_version` 은 `lib/src/contract_version.dart` 상수와 같은 축**이다.
-   🆕 **지금 값은 `1.59.0`**(2026-12-23 L-4 입출금 · 분배금 기록 · 01 §67) — 상수와 기존 421개 + 신규 4개 = **425개**를 **함께** 올렸다(개정 0).
+   🆕 **지금 값은 `1.60.0`**(2026-12-23 화면 · 알림 글자를 쉬운 말로 · 01 §68) — 상수와 **425개**를 **함께** 올렸다(신설 0).
+   (v1.60 — 한글이 든 글자 값만 개정 · 그 밖 전부 그대로인지 `tool/gen_v160_plain_korean_fixtures.py` 가 대조한다 — 아래 «계약 v1.60» 절.)
+   그 앞 ~~`1.59.0`~~(2026-12-23 L-4 입출금 · 분배금 기록 · 01 §67) — 상수와 기존 421개 + 신규 4개 = **425개**를 **함께** 올렸다(개정 0).
    (v1.59 — 421개 = `"contract_version"` 한 줄만 · 생성기 `tool/gen_v159_ledger_event_form_fixtures.py` — 아래 «계약 v1.59» 절.)
    그 앞 ~~`1.58.0`~~(2026-12-23 연금저축 전용 실전 앱키 · 01 §66) — 상수와 기존 420개 + 신규 1개 = **421개**를 **함께** 올렸다(개정 5).
    (v1.58 — 415개 = `"contract_version"` 한 줄만 · 개정 5 = `m9/credentials*` 실전 카드 이름 · 생성기 `tool/gen_v158_pension_key_fixtures.py` — 아래 «계약 v1.58» 절.)
@@ -1332,7 +1334,14 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 7문항 5번 «UNKNOWN» · 7번 «decision_id» 같은 기계 낱말 = 발주자 확정 문구 그대로(다듬기 = 엔진 먼저 정할 것 ② · 01 §8 미결 184).
 - 봉투 `meta.mode` = `LIVE`(v1.19·v1.20 선례).
 
-## 계약 v1.59 (2026-12-23 · L-4 입출금 · 분배금 기록 · 01 §67 · 🔄 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) 열림(R393))
+## 계약 v1.60 (2026-12-23 · 화면 · 알림 글자를 쉬운 말로 · 01 §68 · 🔄 앱 PR [#475](https://github.com/billybeom/AutoAlphaQuant/pull/475) 열림(R399))
+
+- **신설 0 · 글자 개정 391파일 2,886곳 · 버전 줄만 34** — 계약 + 엔진 + 화면 + 운영 앱 한 PR(미결 420 · 453 ⓐⓑⓓ).
+- 바뀐 것 = 사람에게 보이는 한글 글자 값뿐이다. 키 · 줄 수 · 숫자 · 참거짓 · 코드 · 링크 · 날짜 = 그대로(`tool/gen_v160_plain_korean_fixtures.py` 가 BASE `c8e0ad50` 과 견준다 · 멱등).
+- 글자의 정본 = 엔진(각 패키지의 «표본 = 엔진» 시험이 대조한다). 글자 규칙 = C-92 ②(«~십시오» 0 · 줄표로 이은 문장 0).
+- 이 README 의 앞 판 절이 인용한 옛 글자는 그 판의 기록이라 고치지 않는다.
+
+## 계약 v1.59 (2026-12-23 · L-4 입출금 · 분배금 기록 · 01 §67 · ✅ 병합 PR [#472](https://github.com/billybeom/AutoAlphaQuant/pull/472) squash `d683a205`(R393))
 
 - **신설 4 · 개정 0 · 버전 줄만 421** — 계약 + 엔진(core · data_sync) + 화면(`ui_journal` · `ui_shell`) + 운영 앱 한 PR.
 - `m6/ledger_event_form` = 종류 셋 · 계좌 둘 · 종목 다섯 · 날짜 · 최근 기록 셋(그중 하나 = 무효로 함) · `m6/ledger_event_form_empty` = 최근 기록 0 · `m6/ledger_event_form_blocked` = 적을 수 없는 까닭 한 문장(입력 폼 · 무효 버튼 없음).
@@ -1797,7 +1806,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 - `test/` 의 계약 회귀 ~~C-1~C-37~~ ~~C-1~C-40(🆕 v1.5 C-40 회차↔일지 링크 정합)~~ ~~C-1~C-42(🆕 v1.6 C-41 R12 표시 계약 — 이 절의 픽스처끼리 맞대는 불변식 · C-42 R12 화면 소스 스캔)~~ ~~C-1~C-43(🆕 v1.7 C-43 J-4 blind 리뷰 — 픽스처 불변식 ①~⑨ + 화면 소스 스캔 ⑩~⑰)~~ ~~C-1~C-44(🆕 v1.8 C-44 보유현황 `H6-*` — 픽스처 불변식 ①~⑪ + 화면 소스 스캔 ⑫~⑳)~~ C-1~C-47(🆕 v1.12 C-46 X7 안내·기록·실사 · C-47 원장 차이·정정·리듬·알림 등급) — 영역 F 의 다른 몫이며 이 README 의 범위가 아니다.
   C-1 골든(`*.golden.json`)도 아직 없다.
 
-## 부록 — 실제 픽스처 파일 목록 (425개, 2026-12-23 실측)
+## 부록 — 실제 픽스처 파일 목록 (425개, 2026-12-24 실측)
 
 경로 기준 `packages/domain_contracts/fixtures/`. 이 목록은 조립 시점의 실물이며, 명세가 부르는 파일명과 다르면 **실물이 맞습니다**.
 
@@ -1805,470 +1814,470 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 
 | 파일 | 바이트 |
 |---|---:|
-| `alerts_12.json` | 5,540 |
-| `deposit_plan_1.json` | 4,818 |
-| `deposit_plan_funding_1.json` | 5,198 |
-| `holdings_6.json` | 8,680 |
-| `journal_30.json` | 54,413 |
-| `ledger_diffs_4.json` | 4,115 |
-| `onboarding_fresh.json` | 6,694 |
-| `onboarding_reconnect.json` | 4,519 |
-| `performance_24m.json` | 19,093 |
+| `alerts_12.json` | 5,588 |
+| `deposit_plan_1.json` | 4,832 |
+| `deposit_plan_funding_1.json` | 5,212 |
+| `holdings_6.json` | 8,677 |
+| `journal_30.json` | 54,603 |
+| `ledger_diffs_4.json` | 4,149 |
+| `onboarding_fresh.json` | 6,732 |
+| `onboarding_reconnect.json` | 4,526 |
+| `performance_24m.json` | 19,231 |
 | `range_presets_4.json` | 1,198 |
-| `rebalance_6.json` | 18,961 |
-| `resume_report_1.json` | 2,603 |
-| `safety_states.json` | 5,537 |
-| `safety_states_holds.json` | 2,723 |
+| `rebalance_6.json` | 18,951 |
+| `resume_report_1.json` | 2,686 |
+| `safety_states.json` | 5,520 |
+| `safety_states_holds.json` | 2,768 |
 | `sleeve_catalog_4.json` | 972 |
 
 ### m5 — 61개
 
 | 파일 | 바이트 |
 |---|---:|
-| `m5/block_board_clear.json` | 2,602 |
-| `m5/block_board_kill_active.json` | 3,088 |
-| `m5/block_board_recon_mismatch.json` | 4,064 |
-| `m5/block_board_resume_incomplete.json` | 3,356 |
-| `m5/block_board_stopped.json` | 2,904 |
-| `m5/breaker_ladder_normal.json` | 1,993 |
-| `m5/breaker_ladder_stopped.json` | 1,993 |
-| `m5/handover_sim_to_auto_action_results.json` | 6,894 |
-| `m5/handover_sim_to_auto_cooling.json` | 2,886 |
-| `m5/handover_sim_to_auto_fate_pending.json` | 2,792 |
-| `m5/handover_sim_to_auto_ready.json` | 2,860 |
-| `m5/handover_sim_to_auto_s3_blocked.json` | 2,834 |
-| `m5/handover_wizard_commit_ready.json` | 4,205 |
-| `m5/handover_wizard_committed.json` | 3,850 |
-| `m5/handover_wizard_cooling.json` | 4,067 |
-| `m5/handover_wizard_expired.json` | 4,035 |
-| `m5/handover_wizard_fate_pending.json` | 3,977 |
-| `m5/handover_wizard_locked.json` | 4,041 |
+| `m5/block_board_clear.json` | 2,614 |
+| `m5/block_board_kill_active.json` | 3,105 |
+| `m5/block_board_recon_mismatch.json` | 4,059 |
+| `m5/block_board_resume_incomplete.json` | 3,369 |
+| `m5/block_board_stopped.json` | 2,911 |
+| `m5/breaker_ladder_normal.json` | 2,009 |
+| `m5/breaker_ladder_stopped.json` | 2,009 |
+| `m5/handover_sim_to_auto_action_results.json` | 6,899 |
+| `m5/handover_sim_to_auto_cooling.json` | 2,923 |
+| `m5/handover_sim_to_auto_fate_pending.json` | 2,822 |
+| `m5/handover_sim_to_auto_ready.json` | 2,903 |
+| `m5/handover_sim_to_auto_s3_blocked.json` | 2,864 |
+| `m5/handover_wizard_commit_ready.json` | 4,254 |
+| `m5/handover_wizard_committed.json` | 3,918 |
+| `m5/handover_wizard_cooling.json` | 4,108 |
+| `m5/handover_wizard_expired.json` | 4,058 |
+| `m5/handover_wizard_fate_pending.json` | 4,004 |
+| `m5/handover_wizard_locked.json` | 4,090 |
 | `m5/handover_wizard_not_applicable.json` | 1,198 |
-| `m5/handover_wizard_s3_blocked.json` | 4,037 |
-| `m5/handover_wizard_start_ready.json` | 4,025 |
-| `m5/handover_wizard_time_unknown.json` | 4,065 |
-| `m5/handover_wizard_trial_incomplete.json` | 5,338 |
-| `m5/handover_wizard_window_blocked.json` | 4,233 |
-| `m5/held_review_results.json` | 2,234 |
-| `m5/kill_checklist_receipts.json` | 3,513 |
-| `m5/kill_resume_gate_condition_unmet.json` | 3,871 |
-| `m5/kill_resume_gate_in_progress.json` | 3,819 |
-| `m5/kill_resume_gate_locked.json` | 3,821 |
-| `m5/kill_resume_gate_not_confirmed.json` | 3,339 |
-| `m5/kill_resume_gate_off.json` | 3,211 |
-| `m5/kill_resume_gate_ready.json` | 3,713 |
-| `m5/kill_resume_gate_time_unknown.json` | 3,742 |
-| `m5/kill_resume_gate_waiting.json` | 3,704 |
-| `m5/kill_switch_activate_receipts.json` | 1,267 |
-| `m5/kill_switch_active_locked.json` | 1,955 |
-| `m5/kill_switch_active_unrecorded.json` | 4,404 |
-| `m5/kill_switch_cancel_read_failed.json` | 3,943 |
-| `m5/kill_switch_locked.json` | 1,502 |
-| `m5/kill_switch_off.json` | 1,397 |
-| `m5/kill_switch_recorded_ready.json` | 1,933 |
-| `m5/kill_switch_recorded_waiting.json` | 1,904 |
+| `m5/handover_wizard_s3_blocked.json` | 4,065 |
+| `m5/handover_wizard_start_ready.json` | 4,044 |
+| `m5/handover_wizard_time_unknown.json` | 4,092 |
+| `m5/handover_wizard_trial_incomplete.json` | 5,437 |
+| `m5/handover_wizard_window_blocked.json` | 4,272 |
+| `m5/held_review_results.json` | 2,239 |
+| `m5/kill_checklist_receipts.json` | 3,489 |
+| `m5/kill_resume_gate_condition_unmet.json` | 3,889 |
+| `m5/kill_resume_gate_in_progress.json` | 3,827 |
+| `m5/kill_resume_gate_locked.json` | 3,832 |
+| `m5/kill_resume_gate_not_confirmed.json` | 3,355 |
+| `m5/kill_resume_gate_off.json` | 3,235 |
+| `m5/kill_resume_gate_ready.json` | 3,724 |
+| `m5/kill_resume_gate_time_unknown.json` | 3,762 |
+| `m5/kill_resume_gate_waiting.json` | 3,721 |
+| `m5/kill_switch_activate_receipts.json` | 1,261 |
+| `m5/kill_switch_active_locked.json` | 1,964 |
+| `m5/kill_switch_active_unrecorded.json` | 4,546 |
+| `m5/kill_switch_cancel_read_failed.json` | 4,062 |
+| `m5/kill_switch_locked.json` | 1,544 |
+| `m5/kill_switch_off.json` | 1,439 |
+| `m5/kill_switch_recorded_ready.json` | 1,938 |
+| `m5/kill_switch_recorded_waiting.json` | 1,915 |
 | `m5/pledge_edit_window.json` | 1,141 |
 | `m5/pledge_not_written.json` | 879 |
 | `m5/pledge_written.json` | 1,142 |
-| `m5/postmortem_list_due.json` | 1,514 |
-| `m5/postmortem_list_empty.json` | 955 |
-| `m5/postmortem_list_written_overdue.json` | 2,114 |
-| `m5/recon_clear_results.json` | 2,258 |
-| `m5/rule_change_gate_approvable.json` | 1,669 |
-| `m5/rule_change_gate_cooling.json` | 1,652 |
-| `m5/rule_change_gate_empty.json` | 1,066 |
-| `m5/rule_change_gate_first_candidate.json` | 1,484 |
-| `m5/rule_change_gate_locked.json` | 1,554 |
-| `m5/rule_change_request_results.json` | 2,636 |
-| `m5/safety_action_results.json` | 4,632 |
-| `m5/safety_action_results_e13.json` | 9,595 |
-| `m5/self_audit_resolve_clear.json` | 1,467 |
-| `m5/self_audit_resolve_held_blocked.json` | 2,016 |
-| `m5/self_audit_resolve_held_not_replayable.json` | 2,146 |
-| `m5/self_audit_resolve_open.json` | 4,216 |
+| `m5/postmortem_list_due.json` | 1,521 |
+| `m5/postmortem_list_empty.json` | 973 |
+| `m5/postmortem_list_written_overdue.json` | 2,160 |
+| `m5/recon_clear_results.json` | 2,248 |
+| `m5/rule_change_gate_approvable.json` | 1,682 |
+| `m5/rule_change_gate_cooling.json` | 1,669 |
+| `m5/rule_change_gate_empty.json` | 1,071 |
+| `m5/rule_change_gate_first_candidate.json` | 1,506 |
+| `m5/rule_change_gate_locked.json` | 1,574 |
+| `m5/rule_change_request_results.json` | 2,627 |
+| `m5/safety_action_results.json` | 4,593 |
+| `m5/safety_action_results_e13.json` | 9,535 |
+| `m5/self_audit_resolve_clear.json` | 1,529 |
+| `m5/self_audit_resolve_held_blocked.json` | 2,058 |
+| `m5/self_audit_resolve_held_not_replayable.json` | 2,200 |
+| `m5/self_audit_resolve_open.json` | 4,336 |
 
 ### m6 — 86개
 
 | 파일 | 바이트 |
 |---|---:|
-| `m6/advice_12.json` | 25,640 |
-| `m6/advice_blocked.json` | 4,053 |
-| `m6/advice_defer_receipts_3.json` | 1,743 |
-| `m6/advice_detail_onhold.json` | 3,482 |
-| `m6/advice_detail_partial.json` | 3,458 |
-| `m6/advice_empty.json` | 1,536 |
-| `m6/advice_expired_confirm.json` | 7,977 |
-| `m6/advice_fills_ad0005.json` | 2,363 |
-| `m6/advice_handover_cooling.json` | 1,409 |
-| `m6/advice_no_action.json` | 3,080 |
+| `m6/advice_12.json` | 25,841 |
+| `m6/advice_blocked.json` | 4,068 |
+| `m6/advice_defer_receipts_3.json` | 1,729 |
+| `m6/advice_detail_onhold.json` | 3,514 |
+| `m6/advice_detail_partial.json` | 3,490 |
+| `m6/advice_empty.json` | 1,543 |
+| `m6/advice_expired_confirm.json` | 8,050 |
+| `m6/advice_fills_ad0005.json` | 2,376 |
+| `m6/advice_handover_cooling.json` | 1,416 |
+| `m6/advice_no_action.json` | 3,078 |
 | `m6/advice_skip_reasons.json` | 1,224 |
-| `m6/advice_skip_receipts_5.json` | 2,633 |
-| `m6/advice_stale.json` | 5,640 |
-| `m6/advice_viewer_4.json` | 7,648 |
-| `m6/allocation_empty.json` | 878 |
-| `m6/allocation_in_band.json` | 4,129 |
-| `m6/allocation_integrity.json` | 3,483 |
-| `m6/allocation_out_of_band.json` | 4,185 |
-| `m6/allocation_parking_large.json` | 4,183 |
-| `m6/allocation_recon.json` | 4,134 |
-| `m6/allocation_tranche_progress.json` | 4,313 |
-| `m6/blind_review_card_before.json` | 3,819 |
-| `m6/blind_review_card_revealed.json` | 4,179 |
-| `m6/blind_review_card_revealed_open.json` | 3,708 |
-| `m6/blind_review_queue_3.json` | 9,822 |
+| `m6/advice_skip_receipts_5.json` | 2,658 |
+| `m6/advice_stale.json` | 5,655 |
+| `m6/advice_viewer_4.json` | 7,733 |
+| `m6/allocation_empty.json` | 877 |
+| `m6/allocation_in_band.json` | 4,121 |
+| `m6/allocation_integrity.json` | 3,444 |
+| `m6/allocation_out_of_band.json` | 4,173 |
+| `m6/allocation_parking_large.json` | 4,157 |
+| `m6/allocation_recon.json` | 4,126 |
+| `m6/allocation_tranche_progress.json` | 4,286 |
+| `m6/blind_review_card_before.json` | 3,844 |
+| `m6/blind_review_card_revealed.json` | 4,201 |
+| `m6/blind_review_card_revealed_open.json` | 3,750 |
+| `m6/blind_review_queue_3.json` | 9,923 |
 | `m6/blind_review_queue_empty.json` | 576 |
-| `m6/blind_review_receipts_6.json` | 3,088 |
-| `m6/decision_detail_amended.json` | 12,015 |
-| `m6/decision_detail_full.json` | 8,825 |
-| `m6/decision_detail_journal_draft_link.json` | 12,105 |
-| `m6/decision_detail_journal_written.json` | 12,104 |
-| `m6/decision_detail_partial.json` | 13,030 |
-| `m6/decision_detail_reevaluated_child.json` | 8,403 |
-| `m6/decision_detail_rejected_saf309.json` | 6,015 |
-| `m6/decision_detail_unknown.json` | 5,744 |
+| `m6/blind_review_receipts_6.json` | 3,090 |
+| `m6/decision_detail_amended.json` | 12,102 |
+| `m6/decision_detail_full.json` | 8,808 |
+| `m6/decision_detail_journal_draft_link.json` | 12,195 |
+| `m6/decision_detail_journal_written.json` | 12,194 |
+| `m6/decision_detail_partial.json` | 13,181 |
+| `m6/decision_detail_reevaluated_child.json` | 8,414 |
+| `m6/decision_detail_rejected_saf309.json` | 6,016 |
+| `m6/decision_detail_unknown.json` | 5,746 |
 | `m6/draft_records_j3.json` | 3,108 |
 | `m6/draft_records_x7.json` | 1,747 |
-| `m6/entry_gate_nov_pass_1.json` | 1,833 |
-| `m6/external_holdings_2.json` | 1,330 |
+| `m6/entry_gate_nov_pass_1.json` | 1,821 |
+| `m6/external_holdings_2.json` | 1,332 |
 | `m6/fill_form_spec.json` | 3,161 |
-| `m6/fill_form_spec_blocked.json` | 3,395 |
+| `m6/fill_form_spec_blocked.json` | 3,383 |
 | `m6/fill_form_spec_stale.json` | 3,541 |
-| `m6/fill_rejected_price.json` | 1,651 |
-| `m6/holding_detail_integrity.json` | 6,489 |
-| `m6/holding_detail_no_stop.json` | 2,788 |
-| `m6/holding_detail_pnl.json` | 2,967 |
-| `m6/holding_detail_recon.json` | 2,791 |
-| `m6/holding_detail_with_stops.json` | 8,452 |
-| `m6/holdings_overview_empty.json` | 934 |
-| `m6/holdings_overview_integrity.json` | 12,358 |
-| `m6/holdings_overview_normal.json` | 13,605 |
-| `m6/holdings_overview_pnl.json` | 14,164 |
-| `m6/holdings_overview_recon.json` | 13,613 |
-| `m6/holdings_overview_viewer.json` | 12,479 |
+| `m6/fill_rejected_price.json` | 1,648 |
+| `m6/holding_detail_integrity.json` | 6,509 |
+| `m6/holding_detail_no_stop.json` | 2,772 |
+| `m6/holding_detail_pnl.json` | 2,951 |
+| `m6/holding_detail_recon.json` | 2,775 |
+| `m6/holding_detail_with_stops.json` | 8,444 |
+| `m6/holdings_overview_empty.json` | 942 |
+| `m6/holdings_overview_integrity.json` | 12,326 |
+| `m6/holdings_overview_normal.json` | 13,593 |
+| `m6/holdings_overview_pnl.json` | 14,152 |
+| `m6/holdings_overview_recon.json` | 13,601 |
+| `m6/holdings_overview_viewer.json` | 12,465 |
 | `m6/journal_badges_2.json` | 894 |
-| `m6/journal_draft_receipts_5.json` | 2,591 |
-| `m6/journal_draft_receipts_reject_2.json` | 1,515 |
-| `m6/journal_draft_spec_discretion.json` | 2,149 |
-| `m6/journal_draft_spec_recon_clear.json` | 2,075 |
-| `m6/journal_empty.json` | 666 |
-| `m6/journal_expired_1.json` | 2,439 |
-| `m6/journal_filter_catalog.json` | 2,521 |
-| `m6/journal_masked_integrity.json` | 12,721 |
+| `m6/journal_draft_receipts_5.json` | 2,612 |
+| `m6/journal_draft_receipts_reject_2.json` | 1,495 |
+| `m6/journal_draft_spec_discretion.json` | 2,158 |
+| `m6/journal_draft_spec_recon_clear.json` | 2,122 |
+| `m6/journal_empty.json` | 662 |
+| `m6/journal_expired_1.json` | 2,456 |
+| `m6/journal_filter_catalog.json` | 2,522 |
+| `m6/journal_masked_integrity.json` | 12,749 |
 | `m6/journal_read_no_note.json` | 1,337 |
 | `m6/journal_read_not_written.json` | 1,425 |
 | `m6/journal_read_written.json` | 1,957 |
 | `m6/journal_rebalance_scope_1.json` | 784 |
-| `m6/journal_rebalance_unknown.json` | 594 |
-| `m6/journal_sim_broker_reject.json` | 2,270 |
-| `m6/ledger_diffs_cash_observe.json` | 1,569 |
-| `m6/ledger_event_form.json` | 6,427 |
-| `m6/ledger_event_form_blocked.json` | 4,720 |
-| `m6/ledger_event_form_empty.json` | 5,201 |
-| `m6/ledger_event_receipts_8.json` | 4,105 |
-| `m6/ledger_repairs_4.json` | 3,437 |
+| `m6/journal_rebalance_unknown.json` | 587 |
+| `m6/journal_sim_broker_reject.json` | 2,281 |
+| `m6/ledger_diffs_cash_observe.json` | 1,568 |
+| `m6/ledger_event_form.json` | 6,415 |
+| `m6/ledger_event_form_blocked.json` | 4,709 |
+| `m6/ledger_event_form_empty.json` | 5,189 |
+| `m6/ledger_event_receipts_8.json` | 4,080 |
+| `m6/ledger_repairs_4.json` | 3,479 |
 | `m6/ledger_repairs_empty.json` | 580 |
-| `m6/manual_fill_receipts_7.json` | 3,587 |
-| `m6/manual_fills_8.json` | 15,190 |
-| `m6/safety_advice_blocked.json` | 1,366 |
-| `m6/self_report_1.json` | 1,952 |
-| `m6/self_report_cash_2.json` | 4,976 |
-| `m6/self_report_diff_result.json` | 3,412 |
-| `m6/self_report_receipts_5.json` | 2,690 |
-| `m6/self_report_session_closed.json` | 2,038 |
-| `m6/unknown_board_2.json` | 8,717 |
-| `m6/unknown_board_empty.json` | 880 |
+| `m6/manual_fill_receipts_7.json` | 3,598 |
+| `m6/manual_fills_8.json` | 15,301 |
+| `m6/safety_advice_blocked.json` | 1,373 |
+| `m6/self_report_1.json` | 2,000 |
+| `m6/self_report_cash_2.json` | 5,087 |
+| `m6/self_report_diff_result.json` | 3,480 |
+| `m6/self_report_receipts_5.json` | 2,726 |
+| `m6/self_report_session_closed.json` | 2,088 |
+| `m6/unknown_board_2.json` | 8,757 |
+| `m6/unknown_board_empty.json` | 883 |
 
 ### m7 — 60개
 
 | 파일 | 바이트 |
 |---|---:|
-| `m7/aftertax_ladder_1.json` | 4,648 |
-| `m7/execution_gap_1.json` | 2,205 |
-| `m7/execution_gap_cant.json` | 2,624 |
-| `m7/execution_gap_empty.json` | 853 |
-| `m7/execution_gap_masked_recon.json` | 2,224 |
-| `m7/execution_gap_mixed.json` | 2,702 |
-| `m7/execution_gap_not_applicable.json` | 938 |
-| `m7/execution_gap_wont.json` | 2,666 |
-| `m7/ledger_trust_4.json` | 1,811 |
-| `m7/ledger_trust_self_audit_due.json` | 980 |
-| `m7/m7_annual_2026.json` | 5,916 |
-| `m7/m7_annual_first_year.json` | 5,826 |
-| `m7/m7_annual_offwindow.json` | 5,950 |
-| `m7/m7_contrib_3sleeve.json` | 1,396 |
-| `m7/m7_contrib_partial.json` | 1,724 |
-| `m7/m7_dd_context_deep.json` | 1,172 |
-| `m7/m7_dd_context_normal.json` | 1,054 |
-| `m7/m7_deposit_plan_blocked.json` | 933 |
-| `m7/m7_deposit_plan_default.json` | 5,018 |
-| `m7/m7_deposit_plan_expired.json` | 5,171 |
-| `m7/m7_deposit_plan_funding.json` | 5,538 |
+| `m7/aftertax_ladder_1.json` | 4,937 |
+| `m7/execution_gap_1.json` | 2,245 |
+| `m7/execution_gap_cant.json` | 2,678 |
+| `m7/execution_gap_empty.json` | 875 |
+| `m7/execution_gap_masked_recon.json` | 2,271 |
+| `m7/execution_gap_mixed.json` | 2,749 |
+| `m7/execution_gap_not_applicable.json` | 960 |
+| `m7/execution_gap_wont.json` | 2,714 |
+| `m7/ledger_trust_4.json` | 1,850 |
+| `m7/ledger_trust_self_audit_due.json` | 1,020 |
+| `m7/m7_annual_2026.json` | 6,283 |
+| `m7/m7_annual_first_year.json` | 6,154 |
+| `m7/m7_annual_offwindow.json` | 6,325 |
+| `m7/m7_contrib_3sleeve.json` | 1,380 |
+| `m7/m7_contrib_partial.json` | 1,731 |
+| `m7/m7_dd_context_deep.json` | 1,160 |
+| `m7/m7_dd_context_normal.json` | 1,042 |
+| `m7/m7_deposit_plan_blocked.json` | 923 |
+| `m7/m7_deposit_plan_default.json` | 5,032 |
+| `m7/m7_deposit_plan_expired.json` | 5,185 |
+| `m7/m7_deposit_plan_funding.json` | 5,552 |
 | `m7/m7_deposit_plan_input_rejected.json` | 650 |
-| `m7/m7_deposit_plan_limit.json` | 3,192 |
-| `m7/m7_deposit_register_receipts_5.json` | 2,512 |
-| `m7/m7_disclosure_gate.json` | 1,033 |
-| `m7/m7_disclosure_gate_closed.json` | 935 |
-| `m7/m7_disclosure_gate_first.json` | 970 |
-| `m7/m7_disclosure_gate_frequent.json` | 1,084 |
-| `m7/m7_disclosure_view_receipts_4.json` | 2,006 |
-| `m7/m7_goal_path_hold.json` | 1,889 |
-| `m7/m7_goal_path_off.json` | 4,735 |
-| `m7/m7_goal_path_on.json` | 4,621 |
-| `m7/m7_goal_path_realworld.json` | 4,860 |
-| `m7/m7_monthly_2026_08.json` | 3,479 |
-| `m7/m7_monthly_gap.json` | 3,850 |
-| `m7/m7_monthly_masked_integrity.json` | 4,246 |
-| `m7/m7_monthly_masked_recon.json` | 4,461 |
-| `m7/m7_monthly_pending.json` | 3,607 |
+| `m7/m7_deposit_plan_limit.json` | 3,207 |
+| `m7/m7_deposit_register_receipts_5.json` | 2,484 |
+| `m7/m7_disclosure_gate.json` | 1,028 |
+| `m7/m7_disclosure_gate_closed.json` | 929 |
+| `m7/m7_disclosure_gate_first.json` | 965 |
+| `m7/m7_disclosure_gate_frequent.json` | 1,092 |
+| `m7/m7_disclosure_view_receipts_4.json` | 1,978 |
+| `m7/m7_goal_path_hold.json` | 1,914 |
+| `m7/m7_goal_path_off.json` | 4,749 |
+| `m7/m7_goal_path_on.json` | 4,643 |
+| `m7/m7_goal_path_realworld.json` | 4,870 |
+| `m7/m7_monthly_2026_08.json` | 3,525 |
+| `m7/m7_monthly_gap.json` | 3,956 |
+| `m7/m7_monthly_masked_integrity.json` | 4,155 |
+| `m7/m7_monthly_masked_recon.json` | 4,511 |
+| `m7/m7_monthly_pending.json` | 3,629 |
 | `m7/m7_next_rebalance_countdown.json` | 1,074 |
 | `m7/m7_next_rebalance_none.json` | 843 |
-| `m7/m7_perf_daily_gap.json` | 5,495 |
-| `m7/m7_perf_daily_manual.json` | 5,390 |
-| `m7/m7_perf_masked_integrity.json` | 1,681 |
-| `m7/m7_perf_monthly_period.json` | 9,945 |
-| `m7/m7_perf_monthly_sim_split.json` | 5,065 |
-| `m7/m7_perf_unavailable_gap.json` | 1,659 |
-| `m7/m7_perf_yearly.json` | 2,433 |
-| `m7/m7_rebalance_detail_advisory.json` | 4,022 |
-| `m7/m7_rebalance_detail_band.json` | 4,022 |
+| `m7/m7_perf_daily_gap.json` | 5,547 |
+| `m7/m7_perf_daily_manual.json` | 5,442 |
+| `m7/m7_perf_masked_integrity.json` | 1,736 |
+| `m7/m7_perf_monthly_period.json` | 10,021 |
+| `m7/m7_perf_monthly_sim_split.json` | 5,115 |
+| `m7/m7_perf_unavailable_gap.json` | 1,698 |
+| `m7/m7_perf_yearly.json` | 2,486 |
+| `m7/m7_rebalance_detail_advisory.json` | 4,021 |
+| `m7/m7_rebalance_detail_band.json` | 4,021 |
 | `m7/m7_rebalance_empty.json` | 599 |
-| `m7/m7_rebalance_preview_blocked.json` | 935 |
-| `m7/m7_rebalance_preview_default.json` | 4,669 |
-| `m7/m7_rebalance_preview_in_band.json` | 3,663 |
+| `m7/m7_rebalance_preview_blocked.json` | 925 |
+| `m7/m7_rebalance_preview_default.json` | 4,710 |
+| `m7/m7_rebalance_preview_in_band.json` | 3,672 |
 | `m7/m7_rebalance_sim.json` | 6,378 |
-| `m7/m7_report_archive_18.json` | 3,611 |
-| `m7/m7_report_archive_empty.json` | 893 |
-| `m7/m7_withdrawal_general.json` | 2,192 |
-| `m7/m7_withdrawal_pension_penalty.json` | 2,723 |
-| `m7/m7_withdrawal_shortfall.json` | 2,304 |
-| `m7/realized_alloc_S7.json` | 2,819 |
+| `m7/m7_report_archive_18.json` | 3,613 |
+| `m7/m7_report_archive_empty.json` | 894 |
+| `m7/m7_withdrawal_general.json` | 2,204 |
+| `m7/m7_withdrawal_pension_penalty.json` | 2,772 |
+| `m7/m7_withdrawal_shortfall.json` | 2,316 |
+| `m7/realized_alloc_S7.json` | 2,807 |
 
 ### m8 — 98개
 
 | 파일 | 바이트 |
 |---|---:|
-| `m8/alert_ack_receipts_3.json` | 1,701 |
-| `m8/alert_center_digest.json` | 2,873 |
+| `m8/alert_ack_receipts_3.json` | 1,688 |
+| `m8/alert_center_digest.json` | 2,908 |
 | `m8/alert_center_empty.json` | 874 |
-| `m8/alert_center_p0_ack.json` | 3,473 |
-| `m8/alert_center_p0_ack_reordered.json` | 3,473 |
-| `m8/alert_center_p0_only.json` | 2,415 |
-| `m8/alert_detail_full.json` | 1,339 |
-| `m8/alert_detail_missing.json` | 859 |
-| `m8/alert_detail_no_link.json` | 1,188 |
-| `m8/alerts_advice_9codes.json` | 4,394 |
-| `m8/alerts_digest.json` | 1,752 |
-| `m8/alerts_engine_proposals_v127.json` | 3,774 |
-| `m8/alerts_p0_ack.json` | 2,129 |
-| `m8/alerts_safety_resume.json` | 4,075 |
-| `m8/alerts_stale_orders_held.json` | 1,219 |
-| `m8/device_risk_empty.json` | 1,175 |
-| `m8/device_risk_items.json` | 2,365 |
+| `m8/alert_center_p0_ack.json` | 3,489 |
+| `m8/alert_center_p0_ack_reordered.json` | 3,489 |
+| `m8/alert_center_p0_only.json` | 2,437 |
+| `m8/alert_detail_full.json` | 1,343 |
+| `m8/alert_detail_missing.json` | 856 |
+| `m8/alert_detail_no_link.json` | 1,185 |
+| `m8/alerts_advice_9codes.json` | 4,454 |
+| `m8/alerts_digest.json` | 1,767 |
+| `m8/alerts_engine_proposals_v127.json` | 3,807 |
+| `m8/alerts_p0_ack.json` | 2,166 |
+| `m8/alerts_safety_resume.json` | 4,113 |
+| `m8/alerts_stale_orders_held.json` | 1,216 |
+| `m8/device_risk_empty.json` | 1,158 |
+| `m8/device_risk_items.json` | 2,359 |
 | `m8/emergency_card.json` | 1,545 |
 | `m8/emergency_card_no_print.json` | 1,527 |
-| `m8/handbook_index.json` | 3,915 |
-| `m8/handbook_index_outdated.json` | 4,071 |
-| `m8/handbook_page_archived.json` | 1,063 |
-| `m8/handbook_page_missing.json` | 858 |
-| `m8/handbook_page_outdated.json` | 1,302 |
-| `m8/handbook_page_sleeve_b.json` | 1,859 |
+| `m8/handbook_index.json` | 3,936 |
+| `m8/handbook_index_outdated.json` | 4,060 |
+| `m8/handbook_page_archived.json` | 1,092 |
+| `m8/handbook_page_missing.json` | 855 |
+| `m8/handbook_page_outdated.json` | 1,312 |
+| `m8/handbook_page_sleeve_b.json` | 1,899 |
 | `m8/incident_banner_network_down.json` | 789 |
 | `m8/incident_banner_none.json` | 572 |
 | `m8/incident_banner_order_rejected.json` | 872 |
 | `m8/incident_banner_other.json` | 750 |
-| `m8/incident_banner_phone_down.json` | 822 |
-| `m8/incident_banner_postmortem_due.json` | 862 |
+| `m8/incident_banner_phone_down.json` | 825 |
+| `m8/incident_banner_postmortem_due.json` | 860 |
 | `m8/incident_banner_token_expired.json` | 902 |
-| `m8/incident_token_expired.json` | 3,004 |
+| `m8/incident_token_expired.json` | 3,009 |
 | `m8/onboarding_finish.json` | 4,450 |
-| `m8/onboarding_finish_advisory.json` | 3,122 |
-| `m8/onboarding_finish_advisory_declared.json` | 3,151 |
-| `m8/onboarding_finish_auto.json` | 3,300 |
-| `m8/onboarding_finish_auto_declared.json` | 3,151 |
-| `m8/onboarding_finish_auto_ready.json` | 3,099 |
-| `m8/onboarding_finish_done.json` | 3,502 |
-| `m8/onboarding_finish_no_expectation.json` | 3,209 |
-| `m8/onboarding_finish_results.json` | 1,115 |
-| `m8/onboarding_fresh_advisory.json` | 4,678 |
-| `m8/onboarding_github_results.json` | 5,536 |
-| `m8/onboarding_healthchecks_results.json` | 4,265 |
-| `m8/onboarding_mode_advisory.json` | 1,981 |
-| `m8/onboarding_mode_auto.json` | 1,983 |
-| `m8/onboarding_mode_locked.json` | 2,072 |
-| `m8/onboarding_mode_pick.json` | 1,884 |
-| `m8/onboarding_mode_select_results.json` | 1,212 |
-| `m8/onboarding_mode_unselected.json` | 1,955 |
-| `m8/onboarding_notify_results.json` | 2,360 |
-| `m8/onboarding_start.json` | 1,137 |
-| `m8/onboarding_start_no_viewer.json` | 962 |
-| `m8/onboarding_step_detail_github.json` | 1,711 |
-| `m8/onboarding_step_detail_healthchecks.json` | 1,662 |
-| `m8/onboarding_step_detail_kis_mock.json` | 1,706 |
-| `m8/onboarding_step_detail_missing.json` | 760 |
-| `m8/onboarding_step_detail_no_verify.json` | 1,409 |
-| `m8/onboarding_step_detail_notify_confirm.json` | 1,754 |
-| `m8/onboarding_step_detail_notify_send.json` | 1,656 |
-| `m8/onboarding_step_detail_supabase.json` | 1,774 |
-| `m8/onboarding_step_detail_supabase_login.json` | 1,790 |
-| `m8/onboarding_steps_advisory.json` | 6,466 |
-| `m8/onboarding_steps_all_verified_locked.json` | 2,708 |
-| `m8/onboarding_steps_empty.json` | 764 |
-| `m8/onboarding_steps_finish_ready.json` | 2,548 |
-| `m8/onboarding_steps_finish_ready_warn.json` | 3,152 |
-| `m8/onboarding_steps_fresh.json` | 8,205 |
-| `m8/onboarding_supabase_connect_results.json` | 4,252 |
-| `m8/onboarding_supabase_signin_results.json` | 3,326 |
-| `m8/onboarding_verify_results.json` | 1,435 |
-| `m8/ops_home_advice_open.json` | 2,348 |
-| `m8/ops_home_advice_suppressed_due.json` | 2,415 |
-| `m8/ops_home_advice_zero.json` | 2,298 |
-| `m8/ops_home_blocked.json` | 1,948 |
+| `m8/onboarding_finish_advisory.json` | 3,131 |
+| `m8/onboarding_finish_advisory_declared.json` | 3,176 |
+| `m8/onboarding_finish_auto.json` | 3,314 |
+| `m8/onboarding_finish_auto_declared.json` | 3,176 |
+| `m8/onboarding_finish_auto_ready.json` | 3,104 |
+| `m8/onboarding_finish_done.json` | 3,534 |
+| `m8/onboarding_finish_no_expectation.json` | 3,223 |
+| `m8/onboarding_finish_results.json` | 1,118 |
+| `m8/onboarding_fresh_advisory.json` | 4,681 |
+| `m8/onboarding_github_results.json` | 5,529 |
+| `m8/onboarding_healthchecks_results.json` | 4,248 |
+| `m8/onboarding_mode_advisory.json` | 2,240 |
+| `m8/onboarding_mode_auto.json` | 2,242 |
+| `m8/onboarding_mode_locked.json` | 2,337 |
+| `m8/onboarding_mode_pick.json` | 1,933 |
+| `m8/onboarding_mode_select_results.json` | 1,218 |
+| `m8/onboarding_mode_unselected.json` | 2,214 |
+| `m8/onboarding_notify_results.json` | 2,358 |
+| `m8/onboarding_start.json` | 1,136 |
+| `m8/onboarding_start_no_viewer.json` | 959 |
+| `m8/onboarding_step_detail_github.json` | 1,741 |
+| `m8/onboarding_step_detail_healthchecks.json` | 1,675 |
+| `m8/onboarding_step_detail_kis_mock.json` | 1,709 |
+| `m8/onboarding_step_detail_missing.json` | 757 |
+| `m8/onboarding_step_detail_no_verify.json` | 1,427 |
+| `m8/onboarding_step_detail_notify_confirm.json` | 1,773 |
+| `m8/onboarding_step_detail_notify_send.json` | 1,681 |
+| `m8/onboarding_step_detail_supabase.json` | 1,785 |
+| `m8/onboarding_step_detail_supabase_login.json` | 1,801 |
+| `m8/onboarding_steps_advisory.json` | 6,638 |
+| `m8/onboarding_steps_all_verified_locked.json` | 2,752 |
+| `m8/onboarding_steps_empty.json` | 761 |
+| `m8/onboarding_steps_finish_ready.json` | 2,587 |
+| `m8/onboarding_steps_finish_ready_warn.json` | 3,212 |
+| `m8/onboarding_steps_fresh.json` | 8,383 |
+| `m8/onboarding_supabase_connect_results.json` | 4,238 |
+| `m8/onboarding_supabase_signin_results.json` | 3,315 |
+| `m8/onboarding_verify_results.json` | 1,429 |
+| `m8/ops_home_advice_open.json` | 2,355 |
+| `m8/ops_home_advice_suppressed_due.json` | 2,422 |
+| `m8/ops_home_advice_zero.json` | 2,302 |
+| `m8/ops_home_blocked.json` | 1,939 |
 | `m8/ops_home_normal.json` | 1,581 |
 | `m8/ops_home_resume_gap7.json` | 1,989 |
 | `m8/ops_rhythm_empty.json` | 600 |
-| `m8/ops_rhythm_rows.json` | 1,356 |
-| `m8/pairing_fail.json` | 825 |
+| `m8/ops_rhythm_rows.json` | 1,363 |
+| `m8/pairing_fail.json` | 822 |
 | `m8/pairing_ok.json` | 861 |
-| `m8/pairing_waiting.json` | 675 |
-| `m8/recon_board_diff.json` | 1,695 |
-| `m8/recon_board_ok.json` | 1,590 |
-| `m8/restart_lost_phone.json` | 3,229 |
-| `m8/restart_vm_gap7.json` | 1,337 |
+| `m8/pairing_waiting.json` | 672 |
+| `m8/recon_board_diff.json` | 1,710 |
+| `m8/recon_board_ok.json` | 1,598 |
+| `m8/restart_lost_phone.json` | 3,243 |
+| `m8/restart_vm_gap7.json` | 1,340 |
 | `m8/restart_vm_logged_out.json` | 774 |
-| `m8/restart_vm_lost_phone.json` | 1,298 |
-| `m8/restart_vm_unknown.json` | 1,031 |
-| `m8/runbook_host_lost.json` | 1,673 |
+| `m8/restart_vm_lost_phone.json` | 1,316 |
+| `m8/restart_vm_unknown.json` | 1,039 |
+| `m8/runbook_host_lost.json` | 1,682 |
 | `m8/runbook_index.json` | 1,584 |
-| `m8/runbook_index_empty.json` | 636 |
-| `m8/runbook_missing.json` | 888 |
-| `m8/watchdog_delayed.json` | 2,213 |
-| `m8/watchdog_empty.json` | 1,037 |
-| `m8/watchdog_holiday.json` | 1,975 |
-| `m8/watchdog_paused.json` | 1,998 |
+| `m8/runbook_index_empty.json` | 643 |
+| `m8/runbook_missing.json` | 906 |
+| `m8/watchdog_delayed.json` | 2,248 |
+| `m8/watchdog_empty.json` | 1,047 |
+| `m8/watchdog_holiday.json` | 1,994 |
+| `m8/watchdog_paused.json` | 2,022 |
 
 ### m9 — 68개
 
 | 파일 | 바이트 |
 |---|---:|
-| `m9/account_mapping.json` | 6,516 |
-| `m9/account_mapping_action_results.json` | 2,953 |
-| `m9/account_mapping_locked.json` | 4,608 |
-| `m9/account_mapping_unmapped.json` | 6,813 |
-| `m9/allocation_editor.json` | 4,172 |
-| `m9/allocation_editor_stale.json` | 4,297 |
-| `m9/annual_review_index_closed.json` | 1,302 |
-| `m9/annual_review_index_first_year.json` | 1,098 |
-| `m9/annual_review_index_open.json` | 1,342 |
-| `m9/annual_review_index_stale.json` | 1,474 |
-| `m9/backup.json` | 1,563 |
-| `m9/backup_action_results.json` | 3,680 |
-| `m9/backup_age_warn.json` | 1,482 |
-| `m9/backup_empty.json` | 1,315 |
-| `m9/backup_locked.json` | 1,511 |
+| `m9/account_mapping.json` | 6,478 |
+| `m9/account_mapping_action_results.json` | 2,938 |
+| `m9/account_mapping_locked.json` | 4,592 |
+| `m9/account_mapping_unmapped.json` | 6,798 |
+| `m9/allocation_editor.json` | 4,382 |
+| `m9/allocation_editor_stale.json` | 4,507 |
+| `m9/annual_review_index_closed.json` | 1,329 |
+| `m9/annual_review_index_first_year.json` | 1,106 |
+| `m9/annual_review_index_open.json` | 1,361 |
+| `m9/annual_review_index_stale.json` | 1,493 |
+| `m9/backup.json` | 1,566 |
+| `m9/backup_action_results.json` | 3,712 |
+| `m9/backup_age_warn.json` | 1,485 |
+| `m9/backup_empty.json` | 1,318 |
+| `m9/backup_locked.json` | 1,514 |
 | `m9/backup_sim.json` | 1,157 |
-| `m9/backup_stale.json` | 1,688 |
-| `m9/backup_upload_action_results.json` | 2,937 |
+| `m9/backup_stale.json` | 1,691 |
+| `m9/backup_upload_action_results.json` | 2,974 |
 | `m9/backup_upload_failed.json` | 1,611 |
-| `m9/backup_upload_off.json` | 1,599 |
-| `m9/backup_uploaded.json` | 1,568 |
-| `m9/connections.json` | 4,300 |
-| `m9/connections_locked.json` | 3,649 |
-| `m9/connections_telegram.json` | 3,644 |
+| `m9/backup_upload_off.json` | 1,602 |
+| `m9/backup_uploaded.json` | 1,562 |
+| `m9/connections.json` | 4,309 |
+| `m9/connections_locked.json` | 3,658 |
+| `m9/connections_telegram.json` | 3,655 |
 | `m9/contribution_action_results.json` | 3,231 |
-| `m9/contribution_setting_default.json` | 1,176 |
-| `m9/contribution_setting_no_limit_note.json` | 1,069 |
-| `m9/credential_action_results.json` | 2,325 |
+| `m9/contribution_setting_default.json` | 1,203 |
+| `m9/contribution_setting_no_limit_note.json` | 1,096 |
+| `m9/credential_action_results.json` | 2,319 |
 | `m9/credentials.json` | 3,169 |
-| `m9/credentials_advisory.json` | 3,241 |
+| `m9/credentials_advisory.json` | 3,272 |
 | `m9/credentials_locked.json` | 2,445 |
-| `m9/credentials_sim_pension.json` | 3,457 |
-| `m9/credentials_sim_sealed.json` | 2,861 |
-| `m9/credentials_sim_unregistered.json` | 2,925 |
-| `m9/device_access.json` | 3,025 |
-| `m9/device_access_claimed.json` | 3,078 |
-| `m9/device_access_list_failed.json` | 1,955 |
-| `m9/device_access_list_held.json` | 3,207 |
-| `m9/device_access_locked.json` | 2,344 |
-| `m9/device_access_no_viewers.json` | 1,860 |
-| `m9/device_access_stale.json` | 3,134 |
-| `m9/device_access_ticket.json` | 2,991 |
-| `m9/device_action_results.json` | 2,303 |
-| `m9/diagnostics_screen.json` | 2,573 |
-| `m9/diagnostics_screen_diff.json` | 2,720 |
-| `m9/diagnostics_screen_locked.json` | 2,562 |
-| `m9/diagnostics_screen_running.json` | 2,419 |
-| `m9/diagnostics_screen_stale.json` | 2,698 |
-| `m9/handover_states.json` | 5,998 |
-| `m9/monthly_contribution.json` | 1,262 |
-| `m9/monthly_contribution_locked.json` | 1,361 |
-| `m9/monthly_contribution_no_limit_note.json` | 1,181 |
-| `m9/monthly_contribution_no_record.json` | 1,243 |
-| `m9/monthly_contribution_pending.json` | 1,252 |
-| `m9/monthly_contribution_stale.json` | 1,391 |
-| `m9/operations_action_results.json` | 4,466 |
-| `m9/operations_advisory.json` | 5,326 |
-| `m9/operations_live_hold_keys.json` | 4,799 |
-| `m9/operations_live_observe.json` | 5,315 |
-| `m9/operations_live_promotable.json` | 5,391 |
-| `m9/operations_locked.json` | 5,027 |
-| `m9/operations_sim_auto.json` | 6,763 |
-| `m9/operations_sim_complete.json` | 6,218 |
-| `m9/selftest_action_results.json` | 4,462 |
-| `m9/settings_action_results.json` | 2,059 |
-| `m9/settings_home.json` | 3,586 |
-| `m9/settings_home_no_review.json` | 3,437 |
-| `m9/settings_home_viewer.json` | 2,066 |
+| `m9/credentials_sim_pension.json` | 3,449 |
+| `m9/credentials_sim_sealed.json` | 2,857 |
+| `m9/credentials_sim_unregistered.json` | 2,921 |
+| `m9/device_access.json` | 3,008 |
+| `m9/device_access_claimed.json` | 3,061 |
+| `m9/device_access_list_failed.json` | 1,964 |
+| `m9/device_access_list_held.json` | 3,189 |
+| `m9/device_access_locked.json` | 2,338 |
+| `m9/device_access_no_viewers.json` | 1,869 |
+| `m9/device_access_stale.json` | 3,117 |
+| `m9/device_access_ticket.json` | 2,972 |
+| `m9/device_action_results.json` | 2,305 |
+| `m9/diagnostics_screen.json` | 2,570 |
+| `m9/diagnostics_screen_diff.json` | 2,731 |
+| `m9/diagnostics_screen_locked.json` | 2,567 |
+| `m9/diagnostics_screen_running.json` | 2,415 |
+| `m9/diagnostics_screen_stale.json` | 2,695 |
+| `m9/handover_states.json` | 6,042 |
+| `m9/monthly_contribution.json` | 1,289 |
+| `m9/monthly_contribution_locked.json` | 1,388 |
+| `m9/monthly_contribution_no_limit_note.json` | 1,208 |
+| `m9/monthly_contribution_no_record.json` | 1,270 |
+| `m9/monthly_contribution_pending.json` | 1,279 |
+| `m9/monthly_contribution_stale.json` | 1,418 |
+| `m9/operations_action_results.json` | 4,497 |
+| `m9/operations_advisory.json` | 5,412 |
+| `m9/operations_live_hold_keys.json` | 4,914 |
+| `m9/operations_live_observe.json` | 5,440 |
+| `m9/operations_live_promotable.json` | 5,517 |
+| `m9/operations_locked.json` | 5,168 |
+| `m9/operations_sim_auto.json` | 6,943 |
+| `m9/operations_sim_complete.json` | 6,329 |
+| `m9/selftest_action_results.json` | 4,524 |
+| `m9/settings_action_results.json` | 2,064 |
+| `m9/settings_home.json` | 3,616 |
+| `m9/settings_home_no_review.json` | 3,446 |
+| `m9/settings_home_viewer.json` | 2,088 |
 
 ### x1 — 18개
 
 | 파일 | 바이트 |
 |---|---:|
-| `x1/plan_wizard_blocked.json` | 2,836 |
-| `x1/plan_wizard_d03.json` | 2,091 |
-| `x1/plan_wizard_demoted.json` | 2,893 |
-| `x1/plan_wizard_live_only.json` | 1,145 |
-| `x1/plan_wizard_locked.json` | 2,758 |
-| `x1/plan_wizard_ticket.json` | 2,794 |
-| `x1/recovery_emergency_fencing.json` | 2,950 |
-| `x1/recovery_emergency_start.json` | 1,474 |
-| `x1/recovery_full.json` | 1,646 |
-| `x1/recovery_gap_violation.json` | 2,399 |
-| `x1/recovery_gate_biometric.json` | 2,847 |
-| `x1/recovery_gate_observing.json` | 2,555 |
-| `x1/recovery_plan_scan.json` | 1,264 |
-| `x1/recovery_restore_rejected.json` | 1,492 |
-| `x1/x1_action_results.json` | 4,217 |
-| `x1/x1_emergency_restore_results.json` | 2,148 |
-| `x1/x1_plan_receive_results.json` | 1,458 |
-| `x1/x1_plan_step_results.json` | 1,861 |
+| `x1/plan_wizard_blocked.json` | 2,856 |
+| `x1/plan_wizard_d03.json` | 2,101 |
+| `x1/plan_wizard_demoted.json` | 2,938 |
+| `x1/plan_wizard_live_only.json` | 1,140 |
+| `x1/plan_wizard_locked.json` | 2,778 |
+| `x1/plan_wizard_ticket.json` | 2,811 |
+| `x1/recovery_emergency_fencing.json` | 2,952 |
+| `x1/recovery_emergency_start.json` | 1,470 |
+| `x1/recovery_full.json` | 1,666 |
+| `x1/recovery_gap_violation.json` | 2,415 |
+| `x1/recovery_gate_biometric.json` | 2,878 |
+| `x1/recovery_gate_observing.json` | 2,581 |
+| `x1/recovery_plan_scan.json` | 1,263 |
+| `x1/recovery_restore_rejected.json` | 1,491 |
+| `x1/x1_action_results.json` | 4,239 |
+| `x1/x1_emergency_restore_results.json` | 2,159 |
+| `x1/x1_plan_receive_results.json` | 1,448 |
+| `x1/x1_plan_step_results.json` | 1,866 |
 
 ### x2 — 10개
 
 | 파일 | 바이트 |
 |---|---:|
-| `x2/resume_gate_clear.json` | 1,079 |
-| `x2/resume_gate_conservative_defer.json` | 2,121 |
-| `x2/resume_gate_locked.json` | 1,820 |
-| `x2/resume_gate_reevaluation_failed.json` | 1,466 |
-| `x2/resume_gate_seasonal_pending.json` | 2,112 |
-| `x2/resume_report_normal.json` | 1,983 |
-| `x2/resume_report_recovery_full.json` | 2,182 |
-| `x2/resume_report_screen_empty.json` | 987 |
-| `x2/resume_report_screen_normal.json` | 2,351 |
-| `x2/resume_report_screen_recovery_full.json` | 2,554 |
+| `x2/resume_gate_clear.json` | 1,074 |
+| `x2/resume_gate_conservative_defer.json` | 2,147 |
+| `x2/resume_gate_locked.json` | 1,824 |
+| `x2/resume_gate_reevaluation_failed.json` | 1,470 |
+| `x2/resume_gate_seasonal_pending.json` | 2,119 |
+| `x2/resume_report_normal.json` | 2,004 |
+| `x2/resume_report_recovery_full.json` | 2,178 |
+| `x2/resume_report_screen_empty.json` | 998 |
+| `x2/resume_report_screen_normal.json` | 2,372 |
+| `x2/resume_report_screen_recovery_full.json` | 2,550 |
 
 ### x5 — 9개
 
 | 파일 | 바이트 |
 |---|---:|
-| `x5/repair_action_results.json` | 3,660 |
-| `x5/repair_boundary_x1.json` | 1,490 |
-| `x5/repair_diff_default.json` | 3,567 |
-| `x5/repair_diff_ready.json` | 3,532 |
-| `x5/repair_diff_stage3.json` | 3,403 |
+| `x5/repair_action_results.json` | 3,672 |
+| `x5/repair_boundary_x1.json` | 1,508 |
+| `x5/repair_diff_default.json` | 3,590 |
+| `x5/repair_diff_ready.json` | 3,546 |
+| `x5/repair_diff_stage3.json` | 3,433 |
 | `x5/repair_hub_empty.json` | 1,370 |
-| `x5/repair_hub_targets.json` | 1,552 |
+| `x5/repair_hub_targets.json` | 1,540 |
 | `x5/repair_input_results.json` | 877 |
-| `x5/repair_integrity_ready.json` | 2,443 |
+| `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 425개 · 1,419,392 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 425개 · 1,429,693 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

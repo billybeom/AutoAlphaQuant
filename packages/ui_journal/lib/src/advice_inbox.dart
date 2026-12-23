@@ -97,9 +97,9 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
         for (final (int i, AdviceItem item) in list.rows.indexed)
           _buildRow(i, item),
         if (list.rows.isEmpty && empty != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(empty, key: const Key('a1-empty')),
+          JournalEmpty(
+            icon: Icons.inbox_outlined,
+            text: Text(empty, key: const Key('a1-empty')),
           ),
         if (overdue != null)
           _linkPadding(
@@ -113,7 +113,7 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
           ),
         if (notice != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(notice, key: const Key('a1-manual-notice')),
           ),
         if (manual != null)
@@ -139,9 +139,9 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
     );
   }
 
-  // 글자 버튼은 안쪽 여백 12 를 이미 갖는다 → 4 를 더해 본문 왼쪽 줄(16)에 맞춘다.
+  // 글자 버튼은 안쪽 여백 14 를 이미 갖는다 → 6 을 더해 본문 왼쪽 줄(20)에 맞춘다.
   Widget _linkPadding(Widget child) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
     child: Align(alignment: Alignment.centerLeft, child: child),
   );
 
@@ -154,7 +154,7 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         InkWell(
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
           onTap: () {
             ref.read(journalLinkOpenerProvider).open(item.detailDeepLink);
           },
@@ -177,12 +177,12 @@ class _AdviceInboxState extends ConsumerState<AdviceInbox> {
           ),
         if (label != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(label, key: ValueKey<String>('a1-defer-receipt-$i')),
           ),
         if (failed)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(
               JournalLabels.submitNotAccepted,
               key: ValueKey<String>('a1-defer-fail-$i'),
@@ -234,14 +234,18 @@ class _SummaryBlock extends StatelessWidget {
     final TextStyle? quiet = journalQuietStyle(context);
     return Padding(
       key: const Key('a1-summary'),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(s.headline, style: Theme.of(context).textTheme.titleMedium),
+          Text(s.headline, style: Theme.of(context).textTheme.headlineSmall),
           if (dueSoon != null)
-            Text(dueSoon, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
+            Text(
+              dueSoon,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          const SizedBox(height: 10),
           if (stale != null) Text(stale, style: quiet),
           if (cooling != null) Text(cooling, style: quiet),
           if (cash != null) Text(cash.label, style: quiet),

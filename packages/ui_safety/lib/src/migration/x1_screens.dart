@@ -192,7 +192,7 @@ mixin _X1Runner<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       key: Key(key),
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -270,7 +270,7 @@ class _D03Card extends StatelessWidget {
       key: const Key('x1p-d03'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -353,7 +353,7 @@ class _PlanState extends ConsumerState<X1PlanWizardScreen>
             key: const Key('x1p-ticket'),
             margin: const EdgeInsets.only(top: 12),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -520,7 +520,7 @@ class _RecoveryState extends ConsumerState<X1RecoveryScreen>
       key: Key(key),
       margin: const EdgeInsets.only(top: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -578,7 +578,7 @@ class _Box extends StatelessWidget {
       key: Key(boxKey),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

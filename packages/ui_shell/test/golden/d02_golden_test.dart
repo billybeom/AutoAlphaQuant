@@ -13,6 +13,9 @@ import 'package:ui_shell/ui_shell.dart';
 import '../shell_fakes.dart';
 import 'golden_support.dart';
 
+/// 카드로 묶어 길어졌다(844 → 1200) — 맨 아래 줄까지 한 장에 담는다.
+const Size _kTallPhone = Size(390, 1200);
+
 class _Flow {
   const _Flow({
     required this.name,
@@ -21,6 +24,7 @@ class _Flow {
     required this.runbook,
     required this.bottom,
     required this.head,
+    required this.headTop,
     required this.steps,
   });
 
@@ -30,6 +34,9 @@ class _Flow {
   final RunbookVm runbook;
   final Key bottom;
   final Key head;
+
+  /// 첫 조각의 위 끝 — 목록 = 카드 바깥 여백 6 + 안 여백 6 · 상세 = 0.
+  final double headTop;
   final Future<void> Function(WidgetTester tester) steps;
 }
 
@@ -51,6 +58,7 @@ void main() {
       runbook: hostLost,
       bottom: const ValueKey<String>('d02-list-row-5'),
       head: const ValueKey<String>('d02-list-row-0'),
+      headTop: 12,
       steps: (WidgetTester t) async {},
     ),
     _Flow(
@@ -60,6 +68,7 @@ void main() {
       runbook: hostLost,
       bottom: const Key('d02-notice'),
       head: const Key('d02-title'),
+      headTop: 0,
       steps: (WidgetTester t) async {},
     ),
   ];
@@ -73,7 +82,7 @@ void main() {
           tester,
           flow.widget,
           brightness: b,
-          logicalSize: kGoldenPhoneSize,
+          logicalSize: _kTallPhone,
           wrapApp: (Widget app) => ProviderScope(
             overrides: runbookOverrides(
               repo: FakeShellRunbookRepository(
@@ -93,9 +102,9 @@ void main() {
 
         expect(
           tester.getBottomLeft(find.byKey(flow.bottom)).dy,
-          lessThan(kGoldenPhoneSize.height),
+          lessThan(_kTallPhone.height),
         );
-        expect(tester.getTopLeft(find.byKey(flow.head)).dy, 0.0);
+        expect(tester.getTopLeft(find.byKey(flow.head)).dy, flow.headTop);
 
         await expectGolden(flow.name, b);
       });

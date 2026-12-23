@@ -45,8 +45,11 @@ class OnboardingStart extends ConsumerWidget {
       children: <Widget>[
         Padding(
           key: const Key('o00-headline'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(vm.headline),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Text(
+            vm.headline,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         for (final (int i, OnboardingTrackCard t) in vm.tracks.indexed)
           _TrackCard(index: i, card: t),
@@ -67,7 +70,7 @@ class _TrackCard extends ConsumerWidget {
     final String? link = card.deepLink;
     return Card(
       key: ValueKey<String>('o00-track-$index'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: InkWell(
         onTap: link == null
             ? null
@@ -75,13 +78,13 @@ class _TrackCard extends ConsumerWidget {
                 ref.read(shellLinkOpenerProvider).open(link);
               },
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(card.title),
+              Text(card.title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text(card.estimatedText),
+              Text(card.estimatedText, style: shellQuietStyle(context)),
             ],
           ),
         ),
@@ -100,7 +103,7 @@ class _ViewerTrackCard extends ConsumerWidget {
     final String? link = card.deepLink;
     return Card(
       key: const Key('o00-viewer'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: InkWell(
         onTap: link == null
             ? null
@@ -108,13 +111,13 @@ class _ViewerTrackCard extends ConsumerWidget {
                 ref.read(shellLinkOpenerProvider).open(link);
               },
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(card.title),
+              Text(card.title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text(card.estimatedText),
+              Text(card.estimatedText, style: shellQuietStyle(context)),
             ],
           ),
         ),

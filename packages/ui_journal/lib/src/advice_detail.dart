@@ -77,7 +77,7 @@ class AdviceDetail extends ConsumerWidget {
         AdviceCard(key: const Key('a2-card'), item: item),
         if (close != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Text(close, key: const Key('a2-close-reason')),
           ),
         Padding(
@@ -94,7 +94,7 @@ class AdviceDetail extends ConsumerWidget {
         ),
         if (decision != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -126,7 +126,7 @@ class AdviceDetail extends ConsumerWidget {
         ? <Widget>[]
         : <Widget>[
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: _FillsTitle(),
             ),
             for (final (int i, TradeJournalEntry e) in rows.indexed)

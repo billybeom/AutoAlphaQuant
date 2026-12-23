@@ -98,7 +98,9 @@ void main() {
             .toList(),
       );
       expect(inSlot(Scrollable), findsOneWidget);
-      expect(inSlot(Icon), findsNothing);
+      // 줄마다 아이콘 칸 + 화살표 하나씩(모양만 — 글자 · 배지 · 숫자는 그대로 0).
+      expect(inSlot(Icon), findsNWidgets(kPlanRows.length * 2));
+      expect(inSlot(Badge), findsNothing);
       expect(find.byKey(const Key('s01-placeholder')), findsNothing);
       expect(find.text(ShellLabels.retry), findsNothing);
     });

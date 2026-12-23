@@ -45,20 +45,27 @@ class RunbookList extends ConsumerWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
-        for (final (int i, RunbookRow r) in vm.rows.indexed)
-          ListTile(
-            key: ValueKey<String>('d02-list-row-$i'),
-            title: Text(r.title),
-            subtitle: r.summaryText == null ? null : Text(r.summaryText!),
-            onTap: () {
-              ref.read(shellLinkOpenerProvider).open(r.deepLink);
-            },
+        if (vm.rows.isNotEmpty)
+          ShellRowGroup(
+            indent: 20,
+            rows: <Widget>[
+              for (final (int i, RunbookRow r) in vm.rows.indexed)
+                ListTile(
+                  key: ValueKey<String>('d02-list-row-$i'),
+                  title: Text(r.title),
+                  subtitle: r.summaryText == null ? null : Text(r.summaryText!),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    ref.read(shellLinkOpenerProvider).open(r.deepLink);
+                  },
+                ),
+            ],
           ),
         if (emptyLabel != null)
-          Padding(
+          ShellEmpty(
             key: const Key('d02-list-empty'),
-            padding: const EdgeInsets.all(16),
-            child: Text(emptyLabel),
+            icon: Icons.menu_book_outlined,
+            text: Text(emptyLabel),
           ),
       ],
     );

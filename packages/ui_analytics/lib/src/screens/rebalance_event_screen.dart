@@ -62,7 +62,7 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
     key: key,
     margin: EdgeInsets.zero,
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(20),
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -186,7 +186,7 @@ class _RebalanceEventScreenState extends ConsumerState<RebalanceEventScreen> {
                   key: const Key('s76b-quality'),
                   margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[

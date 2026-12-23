@@ -436,3 +436,5 @@ final RecordingDraftStore store = RecordingDraftStore(
 - 🆕 2026-12-22 화면별 다듬기(`design/screens-polish` · 모양만 · 키 · 글자 · 순서 그대로) — 일지 골든 다시 찍기(`golden:approved` 필요) · `a1` 캔버스 390×3800 → 390×**4000**(`_kTallPhone` · 카드 여백이 늘어 `a1-history-link` dy 3912).
 - 🆕 2026-12-22 J-1 빈 화면 안내 글 여백(`fix/journal-empty-padding`) — `_EmptyState` 글에 다른 빈 화면과 같은 16 여백(앞 = 0 · 두 줄이 되면 화면 끝에 닿음) · `j1_empty` light · dark 2장만 다시 찍음(`golden:approved` 필요) · 글자 · 픽스처 그대로.
 - 🆕 2026-12-23 `L-4` 입출금 · 분배금 기록(계약 v1.59 · `feat/r393-495-ledger-event`) — `l4_distribution` · `l4_blocked` light · dark **4장**(148 → **152장** · `golden:approved` 필요) · 캔버스 390×1500 · 입력 = `m6/ledger_event_form` · `_blocked` · 명령 `flutter test --update-goldens test/golden/l4_golden_test.dart`(통합 담당이 찍음 · 화면도 통합 담당 구현).
+- 🆕 2026-12-23 요즘 앱처럼(`design/modern-ui` · 모양만 · 키 · 글자 · 순서 그대로) — 일지 골든 다시 찍기(`golden:approved` 필요) · `a1` 캔버스 390×4000 → 390×**5200**(`_kTallPhone`) · `h63` 390×1100 → 390×**1500** · 고르는 칸 = `JournalSelectBox`(입력칸과 같은 면). · #472 와 합친 뒤 `L-4` 도 같은 꼴로 맞춰 `l4_*` 4장을 다시 찍음.
+- 🆕 2026-12-24 글자를 쉬운 말로(계약 1.60.0 · 미결 420 · R399 · 글자만 · 키 · 순서 · 모양 그대로) — 일지 골든 다시 찍기(`golden:approved` 필요).

@@ -12,7 +12,7 @@ import 'package:ui_journal/ui_journal.dart';
 import '../holdings_allocation_fakes.dart';
 import 'golden_support.dart';
 
-const Size _kTallPhone = Size(390, 1100);
+const Size _kTallPhone = Size(390, 1500);
 
 class _Flow {
   const _Flow({

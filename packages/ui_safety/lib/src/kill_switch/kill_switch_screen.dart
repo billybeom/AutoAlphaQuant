@@ -368,7 +368,10 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
 
   Widget _item(KillActivationItemRow row) {
     final List<Widget> body = <Widget>[
-      Text('${row.itemNo}. ${row.label}'),
+      Text(
+        '${row.itemNo}. ${row.label}',
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
       if (row.hintText != null)
         Text(row.hintText!, style: Theme.of(context).textTheme.bodySmall),
       if (row.fixedText != null) Text(row.fixedText!),
@@ -395,9 +398,10 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     ];
     return Padding(
       key: Key('m51-item-${row.itemNo}'),
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
         children: body,
       ),
     );
@@ -420,7 +424,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     return Card(
       key: const Key('m51-form'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -498,7 +502,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
         Text(
           vm.stateLabel,
           key: const Key('m51-state'),
-          style: Theme.of(context).textTheme.titleMedium
+          style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(color: vm.level == UiLevel.ok ? null : cs.error),
         ),
         if (vm.activatedText != null)

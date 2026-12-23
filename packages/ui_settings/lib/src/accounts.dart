@@ -108,19 +108,19 @@ class _AccountsState extends ConsumerState<Accounts> {
         if (locked != null)
           Padding(
             key: const Key('m9s03-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         if (_failed)
           Padding(
             key: const Key('m9s03-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s03-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -195,7 +195,7 @@ class _AccountsState extends ConsumerState<Accounts> {
           ),
         if (actions != null && verify != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: OutlinedButton(
               key: const Key('m9s03-verify'),
               onPressed: _busy

@@ -160,20 +160,20 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
               child: Text(
                 vm.headline,
                 key: const Key('m55-headline'),
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleLarge,
               ),
             ),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: 14),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               key: const Key('m55-kill'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: cs.error,
-                side: BorderSide(color: cs.error),
+                backgroundColor: cs.errorContainer,
               ),
               onPressed: () => open(vm.killSwitchLink.deepLink),
               icon: const Icon(Icons.power_settings_new),
@@ -243,11 +243,11 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 20, bottom: 4),
+    padding: const EdgeInsets.only(top: 28, bottom: 6),
     child: Row(
       children: <Widget>[
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
         if (trailing != null) trailing!,
       ],
@@ -284,7 +284,7 @@ class _RowCard extends StatelessWidget {
       key: Key('m55-row-${row.rowId}'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -522,6 +522,8 @@ class _LadderStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme cs = theme.colorScheme;
+    // 지금 단계 = 짙은 면 + 밝은 글자(한눈에 하나) · 나머지 = 카드 면.
+    final Color? ink = step.current ? cs.onInverseSurface : null;
     Widget line(String name, String value) => Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Text.rich(
@@ -530,10 +532,13 @@ class _LadderStep extends StatelessWidget {
             TextSpan(
               text: '$name  ',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
+                color: ink ?? cs.onSurfaceVariant,
               ),
             ),
-            TextSpan(text: value),
+            TextSpan(
+              text: value,
+              style: TextStyle(color: ink),
+            ),
           ],
         ),
       ),
@@ -542,14 +547,13 @@ class _LadderStep extends StatelessWidget {
       selected: step.current,
       child: Container(
         key: Key('m55-ladder-${step.level.wire}'),
-        margin: const EdgeInsets.only(top: 6),
-        padding: const EdgeInsets.all(10),
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: step.current ? cs.secondaryContainer : null,
-          border: Border.all(
-            color: step.current ? cs.secondary : cs.outlineVariant,
-          ),
-          borderRadius: BorderRadius.circular(8),
+          color: step.current
+              ? cs.inverseSurface
+              : theme.cardTheme.color ?? cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,15 +561,16 @@ class _LadderStep extends StatelessWidget {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(step.label, style: theme.textTheme.titleSmall),
+                  child: Text(
+                    step.label,
+                    style: theme.textTheme.titleSmall?.copyWith(color: ink),
+                  ),
                 ),
                 if (step.current)
                   Text(
                     SafetyLabels.blockBoardLadderNow,
                     key: const Key('m55-ladder-now'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: cs.onSecondaryContainer,
-                    ),
+                    style: theme.textTheme.labelMedium?.copyWith(color: ink),
                   ),
               ],
             ),

@@ -105,13 +105,13 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
         if (locked != null)
           Padding(
             key: const Key('m9s10-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(locked),
           ),
         if (recommend != null)
           Padding(
             key: const Key('m9s10-recommend'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(recommend),
           ),
         SettingsPanel(
@@ -144,7 +144,7 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
         ),
         if (actions != null && goldenRun != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
@@ -161,13 +161,13 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
         if (_golden.failed)
           Padding(
             key: const Key('m9s10-golden-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (gr != null)
           Padding(
             key: const Key('m9s10-golden-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -252,7 +252,7 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
         ),
         if (actions != null && integrityRun != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
@@ -269,13 +269,13 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
         if (_integrity.failed)
           Padding(
             key: const Key('m9s10-integrity-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (ir != null)
           Padding(
             key: const Key('m9s10-integrity-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -309,7 +309,7 @@ class _DiagnosticsState extends ConsumerState<Diagnostics> {
               _open(diffs);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Row(
                 children: <Widget>[
                   Expanded(

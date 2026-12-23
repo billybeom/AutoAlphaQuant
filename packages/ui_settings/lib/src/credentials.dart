@@ -100,19 +100,19 @@ class _CredentialsState extends ConsumerState<Credentials> {
         if (vm.lockedLabel != null)
           Padding(
             key: const Key('m9s02-locked'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(vm.lockedLabel!),
           ),
         if (_failed)
           Padding(
             key: const Key('m9s02-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(SettingsLabels.notAccepted),
           ),
         if (r != null)
           Padding(
             key: const Key('m9s02-result'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -142,7 +142,7 @@ class _CredentialsState extends ConsumerState<Credentials> {
         if (vm.modeNotice != null)
           Padding(
             key: const Key('m9s02-notice'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(vm.modeNotice!),
           ),
         for (final (int i, CredentialCardVm card) in vm.cards.indexed)
@@ -164,7 +164,7 @@ class _CredentialsState extends ConsumerState<Credentials> {
               _open(runbook);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: Row(
                 children: <Widget>[
                   Expanded(
