@@ -20,6 +20,7 @@ export 'repositories/holdings_repository.dart';
 export 'repositories/incident_repository.dart';
 export 'repositories/journal_repository.dart';
 export 'repositories/kill_switch_gate_repository.dart';
+export 'repositories/ledger_event_repository.dart'; // 🆕 v1.59 — L-4(01 §67)
 export 'repositories/ledger_repository.dart';
 export 'repositories/ledger_trust_repository.dart';
 export 'repositories/migration_repository.dart'; // 🆕 v1.33 — X1 기기 이전(01 §42)

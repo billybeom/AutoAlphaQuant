@@ -33,19 +33,15 @@ abstract final class OperatingParamKeys {
   static const Set<String> values = <String>{monthlyContribution};
 }
 
-// ⏸ `LedgerEventKind { withdrawal, distribution, corporateAction, taxWithheld }`
-//    (`WITHDRAWAL`·`DISTRIBUTION`·`CORPORATE_ACTION`·`TAX_WITHHELD`)
-//    — M2-8 A-15·J-6. 🔴 **결정 ㊲ 채택 시에만 신설**하며 지금은 코드로 만들지 않는다.
-//    열거형 자체의 자리는 영역 A 의 `enums/ledger.dart` 주석이고, 여기 상수로 앞질러 두지 않는다.
-//    채택되지 않으면 인출·분배금·기업행위·원천징수가 원장 밖에 남아 현금 추정이 단조적으로
-//    어긋나고 그 위에서 안내 수량이 계산된다(J-6).
+// 🔵 v1.59(01 §67) — `LedgerEventKind` 의 자리는 `enums/ledger.dart` 다(v1.10 ㊲ 채택 · 여기 상수로 앞질러 두지 않는다).
 
 /// 🆕 v1.10 · ㊲ `recordLedgerEvent` 의 거부 사유 8종(`CommandReceipt.rejectReasonCode` · 설계 13 §8 R21 L6).
 ///
 /// 🔴 **형식 오류·재해석만 거부한다.** 인출 > 추정 현금 · 원장에 없는 종목의 분배금은 거부가 아니라
 ///    접수 + 원장 신뢰 등급 `drifting` 이다 — 사실을 거부하면 원장이 거짓이 된다(01 §10-4).
-/// 🔴 새 기록에 리스가 없으면 거부가 아니라 `pendingLeaseConfirm` 강등 접수 · 무효(재해석)는
-///    `AdviceRejectCodes.leaseExpired` 를 쓴다(B19) · 무결성 차단 중은 `heldForIntegrity` 보관(B18).
+/// 🔵 v1.59(01 §67 · K538 · K539) 정정 — 봉인된 폰(리스)은 새 기록 · 무효 모두 `AdviceRejectCodes.leaseExpired` 로 거부하고, 무결성
+///    차단 중은 `heldForIntegrity` 이되 **아무것도 보관하지 않는다**(원장 · 명령함 쓰기 0). 보관한 명령을 되살려 확정하는 엔진이 없어서,
+///    «보관했다»고 말하면 사람이 다시 적지 않는다 — 글자는 «적지 않았습니다» 이고 화면의 입력은 남는다.
 abstract final class LedgerEventRejectCodes {
   /// kind 와 칸 조합 위반(인출에 종목 · 기업행위에 비율 없음 · 무효에 값 칸 등).
   static const String fieldsMismatch = 'LEDGER_EVENT_FIELDS_MISMATCH';

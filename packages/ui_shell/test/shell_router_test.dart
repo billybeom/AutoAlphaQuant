@@ -73,10 +73,12 @@ void main() {
       AppRoutes.adviceSkip,
       AppRoutes.ledgerSelfReport,
       AppRoutes.ledgerRepairs,
+      AppRoutes.ledgerEvent,
       AppRoutes.planDeposit,
     ];
     const List<String> webPhoneOnly = <String>[
       AppRoutes.ledgerRepairs,
+      AppRoutes.ledgerEvent,
       AppRoutes.planDeposit,
     ];
     const List<String> webAbsent = <String>[
@@ -203,6 +205,7 @@ void main() {
     AppRoutes.adviceSkip,
     AppRoutes.ledgerSelfReport,
     AppRoutes.ledgerRepairs,
+    AppRoutes.ledgerEvent,
     AppRoutes.planDeposit,
   ];
 

@@ -18,6 +18,7 @@ export 'dto/holdings.dart';
 export 'dto/incident.dart';
 export 'dto/journal.dart';
 export 'dto/ledger.dart';
+export 'dto/ledger_event.dart'; // 🆕 v1.59 — L-4 입출금 · 분배금 기록(01 §67)
 export 'dto/ledger_trust.dart';
 export 'dto/migration.dart'; // 🆕 v1.33 — X1 기기 이전(01 §42)
 export 'dto/onboarding.dart';

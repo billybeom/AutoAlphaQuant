@@ -192,7 +192,7 @@ void main() {
     },
   );
 
-  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로(+ 묶음 끝: 🆕 R295 규칙 변경 · 🆕 R301 런북 목록 · 핸드북 · 기기 점검) · 원천 없는 카드 = 상태 줄 없음 INFO', () {
+  test('🔴 모든 본문이 있으면 카드 11장 = 표본 `settings_home` 의 차례 · 묶음 그대로(+ 묶음 끝: 🆕 R295 규칙 변경 · 🆕 R301 런북 목록 · 핸드북 · 기기 점검 · 월 납입 뒤: 🆕 R393 입출금 · 분배금 기록) · 원천 없는 카드 = 상태 줄 없음 INFO', () {
     final SettingsHomeVm vm = _vm(hasBody: _all);
     final SettingsHomeVm fx = SettingsHomeVm.fromJson(_row('settings_home'));
     expect(
@@ -213,7 +213,14 @@ void main() {
               (fx.groups[1], <String>[SettingsCardCodes.deviceRisk]),
               (fx.groups[2], <String>[SettingsCardCodes.ruleChange]),
             ])
-          <String>[for (final SettingsCard c in g.cards) c.code, ...more],
+          <String>[
+            for (final SettingsCard c in g.cards) ...<String>[
+              c.code,
+              if (c.code == SettingsCardCodes.contribution)
+                SettingsCardCodes.ledgerEvent,
+            ],
+            ...more,
+          ],
       ],
     );
     expect(fx.groups.length, 3);
@@ -239,6 +246,7 @@ void main() {
       SettingsCardCodes.runbooks,
       SettingsCardCodes.handbook,
       SettingsCardCodes.deviceRisk,
+      SettingsCardCodes.ledgerEvent,
     ]) {
       final SettingsCard c = _card(vm, bare);
       expect(c.statusLabel, isNull, reason: bare);
@@ -401,6 +409,38 @@ void main() {
         reason: route,
       );
     }
+  });
+
+  // ── 🆕 R393(미결 495) — 입출금 · 분배금 기록으로 가는 길 ───────────────────
+
+  test('🔴 R393 — 입출금 · 분배금 기록 = «운영» · 월 납입 바로 뒤 · 본문이 있을 때만', () {
+    final SettingsHomeVm vm = _vm(
+      hasBody: (String r) =>
+          r == AppRoutes.settingsContribution || r == AppRoutes.ledgerEvent,
+    );
+    final SettingsGroup g = vm.groups.singleWhere(
+      (SettingsGroup g) => g.tier == SettingTier.operational,
+    );
+    final List<String> codes = <String>[
+      for (final SettingsCard c in g.cards) c.code,
+    ];
+    expect(
+      codes.indexOf(SettingsCardCodes.ledgerEvent),
+      codes.indexOf(SettingsCardCodes.contribution) + 1,
+    );
+    expect(
+      g.cards.last,
+      const SettingsCard(
+        code: 'SET_LEDGER_EVENT',
+        title: '입출금 · 분배금 기록',
+        level: UiLevel.info,
+        route: AppRoutes.ledgerEvent,
+      ),
+    );
+    expect(
+      _codes(_vm(hasBody: (String r) => r == AppRoutes.settingsContribution)),
+      isNot(contains(SettingsCardCodes.ledgerEvent)),
+    );
   });
 
   test('🔴 R301 — 문서 길은 첫 묶음이다(장애 때 더보기를 열면 맨 위 · 잠금 묶음 아래로 밀리지 않는다)', () {

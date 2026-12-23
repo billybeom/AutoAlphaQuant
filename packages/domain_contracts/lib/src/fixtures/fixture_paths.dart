@@ -515,6 +515,22 @@ abstract final class FixturePaths {
   /// (허용 오차 값 없음 · `SelfReportSession` 2행).
   static const String m6SelfReportCash2 = 'm6/self_report_cash_2.json';
 
+  /// 🆕 v1.59(01 §67 · 미결 495) — `L-4` 입출금 · 분배금 기록 폼: 종류 셋 · 거래일 17 · 최근 기록 3(하나는 무효).
+  static const String m6LedgerEventForm = 'm6/ledger_event_form.json';
+
+  /// 🆕 v1.59 — `L-4` 최근 기록 0(빈 문장).
+  static const String m6LedgerEventFormEmpty =
+      'm6/ledger_event_form_empty.json';
+
+  /// 🆕 v1.59 — `L-4` 원장 개시 전 = 까닭 문장 · 폼 없음 · 무효 버튼 없음(최근 기록은 보인다).
+  static const String m6LedgerEventFormBlocked =
+      'm6/ledger_event_form_blocked.json';
+
+  /// 🆕 v1.59 — `LEDGER_EVENT_RECORD` 접수증 8행(기록 · 기록 + 실사 안내 · 무효 · 거부 `INPUT_INVALID` · `LEDGER_EVENT_DATE_INVALID` ·
+  ///    `LEDGER_EVENT_DUPLICATE_SUSPECTED`(되묻기) · `LEDGER_EVENT_VOID_TARGET_NOT_ACTIVE` · 보류).
+  static const String m6LedgerEventReceipts8 =
+      'm6/ledger_event_receipts_8.json';
+
   /// 🆕 v1.12(N12) — `a1_blocked` 의 안전 배너 입력(`journalSafetyStateProvider`) — `safety_states` rows[1] 꼴(ALERT) +
   ///    `active_flags` = `advice_blocked` 의 형제 키 블록 그대로(`ADVICE_LEDGER_UNVERIFIED`).
   static const String m6SafetyAdviceBlocked = 'm6/safety_advice_blocked.json';
@@ -1452,6 +1468,10 @@ abstract final class FixturePaths {
     m6SelfReportSessionClosed,
     m6SelfReportReceipts5,
     m6SelfReportCash2,
+    m6LedgerEventForm,
+    m6LedgerEventFormEmpty,
+    m6LedgerEventFormBlocked,
+    m6LedgerEventReceipts8,
     m6SafetyAdviceBlocked,
     m6UnknownBoard2,
     m6UnknownBoardEmpty,

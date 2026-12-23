@@ -8,6 +8,7 @@ import 'dart:io' show Directory;
 import 'dart:math';
 
 import 'package:app_operator_android/app/operator_command_api.dart';
+import 'package:app_operator_android/app/operator_ledger_event.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_self_report.dart';
 import 'package:app_operator_android/app/operator_view.dart';
@@ -212,75 +213,84 @@ void main() {
         r,
         random: Random(9),
         selfReport: OperatorSelfReport(r, hasBody: (String _) => true),
+        ledgerEvent: OperatorLedgerEvent(r),
       );
       final int before = changes(files.sim);
-      final List<(CommandKind, Future<CommandReceipt> Function())> calls =
-          <(CommandKind, Future<CommandReceipt> Function())>[
-            (CommandKind.alertAck, () => api.acknowledgeAlert('A-1')),
-            (CommandKind.killSwitchActivate, api.activateKillSwitch),
-            (
-              CommandKind.killChecklistConfirm,
-              () => api.confirmKillChecklist(_ok),
+      final List<(CommandKind, Future<CommandReceipt> Function())>
+      calls = <(CommandKind, Future<CommandReceipt> Function())>[
+        (CommandKind.alertAck, () => api.acknowledgeAlert('A-1')),
+        (CommandKind.killSwitchActivate, api.activateKillSwitch),
+        (CommandKind.killChecklistConfirm, () => api.confirmKillChecklist(_ok)),
+        (
+          CommandKind.journalDraft,
+          () => api.submitJournalDraft(
+            const JournalDraft(
+              decisionId: 'JIV-1',
+              rationaleBefore: '근거',
+              expectedOutcome: '기대',
+              ruleCited: 'R',
             ),
-            (
-              CommandKind.journalDraft,
-              () => api.submitJournalDraft(
-                const JournalDraft(
-                  decisionId: 'JIV-1',
-                  rationaleBefore: '근거',
-                  expectedOutcome: '기대',
-                  ruleCited: 'R',
-                ),
+          ),
+        ),
+        (
+          CommandKind.blindReviewScore,
+          () => api.submitBlindReviewScore(
+            const BlindReviewScore(
+              decisionId: 'D28',
+              answers: <String, int>{'Q1': 1},
+            ),
+          ),
+        ),
+        (
+          CommandKind.disclosureView,
+          () => api.recordDisclosureView(
+            DisclosureViewEvent(
+              surfaceCode: DisclosureSurfaceCodes.performanceExplore,
+              viewedAt: clock.nowUtc(),
+            ),
+          ),
+        ),
+        (
+          CommandKind.depositRegister,
+          () => api.registerDeposit(const DepositRegistration(planId: 'P-1')),
+        ),
+        (
+          CommandKind.selfReportBalance,
+          () => api.submitSelfReportBalance(
+            const SelfReportSubmission(
+              purpose: SelfReportPurpose.simOpening,
+              input: SelfReportInput(cashKrwText: '1,000,000'),
+              declaredComplete: true,
+            ),
+          ),
+        ),
+        (
+          CommandKind.selfReportBalance,
+          () => api.submitSelfReportBalance(
+            const SelfReportSubmission(
+              purpose: SelfReportPurpose.periodicAudit,
+              yyyyMm: '2026-11',
+              input: SelfReportInput(
+                cashKrwText: '1,000,000',
+                accountAlias: '연금저축',
               ),
+              declaredComplete: true,
             ),
-            (
-              CommandKind.blindReviewScore,
-              () => api.submitBlindReviewScore(
-                const BlindReviewScore(
-                  decisionId: 'D28',
-                  answers: <String, int>{'Q1': 1},
-                ),
-              ),
+          ),
+        ),
+        // 🆕 R393(미결 495) — 입출금 · 분배금 기록.
+        (
+          CommandKind.ledgerEventRecord,
+          () => api.recordLedgerEvent(
+            const LedgerEventSubmission(
+              kind: LedgerEventKind.withdrawal,
+              effectiveDate: TradeDate('2026-12-01'),
+              accountAlias: '일반',
+              amountText: '500,000',
             ),
-            (
-              CommandKind.disclosureView,
-              () => api.recordDisclosureView(
-                DisclosureViewEvent(
-                  surfaceCode: DisclosureSurfaceCodes.performanceExplore,
-                  viewedAt: clock.nowUtc(),
-                ),
-              ),
-            ),
-            (
-              CommandKind.depositRegister,
-              () =>
-                  api.registerDeposit(const DepositRegistration(planId: 'P-1')),
-            ),
-            (
-              CommandKind.selfReportBalance,
-              () => api.submitSelfReportBalance(
-                const SelfReportSubmission(
-                  purpose: SelfReportPurpose.simOpening,
-                  input: SelfReportInput(cashKrwText: '1,000,000'),
-                  declaredComplete: true,
-                ),
-              ),
-            ),
-            (
-              CommandKind.selfReportBalance,
-              () => api.submitSelfReportBalance(
-                const SelfReportSubmission(
-                  purpose: SelfReportPurpose.periodicAudit,
-                  yyyyMm: '2026-11',
-                  input: SelfReportInput(
-                    cashKrwText: '1,000,000',
-                    accountAlias: '연금저축',
-                  ),
-                  declaredComplete: true,
-                ),
-              ),
-            ),
-          ];
+          ),
+        ),
+      ];
       final Set<String> ids = <String>{};
       for (final (CommandKind kind, Future<CommandReceipt> Function() call)
           in calls) {

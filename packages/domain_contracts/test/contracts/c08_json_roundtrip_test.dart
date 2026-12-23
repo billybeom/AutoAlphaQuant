@@ -305,6 +305,8 @@ const Map<String, String> _knownUncovered = <String, String>{
   // 🆕 v1.23(01 §32 · K77) — M9 `S13` 월 납입 제출 DTO(포트 인자 · 표본 0) · C-57 ⑩ 이 시험 안에서 왕복한다.
   'ContributionUpdateSubmission': _reasonCommandPayload,
   'LedgerEventRecord': _reasonCommandPayload,
+  // 🆕 v1.59(01 §67) — `recordLedgerEvent` 인자(«화면 제출» · 표본 0) · C-91 이 시험 안에서 왕복한다.
+  'LedgerEventSubmission': _reasonCommandPayload,
   'ManualFillAmendment': _reasonCommandPayload,
   'ManualFillPatchable': _reasonCommandPayload,
   'ManualFillRecord': _reasonCommandPayload,

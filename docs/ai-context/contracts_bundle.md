@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.58.0 · 조립일 2026-12-23(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 147개 · 계약 v1.59.0 · 조립일 2026-12-23(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -664,7 +664,15 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    «실전 · 위탁 01» · 🆕 C-90 · 픽스처 420 → 421(신설 1 · 개정 5 · 나머지 버전 줄만) — 🆕 tool/gen_v158_pension_key_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 다음 창 1.59.0) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` lib · 뷰어 ·
 //    read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.58.0';
+// 🆕 '1.59.0'(L-4 입출금 · 분배금 기록 · 01 §67 · 13 §8 R393 · 발주자 «495 진행» 2026-12-23 · 세부 = 발주자 위임 2026-11-14 — 권고대로 ·
+//    K532~) — 미결 495(v1.10 01 §19 가 와이어 · 표 · 사전만 두고 화면을 뒤로 미뤘다) · 계약 + core · data_sync · read_model_client ·
+//    ui_journal · ui_shell · 운영 앱 한 PR: 🆕 «화면 제출» `LedgerEventSubmission` · 🔵 `CommandApi.recordLedgerEvent(LedgerEventSubmission)`
+//    (구현 0 이던 인자 꼴 교체) · 🆕 `LedgerEventFormVm` · `LedgerEventKindOption` · `LedgerEventRow` · 창구 `LedgerEventRepository` ·
+//    라우트 `AppRoutes.ledgerEvent`(87) · 🆕 C-91 · 픽스처 421 → 425(신설 4 · 개정 0 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v159_ledger_event_form_fixtures.py.
+//    🔴 뺀 것 = 분할 · 병합 투영(01 §8 미결 498 — 접수하면 `CORPORATE_ACTION_UNSUPPORTED`) · 낙폭의 출금 보정(미결 499 — 발주자 안전 결정) ·
+//    앱 글자 문체 정리(미결 420 · 453 — 다음 창 1.60.0) · 코드 사전 · 동작 id · DDL · 뷰어 화면 · 새 의존 · 수치 0.
+const String contractVersion = '1.59.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -735,6 +743,7 @@ export 'dto/holdings.dart';
 export 'dto/incident.dart';
 export 'dto/journal.dart';
 export 'dto/ledger.dart';
+export 'dto/ledger_event.dart'; // 🆕 v1.59 — L-4 입출금 · 분배금 기록(01 §67)
 export 'dto/ledger_trust.dart';
 export 'dto/migration.dart'; // 🆕 v1.33 — X1 기기 이전(01 §42)
 export 'dto/onboarding.dart';
@@ -1174,6 +1183,7 @@ export 'repositories/holdings_repository.dart';
 export 'repositories/incident_repository.dart';
 export 'repositories/journal_repository.dart';
 export 'repositories/kill_switch_gate_repository.dart';
+export 'repositories/ledger_event_repository.dart'; // 🆕 v1.59 — L-4(01 §67)
 export 'repositories/ledger_repository.dart';
 export 'repositories/ledger_trust_repository.dart';
 export 'repositories/migration_repository.dart'; // 🆕 v1.33 — X1 기기 이전(01 §42)
@@ -1627,7 +1637,9 @@ abstract interface class CommandApi {
 
   /// 🆕 v1.10 · ㊲ — 매매가 아닌데 원장을 바꾸는 사실(인출 · 분배금 · 기업행위 · 원천징수) 1건 ·
   /// `voidsEventId` 가 있으면 무효(상쇄만). 🔴 폰(operator) 전용 · 자동·안내 둘 다(설계 13 §8 R21 L3).
-  Future<CommandReceipt> recordLedgerEvent(LedgerEventRecord record);
+  /// 🆕 v1.59(01 §67 · K533) 인자 교체(구 `LedgerEventRecord record`) — 원문 [LedgerEventSubmission] · 와이어 [LedgerEventRecord] =
+  /// 구현(파싱 · 원 사건의 효력일 · 계좌 · 맥락) · 파싱 실패 · 빈칸 = 큐 적재 없는 rejected `INPUT_INVALID`.
+  Future<CommandReceipt> recordLedgerEvent(LedgerEventSubmission submission);
 
   /// 🆕 v1.12(01 §21 · K14 ⓐ) — 만료 확인 카드 「내일 다시」(폰 전용 · `AdviceItem.deferAvailable` 이 true 일 때만
   /// 버튼이 있다 · 02:947 «버튼은 명령을 직접 부르지 않는다» 의 예외 1건). 와이어 = [AdviceDeferConfirm](구현이 맥락을
@@ -2206,6 +2218,7 @@ abstract class DisclosureViewEvent with _$DisclosureViewEvent {
 // (§5-4 표는 기존 5종 계열과 이 8종을 한 표로 적는다 — 파일만 크기 규약상 나눴다.)
 // 🆕 v1.21(01 §30) — `KillChecklistAck.activation` + `KillActivationRecord`(카드 ④ 발동 뒤 기록 · 와이어 · 한 명령).
 // 🆕 v1.22(01 §31 · K60) — `KillChecklistSubmission`(«화면 제출» · `confirmKillChecklist` 인자 · 와이어 = 구현).
+// 🆕 v1.59(01 §67 · K533) — `LedgerEventSubmission`(«화면 제출» · `recordLedgerEvent` 인자 · 와이어 = 구현).
 
 import 'package:decimal/decimal.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -2561,6 +2574,39 @@ abstract class SelfReportSubmission with _$SelfReportSubmission {
       _$SelfReportSubmissionFromJson(json);
 }
 
+/// `L-4` 제출(→ 와이어 [LedgerEventRecord]) — 🆕 v1.59(01 §67 · K533).
+///
+/// 🔴 [voidsEventId] 가 있으면 «무효»다 — 나머지 값 칸은 보내지 않는다(구현이 원 사건의 효력일 · 계좌를 붙인다).
+///    정정 = 무효 + 새 기록 두 번(와이어 규칙 그대로).
+/// 🔴 금액은 사람이 친 원문이다(쉼표 허용) · 파싱 = 구현. 빈칸을 0 으로 바꾸지 않는다([taxText] 빈칸 = «모름» · '0' = 「없음」).
+@freezed
+abstract class LedgerEventSubmission with _$LedgerEventSubmission {
+  const factory LedgerEventSubmission({
+    required LedgerEventKind kind,
+
+    /// `TradeDateOption.date` 그대로. null = 고르지 않음(구현이 `INPUT_INVALID` 로 말한다).
+    @TradeDateConverter() TradeDate? effectiveDate,
+
+    /// `AccountOption.alias` 그대로.
+    String? accountAlias,
+
+    /// `SymbolOption.symbol` 그대로(칸이 없는 종류 = null).
+    String? symbol,
+    @Default('') String amountText,
+    @Default('') String taxText,
+    @Default('') String noteText,
+
+    /// non-null = 그 사건의 무효.
+    String? voidsEventId,
+
+    /// 사람이 누른 재제출 선택지의 `CommandReceipt.retryCode` 누적(`A-3` 과 같은 규칙 · 구현이 `duplicateAck` 로 옮긴다).
+    @Default(<String>[]) List<String> retryCodes,
+  }) = _LedgerEventSubmission;
+
+  factory LedgerEventSubmission.fromJson(Map<String, dynamic> json) =>
+      _$LedgerEventSubmissionFromJson(json);
+}
+
 /// 🆕 v1.12 와이어 — 만료 확인 카드 「내일 다시」(G-86 · K14 ⓐ). 엔진 = `advice_transition(cause_code='DEFER_CONFIRM')` 1행.
 /// 🔴 이미 한 번 미룬 안내(두 기기·두 번 탭) = 거부 `DEFER_ALREADY_USED`. 🔴 폰(operator) 전용 · 초안 영구 제외.
 @freezed
@@ -2574,10 +2620,8 @@ abstract class AdviceDeferConfirm with _$AdviceDeferConfirm {
       _$AdviceDeferConfirmFromJson(json);
 }
 
-// ⏸ `LedgerEventRecord` — 🔴 **결정 ㊲ 채택 시에만** 신설한다(J-6 · A-15).
-//    이름은 확정됐고 **코드는 만들지 않는다**. 채택되지 않으면 인출·분배금·기업행위·
-//    원천징수가 원장 밖에 남아 현금 추정이 단조적으로 어긋나고 그 위에서 안내 수량이
-//    계산된다 — 그 사실을 여기 주석으로 남겨 둔다.
+// 🔵 v1.59(01 §67) — `LedgerEventRecord` 의 엔진 · 화면이 생겼다(출금 · 분배금 · 원천징수 · 무효). 🔴 기업행위(분할 · 병합)는
+//    보유 수량 투영이 아직 없다 — 엔진이 `CORPORATE_ACTION_UNSUPPORTED` 로 돌려준다(01 §8 미결 498).
 
 /// 🆕 v1.10 · X7 ㊲ — **매매가 아닌데 원장을 바꾸는 사실** 1건(인출 · 분배금 · 기업행위 · 원천징수).
 ///
@@ -5879,6 +5923,124 @@ abstract class LedgerRepairRow with _$LedgerRepairRow {
 
   factory LedgerRepairRow.fromJson(Map<String, dynamic> json) =>
       _$LedgerRepairRowFromJson(json);
+}
+```
+
+---
+
+## `packages/domain_contracts/lib/src/dto/ledger_event.dart`
+
+```dart
+// packages/domain_contracts/lib/src/dto/ledger_event.dart
+//
+// 🆕 계약 v1.59(01 §67 · K534~K536 · 01 §8 미결 495) — `L-4` 입출금 · 분배금 기록 한 화면
+//    (창구 = `LedgerEventRepository.watchLedgerEventForm()` · 라우트 = `AppRoutes.ledgerEvent`(파라미터 0) · 🔒 `ui_journal` 폰 전용 묶음).
+// 🔴 매매가 아닌데 원장의 현금을 바꾸는 사실을 적는 자리다 — 출금 · 분배금(세전 + 원천징수) · 따로 떼인 세금 · 그 무효.
+//    입금은 여기서 적지 않는다(`S7-2` 입금 계획 = `depositRegister`). 분할 · 병합은 아직 받지 않는다(01 §8 미결 498).
+// 🔴 화면은 받은 글자 · 차례 그대로 그린다 — 날짜를 만들거나 비교하지 않고(`TradeDateOption`), 칸의 유무 = 라벨의 null 여부뿐이다.
+// 🔴 원장 값(추정 현금 · 보유 수량)을 싣지 않는다 — 이 화면은 «사람이 본 사실»을 적는 자리다.
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../enums/ledger.dart';
+import '../primitives/as_of.dart';
+import 'advice.dart'; // AccountOption · SymbolOption · TradeDateOption
+
+part 'ledger_event.freezed.dart';
+part 'ledger_event.g.dart';
+
+/// 종류 하나 — 고르면 그 종류의 칸만 그린다.
+@freezed
+abstract class LedgerEventKindOption with _$LedgerEventKindOption {
+  const factory LedgerEventKindOption({
+    required LedgerEventKind kind,
+
+    /// "출금" · "분배금" · "원천징수" — 엔진.
+    required String label,
+
+    /// 무엇을 적는 종류인지 한두 문장 — 엔진.
+    required String hintText,
+
+    /// "출금일" · "입금된 날" — 엔진.
+    required String dateLabel,
+
+    /// "출금액(원)" · "세전 금액(원)" — 엔진.
+    required String amountLabel,
+
+    /// non-null = 원천징수 칸이 있다("원천징수액(원) · 선택").
+    String? taxLabel,
+
+    /// non-null = 종목 칸이 있다("종목").
+    String? symbolLabel,
+  }) = _LedgerEventKindOption;
+
+  factory LedgerEventKindOption.fromJson(Map<String, dynamic> json) =>
+      _$LedgerEventKindOptionFromJson(json);
+}
+
+/// 최근 기록 한 줄(원 사건만 — 무효 행은 원 사건의 [statusLabel] 로 보인다).
+/// 🔴 불변식(엔진 의무 · C-91) — [voidLabel] non-null ⇔ [voidConfirmText] non-null · [statusLabel] non-null(무효됨) ⇒ [voidLabel] null.
+@freezed
+abstract class LedgerEventRow with _$LedgerEventRow {
+  const factory LedgerEventRow({
+    required String eventId,
+    required LedgerEventKind kind,
+
+    /// "출금 500,000원" — 엔진.
+    required String summaryText,
+
+    /// "2026-12-21 · 일반 계좌" — 엔진(분배금 = 종목 · 원천징수까지).
+    required String detailText,
+
+    /// "무효로 함" — 엔진.
+    String? statusLabel,
+
+    /// "무효로 하기" — non-null = 무효 버튼이 있다.
+    String? voidLabel,
+
+    /// 무효 확인 문장(버튼을 누른 뒤 한 번 더 묻는다) — 엔진.
+    String? voidConfirmText,
+  }) = _LedgerEventRow;
+
+  factory LedgerEventRow.fromJson(Map<String, dynamic> json) =>
+      _$LedgerEventRowFromJson(json);
+}
+
+/// `L-4` 한 화면.
+/// 🔴 불변식(엔진 의무 · C-91) — [recentEmptyLabel] non-null ⇔ [recent] 빈 · [blockedText] non-null = 입력 폼 부재 + 문장(최근 기록은 보인다 ·
+///    무효 버튼도 없다) · [blockedText] null ⇒ [kinds] · [accounts] · [dates] 비지 않음 · 종목 칸이 있는 종류가 있으면 [symbols] 비지 않음.
+@freezed
+abstract class LedgerEventFormVm with _$LedgerEventFormVm {
+  const factory LedgerEventFormVm({
+    required String titleText,
+
+    /// 무엇을 적는 자리인지 · 입금은 어디서 적는지 — 엔진.
+    required String noticeText,
+    @Default(<LedgerEventKindOption>[]) List<LedgerEventKindOption> kinds,
+    @Default(<AccountOption>[]) List<AccountOption> accounts,
+    @Default(<SymbolOption>[]) List<SymbolOption> symbols,
+
+    /// 거래일만 · 최근 것부터 — 엔진.
+    @Default(<TradeDateOption>[]) List<TradeDateOption> dates,
+
+    /// "휴장일에 움직인 돈은 다음 거래일로 적으십시오" — 엔진.
+    required String dateHintText,
+
+    /// "원장에 적기" — 엔진.
+    required String submitLabel,
+
+    /// 최근 기록 제목 — 엔진.
+    required String recentTitle,
+    @Default(<LedgerEventRow>[]) List<LedgerEventRow> recent,
+    String? recentEmptyLabel,
+
+    /// non-null = 지금은 적을 수 없다(까닭 문장).
+    String? blockedText,
+    required AsOf asOf,
+  }) = _LedgerEventFormVm;
+
+  factory LedgerEventFormVm.fromJson(Map<String, dynamic> json) =>
+      _$LedgerEventFormVmFromJson(json);
 }
 ```
 
@@ -13480,6 +13642,22 @@ abstract final class FixturePaths {
   /// (허용 오차 값 없음 · `SelfReportSession` 2행).
   static const String m6SelfReportCash2 = 'm6/self_report_cash_2.json';
 
+  /// 🆕 v1.59(01 §67 · 미결 495) — `L-4` 입출금 · 분배금 기록 폼: 종류 셋 · 거래일 17 · 최근 기록 3(하나는 무효).
+  static const String m6LedgerEventForm = 'm6/ledger_event_form.json';
+
+  /// 🆕 v1.59 — `L-4` 최근 기록 0(빈 문장).
+  static const String m6LedgerEventFormEmpty =
+      'm6/ledger_event_form_empty.json';
+
+  /// 🆕 v1.59 — `L-4` 원장 개시 전 = 까닭 문장 · 폼 없음 · 무효 버튼 없음(최근 기록은 보인다).
+  static const String m6LedgerEventFormBlocked =
+      'm6/ledger_event_form_blocked.json';
+
+  /// 🆕 v1.59 — `LEDGER_EVENT_RECORD` 접수증 8행(기록 · 기록 + 실사 안내 · 무효 · 거부 `INPUT_INVALID` · `LEDGER_EVENT_DATE_INVALID` ·
+  ///    `LEDGER_EVENT_DUPLICATE_SUSPECTED`(되묻기) · `LEDGER_EVENT_VOID_TARGET_NOT_ACTIVE` · 보류).
+  static const String m6LedgerEventReceipts8 =
+      'm6/ledger_event_receipts_8.json';
+
   /// 🆕 v1.12(N12) — `a1_blocked` 의 안전 배너 입력(`journalSafetyStateProvider`) — `safety_states` rows[1] 꼴(ALERT) +
   ///    `active_flags` = `advice_blocked` 의 형제 키 블록 그대로(`ADVICE_LEDGER_UNVERIFIED`).
   static const String m6SafetyAdviceBlocked = 'm6/safety_advice_blocked.json';
@@ -14417,6 +14595,10 @@ abstract final class FixturePaths {
     m6SelfReportSessionClosed,
     m6SelfReportReceipts5,
     m6SelfReportCash2,
+    m6LedgerEventForm,
+    m6LedgerEventFormEmpty,
+    m6LedgerEventFormBlocked,
+    m6LedgerEventReceipts8,
     m6SafetyAdviceBlocked,
     m6UnknownBoard2,
     m6UnknownBoardEmpty,
@@ -16395,19 +16577,15 @@ abstract final class OperatingParamKeys {
   static const Set<String> values = <String>{monthlyContribution};
 }
 
-// ⏸ `LedgerEventKind { withdrawal, distribution, corporateAction, taxWithheld }`
-//    (`WITHDRAWAL`·`DISTRIBUTION`·`CORPORATE_ACTION`·`TAX_WITHHELD`)
-//    — M2-8 A-15·J-6. 🔴 **결정 ㊲ 채택 시에만 신설**하며 지금은 코드로 만들지 않는다.
-//    열거형 자체의 자리는 영역 A 의 `enums/ledger.dart` 주석이고, 여기 상수로 앞질러 두지 않는다.
-//    채택되지 않으면 인출·분배금·기업행위·원천징수가 원장 밖에 남아 현금 추정이 단조적으로
-//    어긋나고 그 위에서 안내 수량이 계산된다(J-6).
+// 🔵 v1.59(01 §67) — `LedgerEventKind` 의 자리는 `enums/ledger.dart` 다(v1.10 ㊲ 채택 · 여기 상수로 앞질러 두지 않는다).
 
 /// 🆕 v1.10 · ㊲ `recordLedgerEvent` 의 거부 사유 8종(`CommandReceipt.rejectReasonCode` · 설계 13 §8 R21 L6).
 ///
 /// 🔴 **형식 오류·재해석만 거부한다.** 인출 > 추정 현금 · 원장에 없는 종목의 분배금은 거부가 아니라
 ///    접수 + 원장 신뢰 등급 `drifting` 이다 — 사실을 거부하면 원장이 거짓이 된다(01 §10-4).
-/// 🔴 새 기록에 리스가 없으면 거부가 아니라 `pendingLeaseConfirm` 강등 접수 · 무효(재해석)는
-///    `AdviceRejectCodes.leaseExpired` 를 쓴다(B19) · 무결성 차단 중은 `heldForIntegrity` 보관(B18).
+/// 🔵 v1.59(01 §67 · K538 · K539) 정정 — 봉인된 폰(리스)은 새 기록 · 무효 모두 `AdviceRejectCodes.leaseExpired` 로 거부하고, 무결성
+///    차단 중은 `heldForIntegrity` 이되 **아무것도 보관하지 않는다**(원장 · 명령함 쓰기 0). 보관한 명령을 되살려 확정하는 엔진이 없어서,
+///    «보관했다»고 말하면 사람이 다시 적지 않는다 — 글자는 «적지 않았습니다» 이고 화면의 입력은 남는다.
 abstract final class LedgerEventRejectCodes {
   /// kind 와 칸 조합 위반(인출에 종목 · 기업행위에 비율 없음 · 무효에 값 칸 등).
   static const String fieldsMismatch = 'LEDGER_EVENT_FIELDS_MISMATCH';
@@ -19638,6 +19816,10 @@ abstract final class AppRoutes {
   /// 등록 = 전 플랫폼 · 본문 = **Android 만** · iOS·웹 = 셸 «폰에서만» 부재 안내(`rm_ledger_repair` 없음 · 01 §8 미결 117).
   static const String ledgerRepairs = 'aaq://ledger/repairs';
 
+  /// 🆕 v1.59(01 §67 · K535) — `L-4` 입출금 · 분배금 기록(쓰기 · `LedgerEventForm()`). 들어오는 길 = 설정 홈 «운영» 카드(엔진이 링크를 싣는다).
+  /// 등록 = 전 플랫폼 · 본문 = **Android 만** · iOS · 웹 = 셸 «폰에서만» 부재 안내. 🔴 자동매매 모드에서도 열린다(R21 L3 — 안내 전용 가드에 넣지 않는다).
+  static const String ledgerEvent = 'aaq://ledger/event';
+
   /// `S7-10` 이행 갭 — 🆕 v1.6 주석: `S7-10` 은 **M7(03 §14-b) 화면**이다 · 이 묶음 표기는 역사적(H63).
   /// 인자 없는 진입(「계획」 탭 ⑤) = 엔진 기본 달 · 셸 본문 = `ExecutionGapScreen()`.
   static const String ledgerExecutionGap = 'aaq://ledger/execution-gap';
@@ -19900,6 +20082,7 @@ abstract final class AppRoutes {
     ledgerTrust,
     ledgerDiffs,
     ledgerRepairs,
+    ledgerEvent, // 🆕 v1.59 = 87(01 §67 · 파라미터 0 — 첫 일치 겹침 0)
     ledgerExecutionGap,
     ledgerExecutionGapMonth,
     reportArchive,
@@ -20784,6 +20967,24 @@ abstract interface class KillSwitchGateRepository {
 
   /// 🆕 v1.25(01 §34 · K146) — `M5-1` 킬스위치 한 화면(발동 버튼 · 취소 보고 · 발동 뒤 기록 폼 · 게이트 링크).
   Stream<KillSwitchScreenVm> watchKillSwitch();
+}
+```
+
+---
+
+## `packages/domain_contracts/lib/src/repositories/ledger_event_repository.dart`
+
+```dart
+// 01 §4-1 — 🆕 계약 v1.59(01 §67 · K534 · 01 §8 미결 495) — `L-4` 입출금 · 분배금 기록 읽기 창구(`ui_journal` 폰 전용 묶음만).
+//
+// 🔴 기존 `LedgerRepository`(`L-1` · `L-2`) 무변경 — 이 창구는 폼 선택지(종류 · 계좌 · 종목 · 날짜)와 최근 기록을 한 스트림으로 준다.
+// 🔴 쓰기 = `CommandApi.recordLedgerEvent` 하나(상태를 바꾸는 경로 0 — C-7).
+
+import '../dto/ledger_event.dart';
+
+/// `L-4` 한 화면.
+abstract interface class LedgerEventRepository {
+  Stream<LedgerEventFormVm> watchLedgerEventForm();
 }
 ```
 
