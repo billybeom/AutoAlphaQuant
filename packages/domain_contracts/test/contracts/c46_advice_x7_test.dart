@@ -96,6 +96,8 @@ const String _rSelfReport = 'aaq://ledger/self-report/';
 const Set<(String, String)> _retryPairs = <(String, String)>{
   ('PRICE_OUT_OF_RANGE', 'OFF_HOUR_TRADE'),
   ('DUPLICATE_SUSPECTED', 'DUPLICATE_ACK'),
+  // 🆕 v1.59(01 §67) — L-4 입출금 · 분배금 기록의 중복 의심.
+  ('LEDGER_EVENT_DUPLICATE_SUSPECTED', 'DUPLICATE_ACK'),
 };
 
 /// ① 손익 키(C-6 `_pnlJsonKeys` 와 같은 목록).

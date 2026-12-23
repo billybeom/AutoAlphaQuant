@@ -395,6 +395,12 @@ final DtoCodec<Object> _selfReportSession = DtoCodec<SelfReportSession>(
   SelfReportSession.fromJson,
   (SelfReportSession v) => v.toJson(),
 );
+// 🆕 계약 v1.59(01 §67) — `L-4` 입출금 · 분배금 기록 폼.
+final DtoCodec<Object> _ledgerEventFormVm = DtoCodec<LedgerEventFormVm>(
+  'LedgerEventFormVm',
+  LedgerEventFormVm.fromJson,
+  (LedgerEventFormVm v) => v.toJson(),
+);
 final DtoCodec<Object> _ledgerRepairRow = DtoCodec<LedgerRepairRow>(
   'LedgerRepairRow',
   LedgerRepairRow.fromJson,
@@ -724,6 +730,11 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m6SelfReportCash2: FixtureBinding(_selfReportSession),
   FixturePaths.m6SelfReportSessionClosed: FixtureBinding(_selfReportSession),
   FixturePaths.m6SelfReportReceipts5: FixtureBinding(_commandReceipt),
+  // 🆕 v1.59(01 §67) — `L-4` 폼 3갈래 · 접수증 8.
+  FixturePaths.m6LedgerEventForm: FixtureBinding(_ledgerEventFormVm),
+  FixturePaths.m6LedgerEventFormEmpty: FixtureBinding(_ledgerEventFormVm),
+  FixturePaths.m6LedgerEventFormBlocked: FixtureBinding(_ledgerEventFormVm),
+  FixturePaths.m6LedgerEventReceipts8: FixtureBinding(_commandReceipt),
   FixturePaths.m6SafetyAdviceBlocked: FixtureBinding(_safetyState),
   // 🆕 v1.8(01 §17) — `H6-2` 종목 상세 5갈래 · `H6-1` 보유현황 6갈래.
   FixturePaths.m6HoldingDetailIntegrity: FixtureBinding(_holdingDetailVm),

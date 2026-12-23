@@ -72,18 +72,20 @@ const Set<String> _kAdvisoryWrite = <String>{
   AppRoutes.ledgerSelfReport,
 };
 
-// iOS viewer 폰 전용 5 패턴
+// iOS viewer 폰 전용 6 패턴(🆕 R393 — L-4 입출금 · 분배금 기록)
 const Set<String> _kPhoneOnlyIos = <String>{
   AppRoutes.adviceFill,
   AppRoutes.adviceSkip,
   AppRoutes.ledgerSelfReport,
   AppRoutes.ledgerRepairs,
+  AppRoutes.ledgerEvent,
   AppRoutes.planDeposit,
 };
 
-// 웹 폰 전용 2 패턴
+// 웹 폰 전용 3 패턴
 const Set<String> _kPhoneOnlyWeb = <String>{
   AppRoutes.ledgerRepairs,
+  AppRoutes.ledgerEvent,
   AppRoutes.planDeposit,
 };
 

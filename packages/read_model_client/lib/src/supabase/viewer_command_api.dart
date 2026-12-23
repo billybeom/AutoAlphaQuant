@@ -34,7 +34,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         DisclosureViewEvent,
         JournalDraft,
         KillChecklistSubmission,
-        LedgerEventRecord,
+        LedgerEventSubmission,
         ManualFillAmendment,
         ManualFillSubmission,
         ManualFillVoid,
@@ -199,7 +199,7 @@ final class ViewerCommandApi implements CommandApi {
   ) => _operatorOnly('confirmKillChecklist');
 
   @override
-  Future<CommandReceipt> recordLedgerEvent(LedgerEventRecord record) =>
+  Future<CommandReceipt> recordLedgerEvent(LedgerEventSubmission record) =>
       _operatorOnly('recordLedgerEvent');
 
   @override

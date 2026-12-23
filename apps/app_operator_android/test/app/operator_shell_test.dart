@@ -50,6 +50,7 @@ import 'package:core_engine/core_engine.dart'
         RuleChangeGateTexts,
         HoldingsTexts,
         KillSwitchScreenTexts,
+        LedgerEventTexts,
         LiveObservationConfig,
         MonthlyReportTexts,
         MonthlyTrustTexts,
@@ -133,6 +134,7 @@ import 'package:ui_analytics/ui_analytics.dart'
 import 'package:ui_journal/journal_draft.dart'
     show
         JournalDraftForm,
+        LedgerEventForm,
         journalCommandApiProvider,
         journalDraftStoreProvider,
         journalSettingsActionsProvider;
@@ -3130,6 +3132,19 @@ void main() {
       expect(find.byType(HandbookPageView), findsOneWidget);
       await back(find.byType(HandbookPageView));
       await back(find.byType(HandbookContents));
+
+      // 🆕 R393(미결 495) — 입출금 · 분배금 기록(L-4) = 엔진 폼(개시 전 원장 = 까닭 문장).
+      await tapCard('입출금 · 분배금 기록');
+      final Finder event = find.byType(LedgerEventForm);
+      expect(event, findsOneWidget);
+      expect(
+        find.descendant(
+          of: event,
+          matching: find.text(LedgerEventTexts.blockedNoAccounts),
+        ),
+        findsOneWidget,
+      );
+      await back(event);
 
       // 기기 점검(H-03) = 잰 값.
       await tapCard('기기 점검');
