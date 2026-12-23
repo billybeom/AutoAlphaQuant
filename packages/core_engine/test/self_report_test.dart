@@ -376,6 +376,32 @@ void main() {
         ),
         isNull,
       );
+      // 🆕 R392 — 목록 밖(대응에서 빠진 계좌가 방금 차이를 닫음) = 처음부터 전부 · 하나뿐이어도.
+      expect(
+        selfReportNextAccountOf(
+          accounts: accounts,
+          current: '옛계좌',
+          audited: <String>{'옛계좌', '일반'},
+        ),
+        '연금저축',
+      );
+      expect(
+        selfReportNextAccountOf(
+          accounts: const <String>['일반'],
+          current: '옛계좌',
+          audited: <String>{'옛계좌'},
+        ),
+        '일반',
+      );
+      // 자기 자신은 다시 권하지 않는다(아직 실사 전이어도).
+      expect(
+        selfReportNextAccountOf(
+          accounts: const <String>['일반'],
+          current: '일반',
+          audited: const <String>{},
+        ),
+        isNull,
+      );
       expect(
         selfReportLinkOf('2026-08', '연금저축'),
         'aaq://ledger/self-report/2026-08/연금저축',
@@ -803,12 +829,14 @@ void main() {
       String alias = '연금저축',
       OperatingMode? mode = OperatingMode.advisory,
       Map<String, String> accounts = _accounts,
+      Set<String> openDiffAccounts = const <String>{},
       DateTime? trusted,
     }) => selfReportStartOf(
       yyyyMm: m,
       accountAlias: alias,
       operatingMode: mode,
       accountByStrategy: accounts,
+      openDiffAccounts: openDiffAccounts,
       trustedNowUtc: trusted,
       kr: _kr,
     );
@@ -830,6 +858,45 @@ void main() {
       expect(selfReportAsOfOf('1900-01', _kr), isNull);
       expect(selfReportMonthOf('2026-08'), 8);
       expect(selfReportMonthOf('2026-12'), 12);
+    });
+
+    test('🔴 R392 대응에서 빠진 계좌 = 열린 차이가 남은 동안만 연다 · 대응 계좌 0 = 열지 않는다 · 나머지 차례는 같다(미결 282)', () {
+      const Set<String> old = <String>{'옛계좌'};
+      expect(
+        start(alias: '옛계좌', openDiffAccounts: old, trusted: after),
+        isA<SelfReportStartOpen>(),
+      );
+      expect(
+        refused(start(alias: '옛계좌', trusted: after)),
+        SelfReportTexts.closedUnknownAccount,
+      );
+      expect(
+        refused(start(alias: '없는계좌', openDiffAccounts: old, trusted: after)),
+        SelfReportTexts.closedUnknownAccount,
+      );
+      expect(
+        refused(
+          start(
+            alias: '옛계좌',
+            openDiffAccounts: old,
+            accounts: const <String, String>{},
+            trusted: after,
+          ),
+        ),
+        SelfReportTexts.closedNoAccounts,
+      );
+      expect(
+        start(alias: '옛계좌', openDiffAccounts: old),
+        isA<SelfReportStartRefused>(),
+        reason: '신뢰 시각 모름 = 열지 않는다 그대로',
+      );
+      expect(
+        selfReportLeftoverAccountsOf(
+          accounts: const <String>['일반'],
+          openDiffAccounts: const <String>{'옛나', '일반', '옛가'},
+        ),
+        <String>['옛가', '옛나'],
+      );
     });
 
     test('🔴 차례 = 운영 방식 → 계좌 대응 → 별칭 → 달 → 신뢰 시각 → 기준일 종가 확정', () {

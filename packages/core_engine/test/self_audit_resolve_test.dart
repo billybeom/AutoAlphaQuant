@@ -169,20 +169,23 @@ void main() {
           until: TradeDate('2026-09-30'),
         ),
       ];
-      int? gap(Map<String, TradeDate> z, String? alias) =>
-          selfAuditUnprocessedGapOf(
-            lapsed: <LapsedAdvice>[
-              LapsedAdvice(
-                deadline: const TradeDate('2026-08-20'),
-                accountAlias: alias,
-              ),
-            ],
-            windows: w,
-            latestZeroError: z,
-            accounts: _accounts,
-            today: const TradeDate('2026-08-31'),
-            kr: _kr,
-          );
+      int? gap(
+        Map<String, TradeDate> z,
+        String? alias, {
+        List<String> accounts = _accounts,
+      }) => selfAuditUnprocessedGapOf(
+        lapsed: <LapsedAdvice>[
+          LapsedAdvice(
+            deadline: const TradeDate('2026-08-20'),
+            accountAlias: alias,
+          ),
+        ],
+        windows: w,
+        latestZeroError: z,
+        accounts: accounts,
+        today: const TradeDate('2026-08-31'),
+        kr: _kr,
+      );
       expect(
         gap(const <String, TradeDate>{'일반': TradeDate('2026-08-20')}, '일반'),
         0,
@@ -206,6 +209,34 @@ void main() {
         }, null),
         0,
       );
+      // 🔴 R392 — 대응에서 빠진 계좌의 만료 안내: 그 계좌 실사는 더 열리지 않는다 → 지금 대응 계좌가 전부 덮으면 덮인다(별칭 없음과 같은
+      // 셈 · 영영 자라지 않는다) · 그 계좌가 스스로 덮었으면 그대로 덮인다 · 하나라도 모자라면 덮이지 않는다.
+      expect(
+        gap(const <String, TradeDate>{
+          '일반': TradeDate('2026-08-31'),
+          '연금저축': TradeDate('2026-08-31'),
+        }, '옛계좌'),
+        0,
+      );
+      expect(
+        gap(const <String, TradeDate>{'옛계좌': TradeDate('2026-08-20')}, '옛계좌'),
+        0,
+      );
+      expect(
+        gap(const <String, TradeDate>{
+          '일반': TradeDate('2026-08-31'),
+          '옛계좌': TradeDate('2026-07-31'),
+        }, '옛계좌'),
+        7,
+      );
+      // 대응 계좌 0 = 덮을 실사가 없다 → 덮이지 않는다.
+      for (final String? alias in <String?>[null, '옛계좌']) {
+        expect(
+          gap(const <String, TradeDate>{}, alias, accounts: const <String>[]),
+          7,
+          reason: '$alias',
+        );
+      }
     });
 
     test('🔴 덮이지 않은 만료가 여럿 = 가장 이른 마감부터 센다', () {
@@ -481,16 +512,89 @@ void main() {
           ..remove(a);
         expect(rel(last: none), isFalse, reason: '$a 마지막 실사 모름 = 닫힌 쪽');
       }
-      // 대응 밖 계좌는 막지 않는다(닫을 길이 없다 — 01 §8 미결 282).
+      // 🔴 R392 — 대응에서 빠진 계좌: 열린 차이가 남았으면 막는다(그 계좌의 L-3 가 열려 닫을 길이 있다) · 차이가 없으면 마지막
+      // 실사는 보지 않는다.
+      const Map<String, TradeDate> withOld = <String, TradeDate>{
+        ...zero,
+        '옛계좌': TradeDate('2026-11-30'),
+      };
+      expect(rel(last: withOld, open: const <String>{'옛계좌'}), isFalse);
+      expect(rel(last: withOld), isTrue);
       expect(
         rel(
-          last: <String, TradeDate>{
-            ...zero,
-            '옛계좌': const TradeDate('2026-11-30'),
-          },
+          last: withOld,
           open: const <String>{'옛계좌'},
+          accounts: const <String>[],
         ),
-        isTrue,
+        isFalse,
+        reason: '대응 계좌 0 = 풀지 않는다 그대로',
+      );
+    });
+
+    test('🔴 R392 실사 링크 — 대응에서 빠졌지만 열린 차이가 남은 계좌 = 대응 계좌 뒤 · 별칭 차례 · 플래그가 없어도 · 낼 수 있는 달(미결 282)', () {
+      List<String> links({
+        DateTime? flagAt,
+        Set<String> open = const <String>{'옛나', '옛가'},
+        Map<String, TradeDate> last = const <String, TradeDate>{
+          '옛가': TradeDate('2026-08-31'),
+          '옛나': TradeDate('2026-07-31'),
+        },
+        List<String> accounts = _accounts,
+        DateTime? now,
+      }) => <String>[
+        for (final LinkAction l in selfAuditLinksOf(
+          flagSetAtUtc: flagAt,
+          accounts: accounts,
+          latestZeroError: const <String, TradeDate>{},
+          zeroErrorFiledAtUtc: const <String, DateTime>{},
+          lastVerified: last,
+          openDiffAccounts: open,
+          trustedNowUtc: now,
+          kr: _kr,
+        ))
+          l.deepLink,
+      ];
+      // 플래그 없음 — 마지막 실사 다음 달 · 그 달이 지났으면 지금 낼 수 있는 달.
+      expect(links(), <String>[
+        'aaq://ledger/self-report/2026-09/옛가',
+        'aaq://ledger/self-report/2026-08/옛나',
+      ]);
+      expect(links(now: DateTime.utc(2026, 12, 1)), <String>[
+        'aaq://ledger/self-report/2026-11/옛가',
+        'aaq://ledger/self-report/2026-11/옛나',
+      ]);
+      // 플래그 — 대응 계좌 먼저 · 빠진 계좌도 발동한 달부터.
+      expect(links(flagAt: DateTime.utc(2026, 10, 5)), <String>[
+        for (final String a in _accounts) 'aaq://ledger/self-report/2026-10/$a',
+        'aaq://ledger/self-report/2026-10/옛가',
+        'aaq://ledger/self-report/2026-10/옛나',
+      ]);
+      // 대응 계좌의 열린 차이 = 플래그가 없으면 링크 없음(월말 실사가 연다) · 대응 계좌 0 · 실사 줄 없는 차이 = 링크 없음.
+      expect(links(open: _accounts.toSet()), isEmpty);
+      expect(links(accounts: const <String>[]), isEmpty);
+      expect(links(last: const <String, TradeDate>{}), isEmpty);
+    });
+
+    test('🔴 R392 해제 규칙 문장 — 빠진 계좌에 열린 차이가 남았으면 그 계좌를 이름으로 · 없으면 그대로', () {
+      expect(
+        SelfAuditResolveTexts.releaseRuleLeftover(const <String>['옛가', '옛나']),
+        '대응 계좌의 실사가 모두 0오차로 통과하고, 대응에서 빠진 옛가 계좌 · 옛나 계좌의 열린 차이도 실사로 닫혀야 엔진이 스스로 풉니다 · 수동 해제는 없습니다',
+      );
+      String rule(List<String> leftover) => selfAuditResolveVmOf(
+        leftoverAccounts: leftover,
+        flagSetAtUtc: _flagAt,
+        counterLines: const <String>[],
+        openDiffs: const <StoredLedgerDiff>[],
+        auditLinks: const <LinkAction>[],
+        held: const <StoredHeldCommand>[],
+        integrityActive: false,
+        confirmReady: false,
+        nowUtc: _now,
+      ).releaseRuleText;
+      expect(rule(const <String>[]), SelfAuditResolveTexts.releaseRule);
+      expect(
+        rule(const <String>['옛가']),
+        SelfAuditResolveTexts.releaseRuleLeftover(const <String>['옛가']),
       );
     });
 
@@ -834,7 +938,10 @@ void main() {
         expect(links(both, both, open: const <String>{'연금저축'}), <String>[
           '연금저축 계좌 실사 하기 aaq://ledger/self-report/2026-10/연금저축',
         ]);
-        expect(links(both, both, open: const <String>{'옛계좌'}), isEmpty);
+        // 🔴 R392 — 대응에서 빠진 계좌의 열린 차이 = 그 계좌의 링크(닫을 길 · 미결 282).
+        expect(links(both, both, open: const <String>{'옛계좌'}), <String>[
+          '옛계좌 계좌 실사 하기 aaq://ledger/self-report/2026-09/옛계좌',
+        ]);
       },
     );
   });
@@ -1018,6 +1125,7 @@ void main() {
         auditGap: const SelfAuditGap('일반', 63),
       );
       final SelfAuditResolveVm v = selfAuditResolveVmOf(
+        leftoverAccounts: const <String>[],
         flagSetAtUtc: DateTime.utc(2026, 9, 1, 0, 30),
         counterLines: counters,
         openDiffs: <StoredLedgerDiff>[
@@ -1095,6 +1203,7 @@ void main() {
           _rows(FixturePaths.m5SelfAuditResolveHeldBlocked).single,
         );
         final SelfAuditResolveVm v = selfAuditResolveVmOf(
+          leftoverAccounts: const <String>[],
           flagSetAtUtc: null,
           counterLines: selfAuditCounterLinesOf(
             operatingMode: OperatingMode.advisory,
@@ -1135,6 +1244,7 @@ void main() {
         _rows(FixturePaths.m5SelfAuditResolveClear).single,
       );
       final SelfAuditResolveVm v = selfAuditResolveVmOf(
+        leftoverAccounts: const <String>[],
         flagSetAtUtc: null,
         counterLines: const <String>[],
         openDiffs: const <StoredLedgerDiff>[],
@@ -1159,6 +1269,7 @@ void main() {
         List<StoredHeldCommand> held = const <StoredHeldCommand>[],
         List<StoredLedgerDiff> diffs = const <StoredLedgerDiff>[],
       }) => selfAuditResolveVmOf(
+        leftoverAccounts: const <String>[],
         flagSetAtUtc: flag,
         counterLines: const <String>[],
         openDiffs: diffs,
@@ -1190,6 +1301,7 @@ void main() {
 
     test('🔴 보관 0 = 무결성 점검 중이어도 막힘 문장 0 · 확정 0(불변식 — 막힘 ⇒ 보관 있음)', () {
       final SelfAuditResolveVm v = selfAuditResolveVmOf(
+        leftoverAccounts: const <String>[],
         flagSetAtUtc: null,
         counterLines: const <String>[],
         openDiffs: const <StoredLedgerDiff>[],
@@ -1208,6 +1320,7 @@ void main() {
     test('🔴 다시 처리할 수 있는지 확인되지 않음(v1.43 K382 · 미결 267) = 확정 0 · 막힘 문장 · 머리도 확정을 약속하지 않는다 · 무결성 중 = 그 문장이 먼저', () {
       SelfAuditResolveVm vm({required bool integrity, int n = 1}) =>
           selfAuditResolveVmOf(
+            leftoverAccounts: const <String>[],
             flagSetAtUtc: null,
             counterLines: const <String>[],
             openDiffs: const <StoredLedgerDiff>[],
@@ -1247,6 +1360,7 @@ void main() {
 
     test('🔴 수동 해제 칸 0 — VM 키 = 계약 13키(해제 · 버림 동작 키 없음)', () {
       final Map<String, Object?> j = selfAuditResolveVmOf(
+        leftoverAccounts: const <String>[],
         flagSetAtUtc: _now,
         counterLines: const <String>[],
         openDiffs: const <StoredLedgerDiff>[],

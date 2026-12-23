@@ -33,7 +33,9 @@ import 'package:core_engine/core_engine.dart'
         SelfReportWireReady,
         SelfReportWireResult,
         SimOpeningCommand,
+        kP0sMappedStrategies,
         maskedLedgerDiffRowOf,
+        selfAuditOpenDiffAccountsOf,
         selfReportAccountsOf,
         selfReportAsOfOf,
         selfReportCashDiffRowsOf,
@@ -44,6 +46,7 @@ import 'package:core_engine/core_engine.dart'
         selfReportDiffRowsOf,
         selfReportLaterMonthOf,
         selfReportLedgerCashOf,
+        selfReportLeftoverAccountsOf,
         selfReportNextAccountOf,
         selfReportQuantityDiffsOf,
         selfReportReceiptOf,
@@ -58,6 +61,7 @@ import 'package:data_sync/data_sync.dart'
         P0sHumanDecision,
         SqliteLeaseGate,
         SqliteLedgerTrustSource,
+        SqliteSelfAuditResolveSource,
         SqliteSelfReportSource,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -167,6 +171,11 @@ class OperatorSelfReport {
   Map<String, String> _accounts() =>
       _rt.humanDecision?.inputs.accountByStrategy ?? const <String, String>{};
 
+  /// 🆕 R392(미결 282) — 열린 자가 보고 차이가 남은 계좌(지금 원장).
+  Set<String> _openDiffAccounts(OperatorView v) => selfAuditOpenDiffAccountsOf(
+    SqliteSelfAuditResolveSource(v.db).openSelfReportDiffs(),
+  );
+
   /// 🔴 세션 열기(K9 — 부른 그 자리에서 동기로 적는다: 화면이 곧바로 구독해도 열린 세션을 본다) · 결과 글자 = 엔진.
   ActionResult start(String actionRunId, Map<String, String> args) {
     final (String m, String alias) = _args(
@@ -181,6 +190,7 @@ class OperatorSelfReport {
       accountAlias: alias,
       operatingMode: v.flags.operatingMode,
       accountByStrategy: _accounts(),
+      openDiffAccounts: _openDiffAccounts(v),
       trustedNowUtc: trusted,
       kr: _rt.calendars.kr,
     );
@@ -239,6 +249,8 @@ class OperatorSelfReport {
     );
   }
 
+  /// 실사 종목 — 🆕 R392 묶인 전략이 없는 계좌(대응에서 빠짐) = 원장에 남은 종목 전부(옛 종목이 그 계좌에 남아 있어도 적을 수 있게 ·
+  /// 견주는 원장 수량은 0 그대로).
   List<SymbolOption> _symbols(
     P0sHumanDecision? human,
     SqliteSelfReportSource src,
@@ -247,7 +259,9 @@ class OperatorSelfReport {
       ? const <SymbolOption>[]
       : selfReportSymbolsOf(
           P0sOpsConfig.of(human.inputs),
-          held: src.heldSleeves(strategies),
+          held: src.heldSleeves(
+            strategies.isEmpty ? kP0sMappedStrategies : strategies,
+          ),
         );
 
   /// 세션 VM(지금) — 부작용 0.
@@ -260,6 +274,7 @@ class OperatorSelfReport {
     );
     final TradeDate? asOf = selfReportAsOfOf(yyyyMm, _rt.calendars.kr);
     final List<String> strategies = selfReportStrategiesOf(accounts, alias);
+    final List<String> mapped = selfReportAccountsOf(accounts);
     SelfReportResult? result;
     if (asOf != null) {
       final Set<String> audited = src.auditedAccounts(asOf);
@@ -277,7 +292,14 @@ class OperatorSelfReport {
                   null
               ? null
               : selfReportNextAccountOf(
-                  accounts: selfReportAccountsOf(accounts),
+                  // 🆕 R392 — 빠졌지만 차이가 남은 계좌 = 대응 계좌 뒤에.
+                  accounts: <String>[
+                    ...mapped,
+                    ...selfReportLeftoverAccountsOf(
+                      accounts: mapped,
+                      openDiffAccounts: _openDiffAccounts(v),
+                    ),
+                  ],
                   current: alias,
                   audited: audited,
                 ),

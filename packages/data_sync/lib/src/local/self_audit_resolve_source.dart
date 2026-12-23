@@ -69,7 +69,8 @@ Map<String, DateTime> _filedAtOf(Map<String, ZeroErrorAudit> audits) =>
 
 /// 🔴 플래그 해제(K321 ④ · 부르는 쪽 트랜잭션 안 — 실사 기록) — 서 있고 대응 계좌 전부가 발동한 날(한국 날) 이후 기준일의 0오차
 /// 실사를 가졌으면 내린다 · 🔴 R291 — 마지막 실사가 차이를 남겼거나 열린 자가 보고 차이가 남은 대응 계좌가 있으면 풀지 않는다 · 🔴 R302 —
-/// 그 0오차 실사를 발동 시각 뒤에 내지 않은 대응 계좌가 있으면 풀지 않는다(미결 268) · 내렸나.
+/// 그 0오차 실사를 발동 시각 뒤에 내지 않은 대응 계좌가 있으면 풀지 않는다(미결 268) · 🔴 R392 — 대응에서 빠진 계좌에 열린 차이가 남았으면
+/// 풀지 않는다(미결 282) · 내렸나.
 bool releaseAdviceLedgerUnverifiedIn(
   Database db, {
   required List<String> accounts,
