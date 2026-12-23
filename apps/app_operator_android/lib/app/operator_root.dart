@@ -114,19 +114,25 @@ class X1EmergencyHost extends ConsumerWidget {
   }
 }
 
-/// 온보딩 내비게이터 — 첫 화면 = `O-00`(셸 링크 화면 · 본문 = 조립 레지스트리).
+/// 온보딩 내비게이터 — 첫 화면 = `O-00`(셸 링크 화면 · 본문 = 조립 레지스트리) · 🆕 R395 시스템 뒤로 = 앞 화면(첫 화면에서만 앱을 내린다).
 class OnboardingHost extends ConsumerWidget {
   /// 만든다.
   const OnboardingHost({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Navigator(
-    key: ref.watch(shellNavigatorKeyProvider),
-    onGenerateInitialRoutes: (NavigatorState _, String _) => <Route<void>>[
-      MaterialPageRoute<void>(
-        builder: (BuildContext _) =>
-            const ShellLinkPage(link: AppRoutes.onboardingStart),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final GlobalKey<NavigatorState> key = ref.watch(shellNavigatorKeyProvider);
+    return NavigatorPopHandler<void>(
+      onPopWithResult: (void _) => unawaited(key.currentState?.maybePop()),
+      child: Navigator(
+        key: key,
+        onGenerateInitialRoutes: (NavigatorState _, String _) => <Route<void>>[
+          MaterialPageRoute<void>(
+            builder: (BuildContext _) =>
+                const ShellLinkPage(link: AppRoutes.onboardingStart),
+          ),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
