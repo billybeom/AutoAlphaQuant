@@ -34,10 +34,11 @@ void main() {
       final TestDefaultBinaryMessenger m =
           tester.binding.defaultBinaryMessenger;
       m.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
-        if (c.method == 'SystemChrome.setSystemUIOverlayStyle') {
-          final Map<Object?, Object?> style =
-              c.arguments as Map<Object?, Object?>;
-          sent.add(style['statusBarIconBrightness']);
+        switch (c.method) {
+          case 'SystemChrome.setSystemUIOverlayStyle':
+            sent.add(
+              (c.arguments as Map<Object?, Object?>)['statusBarIconBrightness'],
+            );
         }
         return null;
       });
