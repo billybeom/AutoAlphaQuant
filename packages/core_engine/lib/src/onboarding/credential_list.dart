@@ -102,9 +102,9 @@ abstract final class LiveCredentialTexts {
   static const String usage = '주문 · 조회';
 
   /// SIM 봉인 · 머리 줄.
-  static const String seal = '모의투자 중 — 주문 경로 봉인됨';
+  static const String seal = '모의투자 중 · 실제 주문 잠김';
   static const String simNotice =
-      '모의투자 중입니다 — 실전 키의 주문 경로는 봉인돼 있습니다. 봉인은 실전 전환 절차에서만 풀립니다.';
+      '모의투자 중입니다. 실전 키로는 주문이 나가지 않게 잠가 두었습니다. 실전 전환 절차를 거쳐야만 풀립니다.';
 
   /// 필수 여부.
   static const String requiredLive = '필수';

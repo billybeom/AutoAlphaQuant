@@ -56,7 +56,7 @@ const String kArchiveSnapshotSlot = 'archive_daily_snapshot';
 /// 원격 아카이브 커밋을 하지 않은 까닭.
 enum ArchivePushSkip {
   /// 리스가 없다(기기 id 없음 · epoch 0).
-  noLease('리스 없음'),
+  noLease('운영 권한 없음'),
 
   /// GITHUB FORK(끈적 · 사람만 해제).
   fork('FORK'),

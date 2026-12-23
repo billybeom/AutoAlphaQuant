@@ -285,7 +285,7 @@ void main() {
       expect(vm.cards[0].rows.single.accountAlias, 'ISA');
       expect(
         vm.cards[1].allocation.trancheStateText,
-        'B 트랜치 3/3 — SMA 신호 3개 점등',
+        'B 매수 신호 3/3: 이동평균 신호 3개 켜짐',
         reason: '기준일(08-28)까지의 수정 종가 — 뒤 봉(08-31 급락)은 넣지 않는다',
       );
     });
@@ -428,7 +428,7 @@ void main() {
     test('개시 뒤 보유 0 = 원화 현금 대기 100% · 모의 밖 = 원천 없음', () {
       open();
       final SleeveAllocationVm a = src().allocation();
-      expect(a.rows.last.bandNoteText, '원화 현금 대기 100.0% — 유휴가 아닙니다');
+      expect(a.rows.last.bandNoteText, '원화 현금 대기 100.0% · 다음 매수에 쓸 돈입니다');
       expect(src().overview().cards, isEmpty, reason: 'H6-1 = 빈 보유 그대로');
       // 🆕 R265 — 실전 원장(실전 개시 판) = 설정은 읽지만 실계좌 현금 원천 없음(트랙 C).
       final Database live = openLocalLedger(

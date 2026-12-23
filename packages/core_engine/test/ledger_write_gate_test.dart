@@ -44,7 +44,7 @@ void main() {
   });
 
   test('글자 = «거부됨 — » 꼴 · 할 일(다시 누르기) · 수치 · 코드 0', () {
-    expect(LedgerWriteGateTexts.closed, startsWith('거부됨 — '));
+    expect(LedgerWriteGateTexts.closed, startsWith('거부됨: '));
     expect(LedgerWriteGateTexts.closed, contains('다시 누르면'));
     expect(LedgerWriteGateTexts.closed, isNot(contains(RegExp(r'\d|LEDGER_'))));
   });

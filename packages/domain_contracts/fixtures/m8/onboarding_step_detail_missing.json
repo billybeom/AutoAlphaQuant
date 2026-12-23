@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "step": null, "missing_label": "이 단계는 지금 목록에 없습니다. 단계 목록에서 다시 고르십시오.", "where_text": null, "how_text": null, "verify": null, "secret_slot_id": null }
+    { "step": null, "missing_label": "이 단계는 지금 목록에 없습니다. 단계 목록에서 다시 고르세요.", "where_text": null, "how_text": null, "verify": null, "secret_slot_id": null }
   ]
 }

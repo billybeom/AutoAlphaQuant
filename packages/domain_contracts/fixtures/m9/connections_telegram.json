@@ -17,7 +17,7 @@
       "rows": [
         {
           "target": "SUPABASE",
-          "label": "미러(Supabase)",
+          "label": "원격 사본(Supabase)",
           "status_code": "OK",
           "status_label": "정상",
           "last_ok_text": "1분 전에 성공",
@@ -32,7 +32,7 @@
         },
         {
           "target": "GITHUB_ARCHIVE",
-          "label": "아카이브(GitHub)",
+          "label": "기록 저장소(GitHub)",
           "status_code": "OK",
           "status_label": "정상",
           "last_ok_text": "오늘 08:40 커밋",

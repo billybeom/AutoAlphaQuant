@@ -15,16 +15,17 @@ import 'watchdog_rows.dart' show kJobWatchdogLabels;
 /// 잡 행 글자(엔진 정본 · 표본 `m9/operations_*` 꼴).
 abstract final class OperationsJobTexts {
   /// 회차 0.
-  static const String neverRan = '아직 돈 적 없음';
+  static const String neverRan = '아직 실행한 적 없음';
 
   /// 실패 한 줄.
-  static const String failedDetail = '다음 회차가 다시 돕니다. 이어서 실패하면 감시 보드에서 확인하십시오.';
+  static const String failedDetail =
+      '다음 시간에 다시 실행합니다. 또 실패하면 작업 감시 화면에서 확인하세요.';
 
   /// 상태 글자.
   static String state(JobRunStatus? s) => switch (s) {
     null => '아직 없음',
     JobRunStatus.success => '성공',
-    JobRunStatus.late => '지연 — 성공',
+    JobRunStatus.late => '지연: 성공',
     JobRunStatus.failed => '실패',
     JobRunStatus.holiday => '휴장',
   };
@@ -46,7 +47,7 @@ String _grace(Duration g) =>
 
 /// 잡 줄의 일정 글자(«평일 09:10 · 유예 1시간»).
 String operationsScheduleTextOf(JobSpec s, {Duration? grace}) =>
-    '${_cadence(s.cadence)} ${_hm(s.kstTime)} · 유예 ${_grace(grace ?? s.grace)}';
+    '${_cadence(s.cadence)} ${_hm(s.kstTime)} · 허용 지연 ${_grace(grace ?? s.grace)}';
 
 /// 한국 시각 글자 — 같은 한국 날 = «오늘» · 다음 날 = «내일» · 그 밖 = «M월 d일».
 String operationsWhenText(DateTime atUtc, DateTime nowUtc) {
@@ -110,7 +111,7 @@ JobRow _row(
       null => OperationsJobTexts.neverRan,
       JobRunStatus.success || JobRunStatus.late => '$when 끝남',
       JobRunStatus.failed => '$when 실패',
-      JobRunStatus.holiday => '$when — 휴장이라 본체를 돌리지 않았습니다',
+      JobRunStatus.holiday => '$when: 휴장일이라 작업하지 않았습니다',
     },
     statusCode: st?.wire ?? 'NONE',
     stateLabel: OperationsJobTexts.state(st),

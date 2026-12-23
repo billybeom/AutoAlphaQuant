@@ -236,7 +236,7 @@ void main() {
       (due.grade, due.consequenceLine, due.actionDeepLink),
       (
         LedgerTrustGrade.selfReported,
-        '마지막 실사 후 31일 경과 — 이번 달 실사 1회로 등급이 유지됩니다',
+        '마지막 잔고 점검 후 31일이 지났습니다. 이번 달에 한 번 점검하면 등급이 유지됩니다.',
         _l3Aug,
       ),
     );

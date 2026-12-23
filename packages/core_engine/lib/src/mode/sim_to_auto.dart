@@ -52,29 +52,33 @@ enum SimLedgerFate {
 /// simToAuto 7단계(05 :510 차례).
 enum SimToAutoStep {
   /// 1 모의 체험 확인.
-  trial('SIM_TO_AUTO_S1', '모의 체험 확인', '체험 5항목을 채웠는지 엔진이 확인합니다'),
+  trial('SIM_TO_AUTO_S1', '모의 체험 확인', '체험 5항목을 채웠는지 앱이 확인합니다'),
 
   /// 2 골든 벡터 자가검사.
-  goldenVector('SIM_TO_AUTO_S2', '계산 자가검사', '실전과 같은 계산인지 골든 벡터로 다시 확인합니다'),
+  goldenVector(
+    'SIM_TO_AUTO_S2',
+    '계산 자가 검사',
+    '정답을 아는 예제를 풀어 앱의 계산이 맞는지 다시 확인합니다',
+  ),
 
   /// 3 실전 키 등록 · 조회 검증.
-  liveKeys('SIM_TO_AUTO_S3', '실전 키 확인', '실전 키를 등록하고 조회만으로 확인합니다 — 주문은 내지 않습니다'),
+  liveKeys('SIM_TO_AUTO_S3', '실전 키 확인', '실전 키를 등록하고 조회만으로 확인합니다. 주문은 내지 않습니다.'),
 
   /// 4 계좌 연결.
-  accounts('SIM_TO_AUTO_S4', '계좌 연결', '전략 넷이 모두 실전 계좌에 연결됐는지 확인합니다'),
+  accounts('SIM_TO_AUTO_S4', '계좌 연결', '네 가지 전략이 모두 실전 계좌에 연결됐는지 확인합니다'),
 
   /// 5 모의 기록 보관 · 지움.
   simLedger(
     'SIM_TO_AUTO_S5',
     '모의 기록 처리',
-    '모의 기록을 보관할지 지울지 고릅니다 — 실전 원장에는 남지 않습니다',
+    '모의 기록을 보관할지 지울지 고릅니다. 실전 장부에는 남지 않습니다.',
   ),
 
   /// 6 생체 확인.
-  biometric('SIM_TO_AUTO_S6', '생체 확인', '생체 확인 1회로 전환을 시작합니다'),
+  biometric('SIM_TO_AUTO_S6', '생체 인증', '생체 인증을 한 번 하면 전환이 시작됩니다'),
 
   /// 7 냉각 24시간.
-  cooling('SIM_TO_AUTO_S7', '24시간 냉각', '생체 확인 뒤 24시간을 기다립니다 — 건너뛸 수 없습니다');
+  cooling('SIM_TO_AUTO_S7', '24시간 대기', '생체 인증 뒤 24시간을 기다립니다. 건너뛸 수 없습니다.');
 
   const SimToAutoStep(this.stepId, this.title, this.whyLine);
 
@@ -291,7 +295,7 @@ SimToAutoCommitWindow simToAutoCommitWindow({
       allowed: false,
       roundSession: null,
       sessionsBeforeRound: 0,
-      label: '달력 범위 밖이라 확정하지 않습니다',
+      label: '앱에 담긴 거래일 달력의 범위를 벗어나 확정하지 않습니다',
     );
   }
   int count = 0;
@@ -307,7 +311,7 @@ SimToAutoCommitWindow simToAutoCommitWindow({
     sessionsBeforeRound: count,
     label: ok
         ? '정기 리밸런싱 $round 전 관찰 가능 $count거래일'
-        : '정기 리밸런싱 $round 전에 관찰 $n거래일을 채울 수 없습니다 — $round 09:10 뒤에 확정할 수 있습니다',
+        : '정기 리밸런싱 $round 전에 관찰 $n거래일을 채울 수 없습니다. $round 09:10 뒤에 확정할 수 있습니다.',
   );
 }
 
@@ -351,7 +355,9 @@ SimToAutoReport judgeSimToAuto(
       ? SimToAutoStepResult(
           SimToAutoStep.trial,
           GateState.pass,
-          tr.needsWarning ? '체험 완료 — 월말 리밸런싱은 아직이라 경고 후 진행합니다' : '체험 5항목 완료',
+          tr.needsWarning
+              ? '체험 완료: 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다'
+              : '체험 5항목 완료',
         )
       : SimToAutoStepResult(
           SimToAutoStep.trial,
@@ -362,8 +368,8 @@ SimToAutoReport judgeSimToAuto(
   final SimToAutoStepResult s2 = _port(
     SimToAutoStep.goldenVector,
     f.goldenVectorPassed,
-    passLabel: '골든 벡터 통과',
-    failLabel: '골든 벡터가 맞지 않습니다 — 실전으로 옮기지 않습니다',
+    passLabel: '계산 자가 검사 통과',
+    failLabel: '계산 결과가 정답과 달라 실전으로 옮기지 않습니다',
     failCode: SimToAutoCodes.goldenVectorFailed,
   );
   final SimToAutoStepResult s3 = _port(
@@ -393,7 +399,7 @@ SimToAutoReport judgeSimToAuto(
     SimLedgerFate.keep => const SimToAutoStepResult(
       SimToAutoStep.simLedger,
       GateState.pass,
-      '모의 기록을 앱 밖 보관본으로 남깁니다',
+      '모의 기록을 앱 밖에 파일로 보관합니다',
     ),
     SimLedgerFate.discard => const SimToAutoStepResult(
       SimToAutoStep.simLedger,
@@ -413,12 +419,12 @@ SimToAutoReport judgeSimToAuto(
       ? const SimToAutoStepResult(
           SimToAutoStep.biometric,
           GateState.unknown,
-          '생체 확인 전',
+          '생체 인증 전',
         )
       : SimToAutoStepResult(
           SimToAutoStep.biometric,
           GateState.pass,
-          '생체 확인 ${kstMinuteText(opened)}',
+          '생체 인증 ${kstMinuteText(opened)}',
         );
   final DateTime? coolEnd = opened?.add(kHandoverCooling);
   final DateTime? deadline = coolEnd?.add(kHandoverCommitWindow);
@@ -427,7 +433,7 @@ SimToAutoReport judgeSimToAuto(
     s7 = const SimToAutoStepResult(
       SimToAutoStep.cooling,
       GateState.unknown,
-      '생체 확인 뒤 시작합니다',
+      '생체 인증 뒤 시작합니다',
     );
   } else if (now == null) {
     s7 = const SimToAutoStepResult(
@@ -440,21 +446,21 @@ SimToAutoReport judgeSimToAuto(
     s7 = const SimToAutoStepResult(
       SimToAutoStep.cooling,
       GateState.block,
-      '확정 기한이 지났습니다 — 처음부터 다시 진행해 주세요',
+      '확정 기한이 지났습니다. 처음부터 다시 진행해 주세요.',
       SimToAutoCodes.sessionExpired,
     );
   } else if (now.isBefore(coolEnd!)) {
     s7 = SimToAutoStepResult(
       SimToAutoStep.cooling,
       GateState.block,
-      '냉각 중 — ${kstMinuteText(coolEnd)} 이후 확정할 수 있습니다',
+      '대기 중입니다. ${kstMinuteText(coolEnd)} 이후 확정할 수 있습니다.',
       SimToAutoCodes.cooling,
     );
   } else {
     s7 = SimToAutoStepResult(
       SimToAutoStep.cooling,
       GateState.pass,
-      '냉각 끝 — ${kstMinuteText(deadline)} 전까지 확정하세요',
+      '대기가 끝났습니다. ${kstMinuteText(deadline)} 전까지 확정하세요.',
     );
   }
   final List<SimToAutoStepResult> steps = <SimToAutoStepResult>[
@@ -488,13 +494,13 @@ SimToAutoReport judgeSimToAuto(
       ? SimToAutoCodes.commitWindow
       : null;
   final String headline = code == null
-      ? '확정할 수 있습니다 — 확정하면 실전 관찰(주문 0)부터 시작합니다'
+      ? '확정할 수 있습니다. 확정하면 먼저 주문 없이 실전 계좌를 관찰합니다.'
       : code == SimToAutoCodes.safetyBlock
-      ? '킬스위치 · 주문 차단 플래그가 있어 확정하지 않습니다'
+      ? '킬스위치나 주문 차단이 켜져 있어 확정하지 않습니다'
       : code == SimToAutoCodes.commitWindow
       ? window!.label
       : firstOpen != null
-      ? '${firstOpen.step.title} — ${firstOpen.label}'
+      ? '${firstOpen.step.title}: ${firstOpen.label}'
       : '시각을 확인할 수 없어 확정하지 않습니다';
   return SimToAutoReport(
     applicable: true,

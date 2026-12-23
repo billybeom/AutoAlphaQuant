@@ -25,7 +25,7 @@
         "deposit_amount_text": "10만원",
         "allocations": [
           { "sleeve": "A", "label": "A · 국내 지수 ETF", "amount": "20000", "amount_text": "2만원", "account_alias": "연금저축" },
-          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "routing_reason_text": "해외 ETF 는 연금저축 계좌에서 삽니다(과세 이연)." },
+          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "routing_reason_text": "해외 ETF는 연금저축 계좌에서 삽니다(과세 이연)." },
           { "sleeve": "C", "label": "C · 방어 자산", "amount": "32000", "amount_text": "3만 2천원", "account_alias": "일반" }
         ],
         "pension_limit_consumed": "620000",
@@ -35,7 +35,7 @@
           "deadline_text": "올해 납입 마감(12월 31일)까지 122일 남았습니다."
         },
         "residual_krw_cash": "6000",
-        "residual_krw_cash_text": "6천원은 원화 현금으로 대기합니다(다음 리밸런싱 재원).",
+        "residual_krw_cash_text": "6천원은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).",
         "order_drafts_title": "주문 초안",
         "order_drafts": [
           {
@@ -99,7 +99,7 @@
             ]
           }
         ],
-        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결 후 브로커 원장으로 대체됩니다." },
+        "costs": { "commission": "128", "tax": "0", "total": "128", "total_text": "약 128원", "source": "ESTIMATED", "source_label": "추정치", "basis_note": "수수료·세금은 접수 전 추정치이며 체결되면 증권사에 기록된 금액으로 바뀝니다." },
         "preview_notice": "미리보기입니다. 실제 입금이 확인되면 다시 계산합니다.",
         "warning_lines": [],
         "funding_steps": null

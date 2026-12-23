@@ -28,7 +28,7 @@ void main() {
       t,
       SupabaseSqlField(sql: () => sql, copy: (String s) async => copied.add(s)),
     );
-    expect(find.text('SQL 전문 · 판 ${sql.edition}'), findsOneWidget);
+    expect(find.text('SQL 전체 · 버전 ${sql.edition}'), findsOneWidget);
     expect(find.text(SupabaseSqlLabels.guide), findsOneWidget);
     expect(find.text(SupabaseSqlLabels.pc), findsOneWidget);
     expect(find.byKey(const Key('m4-supabase-sql-note')), findsNothing);

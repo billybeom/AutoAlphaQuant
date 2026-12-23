@@ -1163,7 +1163,7 @@ void main() {
       expect(inScreen('모의투자'), findsWidgets);
       expect(inScreen('등록 전'), findsWidgets);
       expect(inScreen('슬리브 A'), findsOneWidget);
-      expect(inScreen('미지정 — 이 슬리브의 주문은 내지 않습니다.'), findsNWidgets(3));
+      expect(inScreen('계좌를 정하지 않았습니다. 이 슬리브의 주문은 내지 않습니다.'), findsNWidgets(3));
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       disposed = true;
@@ -1404,7 +1404,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.text('서약 첫 판을 저장했습니다.'), findsOneWidget);
+      expect(find.text('첫 서약을 저장했습니다.'), findsOneWidget);
       expect(
         files.sim.select('SELECT COUNT(*) AS n FROM pledge').first['n'],
         1,
@@ -1435,8 +1435,8 @@ void main() {
     expect(find.byKey(const Key('s01-placeholder')), findsNothing);
     Finder inScreen(String t) =>
         find.descendant(of: screen, matching: find.text(t));
-    expect(inScreen('골든벡터 판정 보류'), findsOneWidget);
-    expect(inScreen('무결성 자가진단'), findsWidgets);
+    expect(inScreen('계산 검사 판정 보류'), findsOneWidget);
+    expect(inScreen('장부 자가 진단'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     disposed = true;
@@ -1671,7 +1671,7 @@ void main() {
         '현재 낙폭 −3.0%',
         '최대 낙폭 −5.0%',
         DrawdownContextTexts.tuw(1),
-        '드로다운 기준 2026-12-18',
+        '낙폭 기준 2026-12-18',
       ]) {
         expect(
           find.descendant(of: screen, matching: find.textContaining(t)),
@@ -2235,7 +2235,7 @@ void main() {
       expect(
         find.descendant(
           of: board,
-          matching: find.text('막힌 것 3 — 킬스위치 · 대사 불일치 · 재개 점검'),
+          matching: find.text('막힌 것 3: 킬스위치 · 잔고 불일치 · 재개 점검'),
         ),
         findsOneWidget,
       );
@@ -2354,7 +2354,7 @@ void main() {
           'NORMAL',
           'R8',
           '{"executed":1,"expired":1,"superseded":0,"blocked":1,"unrecoverable":0}',
-          '2거래일 미실행: 재판정 1 / 만료 1 / 대체 0 / 차단 1 / 복구 불가 0. 주문은 다음 주문 회차가 냅니다.',
+          '2거래일 미실행: 재판정 1 / 만료 1 / 대체 0 / 차단 1 / 복구할 수 없음 0. 주문은 다음 주문 시간에 나갑니다.',
         ],
       );
       for (final (int seq, String work, String reason, String verdict)
@@ -2418,7 +2418,7 @@ void main() {
         find.descendant(
           of: gate,
           matching: find.text(
-            '2거래일 미실행: 재판정 1 / 만료 1 / 대체 0 / 차단 1 / 복구 불가 0. 주문은 다음 주문 회차가 냅니다.',
+            '2거래일 미실행: 재판정 1 / 만료 1 / 대체 0 / 차단 1 / 복구할 수 없음 0. 주문은 다음 주문 시간에 나갑니다.',
           ),
         ),
         findsOneWidget,
@@ -2638,7 +2638,7 @@ void main() {
     Finder inScreen(String t) =>
         find.descendant(of: screen, matching: find.text(t));
     expect(inScreen('이 폰(운영)'), findsWidgets);
-    expect(inScreen('유효 — 이 폰 단독 리스(모의)'), findsOneWidget);
+    expect(inScreen('유효 · 이 폰이 혼자 운영(모의)'), findsOneWidget);
     expect(inScreen('연결된 조회 전용 기기가 없습니다.'), findsOneWidget);
     // 🔴 S06 = 캡처 막기 라우트(R107 · QR 자리가 생길 화면).
     expect(rt.secure.depth, greaterThan(0));
@@ -2665,8 +2665,8 @@ void main() {
     Finder inScreen(String t) =>
         find.descendant(of: screen, matching: find.text(t));
     expect(inScreen('증권사 연결(모의투자)'), findsOneWidget);
-    expect(inScreen('미러(Supabase)'), findsOneWidget);
-    expect(inScreen('아카이브(GitHub)'), findsOneWidget);
+    expect(inScreen('원격 사본(Supabase)'), findsOneWidget);
+    expect(inScreen('기록 저장소(GitHub)'), findsOneWidget);
     expect(inScreen('생존 신호(healthchecks)'), findsOneWidget);
     // 증권사 행 = S02 등록 → 연다(링크 = 셸이 쓰는 레지스트리).
     await tester.tap(inScreen('증권사 연결(모의투자)'));
@@ -2843,7 +2843,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await settle();
       expect(find.byType(RunbookDetail), findsOneWidget);
-      expect(find.text('증권사 앱키를 새 폰의 키 금고에 다시 넣습니다.'), findsOneWidget);
+      expect(find.text('증권사 앱키를 새 폰의 보안 저장소에 다시 넣습니다.'), findsOneWidget);
       expect(find.byKey(const Key('d02-missing')), findsNothing);
       // 🆕 E11q-d1b — 키 유출 런북 = 원고 단계(먼저 멈춘다) · «준비 중» 문장 0.
       await open(tester, 'aaq://ops/runbooks/secret-leak');
@@ -2866,7 +2866,7 @@ void main() {
       await settle();
       expect(find.byType(HandbookContents), findsOneWidget);
       expect(find.text('① 전략 구조'), findsOneWidget);
-      await tester.tap(find.text('슬리브 B — 해외 지수·금 ETF'));
+      await tester.tap(find.text('슬리브 B: 해외 지수·금 ETF'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await settle();
@@ -2879,7 +2879,7 @@ void main() {
       // 🆕 E11q-d1b — 목차 ④ 안전장치 = 원고 쪽(탭 링크).
       await open(tester, 'handbook://safety');
       await settle();
-      expect(find.text('④ 안전장치 설명'), findsWidgets);
+      expect(find.text('④ 안전장치'), findsWidgets);
       expect(find.text(HandbookTexts.preparingLabel), findsNothing);
       // 엔진 사유 칩의 handbook 링크(보유 «월말 리밸런싱») = 원고 없는 앵커 → 엔진 문장(자리표시자 아님).
       await open(tester, 'handbook://rebalance/monthly');
@@ -2912,7 +2912,7 @@ void main() {
       expect(home, findsOneWidget);
       Finder inHome(String t) =>
           find.descendant(of: home, matching: find.text(t));
-      expect(inHome('모의 · 내부 가상 체결 · 자동 매매'), findsOneWidget);
+      expect(inHome('모의 · 앱 안에서 가상 체결 · 자동 매매'), findsOneWidget);
       // 🆕 R196 — 키 4벌(실전 · ISA · 연금저축 = SIM 봉인 INFO · 모의 = 필수 미등록 ACT).
       expect(inHome('4벌 중 1벌 확인 필요'), findsOneWidget);
       expect(inHome('모의 · 자동 매매'), findsOneWidget);
@@ -2994,7 +2994,7 @@ void main() {
       final Finder home = find.byType(SettingsHome);
       final Finder card = find.descendant(
         of: home,
-        matching: find.text('규칙 변경 게이트'),
+        matching: find.text('규칙 변경 화면'),
       );
       await tester.scrollUntilVisible(
         card,
@@ -3090,7 +3090,7 @@ void main() {
 
       // 런북 목록(D-02) → 상세 → 뒤로 → 긴급 카드(D-03 — 이 목록이 유일한 출처).
       expect(find.byType(RunbookList), findsNothing);
-      await tapCard('런북 목록');
+      await tapCard('대응 절차 목록');
       expect(find.byType(RunbookList), findsOneWidget);
       await tester.tap(find.text('운영 폰을 잃어버렸거나 고장 났을 때'));
       await settle();
@@ -3106,7 +3106,7 @@ void main() {
       // 핸드북 목차(B-01) → 쪽(B-02).
       await tapCard('핸드북');
       expect(find.byType(HandbookContents), findsOneWidget);
-      await tester.tap(find.text('슬리브 B — 해외 지수·금 ETF'));
+      await tester.tap(find.text('슬리브 B: 해외 지수·금 ETF'));
       await settle();
       expect(find.byType(HandbookPageView), findsOneWidget);
       await back(find.byType(HandbookPageView));

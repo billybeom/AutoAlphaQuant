@@ -152,7 +152,7 @@ void main() {
       }
       expect(s.noticeLine, disc['notice_line']);
       expect(s.decisionId, 'JD-DISCRETION-0011223344556677');
-      expect(s.asOf.label, '저널 기준 2026-08-31');
+      expect(s.asOf.label, '일지 기준 2026-08-31');
     });
 
     test('재량 새 행 = 서약 줄 · 재량 칩 · 배지 «n회째»(표본 글자) · 신뢰 시각 모름 = 머리만 · 소진', () {
@@ -226,7 +226,7 @@ void main() {
       );
       expect(r.pledgeLines, recon['pledge_lines']);
       expect(r.deviation.kindCode, 'RECON_CLEAR');
-      expect(r.deviation.label, '사전 저널을 채워야 하는 이탈');
+      expect(r.deviation.label, '사전 일지를 써야 하는 규칙 이탈');
       expect(r.contextChips, isEmpty);
       final JournalDraftFormSpec iv = journalDraftFormSpecOf(
         const JournalDraftFill(

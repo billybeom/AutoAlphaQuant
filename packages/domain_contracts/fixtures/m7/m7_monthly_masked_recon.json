@@ -63,7 +63,7 @@
           "code": "D1_REGIME_SWITCHES",
           "order": 6,
           "section_code": "D",
-          "title": "국면 전환 횟수",
+          "title": "시장 상태가 바뀐 횟수",
           "value_text": "이번 달 1회"
         },
         {
@@ -71,8 +71,8 @@
           "order": 7,
           "section_code": "D",
           "title": "슬리브 배분 현황",
-          "value_text": "회계 기준 A 20.0%? · B 42.0%? · C 32.0%? / 엔진 열 기준 A 24.0%?",
-          "note_text": "브로커 원장과 어긋난 종목이 있어 비중이 미확정입니다."
+          "value_text": "회계 기준 A 20.0%? · B 42.0%? · C 32.0%? / 앱 열 기준 A 24.0%?",
+          "note_text": "증권사 잔고와 다른 종목이 있어 비중을 아직 확정하지 못했습니다."
         },
         {
           "code": "D3_EXECUTION",
@@ -94,7 +94,7 @@
           "order": 10,
           "section_code": "E",
           "title": "전략 상태",
-          "value_text": "정상 · 차단 플래그 없음"
+          "value_text": "정상 · 차단 표시 없음"
         },
         {
           "code": "F1_SCORING_2X2",
@@ -107,24 +107,24 @@
           "code": "G1_SAMPLE_NOTICE",
           "order": 12,
           "section_code": "G",
-          "title": "표본 고지",
-          "value_text": "관측 표본은 24개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다."
+          "title": "기록 기간 안내",
+          "value_text": "기록이 24개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다."
         },
         {
           "code": "G2_OPS_RAMP",
           "order": 13,
           "section_code": "G",
-          "title": "운영 램프 단계",
-          "value_text": "운영 램프 L3"
+          "title": "투자 규모 단계",
+          "value_text": "투자 규모 단계 L3"
         }
       ],
-      "goal_line": "목표 경로 대비 앞서 있습니다. 앞으로의 약속은 아닙니다.",
+      "goal_line": "목표 경로보다 앞서 있습니다. 앞으로도 그렇다는 뜻은 아닙니다.",
       "disclosure_view_count_text": "이번 달 2번 열어 보셨습니다",
       "trust": {
         "grade": "DRIFTING",
         "level": "WATCH",
-        "label": "어긋남 확인 중",
-        "consequence_line": "브로커 원장과 수량이 어긋난 종목이 있습니다.",
+        "label": "차이 확인 중",
+        "consequence_line": "증권사 기록과 수량이 어긋난 종목이 있습니다.",
         "action_deep_link": "aaq://m5/block-board"
       },
       "as_of": {

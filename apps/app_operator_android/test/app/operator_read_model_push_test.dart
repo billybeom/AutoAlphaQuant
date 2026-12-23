@@ -193,7 +193,7 @@ class _Performance extends UnimplementedPerformanceRepository {
   @override
   Future<MonthlyReport> monthlyReport(String yyyyMm) async {
     _monthCalls.add(yyyyMm);
-    if (yyyyMm == _badMonth) throw StateError('무결성 점검 중');
+    if (yyyyMm == _badMonth) throw StateError('장부 점검 점검 중');
     return MonthlyReport.fromJson(_rows('m7/m7_monthly_2026_08.json').first)
         .copyWith(yyyyMm: yyyyMm);
   }
@@ -1026,7 +1026,7 @@ void main() {
         );
       }
       expect(JournalTexts.filteredEmpty, '조건에 맞는 기록이 없습니다');
-      expect(JournalTexts.rebalanceEmpty, '이 회차에 묶인 기록이 없습니다');
+      expect(JournalTexts.rebalanceEmpty, '이 회차의 기록이 없습니다');
     },
   );
 

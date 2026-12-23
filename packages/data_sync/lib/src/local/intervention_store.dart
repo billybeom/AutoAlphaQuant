@@ -23,7 +23,10 @@ import 'discretion_store.dart' show SqliteDiscretionStore;
 const String kInterventionCommandKind = 'INTERVENTION_STEP';
 
 const String _executed = '실행됨';
-const String _executedClosed = '실행됨 — 세션 닫힘';
+const String _executedClosed = '실행됨: 세션 닫힘';
+
+/// 문체 정리 전 앱이 원장에 남긴 글자 — 같은 명령을 다시 받을 때 옛 행도 읽는다.
+const String _legacyExecutedClosed = '실행됨 — 세션 닫힘';
 
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
 
@@ -191,7 +194,7 @@ class SqliteInterventionStore {
       rejectCode == null ? 'EXECUTED' : 'REJECTED',
       rejectCode == null
           ? (closed ? _executedClosed : _executed)
-          : '거부됨 — $rejectCode',
+          : '거부됨: $rejectCode',
       rejectCode,
       decisionId,
       digest,
@@ -237,7 +240,10 @@ class SqliteInterventionStore {
         executed: again.first['state'] == 'EXECUTED',
         replayed: true,
         reasonCode: again.first['reject_reason_code'] as String?,
-        closed: again.first['state_label'] == _executedClosed,
+        closed: const <String>{
+          _executedClosed,
+          _legacyExecutedClosed,
+        }.contains(again.first['state_label']),
       );
     }
     final DateTime? now = _trusted.trustedNowUtc()?.toUtc();

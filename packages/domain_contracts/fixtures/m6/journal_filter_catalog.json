@@ -39,29 +39,29 @@
         },
         {
           "status": "PREVENTED",
-          "label": "이중 발주 차단"
+          "label": "중복 주문 차단"
         },
         {
           "status": "REVERSED",
-          "label": "상쇄됨"
+          "label": "취소됨"
         },
         {
           "status": "RESTATED",
-          "label": "재기재됨"
+          "label": "다시 적음"
         }
       ],
       "origin_options": [
         {
           "origin": "BROKER",
-          "label": "브로커 체결만"
+          "label": "증권사 체결만"
         },
         {
           "origin": "MANUAL",
-          "label": "수기 기록만"
+          "label": "직접 기록만"
         },
         {
           "origin": "BROKER_RECOVERED",
-          "label": "브로커 복구만"
+          "label": "증권사 복구만"
         }
       ],
       "symbol_options": [

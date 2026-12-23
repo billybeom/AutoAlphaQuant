@@ -322,7 +322,7 @@ void main() {
       );
       expect(r.level, UiLevel.blocked);
       expect(r.reasonCode, 'HEALTHCHECKS_UNAUTHORIZED');
-      expect(r.headline, '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.');
+      expect(r.headline, '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하세요.');
       expect(store().lastRecord('o_10')!.failureReasonCode, r.reasonCode);
       expect(state('o_10'), StepState.failed);
       expect(await vault.ids(), isEmpty);
@@ -426,7 +426,7 @@ void main() {
         args: _ntfArgs,
       );
       expect(r.level, UiLevel.ok);
-      expect(r.headline, '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르십시오.');
+      expect(r.headline, '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.');
       expect(state('o_09'), StepState.inProgress);
       expect(hc.checks[testSlug('sim-auto')]!.status, 'down');
       expect(hc.log.first, 'CHANNELS');
@@ -453,7 +453,7 @@ void main() {
       expect(r.id, SettingsActionId.notifyTestConfirm);
       expect(r.level, UiLevel.blocked);
       expect(r.reasonCode, NotifyTestResultCodes.testNotSent);
-      expect(r.headline, '보낸 시험 알림이 없습니다. 시험 알림을 먼저 보내십시오.');
+      expect(r.headline, '보낸 시험 알림이 없습니다. 시험 알림을 먼저 보내세요.');
       expect(hc.log, isEmpty);
       expect(state('o_09'), isNull);
     });
@@ -482,7 +482,7 @@ void main() {
       hc.down = true;
       final ActionResult r = await a.run(SettingsActionId.notifyTestConfirm);
       expect(r.level, UiLevel.watch);
-      expect(r.headline, '연결되지 않았습니다. 망을 확인한 뒤 다시 누르십시오.');
+      expect(r.headline, '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 누르세요.');
       expect(state('o_09'), StepState.inProgress);
     });
   });

@@ -34,28 +34,28 @@ abstract final class SecretLabels {
   static const String paste = '붙여넣기';
 
   /// 클립보드 비었음.
-  static const String clipboardEmpty = '클립보드가 비어 있습니다 — 값을 복사한 뒤 다시 누르세요.';
+  static const String clipboardEmpty = '클립보드가 비어 있습니다. 값을 복사한 뒤 다시 누르세요.';
 
   /// 안내(늘).
   static const String guide =
-      '값은 붙여넣기로만 받습니다 · 클립보드는 60초 뒤 비웁니다 · 저장은 «검증» 이 통과한 뒤에만 합니다.';
+      '값은 붙여넣기로만 입력할 수 있습니다. 복사한 값은 60초 뒤 클립보드에서 지웁니다. «검증»에 성공해야 저장됩니다.';
 
   /// 상품코드 접두.
   static const String productPrefix = '상품 ';
 
   /// 거부 사유.
   static String problem(KisPasteProblem p) => switch (p) {
-    KisPasteProblem.empty => '비어 있습니다 — 값을 복사한 뒤 다시 누르세요.',
-    KisPasteProblem.whitespace => '빈칸 · 줄바꿈 · 따옴표가 섞였습니다 — 그 값만 다시 복사하세요.',
+    KisPasteProblem.empty => '비어 있습니다. 값을 복사한 뒤 다시 누르세요.',
+    KisPasteProblem.whitespace => '빈칸, 줄바꿈, 따옴표가 섞여 있습니다. 그 값만 다시 복사하세요.',
     KisPasteProblem.foreignKey =>
-      '다른 서비스의 키 꼴입니다 — KIS Developers 의 값을 붙여넣으세요.',
-    KisPasteProblem.notAppKey => '앱키 꼴이 아닙니다(영숫자 16자 이상) — 붙여넣기를 확인하세요.',
+      '다른 서비스의 키로 보입니다. KIS Developers에서 받은 값을 붙여 넣으세요.',
+    KisPasteProblem.notAppKey => '앱키 형식이 아닙니다(영문·숫자 16자 이상): 붙여넣기를 확인하세요.',
     KisPasteProblem.notAccount => '계좌번호는 숫자 8자리입니다(예 12345678 또는 12345678-01).',
     // 🆕 R262(A-2) — 실전 칸 = 위탁(01)만 · 🔵 R387 연금저축(22) = 제 카드.
     KisPasteProblem.notGeneralProduct => '이 칸에는 일반 위탁 계좌번호를 넣습니다(예 12345678 또는 12345678-01). 연금저축(-22)은 연금저축 카드에 따로 넣으세요.',
     // 🆕 R387(01 §66).
     KisPasteProblem.notPensionProduct =>
-      '이 칸에는 연금저축(개인연금) 계좌번호를 넣습니다. 끝의 -22 까지 붙여넣으세요(예 12345678-22).',
+      '이 칸에는 연금저축(개인연금) 계좌번호를 넣습니다. 끝의 -22까지 붙여넣으세요(예 12345678-22).',
   };
 }
 

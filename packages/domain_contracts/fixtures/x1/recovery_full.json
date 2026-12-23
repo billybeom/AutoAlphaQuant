@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 공백이 너무 길어 기록을 이어 붙일 수 없습니다 — 잔고를 이어받아 새로 시작합니다",
+      "headline": "(합성) 멈춘 기간이 너무 길어 기록을 이어 붙일 수 없습니다. 현재 잔고를 넘겨받아 새로 시작합니다.",
       "level": "BLOCKED",
       "reason_code": "X1_RECOVERY_FULL",
       "kind_label": "(합성) 비상 이전",
@@ -23,10 +23,10 @@
       "fencing": null,
       "reissue": [],
       "scan_slot_id": null,
-      "restore": { "headline": "(합성) 백업을 복원했습니다", "level": "OK", "code": null, "lines": ["(합성) 백업 08-31 18:00 · 스키마 판 7 · 해시 판 2 · epoch 4"], "chain_hash_text": "3f9a1c07" },
+      "restore": { "headline": "(합성) 백업을 복원했습니다", "level": "OK", "code": null, "lines": ["(합성) 백업 08-31 18:00 · 장부 버전 7 · 확인값 버전 2 · 운영 번호 4"], "chain_hash_text": "3f9a1c07" },
       "steps": [],
       "gate": null,
-      "restart_link": { "label": "(합성) 잔고를 이어받아 새로 시작하기", "deep_link": "aaq://onboarding/restart" },
+      "restart_link": { "label": "(합성) 현재 잔고로 새로 시작하기", "deep_link": "aaq://onboarding/restart" },
       "window_text": null,
       "notice_text": null,
       "done_label": null,

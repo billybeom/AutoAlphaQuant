@@ -207,7 +207,7 @@ void main() {
       expect(
         (r.coolingText, r.stateLabel, r.level, r.approveLabel),
         (
-          '서버 시각을 확인하지 못했습니다 — 01-09 10:05 이후 승인',
+          '서버 시각을 확인하지 못했습니다. 01-09 10:05 이후 승인',
           RuleChangeGateTexts.stateTimeUnknown,
           UiLevel.watch,
           null,

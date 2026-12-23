@@ -62,10 +62,10 @@ abstract final class JournalLabels {
   // ── 🆕 R2 — J-2 거래 상세 ─────────────────────────────────────────────────
 
   /// 결정 당시 스냅샷 접이식 제목.
-  static const String decisionSnapshot = '결정 당시 스냅샷';
+  static const String decisionSnapshot = '결정 당시 기록';
 
   /// 임계값 대조 표 제목.
-  static const String thresholdCompare = '트리거 값 vs 사전 등록 임계값';
+  static const String thresholdCompare = '실제 값과 미리 정한 기준값 비교';
 
   /// 거부 추적 접이식 제목.
   static const String rejectTrace = '검사 기록';

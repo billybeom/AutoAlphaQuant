@@ -186,7 +186,7 @@ void main() {
     );
     _same(vm, fx, headline: false);
     // 🔵 R185 — 브레이커 머리 = 사다리 지금 단 조치(설정 한 원천 · P0S 에 없는 새틀라이트를 말하지 않는다).
-    expect(vm.headline, '서킷브레이커 정지 단계 — 신규 주문 전면 중단 · 보유 유지 · 자동 청산 없음');
+    expect(vm.headline, '서킷브레이커 정지 단계: 새 주문 모두 중단 · 보유 유지 · 자동 매도 없음');
     _invariants(vm);
     // 자격 없음 · 본문 없음 = 재개 결정 링크 0(정지 아님도 0).
     expect(
@@ -413,7 +413,7 @@ void main() {
       state: _state(ks: KillSwitchRecord(activatedAtUtc: _at)),
       hasBody: _all,
     ).rows.single;
-    expect(before.clearInstruction, '체크리스트를 먼저 마치십시오 — 마친 때부터 48시간을 셉니다');
+    expect(before.clearInstruction, '체크리스트를 먼저 마치세요. 마친 때부터 48시간을 셉니다.');
     expect(before.setAtText, '12-23 10:02부터');
     final BlockBoardRow unknown = blockBoardVmOf(
       state: _state(
@@ -441,7 +441,7 @@ void main() {
         ),
         hasBody: _all,
       );
-      expect(both.headline, '막힌 것 1 — 일지 · 서킷브레이커 경보 단계');
+      expect(both.headline, '막힌 것 1: 일지 · 서킷브레이커 경보 단계');
       expect(both.level, UiLevel.act);
       expect(both.emptyLabel, isNull);
       _invariants(both);
@@ -457,7 +457,7 @@ void main() {
           vm.headline,
           l == BreakerLevel.normal
               ? BlockBoardTexts.clearHeadline
-              : '서킷브레이커 ${cur.label} 단계 — ${cur.actionText}',
+              : '서킷브레이커 ${cur.label} 단계: ${cur.actionText}',
         );
         expect(vm.emptyLabel == null, l != BreakerLevel.normal);
         expect(vm.level, switch (l) {

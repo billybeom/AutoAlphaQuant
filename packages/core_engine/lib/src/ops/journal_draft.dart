@@ -78,29 +78,29 @@ String? journalDraftPurposeOfKey(String key) {
 /// J-3 글자(표본 문장 · 표본 밖 = 엔진).
 abstract final class JournalDraftTexts {
   /// 폼 고지(표본 `notice_line`).
-  static const String notice = '저장 후 수정할 수 없습니다. 정정은 새 글로 남습니다.';
+  static const String notice = '저장한 뒤에는 고칠 수 없습니다. 고칠 내용은 새 글로 남기세요.';
 
   /// 기준 줄(표본 «저널 기준 2026-08-31»).
-  static String asOfLabel(String day) => '저널 기준 $day';
+  static String asOfLabel(String day) => '일지 기준 $day';
 
   /// 접수증 — 저장(표본).
-  static const String executed = '저장됨 — 사전 저널이 기록되었습니다';
+  static const String executed = '저장됨: 사전 일지가 기록되었습니다';
 
   /// 접수증 — 보류(표본).
   static const String held =
-      '보류됨 — 원장 무결성 점검 중이라 보관했습니다. 복구 뒤 일괄 확정 단계에서 처리됩니다';
+      '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.';
 
   /// 접수증 — 이미 있음(표본).
   static const String alreadyExists =
-      '거부됨 — 이 결정의 사전 저널이 이미 있습니다. 입력값은 그대로 남아 있습니다';
+      '거부됨: 이 결정에는 이미 쓴 사전 일지가 있습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 대상 없음(표본).
   static const String targetUnknown =
-      '거부됨 — 이 저널 대상을 찾을 수 없습니다. 입력값은 그대로 남아 있습니다';
+      '거부됨: 이 일지 대상을 찾을 수 없습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 입력 조건(표본).
   static const String inputInvalid =
-      '거부됨 — 근거 · 기대 결과 · 인용 규칙 · 메모 조건을 다시 확인하십시오. 입력값은 그대로 남아 있습니다';
+      '거부됨: 근거, 기대 결과, 인용 규칙, 메모를 다시 확인하세요. 입력값은 그대로 남아 있습니다.';
 
   /// 목적 칩 — 재량 조정 요청(표본).
   static const String discretionChip = '재량 조정 요청';
@@ -116,7 +116,7 @@ abstract final class JournalDraftTexts {
       : '재량 조정 (롤링 12개월 ${b.max}회 중 ${b.used + 1}회째)';
 
   /// 배지 — 채우기 갈래(엔진 · 사전 3칸이 빈 이탈).
-  static const String fillBadge = '사전 저널을 채워야 하는 이탈';
+  static const String fillBadge = '사전 일지를 써야 하는 규칙 이탈';
 }
 
 /// 인용 규칙 선택지(K300 · 표본 3 = 엔진 첫 목록 · 메모 필수 = `RULE_OTHER` 하나).
@@ -129,7 +129,7 @@ final List<ReasonOption> kJournalRuleCitedOptions =
       ),
       const ReasonOption(
         code: JournalRuleCitedCodes.reconCause,
-        label: '대사 불일치 — 원인 코드 확인 후 해소',
+        label: '잔고 불일치: 원인을 확인한 뒤 해결',
         requiresNote: false,
       ),
       const ReasonOption(

@@ -309,12 +309,12 @@ void main() {
       expect(a.stateLabel, EngineWakeText.alarmNotSet);
       expect(a.graceText, EngineWakeText.alarmUnplannedTodo);
       expect(
-        '주문 배치'.allMatches(a.lastPingText).length,
+        '주문 작업'.allMatches(a.lastPingText).length,
         1,
         reason: a.lastPingText,
       );
       expect(a.lastPingText, contains('월말 계획'));
-      expect(rowOf(vm, 'kr_order').label, '주문 배치');
+      expect(rowOf(vm, 'kr_order').label, '주문 작업');
     },
   );
 
@@ -587,7 +587,7 @@ void main() {
       expect(vm.devices.single.statusLabel, '사용 중');
       expect(
         (vm.leaseStateLabel, vm.leaseLevel),
-        ('유효 — 이 폰 단독 리스(모의)', UiLevel.ok),
+        ('유효 · 이 폰이 혼자 운영(모의)', UiLevel.ok),
       );
       expect(vm.emptyLabel, '연결된 조회 전용 기기가 없습니다.');
       expect(vm.pairing, isNull);
@@ -612,7 +612,7 @@ void main() {
       "UPDATE sync_state SET status = 'SEALED' WHERE target = 'SUPABASE'",
     );
     await until(() => got.last.leaseLevel == UiLevel.blocked);
-    expect(got.last.leaseStateLabel, '무효 — 주문이 멈춰 있습니다');
+    expect(got.last.leaseStateLabel, '무효 · 주문이 멈춰 있습니다');
     final int n = got.length;
     files.sim.execute(
       "UPDATE sync_state SET updated_at = '2026-12-22T00:31:00.000Z' WHERE target = 'SUPABASE'",

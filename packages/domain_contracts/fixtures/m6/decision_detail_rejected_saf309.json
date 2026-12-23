@@ -74,7 +74,7 @@
         },
         "cost_source": "ESTIMATED",
         "cost_source_label": "추정치",
-        "origin_label": "브로커 체결",
+        "origin_label": "증권사 체결",
         "detail_deep_link": "aaq://journal/decision/d_20260813_c_09",
         "as_of": {
           "observed_at": "2026-08-13T09:30:00Z",
@@ -102,12 +102,12 @@
           "tone": "NEUTRAL",
           "occurred_at_text": "08-13 08:41",
           "detail_lines": [
-            "의도 i_0009 · 100주 매수"
+            "주문 계획 i_0009 · 100주 매수"
           ]
         },
         {
           "stage_code": "BROKER_ORDER",
-          "stage_label": "브로커 주문",
+          "stage_label": "증권사 주문",
           "state_label": "거부",
           "tone": "BLOCKED",
           "occurred_at_text": "08-13 09:01",
@@ -132,7 +132,7 @@
         },
         {
           "stage_code": "JOURNAL",
-          "stage_label": "저널",
+          "stage_label": "일지",
           "state_label": "대상 아님",
           "tone": "NEUTRAL",
           "detail_lines": [
@@ -170,7 +170,7 @@
       "reject_traces": [
         {
           "stage_code": "LEVEL_3_PORTFOLIO",
-          "stage_label": "포트폴리오·세금 게이트",
+          "stage_label": "포트폴리오·세금 조건",
           "reason_code": "SAF309_DENY_UNVERIFIED_FAIL_CLOSED",
           "reason_label": "계좌 검증 전이라 주문을 내지 않았습니다",
           "occurred_at": "2026-08-13T00:01:12Z",
@@ -178,7 +178,7 @@
         }
       ],
       "fills": [],
-      "journal_state_label": "규칙대로 — 저널 대상이 아닙니다",
+      "journal_state_label": "규칙대로: 일지 대상이 아닙니다",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

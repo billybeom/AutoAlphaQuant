@@ -15,13 +15,13 @@ import 'watchdog_judge.dart';
 
 /// 하단 한계 고지(늘 싣는다 · 04 §7 «한계·이력»).
 const String kWatchdogLimitNotice =
-    'healthchecks.io 자체 장애 때는 경보가 오지 않습니다 — 이메일 2차 채널로 받습니다.';
+    'healthchecks.io에 장애가 나면 경보가 오지 않을 수 있습니다. 이때는 이메일로 받습니다.';
 
 /// 휴장일 고지(휴장일만).
-const String kWatchdogHolidayNotice = '휴장일의 쉼은 결측이 아닙니다.';
+const String kWatchdogHolidayNotice = '휴장일에 쉬는 것은 문제가 아닙니다.';
 
 /// 빈 보드 문구.
-const String kWatchdogEmptyLabel = '등록된 워치독 체크가 아직 없습니다.';
+const String kWatchdogEmptyLabel = '등록된 감시 항목이 아직 없습니다.';
 
 /// 바깥이 «받았다»로 칠 여유 — 바깥 `last_ping` 이 로컬 핑보다 이만큼 넘게 앞서면 못 받은 것(R45 C8).
 const Duration kWatchdogReceiptTolerance = Duration(seconds: 60);
@@ -99,26 +99,26 @@ String _lastPingText(OccurrenceRecord? r, DateTime nowUtc) {
   final WatchdogVerdict v = i.verdict;
   final String g = _span(i.grace);
   return switch (v.state) {
-    WatchdogState.pending => ('WAITING', '기다리는 중', UiLevel.ok, '유예 $g 안입니다'),
+    WatchdogState.pending => ('WAITING', '기다리는 중', UiLevel.ok, '허용 시간 $g 안입니다'),
     WatchdogState.success => ('OK', '정상', UiLevel.ok, null),
     WatchdogState.late => (
       'DELAYED',
       '지연(${_span(v.lateBy ?? Duration.zero)})',
       UiLevel.watch,
-      '유예 $g을 넘겨 도착했습니다',
+      '허용 시간 $g을 넘겨 도착했습니다',
     ),
     WatchdogState.failed => (
       'FAILED',
       '실패',
       UiLevel.blocked,
-      i.record?.failedUtc == null ? '유예 $g이 지났습니다' : null,
+      i.record?.failedUtc == null ? '허용 시간 $g이 지났습니다' : null,
     ),
-    WatchdogState.holiday => ('OK', '휴장일 확인 — 정상', UiLevel.ok, null),
+    WatchdogState.holiday => ('OK', '휴장일 확인: 정상', UiLevel.ok, null),
     WatchdogState.paused => (
       'PAUSED',
       '유지보수로 일시정지',
       UiLevel.info,
-      '유지보수 창이 끝나면 다시 봅니다',
+      '유지보수 시간이 끝나면 다시 봅니다',
     ),
   };
 }
@@ -175,16 +175,16 @@ WatchdogBoardVm buildWatchdogBoard({
       if (o != _Outside.fine) {
         level = UiLevel.watch;
         (code, label) = switch (o) {
-          _Outside.missing => ('OUTSIDE_MISSING', '$label — 바깥 감시에 체크가 없습니다'),
+          _Outside.missing => ('OUTSIDE_MISSING', '$label: 외부 감시에 등록되지 않았습니다'),
           _Outside.ambiguous => (
             'OUTSIDE_AMBIGUOUS',
-            '$label — 바깥 감시에 같은 이름 체크가 여럿입니다',
+            '$label: 외부 감시에 이름이 같은 감시 항목이 여럿입니다',
           ),
           _Outside.notReceived => (
             'OUTSIDE_NOT_RECEIVED',
-            '$label — 바깥 감시가 못 받았습니다',
+            '$label: 외부 감시가 못 받았습니다',
           ),
-          _Outside.paused => ('OUTSIDE_PAUSED', '$label — 바깥 감시가 일시정지돼 있습니다'),
+          _Outside.paused => ('OUTSIDE_PAUSED', '$label: 외부 감시가 일시정지돼 있습니다'),
           _Outside.fine => (code, label),
         };
       }
@@ -204,7 +204,7 @@ WatchdogBoardVm buildWatchdogBoard({
   final TradeDate today = kstDateOf(nowUtc);
   String? lastReceived;
   if (remote == null) {
-    lastReceived = '마지막 수신 — 바깥 감시를 읽지 못했습니다';
+    lastReceived = '마지막 수신: 외부 감시를 읽지 못했습니다';
   } else {
     DateTime? latest;
     for (final RemoteCheck r in remote) {
@@ -223,7 +223,7 @@ WatchdogBoardVm buildWatchdogBoard({
       tradeDate: today,
       source: AsOfSource.localSqlite,
       staleAfter: kWatchdogStaleAfter,
-      label: '워치독 기준 ${today.yyyyMmDd}',
+      label: '작업 감시 기준 ${today.yyyyMmDd}',
     ),
     emptyLabel: out.isEmpty ? kWatchdogEmptyLabel : null,
     holidayNotice: holiday ? kWatchdogHolidayNotice : null,

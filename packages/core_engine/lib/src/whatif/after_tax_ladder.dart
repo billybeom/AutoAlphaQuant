@@ -18,19 +18,21 @@ import 'after_tax.dart';
 const double kHonestHaircutPctPoints = 0.47;
 
 const Map<TaxLadderBranch, String> _branchLabels = <TaxLadderBranch, String>{
-  TaxLadderBranch.specPotTaxFree: '연금저축 안에서 굴리는 갈래',
-  TaxLadderBranch.cfPotTaxableComp26: '반사실 — 파킹을 일반계좌에서 굴리고 종합과세 26.4% 구간이었다면',
-  TaxLadderBranch.cfPotTaxableComp38: '반사실 — 파킹을 일반계좌에서 굴리고 종합과세 38.5% 구간이었다면',
-  TaxLadderBranch.cfPotTaxableFlat: '반사실 — 파킹을 일반계좌에서 굴렸다면(종합과세 없이)',
+  TaxLadderBranch.specPotTaxFree: '연금저축 안에서 굴릴 때',
+  TaxLadderBranch.cfPotTaxableComp26:
+      '비교용 가정: 파킹을 일반계좌에서 굴리고 종합과세 26.4% 구간이었다면',
+  TaxLadderBranch.cfPotTaxableComp38:
+      '비교용 가정: 파킹을 일반계좌에서 굴리고 종합과세 38.5% 구간이었다면',
+  TaxLadderBranch.cfPotTaxableFlat: '비교용 가정: 파킹을 일반계좌에서 굴렸다면(종합과세 없이)',
 };
 
 const Map<String, String> _stepLabels = <String, String>{
   AfterTaxStepCodes.pretax: '세금 전',
-  AfterTaxStepCodes.afterPot: '파킹 과세 뒤',
-  AfterTaxStepCodes.afterPotC: '방어 자산 과세까지 뒤',
+  AfterTaxStepCodes.afterPot: '파킹 자산 세금을 뺀 뒤',
+  AfterTaxStepCodes.afterPotC: '방어 자산 세금까지 뺀 뒤',
   AfterTaxStepCodes.wd5p5: '연금 수령 5.5% 뒤',
   AfterTaxStepCodes.wd16p5: '연금 외 수령 16.5% 뒤',
-  AfterTaxStepCodes.honest: '정직 기대',
+  AfterTaxStepCodes.honest: '현실적 기대치',
 };
 
 /// 층 코드 → 골든 층 키(«정직 기대»는 골든에 없다).
@@ -42,11 +44,12 @@ const Map<String, String> _pointKeys = <String, String>{
   AfterTaxStepCodes.wd16p5: 'wd_16p5',
 };
 
-const String _pretaxNote = '백테스트 점추정입니다. 앞으로의 약속이 아닙니다.';
-const String _specAfterPotNote = '이 갈래는 파킹을 절세계좌에 두어 세금 전과 같습니다.';
-const String _comprehensiveNote = '연 실현이익이 종합과세 구간에 드는 몫의 세금도 이 층에서 뺍니다.';
-const String _honestNote = '지연·비용·규칙 실패를 반영한 값입니다. 점추정보다 낮습니다.';
-const String _referenceOnlyLabel = '골든 참고치입니다. 실계좌로 산출한 값이 아닙니다.';
+const String _pretaxNote = '과거 데이터로 계산한 추정치입니다. 앞으로의 수익을 약속하지 않습니다.';
+const String _specAfterPotNote = '이 경우에는 파킹 자산을 절세계좌에 두므로 세금 전과 같습니다.';
+const String _comprehensiveNote =
+    '1년 동안 실현한 이익 가운데 종합과세 대상이 되는 금액의 세금도 여기서 뺍니다.';
+const String _honestNote = '주문 지연, 비용, 규칙을 지키지 못한 경우까지 반영해 추정치보다 낮습니다.';
+const String _referenceOnlyLabel = '검증용으로 계산해 둔 참고값입니다. 실제 계좌의 결과가 아닙니다.';
 
 /// 세후 사다리 한 갈래를 조립한다 — 층 순서 = `AfterTaxStepCodes` 사전 순서(C-30 ⓖ).
 AfterTaxLadder buildAfterTaxLadder(
@@ -105,9 +108,11 @@ AfterTaxLadder buildAfterTaxLadder(
     branchLabel: _branchLabels[branch]!,
     steps: steps,
     honestExpectationLine: spec
-        ? '정직 기대는 점추정보다 낮게 잡아 둔 값입니다.'
-        : '반사실은 비교용이며 지금 계좌 배치의 결과가 아닙니다.',
-    basisNote: spec ? '세율 가정과 계좌 배치는 엔진 설정에서 옵니다.' : '계좌 배치가 갈래를 정합니다.',
+        ? '현실적 기대치는 추정치보다 낮게 잡은 값입니다.'
+        : '다른 경우를 가정해 비교한 값이며, 지금 계좌에서 나온 결과가 아닙니다.',
+    basisNote: spec
+        ? '세율 가정과 계좌 배치는 앱의 운용 설정을 따릅니다.'
+        : '어느 계좌에서 굴리는지에 따라 달라집니다.',
     // §8 미결 18 확정 전 — 늘 골든 참고치(C-41 ⑦ · SIM 에서도 같다 · 01 §9-4).
     isReferenceOnly: true,
     referenceOnlyLabel: _referenceOnlyLabel,

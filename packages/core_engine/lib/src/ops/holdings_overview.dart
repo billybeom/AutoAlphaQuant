@@ -226,14 +226,13 @@ abstract final class HoldingsTexts {
   static const String notApplicable = '해당 없음';
 
   /// B 파킹 문장.
-  static const String bParkingNote = '신호가 켜지지 않은 몫은 파킹 ETF 에 둡니다.';
+  static const String bParkingNote = '매수 신호가 없는 몫은 파킹 ETF(아주 짧은 채권 ETF)에 둡니다.';
 
   /// A 행 엔진 열 문장.
-  static const String engineColumnNote =
-      '엔진 원장 열에서는 POT 가 C 쪽에 합산됩니다 — 여기 비중은 회계 기준입니다';
+  static const String engineColumnNote = '이 화면은 POT를 슬리브 A에 넣어 계산합니다';
 
   /// 🆕 R172 — POT 행 엔진 열 문장(표본 `allocation_*` · `realized_alloc_S7` POT 행).
-  static const String potEngineColumnNote = '회계상 POT 는 A 로 올라갑니다(03 §2-9-3).';
+  static const String potEngineColumnNote = 'POT는 슬리브 A에 넣어 계산합니다.';
 
   /// 비중 보기 링크.
   static const String allocationLink = '비중 보기';
@@ -248,44 +247,44 @@ abstract final class HoldingsTexts {
   static const String monthlyRegular = '월간 정기 리밸런싱';
 
   /// 밴드 상태.
-  static const String inBand = '밴드 내';
+  static const String inBand = '밴드 안';
 
   /// 밴드 경계 근접.
-  static const String nearEdge = '경계 근접';
+  static const String nearEdge = '경계에 가까움';
 
   /// 밴드 이탈(실행 예고 아님).
-  static const String outOfBand = '밴드 이탈 — 다음 배치에서 리밸런싱 대상';
+  static const String outOfBand = '밴드를 벗어남 · 다음 작업 때 리밸런싱';
 
   /// B 트랜치 판정 불가.
-  static const String trancheUnknown = 'B 트랜치 — 판정할 시세가 모자랍니다';
+  static const String trancheUnknown = 'B 신호: 판정할 시세가 모자랍니다';
 
   /// B 트랜치(자산 점등 수가 모두 같을 때 — 표본 꼴).
-  static String tranche(int n) => 'B 트랜치 $n/3 — SMA 신호 $n개 점등';
+  static String tranche(int n) => 'B 매수 신호 $n/3: 이동평균 신호 $n개 켜짐';
 
   /// B 트랜치(자산마다 다를 때).
   static String tranchePerAsset(List<(String, int)> xs) =>
-      'B 트랜치 ${xs.map(((String, int) x) => '${x.$1} ${x.$2}/3').join(' · ')} — SMA 신호 점등';
+      'B 매수 신호 ${xs.map(((String, int) x) => '${x.$1} ${x.$2}/3').join(' · ')}';
 
   /// 빈 보유.
   static String empty(TradeDate? next) => next == null
       ? '보유 종목이 없습니다'
-      : '보유 종목이 없습니다 · 다음 트랜치 판정 ${next.yyyyMmDd}(SMA 신호)';
+      : '보유 종목이 없습니다. 다음 매수 판정은 ${next.yyyyMmDd}입니다(이동평균 신호)';
 
   /// POT 서브북(보유 행).
-  static String subBook(String alias) => 'POT 서브북 · A 하위($alias)';
+  static String subBook(String alias) => 'POT · 슬리브 A에 포함($alias)';
 
   /// 🆕 R172 — 배분 행 이름(표본 `allocation_*`).
   static String sleeveRowLabel(SleeveId s) => switch (s) {
-    SleeveId.pot => 'POT 서브북 (A 하위)',
+    SleeveId.pot => 'POT (슬리브 A에 포함)',
     SleeveId.cash => '원화 현금 대기',
     _ => '슬리브 ${s.wire}',
   };
 
   /// 🆕 R172 — 배분 고지.
-  static const String allocationNotice = '회계 기준입니다 — POT 는 A 에 포함됩니다';
+  static const String allocationNotice = 'POT는 슬리브 A에 넣어 계산합니다';
 
   /// 🆕 R172 — 배분 빈 상태(총평가 0).
-  static const String allocationEmpty = '배분 현황이 없습니다 · 첫 입금이 반영되면 엔진이 채웁니다';
+  static const String allocationEmpty = '아직 배분 현황이 없습니다. 첫 입금이 반영되면 나타납니다.';
 
   /// 🆕 R172 — 종목 손익 펼침.
   static const String pnlToggle = '종목 손익';
@@ -297,17 +296,16 @@ abstract final class HoldingsTexts {
   static const String entryDecisionLink = '매수 결정 보기';
 
   /// 🆕 R172 — 손절선 없음(B · C = 리밸런싱 · A · POT = 계절 규칙).
-  static const String noStopRebalance = '이 슬리브는 개별 손절선을 쓰지 않습니다 — 리밸런싱 규칙으로 관리';
+  static const String noStopRebalance = '이 슬리브는 종목별 손절선 없이 리밸런싱 규칙으로 관리합니다';
 
   /// 🆕 R172 — 손절선 없음(A · POT).
-  static const String noStopSeasonal = '이 슬리브는 개별 손절선을 쓰지 않습니다 — 계절 규칙으로 관리';
+  static const String noStopSeasonal = '이 슬리브는 종목별 손절선 없이 계절 규칙으로 관리합니다';
 
   /// 🆕 R172 — 최근 체결 없음(표본).
   static const String recentEmpty = '이 보유의 최근 체결이 없습니다';
 
   /// 🆕 R172 — 최근 체결이 있으나 목록 원천(매매일지 읽기 · q4a) 전 — 행을 지어내지 않는다.
-  static String recentPending(int n) =>
-      '이 보유의 체결 $n건 — 목록은 아직 준비 중입니다(매매일지 조립 뒤)';
+  static String recentPending(int n) => '이 보유의 체결 $n건: 목록은 아직 준비 중입니다';
 }
 
 String _pct(double x) => '${(x * 100).toStringAsFixed(1)}%';
@@ -501,10 +499,10 @@ class _Book {
         ? null
         : money(switch (s) {
             SleeveId.a =>
-              'A $weightPct · 목표 ${_pct((cfg.targetWeights[SleeveId.a] ?? Decimal.zero).toDouble())} — 계절 슬리브 · 밴드 판정 없음',
-            SleeveId.pot => 'POT $weightPct — A 에 포함(회계 기준)',
-            SleeveId.c => 'C $weightPct · 목표 잔여 — 게이지 없음',
-            SleeveId.cash => '원화 현금 대기 $weightPct — 유휴가 아닙니다',
+              'A $weightPct · 목표 ${_pct((cfg.targetWeights[SleeveId.a] ?? Decimal.zero).toDouble())}: 계절에 따라 움직이는 슬리브 · 밴드 판정 없음',
+            SleeveId.pot => 'POT $weightPct: 슬리브 A에 포함해 계산',
+            SleeveId.c => 'C $weightPct: 목표는 나머지 전부',
+            SleeveId.cash => '원화 현금 대기 $weightPct · 다음 매수에 쓸 돈입니다',
             _ => '${s.wire} $weightPct',
           });
     final bool hide = f.integrityHidden;
@@ -673,7 +671,7 @@ AsOf _overviewAsOf(HoldingsOverviewFacts f) => AsOf(
   tradeDate: f.closeDate,
   source: AsOfSource.localSqlite,
   staleAfter: kHoldingsStaleAfter,
-  label: '잔고 기준 ${f.closeDate.yyyyMmDd} 종가 · 엔진은 일 1회 배치',
+  label: '잔고 기준 ${f.closeDate.yyyyMmDd} 종가 · 하루 한 번 계산',
 );
 
 /// 🔴 H6-1 VM — [includePnl] = 종목 손익 펼침(🆕 R172 · 평단 · 기준 종가).
@@ -743,7 +741,7 @@ HoldingDetailVm holdingDetailVmOf(
   final SleeveId s = row.sleeve;
   final int fills = f.fillCounts[(p.strategyId, p.symbol)] ?? 0;
   final String sleeveLabel = s == SleeveId.pot
-      ? '${f.config.sleeveLabels[SleeveId.a] ?? '슬리브 A'} · POT 서브북'
+      ? '${f.config.sleeveLabels[SleeveId.a] ?? '슬리브 A'} · POT'
       : (f.config.sleeveLabels[s] ?? '슬리브 ${s.wire}');
   return HoldingDetailVm(
     holding: row,

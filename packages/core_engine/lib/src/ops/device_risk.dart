@@ -95,7 +95,7 @@ const Duration kDeviceRiskStaleAfter = Duration(hours: 26);
 
 /// 늘 싣는 안내(표본 문장).
 const String kDeviceRiskGuidance =
-    '이 항목들은 비상 복구가 아니라 계획 교체의 신호입니다. 임계에 닿기 전에 교체·정리 일정을 잡으세요.';
+    '지금 당장 고장 났다는 뜻은 아닙니다. 기준을 넘기 전에 교체나 정리 일정을 미리 잡으세요.';
 
 /// 잰 항목이 하나도 없을 때(표본 문장).
 const String kDeviceRiskEmptyLabel =
@@ -127,16 +127,19 @@ String deviceTempText(int tenths) =>
 DeviceRiskItem? _storage(int? free, String last) {
   if (free == null) return null;
   final (UiLevel level, String action) = free < kDeviceStorageBlockedBytes
-      ? (UiLevel.blocked, '원장 기록이 실패할 수 있습니다 — 지금 사진·동영상 등을 지워 공간을 비우세요')
+      ? (
+          UiLevel.blocked,
+          '저장 공간이 모자라 장부를 기록하지 못할 수 있습니다. 지금 사진이나 동영상을 지워 공간을 비우세요.',
+        )
       : free < kDeviceStorageActBytes
       ? (UiLevel.act, '사진·동영상 등 다른 앱 데이터를 정리해 2GB 넘게 비우세요')
       : free < kDeviceStorageWatchBytes
-      ? (UiLevel.watch, '여유가 줄고 있습니다 — 정리 일정을 잡으세요')
+      ? (UiLevel.watch, '남은 공간이 줄고 있습니다. 정리 일정을 잡으세요.')
       : (UiLevel.ok, kDeviceRiskNoAction);
   return DeviceRiskItem(
     label: '저장공간',
     currentText: '남은 공간 ${deviceBytesText(free)}',
-    thresholdText: '임계 ${deviceBytesText(kDeviceStorageActBytes)} 미만',
+    thresholdText: '기준 ${deviceBytesText(kDeviceStorageActBytes)} 미만',
     actionText: action,
     lastCheckedText: last,
     level: level,
@@ -166,7 +169,7 @@ DeviceRiskItem? _battery(String? health, int? cycles, String last) {
   final (UiLevel level, String action) = broken
       ? (UiLevel.act, '배터리 교체 또는 예비 폰 준비를 계획하세요')
       : health == DeviceBatteryHealth.overheat
-      ? (UiLevel.act, '충전기를 빼고 식히세요 — 되풀이되면 배터리 교체를 계획하세요')
+      ? (UiLevel.act, '충전기를 빼고 식히세요. 되풀이되면 배터리 교체를 계획하세요.')
       : cycles != null && cycles >= kDeviceBatteryCyclesAct
       ? (UiLevel.act, '배터리 교체 또는 예비 폰 준비를 계획하세요')
       : cycles != null && cycles >= kDeviceBatteryCyclesWatch
@@ -175,11 +178,11 @@ DeviceRiskItem? _battery(String? health, int? cycles, String last) {
       ? (UiLevel.watch, '따뜻한 실내에 두세요')
       : (UiLevel.ok, kDeviceRiskNoAction);
   return DeviceRiskItem(
-    label: '배터리 열화',
+    label: '배터리 성능 저하',
     currentText: cycles == null
         ? '${now.join(' · ')}(충전 횟수 모름)'
         : now.join(' · '),
-    thresholdText: '임계 충전 $kDeviceBatteryCyclesAct회 또는 상태 이상',
+    thresholdText: '기준: 충전 $kDeviceBatteryCyclesAct회 또는 상태 이상',
     actionText: action,
     lastCheckedText: last,
     level: level,
@@ -199,14 +202,14 @@ DeviceRiskItem? _patch(String? patch, DateTime nowUtc, String last) {
   final DateTime k = _kst(nowUtc);
   final int age = DateTime.utc(k.year, k.month, k.day).difference(at).inDays;
   final (UiLevel level, String action) = age > kDevicePatchActDays
-      ? (UiLevel.act, '제조사 보안 지원이 끝났을 수 있습니다 — 새 폰 이전 일정을 잡으세요(X1 기기 이전)')
+      ? (UiLevel.act, '제조사 보안 지원이 끝났을 수 있습니다. 새 폰으로 옮길 일정을 잡으세요(기기 이전)')
       : age > kDevicePatchWatchDays
       ? (UiLevel.watch, '시스템 업데이트가 있는지 확인하세요')
       : (UiLevel.ok, kDeviceRiskNoAction);
   return DeviceRiskItem(
     label: 'OS 보안 패치',
     currentText: '보안 패치 ${patch!.trim()}',
-    thresholdText: '임계 패치가 6개월 넘게 멈춤',
+    thresholdText: '기준: 보안 업데이트가 6개월 넘게 없음',
     actionText: action,
     lastCheckedText: last,
     level: level,
@@ -223,7 +226,7 @@ DeviceRiskItem? _temp(int? tenths, String last) {
   return DeviceRiskItem(
     label: '기기 온도',
     currentText: '현재 ${deviceTempText(tenths)}',
-    thresholdText: '임계 ${deviceTempText(kDeviceTempActTenths)} 넘음',
+    thresholdText: '기준 ${deviceTempText(kDeviceTempActTenths)} 넘음',
     actionText: action,
     lastCheckedText: last,
     level: level,

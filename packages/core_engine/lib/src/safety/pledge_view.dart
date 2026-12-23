@@ -29,31 +29,31 @@ const Duration kPledgeStaleAfter = Duration(hours: 26);
 /// 서약 동작 결과 문장(엔진 글자 · 표본 `m5/safety_action_results` 와 같다).
 abstract final class PledgeResultTexts {
   /// 첫 판 저장.
-  static const String written = '서약 첫 판을 저장했습니다.';
+  static const String written = '첫 서약을 저장했습니다.';
 
   /// 편집 저장.
-  static const String edited = '서약을 고쳤습니다 — 새 판을 저장했습니다.';
+  static const String edited = '서약을 고쳐 새로 저장했습니다.';
 
   /// 세 문장 중 빈칸.
   static const String sentencesMissing = '세 문장을 모두 적어야 저장합니다.';
 
   /// 12월 창 밖.
-  static const String outOfWindow = '서약은 12월에만 고칠 수 있습니다 — 지금 판을 그대로 둡니다.';
+  static const String outOfWindow = '서약은 12월에만 고칠 수 있습니다. 지금 서약을 그대로 둡니다.';
 
   /// 지금 판과 같음.
-  static const String unchanged = '지금 판과 같습니다 — 새 판을 만들지 않았습니다.';
+  static const String unchanged = '지금 서약과 같아 새로 저장하지 않았습니다.';
 
   /// 신뢰 시각 모름.
   static const String trustedTimeUnknown = '서버 시각을 확인하지 못해 저장하지 않았습니다.';
 
   /// 첫 판이 이미 있음.
-  static const String alreadyWritten = '서약 첫 판이 이미 있습니다 — 원문은 한 번만 씁니다.';
+  static const String alreadyWritten = '처음 쓴 서약이 이미 있습니다. 첫 서약은 한 번만 쓸 수 있습니다.';
 
   /// 편집 저널 없음.
-  static const String journalMissing = '고치기 전에 적는 저널이 연결되지 않아 저장하지 않았습니다.';
+  static const String journalMissing = '고치기 전에 적는 일지가 연결되지 않아 저장하지 않았습니다.';
 
   /// 첫 판 없음(편집할 것이 없다).
-  static const String notWritten = '서약 첫 판이 없어 고칠 것이 없습니다.';
+  static const String notWritten = '아직 쓴 서약이 없어 고칠 수 없습니다.';
 }
 
 /// `command_inbox.payload_digest` — 제출 JSON 의 SHA-256 16진(원문 재저장 금지 — 알림 확인 · 실입금 등록 선례).

@@ -98,7 +98,7 @@ class SqliteIncidentStore {
       kPostmortemCommandKind,
       _clock.nowUtc().toUtc().toIso8601String(),
       rejectCode == null ? 'EXECUTED' : 'REJECTED',
-      rejectCode == null ? '실행됨' : '거부됨 — $rejectCode',
+      rejectCode == null ? '실행됨' : '거부됨: $rejectCode',
       rejectCode,
       incidentId,
       digest,

@@ -30,43 +30,43 @@ const Duration kRuleChangeGateStaleAfter = Duration(hours: 26);
 /// M5-9 글자(표본 제안 문장 · 엔진 사전 밖 몫).
 abstract final class RuleChangeGateTexts {
   /// 머리 — 승인 0 · 후보 있음.
-  static const String headlineFirst = '승인된 설정이 없습니다 — 실전 기동 전에 첫 승인이 필요합니다';
+  static const String headlineFirst =
+      '승인된 설정이 없습니다. 실전 투자를 시작하기 전에 첫 승인이 필요합니다.';
 
   /// 머리 — 열린 요청이 냉각 중.
-  static const String headlineCooling = '첫 승인 요청이 냉각 중입니다';
+  static const String headlineCooling = '첫 승인을 요청하고 기다리는 중입니다';
 
   /// 머리 — 승인할 수 있는 요청 있음.
-  static const String headlineApprovable = '냉각이 끝났습니다 — 승인할 수 있습니다';
+  static const String headlineApprovable = '대기 기간이 끝났습니다. 승인할 수 있습니다.';
 
   /// 머리 — 승인 config 로 돈다.
-  static const String headlineApproved = '승인된 설정으로 돌고 있습니다';
+  static const String headlineApproved = '승인된 설정으로 작동 중입니다';
 
   /// 머리 — 승인 0 · 등재된 지금 설정 0(모의 시작 전).
   static const String headlineNoConfig =
-      '승인된 설정이 없습니다 — 모의 시작을 마치면 지금 설정의 첫 승인을 요청할 수 있습니다';
+      '승인된 설정이 없습니다. 모의 시작을 마치면 지금 설정의 첫 승인을 요청할 수 있습니다.';
 
   /// 머리 — 지금 설정이 승인된 설정과 다르다(둘째 승인 = 다음 판).
   static const String headlineDiffers =
-      '지금 설정이 승인된 설정과 다릅니다 — 둘째 승인부터는 다음 판에서 엽니다';
+      '지금 설정이 승인된 설정과 다릅니다. 두 번째 승인부터는 다음 앱 버전에서 할 수 있습니다.';
 
   /// 창 — 첫 승인.
   static const String windowFirst =
-      '첫 승인은 12월 창 밖에서도 요청할 수 있습니다 — 냉각 30일은 그대로입니다';
+      '첫 승인은 12월이 아니어도 요청할 수 있습니다. 대신 30일은 똑같이 기다려야 합니다.';
 
   /// 빈 문장 — 승인됨.
-  static const String emptyApproved = '열린 요청이 없습니다 — 지금 설정은 승인되어 있습니다';
+  static const String emptyApproved = '진행 중인 요청이 없습니다. 지금 설정은 승인되어 있습니다.';
 
   /// 빈 문장 — 지금 설정 0.
-  static const String emptyNoConfig =
-      '요청할 설정이 없습니다 — 모의 시작에서 설정이 등재되면 여기에 후보가 섭니다';
+  static const String emptyNoConfig = '요청할 설정이 없습니다. 모의투자를 시작하면 여기에 설정이 나타납니다.';
 
   /// 빈 문장 — 지금 ≠ 승인.
-  static const String emptyDiffers = '열린 요청이 없습니다 — 지금 설정은 아직 승인되지 않았습니다';
+  static const String emptyDiffers = '진행 중인 요청이 없습니다. 지금 설정은 아직 승인되지 않았습니다.';
 
   /// 후보 이름 · 요청 버튼 · 고지.
-  static const String candidateLabel = '지금 쓰는 설정 — 첫 승인';
+  static const String candidateLabel = '지금 쓰는 설정: 첫 승인';
   static const String requestLabel = '첫 승인 요청';
-  static const String candidateNotice = '요청 뒤 30일 냉각이 끝나야 승인할 수 있습니다';
+  static const String candidateNotice = '요청 뒤 30일 대기가 끝나야 승인할 수 있습니다';
 
   /// 해시 전 = 승인 없음.
   static const String noApproved = '승인 없음';
@@ -86,21 +86,20 @@ abstract final class RuleChangeGateTexts {
   static String requested(DateTime utc) => '${_mdHm(utc)} 요청';
 
   /// 냉각 글자.
-  static String coolingUntil(DateTime endUtc) =>
-      '냉각 중 — ${_mdHm(endUtc)} 이후 승인';
-  static const String coolingDone = '냉각 끝';
+  static String coolingUntil(DateTime endUtc) => '대기 중: ${_mdHm(endUtc)} 이후 승인';
+  static const String coolingDone = '대기 끝';
   static String coolingUnknown(DateTime endUtc) =>
-      '서버 시각을 확인하지 못했습니다 — ${_mdHm(endUtc)} 이후 승인';
+      '서버 시각을 확인하지 못했습니다. ${_mdHm(endUtc)} 이후 승인';
 
   /// 상태 글자.
-  static const String stateCooling = '냉각 중';
+  static const String stateCooling = '대기 중';
   static const String stateApprovable = '승인할 수 있습니다';
   static const String stateTimeUnknown = '서버 시각 확인 대기';
   static const String stateBlocked = '지금은 승인할 수 없습니다';
 
   /// 승인 · 취소 버튼.
   static const String approveLabel = '승인하기';
-  static const String cancelLabel = '요청 거두기';
+  static const String cancelLabel = '요청 취소';
 }
 
 String _head8(String h) => h.length <= 8 ? h : h.substring(0, 8);
@@ -322,20 +321,20 @@ RuleChangeGateVm ruleChangeGateVmOf({
 (UiLevel, String) _resultText(SafetyActionId id, String? code) {
   const String timeReq = '서버 시각을 확인하지 못해 요청하지 않았습니다.';
   const String timeAppr = '서버 시각을 확인하지 못해 승인하지 않았습니다.';
-  const String timeCancel = '서버 시각을 확인하지 못해 거두지 않았습니다.';
+  const String timeCancel = '서버 시각을 확인하지 못해 요청을 취소하지 않았습니다.';
   const String decided = '이 요청은 이미 결정됐습니다.';
   const String notFound = '이 요청을 찾지 못했습니다.';
-  const String stale = '승인된 설정이 그 사이 바뀌었습니다 — 화면을 다시 열어 주십시오.';
-  const String bio = '생체 확인을 할 수 없어 진행하지 않았습니다.';
+  const String stale = '승인된 설정이 그 사이 바뀌었습니다. 화면을 다시 열어 주세요.';
+  const String bio = '생체 인증을 할 수 없어 진행하지 않았습니다.';
   if (id == SafetyActionId.ruleChangeRequest) {
     return switch (code) {
-      null => (UiLevel.ok, '첫 승인을 요청했습니다 — 30일 냉각 뒤 승인할 수 있습니다.'),
-      RuleChangeCodes.fieldsMissing => (UiLevel.act, '사유와 되돌리는 방법을 적어 주십시오.'),
-      RuleChangeCodes.journalMissing => (UiLevel.act, '결정 저널 세 칸을 채워 주십시오.'),
+      null => (UiLevel.ok, '첫 승인을 요청했습니다. 30일 대기 뒤 승인할 수 있습니다.'),
+      RuleChangeCodes.fieldsMissing => (UiLevel.act, '사유와 되돌리는 방법을 적어 주세요.'),
+      RuleChangeCodes.journalMissing => (UiLevel.act, '결정 일지 세 칸을 채워 주세요.'),
       RuleChangeCodes.configUnknown => (UiLevel.blocked, '이 설정 기록을 찾지 못했습니다.'),
       RuleChangeCodes.baseStale => (UiLevel.watch, stale),
       RuleChangeCodes.trustedTimeUnknown => (UiLevel.blocked, timeReq),
-      kJournalIdTaken => (UiLevel.blocked, '같은 저널 번호가 이미 있어 요청하지 않았습니다.'),
+      kJournalIdTaken => (UiLevel.blocked, '같은 일지 번호가 이미 있어 요청하지 않았습니다.'),
       kBiometricUnavailable => (UiLevel.blocked, bio),
       final String other => throw ArgumentError.value(
         other,
@@ -346,7 +345,7 @@ RuleChangeGateVm ruleChangeGateVmOf({
   }
   if (id == SafetyActionId.ruleChangeCancel) {
     return switch (code) {
-      null => (UiLevel.ok, '규칙 변경 요청을 거두었습니다.'),
+      null => (UiLevel.ok, '규칙 변경 요청을 취소했습니다.'),
       RuleChangeCodes.decided => (UiLevel.info, decided),
       RuleChangeCodes.notFound => (UiLevel.info, notFound),
       RuleChangeCodes.trustedTimeUnknown => (UiLevel.blocked, timeCancel),
@@ -360,18 +359,18 @@ RuleChangeGateVm ruleChangeGateVmOf({
   }
   if (id == SafetyActionId.ruleChangeApprove) {
     return switch (code) {
-      null => (UiLevel.ok, '규칙 변경을 승인했습니다 — 정해진 때부터 적용됩니다.'),
+      null => (UiLevel.ok, '규칙 변경을 승인했습니다. 정해진 때부터 적용됩니다.'),
       RuleChangeCodes.cooling => (
         UiLevel.watch,
-        '아직 기다리는 기간입니다 — 기간이 끝난 뒤 승인할 수 있습니다.',
+        '아직 기다리는 기간입니다. 기간이 끝난 뒤 승인할 수 있습니다.',
       ),
       RuleChangeCodes.ddLocked => (UiLevel.blocked, '낙폭이 커서 규칙 변경을 잠가 두었습니다.'),
-      RuleChangeCodes.thirdPartyMissing => (UiLevel.act, '제3자에게 알렸는지 확인하십시오.'),
+      RuleChangeCodes.thirdPartyMissing => (UiLevel.act, '제3자에게 알렸는지 확인하세요.'),
       RuleChangeCodes.approvalFieldsMissing => (
         UiLevel.act,
-        '골든 영향과 승인자를 적어 주십시오.',
+        '계산 결과에 주는 영향과 승인자를 적어 주세요.',
       ),
-      RuleChangeCodes.outOfWindow => (UiLevel.blocked, '12월 창 밖이라 승인할 수 없습니다.'),
+      RuleChangeCodes.outOfWindow => (UiLevel.blocked, '12월이 아니어서 승인할 수 없습니다.'),
       RuleChangeCodes.decided => (UiLevel.info, decided),
       RuleChangeCodes.notFound => (UiLevel.info, notFound),
       RuleChangeCodes.baseStale => (UiLevel.watch, stale),

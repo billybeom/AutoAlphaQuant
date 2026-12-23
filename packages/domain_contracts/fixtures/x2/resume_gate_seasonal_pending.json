@@ -14,8 +14,8 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "2거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 1 / 복구 불가 0. 새로 낼 주문은 없습니다.",
-      "mode_label": "2거래일 미실행 — 평상",
+      "headline": "2거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 1 / 복구할 수 없음 0. 새로 낼 주문은 없습니다.",
+      "mode_label": "2거래일 미실행: 평상",
       "level": "WATCH",
       "rows": [
         {
@@ -26,7 +26,7 @@
           "level": "ACT",
           "actions": [
             { "id": "SEASONAL_WINDOW_CHOICE", "args": { "work_id": "pw_x2_01", "choice": "SKIP" }, "label": "건너뛰기" },
-            { "id": "SEASONAL_WINDOW_CHOICE", "args": { "work_id": "pw_x2_01", "choice": "REDUCED" }, "label": "축소 진입" },
+            { "id": "SEASONAL_WINDOW_CHOICE", "args": { "work_id": "pw_x2_01", "choice": "REDUCED" }, "label": "줄여서 진입" },
             { "id": "SEASONAL_WINDOW_CHOICE", "args": { "work_id": "pw_x2_01", "choice": "AS_IS" }, "label": "그대로 진입" }
           ]
         },

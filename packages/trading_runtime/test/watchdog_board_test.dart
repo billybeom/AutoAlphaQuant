@@ -59,7 +59,7 @@ void main() {
         'WAITING',
         '기다리는 중',
         UiLevel.ok,
-        '유예 30분 안입니다',
+        '허용 시간 30분 안입니다',
         '아직 신호가 없습니다',
       ));
       expect(
@@ -88,7 +88,7 @@ void main() {
           'DELAYED',
           '지연(28분)',
           UiLevel.watch,
-          '유예 2시간을 넘겨 도착했습니다',
+          '허용 시간 2시간을 넘겨 도착했습니다',
           '오늘 09:03에 확인',
         ),
       );
@@ -104,7 +104,13 @@ void main() {
         _cell(
           _one(_in(WatchdogState.failed, grace: const Duration(minutes: 90))),
         ),
-        ('FAILED', '실패', UiLevel.blocked, '유예 1시간 30분이 지났습니다', '아직 신호가 없습니다'),
+        (
+          'FAILED',
+          '실패',
+          UiLevel.blocked,
+          '허용 시간 1시간 30분이 지났습니다',
+          '아직 신호가 없습니다',
+        ),
       );
       expect(
         _cell(
@@ -118,7 +124,7 @@ void main() {
             ),
           ),
         ),
-        ('OK', '휴장일 확인 — 정상', UiLevel.ok, null, '오늘 07:12에 휴장 확인'),
+        ('OK', '휴장일 확인: 정상', UiLevel.ok, null, '오늘 07:12에 휴장 확인'),
       );
       expect(
         _cell(
@@ -133,7 +139,7 @@ void main() {
           'PAUSED',
           '유지보수로 일시정지',
           UiLevel.info,
-          '유지보수 창이 끝나면 다시 봅니다',
+          '유지보수 시간이 끝나면 다시 봅니다',
           '어제 16:05에 확인',
         ),
       );
@@ -186,11 +192,11 @@ void main() {
 
     test('유예 글자 — 분 · 시간 · 시간 분(받은 값을 옮길 뿐)', () {
       for (final (Duration g, String text) in <(Duration, String)>[
-        (const Duration(minutes: 30), '유예 30분 안입니다'),
-        (const Duration(hours: 1), '유예 1시간 안입니다'),
-        (const Duration(minutes: 90), '유예 1시간 30분 안입니다'),
-        (const Duration(hours: 24), '유예 24시간 안입니다'),
-        (const Duration(minutes: 59), '유예 59분 안입니다'),
+        (const Duration(minutes: 30), '허용 시간 30분 안입니다'),
+        (const Duration(hours: 1), '허용 시간 1시간 안입니다'),
+        (const Duration(minutes: 90), '허용 시간 1시간 30분 안입니다'),
+        (const Duration(hours: 24), '허용 시간 24시간 안입니다'),
+        (const Duration(minutes: 59), '허용 시간 59분 안입니다'),
       ]) {
         expect(_one(_in(WatchdogState.pending, grace: g)).graceText, text);
       }
@@ -199,10 +205,10 @@ void main() {
     test('checkId = 차례(wd_0001…) · 이름표 그대로 · route 없음', () {
       final WatchdogBoardVm b = buildWatchdogBoard(
         rows: <WatchdogBoardInput>[
-          _in(WatchdogState.success, label: '장 전 준비 배치'),
+          _in(WatchdogState.success, label: '장 전 준비 작업'),
           _in(
             WatchdogState.success,
-            label: '주문 배치',
+            label: '주문 작업',
             slug: 'live-auto-kr_order',
           ),
           _in(
@@ -221,8 +227,8 @@ void main() {
         'wd_0003',
       ]);
       expect(b.rows.map((WatchdogCheck c) => c.label), <String>[
-        '장 전 준비 배치',
-        '주문 배치',
+        '장 전 준비 작업',
+        '주문 작업',
         '생존 신호',
       ]);
       expect(b.rows.every((WatchdogCheck c) => c.route == null), isTrue);
@@ -249,7 +255,7 @@ void main() {
         if (code != 'OK') {
           expect(
             (c.stateLabel, c.level),
-            ('정상 — 바깥 감시가 못 받았습니다', UiLevel.watch),
+            ('정상: 외부 감시가 못 받았습니다', UiLevel.watch),
           );
         }
       }
@@ -274,7 +280,7 @@ void main() {
         _cell(_one(_in(WatchdogState.success, record: rec), remote: none)),
         (
           'OUTSIDE_MISSING',
-          '정상 — 바깥 감시에 체크가 없습니다',
+          '정상: 외부 감시에 등록되지 않았습니다',
           UiLevel.watch,
           null,
           '오늘 09:03에 확인',
@@ -289,7 +295,7 @@ void main() {
           _in(WatchdogState.success, record: rec),
           remote: paused,
         ).stateLabel,
-        '정상 — 바깥 감시가 일시정지돼 있습니다',
+        '정상: 외부 감시가 일시정지돼 있습니다',
       );
       final WatchdogCheck late = _one(
         _in(
@@ -301,7 +307,7 @@ void main() {
       );
       expect(
         (late.stateLabel, late.level),
-        ('지연(3분) — 바깥 감시에 체크가 없습니다', UiLevel.watch),
+        ('지연(3분): 외부 감시에 등록되지 않았습니다', UiLevel.watch),
       );
       final WatchdogCheck hol = _one(
         _in(
@@ -342,7 +348,7 @@ void main() {
         remote: null,
       );
       expect(b.rows.single.stateCode, 'OK');
-      expect(b.lastReceivedText, '마지막 수신 — 바깥 감시를 읽지 못했습니다');
+      expect(b.lastReceivedText, '마지막 수신: 외부 감시를 읽지 못했습니다');
     });
   });
 
@@ -380,9 +386,9 @@ void main() {
       );
       expect(empty.rows, isEmpty);
       expect(empty.emptyLabel, kWatchdogEmptyLabel);
-      expect(empty.emptyLabel, '등록된 워치독 체크가 아직 없습니다.');
+      expect(empty.emptyLabel, '등록된 감시 항목이 아직 없습니다.');
       expect(empty.limitNotice, kWatchdogLimitNotice);
-      expect(empty.holidayNotice, '휴장일의 쉼은 결측이 아닙니다.');
+      expect(empty.holidayNotice, '휴장일에 쉬는 것은 문제가 아닙니다.');
       final WatchdogBoardVm day = buildWatchdogBoard(
         rows: <WatchdogBoardInput>[_in(WatchdogState.success)],
         nowUtc: _kst('2026-11-05', 0, 30),
@@ -393,10 +399,10 @@ void main() {
       expect(day.holidayNotice, isNull);
       expect(
         day.limitNotice,
-        'healthchecks.io 자체 장애 때는 경보가 오지 않습니다 — 이메일 2차 채널로 받습니다.',
+        'healthchecks.io에 장애가 나면 경보가 오지 않을 수 있습니다. 이때는 이메일로 받습니다.',
       );
       expect(day.asOf.tradeDate.yyyyMmDd, '2026-11-05');
-      expect(day.asOf.label, '워치독 기준 2026-11-05');
+      expect(day.asOf.label, '작업 감시 기준 2026-11-05');
       expect(day.asOf.source, AsOfSource.localSqlite);
       expect(day.asOf.staleAfter, const Duration(hours: 26));
       expect(day.asOf.observedAt, _kst('2026-11-05', 0, 30));
@@ -414,7 +420,7 @@ void main() {
           _in(
             WatchdogState.failed,
             slug: 'live-auto-daily_reconcile',
-            label: '대사 배치',
+            label: '잔고 대조 작업',
           ),
         ],
         nowUtc: _now,

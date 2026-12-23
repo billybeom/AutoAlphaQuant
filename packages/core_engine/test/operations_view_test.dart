@@ -27,14 +27,14 @@ final DateTime _now = DateTime.utc(2026, 11, 24, 0, 0); // 09:00 KST
 const LedgerTrustBadge _trust = LedgerTrustBadge(
   grade: LedgerTrustGrade.reconciled,
   level: UiLevel.ok,
-  label: '브로커 대사 일치',
+  label: '증권사 잔고 대조 일치',
   consequenceLine: '차이 0건입니다.',
 );
 
 const List<JobRow> _jobs = <JobRow>[
   JobRow(
-    label: '대사 배치',
-    scheduleText: '평일 07:00 · 유예 2시간',
+    label: '잔고 대조 작업',
+    scheduleText: '평일 07:00 · 허용 지연 2시간',
     lastRunText: '오늘 07:02 끝남',
     statusCode: 'SUCCESS',
     stateLabel: '성공',
@@ -68,13 +68,13 @@ LiveObservationReport _observe({required bool promotable}) =>
       vm: LiveDryRunObservationVm(
         observedTradingDays: promotable ? 2 : 1,
         requiredTradingDays: 2,
-        progressText: '무결 거래일 ${promotable ? 2 : 1}/2',
+        progressText: '정상 거래일 ${promotable ? 2 : 1}/2',
         promotionAvailable: promotable,
         stateLabel: '실전 관찰 중',
       ),
       promotionLabel: promotable
-          ? '승격 가능 — 무결 거래일을 채웠습니다(2/2)'
-          : '승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)',
+          ? '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다(2/2)'
+          : '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)',
     );
 
 OperationsFacts _facts({
@@ -86,7 +86,7 @@ OperationsFacts _facts({
   SimTrialReport? trial,
   int? ramp,
   int? preDst,
-  String? next = '오늘 18:30 국내 시세 수집',
+  String? next = '오늘 18:30 국내 시세 받기',
   bool canSwitch = false,
   bool canPromote = false,
 }) => OperationsFacts(
@@ -188,7 +188,7 @@ void main() {
         (promotable.mode.label, promotable.mode.level),
       );
       expect(vm.mode.promotionAction, promotable.mode.promotionAction);
-      expect(vm.mode.observation?.progressText, '무결 거래일 2/2');
+      expect(vm.mode.observation?.progressText, '정상 거래일 2/2');
       expect(
         vm.operatingMode.explainLine,
         _fixture('live_observe').operatingMode.explainLine,
@@ -289,11 +289,11 @@ void main() {
       expect(one.mode.level, UiLevel.watch);
       expect(
         one.mode.holdLabel,
-        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+        'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.',
       );
       expect(
         (one.control.stateLabel, one.control.level),
-        ('돌고 있습니다. 위 사유가 풀릴 때까지 새 주문만 내지 않습니다.', UiLevel.watch),
+        ('작동 중입니다. 위 문제가 해결될 때까지 새 주문만 내지 않습니다.', UiLevel.watch),
       );
       final OperationsVm both = of(const <String>{pot, keys});
       expect(
@@ -311,18 +311,18 @@ void main() {
       final EngineControl ok = operationsVmOf(_facts()).control;
       expect(
         (ok.stateLabel, ok.level),
-        ('돌고 있음 — 다음 잡: 오늘 18:30 국내 시세 수집', UiLevel.ok),
+        ('작동 중 · 다음 작업: 오늘 18:30 국내 시세 받기', UiLevel.ok),
       );
       expect((ok.startAction, ok.stopPromptText), (null, null));
       expect(ok.stopActions, isEmpty);
-      expect(operationsVmOf(_facts(next: null)).control.stateLabel, '돌고 있음');
+      expect(operationsVmOf(_facts(next: null)).control.stateLabel, '작동 중');
       final EngineControl no = operationsVmOf(
         _facts(rejected: const <String>['SAF-405', 'CREDENTIAL_ENV_MISMATCH']),
       ).control;
       expect(
         (no.stateLabel, no.level, no.startAction),
         (
-          '멈춤 — 기동 판정이 시작을 거부했습니다(SAF-405 · CREDENTIAL_ENV_MISMATCH)',
+          '멈춤: 시작 전 점검을 통과하지 못했습니다(SAF-405 · CREDENTIAL_ENV_MISMATCH)',
           UiLevel.blocked,
           null,
         ),

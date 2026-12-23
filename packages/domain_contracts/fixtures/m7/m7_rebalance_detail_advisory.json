@@ -38,7 +38,7 @@
         "raw_values": { "trend_score_kr": "0.42", "band_breach_sleeve": "B", "band_breach_width": "0.058" },
         "trigger_price": "17420",
         "threshold_registered": 0.05,
-        "summary": "슬리브 B 가 목표에서 5.8%p 벗어나 밴드 상단(47.0%)을 넘어 리밸런싱했습니다."
+        "summary": "슬리브 B가 목표에서 5.8%p 벗어나 밴드 상단(47.0%)을 넘어 리밸런싱했습니다."
       },
       "thresholds": [
         { "metric_key": "band_breach_width", "metric_label": "B 목표 대비 이탈폭", "observed_text": "5.8%p", "threshold_text": "5.0%p 초과", "passed": true, "verdict_label": "발동" }

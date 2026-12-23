@@ -104,7 +104,7 @@ void main() {
     expect(x.committed, isFalse);
     expect(x.stage, SimToAutoSwitchStage.prepare);
     expect(x.code, kSimToAutoWatchdogPrepareFailed);
-    expect(x.headline, contains('바뀐 것은 없습니다'));
+    expect(x.headline, contains('바뀐 내용은 없습니다'));
     expect(r.calls, <String>[
       'ensure:live-auto-kr_order',
       'resume:live-auto-kr_order',

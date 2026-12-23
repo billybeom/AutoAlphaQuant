@@ -17,7 +17,7 @@
       "action_run_id": "ar_s06_01",
       "id": "DEVICE_PAIRING_TICKET_CREATE",
       "level": "OK",
-      "headline": "QR 을 만들었습니다. 09:15 까지 스캔하세요.",
+      "headline": "QR을 만들었습니다. 09:15까지 스캔하세요.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -26,7 +26,7 @@
       "action_run_id": "ar_s06_02",
       "id": "DEVICE_PAIRING_TICKET_CREATE",
       "level": "ACT",
-      "headline": "서버에 닿지 못해 QR 을 만들지 못했습니다. 네트워크를 확인하세요.",
+      "headline": "서버에 연결하지 못해 QR을 만들지 못했습니다. 네트워크를 확인하세요.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -35,7 +35,7 @@
       "action_run_id": "ar_s06_03",
       "id": "DEVICE_PAIRING_TICKET_CREATE",
       "level": "BLOCKED",
-      "headline": "생체 확인이 없어 QR 을 만들지 않았습니다.",
+      "headline": "생체 인증이 없어 QR을 만들지 않았습니다.",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false

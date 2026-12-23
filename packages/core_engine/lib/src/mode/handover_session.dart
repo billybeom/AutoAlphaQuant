@@ -188,27 +188,27 @@ Set<String> handoverCoolingAlertCodes(
 }
 
 /// 취소 문구(AF6).
-const String kHandoverCancelledHeadline = '전환을 취소했습니다 — 지금 모드 그대로입니다.';
+const String kHandoverCancelledHeadline = '전환을 취소했습니다. 지금 모드 그대로입니다.';
 
 /// 열기 · 거부 문구(엔진 문자열 · 화면은 그대로 그린다).
 String handoverSessionHeadline(String? code, {DateTime? openedAtUtc}) {
   if (code == null) {
     final DateTime? o = openedAtUtc;
-    if (o == null) return '전환 세션을 열었습니다.';
+    if (o == null) return '전환 절차를 시작했습니다.';
     final DateTime coolEnd = o.add(kHandoverCooling);
     final DateTime deadline = coolEnd.add(kHandoverCommitWindow);
-    return '생체 확인 완료 — 24시간 냉각 뒤 ${kstMinuteText(coolEnd)}부터 '
+    return '생체 인증을 마쳤습니다. 24시간이 지난 뒤 ${kstMinuteText(coolEnd)}부터 '
         '${kstMinuteText(deadline)} 전까지 확정할 수 있습니다.';
   }
   return switch (code) {
-    HandoverSessionCodes.biometricUnavailable => '생체 확인이 없어 전환을 시작하지 않았습니다.',
+    HandoverSessionCodes.biometricUnavailable => '생체 인증이 없어 전환을 시작하지 않았습니다.',
     SimToAutoCodes.trustedTimeUnavailable => '시각을 확인할 수 없어 전환을 시작하지 않았습니다.',
     HandoverSessionCodes.sessionOpen =>
-      '이미 열린 전환 세션이 있습니다 — 그 세션을 마치거나 취소한 뒤 다시 시작해 주세요.',
-    HandoverSessionCodes.sessionInvalid => '열려 있는 전환 세션이 아닙니다.',
+      '이미 진행 중인 전환 절차가 있습니다. 먼저 마치거나 취소한 뒤 다시 시작해 주세요.',
+    HandoverSessionCodes.sessionInvalid => '진행 중인 전환 절차가 아닙니다.',
     HandoverSessionCodes.rolledBack => '저장에 실패해 아무것도 바꾸지 않았습니다.',
     SimToAutoCodes.notSimAuto => '모의투자 자동 매매 중일 때만 실전으로 옮길 수 있습니다.',
     SimToAutoCodes.safetyBlock => '킬스위치나 주문 차단이 켜져 있어 전환을 시작하지 않았습니다.',
-    _ => '앞 단계(1~5)를 모두 마친 뒤 생체 확인을 할 수 있습니다.',
+    _ => '앞 단계(1~5)를 모두 마친 뒤 생체 인증을 할 수 있습니다.',
   };
 }

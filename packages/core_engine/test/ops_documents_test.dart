@@ -414,7 +414,7 @@ void main() {
           pageOf('after-tax', fp: 'ffffffffffffffff'),
           const HandbookPage(
             anchor: 'after-tax',
-            title: '⑥ 세후 표기 규약',
+            title: '⑥ 세금을 뺀 수익 표시 방법',
             blocks: <HandbookBlock>[],
             configHash: _cfg,
             missingLabel: HandbookTexts.preparingLabel,
@@ -517,14 +517,14 @@ void main() {
       expect(
         readingOf(0.141).value,
         const HandbookLiveValue(
-          label: '금 비중 14.1% — 감시선 20% 안쪽입니다.',
+          label: '금 비중 14.1%: 감시 기준 20% 안입니다.',
           level: UiLevel.ok,
         ),
       );
       expect(
         readingOf(0.2477).value,
         const HandbookLiveValue(
-          label: '금 비중 24.8% — 감시선 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
+          label: '금 비중 24.8%: 감시 기준 20%를 넘었습니다. 알림만 하고 주문은 막지 않습니다.',
           level: UiLevel.watch,
         ),
       );

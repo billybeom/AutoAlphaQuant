@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "banner": { "kind": "PHONE_DOWN", "level": "BLOCKED", "title": "폰 엔진 신호가 끊겼습니다", "body_text": "폰이 꺼졌거나 앱이 멈췄을 수 있습니다. 폰을 확인하세요. 자동 매매는 멈춘 상태로 봅니다.", "action_link": null } }
+    { "banner": { "kind": "PHONE_DOWN", "level": "BLOCKED", "title": "운영 폰의 신호가 끊겼습니다", "body_text": "폰이 꺼졌거나 앱이 멈췄을 수 있습니다. 폰을 확인하세요. 자동 매매는 멈춘 상태로 봅니다.", "action_link": null } }
   ]
 }

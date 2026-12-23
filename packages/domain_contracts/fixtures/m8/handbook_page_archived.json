@@ -15,9 +15,9 @@
   "rows": [
     {
       "anchor": "satellite",
-      "title": "새틀라이트 — 지금은 쓰지 않음",
+      "title": "새틀라이트: 지금은 쓰지 않음",
       "blocks": [
-        { "kind": "PARAGRAPH", "text": "왜 없앴나 — 새틀라이트는 실측에서 수익을 보태지 못하고 위험과 규칙만 늘려 정본에서 뺐습니다. 이 장은 기록으로만 남깁니다.", "deep_link": null, "live": null }
+        { "kind": "PARAGRAPH", "text": "왜 없앴나: 새틀라이트는 과거 데이터로 검증해 보니 수익에 보탬이 되지 않고 위험과 규칙만 늘려 최종 전략에서 뺐습니다. 이 장은 기록으로만 남깁니다.", "deep_link": null, "live": null }
       ],
       "config_hash": "cfg_fake_0000000000000000",
       "outdated_notice": null,

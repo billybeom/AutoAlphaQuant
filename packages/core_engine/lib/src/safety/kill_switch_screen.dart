@@ -53,24 +53,24 @@ const Duration kKillSwitchStaleAfter = Duration(hours: 26);
 /// M5-1 글자(표본 제안 문장 그대로 · SPEC 04 §3-6 원문 문항).
 abstract final class KillSwitchScreenTexts {
   /// 발동 버튼.
-  static const String activate = '킬스위치 켜기 — 신규 주문을 바로 막습니다';
+  static const String activate = '킬스위치 켜기: 신규 주문을 바로 막습니다';
 
   /// 3중 경로 안내(차례).
   static const List<String> paths = <String>[
-    '이 폰: 이 버튼 — 네트워크를 기다리지 않고 막습니다',
-    '다른 기기: 뷰어·웹의 킬스위치 — 서버 명령으로 막습니다',
-    '기기를 쓸 수 없을 때: 긴급정지 카드 절차',
+    '이 폰: 이 버튼을 누르면 인터넷 연결과 상관없이 바로 막습니다',
+    '다른 기기: 조회 기기나 웹의 킬스위치를 누르면 서버를 거쳐 막습니다',
+    '기기를 쓸 수 없을 때: 긴급 정지 카드 절차를 따릅니다',
   ];
 
   /// 게이트 링크.
-  static const String gateLink = '재개 게이트 보기';
+  static const String gateLink = '재개 절차 보기';
 
   /// 이 폰에서 발동했을 때의 기기 별칭(표본 «운영 폰» · 🔴 기기 id 원문 0).
   static const String operatorPhone = '운영 폰';
 
   /// 후보 읽기 실패.
   static const String cancelReadFailed =
-      '미체결 주문을 읽지 못했습니다 — 신규 주문 차단은 그대로입니다. 증권사 앱에서 미체결을 확인하십시오.';
+      '미체결 주문을 읽지 못했습니다. 신규 주문 차단은 그대로입니다. 증권사 앱에서 미체결을 확인하세요.';
 
   /// 발동 줄 — «발동 12-23 10:02 · 운영 폰».
   static String activated(String mdHm, String? device) =>
@@ -79,7 +79,7 @@ abstract final class KillSwitchScreenTexts {
       : '발동 $mdHm · ${device.trim()}';
 
   /// 취소 경로 없음(엔진 `NO_BROKER` — 이 기기에서 그 계좌의 취소를 부를 길이 없다 · 모의 = 가상 취소가 원장에 남지 않아 넘기지 않는다).
-  static const String noBroker = '취소 경로 없음 — 이 미체결은 그대로 남습니다';
+  static const String noBroker = '앱에서 취소할 수 없어 이 미체결 주문은 그대로 남습니다';
 
   /// 건별 결과 글자([code] = 엔진 거부 코드 · `NO_BROKER` 만 따로 말한다).
   static String outcome(KillCancelOutcome o, {String? code}) =>
@@ -87,43 +87,44 @@ abstract final class KillSwitchScreenTexts {
       ? noBroker
       : switch (o) {
           KillCancelOutcome.cancelled => '취소 접수',
-          KillCancelOutcome.failed => '취소 실패 — 증권사 앱에서 확인하십시오',
-          KillCancelOutcome.unknown => '취소 결과 불명 — 다시 부르지 않았습니다',
+          KillCancelOutcome.failed => '취소 실패: 증권사 앱에서 확인하세요',
+          KillCancelOutcome.unknown => '취소됐는지 확인하지 못했습니다. 다시 요청하지 않았습니다.',
           KillCancelOutcome.notCancelledUnknownIntent =>
-            '주문 결과 불명 — 취소하지 않고 보고만 했습니다',
-          KillCancelOutcome.inFlight => '제출 중이던 주문 — 결과를 기다립니다',
+            '체결됐는지 모르는 주문이라 취소하지 않았습니다',
+          KillCancelOutcome.inFlight => '제출 중이던 주문: 결과를 기다립니다',
         };
 
   /// 폼 고지.
   static const String formNotice =
-      '이 기록은 주문을 내지 않습니다. 전량 청산을 골라도 앱은 팔지 않습니다 — 청산은 사람이 2단계로 확인합니다.';
+      '이 기록은 주문을 내지 않습니다. «전량 청산»을 골라도 앱이 팔지 않습니다. 모두 파는 일은 사람이 두 번 확인하고 직접 합니다.';
 
   /// 6번(입력 없음).
-  static const String fixed6 = '이 기록을 마친 시각이 시작 시각입니다 — 앱이 적습니다';
+  static const String fixed6 = '이 기록을 마친 때부터 시간을 셉니다. 시각은 앱이 적습니다.';
 
   /// 7번(입력 없음).
-  static const String fixed7 = '기록을 마치면 저널이 함께 만들어집니다';
+  static const String fixed7 = '기록을 마치면 일지가 함께 만들어집니다';
 
   /// 확인 3 · 1줄(표본 글자).
-  static const String ackQueried = '미체결 주문을 조회했다';
-  static const String ackCancelled = '전량 취소했다';
-  static const String ackRemainingZero = '잔여 0 을 확인했다';
+  static const String ackQueried = '미체결 주문을 조회했습니다';
+  static const String ackCancelled = '모두 취소했습니다';
+  static const String ackRemainingZero = '남은 주문이 없는 것을 확인했습니다';
   static const String note = '1줄';
 
   /// 문항(SPEC 04 §3-6 카드 ④ (가) · 01 §30 K38 정규화 · 표본 글자).
   static const List<String> items = <String>[
-    '규칙이 지시한 행동은 무엇인가',
-    '지금 끄는 것이 규칙인가 감정인가(감정 · 강도 · 수면)',
-    '사전에 문서화한 시나리오인가(W번호 · 트리거 ID)',
-    '재개 조건을 지금 적을 수 있는가',
-    '끄는 범위',
-    '재개 최소 대기 시작 시각(48h)',
-    '저널 작성 완료(decision_id)',
+    '규칙은 무엇을 하라고 하나요?',
+    '규칙 때문에 멈추나요, 감정 때문에 멈추나요? (감정, 강도, 수면)',
+    '미리 적어 둔 시나리오에 해당하나요? (W번호, 트리거 ID)',
+    '언제 다시 시작할지 지금 적을 수 있나요?',
+    '멈출 범위',
+    '재개 대기(최소 48시간) 시작 시각',
+    '일지 작성 완료',
   ];
 
   /// 3번 · 5번 보탬 줄(종이 카드 원문 · K148).
-  static const String hint3 = '해당 없으면, 이것은 새로운 상황이 아니라 대개 새로운 감정이다.';
-  static const String hint5 = '전량 청산은 2단계 확인 + 대기 필요. 기본은 신규 진입 차단.';
+  static const String hint3 =
+      '해당하는 시나리오가 없다면, 상황이 새로운 것이 아니라 감정이 새로운 경우가 많습니다.';
+  static const String hint5 = '전량 청산은 두 번 확인하고 기다려야 합니다. 보통은 새 매수만 막습니다.';
 }
 
 String _mdHm(DateTime utc) {
@@ -144,12 +145,12 @@ String killCancelHeadline(KillCancelReport r) {
       '취소 ${r.count(KillCancelOutcome.cancelled)}',
     if (r.count(KillCancelOutcome.failed) > 0)
       '실패 ${r.count(KillCancelOutcome.failed)}',
-    if (unknown > 0) '결과 불명 $unknown',
+    if (unknown > 0) '결과 모름 $unknown',
     if (r.count(KillCancelOutcome.inFlight) > 0)
       '제출 중 ${r.count(KillCancelOutcome.inFlight)}',
   ];
-  return '미체결 ${r.items.length}건 — ${parts.join(' · ')}.'
-      '${unknown > 0 ? ' 불명은 다시 부르지 않았습니다.' : ''}';
+  return '미체결 ${r.items.length}건: '
+      '${parts.join(' · ')}.${unknown > 0 ? ' 결과를 모르는 주문은 다시 요청하지 않았습니다.' : ''}';
 }
 
 UiLevel _cancelLevel(KillCancelOutcome o) => switch (o) {
@@ -190,7 +191,7 @@ KillActivationFormVm killActivationFormVm() => KillActivationFormVm(
           ],
           5 => const <KillActivationChoice>[
             KillActivationChoice(
-              label: '신규 진입 차단만',
+              label: '새 매수만 막기',
               scope: KillActivationScope.newEntriesOnly,
             ),
             KillActivationChoice(
@@ -339,20 +340,20 @@ KillSwitchScreenVm killSwitchScreenVmOf({
 /// 킬스위치 명령 접수증 글자(표본 `m5/kill_switch_activate_receipts` · `kill_checklist_receipts`).
 abstract final class KillCommandTexts {
   /// 발동 — 실행됨(이 폰 로컬 단락).
-  static const String activated = '켜짐 — 신규 주문을 막았습니다';
+  static const String activated = '켜짐: 신규 주문을 막았습니다';
 
   /// 기록 확인 — 실행됨.
-  static const String confirmed = '확인됨 — 지금부터 48시간을 셉니다';
+  static const String confirmed = '확인됨: 지금부터 48시간을 셉니다';
 
   /// 거부 — 까닭(«거부됨 — » 뒤).
   static String rejected(String code) =>
-      '거부됨 — ${switch (code) {
-        'KILL_CHECKLIST_ITEM_MISSING' => '7항목 중 빈칸이 있습니다. 입력값은 그대로 남아 있습니다',
-        'KILL_ACK_INCOMPLETE' => '확인 3항목을 모두 체크하십시오',
-        'KILL_ACK_MISMATCH' => '엔진이 본 미체결 주문이 남아 있습니다. 다시 조회하십시오',
+      '거부됨: ${switch (code) {
+        'KILL_CHECKLIST_ITEM_MISSING' => '일곱 항목 중 빈칸이 있습니다. 입력값은 그대로 남아 있습니다.',
+        'KILL_ACK_INCOMPLETE' => '확인 3항목을 모두 체크하세요',
+        'KILL_ACK_MISMATCH' => '앱이 조회한 미체결 주문이 남아 있습니다. 다시 조회하세요.',
         'KILL_SWITCH_NOT_ACTIVE' => '킬스위치가 꺼져 있습니다',
-        'TRUSTED_TIME_UNKNOWN' => '서버 시각을 확인하지 못했습니다. 잠시 뒤 다시 확인하십시오',
-        'JOURNAL_ID_TAKEN' => '저널 번호가 이미 쓰였습니다',
+        'TRUSTED_TIME_UNKNOWN' => '서버 시각을 확인하지 못했습니다. 잠시 뒤 다시 확인하세요.',
+        'JOURNAL_ID_TAKEN' => '이미 쓴 일지 번호입니다',
         final String other => throw ArgumentError.value(other, 'code', '모르는 킬스위치 거부 코드'),
       }}';
 }

@@ -210,7 +210,7 @@ void main() {
     );
     expect(
       (r.state, r.stateLabel, r.rejectCode, r.replayed),
-      (CommandState.executed, '기록됨 — 과정 점수가 저장되었습니다', null, false),
+      (CommandState.executed, '기록됨: 과정 점수가 저장되었습니다', null, false),
     );
     final Row s = live.select('SELECT * FROM blind_review_score').single;
     expect(
@@ -255,7 +255,7 @@ void main() {
     expect(card.copyWith(result: null, asOf: c.asOf), c);
     expect(
       (card.result!.processScoreText, card.result!.outcomeText),
-      ('과정 점수 4점 — 좋은 결정(4점 이상)', '결과: 수익률 +0.6% · 보유 12거래일'),
+      ('과정 점수 4점: 좋은 결정(4점 이상)', '결과: 수익률 +0.6% · 보유 12거래일'),
     );
   });
 
@@ -282,7 +282,7 @@ void main() {
       (
         CommandState.rejected,
         BlindReviewRejectCodes.alreadyScored,
-        '거부됨 — 이 결정은 이미 채점되었습니다. 먼저 기록된 채점이 유지됩니다',
+        '거부됨: 이 결정은 이미 채점되었습니다. 먼저 기록된 채점이 유지됩니다.',
       ),
     );
     expect(count(live, 'blind_review_score'), 1);
@@ -316,7 +316,7 @@ void main() {
         (
           CommandState.rejected,
           BlindReviewRejectCodes.answersInvalid,
-          '거부됨 — 답이 카드의 문항과 맞지 않습니다. 고른 답은 그대로 남아 있습니다',
+          '거부됨: 답이 질문과 맞지 않습니다. 고른 답은 그대로 남아 있습니다.',
         ),
         reason: s.decisionId,
       );
@@ -361,7 +361,7 @@ void main() {
         (held.state, held.stateLabel),
         (
           CommandState.heldForIntegrity,
-          '보류됨 — 원장 무결성 점검 중이라 보관했습니다. 복구 뒤 일괄 확정 단계에서 처리됩니다',
+          '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.',
         ),
       );
       expect(count(live, 'blind_review_score'), 0);
@@ -456,7 +456,7 @@ void main() {
         reverses: 'xS',
         at: '2026-08-31T05:50:00.000Z',
       );
-      expect(outcome(), '미청산 — 결과 미확정');
+      expect(outcome(), '아직 팔지 않아 결과 미확정');
       // 정정 판 = 다시 청산.
       fill(
         live,
@@ -495,12 +495,12 @@ void main() {
         ],
       );
       event('ca1', 'ORIGINAL');
-      expect(outcome(), '셀 수 없음 — 결과 미확정');
+      expect(outcome(), '계산할 수 없어 결과 미확정');
       event('ca1r', 'REVERSAL', reverses: 'ca1');
       expect(outcome(), '결과: 수익률 +0.6% · 보유 12거래일');
       // 의도에 닿지 않는 살아 있는 수기 체결 = 셀 수 없음 → 되돌리면 다시 셈.
       insertManualFill(live, 'm1', '2026-08-29T05:00:00.000Z');
-      expect(outcome(), '셀 수 없음 — 결과 미확정');
+      expect(outcome(), '계산할 수 없어 결과 미확정');
       insertManualFill(live, 'm1r', '2026-08-29T06:00:00.000Z', reverses: 'm1');
       expect(outcome(), '결과: 수익률 +0.6% · 보유 12거래일');
     },

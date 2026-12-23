@@ -89,7 +89,7 @@ void main() {
     final DeviceAccessVm vm = _vm();
     expect(
       (vm.leaseHolderLabel, vm.leaseStateLabel, vm.leaseLevel),
-      ('이 폰(운영)', '유효 — 이 폰 단독 리스(모의)', UiLevel.ok),
+      ('이 폰(운영)', '유효 · 이 폰이 혼자 운영(모의)', UiLevel.ok),
     );
     expect(
       (vm.devices.single.statusLabel, vm.devices.single.level),
@@ -105,11 +105,11 @@ void main() {
       final DeviceAccessVm sealed = _vm(lease: LeaseVerdict.invalid);
       expect(
         (sealed.leaseHolderLabel, sealed.leaseStateLabel, sealed.leaseLevel),
-        ('없음 — 리스가 봉인됐습니다', '무효 — 주문이 멈춰 있습니다', UiLevel.blocked),
+        ('없음 · 운영 권한이 잠겼습니다', '무효 · 주문이 멈춰 있습니다', UiLevel.blocked),
       );
       expect(
         (sealed.devices.single.statusLabel, sealed.devices.single.level),
-        ('주문 멈춤 — 리스 없음', UiLevel.watch),
+        ('주문 멈춤 · 운영 권한 없음', UiLevel.watch),
       );
       final DeviceAccessVm unknown = _vm(
         lease: LeaseVerdict.unknown,
@@ -119,13 +119,13 @@ void main() {
         (unknown.leaseHolderLabel, unknown.leaseStateLabel, unknown.leaseLevel),
         (
           '확인할 수 없음',
-          '확인 대기 — 최근 리스 확인 기록이 없습니다 · 주문 직전에 다시 확인하고, 확인되지 않으면 주문이 막힙니다',
+          '확인 대기: 최근에 운영 권한을 확인한 기록이 없습니다. 주문 직전에 다시 확인하고, 확인되지 않으면 주문을 막습니다.',
           UiLevel.blocked,
         ),
       );
       expect(
         (unknown.devices.single.statusLabel, unknown.devices.single.level),
-        ('주문 대기 — 리스를 확인할 수 없음', UiLevel.watch),
+        ('주문 대기 · 운영 권한을 확인할 수 없음', UiLevel.watch),
       );
     },
   );
@@ -139,10 +139,7 @@ void main() {
     expect(vm.migrationLink, isNull);
     expect(
       _vm(hasBody: (String r) => r == AppRoutes.x1Migration).migrationLink,
-      const LinkAction(
-        label: '기기 이전 · 강등 · 비상 복구',
-        deepLink: AppRoutes.x1Migration,
-      ),
+      const LinkAction(label: '기기 이전 · 비상 복구', deepLink: AppRoutes.x1Migration),
     );
     expect(
       _vm(hasBody: (String r) => r != AppRoutes.x1Migration).migrationLink,
@@ -194,7 +191,7 @@ void main() {
       ).pairing!;
       expect(live.issueAction, isNull);
       expect(live.qrSlotId, SettingsSlotIds.pairingQrDisplay);
-      expect(live.expiresText, '09:15 까지 유효');
+      expect(live.expiresText, '09:15까지 유효');
       // 표본 JSON 키 꼴 그대로(카드가 있어도 VM 키 = 표본 키).
       final Map<String, Object?> ours = jsonDecode(
         jsonEncode(_vm(pairing: DevicePairingFacts(nowUtc: _now)).toJson()),
@@ -338,7 +335,7 @@ void main() {
     expect(
       held.listNotice,
       const DeviceListNotice(
-        text: '조회 기기 목록은 12-01 08:55 에 읽은 것입니다. 지금은 읽지 못했습니다. $network',
+        text: '조회 기기 목록은 12-01 08:55에 읽은 것입니다. 지금은 읽지 못했습니다. $network',
         level: UiLevel.watch,
       ),
     );
@@ -351,7 +348,7 @@ void main() {
       ),
     );
     expect(heldEmpty.emptyLabel, kDeviceAccessNoViewers);
-    expect(heldEmpty.listNotice!.text, contains('12-01 09:00 에 읽은 것입니다'));
+    expect(heldEmpty.listNotice!.text, contains('12-01 09:00에 읽은 것입니다'));
     for (final (PairingCallFailure f, String says, UiLevel level)
         in <(PairingCallFailure, String, UiLevel)>[
           (PairingCallFailure.unreachable, network, UiLevel.watch),

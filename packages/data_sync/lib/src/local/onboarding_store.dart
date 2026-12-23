@@ -92,16 +92,15 @@ const Map<String, String> _rejectHeadline = <String, String>{
   SimOpeningCodes.notPositive: '가상 초기금은 0원보다 커야 합니다.',
   SimOpeningCodes.notWholeWon: '가상 초기금은 원 단위로 적어 주세요.',
   SimOpeningCodes.accountUnmapped: '전략의 계좌 대응이 비어 있어 가상 초기금을 나눌 수 없습니다.',
-  SimOpeningCodes.linesNotAllowed: '자동 매매 모의 개시는 금액 한 칸만 받습니다.',
-  SimOpeningCodes.wrongPurpose: '모의 개시 선언이 아닙니다.',
+  SimOpeningCodes.linesNotAllowed: '자동 매매 모의투자를 시작할 때는 금액만 적으면 됩니다.',
+  SimOpeningCodes.wrongPurpose: '모의 시작 선언이 아닙니다.',
   SimOpeningCodes.alreadyDeclared:
-      '가상 초기금은 이미 선언했습니다 — 바꾸려면 모의 원장을 폐기하고 새로 시작해야 합니다.',
+      '가상 초기금은 이미 선언했습니다. 바꾸려면 모의 장부를 지우고 새로 시작해야 합니다.',
   SimOpeningCodes.notDeclared: '가상 초기금을 먼저 선언해 주세요.',
   SimOpeningCodes.choiceMissing: '운영 방식을 먼저 골라 주세요.',
-  SimOpeningCodes.advisoryNotReady: '투자 안내 모의 개시는 아직 준비되지 않았습니다.',
-  SimOpeningCodes.tierBCardMissing: '계층 B 카드 값이 확정되지 않아 모의 체험을 시작할 수 없습니다.',
-  OnboardingResultCodes.choiceCommitted:
-      '모의투자를 이미 시작했습니다 — 이후 변경은 전환 위저드에서 합니다.',
+  SimOpeningCodes.advisoryNotReady: '투자 안내 모의 시작은 아직 준비되지 않았습니다.',
+  SimOpeningCodes.tierBCardMissing: '계층 B 기준값이 정해지지 않아 모의 체험을 시작할 수 없습니다.',
+  OnboardingResultCodes.choiceCommitted: '모의투자를 이미 시작했습니다. 이후 변경은 전환 절차에서 합니다.',
 };
 
 OnboardingOutcome _no(String code) =>
@@ -202,7 +201,7 @@ final class SqliteOnboardingStore {
           RunMode.simInternal.wire,
           'MANUAL',
           P0sStrategyIds.deposit,
-          '모의 개시 — 가상 초기금 선언',
+          '모의 시작: 가상 초기금 선언',
           DecisionReasonCodes.simOpeningBalance,
           configHash,
         ],
@@ -281,19 +280,19 @@ final class SqliteOnboardingStore {
           throw StateError('온보딩 선택 행을 커밋하지 못했다');
         }
         return const OnboardingOutcome.ok(
-          '모의투자를 시작했습니다 — 첫 주문은 다음 정기 리밸런싱(월 마지막 거래일 다음 거래일 08:00)부터 나갑니다. '
-          '그때까지 가상 초기금은 현금으로 기다립니다.',
+          '모의투자를 시작했습니다. 첫 주문은 다음 정기 리밸런싱(매달 마지막 거래일의 다음 거래일 08:00)부터 '
+          '나갑니다. 그때까지 가상 초기금은 현금으로 둡니다.',
         );
       });
     } on SqliteException {
       return const OnboardingOutcome.no(
         OnboardingResultCodes.dryRunStartRolledBack,
-        '모의투자를 시작하지 못했습니다 — 바뀐 것은 없습니다. 다시 시도해 주세요.',
+        '모의투자를 시작하지 못했습니다. 바뀐 내용은 없습니다. 다시 시도해 주세요.',
       );
     } on StateError {
       return const OnboardingOutcome.no(
         OnboardingResultCodes.dryRunStartRolledBack,
-        '모의투자를 시작하지 못했습니다 — 바뀐 것은 없습니다. 다시 시도해 주세요.',
+        '모의투자를 시작하지 못했습니다. 바뀐 내용은 없습니다. 다시 시도해 주세요.',
       );
     }
   }

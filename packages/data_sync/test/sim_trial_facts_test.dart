@@ -309,7 +309,7 @@ void main() {
       kr: _kr,
     );
     expect(mid.complete, isFalse);
-    expect(mid.of(SimTrialItem.twoTradingWeeks).detail, '연속 정상 배치 9/10세션');
+    expect(mid.of(SimTrialItem.twoTradingWeeks).detail, '연속 정상 작업 9/10세션');
 
     clock.at = _k('2027-01-07', 18);
     final SimTrialReport r = judgeSimTrial(
@@ -330,6 +330,6 @@ void main() {
     expect(r.complete, isTrue);
     expect(r.needsWarning, isFalse);
     expect(r.headline, '체험 5항목을 모두 채웠습니다.');
-    expect(r.counters.text, '체험 18일 · 배치 10회 · 리밸런싱 1회 · 경보 2건 · 개입 1회');
+    expect(r.counters.text, '체험 18일 · 작업 10회 · 리밸런싱 1회 · 경보 2건 · 개입 1회');
   });
 }

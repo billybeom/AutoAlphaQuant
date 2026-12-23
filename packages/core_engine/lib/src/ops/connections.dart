@@ -222,7 +222,7 @@ ConnectionRow connectionHealthchecksRowOf(
       '체크 없음',
       '받은 적 없음',
       UiLevel.watch,
-      'healthchecks 에 체크를 아직 만들지 않았습니다',
+      'healthchecks.io에 감시 항목을 아직 만들지 않았습니다',
     );
   }
   int count(RemoteCheckStatus s) =>
@@ -247,7 +247,7 @@ ConnectionRow connectionHealthchecksRowOf(
       '신호 끊김',
       ago,
       UiLevel.blocked,
-      '체크 $n개 중 $down개 유예 초과',
+      '감시 항목 $n개 중 $down개 신호 끊김',
     );
   }
   if (grace > 0) {
@@ -256,7 +256,7 @@ ConnectionRow connectionHealthchecksRowOf(
       '늦음',
       ago,
       UiLevel.watch,
-      '체크 $n개 중 $grace개 유예 중',
+      '감시 항목 $n개 중 $grace개 기다리는 중',
     );
   }
   if (fresh > 0) {
@@ -291,13 +291,13 @@ ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
       ),
       _notSet(
         ConnectionTargetCodes.supabase,
-        '미러(Supabase)',
-        '프로젝트 연결 전 — 실전 전에 필요합니다(운영 리스 · 읽기 미러)',
+        '원격 사본(Supabase)',
+        '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)',
       ),
       _notSet(
         ConnectionTargetCodes.githubArchive,
-        '아카이브(GitHub)',
-        '아카이브 저장소 · 접근 토큰 등록 전',
+        '기록 저장소(GitHub)',
+        '기록 저장소 · 접근 토큰 등록 전',
       ),
       connectionHealthchecksRowOf(
         f.healthchecks,

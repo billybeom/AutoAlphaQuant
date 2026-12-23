@@ -172,10 +172,10 @@ void main() {
           flags: <BlockFlag>[
             BlockFlag.fromJson(<String, Object?>{
               'flag_id': FlagIds.ledgerIntegrity,
-              'label': '무결성',
+              'label': '장부 점검',
               'set_at': '2026-08-28T01:00:00Z',
               'clear_route': 'WIZARD_ONLY',
-              'clear_instruction': '해소 안내',
+              'clear_instruction': '해결 안내',
               'clear_deep_link': null,
             }),
           ],

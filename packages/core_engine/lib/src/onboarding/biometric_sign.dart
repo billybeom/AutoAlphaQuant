@@ -51,10 +51,10 @@ abstract final class BiometricSignTexts {
   static const String signed = '생체 서명을 마쳤습니다.';
 
   /// 취소했다.
-  static const String canceled = '생체 확인을 취소했습니다 — 다시 누르면 됩니다.';
+  static const String canceled = '생체 인증을 취소했습니다. 다시 누르면 됩니다.';
 
   /// 할 수 없다(`BIOMETRIC_UNAVAILABLE` 공용 글자와 같다).
-  static const String unavailable = '생체 확인을 할 수 없어 진행하지 않았습니다.';
+  static const String unavailable = '생체 인증을 할 수 없어 진행하지 않았습니다.';
 
   /// 서약이 아직 없다(② 가 먼저다).
   static const String noPledge = '서약을 먼저 저장해 주세요.';

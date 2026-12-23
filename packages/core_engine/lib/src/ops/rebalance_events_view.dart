@@ -232,8 +232,8 @@ String _monthlySummary(RebalanceEventFact f, bool sim) {
   final String held = f.trigger['sleeve_b_held'] == true
       ? ' 시장 국면을 판정할 수 없어 슬리브 B 추세 조정은 보류했습니다.'
       : '';
-  return '월간 정기 판정($day 종가)으로 $exec${sim ? '모의투자 ' : ''}회차를 계획했습니다'
-      '${n is int ? ' — 주문 대상 $n건' : ''}.$held';
+  return '월간 정기 판정($day 종가)으로 $exec${sim ? '모의투자 ' : ''}회차를 '
+      '계획했습니다${n is int ? '. 주문 대상 $n건' : ''}.$held';
 }
 
 /// «계절 A 진입 판정 — 매수 120주.» · «계절 A 진입 연기 — 주문 없음.»
@@ -249,7 +249,7 @@ String _seasonalSummary(Map<String, Object?> t) {
     SeasonalAOutcome.enter => '진입 판정',
     SeasonalAOutcome.lateEnter => '연기 뒤 진입 판정',
     SeasonalAOutcome.exit => '청산 판정',
-    SeasonalAOutcome.breakerSkip => '브레이커로 건너뜀',
+    SeasonalAOutcome.breakerSkip => '서킷브레이커로 건너뜀',
   };
   final Object? side = t['side'];
   final Object? shares = t['target_shares'];
@@ -258,7 +258,7 @@ String _seasonalSummary(Map<String, Object?> t) {
       ? '${side == 'BUY' ? '매수' : '매도'} $shares주'
       : '주문 없음';
   final String pot = t['liquidate_pot'] == true ? ' · POT 청산' : '';
-  return '계절 A $what — $order$pot.';
+  return '계절 A $what: $order$pot.';
 }
 
 /// 저장한 회계 비중 → 미리보기와 같은 세 줄(A = POT 포함 · 밴드 = B 코어 밴드) · 빈 맵 = 빈 줄.

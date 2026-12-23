@@ -37,13 +37,13 @@
         {
           "sleeve": "C",
           "label": "C · 방어 자산",
-          "contribution_text": "산출 불가",
+          "contribution_text": "계산할 수 없음",
           "normalized": 0.0,
-          "unavailable_label": "8월 12~14일 가격 결측 — 이 슬리브는 산출할 수 없습니다"
+          "unavailable_label": "8월 12~14일 가격 빠짐: 이 슬리브는 계산할 수 없습니다"
         }
       ],
       "fx_note_text": "환헤지를 하지 않으므로 원화 환산 결과에 환율이 섞여 있습니다.",
-      "method_note_text": "산출할 수 없는 슬리브는 비워 둡니다. 나머지를 100%로 다시 맞추지 않습니다.",
+      "method_note_text": "계산할 수 없는 슬리브는 비워 둡니다. 나머지를 억지로 100%에 맞추지 않습니다.",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

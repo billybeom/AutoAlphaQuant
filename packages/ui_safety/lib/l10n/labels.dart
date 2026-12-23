@@ -23,7 +23,7 @@ abstract final class SafetyLabels {
 
   /// 칸 위 한 줄(무엇을 적는 칸인가 — 절차 문장 아님).
   static const String simOpeningCashNote =
-      '모의투자를 시작할 가상의 금액입니다 — 실제 돈은 움직이지 않습니다.';
+      '모의투자를 시작할 가상의 금액입니다. 실제 돈은 움직이지 않습니다.';
 
   /// 금액 칸 이름.
   static const String simOpeningCashField = '금액(원)';
@@ -32,7 +32,7 @@ abstract final class SafetyLabels {
   static const String simOpeningCashSubmit = '가상 초기금 넣기';
 
   /// 제출 자체가 실패했다(접수증 없음 — 거부와 다르다).
-  static const String submitNotAccepted = '제출하지 못했습니다 — 잠시 뒤 다시 눌러 주세요.';
+  static const String submitNotAccepted = '제출하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
 
   // ── M5-8 본인 서약 3문장(O-04 ② 슬롯 `PLEDGE_WRITE` · 06 M5-8 · 설계 13 §8 R157) ──
   // 🔴 예시 문장 · 힌트를 두지 않는다(본인이 쓴 문장이라는 것이 이 장치의 전부 — 04 §9-5 ②).
@@ -78,7 +78,7 @@ abstract final class SafetyLabels {
   // 🔴 문항 · 재생 · 답 · 게이지 · 막힘 · 결과 글자 = 엔진 — 여기는 칸 머리 · 확인 버튼 · 서약 머리 · 읽기 실패만.
 
   /// 게이트를 읽지 못했다.
-  static const String resumeGateReadFailed = '재개 게이트를 읽지 못했습니다.';
+  static const String resumeGateReadFailed = '재개 절차를 읽지 못했습니다.';
 
   /// 1번 칸.
   static const String resumeNowRule = '지금 규칙';
@@ -97,7 +97,7 @@ abstract final class SafetyLabels {
   // ── 🆕 M5-5 차단 보드(설계 13 §8 R185) — 칸 이름 · 실패 문장만(머리 · 행 · 게이지 · 사다리 글자 = 엔진) ──
 
   /// 보드를 읽지 못했다(원천 오류 — «막힌 것 없음»과 다르다).
-  static const String blockBoardReadFailed = '차단 보드를 읽지 못했습니다.';
+  static const String blockBoardReadFailed = '주문 차단 현황을 읽지 못했습니다.';
 
   /// 읽기 실패에도 남는 킬스위치 진입(끄는 길은 언제나 — 목적지 = 계약 `killSwitchLink` 와 같은 화면).
   static const String blockBoardKillFallback = '킬스위치 화면 열기';
@@ -106,7 +106,7 @@ abstract final class SafetyLabels {
   static const String blockBoardGauges = '해제 진행';
 
   /// 사다리 머리.
-  static const String blockBoardLadder = '서킷브레이커 사다리';
+  static const String blockBoardLadder = '서킷브레이커 단계';
 
   /// 사다리 지금 단 표지(색만으로 말하지 않는다).
   static const String blockBoardLadderNow = '지금 단계';
@@ -128,7 +128,7 @@ abstract final class SafetyLabels {
   static const String resumeReportItems = '계획별 결과';
 
   /// 리포트 복구 불가 자료 머리.
-  static const String resumeReportGaps = '복구 불가 자료';
+  static const String resumeReportGaps = '복구할 수 없음 자료';
 
   // ── 🆕 M5-9 규칙 변경 게이트 «첫 승인 최소판»(설계 13 §8 R188 · v1.26 K179 — 폼 입력 머리 · 확인 · 골든 영향 두 버튼 = 카드 정적
   //    라벨) — 머리 · 후보 · 큐 · 결과 글자 = 엔진 ──
@@ -147,7 +147,7 @@ abstract final class SafetyLabels {
   static const String ruleChangeConfirm = '확인';
 
   /// 승인 폼 — 골든파일 영향(두 버튼) · 승인자 · 제3자 통지.
-  static const String ruleChangeGolden = '골든파일 영향';
+  static const String ruleChangeGolden = '기준 계산값에 주는 영향';
   static const String ruleChangeGoldenYes = '영향 있음';
   static const String ruleChangeGoldenNo = '영향 없음';
   static const String ruleChangeApprover = '승인자';
@@ -156,10 +156,10 @@ abstract final class SafetyLabels {
   // ── 🆕 M5-5 RECON 해제 폼(설계 13 §8 R189 · v1.26 K181 — 폼 입력 머리 · 확인 = 카드 정적 라벨) — 선택지 · 고지 · 결과 글자 = 엔진 ──
 
   /// 폼 여는 버튼(행 안 · 다시 누르면 닫힌다).
-  static const String reconClearOpen = '원인 코드 고르기';
+  static const String reconClearOpen = '원인 고르기';
 
   /// 원인 코드 고르기 머리(선택지 글자 = 엔진).
-  static const String reconClearOrigin = '원인 코드';
+  static const String reconClearOrigin = '원인';
 
   /// 사전 저널 세 칸(원문 · 화면 검증 0).
   static const String reconClearRationale = '실행 전 근거';
@@ -194,13 +194,13 @@ abstract final class SafetyLabels {
   static const String repairReadFailed = '정정 마법사를 읽지 못했습니다.';
 
   /// 탐지 근거 머리.
-  static const String repairDiff = '탐지 근거';
+  static const String repairDiff = '발견 근거';
 
   /// 원인 고르기 머리(칩 글자 = 엔진).
   static const String repairOrigin = '원인';
 
   /// 마찰 단계 머리.
-  static const String repairStages = '마찰 단계';
+  static const String repairStages = '진행 단계';
 
   /// 사전 저널 세 칸(원문 · 화면 검증 0).
   static const String repairJournalRationale = '실행 전 근거';
@@ -208,7 +208,7 @@ abstract final class SafetyLabels {
   static const String repairJournalRuleCited = '근거 규칙';
 
   /// 저널 제출.
-  static const String repairJournalSubmit = '저널 남기기';
+  static const String repairJournalSubmit = '일지 남기기';
 
   /// 정정 폼 머리 · 고칠 체결 머리.
   static const String repairCorrection = '정정';
@@ -227,24 +227,24 @@ abstract final class SafetyLabels {
   static const String repairCorrectSubmit = '정정 실행';
 
   /// 🆕 R282 — `M5-4` postmortem 화면을 못 읽음(정적 · 원천 오류).
-  static const String postmortemReadFailed = 'postmortem 화면을 읽지 못했습니다.';
+  static const String postmortemReadFailed = '사후 검토 화면을 읽지 못했습니다.';
 
   // ── 🆕 M5-13 원장 실사 해소 게이트(설계 13 §8 R280 · 01 §46 K318 · 06 M5-13) ──
   //    (머리 · 플래그 줄 · 해제 규칙 · 카운터 · 차이 · 링크 · 보관 행 · 확정 버튼 · 막힘 · 결과 글자 = 엔진 ·
   //    🔴 수동 해제 버튼 0 · 제출 자체 실패 = [submitNotAccepted]) ──
 
   /// 읽기 실패.
-  static const String selfAuditResolveReadFailed = '원장 실사 해소 화면을 읽지 못했습니다.';
+  static const String selfAuditResolveReadFailed = '잔고 점검 해결 화면을 읽지 못했습니다.';
 
   /// 두 카운터 머리.
-  static const String selfAuditResolveCounters = '기록 갭';
+  static const String selfAuditResolveCounters = '기록이 빠진 기간';
 
   /// 열린 자가 보고 차이 머리.
-  static const String selfAuditResolveDiffs = '열린 자가 보고 차이';
+  static const String selfAuditResolveDiffs = '해결되지 않은 잔고 차이';
 
   /// 0오차 실사가 아직 필요한 계좌 머리.
-  static const String selfAuditResolveAudits = '실사가 필요한 계좌';
+  static const String selfAuditResolveAudits = '잔고 점검이 필요한 계좌';
 
   /// 보관 명령 머리.
-  static const String selfAuditResolveHeld = '보관된 명령';
+  static const String selfAuditResolveHeld = '보관된 요청';
 }

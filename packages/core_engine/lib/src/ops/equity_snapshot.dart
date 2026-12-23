@@ -170,8 +170,9 @@ StoppedIncident stoppedIncidentOf({
   severity: 'SEV1',
   category: kBreakerStoppedAlertCode,
   description:
-      '$tradeDate 드로다운 ${(drawdown * 100).toStringAsFixed(2)}% — STOPPED 진입 · 신규 주문 전면 중단 · '
-      '03_운영 §6-4b(postmortem 3일 · 최소 20거래일 대기 · 결정 A/B/C)',
+      '$tradeDate 낙폭 ${(drawdown * 100).toStringAsFixed(2)}%: 서킷브레이커 '
+      '정지 진입 · 신규 주문 전면 중단 · 03_운영 §6-4b(사후 검토 3일 · 최소 20거래일 대기 · 결정 '
+      'A/B/C)',
   occurredAtUtc: nowUtc.toUtc(),
   dueAtUtc: nowUtc.toUtc().add(kStoppedPostmortemDue),
 );

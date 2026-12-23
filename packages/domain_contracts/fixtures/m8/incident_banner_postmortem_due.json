@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "banner": { "kind": "OTHER", "level": "ACT", "title": "(합성) 써야 할 postmortem 이 있습니다", "body_text": "(합성) 수동 주문 사건의 postmortem 을 기한 09-08 10:12 까지 써야 합니다.", "action_link": { "label": "postmortem 쓰기", "deep_link": "aaq://m5/postmortem" } } }
+    { "banner": { "kind": "OTHER", "level": "ACT", "title": "(합성) 작성할 사후 검토가 있습니다", "body_text": "(합성) 수동 주문 사건의 사후 검토를 09-08 10:12까지 써야 합니다.", "action_link": { "label": "사후 검토 쓰기", "deep_link": "aaq://m5/postmortem" } } }
   ]
 }

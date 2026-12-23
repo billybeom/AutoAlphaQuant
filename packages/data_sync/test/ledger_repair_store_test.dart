@@ -369,7 +369,12 @@ void main() {
       final LedgerRepairRow row = r.rows.single;
       expect(
         (row.repairId, row.targetText, row.label, row.directionCode),
-        ('rp-1', '숨김', '새 기준점 선언 · 다시 스탬프 · 2026-11-02부터 재계산', 'CANON_CORRECT'),
+        (
+          'rp-1',
+          '숨김',
+          '새 기준점을 정하고 확인값을 다시 만듦 · 2026-11-02부터 재계산',
+          'CANON_CORRECT',
+        ),
       );
       expect(row.chainStampText, chainStampText(chains()['2026-11-04']!));
       expect(row.decisionLink!.deepLink, 'aaq://journal/decision/dec-x5');

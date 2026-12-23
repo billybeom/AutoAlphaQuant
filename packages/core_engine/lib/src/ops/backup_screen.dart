@@ -58,18 +58,18 @@ abstract final class BackupScreenTexts {
   static const String ageBadge = '마지막 백업이 오래됐습니다. 지금 백업을 눌러 주세요.';
 
   /// 고지 — 기기 안만(바깥 올리기 = D9 미정).
-  static const String notice = '백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 사본도 함께 잃습니다.';
+  static const String notice = '백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 백업도 함께 사라집니다.';
 
   /// 고지 — 모의 원장(`X1_LIVE_ONLY`).
   static const String simNotice =
-      '모의투자 원장은 백업하지 않습니다. 실전으로 전환한 뒤 실전 원장에서 만듭니다.';
+      '모의투자 장부는 백업하지 않습니다. 실전으로 전환한 뒤 실전 장부에서 만듭니다.';
 
   /// 고지 — 스탬프 0(`SNAPSHOT_NO_STAMP` 결과 글자와 같다).
   static const String noStampNotice = '아직 마감된 장부가 없어 백업할 것이 없습니다.';
 
   /// 🆕 고지 — 아카이브 `IN_SYNC` 전(K133 · 표본 없음 — 엔진 글자 · 결과 `RESTORE_ROLLBACK` 과 같은 축).
   static const String archiveWaitNotice =
-      '바깥 아카이브와 아직 맞춰지지 않아 지금은 백업할 수 없습니다. 아카이브가 끝나면 지금 백업 버튼이 나타납니다.';
+      '외부 보관 기록과 아직 맞춰지지 않아 지금은 백업할 수 없습니다. 기록 보관이 끝나면 «지금 백업» 버튼이 나타납니다.';
 
   /// 버튼.
   static const String run = '지금 백업';
@@ -87,25 +87,25 @@ abstract final class BackupScreenTexts {
   static const String locked = '생체 인증을 하지 않아 보기만 됩니다. 이 화면을 다시 열면 인증할 수 있습니다.';
 
   /// 🆕 마지막 백업 뒤 — 가장 새 지점이 바깥 저장소에 있다(표본 `m9/backup_uploaded`).
-  static const String uploadedSuffix = ' · 바깥 저장소에 올림';
+  static const String uploadedSuffix = ' · 외부 저장소에 올림';
 
   /// 🆕 마지막 백업 뒤 — 가장 새 지점이 바깥 저장소에 없다(표본 `m9/backup_upload_failed`).
-  static const String notUploadedSuffix = ' · 바깥 저장소에 못 올림';
+  static const String notUploadedSuffix = ' · 외부 저장소에 못 올림';
 
   /// 🆕 고지 — 가장 새 지점이 바깥 저장소에도 있다(표본 `m9/backup_uploaded`).
-  static const String uploadedNotice = '백업은 이 폰과 비공개 아카이브 저장소에 있습니다.';
+  static const String uploadedNotice = '백업은 이 폰과 비공개 기록 저장소에 있습니다.';
 
   /// 🆕 고지 — 바깥 저장소의 마지막 지점이 가장 새 지점보다 앞(표본 `m9/backup_upload_failed` · 가운데 = 한국 `MM-DD HH:mm`).
   static String remoteBehindNotice(String at) =>
-      '바깥 저장소에는 $at 지점까지만 있습니다. 지금 백업을 다시 눌러 주세요.';
+      '외부 저장소에는 $at 지점까지만 있습니다. 지금 백업을 다시 눌러 주세요.';
 
   /// 🆕 고지 — 바깥 저장소에 올린 지점이 아직 없다(표본 없음 — 엔진 글자 · 못 올림과 같은 축).
   static const String remoteNoneNotice =
-      '바깥 저장소에는 아직 올린 복원 지점이 없습니다. 지금 백업을 눌러 주세요.';
+      '외부 저장소에는 아직 올린 복원 지점이 없습니다. 지금 백업을 눌러 주세요.';
 
   /// 🆕 고지 — 바깥 올리기 꺼짐(표본 `m9/backup_upload_off`).
   static const String uploadOffNotice =
-      '바깥 올리기가 꺼져 있어 백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 사본도 함께 잃습니다.';
+      '외부 업로드가 꺼져 있어 백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 백업도 함께 사라집니다.';
 }
 
 /// «지금 백업» 결과 글자(표본 `m9/backup_action_results` 에서 «(합성) » 만 뺀 것).
@@ -114,10 +114,10 @@ abstract final class BackupRunTexts {
   static const String done = '이 폰 안에 복원 지점을 하나 만들었습니다.';
 
   /// 생체 없음.
-  static const String biometric = '생체 확인이 없어 백업하지 않았습니다.';
+  static const String biometric = '생체 인증이 없어 백업하지 않았습니다.';
 
   /// `X1_LIVE_ONLY`.
-  static const String liveOnly = '모의투자 원장은 백업하지 않습니다. 실전 원장에서만 만듭니다.';
+  static const String liveOnly = '모의투자 장부는 백업하지 않습니다. 실전 장부에서만 만듭니다.';
 
   /// `SNAPSHOT_NO_STAMP`.
   static const String noStamp = BackupScreenTexts.noStampNotice;
@@ -126,49 +126,49 @@ abstract final class BackupRunTexts {
   static const String exists = '같은 시각의 복원 지점이 이미 있습니다. 잠시 뒤 다시 눌러 주세요.';
 
   /// `RESTORE_UNREADABLE`.
-  static const String unreadable = '만든 사본을 다시 읽지 못해 지웠습니다. 저장 공간을 확인해 주세요.';
+  static const String unreadable = '만든 백업을 다시 읽을 수 없어 지웠습니다. 저장 공간을 확인해 주세요.';
 
   /// `RESTORE_SCHEMA_SKEW`.
-  static const String schemaSkew = '장부 형식이 앱과 달라 백업을 멈췄습니다. 앱을 업데이트해 주세요.';
+  static const String schemaSkew = '장부 형식이 앱과 맞지 않아 백업을 멈췄습니다. 앱을 업데이트해 주세요.';
 
   /// `RESTORE_SQLITE_INTEGRITY`.
   static const String sqliteIntegrity = '장부 파일 점검에서 오류가 나와 백업을 멈췄습니다.';
 
   /// `RESTORE_CHAIN_INVALID`.
   static const String chainInvalid =
-      '장부 사슬이 맞지 않아 백업을 멈췄습니다. 진단 화면에서 무결성을 확인해 주세요.';
+      '장부의 날짜별 확인값이 이어지지 않아 백업을 멈췄습니다. 진단 화면에서 장부를 확인해 주세요.';
 
   /// `RESTORE_ROLLBACK`.
   static const String rollback =
-      '바깥 아카이브와 아직 맞춰지지 않아 백업을 미뤘습니다. 그날 아카이브가 끝난 뒤 다시 눌러 주세요.';
+      '외부 보관 기록과 아직 맞춰지지 않아 백업을 미뤘습니다. 그날 기록 보관이 끝난 뒤 다시 눌러 주세요.';
 }
 
 /// 🆕 «지금 백업» 바깥 올리기 결과 글자(표본 `m9/backup_upload_action_results` 에서 «(합성) » 만 뺀 것 · 368 ⓐ).
 abstract final class BackupNowTexts {
   /// 올림(이번 커밋 · 또는 같은 지점이 이미 바깥에 있음).
-  static const String uploaded = '복원 지점을 만들어 바깥 저장소에 올렸습니다.';
+  static const String uploaded = '복원 지점을 만들어 외부 저장소에 올렸습니다.';
 
   /// 못 올림(전송 실패 · 연결 없음 · 아카이브 건너뜀 · 검증 실패).
   static const String failed =
-      '복원 지점은 만들었지만 바깥 저장소에 올리지 못했습니다. 지점은 이 폰에 남아 있습니다. 잠시 뒤 다시 눌러 주세요.';
+      '복원 지점은 만들었지만 외부 저장소에 올리지 못했습니다. 만든 백업은 이 폰에 남아 있습니다. 잠시 뒤 다시 눌러 주세요.';
 
   /// 미룸(리스 · 하루 상한).
-  static const String deferred = '복원 지점을 만들었습니다. 바깥 저장소에는 다음 백업 때 함께 올립니다.';
+  static const String deferred = '복원 지점을 만들었습니다. 외부 저장소에는 다음 백업 때 함께 올립니다.';
 
   /// `BACKUP_UPLOAD_OFF`.
-  static const String off = '복원 지점을 이 폰 안에만 만들었습니다. 바깥 올리기가 꺼져 있습니다.';
+  static const String off = '복원 지점을 이 폰 안에만 만들었습니다. 외부 업로드가 꺼져 있습니다.';
 
   /// `BACKUP_TOO_LARGE`.
   static const String tooLarge =
-      '복원 지점이 너무 커서 바깥 저장소에 올리지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+      '복원 지점이 너무 커서 외부 저장소에 올리지 않았습니다. 만든 백업은 이 폰에 남아 있습니다.';
 
   /// `BACKUP_SECRET_BLOCKED`.
   static const String secretBlocked =
-      '복원 지점에서 비밀 값으로 보이는 글자를 찾아 바깥 저장소에 올리지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+      '복원 지점에서 비밀번호나 키처럼 보이는 글자가 있어 외부 저장소에 올리지 않았습니다. 만든 백업은 이 폰에 남아 있습니다.';
 
   /// `BACKUP_REMOTE_CONFLICT`.
   static const String remoteConflict =
-      '바깥 저장소에 같은 이름의 다른 지점이 있어 덮어쓰지 않았습니다. 지점은 이 폰에 남아 있습니다.';
+      '외부 저장소에 같은 이름의 다른 지점이 있어 덮어쓰지 않았습니다. 만든 백업은 이 폰에 남아 있습니다.';
 }
 
 /// 🆕 «지금 백업» 바깥 올리기 한 번의 갈래(368 ⓐ · 고르는 곳 = data_sync `backupUploadStepOf` — 화면 · 조립은 고르지 않는다).

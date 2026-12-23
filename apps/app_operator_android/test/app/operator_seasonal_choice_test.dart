@@ -85,7 +85,7 @@ void main() {
           SafetyActionId.seasonalWindowChoice,
           UiLevel.ok,
           null,
-          '고른 대로 기록했습니다 — 다음 주문 회차가 이어 갑니다.',
+          '고른 대로 기록했습니다. 다음 주문 때 이어서 진행합니다.',
         ),
       );
       expect(

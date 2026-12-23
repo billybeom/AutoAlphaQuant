@@ -17,7 +17,7 @@
       "action_run_id": "ar_s05_01",
       "id": "RUNTIME_MODE_SWITCH_REQUEST",
       "level": "INFO",
-      "headline": "실전 전환 요청을 받았습니다. 실전 전환 위저드로 넘어갑니다.",
+      "headline": "실전 전환 요청을 받았습니다. 실전 전환 절차로 넘어갑니다.",
       "reason_code": null,
       "handoff_route": "aaq://m5/handover-wizard",
       "retryable": false
@@ -26,7 +26,7 @@
       "action_run_id": "ar_s05_02",
       "id": "RUNTIME_MODE_SWITCH_REQUEST",
       "level": "INFO",
-      "headline": "안내 개시 요청을 받았습니다. 안내 개시 게이트로 넘어갑니다.",
+      "headline": "안내 시작 요청을 받았습니다. 안내 시작 조건으로 넘어갑니다.",
       "reason_code": null,
       "handoff_route": "aaq://m5/handover-gate",
       "retryable": false
@@ -35,7 +35,7 @@
       "action_run_id": "ar_s05_03",
       "id": "RUNTIME_OPERATING_MODE_SWITCH_REQUEST",
       "level": "INFO",
-      "headline": "운영 방식 전환 요청을 받았습니다. 전환 위저드로 넘어갑니다.",
+      "headline": "운영 방식 전환 요청을 받았습니다. 전환 절차로 넘어갑니다.",
       "reason_code": null,
       "handoff_route": "aaq://m5/handover-wizard",
       "retryable": false
@@ -44,7 +44,7 @@
       "action_run_id": "ar_s05_04",
       "id": "RUNTIME_ENGINE_STOP",
       "level": "OK",
-      "headline": "엔진을 멈췄습니다. 다시 시작할 때까지 예약된 잡이 돌지 않습니다.",
+      "headline": "앱을 멈췄습니다. 다시 시작할 때까지 예약된 작업이 돌지 않습니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -98,7 +98,7 @@
       "action_run_id": "ar_s05_10",
       "id": "RUNTIME_LIVE_PROMOTION",
       "level": "WATCH",
-      "headline": "승격 불가 — 무결 거래일이 아직 모자랍니다(1/2)",
+      "headline": "실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)",
       "reason_code": "LIVE_OBSERVATION_NOT_ENOUGH_DAYS",
       "handoff_route": null,
       "retryable": false
@@ -107,7 +107,7 @@
       "action_run_id": "ar_s05_11",
       "id": "RUNTIME_LIVE_PROMOTION",
       "level": "OK",
-      "headline": "실전 집행으로 올렸습니다 — 다음 회차부터 실제 주문을 냅니다.",
+      "headline": "실제 주문을 켰습니다. 다음 주문부터 실제로 나갑니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -116,7 +116,7 @@
       "action_run_id": "ar_s05_12",
       "id": "RUNTIME_LIVE_PROMOTION",
       "level": "BLOCKED",
-      "headline": "생체 확인이 없어 올리지 않았습니다.",
+      "headline": "생체 인증을 하지 않아 실제 주문을 켜지 않았습니다.",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false
@@ -125,7 +125,7 @@
       "action_run_id": "ar_s05_13",
       "id": "RUNTIME_LIVE_PROMOTION",
       "level": "INFO",
-      "headline": "실전 관찰 중이 아니라 올릴 것이 없습니다.",
+      "headline": "실전 관찰 중일 때만 실제 주문을 켤 수 있습니다.",
       "reason_code": "LIVE_PROMOTION_NOT_OBSERVING",
       "handoff_route": null,
       "retryable": false

@@ -44,7 +44,7 @@
       "reasons": [
         {
           "code": "ENTRY_GATE_OCT",
-          "label": "10월말 진입 게이트 통과",
+          "label": "10월말 진입 조건 통과",
           "tone": "NEUTRAL",
           "detail_deep_link": "handbook://sleeve-a/entry-gate"
         }
@@ -73,8 +73,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260803_a_01",
       "as_of": {
         "observed_at": "2026-08-03T09:30:00Z",
@@ -140,8 +140,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260804_b_02",
       "as_of": {
         "observed_at": "2026-08-04T09:30:00Z",
@@ -206,8 +206,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260805_c_03",
       "as_of": {
         "observed_at": "2026-08-05T09:30:00Z",
@@ -272,8 +272,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260806_c_04",
       "as_of": {
         "observed_at": "2026-08-06T09:30:00Z",
@@ -338,8 +338,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260807_b_05",
       "as_of": {
         "observed_at": "2026-08-07T09:30:00Z",
@@ -375,7 +375,7 @@
       "reasons": [
         {
           "code": "REBALANCE_BAND",
-          "label": "밴드 이탈 리밸런싱",
+          "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
           "tone": "NEUTRAL",
           "detail_deep_link": "handbook://rebalance/band"
         }
@@ -404,8 +404,8 @@
         "crosses_closed_period": false
       },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
       "as_of": {
         "observed_at": "2026-08-10T09:30:00Z",

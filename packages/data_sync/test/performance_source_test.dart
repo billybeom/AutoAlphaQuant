@@ -289,8 +289,8 @@ void main() {
       );
       final ContributionVm v = src().contribution(range: aug);
       expect(v.rows[0].contributionText, '+0.42%p');
-      expect(v.rows[1].contributionText, '산출 불가');
-      expect(v.rows[1].unavailableLabel, '8월 31일 가격 결측 — 이 슬리브는 산출할 수 없습니다');
+      expect(v.rows[1].contributionText, '계산할 수 없음');
+      expect(v.rows[1].unavailableLabel, '8월 31일 가격 빠짐: 이 슬리브는 계산할 수 없습니다');
       expect(v.methodNoteText, ContributionTexts.methodPartial);
     });
 
@@ -304,7 +304,7 @@ void main() {
       db.execute(
         "INSERT INTO cash_flow(flow_id, trade_date, kind, amount, currency) VALUES ('dv', '2026-08-20', 'DISTRIBUTION', 100, 'KRW')",
       );
-      expect(why(), <String?>{'8월 20일 분배금 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'});
+      expect(why(), <String?>{'8월 20일 분배금 기록(슬리브 귀속 전): 이 슬리브는 계산할 수 없습니다'});
       db.execute("DELETE FROM cash_flow WHERE flow_id = 'dv'");
       db.execute(
         'INSERT INTO ledger_event (event_id, kind, entry_kind, effective_date, account_alias, symbol, '
@@ -312,7 +312,7 @@ void main() {
         "VALUES ('ca', 'CORPORATE_ACTION', 'ORIGINAL', '2026-09-03', 'acc', 'AAA', 'SPLIT', 1, 2, 'd', 'c', 'dev', "
         "'2026-09-03T00:00:00Z')",
       );
-      expect(why(), <String?>{'9월 3일 기업행위 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'});
+      expect(why(), <String?>{'9월 3일 기업행위 기록(슬리브 귀속 전): 이 슬리브는 계산할 수 없습니다'});
       db.execute("DELETE FROM ledger_event WHERE event_id = 'ca'");
       // 🆕 R316 — 9월에 늦게 적은 8월 24일 체결 = 거래일로 읽는다.
       insertManualFill(
@@ -321,7 +321,9 @@ void main() {
         '2026-09-04T05:00:00Z',
         tradeDate: '2026-08-24',
       );
-      expect(why(), <String?>{'8월 24일 수기 체결 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'});
+      expect(why(), <String?>{
+        '8월 24일 직접 적은 체결 기록(슬리브 귀속 전): 이 슬리브는 계산할 수 없습니다',
+      });
     });
   });
 

@@ -17,7 +17,7 @@
       "last_backup_text": "아직 백업한 적이 없습니다",
       "age_badge_text": null,
       "level": "INFO",
-      "notice_text": "백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 사본도 함께 잃습니다.",
+      "notice_text": "백업은 이 폰 안에만 있습니다. 폰을 잃어버리면 백업도 함께 사라집니다.",
       "run_action": { "id": "BACKUP_RUN_NOW", "args": {}, "label": "지금 백업" },
       "locked_label": null,
       "points": [],

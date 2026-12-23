@@ -345,7 +345,7 @@ void main() {
       );
       expect(
         vm.rows[2].unavailableLabel,
-        '8월 12일 외 1일 가격 결측 — 이 슬리브는 산출할 수 없습니다',
+        '8월 12일 외 1일 가격 빠짐: 이 슬리브는 계산할 수 없습니다',
       );
       expect(
         ContributionTexts.dayRun('2026-08-31', '2026-09-01'),
@@ -375,9 +375,9 @@ void main() {
       );
       expect(vm.periodLabel, '2026년 9월');
       for (final ContributionRow r in vm.rows) {
-        expect(r.contributionText, '산출 불가');
+        expect(r.contributionText, '계산할 수 없음');
         expect(r.normalized, 0);
-        expect(r.unavailableLabel, '이 기간 마감 평가 아직 없음 — 이 슬리브는 산출할 수 없습니다');
+        expect(r.unavailableLabel, '이 기간의 마감 평가액 아직 없음: 이 슬리브는 계산할 수 없습니다');
       }
       expect(vm.methodNoteText, ContributionTexts.methodPartial);
       expect(vm.asOf.label, '기여 분해 기준 2026-08-31');
@@ -394,7 +394,7 @@ void main() {
       );
       expect(
         unknown.rows.map((ContributionRow r) => r.unavailableLabel).toSet(),
-        <String>{'SAT_1 전략 기록(슬리브 귀속 불가) — 이 슬리브는 산출할 수 없습니다'},
+        <String>{'SAT_1 전략 기록(슬리브 귀속 불가): 이 슬리브는 계산할 수 없습니다'},
       );
       final ContributionVm neg = _vm(
         equity: eq,
@@ -406,7 +406,7 @@ void main() {
       );
       expect(
         neg.rows[1].unavailableLabel,
-        '7월 31일 보유 수량 재구성 불일치 — 이 슬리브는 산출할 수 없습니다',
+        '7월 31일 기록으로 다시 계산한 보유 수량이 맞지 않음: 이 슬리브는 계산할 수 없습니다',
       );
       expect(neg.rows[0].unavailableLabel, isNull);
     });
@@ -426,7 +426,7 @@ void main() {
       );
       expect(
         dist.rows.map((ContributionRow r) => r.unavailableLabel).toSet(),
-        <String>{'8월 20일 분배금 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다'},
+        <String>{'8월 20일 분배금 기록(슬리브 귀속 전): 이 슬리브는 계산할 수 없습니다'},
       );
       final ContributionVm outside = _vm(
         equity: eq,
@@ -450,7 +450,7 @@ void main() {
       );
       expect(
         ca.rows.first.unavailableLabel,
-        '9월 2일 기업행위 기록(슬리브 귀속 전) — 이 슬리브는 산출할 수 없습니다',
+        '9월 2일 기업행위 기록(슬리브 귀속 전): 이 슬리브는 계산할 수 없습니다',
       );
     });
   });

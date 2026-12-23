@@ -93,9 +93,9 @@ class DepositPlanSnapshot {
 
 /// 접수증 문장(`CommandReceipt.stateLabel` · 엔진 문장 — 기록·보류는 픽스처 `m7_deposit_register_receipts_5` 그대로).
 abstract final class DepositRegisterTexts {
-  static const String executed = '기록됨 — 실입금 등록이 원장에 남았습니다';
-  static const String held = '보류됨 — 원장 무결성 점검 중이라 보관했습니다';
-  static const String rejectedHead = '거부됨 — ';
+  static const String executed = '기록됨: 실입금 등록이 장부에 남았습니다';
+  static const String held = '보류됨: 장부 점검 중이라 보관했습니다';
+  static const String rejectedHead = '거부됨: ';
   static const String notFound = '이 계획을 찾을 수 없습니다. 다시 계산해 새 계획을 받아 주세요.';
   static const String alreadyRegistered =
       '이 계획은 이미 등록되었습니다. 같은 입금을 두 번 기록하지 않습니다.';

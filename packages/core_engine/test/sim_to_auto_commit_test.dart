@@ -487,7 +487,7 @@ void main() {
     );
     expect(
       simToAutoCommitHeadline(SimToAutoCommitCodes.configNotApproved),
-      '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다 — 규칙 변경 게이트에서 승인(냉각 30일)을 받은 뒤 확정해 주세요.',
+      '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다. 규칙 변경 화면에서 승인(대기 30일)을 받은 뒤 확정해 주세요.',
     );
   });
 
@@ -517,7 +517,7 @@ void main() {
         null,
         cash: const <String, int>{'general': 1234567, 'pension': 500000},
       ),
-      '실전 자동 매매로 옮겼습니다 — 계좌 2곳 예수금 1,734,567원으로 개시했습니다. 실전은 주문 없이 관찰부터 시작합니다.',
+      '실전 자동 매매로 옮겼습니다. 계좌 2곳 예수금 1,734,567원으로 시작했습니다. 실전은 주문 없이 관찰부터 시작합니다.',
     );
     expect(simToAutoCommitHeadline(null), contains('0원'));
     final List<String> codes = <String>[

@@ -40,19 +40,19 @@ const Duration kResumeScreenStaleAfter = Duration(hours: 26);
 abstract final class ResumeScreenTexts {
   /// 리포트 회차 0.
   static const String reportEmpty =
-      '아직 재개한 적이 없습니다 — 엔진이 거래일을 건너뛰고 다시 켜지면 여기에 결과가 남습니다';
+      '아직 재개한 적이 없습니다. 앱이 멈춰 거래일을 건너뛰었다가 다시 켜지면 여기에 결과가 나타납니다.';
 
   /// 게이트 — 회차 0.
-  static const String gateNoRun = '아직 재개한 적이 없습니다 — 막힌 계획이 없습니다';
+  static const String gateNoRun = '아직 재개한 적이 없습니다. 막힌 계획이 없습니다.';
 
   /// 게이트 — 회차 0 의 모드 줄.
-  static const String gateNoRunMode = '재개 회차 없음';
+  static const String gateNoRunMode = '재개 기록 없음';
 
   /// 게이트 — 끝난 회차 · 막힌 계획 0.
-  static const String gateClear = '재개 점검을 마쳤습니다 — 막힌 계획이 없습니다';
+  static const String gateClear = '재개 점검을 마쳤습니다. 막힌 계획이 없습니다.';
 
   /// 게이트 — 열린 회차(진행 중 · 크래시 뒤 이어갈 회차).
-  static const String gateInProgress = '재개 점검이 진행 중입니다 — 끝나면 결과가 여기에 남습니다';
+  static const String gateInProgress = '재개 점검이 진행 중입니다. 끝나면 결과가 여기에 남습니다.';
 
   /// 리포트 링크.
   static const String reportLink = '재개 리포트 보기';
@@ -60,20 +60,20 @@ abstract final class ResumeScreenTexts {
   /// 계절 3택 버튼(계약 표본 글자 · 엔진 `SeasonalWindowChoice` 차례).
   static String seasonalChoice(SeasonalEntryChoice c) => switch (c) {
     SeasonalEntryChoice.skip => '건너뛰기',
-    SeasonalEntryChoice.reduced => '축소 진입',
+    SeasonalEntryChoice.reduced => '줄여서 진입',
     SeasonalEntryChoice.asIs => '그대로 진입',
   };
 
   /// 단계 글자(`ResumePhase` 짝 — 06 X2 R0~R8).
   static String phase(ResumePhase p) => switch (p) {
-    ResumePhase.r0 => '회차 열림',
+    ResumePhase.r0 => '재개 시작',
     ResumePhase.r1 => '정지 사유 확인',
-    ResumePhase.r2 => '공백 · 모드 결정',
-    ResumePhase.r3 => '대사 확인',
-    ResumePhase.r4 => '결과 모름 주문 해소',
+    ResumePhase.r2 => '멈춘 기간 확인 · 방식 결정',
+    ResumePhase.r3 => '잔고 대조 확인',
+    ResumePhase.r4 => '결과 모름 주문 해결',
     ResumePhase.r5 => '자료 공백 기록',
     ResumePhase.r6 => '재판정',
-    ResumePhase.r7 => '집행 위임',
+    ResumePhase.r7 => '다음 주문으로 넘김',
     ResumePhase.r8 => '재개 마침',
   };
 }
@@ -274,7 +274,7 @@ const String _kBiometricUnavailable = 'BIOMETRIC_UNAVAILABLE';
 /// 🆕 E11q-b2b(R195 · K54) — 계절 3택 결과 글자(표본 `m5/safety_action_results_e13` 제안 문장 · «(합성)» 뗌) — (수준, 문장) ·
 /// 거부 = `SeasonalChoiceResultCodes` ∪ `PlannedWorkRejectCodes` ∪ 멈춤 사유 7 ∪ 생체 · 모르는 코드 = 오류(지어내지 않는다).
 (UiLevel, String) _seasonalText(String? code) => switch (code) {
-  null => (UiLevel.ok, '고른 대로 기록했습니다 — 다음 주문 회차가 이어 갑니다.'),
+  null => (UiLevel.ok, '고른 대로 기록했습니다. 다음 주문 때 이어서 진행합니다.'),
   SeasonalChoiceResultCodes.pastDue ||
   PlannedWorkRejectCodes.pastDue => (UiLevel.act, '고를 수 있는 기한이 지났습니다.'),
   SeasonalChoiceResultCodes.notPending ||
@@ -296,11 +296,11 @@ const String _kBiometricUnavailable = 'BIOMETRIC_UNAVAILABLE';
   ),
   ResumeItemReasonCodes.reconMismatch => (
     UiLevel.blocked,
-    '대사 불일치가 남아 있어 진입을 고르지 않았습니다.',
+    '잔고 불일치가 남아 있어 진입을 고르지 않았습니다.',
   ),
   ResumeItemReasonCodes.unknownOrders => (
     UiLevel.blocked,
-    '결과를 모르는 주문이 남아 있어 진입을 고르지 않았습니다.',
+    '체결됐는지 모르는 주문이 남아 있어 진입을 고르지 않았습니다.',
   ),
   ResumeItemReasonCodes.residualOrders => (
     UiLevel.blocked,
@@ -314,12 +314,15 @@ const String _kBiometricUnavailable = 'BIOMETRIC_UNAVAILABLE';
     UiLevel.blocked,
     '재판정을 마치지 못해 진입을 고르지 않았습니다.',
   ),
-  ResumeItemReasonCodes.observing => (UiLevel.watch, '관찰 회차라 진입을 고르지 않았습니다.'),
+  ResumeItemReasonCodes.observing => (
+    UiLevel.watch,
+    '지금은 관찰만 하므로 진입을 고르지 않았습니다.',
+  ),
   ResumeItemReasonCodes.advisoryPending => (
     UiLevel.act,
-    '안내 모드 재개 조건 결정을 기다려 진입을 고르지 않았습니다.',
+    '투자 안내 모드의 재개 조건이 아직 정해지지 않아 진입을 고르지 않았습니다.',
   ),
-  _kBiometricUnavailable => (UiLevel.blocked, '생체 확인을 할 수 없어 진행하지 않았습니다.'),
+  _kBiometricUnavailable => (UiLevel.blocked, '생체 인증을 할 수 없어 진행하지 않았습니다.'),
   final String other => throw ArgumentError.value(
     other,
     'code',

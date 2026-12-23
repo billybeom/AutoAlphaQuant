@@ -136,7 +136,7 @@ void main() {
     final ActionResult r = await run();
     expect(r.level, UiLevel.blocked);
     expect(r.reasonCode, 'SUPABASE_INPUT_EMPTY');
-    expect(r.headline, '주소와 키를 모두 붙여 넣으십시오.');
+    expect(r.headline, '주소와 키를 모두 붙여 넣으세요.');
     expect(requests, isEmpty);
     expect(vault.calls, isEmpty);
     expect(o07(), isNull);
@@ -161,7 +161,7 @@ void main() {
     final ActionResult r = await run();
     expect(r.level, UiLevel.blocked);
     expect(r.reasonCode, 'SUPABASE_UNAUTHORIZED');
-    expect(r.headline, '키가 거절되었습니다. 설정 화면에서 키를 다시 확인하십시오.');
+    expect(r.headline, '키가 거절되었습니다. 설정 화면에서 키를 다시 확인하세요.');
     expect(vault.calls, isEmpty);
     expect(draft.cleared, 0);
     expect(draft.url, _url);

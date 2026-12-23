@@ -46,13 +46,13 @@ import 'sim_to_auto_switch.dart' show kSimToAutoCommitUnknown;
 /// M5-11 위저드 글자(표본 제안 문장 · 엔진 사전 밖 몫).
 abstract final class HandoverWizardTexts {
   /// S5 — 앱 밖 보관본.
-  static const String fateKeep = '앱 밖 보관본으로 남기기';
+  static const String fateKeep = '앱 밖에 파일로 보관하기';
 
   /// S5 — 지움.
   static const String fateDiscard = '모의 기록 지우기';
 
   /// S6 — 시작.
-  static const String start = '생체 확인하고 전환 시작';
+  static const String start = '생체 인증하고 전환 시작';
 
   /// S6 — 기한이 지난 뒤 다시.
   static const String restart = '처음부터 다시 시작';
@@ -64,7 +64,7 @@ abstract final class HandoverWizardTexts {
   static const String commit = '확정하기';
 
   /// S2 → 진단(S10).
-  static const String linkGolden = '자가검사 보기';
+  static const String linkGolden = '자가 검사 보기';
 
   /// S3 → 키(S02).
   static const String linkLiveKeys = '실전 키 등록';
@@ -73,38 +73,38 @@ abstract final class HandoverWizardTexts {
   static const String linkAccounts = '계좌 연결 보기';
 
   /// 냉각 끝 · 확정 기한.
-  static String coolingEnds(DateTime utc) => '냉각 끝 ${kstMinuteText(utc)}';
+  static String coolingEnds(DateTime utc) => '대기 끝 ${kstMinuteText(utc)}';
   static String deadline(DateTime utc) => '확정 기한 ${kstMinuteText(utc)}';
 
   /// 고지 — 승인된 설정 없음(미결 205 ⓓ · SAF-405 — 실전 기동 = 승인 config 필수).
   static const String configNotApproved =
-      '승인된 설정이 없으면 확정할 수 없습니다 — 규칙 변경 게이트에서 첫 승인을 먼저 요청하십시오';
+      '승인된 설정이 없으면 확정할 수 없습니다. 규칙 변경 화면에서 첫 승인을 먼저 요청하세요.';
 
   /// 확정 뒤(K175).
   static const String committedHeadline = '실전 관찰로 옮겼습니다';
-  static const String done = '확정됨 — 실전 관찰 중(주문 0) · 승격은 운영 화면에서 합니다';
+  static const String done = '확정했습니다. 지금은 주문 없이 관찰 중이며, 실제 주문은 운영 화면에서 켭니다.';
 
   /// 확정 뒤 단계 글자(모의 기록은 실전 파일에 없다 — 단계별 원문 대신).
   static const String stepDone = '마침';
-  static String biometricAt(DateTime utc) => '생체 확인 ${kstMinuteText(utc)}';
+  static String biometricAt(DateTime utc) => '생체 인증 ${kstMinuteText(utc)}';
   static String committedAt(DateTime utc) => '확정 ${kstMinuteText(utc)}';
 
   /// S5 고름 결과.
-  static const String fateKept = '모의 기록을 앱 밖 보관본으로 남기기로 했습니다.';
+  static const String fateKept = '모의 기록을 앱 밖에 파일로 보관하기로 했습니다.';
   static const String fateDiscarded = '모의 기록을 실전 전환 뒤 지우기로 했습니다.';
-  static const String fateSimClosed = '모의 파일이 이미 닫혀 고른 것을 적지 않았습니다.';
+  static const String fateSimClosed = '모의 기록이 이미 마감되어 선택을 저장하지 않았습니다.';
   static const String fateNotSimAuto = '모의투자 자동 매매 중일 때만 실전으로 옮길 수 있습니다.';
 
   /// 🆕 리뷰 3차 H2-02(R265) — 지금 운영 설정을 못 읽음(쓰기 0).
   static const String fateConfigUnavailable =
-      '지금 운영 설정을 읽지 못해 고른 것을 적지 않았습니다 — 설정 화면에서 설정을 먼저 확인하십시오.';
+      '지금 운영 설정을 읽지 못해 선택을 저장하지 않았습니다. 설정 화면에서 설정을 먼저 확인하세요.';
 
   /// 체험 항목 상태 글자.
   static String trialState(SimTrialItemState s) => switch (s) {
     SimTrialItemState.passed => '통과',
     SimTrialItemState.autoPassed => '자동 통과',
     SimTrialItemState.open => '아직',
-    SimTrialItemState.openWarn => '아직 — 경고 후 진행',
+    SimTrialItemState.openWarn => '아직 안 함 · 경고를 확인하고 진행',
   };
 }
 

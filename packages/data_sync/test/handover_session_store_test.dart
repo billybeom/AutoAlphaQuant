@@ -188,7 +188,7 @@ void main() {
     expect(o.sessionId, 'HS-20270112-100000');
     expect(
       o.headline,
-      '생체 확인 완료 — 24시간 냉각 뒤 2027-01-13 10:00부터 2027-01-14 10:00 전까지 확정할 수 있습니다.',
+      '생체 인증을 마쳤습니다. 24시간이 지난 뒤 2027-01-13 10:00부터 2027-01-14 10:00 전까지 확정할 수 있습니다.',
     );
     final Row r = live.select('SELECT * FROM handover_session').single;
     expect(r['kind'], 'WIZARD_M5_11');
@@ -246,7 +246,7 @@ void main() {
       trusted.at = _t0.add(const Duration(hours: 1));
       final HandoverSessionOutcome busy = open();
       expect(busy.reasonCode, HandoverSessionCodes.sessionOpen);
-      expect(busy.headline, '이미 열린 전환 세션이 있습니다 — 그 세션을 마치거나 취소한 뒤 다시 시작해 주세요.');
+      expect(busy.headline, '이미 진행 중인 전환 절차가 있습니다. 먼저 마치거나 취소한 뒤 다시 시작해 주세요.');
       expect(_count(live), 1);
       // 만료 직전 = 여전히 막힘.
       trusted.at = _t0
@@ -299,7 +299,7 @@ void main() {
     expect(store.simToAutoSession(), isNull);
     final HandoverSessionOutcome again = store.cancel(id);
     expect(again.reasonCode, HandoverSessionCodes.sessionInvalid);
-    expect(again.headline, '열려 있는 전환 세션이 아닙니다.');
+    expect(again.headline, '진행 중인 전환 절차가 아닙니다.');
     expect(
       store.cancel('HS-NONE').reasonCode,
       HandoverSessionCodes.sessionInvalid,

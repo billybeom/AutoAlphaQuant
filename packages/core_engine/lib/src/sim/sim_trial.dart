@@ -27,16 +27,16 @@ const String kSimTrialMonthlyKind = 'MONTHLY_REGULAR';
 /// 체험 5항목(앱 04 M8 §9-5 차례).
 enum SimTrialItem {
   /// ① 연속 2거래주 정상 배치.
-  twoTradingWeeks('SIM_TRIAL_TWO_TRADING_WEEKS', '연속 2거래주 정상 배치'),
+  twoTradingWeeks('SIM_TRIAL_TWO_TRADING_WEEKS', '2주 연속 자동 작업 정상'),
 
   /// ② 월말 정기 리밸런싱 1회(🔴 소프트 — 미경험 = 경고 후 진행 허용).
   monthEndRebalance('SIM_TRIAL_MONTH_END_REBALANCE', '월말 정기 리밸런싱 1회'),
 
   /// ③ 대사 0오차(simBroker 만 · simInternal = 자동 통과).
-  reconciliation('SIM_TRIAL_RECONCILIATION', '대사 0오차'),
+  reconciliation('SIM_TRIAL_RECONCILIATION', '증권사 잔고와 차이 0'),
 
   /// ④ X2 재개 1회 시연.
-  resume('SIM_TRIAL_RESUME', 'X2 재개 1회 시연'),
+  resume('SIM_TRIAL_RESUME', '멈췄다가 재개해 보기 1회'),
 
   /// ⑤ 킬스위치 발동 · 재개 1회 연습.
   killSwitch('SIM_TRIAL_KILL_SWITCH', '킬스위치 발동·재개 1회 연습');
@@ -241,7 +241,7 @@ class SimTrialCounters {
 
   /// 엔진 문구.
   String get text =>
-      '체험 $trialDays일 · 배치 $batches회 · 리밸런싱 $rebalances회 · 경보 $alerts건 · 개입 $interventions회';
+      '체험 $trialDays일 · 작업 $batches회 · 리밸런싱 $rebalances회 · 경보 $alerts건 · 개입 $interventions회';
 }
 
 /// 판정 결과.
@@ -346,8 +346,8 @@ SimTrialReport judgeSimTrial(
     SimTrialItem.twoTradingWeeks,
     weeksOk ? SimTrialItemState.passed : SimTrialItemState.open,
     weeksOk
-        ? '연속 정상 배치 $requiredSessions세션 채움'
-        : '연속 정상 배치 ${math.min(run, requiredSessions)}/$requiredSessions세션',
+        ? '연속 정상 작업 $requiredSessions세션 채움'
+        : '연속 정상 작업 ${math.min(run, requiredSessions)}/$requiredSessions세션',
   );
 
   // ② 월말 정기 리밸런싱 — created_at 비교 · 집행 세션의 kr_order 정상(AB4).
@@ -368,10 +368,10 @@ SimTrialReport judgeSimTrial(
     SimTrialItem.monthEndRebalance,
     monthOk ? SimTrialItemState.passed : SimTrialItemState.openWarn,
     monthOk
-        ? '월말 계획 집행 확인'
+        ? '월말 계획 실행 확인'
         : nextPlan.isEmpty
-        ? '아직 없음 — 건너뛰면 경고 후 진행'
-        : '아직 없음 — 다음 정기 리밸런싱 $nextPlan 08:00 · 건너뛰면 경고 후 진행',
+        ? '아직 없음: 건너뛰려면 경고를 확인하고 진행'
+        : '아직 없음: 다음 정기 리밸런싱 $nextPlan 08:00 · 건너뛰려면 경고를 확인하고 진행',
   );
 
   // ③ 대사 0오차 — simInternal = 자동 통과 · simBroker = 대사 ≥ 1 ∧ 전부 맞음 ∧ 열린 차이 0(AB5).
@@ -380,7 +380,7 @@ SimTrialReport judgeSimTrial(
     recon = const SimTrialItemResult(
       SimTrialItem.reconciliation,
       SimTrialItemState.autoPassed,
-      '내부 가상 체결 — 브로커 대사 없음(자동 통과)',
+      '앱 안에서 가상으로 체결해 증권사 잔고와 대조하지 않음(자동 통과)',
     );
   } else if (f.runMode == RunMode.simBroker) {
     final List<SimTrialRecon> rs = <SimTrialRecon>[
@@ -393,12 +393,12 @@ SimTrialReport judgeSimTrial(
       SimTrialItem.reconciliation,
       ok ? SimTrialItemState.passed : SimTrialItemState.open,
       ok
-          ? '대사 ${rs.length}회 · 불일치 0'
+          ? '잔고 대조 ${rs.length}회 · 불일치 0'
           : rs.isEmpty
-          ? '대사 기록 없음'
+          ? '잔고 대조 기록 없음'
           : bad > 0
           ? '불일치 $bad건'
-          : '열린 차이 ${f.openLedgerDiffs}건',
+          : '해결되지 않은 차이 ${f.openLedgerDiffs}건',
     );
   } else {
     recon = const SimTrialItemResult(
@@ -447,7 +447,7 @@ SimTrialReport judgeSimTrial(
     practised
         ? '발동 · 재개 연습 끝남'
         : activated
-        ? '발동됨 — 재개 대기'
+        ? '발동됨: 재개 대기'
         : '아직 없음',
   );
 
@@ -486,9 +486,9 @@ SimTrialReport judgeSimTrial(
     needsWarning: warn,
     counters: counters,
     headline: !complete
-        ? '모의 체험 진행 중 — 남은 항목 ${hardOpen.length}개'
+        ? '모의 체험 진행 중, 남은 항목 ${hardOpen.length}개'
         : warn
-        ? '체험 항목을 채웠습니다 — 월말 리밸런싱은 아직이라 경고 후 진행합니다.'
+        ? '체험 항목을 채웠습니다. 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다.'
         : '체험 5항목을 모두 채웠습니다.',
   );
 }

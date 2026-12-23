@@ -132,7 +132,7 @@ AllocationEditorVm allocationViewOf({
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.bandSleeveC,
-          label: '슬리브 C 안 리밸런싱 문턱',
+          label: '슬리브 C 안 리밸런싱 기준',
           valueText: '종목 목표의 ±${_pct(m.cRelativeBand)}%',
           noteText: '채권 · 금이 각자 목표에서 이 폭 안에 있으면 사고팔지 않습니다.',
         ),
@@ -145,31 +145,31 @@ AllocationEditorVm allocationViewOf({
       ],
     ),
     AllocationReadOnlySection(
-      title: '리스크 한도',
+      title: '위험 한도',
       rows: <AllocationReadOnlyRow>[
         AllocationReadOnlyRow(
           code: AllocationRowCodes.riskDrawdown,
           label: '낙폭 단계(서킷브레이커)',
           valueText: breakerText,
-          noteText: '고점 대비 총자산 낙폭 기준입니다.',
+          noteText: '총자산이 최고점에서 얼마나 내려왔는지를 봅니다.',
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.riskDailyLoss,
           label: '하루 손실 한도',
           valueText: '−${_pctD(l.maxDailyLossPct)}%',
-          noteText: '그날 손실이 이 선에 닿으면 그날 새 매수를 막습니다.',
+          noteText: '그날 손실이 이 기준에 이르면 그날 새 매수를 막습니다.',
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.riskExposure,
           label: '위험자산 비중 상한',
           valueText: '${_pctD(l.maxRiskExposure)}%',
-          noteText: '매수 뒤 위험자산 비중이 이 선을 넘으면 그 매수를 막습니다.',
+          noteText: '매수 뒤 위험자산 비중이 이 기준을 넘으면 그 매수를 막습니다.',
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.riskDefensiveFloor,
           label: '방어 비중 하한',
           valueText: '${_pctD(w.minDefensivePct)}%',
-          noteText: '방어 자산(슬리브 C) 비중이 이 선 밑으로 내려가면 알림을 냅니다. 주문은 막지 않습니다.',
+          noteText: '방어 자산(슬리브 C) 비중이 이 기준보다 낮아지면 알림을 보냅니다. 주문은 막지 않습니다.',
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.riskOrderCaps,
@@ -185,17 +185,17 @@ AllocationEditorVm allocationViewOf({
       rows: <AllocationReadOnlyRow>[
         AllocationReadOnlyRow(
           code: AllocationRowCodes.goldSleeveCCap,
-          label: '금 상한 — 슬리브 C 안',
+          label: '금 상한: 슬리브 C 안',
           valueText: '총자산의 ${_pct(m.maxGoldPctOfTotal)}%',
-          noteText: '하드 캡입니다. 넘는 몫은 금 대신 원화 현금성으로 둡니다. 슬리브 B 의 금은 세지 않습니다.',
+          noteText: '넘을 수 없는 한도입니다. 넘는 금액은 금 대신 현금처럼 쓸 수 있는 원화 자산으로 둡니다. 슬리브 B의 금은 계산에 넣지 않습니다.',
         ),
         AllocationReadOnlyRow(
           code: AllocationRowCodes.goldTotalMonitor,
-          label: '금 총비중 감시선',
+          label: '전체 금 비중 감시 기준',
           valueText: '총자산의 ${_pctD(w.goldTotalMonitorPct)}%',
           noteText:
-              '하드 캡이 아니라 감시선입니다. 슬리브 B 몫까지 합친 금 전체가 이 선을 넘으면 알림을 냅니다. '
-              '주문은 막지 않습니다.',
+              '주문을 막는 한도가 아니라 지켜보는 기준입니다. 슬리브 B에 든 것까지 합친 금 전체가 이 기준을 넘으면 '
+              '알림을 보냅니다. 주문은 막지 않습니다.',
         ),
       ],
     ),
@@ -207,15 +207,17 @@ AllocationEditorVm allocationViewOf({
       weightsText:
           'A ${_pct(a)}% · B ${_pct(m.allocB)}% · C ${_pct(c)}%(나머지) · 새틀라이트 0%(꺼짐)',
       backtestText: kP0sBacktestText,
-      honestNoteText: '백테스트 점추정이며 앞으로의 약속이 아닙니다. $kP0sHonestExpectationLine',
+      honestNoteText:
+          '과거 데이터로 계산한 추정치이며 앞으로의 수익을 약속하지 않습니다. $kP0sHonestExpectationLine',
     ),
     sections: sections,
     changePathLines: <String>[
-      '배분은 이 화면에서 바꾸지 않습니다. $kRuleChangeWindowMonth월 연간 리뷰에서 PC 백테스트 근거로 바꿉니다.',
-      '바꾼 설정은 규칙 변경 승인을 거쳐야 쓰입니다'
-          '(냉각 ${kRuleChangeCooling.inDays}일 · $kRuleChangeWindowMonth월 승인 창).',
-      '급한 노출 조정은 배분이 아니라 재량 예산으로 합니다'
-          '(한 번 ±${_pctD(kDiscretionMaxDelta)}%p · 12개월에 $kDiscretionMaxUses회).',
+      '배분은 이 화면에서 바꾸지 않습니다. $kRuleChangeWindowMonth월 연간 리뷰 때 과거 데이터로 검증한 결과를 PC에서 보고 바꿉니다.',
+      '바꾼 설정은 규칙 변경 승인을 거쳐야 쓰입니다(대기 ${kRuleChangeCooling.inDays}일 · '
+          '$kRuleChangeWindowMonth월 승인 기간).',
+      '급하게 투자 비중을 조정해야 할 때는 배분을 바꾸지 말고 재량 예산을 쓰세요(한 번 '
+          '±${_pctD(kDiscretionMaxDelta)}%p · 12개월에 '
+          '$kDiscretionMaxUses회).',
     ],
     asOf: AsOf(
       observedAt: t,

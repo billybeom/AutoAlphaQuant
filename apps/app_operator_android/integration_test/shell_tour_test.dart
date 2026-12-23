@@ -404,7 +404,7 @@ void main() {
           matching: find.text('더보기'),
         ),
       );
-      await _until(tester, find.text('모의 · 내부 가상 체결 · 자동 매매'));
+      await _until(tester, find.text('모의 · 앱 안에서 가상 체결 · 자동 매매'));
       final Finder home = find.byType(SettingsHome);
       expect(
         find.descendant(of: home, matching: find.text('연결')),
@@ -433,7 +433,7 @@ void main() {
       await _until(tester, find.text('계좌·매핑'));
       await tester.tap(find.descendant(of: home, matching: find.text('계좌·매핑')));
       await _until(tester, find.text('슬리브 A'));
-      expect(find.text('모의 개시 전 — 시작하면 이 계좌로 운영합니다.'), findsNWidgets(3));
+      expect(find.text('모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.'), findsNWidgets(3));
       await _at(tester, find.byType(Accounts), 'IT_S03');
 
       // 🆕 R160 — S10 진단(설정 홈 «진단» 카드) · 🆕 R167 골든 = 실제 자산으로 전량 실행 → «통과 · 전량 통과».
@@ -461,7 +461,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AnnualReviewEntry),
-          matching: find.text('한 해의 결과 — 연간 리뷰'),
+          matching: find.text('한 해의 결과: 연간 리뷰'),
         ),
       );
       await _until(tester, find.byType(AnnualReviewScreen));
@@ -478,7 +478,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AnnualReviewEntry),
-          matching: find.text('이행 갭'),
+          matching: find.text('계획·실행 차이'),
         ),
       );
       await _until(
@@ -582,7 +582,7 @@ void main() {
           .open(
             'aaq://journal/decision/B-SMA-2026-10-30@${kstDateText(rt.clock.nowUtc())}',
           );
-      await _until(tester, find.text('브로커 주문'));
+      await _until(tester, find.text('증권사 주문'));
       expect(find.text('3주 전량 체결'), findsWidgets);
       await _at(tester, find.byType(JournalDecisionDetail), 'IT_J2');
       await tester.pageBack();
@@ -591,7 +591,7 @@ void main() {
           .open(
             'aaq://journal/read/B-SMA-2026-10-30@${kstDateText(rt.clock.nowUtc())}',
           );
-      await _until(tester, find.text('저널 미작성'));
+      await _until(tester, find.text('일지 미작성'));
       await _at(tester, find.byType(JournalReadView), 'IT_J3R');
       await tester.pageBack();
       container
@@ -632,7 +632,7 @@ void main() {
         "UPDATE order_intents SET status = 'REJECTED', error_message = 'UNKNOWN_NOT_FOUND: 연습' "
         "WHERE intent_id = 'IT-UK'",
       );
-      await _until(tester, find.text('미해소 건이 없습니다'));
+      await _until(tester, find.text('확인할 주문이 없습니다'));
       await _at(tester, find.byType(JournalUnknownBoard), 'IT_J5E');
       await tester.pageBack();
 
@@ -727,7 +727,7 @@ void main() {
         }
 
         await tapKey('m51-choice-2-규칙');
-        await tapKey('m51-choice-5-신규 진입 차단만');
+        await tapKey('m51-choice-5-새 매수만 막기');
         for (final String k in <String>[
           'm51-ack-queried',
           'm51-ack-cancelled',
@@ -931,7 +931,7 @@ void main() {
           .open(AppRoutes.performanceDrawdown);
       await _until(tester, find.textContaining('최대 낙폭 0.0%'));
       expect(find.textContaining('현재 낙폭 0.0%'), findsWidgets);
-      expect(find.textContaining('드로다운 기준 $d0'), findsWidgets);
+      expect(find.textContaining('낙폭 기준 $d0'), findsWidgets);
       await _at(tester, find.byType(DrawdownContextScreen), 'IT_S73');
 
       // 🆕 R228 — S7-3b 슬리브 기여(같은 오늘 마감 하나 = 개시 날만 → 구간 0): 구간 = 엔진 기본(이번 달) · 행 셋 · 기준 줄.
@@ -1001,7 +1001,7 @@ void main() {
       );
       await tester.ensureVisible(c1);
       await tester.tap(c1);
-      await _until(tester, find.textContaining('드로다운 기준'));
+      await _until(tester, find.textContaining('낙폭 기준'));
       expect(find.byType(DrawdownContextScreen), findsOneWidget);
       await _at(tester, find.byType(DrawdownContextScreen), 'IT_S71_DD');
 
@@ -1081,9 +1081,9 @@ void main() {
       container.read(shellLinkOpenerProvider).open(AppRoutes.handbookIndex);
       // 목록은 게으르게 짓는다 — 화면 밖 항목은 아직 없다(첫 항목 · 슬리브 B 자식이 서면 충분).
       await _until(tester, find.byKey(const Key('b01-entry-0')));
-      expect(find.text('슬리브 B — 해외 지수·금 ETF'), findsOneWidget);
+      expect(find.text('슬리브 B: 해외 지수·금 ETF'), findsOneWidget);
       await _at(tester, find.byType(HandbookContents), 'IT_B01');
-      await tester.tap(find.text('슬리브 B — 해외 지수·금 ETF'));
+      await tester.tap(find.text('슬리브 B: 해외 지수·금 ETF'));
       await _until(tester, find.byKey(const Key('b02-title')));
       expect(find.byKey(const Key('b02-missing')), findsNothing);
       expect(

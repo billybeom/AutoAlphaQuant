@@ -373,7 +373,7 @@ void main() {
         DateTime.utc(2026, 11, 8, 11, 30),
       ),
     );
-    expect(i.description, startsWith('2026-11-05 드로다운 -35.12% — STOPPED 진입'));
+    expect(i.description, startsWith('2026-11-05 낙폭 -35.12%: 서킷브레이커 정지 진입'));
     expect(i.description, contains('03_운영 §6-4b'));
     expect(kStoppedPostmortemDue, const Duration(days: 3));
     expect(

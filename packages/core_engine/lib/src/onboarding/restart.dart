@@ -49,32 +49,32 @@ abstract final class RestartTexts {
   static const String headline = '기존 계정에서 다시 시작합니다';
 
   /// 승계 고지(표본).
-  static const String inherit = '킬스위치와 차단 플래그는 켜진 그대로 이어받습니다.';
+  static const String inherit = '킬스위치와 주문 차단은 켜진 상태 그대로 넘겨받습니다.';
 
   /// 게이트 — 리스 확인(표본).
-  static const String gatePass = '리스를 확인했습니다';
+  static const String gatePass = '운영 권한을 확인했습니다';
 
   /// 게이트 — 리스 끝남 · 갭 기준 넘음(표본).
-  static const String gateEnded = '리스가 끝나 이 경로로는 이어받을 수 없습니다';
+  static const String gateEnded = '운영 권한이 끝나 이 방법으로는 넘겨받을 수 없습니다';
 
   /// 게이트 — 모름(표본).
-  static const String gateUnknown = '리스 상태를 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다';
+  static const String gateUnknown = '운영 권한 상태를 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.';
 
   /// 분기 — 계획 이전(표본).
-  static const String branchPlan = '구 폰이 옆에 있어요 — 계획 이전(QR)';
+  static const String branchPlan = '기존 폰이 옆에 있어요: 계획 이전(QR)';
 
   /// 분기 — 비상 이전(표본).
-  static const String branchEmergency = '잃어버렸어요 — 비상 이전';
+  static const String branchEmergency = '잃어버렸어요: 비상 이전';
 
   /// 분기 — 신규 온보딩 + 잔고 승계(옛 표본 · v1.38 까지 · 쓰는 곳 0 — 다음 손질 때 지운다).
-  static const String branchFresh = '신규 온보딩으로 진행하고 잔고 이어받기';
+  static const String branchFresh = '처음부터 설정하고 잔고 넘겨받기';
 
   /// 🆕 계약 v1.39 분기 — 갭 넘음 = 옛 폰을 비상 이전으로 먼저 끊는다(표본 `restart_vm_gap7`).
-  static const String branchRevokeFirst = '먼저 비상 이전으로 옛 폰을 끊고 새로 시작하기';
+  static const String branchRevokeFirst = '비상 이전으로 기존 폰을 먼저 끊고 새로 시작하기';
 
   /// 🆕 계약 v1.39 고지 — 새로 시작은 이어받지 않는다(표본 `restart_vm_gap7`).
   static const String freshNotice =
-      '새로 시작하면 옛 폰의 킬스위치 · 차단 플래그 · 기록을 이어받지 않습니다 — 온보딩을 처음부터 다시 합니다.';
+      '새로 시작하면 기존 폰의 킬스위치, 주문 차단, 기록을 넘겨받지 않습니다. 처음 설정부터 다시 합니다.';
 
   /// 마지막 접속 모름(표본).
   static const String lastSeenUnknown = '마지막 접속: 확인하지 못함';
@@ -82,7 +82,7 @@ abstract final class RestartTexts {
   /// 구 폰 줄(표본 꼴 `구 폰: 거실 폰(Android)`).
   static String oldPhone(String label, String? platform) {
     final String? p = platform == null ? null : _platformText(platform);
-    return p == null ? '구 폰: $label' : '구 폰: $label($p)';
+    return p == null ? '기존 폰: $label' : '기존 폰: $label($p)';
   }
 
   /// 마지막 접속 줄(한국 분 · 표본 꼴).
@@ -97,7 +97,7 @@ abstract final class RestartTexts {
         : m >= 1
         ? '약 $m분'
         : '1분 미만';
-    return '리스 남은 시간: $t';
+    return '운영 권한 남은 시간: $t';
   }
 
   /// 갭 기준 넘음 줄(표본 꼴 — 기준 일수).
@@ -106,26 +106,26 @@ abstract final class RestartTexts {
   // ── 표본에 없는 사실 문장 ──
 
   /// 원장을 못 읽음.
-  static const String ledgerUnread = '기기 원장을 읽지 못했습니다';
+  static const String ledgerUnread = '기기 등록 기록을 읽지 못했습니다';
 
   /// 리스를 쥔 기기가 원장에 안 보임.
-  static const String holderUnseen = '리스를 쥔 기기를 기기 원장에서 찾지 못했습니다';
+  static const String holderUnseen = '운영 권한을 가진 기기를 등록 기록에서 찾지 못했습니다';
 
   /// 리스 끝남.
-  static const String leaseEnded = '리스 남은 시간: 끝남';
+  static const String leaseEnded = '운영 권한 남은 시간: 끝남';
 
   /// 리스 행 없음.
   static const String noOperator = '이 계정에 운영 기기 기록이 없습니다';
 
   /// 게이트 — 리스 행 없음.
   static const String gateNoOperator =
-      '이어받을 운영 기기가 없습니다 — 첫 화면의 «처음 시작하기»로 진행하십시오';
+      '이어받을 운영 기기가 없습니다. 첫 화면의 «처음 시작하기»로 진행하세요.';
 
   /// 이 폰이 리스를 쥠.
-  static const String thisPhoneHolds = '이 폰이 운영 리스를 쥐고 있습니다';
+  static const String thisPhoneHolds = '이 폰이 운영 권한을 가지고 있습니다';
 
   /// 게이트 — 이 폰이 이미 운영 기기.
-  static const String gateThisPhone = '이 폰이 이미 운영 기기입니다 — 이어받을 기기가 없습니다';
+  static const String gateThisPhone = '이 폰이 이미 운영 기기입니다. 이어받을 기기가 없습니다.';
 
   /// 분기 — 비상 회수 뒤 이어 하기.
   static const String branchEmergencyResume = '비상 이전 이어 하기';
@@ -135,12 +135,13 @@ abstract final class RestartTexts {
 
   /// 🆕 D9f2b2a(R348 · 미결 389) — 이 폰의 계획 받기가 클레임 앞까지 갔는데 복구가 없다(받다 꺼짐 · 서버는 리스를 넘겼을 수 있다).
   static const String planReceiveUnfinished =
-      '이 폰의 계획 이전 받기가 끝나지 않았습니다 — 옛 폰 화면의 넘김 QR 을 다시 읽으십시오';
+      '이 폰의 계획 이전 받기가 끝나지 않았습니다. 기존 폰 화면의 이전 QR을 다시 읽으세요.';
 
   /// 🆕 리뷰 3차 D-04(미결 236 ⓓ) — 이 폰이 쥐었는데 이 폰에 회수 · 첫 클레임 기록이 없음(회수 응답 유실).
   static const String revokeAnswerLost =
-      '이 폰에 비상 회수 기록이 없는데 서버는 이 폰을 운영 기기로 적었습니다 — 비상 회수의 응답을 받지 못했을 수 있습니다. '
-      '옛 복구 카드는 이제 맞지 않습니다 — 비상 회수 때 종이에 새로 적은 복구 코드로 비상 이전을 이어 하십시오.';
+      '이 폰에 비상 회수 기록이 없는데 서버는 이 폰을 운영 기기로 적었습니다. 비상 회수의 응답을 받지 못했을 수 '
+      '있습니다. 예전 복구 카드는 이제 맞지 않습니다. 비상 회수 때 종이에 새로 적은 복구 코드로 비상 이전을 '
+      '이어서 진행하세요.';
 
   static String _platformText(String p) => switch (p) {
     'android' => 'Android',

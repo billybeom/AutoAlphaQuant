@@ -51,8 +51,8 @@ SafetyIncident manualOrderIncidentOf({
   severity: 'SEV2',
   category: OriginCodes.manualOrder,
   description:
-      '${kstDateText(clearedAtUtc)} 대사 해제 — 원인 MANUAL_ORDER(수동 주문 = 규칙 이탈) · '
-      'postmortem 7일 · 03_운영 카드 ⑤ · 저널 $decisionId',
+      '${kstDateText(clearedAtUtc)} 잔고 대조 해제: 원인 MANUAL_ORDER(수동 주문 '
+      '= 규칙 이탈) · 사후 검토 7일 · 03_운영 카드 ⑤ · 일지 $decisionId',
   occurredAtUtc: clearedAtUtc.toUtc(),
   dueAtUtc: clearedAtUtc.toUtc().add(kManualOrderPostmortemDue),
 );

@@ -171,7 +171,7 @@ void main() {
       }
       expect(
         BackupVm.fromJson(_vm(FixturePaths.m9BackupUploaded)).lastBackupText,
-        contains('바깥 저장소에 올림'),
+        contains('외부 저장소에 올림'),
       );
       expect(
         BackupVm.fromJson(_vm(FixturePaths.m9BackupUploadFailed)).noticeText,
@@ -179,7 +179,7 @@ void main() {
       );
       expect(
         BackupVm.fromJson(_vm(FixturePaths.m9BackupUploadOff)).noticeText,
-        contains('바깥 올리기가 꺼져'),
+        contains('외부 업로드가 꺼져'),
       );
     });
 
@@ -293,7 +293,7 @@ void main() {
     test(
       'C-82 ⑨ 거부 화면 비상 링크 — 한 줄 · 목적지 라우트 등록 · 할 일 넷이 고르지 않음 · 손상 글자 그대로',
       () {
-        expect(LedgerOpenRefusalText.x1EmergencyLink, contains('기기 이전(비상)'));
+        expect(LedgerOpenRefusalText.x1EmergencyLink, contains('비상 기기 이전'));
         expect(AppRoutes.all, contains(AppRoutes.x1MigrationEmergency));
         final List<LedgerOpenGuide> picked = <LedgerOpenGuide>[
           for (final String code in <String>[
@@ -309,7 +309,7 @@ void main() {
         ];
         for (final LedgerOpenGuide g in picked) {
           expect(g.headline, isNot(LedgerOpenRefusalText.x1EmergencyLink));
-          expect(g.todo, isNot(contains('기기 이전(비상)')));
+          expect(g.todo, isNot(contains('비상 기기 이전')));
         }
         expect(
           LedgerOpenRefusalText.damagedLedger.todo,

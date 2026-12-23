@@ -742,7 +742,7 @@ void main() {
         in <(String, http.Response Function(http.Request, int))>[
           ('5xx', (_, _) => http.Response('', 500)),
           ('끊김', (_, _) => throw http.ClientException('x')),
-          ('꼴', (_, _) => http.Response('[]', 200)),
+          ('형식', (_, _) => http.Response('[]', 200)),
           (
             'LOST 뒤 클레임 끊김',
             (_, int i) => i == 0

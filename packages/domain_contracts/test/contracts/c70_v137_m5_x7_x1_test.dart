@@ -258,8 +258,8 @@ void main() {
           reason: 'K320 — X5 정정 대상 아님',
         );
         // 🆕 v1.43(K389 · 미결 260) — 같은 달 다시 실사 없음.
-        expect(r.routeLabel, '다음 실사로 해소');
-        expect(r.actionLink?.label, '실사 결과 보기');
+        expect(r.routeLabel, '다음 잔고 점검으로 해결');
+        expect(r.actionLink?.label, '잔고 점검 결과 보기');
         expect(r.actionLink, isNotNull);
         expect(r.actionLink!.deepLink, startsWith(_l3Prefix));
         expect(r.actionLink!.deepLink, isNot(contains('repair-wizard')));

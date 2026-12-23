@@ -28,25 +28,25 @@ import '../orders/reconcile.dart' show kReconClearOriginCodes;
 /// RECON 해제 글자(표본 제안 문장 · 엔진 사전 밖 몫).
 abstract final class ReconClearTexts {
   /// 폼 고지.
-  static const String notice = '해제는 결정 저널과 함께 기록됩니다 — 주문을 내지 않습니다';
+  static const String notice = '해제는 결정 일지와 함께 기록됩니다. 주문을 내지 않습니다.';
 
   /// 결과 — 풀었다.
-  static const String cleared = '대사 불일치 표시를 풀었습니다 — 결정 저널이 함께 남았습니다.';
+  static const String cleared = '잔고 불일치 표시를 풀었습니다. 결정 일지가 함께 남았습니다.';
 
   /// 결과 — 풀 것이 없다.
-  static const String notBlocked = '풀 대사 불일치 표시가 없습니다.';
+  static const String notBlocked = '풀 잔고 불일치 표시가 없습니다.';
 
   /// 결과 — 선택지 밖 원인 코드.
-  static const String originNotAllowed = '이 원인 코드로는 풀 수 없습니다.';
+  static const String originNotAllowed = '이 원인으로는 풀 수 없습니다.';
 
   /// 결과 — 저널 세 칸 빈칸.
-  static const String journalMissing = '결정 저널 세 칸을 채워 주십시오.';
+  static const String journalMissing = '결정 일지 세 칸을 채워 주세요.';
 
   /// 결과 — 저널 번호 겹침.
-  static const String journalIdTaken = '같은 저널 번호가 이미 있어 풀지 않았습니다.';
+  static const String journalIdTaken = '같은 일지 번호가 이미 있어 풀지 않았습니다.';
 
   /// 결과 — 생체 확인 불가.
-  static const String biometric = '생체 확인을 할 수 없어 진행하지 않았습니다.';
+  static const String biometric = '생체 인증을 할 수 없어 진행하지 않았습니다.';
 }
 
 /// 자동 갈래 해제 선택지(차례 = 계약 `OriginCodes.broker` · 쓰기 화이트리스트 ∩ 해제 원인 코드).

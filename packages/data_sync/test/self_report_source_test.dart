@@ -231,7 +231,7 @@ void main() {
     expect(got.single.axis, LedgerAxis.quantity);
     expect(got.single.severity, DiffSeverity.observational);
     expect(got.single.status, DiffStatus.open);
-    expect(got.single.deltaLabel, '133690 수량 −3주 (원장 245 / 자가 보고 242)');
+    expect(got.single.deltaLabel, '133690 수량 −3주 (장부 245 / 자가 보고 242)');
     expect(got.single.detectedAtUtc, _t0);
     expect(src().diffsOf(const TradeDate('2026-08-31'), '일반'), isEmpty);
     expect(src().diffsOf(const TradeDate('2026-07-31'), '연금저축'), isEmpty);
@@ -499,7 +499,7 @@ void main() {
       expect(got.status, DiffStatus.open);
       expect(
         got.deltaLabel,
-        '원화 현금이 기록과 다릅니다 (원장 1,250,500원 / 자가 보고 1,250,000원)',
+        '원화 현금이 기록과 다릅니다 (장부 1,250,500원 / 자가 보고 1,250,000원)',
       );
       expect(src().zeroErrorAudit(asOf, '연금저축'), isFalse);
       recordDefault(alias: '일반', commandId: 'cmd-2');

@@ -83,7 +83,7 @@ class OnboardingFinishFacts {
 const String kOnboardingDryRunStartedText = '모의 운영을 시작했습니다.';
 
 /// 모의 운영 시작 되돌림(표본 · `DRY_RUN_START_ROLLED_BACK`).
-const String kOnboardingDryRunRolledBackText = '시작하지 못해 운영 방식 확정도 함께 되돌렸습니다.';
+const String kOnboardingDryRunRolledBackText = '시작하지 못했습니다. 운영 방식 확정도 취소했습니다.';
 
 const String _orderLabel = '앞 단계를 마치면 열립니다';
 const GateBadge _order = GateBadge(
@@ -94,7 +94,7 @@ const GateBadge _order = GateBadge(
 
 GateBadge _unknown(String code, String what) => GateBadge(
   code: code,
-  label: '$what을 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다',
+  label: '$what을 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.',
   state: GateState.unknown,
 );
 
@@ -104,12 +104,12 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
   // ① P0S 프로파일 — 엔진 고정 프로파일(표본 글자) · 설정 해시 = 모의 개시 뒤.
   final String? hash = f.configHash;
   final OnboardingFinishStage s1 = OnboardingFinishStage(
-    title: 'P0S 프로파일 확인',
+    title: '투자 배분 확인(P0S)',
     state: StepState.verified,
     lines: <String>[
       '배분 A 20% · B 42% · 새틀라이트 0%(꺼짐) · 나머지 C',
       '금 상한 8%(설정값)',
-      if (hash != null) '설정 해시 $hash',
+      if (hash != null) '설정 확인값 $hash',
     ],
     expectationLine: '규칙을 지켰을 때의 기대치는 전 계좌 세후 10.2% 안팎(최악 9.7%)입니다.',
   );
@@ -142,14 +142,14 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
   final (int, int)? st = f.selftest;
   final bool v4 = done || (st != null && st.$2 > 0 && st.$1 == st.$2);
   final OnboardingFinishStage s4 = OnboardingFinishStage(
-    title: '골든벡터 셀프테스트',
+    title: '계산 자가 검사',
     state: v4 ? StepState.verified : StepState.notStarted,
     gate: v4
         ? null
         : st == null
         ? const GateBadge(
             code: 'SELFTEST_READY',
-            label: '셀프테스트 준비 상태를 확인하지 못했습니다 — 확인될 때까지 진행할 수 없습니다',
+            label: '자가 검사를 할 준비가 됐는지 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.',
             state: GateState.unknown,
           )
         : !v3
@@ -186,13 +186,13 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
   // ⑥ 모의 운영 시작 — ①~⑤ 전부 VERIFIED 일 때만 링크 · 동작.
   final bool ready = v2 && v3 && v4 && v5;
   final String endLine = switch (f.mode) {
-    OperatingMode.autoTrade => '종착: 모의 · 자동 매매 · 실행',
-    OperatingMode.advisory => '종착: 모의 · 투자 안내 · 실행',
+    OperatingMode.autoTrade => '마치면 시작되는 방식: 모의 · 자동 매매',
+    OperatingMode.advisory => '마치면 시작되는 방식: 모의 · 투자 안내',
   };
   final List<String> lines6 = <String>[
-    '운영 램프 L1 · 모의투자(내부 시뮬레이션)',
+    '투자 규모 단계 L1 · 모의투자(내부 시뮬레이션)',
     endLine,
-    if (f.openingDeclared || done) '시작 상태를 선언했습니다',
+    if (f.openingDeclared || done) '시작할 때의 보유와 현금을 기록했습니다',
   ];
   LinkAction? link;
   OnboardingAction? action;
@@ -216,10 +216,10 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
         case OperatingMode.advisory:
           final String? alias = f.advisoryOpeningAlias;
           if (alias == null) {
-            gate6 = _unknown('OPENING_ACCOUNT', '시작 선언 계좌');
+            gate6 = _unknown('OPENING_ACCOUNT', '시작 금액을 적을 계좌');
           } else {
             link = LinkAction(
-              label: '시작 보유·현금 선언하기',
+              label: '시작할 때의 보유·현금 적기',
               deepLink: AppRoutes.ledgerSimOpening.replaceFirst(
                 ':accountAlias',
                 alias,
@@ -230,7 +230,7 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
     }
   }
   final OnboardingFinishStage s6 = OnboardingFinishStage(
-    title: '모의 운영(DRY_RUN) 시작',
+    title: '모의 운영 시작',
     state: done ? StepState.verified : StepState.notStarted,
     gate: gate6,
     lines: lines6,
@@ -240,28 +240,28 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
   return OnboardingFinishVm(
     headline: '마무리 여섯 단계를 순서대로 진행합니다.',
     stages: <OnboardingFinishStage>[s1, s2, s3, s4, s5, s6],
-    doneLabel: done ? '모의투자를 시작했습니다. 이제 앱은 모의투자 모드로 돕니다.' : null,
+    doneLabel: done ? '모의투자를 시작했습니다. 이제 앱이 모의투자로 동작합니다.' : null,
     checks: done
         ? const <OnboardingFinishCheck>[
             // 🔴 끝 뒤 점검 = 서버 판정(K23) — 원천이 서기 전 = 시작 전.
             OnboardingFinishCheck(
-              label: '전 키 1회 호출',
+              label: '모든 키 한 번씩 확인',
               state: StepState.notStarted,
             ),
             OnboardingFinishCheck(
-              label: '워치독 첫 핑',
+              label: '외부 감시 첫 신호',
               state: StepState.notStarted,
             ),
             OnboardingFinishCheck(
-              label: '워치독 체크 active 확인',
+              label: '외부 감시 작동 확인',
               state: StepState.notStarted,
             ),
             OnboardingFinishCheck(
-              label: 'GitHub 첫 커밋',
+              label: 'GitHub 첫 기록',
               state: StepState.notStarted,
             ),
             OnboardingFinishCheck(
-              label: '상시 알림(FGS) 생존',
+              label: '상시 알림 유지',
               state: StepState.notStarted,
             ),
           ]

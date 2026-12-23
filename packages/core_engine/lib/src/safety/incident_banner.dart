@@ -61,7 +61,7 @@ class OpenIncident {
 
 /// 🆕 R282 — 사건 분류 → 사람 글자(금액 0 · 모르는 분류 = «안전 사건»).
 String incidentCategoryLabelOf(String category) => switch (category) {
-  'BREAKER_STOPPED' => '서킷브레이커 STOPPED',
+  'BREAKER_STOPPED' => '서킷브레이커 정지',
   'MANUAL_ORDER' => '수동 주문',
   _ => '안전 사건',
 };
@@ -95,7 +95,7 @@ abstract final class IncidentBannerTexts {
   static const Map<IncidentKind, IncidentBannerCopy> byKind =
       <IncidentKind, IncidentBannerCopy>{
         IncidentKind.phoneDown: IncidentBannerCopy(
-          title: '폰 엔진 신호가 끊겼습니다',
+          title: '운영 폰의 신호가 끊겼습니다',
           bodyText: '폰이 꺼졌거나 앱이 멈췄을 수 있습니다. 폰을 확인하세요. 자동 매매는 멈춘 상태로 봅니다.',
         ),
         IncidentKind.networkDown: IncidentBannerCopy(
@@ -122,15 +122,15 @@ abstract final class IncidentBannerTexts {
       };
 
   /// 🆕 R282 — 써야 할 postmortem(표본 `m8/incident_banner_postmortem_due` 제안 문장 · 종류 = `other`).
-  static const String postmortemDueTitle = '써야 할 postmortem 이 있습니다';
+  static const String postmortemDueTitle = '작성할 사후 검토가 있습니다';
 
   /// 🆕 R282 — 본문(분류 글자 · 기한 `MM-DD HH:mm`).
   static String postmortemDueBody(String categoryLabel, String dueText) =>
-      '$categoryLabel 사건의 postmortem 을 기한 $dueText 까지 써야 합니다.';
+      '$categoryLabel 사건의 사후 검토를 $dueText까지 써야 합니다.';
 
   /// 🆕 R282 — 조치(목적지 = `M5-4` · 본문이 있는 빌드에서만).
   static const LinkAction postmortemAction = LinkAction(
-    label: 'postmortem 쓰기',
+    label: '사후 검토 쓰기',
     deepLink: AppRoutes.m5Postmortem,
   );
 }

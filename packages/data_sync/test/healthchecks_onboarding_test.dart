@@ -468,7 +468,7 @@ void main() {
         api: 'ak${'W' * 30}',
       );
       expect(o.reasonCode, HealthchecksResultCodes.unauthorized);
-      expect(o.headline, '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하십시오.');
+      expect(o.headline, '키가 거절되었습니다. API Access 화면에서 키를 다시 확인하세요.');
       expect(rig.hc.log, isEmpty);
       _clean(o);
     });
@@ -593,7 +593,7 @@ void main() {
         checks: _jobs,
       );
       expect(b.reasonCode, HealthchecksResultCodes.unauthorized);
-      expect(b.headline, '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하십시오.');
+      expect(b.headline, '키가 거절되었습니다. healthchecks.io 연결 단계를 다시 확인하세요.');
       _clean(b);
     });
 
@@ -619,7 +619,7 @@ void main() {
         testCheck: _test,
       );
       expect(o.reasonCode, HealthchecksResultCodes.network);
-      expect(o.headline, '연결되지 않았습니다. 망을 확인한 뒤 다시 누르십시오.');
+      expect(o.headline, '연결되지 않았습니다. 인터넷 연결을 확인한 뒤 다시 누르세요.');
     });
   });
 

@@ -159,7 +159,7 @@ void main() {
         observedAtUtc: DateTime.utc(2026, 9, 2),
       );
       expect(vm.sessionClosedText, isNull);
-      expect(vm.result?.emptyLabel, '실사 결과가 원장과 맞습니다');
+      expect(vm.result?.emptyLabel, '잔고 점검 결과가 장부와 맞습니다');
       expect(vm.trust.lastVerifiedOn, isNull);
     });
 
@@ -174,7 +174,7 @@ void main() {
         lastVerifiedOn: null,
         observedAtUtc: DateTime.utc(2026, 9, 2, 1),
       );
-      expect(vm.titleText, '정기 실사');
+      expect(vm.titleText, '정기 잔고 점검');
       expect(vm.asOfTradeDateText, '기준일을 정하지 못했습니다');
       expect(vm.accountLabel, '일반 계좌');
       expect(vm.asOf.tradeDate, const TradeDate('2026-09-02'));
@@ -231,7 +231,7 @@ void main() {
       // 🆕 R280(01 §8 미결 226 ⓗ · K320) — 옛 표본 `APPROVAL` «승인 필요» 정정 → 표본 = 엔진 경로 · 글자 «다음 실사로 해소».
       expect(row.route.wire, d0['route']);
       expect(row.routeLabel, d0['route_label']);
-      expect(row.routeLabel, '다음 실사로 해소');
+      expect(row.routeLabel, '다음 잔고 점검으로 해결');
       expect(r.emptyLabel, isNull);
       expect(
         r.resolveLink,
@@ -241,17 +241,17 @@ void main() {
         r.nextAccountLink?.deepLink,
         (fx['next_account_link'] as Map<String, dynamic>)['deep_link'],
       );
-      expect(r.nextAccountLink?.label, '다음 계좌 실사 — 일반 계좌');
+      expect(r.nextAccountLink?.label, '다음 계좌 잔고 점검: 일반 계좌');
     });
 
     test('차이 글자 부호 · 원장에 없는 종목 = 0', () {
       expect(
         SelfReportTexts.quantityDelta('133690', 245, 242),
-        '133690 수량 −3주 (원장 245 / 자가 보고 242)',
+        '133690 수량 −3주 (장부 245 / 자가 보고 242)',
       );
       expect(
         SelfReportTexts.quantityDelta('411060', 10, 12),
-        '411060 수량 +2주 (원장 10 / 자가 보고 12)',
+        '411060 수량 +2주 (장부 10 / 자가 보고 12)',
       );
       expect(
         selfReportQuantityDiffsOf(
@@ -310,7 +310,7 @@ void main() {
         cashSkipped: null,
       );
       expect(empty.diffs, isEmpty);
-      expect(empty.emptyLabel, '실사 결과가 원장과 맞습니다');
+      expect(empty.emptyLabel, '잔고 점검 결과가 장부와 맞습니다');
       expect(empty.resolveLink, isNull);
       expect(empty.nextAccountLink, isNull);
       final SelfReportDiffRow row = selfReportDiffRowsOf(
@@ -499,9 +499,9 @@ void main() {
       );
       expect(
         res(SelfReportCashSkip.ledgerUnknown).emptyLabel,
-        '수량은 원장과 맞습니다 · 현금은 계좌별 원장 현금을 셀 수 없어 대조하지 않았습니다(적은 값은 기록에 남습니다)',
+        '수량은 장부와 맞습니다. 현금은 계좌별 장부 금액을 계산할 수 없어 대조하지 않았습니다(적은 값은 기록에 남습니다)',
       );
-      expect(res(null).emptyLabel, '실사 결과가 원장과 맞습니다');
+      expect(res(null).emptyLabel, '잔고 점검 결과가 장부와 맞습니다');
       for (final SelfReportCashSkip? s in <SelfReportCashSkip?>[
         null,
         ...SelfReportCashSkip.values,
@@ -603,15 +603,15 @@ void main() {
           alias: '일반',
           verdict: m,
         ).single.deltaLabel,
-        '원화 현금이 기록과 다릅니다 (원장 405,301원 / 자가 보고 405,300원)',
+        '원화 현금이 기록과 다릅니다 (장부 405,301원 / 자가 보고 405,300원)',
       );
       expect(
         SelfReportTexts.cashDelta(won(-12000), won(0)),
-        '원화 현금이 기록과 다릅니다 (원장 −12,000원 / 자가 보고 0원)',
+        '원화 현금이 기록과 다릅니다 (장부 −12,000원 / 자가 보고 0원)',
       );
       expect(
         SelfReportTexts.cashDelta(won(1234567890), won(999)),
-        '원화 현금이 기록과 다릅니다 (원장 1,234,567,890원 / 자가 보고 999원)',
+        '원화 현금이 기록과 다릅니다 (장부 1,234,567,890원 / 자가 보고 999원)',
       );
     });
 
@@ -929,7 +929,7 @@ void main() {
       // 17:59 KST = 아직 확정 전(값 확정 18:00 · N3).
       expect(
         refused(start(trusted: DateTime.utc(2026, 8, 31, 8, 59))),
-        '2026-08-31 종가가 아직 확정되지 않았습니다 · 그날 18시 뒤에 실사하십시오',
+        '2026-08-31 종가가 아직 확정되지 않았습니다. 그날 18시 뒤에 잔고 점검하세요.',
       );
       final SelfReportStartVerdict ok = start(trusted: after);
       expect(ok, isA<SelfReportStartOpen>());
@@ -956,7 +956,7 @@ void main() {
         final SelfReportStartVerdict v = start(m: c.$1, trusted: c.$2);
         expect(
           refused(v),
-          '${c.$3} 실사를 낼 수 있어 지난 달 실사는 받지 않습니다 · 홈이나 알림의 실사 링크로 다시 들어오십시오',
+          '지금은 ${c.$3} 잔고 점검 기간이라 지난달 점검은 받지 않습니다. 홈이나 알림의 잔고 점검 링크로 다시 들어오세요.',
           reason: '$c',
         );
         expect((v as SelfReportStartRefused).asOf, selfReportAsOfOf(c.$1, _kr));
@@ -1084,7 +1084,7 @@ void main() {
             ),
           ),
         ),
-        '거부됨 — 133690 TIGER 미국나스닥100 수량 칸이 비어 있습니다 — 보유하지 않으면 0 을 적으십시오. 입력값은 그대로 남아 있습니다',
+        '거부됨: 133690 TIGER 미국나스닥100 수량 칸이 비어 있습니다. 보유하지 않으면 0을 적으세요. 입력값은 그대로 남아 있습니다.',
       );
       expect(
         _invalid(
@@ -1120,7 +1120,7 @@ void main() {
       }
       expect(
         _invalid(_wire(_sub(cash: ' '))),
-        '거부됨 — 현금 칸을 숫자로 적으십시오. 입력값은 그대로 남아 있습니다',
+        '거부됨: 현금 칸을 숫자로 적으세요. 입력값은 그대로 남아 있습니다.',
       );
       expect(
         _invalid(_wire(_sub(cash: '12a'))),

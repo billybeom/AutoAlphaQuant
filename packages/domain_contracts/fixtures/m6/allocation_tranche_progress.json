@@ -26,15 +26,15 @@
           "tranche_state_text": "해당 없음",
           "deployed_pct_text": "16.6%",
           "parking_pct_text": "0.4%",
-          "engine_column_note": "엔진 원장 열에서는 POT 가 C 쪽에 합산됩니다 — 여기 비중은 회계 기준입니다",
-          "band_note_text": "A 19.0% · 목표 20.0% — 계절 슬리브 · 밴드 판정 없음",
+          "engine_column_note": "이 화면은 POT를 슬리브 A에 넣어 계산합니다",
+          "band_note_text": "A 19.0% · 목표 20.0%: 계절에 따라 움직이는 슬리브 · 밴드 판정 없음",
           "state_chips": [
-            { "code": "F1_ENTRY_DEFER", "label": "10월 진입 보류 — 11월 재판정", "tone": "NEUTRAL", "detail_deep_link": "handbook://sleeve-a/entry-gate" }
+            { "code": "F1_ENTRY_DEFER", "label": "10월 진입 보류: 11월 재판정", "tone": "NEUTRAL", "detail_deep_link": "handbook://sleeve-a/entry-gate" }
           ]
         },
         {
           "sleeve": "POT",
-          "sleeve_label": "POT 서브북 (A 하위)",
+          "sleeve_label": "POT (슬리브 A에 포함)",
           "basis": "ACCOUNTING",
           "deployed_text": "101만원",
           "parking_text": "0원",
@@ -44,8 +44,8 @@
           "deployed_pct_text": "2.0%",
           "parking_pct_text": "0.0%",
           "parent_sleeve": "A",
-          "engine_column_note": "회계상 POT 는 A 로 올라갑니다(03 §2-9-3).",
-          "band_note_text": "POT 2.0% — A 에 포함(회계 기준)",
+          "engine_column_note": "POT는 슬리브 A에 넣어 계산합니다.",
+          "band_note_text": "POT 2.0%: 슬리브 A에 포함해 계산",
           "state_chips": []
         },
         {
@@ -56,13 +56,13 @@
           "parking_text": "210만원",
           "deployed_ratio": 0.905,
           "parking_ratio": 0.095,
-          "tranche_state_text": "B 트랜치 3/3 — SMA 신호 3개 점등",
+          "tranche_state_text": "B 매수 신호 3/3: 이동평균 신호 3개 켜짐",
           "deployed_pct_text": "40.2%",
           "parking_pct_text": "4.2%",
-          "parking_note_text": "새로 들어온 납입금이 다음 배치를 기다립니다.",
+          "parking_note_text": "새로 들어온 납입금이 다음 작업을 기다립니다.",
           "sleeve_weight": { "sleeve": "B", "basis": "ACCOUNTING", "weight": 0.444, "target_weight": 0.42, "band_low": 0.39, "band_high": 0.45, "label": "B 44.4% (목표 42.0%, 편차 +2.4%p, 밴드 여유 0.6%p)" },
           "band_state": "NEAR_EDGE",
-          "band_state_label": "경계 근접",
+          "band_state_label": "경계에 가까움",
           "gauge": { "actual_normalized": 0.7, "target_normalized": 0.5, "band_low_normalized": 0.25, "band_high_normalized": 0.75 },
           "state_chips": []
         },
@@ -77,7 +77,7 @@
           "tranche_state_text": "해당 없음",
           "deployed_pct_text": "34.1%",
           "parking_pct_text": "0.5%",
-          "band_note_text": "C 34.6% · 목표 잔여 — 게이지 없음",
+          "band_note_text": "C 34.6%: 목표는 나머지 전부",
           "state_chips": []
         },
         {
@@ -91,11 +91,11 @@
           "tranche_state_text": "해당 없음",
           "deployed_pct_text": "0.0%",
           "parking_pct_text": "2.0%",
-          "band_note_text": "원화 현금 대기 2.0% — 유휴가 아닙니다",
+          "band_note_text": "원화 현금 대기 2.0% · 다음 매수에 쓸 돈입니다",
           "state_chips": []
         }
       ],
-      "notice_text": "회계 기준입니다 — POT 는 A 에 포함됩니다",
+      "notice_text": "POT는 슬리브 A에 넣어 계산합니다",
       "as_of": { "observed_at": "2026-08-31T09:00:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "배분 기준 2026-08-31 종가" }
     }
   ]

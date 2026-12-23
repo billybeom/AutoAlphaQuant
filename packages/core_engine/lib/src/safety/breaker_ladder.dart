@@ -57,7 +57,7 @@ List<BreakerLadderStep> breakerLadderOf({
     BreakerLevel.alert: (
       'dd ≤ ${p(c.alertDd)}',
       'dd > ${p(c.alertReleaseDd)} · $hold',
-      '알림 · 새틀라이트 신규 진입 · 증액 중단$none',
+      '알림 · 새틀라이트 신규 매수·추가 매수 중단$none',
     ),
     BreakerLevel.reduced: (
       'dd ≤ ${p(c.reduceDd)}',
@@ -66,13 +66,13 @@ List<BreakerLadderStep> breakerLadderOf({
     ),
     BreakerLevel.halted: (
       'dd ≤ ${p(c.haltDd)}',
-      'dd ≥ ${p(c.haltReleaseDd)} · BULL ${c.haltReleaseBullStreak}일 연속 · $hold',
+      'dd ≥ ${p(c.haltReleaseDd)} · 강세 ${c.haltReleaseBullStreak}일 연속 · $hold',
       '새틀라이트 0%$none · 슬리브 A 신규 매수 정지',
     ),
     BreakerLevel.stopped: (
       'dd ≤ ${p(c.stopDd)}',
-      '자동 해제 없음 — ${c.recoverHoldBars}거래일 · SEV1 postmortem · 가족 합의 · 결정 A/B/C',
-      '신규 주문 전면 중단 · 보유 유지 · 자동 청산 없음',
+      '자동으로 풀리지 않음: ${c.recoverHoldBars}거래일 · 사후 검토 · 가족 합의 · 재개 결정(A/B/C)',
+      '새 주문 모두 중단 · 보유 유지 · 자동 매도 없음',
     ),
   };
   return <BreakerLadderStep>[

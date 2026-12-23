@@ -302,7 +302,7 @@ void main() {
     expect(o.decisionId, 'LIVEOPEN-20270113-110000');
     expect(
       o.headline,
-      '실전 자동 매매로 옮겼습니다 — 계좌 2곳 예수금 1,700,000원으로 개시했습니다. 실전은 주문 없이 관찰부터 시작합니다.',
+      '실전 자동 매매로 옮겼습니다. 계좌 2곳 예수금 1,700,000원으로 시작했습니다. 실전은 주문 없이 관찰부터 시작합니다.',
     );
     final String at = _iso(_commitAt);
     final Row d = live.select('SELECT * FROM decision_log').single;
@@ -674,7 +674,7 @@ void main() {
     );
     final SimToAutoCommitOutcome o = commit();
     expect(o.reasonCode, SimToAutoCommitCodes.rolledBack);
-    expect(o.headline, '저장에 실패해 아무것도 바꾸지 않았습니다 — 전환 세션을 닫았으니 처음부터 다시 진행해 주세요.');
+    expect(o.headline, '저장에 실패해 아무것도 바꾸지 않았습니다. 전환 절차를 취소했으니 처음부터 다시 진행해 주세요.');
     expect(_n(live, 'decision_log'), 0);
     expect(_n(live, 'cash_flow'), 0);
     expect(_n(live, 'strategy_state_log'), 0);

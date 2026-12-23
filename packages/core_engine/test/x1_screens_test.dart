@@ -149,7 +149,7 @@ void main() {
     ]) {
       expect(s, endsWith('.'));
       expect(s, isNot(contains('—')));
-      expect(RegExp(r'(니다|십시오)\.$').hasMatch(s), isTrue, reason: s);
+      expect(RegExp(r'(니다|세요)\.$').hasMatch(s), isTrue, reason: s);
     }
   });
 
@@ -254,8 +254,8 @@ void main() {
         expect(r.stateLabel, X1ScreenTexts.stateWaiting);
         expect(r.actions, isEmpty);
       }
-      expect(vm.rows.first.title, '1 주문 동결');
-      expect(vm.rows.last.title, '9 티켓 발급');
+      expect(vm.rows.first.title, '1 주문 멈춤');
+      expect(vm.rows.last.title, '9 이전 QR 발급');
     });
 
     test('🔴 미체결 막힘 = 머리 · 줄 · 코드 = 표본(plan_wizard_blocked) · 동작 = 그만두기만', () {
@@ -555,7 +555,7 @@ void main() {
 
     // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ · 307) — 받기 스캔 칸 글자(운영 앱 플랫폼 칸 · 사실 문장).
     test('🔴 스캔 칸 글자 — 표식 못 씀 = 서버 · 원장 바뀐 것 없음 · 끝나지 않음 = 같은 QR 다시 · 307 = 연결 확인 · 그만둠 = 받은 것 0', () {
-      expect(X1ScreenTexts.receiveMarkerFailed, contains('서버 · 원장 바뀐 것 없음'));
+      expect(X1ScreenTexts.receiveMarkerFailed, contains('서버와 장부는 바뀌지 않았습니다'));
       expect(X1ScreenTexts.receiveMarkerFailed, contains('받지 않았습니다'));
       // 클레임 뒤일 수 있다 — «바뀐 것 없음» 을 말하지 않고 같은 QR 로 잇는다(서버 «같은 기기» 갈래).
       expect(X1ScreenTexts.receiveUnfinished, contains('같은 QR'));
@@ -567,8 +567,8 @@ void main() {
         contains('«${X1ScreenTexts.receiveGithubConnectButton}»'),
       );
       expect(X1ScreenTexts.receiveGithubFirst, contains('Fine-grained'));
-      expect(X1ScreenTexts.scanCanceled, contains('받은 것도 바뀐 것도 없습니다'));
-      expect(X1ScreenTexts.scanUnavailable, contains('다시 누르십시오'));
+      expect(X1ScreenTexts.scanCanceled, contains('바뀐 내용은 없습니다'));
+      expect(X1ScreenTexts.scanUnavailable, contains('다시 누르세요'));
       expect(X1ScreenTexts.scanButton, contains('QR'));
     });
 
@@ -754,7 +754,7 @@ void main() {
       expect(vm.restore?.chainHashText, fr['chain_hash_text']);
       expect(
         vm.restore?.lines.single,
-        '백업 2026-08-31 · 스키마 판 7 · 해시 판 2 · epoch 4',
+        '백업 2026-08-31 · 장부 버전 7 · 확인값 버전 2 · 운영 번호 4',
       );
     });
 
@@ -1001,7 +1001,7 @@ void main() {
       expect(vm.fencing!.lines, <String>[
         _plain((ff['lines']! as List<Object?>).single),
       ]);
-      expect(vm.fencing!.endsAtText, '11-22 12:00 부터');
+      expect(vm.fencing!.endsAtText, '11-22 12:00부터');
       // 표본 끝 글자와 같은 꼴(숫자만 다르다).
       expect(
         vm.fencing!.endsAtText!.replaceAll(RegExp(r'\d'), '0'),
@@ -1160,7 +1160,7 @@ void main() {
       expect(u.reasonCode, SafetyCommonResultCodes.trustedTimeUnknown);
       expect(u.fencing!.code, SafetyCommonResultCodes.trustedTimeUnknown);
       expect(u.fencing!.lines, <String>[X1ScreenTexts.trustedUnknownLine]);
-      expect(u.fencing!.endsAtText, '11-22 12:00 부터');
+      expect(u.fencing!.endsAtText, '11-22 12:00부터');
       final X1RecoveryVm n = vmOf(
         e: emergency(const <X1ReissueRecord>[]),
         trusted: _now.add(const Duration(days: 3)),
@@ -1431,7 +1431,7 @@ void main() {
           final String t = X1ScreenTexts.rejected(c);
           expect(t, isNot(generic), reason: c);
           expect(t.contains('—'), isFalse, reason: c);
-          expect(RegExp(r'(니다|십시오)$').hasMatch(t), isTrue, reason: c);
+          expect(RegExp(r'(니다|세요)\.?$').hasMatch(t), isTrue, reason: c);
         }
         for (final String t in <String>[
           X1ScreenTexts.emergencyRestoreTurn,
@@ -1486,14 +1486,14 @@ void main() {
         SupabaseTimeResultCodes.unauthorized,
       ]) {
         expect(res(c).retryable, isTrue, reason: c);
-        expect(res(c).headline, '서버에 닿지 못했습니다 — 다시 하십시오');
+        expect(res(c).headline, '서버에 연결하지 못했습니다. 다시 하세요.');
       }
       for (final String c in <String>[
         SupabaseAuthResultCodes.notSignedIn,
         SupabaseTimeResultCodes.notConfigured,
         SupabaseTimeResultCodes.badConfig,
       ]) {
-        expect(res(c).headline, 'Supabase 연결과 로그인을 먼저 마치십시오');
+        expect(res(c).headline, 'Supabase 연결과 로그인을 먼저 마치세요');
         expect(res(c).retryable, isFalse);
       }
       expect(res(null).headline, '비상 복구를 시작했습니다');

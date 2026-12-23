@@ -256,19 +256,20 @@ LiveObservationReport judgeLiveObservation(
       : null;
   final int shown = math.min(run, m);
   final String label = switch (block) {
-    null => '승격 가능 — 무결 거래일을 채웠습니다($shown/$m)',
-    LiveObservationBlock.killSwitch => '승격 불가 — 킬스위치가 켜져 있습니다',
+    null => '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다($shown/$m)',
+    LiveObservationBlock.killSwitch => '실제 주문을 켤 수 없습니다. 킬스위치가 켜져 있습니다.',
     LiveObservationBlock.tradingBlock =>
-      '승격 불가 — 주문 차단 플래그 ${f.blockingFlags.length}개',
+      '실제 주문을 켤 수 없습니다. 주문 차단 표시 ${f.blockingFlags.length}개',
     LiveObservationBlock.unknownOrders =>
-      '승격 불가 — 확인 안 된 주문 ${f.unknownOrders}건',
-    LiveObservationBlock.notEnoughDays => '승격 불가 — 무결 거래일이 아직 모자랍니다($shown/$m)',
+      '실제 주문을 켤 수 없습니다. 확인 안 된 주문 ${f.unknownOrders}건',
+    LiveObservationBlock.notEnoughDays =>
+      '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다($shown/$m)',
   };
   // 🔵 E15f1 정정 — 그 집행 09:10 이 아직 오지 않은 다음 정기 집행(월말 뒤 주말에도 그 집행일).
   final String? exec = nextRegularExecutionSession(kr, f.asOfUtc);
   final String state = exec == null
       ? '실전 관찰 중'
-      : '실전 관찰 중 · 정기 리밸런싱 $exec 09:10 전에 승격해야 첫 주문이 나갑니다';
+      : '실전 관찰 중 · 정기 리밸런싱 $exec 09:10 전에 실제 주문을 켜야 첫 주문이 나갑니다';
   return LiveObservationReport(
     observing: true,
     observedTradingDays: run,
@@ -277,7 +278,7 @@ LiveObservationReport judgeLiveObservation(
     vm: LiveDryRunObservationVm(
       observedTradingDays: run,
       requiredTradingDays: m,
-      progressText: '무결 거래일 $shown/$m',
+      progressText: '정상 거래일 $shown/$m',
       promotionAvailable: block == null,
       stateLabel: state,
     ),

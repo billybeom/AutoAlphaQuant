@@ -24,7 +24,7 @@ import 'daily_jobs.dart' show DailyJobReport;
 /// 🆕 E16f3a — 아카이브를 건너뛴 까닭.
 enum ArchiveSkip {
   /// 정본 자가 무결성 불일치.
-  integrity('무결성'),
+  integrity('장부 점검'),
 
   /// 파생 FORK(끈적).
   fork('FORK'),

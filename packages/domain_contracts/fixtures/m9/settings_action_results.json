@@ -17,7 +17,7 @@
       "action_run_id": "ar_m9_01",
       "id": "CONNECTION_TEST",
       "level": "OK",
-      "headline": "미러(Supabase) 연결이 정상입니다.",
+      "headline": "원격 사본(Supabase) 연결이 정상입니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false
@@ -26,7 +26,7 @@
       "action_run_id": "ar_m9_02",
       "id": "CONNECTION_TEST",
       "level": "ACT",
-      "headline": "아카이브(GitHub)에 연결하지 못했습니다. 접근 토큰을 다시 등록하십시오.",
+      "headline": "기록 저장소(GitHub)에 연결하지 못했습니다. 접근 토큰을 다시 등록하세요.",
       "reason_code": "CONNECTION_TEST_FAILED",
       "handoff_route": null,
       "retryable": false
@@ -53,7 +53,7 @@
       "action_run_id": "ar_m9_05",
       "id": "CONNECTION_SYNC_NOW",
       "level": "BLOCKED",
-      "headline": "생체 인증이 없어 바꿀 수 없습니다. 이 화면을 다시 열어 인증하십시오.",
+      "headline": "생체 인증이 없어 바꿀 수 없습니다. 이 화면을 다시 열어 인증하세요.",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false

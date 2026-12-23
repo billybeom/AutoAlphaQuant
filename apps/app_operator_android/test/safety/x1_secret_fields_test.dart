@@ -35,7 +35,7 @@ void main() {
       final SecretHandoff h = SecretHandoff();
       final List<String> typed = <String>[];
       bool confirmed = false;
-      List<String> lines = <String>['복구 코드: $_code', '종이에만 적으십시오'];
+      List<String> lines = <String>['복구 코드: $_code', '종이에만 적으세요'];
       final SecureScreen screen = SecureScreen((bool on) async => sets.add(on));
       Widget field() => MaterialApp(
         home: Scaffold(

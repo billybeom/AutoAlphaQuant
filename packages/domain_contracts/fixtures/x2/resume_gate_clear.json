@@ -14,8 +14,8 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 재개 점검을 마쳤습니다 — 막힌 계획이 없습니다",
-      "mode_label": "2거래일 미실행 — 평상",
+      "headline": "(합성) 재개 점검을 마쳤습니다. 막힌 계획이 없습니다.",
+      "mode_label": "2거래일 미실행: 평상",
       "level": "OK",
       "rows": [],
       "report_link": { "label": "(합성) 재개 리포트 보기", "deep_link": "aaq://x2/resume-report" },

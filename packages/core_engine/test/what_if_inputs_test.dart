@@ -31,7 +31,7 @@ BlockFlag _flag(String id, {String? link}) =>
       'label': '$id 플래그',
       'set_at': '2026-08-28T01:00:00Z',
       'clear_route': 'WIZARD_ONLY',
-      'clear_instruction': '해소 안내',
+      'clear_instruction': '해결 안내',
       'clear_deep_link': link,
     });
 
@@ -250,7 +250,7 @@ void main() {
             flags: <BlockFlag>[_flag(FlagIds.ledgerIntegrity, link: repair)],
           ),
           DepositGateTexts.integrity,
-          const LinkAction(label: '복구 위저드 열기', deepLink: repair),
+          const LinkAction(label: '복구 마법사 열기', deepLink: repair),
         ),
         (
           '무결성(링크 없음)',
@@ -279,7 +279,7 @@ void main() {
             pension: null,
           ),
           DepositGateTexts.integrity,
-          const LinkAction(label: '복구 위저드 열기', deepLink: repair),
+          const LinkAction(label: '복구 마법사 열기', deepLink: repair),
         ),
         (
           '겹침 — 복구가 재개 미완보다 먼저',
@@ -421,13 +421,13 @@ void main() {
           <String>[],
         ),
         (
-          '무결성',
+          '장부 점검',
           _state(
             flags: <BlockFlag>[_flag(FlagIds.ledgerIntegrity, link: repair)],
           ),
           true,
           RebalanceGateTexts.integrity,
-          const LinkAction(label: '복구 위저드 열기', deepLink: repair),
+          const LinkAction(label: '복구 마법사 열기', deepLink: repair),
           <String>[],
         ),
         (

@@ -53,81 +53,81 @@ const Duration kX1ScreenStaleAfter = Duration(hours: 26);
 abstract final class X1ScreenTexts {
   // ── 옛 폰 ──
   /// 시작 전 머리.
-  static const String d03Headline = '이전을 시작하기 전에 긴급정지 카드를 한 번 봅니다';
+  static const String d03Headline = '이전을 시작하기 전에 긴급 정지 카드를 한 번 확인하세요';
 
   /// 시작 버튼.
-  static const String start = '봤습니다 — 이전 시작';
+  static const String start = '확인했습니다. 이전 시작';
 
   /// 모의 거부.
-  static const String liveOnly = '모의투자 중에는 기기 이전을 하지 않습니다 — 새 폰에서 새로 시작하십시오';
+  static const String liveOnly = '모의투자 중에는 기기 이전을 하지 않습니다. 새 폰에서 새로 시작하세요.';
 
   /// 안내 모드 hold.
-  static const String advisoryPending = '안내 모드의 기기 이전은 조건이 정해지지 않았습니다 — 기다립니다';
+  static const String advisoryPending = '투자 안내 모드의 기기 이전은 아직 준비 중입니다';
 
   /// 저널 깨짐.
   static const String journalBroken =
-      '이전 기록을 읽을 수 없습니다 — 이 폰에서는 이전을 더 진행하지 않습니다';
+      '이전 기록을 읽을 수 없습니다. 이 폰에서는 이전을 더 진행하지 않습니다.';
 
   /// 기기 id 없음.
-  static const String noDevice = '이 기기를 알아보지 못했습니다 — 기기 이전을 할 수 없습니다';
+  static const String noDevice = '이 기기를 확인하지 못해 기기 이전을 할 수 없습니다';
 
   /// 진행 중.
-  static const String inProgress = '이전 중입니다 — 다음 단계를 진행하십시오';
+  static const String inProgress = '이전 중입니다. 다음 단계를 진행하세요.';
 
   /// 강등 뒤.
-  static const String demoted = '이 폰은 강등됐습니다 — 남은 단계를 마치십시오';
+  static const String demoted = '이 폰은 운영 권한을 내려놓았습니다. 남은 단계를 마치세요.';
 
   /// 열린 단계를 다 마쳤다.
-  static const String closedHeadline = '4단계부터는 아직 열리지 않았습니다 — 여기서 이전을 그만두십시오';
+  static const String closedHeadline = '4단계부터는 아직 쓸 수 없습니다. 여기서 이전을 그만두세요.';
 
   /// 4단계 이후 막힘 줄.
   static const String closedLine =
-      '체크섬 백업을 마치면 그만둘 수 없는데, 그 뒤 강등 · 은퇴 서명 · 티켓 · 새 폰 백업 받기 길이 아직 없습니다';
+      '검증 백업을 마치면 그만둘 수 없는데, 그다음 단계(운영 권한 내려놓기, 사용 종료 서명, 이전 QR 발급, 새 폰에서 백업 받기)가 아직 준비되지 않았습니다';
 
   /// 끝(티켓).
-  static const String complete = '새 폰에서 이 QR 을 읽으십시오';
+  static const String complete = '새 폰에서 이 QR을 읽으세요';
 
   /// 티켓 카드 머리.
-  static const String ticketHeadline = '이전 티켓';
+  static const String ticketHeadline = '이전 QR';
 
   /// 티켓 만료(절대 시각).
-  static String ticketExpires(String hhmm) => '$hhmm 까지 유효';
+  static String ticketExpires(String hhmm) => '$hhmm까지 유효';
 
   /// 티켓 줄.
   static String ticketLine(String backupDay, String chain8) =>
-      '백업 $backupDay · 체인 $chain8';
+      '백업 $backupDay · 확인값 $chain8';
 
   // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓑ ⓕ) — 넘김 QR 칸(운영 앱 플랫폼 칸 · 표본 없음 = 사실 문장 · 🔴 QR 에 실린 글자는 어디에도 싣지 않는다).
   /// QR 그림 읽어 주기 이름(실린 글자가 아니다).
-  static const String ticketQrLabel = '넘김 QR';
+  static const String ticketQrLabel = '이전 QR';
 
   /// 재발급 버튼(같은 `device_retire` · 새 논스 · 만료를 덮는다).
   static const String ticketReissueButton = 'QR 다시 받기';
 
   /// 이 폰 메모리에 티켓이 없다(앱을 다시 열었다 — 🔴 티켓은 원장 · 금고에 남기지 않는다).
-  static const String ticketNotHeld = 'QR 은 앱을 다시 열면 사라집니다 — «QR 다시 받기»를 누르십시오';
+  static const String ticketNotHeld = 'QR은 앱을 다시 열면 사라집니다. «QR 다시 받기»를 누르세요.';
 
   /// 만료(이 폰 시각으로 가린다 · 판정 = 서버).
-  static const String ticketExpired = 'QR 유효 시간이 지났습니다 — «QR 다시 받기»를 누르십시오';
+  static const String ticketExpired = 'QR 유효 시간이 지났습니다. «QR 다시 받기»를 누르세요.';
 
   /// 재발급 접수.
-  static const String ticketReissued = '새 QR 을 받았습니다 — 새 폰에서 이 QR 을 읽으십시오';
+  static const String ticketReissued = '새 QR을 받았습니다. 새 폰에서 이 QR을 읽으세요.';
 
   /// 재발급이 끝나지 않음(던짐 — 서버에 닿았는지 모른다 · 다시 = 새 논스).
   static const String ticketReissueUnfinished =
-      'QR 을 다시 받지 못했습니다 — 연결을 확인하고 다시 누르십시오';
+      'QR을 다시 받지 못했습니다. 연결을 확인하고 다시 누르세요.';
 
   /// 단계 이름(차례 = [PlanStep]).
   static const List<String> planStepNames = <String>[
-    '주문 동결',
+    '주문 멈춤',
     '미체결 정리',
-    '대사 0',
-    '백업 · 체크섬',
+    '잔고 대조 0',
+    '백업 · 확인값',
     '강등',
     '키 삭제',
-    '은퇴 서명',
+    '사용 종료 서명',
     '서비스 종료',
-    '티켓 발급',
+    '이전 QR 발급',
   ];
 
   /// 단계 제목.
@@ -161,32 +161,33 @@ abstract final class X1ScreenTexts {
   static const String openOrdersHeadline = '미체결 주문이 남아 있습니다';
 
   /// 미체결 줄.
-  static String openOrdersLine(int n) => '미체결 $n건 — 체결 또는 취소를 기다립니다';
+  static String openOrdersLine(int n) => '미체결 $n건: 체결 또는 취소를 기다립니다';
 
   /// UNKNOWN 머리.
-  static const String unknownOrdersHeadline = '결과를 모르는 주문이 남아 있습니다';
+  static const String unknownOrdersHeadline = '체결됐는지 모르는 주문이 남아 있습니다';
 
   /// UNKNOWN 줄.
-  static String unknownOrdersLine(int n) => '확인 중 주문 $n건 — 결과가 정해지기를 기다립니다';
+  static String unknownOrdersLine(int n) => '확인 중 주문 $n건: 결과가 정해지기를 기다립니다';
 
   /// 대사 머리.
-  static const String reconHeadline = '증권사 대사가 맞지 않습니다';
+  static const String reconHeadline = '증권사 잔고와 장부가 맞지 않습니다';
 
   /// 대사 줄.
-  static const String reconLine = '대사 불일치가 풀리기를 기다립니다';
+  static const String reconLine = '잔고 차이가 해결되기를 기다립니다';
 
   /// 감시 창(열린 시각만).
   static String window(String openedMinute) =>
-      '감시 일시정지 — $openedMinute 열림 · 넘기면 알림';
+      '감시 일시정지: $openedMinute부터 · 시간을 넘기면 알림';
 
   /// D6 유예 경고.
-  static const String graceLine = '유예 안에 새 폰 복원을 마치십시오';
+  static const String graceLine = '정해진 시간 안에 새 폰 복원을 마치세요';
 
   /// 기준 글자.
   static String asOf(String minute) => '이전 기준 $minute';
 
   /// 신뢰 시각 모름(거부 · 펜싱 줄).
-  static const String trustedUnknownLine = '믿을 수 있는 시각을 모릅니다 — 연결 뒤 다시 하십시오';
+  static const String trustedUnknownLine =
+      '정확한 시각을 확인하지 못했습니다. 인터넷에 연결한 뒤 다시 하세요.';
 
   // ── 새 폰 ──
   /// 계획 갈래.
@@ -196,116 +197,116 @@ abstract final class X1ScreenTexts {
   static const String emergencyKind = '비상 이전';
 
   /// 받기 막힘 머리.
-  static const String planBlocked = '새 폰 받기는 아직 열리지 않았습니다';
+  static const String planBlocked = '새 폰에서 받는 기능은 아직 준비 중입니다';
 
   /// 받기 막힘 고지.
   static const String planBlockedNotice =
-      '옛 폰 백업을 이 폰으로 받아 올 길이 아직 없습니다 — 백업을 올리는 곳이 정해진 뒤 엽니다';
+      '기존 폰의 백업을 이 폰으로 받는 기능은 아직 없습니다. 백업을 올릴 곳이 정해지면 열립니다.';
 
   /// 🆕 D9f2a(R344) — 받기 준비 머리(받기 칸이 있을 때만 · 표본 없음 = 사실 문장).
-  static const String planReceive = '옛 폰 화면의 넘김 QR 을 이 폰으로 읽으십시오';
+  static const String planReceive = '기존 폰 화면에 뜬 이전 QR을 이 폰으로 읽으세요';
 
   /// 🆕 D9f2a(R344) — 받기 준비 고지.
   static const String planReceiveNotice =
-      '읽으면 옛 폰 백업을 받아 확인한 뒤 운영을 이 폰으로 넘겨받습니다 — 넘겨받은 뒤에는 옛 폰이 다시 주문할 수 없습니다';
+      'QR을 읽으면 기존 폰의 백업을 받아 확인하고, 이 폰이 운영을 넘겨받습니다. 그 뒤로는 기존 폰에서 주문할 수 없습니다.';
 
   /// 🆕 D9f2b2a(R348 · 01 §8 미결 374 ⓔ) — 받다 꺼짐 머리(이 폰 받기가 클레임 앞까지 갔고 놓은 live 는 있는데 복구 행 0 · 표본 없음 =
   /// 사실 문장).
   static const String planReceiveInterrupted =
-      '받기가 복구를 시작하기 전에 멈췄습니다 — 이 폰에 받은 원장으로는 이어 갈 수 없습니다';
+      '복구를 시작하기 전에 받기가 멈췄습니다. 이 폰에 받은 장부로는 이어서 진행할 수 없습니다.';
 
   /// 🆕 D9f2b2a(R348) — 받다 꺼짐 고지 · 🔴 «앱 데이터를 지우고 같은 QR» 은 안 된다(기기 id 가 앱 데이터와 함께 지워져 새 id 가 된다 →
   /// 서버 «같은 기기» 갈래 0 → 리스는 지우기 전 이 폰 id 가 쥔 채) → 비상 이전(종이 복구 코드 · 옛 폰이 올린 백업).
   static const String planReceiveInterruptedNotice =
-      '앱 데이터를 지운 뒤 «기존 계정에서 다시 시작» → «잃어버렸어요 — 비상 이전»에서 종이 복구 코드로 이어 받으십시오 — '
-      '옛 폰이 올린 백업은 그대로 있습니다';
+      '앱 데이터를 지운 뒤 «기존 계정에서 다시 시작» → «잃어버렸어요: 비상 이전»에서 종이에 적어 둔 복구 '
+      '코드로 이어서 진행하세요. 기존 폰이 올린 백업은 그대로 있습니다.';
 
   // 🆕 D9f2b2b(R349 · 01 §8 미결 374 ⓒ · 307) — 받기 스캔 칸(운영 앱 플랫폼 칸 · 표본 없음 = 사실 문장 · 🔴 QR 글자는 어디에도 싣지 않는다).
   /// 스캔 버튼.
-  static const String scanButton = '넘김 QR 읽기';
+  static const String scanButton = '이전 QR 읽기';
 
   /// 스캔을 그만둠(받은 것 · 바뀐 것 0).
-  static const String scanCanceled = 'QR 읽기를 그만두었습니다 — 받은 것도 바뀐 것도 없습니다';
+  static const String scanCanceled = 'QR 읽기를 그만두었습니다. 바뀐 내용은 없습니다.';
 
   /// 스캐너를 열 수 없음(Google Play 서비스 · 처음 = 읽기 도구를 내려받는 중일 수 있다 · 바뀐 것 0).
   static const String scanUnavailable =
-      'QR 읽기 도구를 열 수 없습니다 — Google Play 서비스가 준비되면(처음이면 잠시 뒤) 다시 누르십시오';
+      'QR 읽기 도구를 열 수 없습니다. Google Play 서비스가 준비되면(처음이면 잠시 뒤) 다시 누르세요.';
 
   /// 307 — 이 폰에 GitHub 저장소 연결이 없다(받기 전 먼저 · o_08 과 같은 칸).
   static const String receiveGithubFirst =
-      '먼저 이 폰에 옛 폰과 같은 GitHub 데이터 저장소를 연결하십시오 — 저장소 이름과 새로 만든 Fine-grained 토큰을 붙여 넣고 «연결 확인»을 누르십시오';
+      '먼저 이 폰에 기존 폰과 같은 GitHub 데이터 저장소를 연결하세요. 저장소 이름과 새로 만든 Fine-grained 토큰을 붙여 넣고 «연결 확인»을 누르세요.';
 
   /// 307 — 연결 확인 버튼(o_08 과 같은 글자).
   static const String receiveGithubConnectButton = '연결 확인';
 
   /// 받기 막힘 — 이 폰에 저장소 연결 없음(서버 · 원장 바뀐 것 0).
   static const String receiveNoGithub =
-      'GitHub 저장소 연결이 없어 받지 않았습니다 — 위 칸에서 먼저 연결하십시오';
+      'GitHub 저장소 연결이 없어 받지 않았습니다. 위 칸에서 먼저 연결하세요.';
 
   /// 받기 막힘 — 클레임 앞 표식을 쓸 수 없음(클레임 0 · 서버 · 원장 바뀐 것 0).
   static const String receiveMarkerFailed =
-      '이 폰에 받기 표식을 쓸 수 없어 받지 않았습니다(서버 · 원장 바뀐 것 없음) — 저장 공간을 확인하고 다시 읽으십시오';
+      '이 폰에 기록을 남길 수 없어 받지 않았습니다. 서버와 장부는 바뀌지 않았습니다. 저장 공간을 확인하고 QR을 다시 읽으세요.';
 
   /// 받기가 끝나지 않음(그 밖의 오류 — 클레임 뒤일 수 있다 · 같은 QR = 서버 «같은 기기» 갈래로 이어진다).
   static const String receiveUnfinished =
-      '받기가 끝나지 않았습니다 — 옛 폰 화면을 그대로 두고 같은 QR 을 다시 읽으십시오';
+      '받기가 끝나지 않았습니다. 기존 폰 화면을 그대로 두고 같은 QR을 다시 읽으세요.';
 
   /// 비상 막힘 머리.
-  static const String emergencyBlocked = '비상 복구는 아직 열리지 않았습니다';
+  static const String emergencyBlocked = '비상 복구는 아직 준비 중입니다';
 
   /// 비상 막힘 고지(🆕 E16t3c — 시작 조립이 없을 때만 · 기기 id · Supabase 연결 원천 0).
   static const String emergencyBlockedNotice =
-      '이 폰에는 비상 복구를 시작할 기기 id 나 Supabase 연결 조립이 없습니다';
+      '이 폰에는 비상 복구에 필요한 기기 정보나 Supabase 연결이 없습니다';
 
   // 🆕 E16t3c — 비상 앞쪽(표본 `recovery_emergency_start` · `recovery_emergency_fencing` 에서 «(합성)»만 뺀 것 + 막힘 사실 문장).
   /// 비상 시작 전 머리.
-  static const String emergencyStart = '옛 폰을 잃어버렸을 때의 복구입니다 — 복구 코드를 붙여 넣으십시오';
+  static const String emergencyStart = '기존 폰을 잃어버렸을 때의 복구입니다. 복구 코드를 붙여 넣으세요.';
 
   /// 비상 시작 버튼.
   static const String emergencyStartButton = '비상 복구 시작';
 
   /// 비상 시작 전 고지.
-  static const String emergencyStartNotice = '시작하면 옛 폰은 더 이상 주문할 수 없습니다';
+  static const String emergencyStartNotice = '시작하면 기존 폰에서는 주문할 수 없습니다';
 
   /// 펜싱 대기 · 재발급 남음 머리.
-  static const String emergencyFencing = '옛 폰의 권한이 끝나기를 기다리는 동안 키를 다시 받으십시오';
+  static const String emergencyFencing = '기존 폰의 권한이 끝나기를 기다리는 동안 키를 다시 받으세요';
 
   /// 펜싱 대기 · 재발급 끝 머리.
-  static const String emergencyFencingOnly = '옛 폰 권한이 끝나기를 기다립니다';
+  static const String emergencyFencingOnly = '기존 폰 권한이 끝나기를 기다립니다';
 
   /// 펜싱 통과 · 재발급 남음 머리.
-  static const String emergencyReissue = '남은 키를 다시 받으십시오';
+  static const String emergencyReissue = '남은 키를 다시 받으세요';
 
   /// 펜싱 통과 · 재발급 끝 · 복원 막힘 머리.
-  static const String emergencyRestoreBlocked = '복원은 아직 열리지 않았습니다';
+  static const String emergencyRestoreBlocked = '복원은 아직 준비 중입니다';
 
   // 🆕 D9g3(설계 13 §8 R364 DG3 · DG4 · 표본 없음 = 사실 문장 · 하십시오체 · 줄표 0).
   /// 펜싱 통과 · 재발급 끝 · 문 열림 · 복원 조립 있음 머리.
-  static const String emergencyRestoreTurn = '검증된 백업으로 복원할 차례입니다';
+  static const String emergencyRestoreTurn = '이제 확인된 백업으로 복원하면 됩니다';
 
   /// 복원 차례 고지.
   static const String emergencyRestoreNotice =
-      '백업 저장소에서 가장 새 백업을 받아 네 가지로 확인한 뒤 이 폰에 놓습니다. '
-      '이 폰에 손상된 원장이 있으면 지우지 않고 따로 옮겨 둡니다.';
+      '백업 저장소에서 가장 최근 백업을 받아 네 가지를 확인한 뒤 이 폰에 복원합니다. 이 폰에 손상된 장부가 '
+      '있으면 지우지 않고 따로 옮겨 둡니다.';
 
   /// 문 열림 · 복원 조립 없음 머리(기기 id · 펜싱 설정 · 저장소 이름 · 금고 중 없는 것이 있다).
   static const String emergencyRestoreUnassembled = '복원하려면 백업 저장소 연결이 필요합니다';
 
   /// 펜싱 카드 머리(대기).
-  static const String fencingHeadline = '옛 폰 권한 만료 대기';
+  static const String fencingHeadline = '기존 폰 권한 만료 대기';
 
   /// 펜싱 카드 머리(통과).
-  static const String fencingPassedHeadline = '옛 폰 권한이 끝났습니다';
+  static const String fencingPassedHeadline = '기존 폰 권한이 끝났습니다';
 
   /// 펜싱 끝 절대 시각(«MM-dd HH:mm 부터»).
-  static String fencingEnds(String monthMinute) => '$monthMinute 부터';
+  static String fencingEnds(String monthMinute) => '$monthMinute부터';
 
   /// 펜싱 대기 줄.
   static const String fencingLine = '그 전에는 복원을 시작하지 않습니다';
 
   /// 펜싱 설정 없음 줄.
   static const String fencingConfigMissing =
-      '운영 설정을 읽지 못해 권한이 끝나는 시각을 셀 수 없습니다';
+      '운영 설정을 읽지 못해 권한이 언제 끝나는지 계산할 수 없습니다';
 
   /// 재발급 상태 — 받음.
   static const String reissueDone = '받음';
@@ -314,7 +315,7 @@ abstract final class X1ScreenTexts {
   static const String reissueRemaining = '남음';
 
   /// 🆕 R377(미결 446) — 기록한 뒤 이 폰 금고 값이 바뀌었다(다시 기록할 차례 · 하십시오체 · 줄표 0).
-  static const String reissueChanged = '금고 값이 바뀜';
+  static const String reissueChanged = '저장된 값이 바뀜';
 
   /// 재발급 상태 — 해당 없음.
   static const String reissueNotApplicable = '해당 없음';
@@ -324,10 +325,10 @@ abstract final class X1ScreenTexts {
 
   // 🆕 E16t3c — 조립 앱 슬롯 칸 글자(복구 코드 `SECRET_X1_RECOVERY_CODE` · 재발급 `SECRET_X1_REISSUE`).
   /// 옛 종이 코드 칸 이름.
-  static const String oldCodeLabel = '옛 종이의 복구 코드';
+  static const String oldCodeLabel = '예전 종이의 복구 코드';
 
   /// 새 카드 머리(서버가 회수와 같은 트랜잭션에서 옛 해시를 새 해시로 바꾼다).
-  static const String newCardHeadline = '새 복구 카드 — 시작하면 옛 종이 대신 이 코드가 유효합니다';
+  static const String newCardHeadline = '새 복구 카드입니다. 시작하면 예전 코드 대신 이 코드를 씁니다.';
 
   /// 새 카드 확인 칸 이름.
   static const String newCardInputLabel = '새 종이에 적은 복구 코드';
@@ -343,14 +344,14 @@ abstract final class X1ScreenTexts {
   static String reissueStoreGuide(ReissueItem item) {
     final String what = switch (item) {
       ReissueItem.kisAppKey => '실전 위탁 계좌의 새 앱키, 시크릿, 계좌번호를',
-      ReissueItem.watchdogPingKey => 'healthchecks.io 의 API 키와 새로 만든 핑 키를',
+      ReissueItem.watchdogPingKey => 'healthchecks.io의 API 키와 새로 만든 핑 키를',
       ReissueItem.githubPat => '백업 저장소 이름과 새로 만든 토큰을',
       ReissueItem.messengerToken ||
       ReissueItem.supabaseSession ||
       ReissueItem.googleAccess => '새로 받은 값을',
     };
-    return '$what 붙여 넣고 «$reissueStoreButton»을 누르십시오. '
-        '확인을 통과한 값만 이 폰 금고에 저장합니다.';
+    return '$what 붙여 넣고 «$reissueStoreButton»을 누르세요. 확인을 통과한 값만 이 폰의 보안 '
+        '저장소에 저장합니다.';
   }
 
   /// 재발급 칸 버튼.
@@ -358,66 +359,66 @@ abstract final class X1ScreenTexts {
 
   /// 새 값이 이미 금고에 있다(기록할 차례).
   static const String reissueStored =
-      '새 값이 이 폰 금고에 있습니다. «$reissueRecord»을 누르십시오.';
+      '새 값이 이 폰의 보안 저장소에 있습니다. «$reissueRecord»을 누르세요.';
 
   /// 칸이 덜 찼다(망 0 · 저장 0).
-  static const String reissueIncomplete = '빈 칸이 있습니다. 새로 받은 값을 모두 붙여 넣으십시오.';
+  static const String reissueIncomplete = '빈 칸이 있습니다. 새로 받은 값을 모두 붙여 넣으세요.';
 
   /// 확인이 끝나지 않았다(그 밖의 오류).
-  static const String reissueUnfinished = '확인을 끝내지 못했습니다. 다시 하십시오.';
+  static const String reissueUnfinished = '확인을 끝내지 못했습니다. 다시 하세요.';
 
   /// 복원 카드 머리.
   static const String restored = '백업을 복원했습니다';
 
   /// 복원 카드 줄.
   static String restoreLine(BackupManifest m) =>
-      '백업 ${m.authoredDate} · 스키마 판 ${m.schemaVersion} · 해시 판 ${m.hashFormatVersion} · epoch ${m.operatorEpoch}';
+      '백업 ${m.authoredDate} · 장부 버전 ${m.schemaVersion} · 확인값 버전 ${m.hashFormatVersion} · 운영 번호 ${m.operatorEpoch}';
 
   /// RECOVERY_FULL 머리.
   static const String recoveryFull =
-      '공백이 너무 길어 기록을 이어 붙일 수 없습니다 — 잔고를 이어받아 새로 시작합니다';
+      '멈춘 기간이 너무 길어 기록을 이어 붙일 수 없습니다. 현재 잔고를 넘겨받아 새로 시작합니다.';
 
   /// RECOVERY_FULL 링크.
-  static const String restart = '잔고를 이어받아 새로 시작하기';
+  static const String restart = '현재 잔고로 새로 시작하기';
 
   /// 새 폰 단계 이름(차례 = [RecoveryStep]).
   static const List<String> recoveryStepNames = <String>[
     '복원',
-    '공백 다시 세기',
-    '골든 자가시험',
+    '빈 기간 다시 계산',
+    '계산 자가 검사',
     '확인 목록',
-    '생체 확인',
+    '생체 인증',
   ];
 
   /// 갭 재구성 막힘 머리.
-  static const String gapBlocked = '공백 다시 세기는 아직 열리지 않았습니다';
+  static const String gapBlocked = '빈 기간 다시 계산은 아직 준비 중입니다';
 
   /// 갭 재구성 막힘 줄.
-  static const String gapBlockedLine = '공백 동안의 체결을 증권사에서 받아 올 연결이 아직 이 앱에 없습니다';
+  static const String gapBlockedLine = '멈춘 동안의 체결 내역을 증권사에서 받아 오는 기능이 아직 없습니다';
 
   /// 골든 실행기 없음 줄.
-  static const String goldenAbsentLine = '이 폰에서 골든 자가시험을 돌릴 수 없습니다';
+  static const String goldenAbsentLine = '이 폰에서 계산 자가 검사를 할 수 없습니다';
 
   /// 골든 실패 줄.
-  static const String goldenFailedLine = '골든 자가시험이 실패했습니다 — 다시 돌릴 수 있습니다';
+  static const String goldenFailedLine = '계산 자가 검사에 실패했습니다. 다시 해 볼 수 있습니다.';
 
   /// 관찰 머리.
   static const String observingHeadline = '실거래 재개 전 관찰 중입니다';
 
   /// 생체 머리.
-  static const String biometricHeadline = '마지막으로 생체 확인을 합니다';
+  static const String biometricHeadline = '마지막으로 생체 인증을 합니다';
 
   /// 체크리스트 머리.
-  static const String checklistHeadline = '관찰을 마쳤습니다 — 확인 목록을 봅니다';
+  static const String checklistHeadline = '관찰을 마쳤습니다. 확인 목록을 봅니다.';
 
   /// 골든 아직 머리.
-  static const String goldenNotRunHeadline = '골든 자가시험을 돌립니다';
+  static const String goldenNotRunHeadline = '계산 자가 검사를 합니다';
 
   /// 골든 실패 머리.
-  static const String goldenFailedHeadline = '골든 자가시험이 실패했습니다';
+  static const String goldenFailedHeadline = '계산 자가 검사에 실패했습니다';
 
   /// 게이트 통과 머리.
-  static const String passedHeadline = '실거래 재개 게이트를 통과했습니다';
+  static const String passedHeadline = '실거래를 다시 시작할 조건을 모두 채웠습니다';
 
   /// 게이트 상태 글자.
   static String gateStateLabel(MigrationGateState s) => switch (s) {
@@ -432,12 +433,12 @@ abstract final class X1ScreenTexts {
 
   /// 게이트 왜.
   static String gateWhy(String? code) => switch (code) {
-    X1GateReasonCodes.goldenNotRun => '골든 자가시험을 아직 돌리지 않았습니다',
-    X1GateReasonCodes.goldenFailed => '골든 자가시험이 실패했습니다',
-    X1GateReasonCodes.reconNotZero => '증권사 대사가 맞지 않습니다',
-    X1GateReasonCodes.unknownOrders => '결과를 모르는 주문이 남아 있습니다',
+    X1GateReasonCodes.goldenNotRun => '계산 자가 검사를 아직 하지 않았습니다',
+    X1GateReasonCodes.goldenFailed => '계산 자가 검사에 실패했습니다',
+    X1GateReasonCodes.reconNotZero => '증권사 잔고와 장부가 맞지 않습니다',
+    X1GateReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 남아 있습니다',
     X1GateReasonCodes.openOrders => '미체결 주문이 남아 있습니다',
-    X1GateReasonCodes.observing => '새 폰에서 매매 없이 며칠 지켜봅니다',
+    X1GateReasonCodes.observing => '새 폰에서 며칠 동안 주문 없이 지켜봅니다',
     X1GateReasonCodes.checklistPending => '관찰을 마쳤습니다',
     X1GateReasonCodes.biometricPending => '관찰과 확인 목록을 마쳤습니다',
     _ => '실거래를 다시 열 수 있습니다',
@@ -446,14 +447,14 @@ abstract final class X1ScreenTexts {
   /// 게이트 할 일.
   static String? gateAction(String? code) => switch (code) {
     X1GateReasonCodes.checklistPending => '확인 목록을 보고 확인합니다',
-    X1GateReasonCodes.biometricPending => '생체 확인으로 실거래를 다시 엽니다',
+    X1GateReasonCodes.biometricPending => '생체 인증으로 실거래를 다시 엽니다',
     _ => null,
   };
 
   /// 체크리스트 줄(🔴 발주자 문안 전 — 게이트가 이미 보는 두 사실 · 미결 218 ⓗ).
   static const List<String> checklistLines = <String>[
-    '보유 종목이 증권사와 같다',
-    '미체결 주문이 없다',
+    '보유 종목이 증권사와 같습니다',
+    '미체결 주문이 없습니다',
   ];
 
   // ── 결과 ──
@@ -477,70 +478,69 @@ abstract final class X1ScreenTexts {
     SafetyCommonResultCodes.trustedTimeUnknown => trustedUnknownLine,
     // 🆕 E16t3c — 비상 시작(`lease_revoke` 계약 글자 · 연결 · 인증 · 전송 = 계약 Supabase 사전 글자 그대로).
     LeaseRpcResultCodes.recoveryCodeInvalid => '복구 코드가 맞지 않습니다',
-    LeaseRpcResultCodes.recoveryCodeRequired => '새 복구 카드를 종이에 적고 확인한 뒤 시작하십시오',
+    LeaseRpcResultCodes.recoveryCodeRequired => '새 복구 카드를 종이에 적고 확인한 뒤 시작하세요',
     LeaseRpcResultCodes.deviceNotEligible => '이 기기는 운영 기기로 쓸 수 없습니다',
-    LeaseRpcResultCodes.heldByOther => '다른 요청이 먼저 리스를 바꿨습니다 — 다시 하십시오',
+    LeaseRpcResultCodes.heldByOther => '그사이 다른 요청이 운영 권한을 바꿨습니다. 다시 하세요.',
     SupabaseAuthResultCodes.notSignedIn ||
     SupabaseTimeResultCodes.notConfigured ||
-    SupabaseTimeResultCodes.badConfig => 'Supabase 연결과 로그인을 먼저 마치십시오',
+    SupabaseTimeResultCodes.badConfig => 'Supabase 연결과 로그인을 먼저 마치세요',
     SupabaseTimeResultCodes.network ||
     SupabaseTimeResultCodes.server ||
     SupabaseTimeResultCodes.badResponse ||
-    SupabaseTimeResultCodes.unauthorized => '서버에 닿지 못했습니다 — 다시 하십시오',
+    SupabaseTimeResultCodes.unauthorized => '서버에 연결하지 못했습니다. 다시 하세요.',
     X1JournalResultCodes.runExists => '이 폰에 끝나지 않은 이전이 있습니다',
-    X1JournalResultCodes.stepOutOfOrder => '지금 차례의 단계가 아닙니다',
-    X1JournalResultCodes.pastNoReturn => '강등 뒤에는 되돌릴 수 없습니다',
+    X1JournalResultCodes.stepOutOfOrder => '지금 진행할 단계가 아닙니다',
+    X1JournalResultCodes.pastNoReturn => '운영 권한을 내려놓은 뒤에는 되돌릴 수 없습니다',
     X1StepBlockCodes.openOrders => openOrdersHeadline,
     X1StepBlockCodes.unknownOrders => unknownOrdersHeadline,
     X1StepBlockCodes.reconNotZero => reconHeadline,
-    X1StepBlockCodes.backupMissing => '체크섬 백업이 없습니다',
+    X1StepBlockCodes.backupMissing => '검증 백업이 없습니다',
     X1StepBlockCodes.backupChainMismatch => '백업이 지금 기록과 다릅니다',
-    X1ReissueResultCodes.keyReused => '옛 키를 다시 쓸 수 없습니다 — 새로 발급하십시오',
+    X1ReissueResultCodes.keyReused => '예전 키를 다시 쓸 수 없습니다. 새로 발급하세요.',
     X1ReissueResultCodes.notApplicable => '이 계정에서 쓰지 않는 항목입니다',
     X1ReissueResultCodes.duplicate => '이미 받은 항목입니다',
     X1ReissueResultCodes.fingerprintRequired => '새 값이 필요합니다',
     X1ReissueResultCodes.fingerprintUnexpected => '값을 받지 않는 항목입니다',
-    X1FencingResultCodes.notStarted => '옛 폰 권한 회수가 아직 없습니다',
-    X1FencingResultCodes.waiting => '옛 폰 권한이 끝나기를 기다립니다',
+    X1FencingResultCodes.notStarted => '기존 폰의 권한을 아직 회수하지 않았습니다',
+    X1FencingResultCodes.waiting => '기존 폰 권한이 끝나기를 기다립니다',
     X1RecoveryResultCodes.notRestored => '아직 복원하지 않았습니다',
-    X1RecoveryResultCodes.epochNotAdvanced => '새 리스 세대가 백업보다 앞서지 않습니다',
+    X1RecoveryResultCodes.epochNotAdvanced => '새 운영 권한이 백업에 적힌 권한보다 최신이 아닙니다',
     X1RestoreResultCodes.liveExists => '이 폰에 이미 실전 기록이 있습니다',
-    X1OrderSealCodes.inProgress => '공백 다시 세기가 끝나지 않았습니다',
+    X1OrderSealCodes.inProgress => '빈 기간 다시 계산이 끝나지 않았습니다',
     X1OrderSealCodes.full => recoveryFull,
     X1GateReasonCodes.goldenFailed => goldenFailedHeadline,
     BackupResultCodes.rollback => '이 백업은 쓸 수 없습니다',
-    SettingsResultCodes.biometricUnavailable => '생체 확인을 쓸 수 없습니다',
+    SettingsResultCodes.biometricUnavailable => '생체 인증을 쓸 수 없습니다',
     // 🆕 D9f2a(R344) — 새 폰 받기(받기 코드 = [X1ReceiveLocalCodes] · 티켓 클레임 = 계약 리스 글자 · 지점 판정 = 계약 복원 글자).
     X1ReceiveLocalCodes.ticketUnreadable =>
-      '이전 QR 이 아닙니다 — 옛 폰 화면의 QR 을 다시 읽으십시오',
-    X1ReceiveLocalCodes.ticketBackupMismatch => '올라간 백업이 QR 과 맞지 않습니다',
-    X1ReceiveLocalCodes.backupFetchFailed => '백업을 받아 오지 못했습니다 — 다시 하십시오',
+      '이전 QR이 아닙니다. 기존 폰 화면의 QR을 다시 읽으세요.',
+    X1ReceiveLocalCodes.ticketBackupMismatch => '올라간 백업이 QR과 맞지 않습니다',
+    X1ReceiveLocalCodes.backupFetchFailed => '백업을 받아 오지 못했습니다. 다시 하세요.',
     LeaseHandoverResultCodes.ticketExpired =>
-      'QR 유효 시간이 지났습니다 — 옛 폰에서 QR 을 다시 받으십시오',
+      'QR 유효 시간이 지났습니다. 기존 폰에서 QR을 다시 받으세요.',
     LeaseHandoverResultCodes.ticketInvalid ||
-    LeaseHandoverResultCodes.ticketRequired => '이 QR 로는 넘겨받을 수 없습니다',
+    LeaseHandoverResultCodes.ticketRequired => '이 QR로는 넘겨받을 수 없습니다',
     X1RestoreResultCodes.shaMismatch ||
     X1RestoreResultCodes.manifestMismatch => '받은 백업이 올라간 것과 다릅니다',
     BackupResultCodes.unreadable ||
     BackupResultCodes.sqliteIntegrity ||
     BackupResultCodes.chainInvalid => '받은 백업을 읽을 수 없습니다',
-    BackupResultCodes.schemaSkew => '이 앱 판으로는 이 백업을 열 수 없습니다',
+    BackupResultCodes.schemaSkew => '이 앱 버전으로는 이 백업을 열 수 없습니다',
     // 🆕 D9f2c(R355 · 01 §8 미결 381 ⓑ) — 옛 폰 4 · 7 · 9단계 · 재발급 바깥 재료(표본 `x1/x1_plan_step_results` 에서 «(합성)»만 뺀 것).
     X1PlanStepResultCodes.backupPushFailed =>
-      '백업을 바깥 저장소에 올리지 못했습니다 — 지점은 이 폰에 남아 있습니다 · 다시 하십시오',
-    X1PlanStepResultCodes.backupNotUploaded => '이번 백업이 바깥 저장소에 없습니다 — 다시 하십시오',
-    X1PlanStepResultCodes.backupNotConfirmed => '바깥 저장소의 백업이 이 폰의 백업과 다릅니다',
+      '백업을 외부 저장소에 올리지 못했습니다. 만든 백업은 이 폰에 남아 있습니다. 다시 하세요.',
+    X1PlanStepResultCodes.backupNotUploaded => '이번 백업이 외부 저장소에 없습니다. 다시 하세요.',
+    X1PlanStepResultCodes.backupNotConfirmed => '외부 저장소의 백업이 이 폰의 백업과 다릅니다',
     X1PlanStepResultCodes.retireNotMigrated =>
-      '서버에 기기 은퇴 기능이 아직 없습니다 — 서버 이주 SQL 을 붙인 뒤 다시 하십시오',
+      '서버에 기기 사용 종료 기능이 아직 없습니다. 서버 업데이트 SQL을 실행한 뒤 다시 하세요.',
     // 🆕 D9g3(R364 DG3) — 비상 복원 코드(🆕 계약 v1.54 등록 · 표본 `x1/x1_emergency_restore_results` · 하십시오체 · 줄표 0).
     X1EmergencyRestoreCodes.closed => emergencyRestoreBlocked,
-    X1EmergencyRestoreCodes.reissueIncomplete => '키 재발급을 모두 기록한 뒤 복원하십시오',
+    X1EmergencyRestoreCodes.reissueIncomplete => '새로 받은 키를 모두 기록한 뒤 복원하세요',
     X1EmergencyRestoreCodes.liveRefused =>
-      '이 폰의 원장은 손상이 아니라 앱 판이 맞지 않아 열리지 않았습니다. 앱을 갱신하십시오',
-    X1EmergencyRestoreCodes.dayStamped =>
-      '오늘 날짜가 받은 백업에 이미 찍혀 있습니다. 내일 다시 하십시오',
+      '이 폰의 장부는 손상된 것이 아니라 앱 버전이 맞지 않아 열리지 않았습니다. 앱을 업데이트하세요.',
+    X1EmergencyRestoreCodes.dayStamped => '받은 백업에 이미 오늘 기록이 있습니다. 내일 다시 하세요.',
     X1EmergencyRestoreCodes.reissueNotInVault =>
-      '재발급한 새 값이 이 폰 금고에 없습니다. 새 값을 넣은 뒤 다시 하십시오',
+      '재발급한 새 값이 이 폰의 보안 저장소에 없습니다. 새 값을 넣은 뒤 다시 하세요.',
     _ => '진행하지 않았습니다',
   };
 }

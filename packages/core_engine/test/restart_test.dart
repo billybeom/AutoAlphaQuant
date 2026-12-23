@@ -194,7 +194,7 @@ void main() {
         _facts(old: _oldPhone(seen: _kst(2026, 8, 30, 10, 0)), now: null),
       );
       expect(vm.ledgerLines, <String>[
-        '구 폰: 거실 폰(Android)',
+        '기존 폰: 거실 폰(Android)',
         '마지막 접속: 2026-08-30 10:00',
       ]);
       expect(vm.leaseGate!.state, GateState.unknown);
@@ -211,7 +211,7 @@ void main() {
         ),
       );
       expect(vm.leaseGate!.state, GateState.pass);
-      expect(vm.ledgerLines!.last, '리스 남은 시간: 약 25분');
+      expect(vm.ledgerLines!.last, '운영 권한 남은 시간: 약 25분');
       expect(_links(vm), <String>[
         AppRoutes.x1MigrationPlan,
         AppRoutes.x1MigrationEmergency,
@@ -320,7 +320,7 @@ void main() {
           ),
         );
         expect(vm.ledgerLines, <String>[
-          '구 폰: 거실 폰(Android)',
+          '기존 폰: 거실 폰(Android)',
           '마지막 접속: 2026-08-29 21:40',
           RestartTexts.thisPhoneHolds,
         ]);
@@ -361,7 +361,7 @@ void main() {
           ),
         );
         expect(vm.ledgerLines, <String>[
-          '구 폰: 거실 폰(Android)',
+          '기존 폰: 거실 폰(Android)',
           '마지막 접속: 2026-08-29 21:40',
           RestartTexts.thisPhoneHolds,
           RestartTexts.revokeAnswerLost,
@@ -439,7 +439,7 @@ void main() {
         _facts(now: now, holder: _me, plan: true, more: history),
       );
       expect(vm.ledgerLines, <String>[
-        '구 폰: 거실 폰(Android)',
+        '기존 폰: 거실 폰(Android)',
         '마지막 접속: 2026-08-29 21:40',
         RestartTexts.thisPhoneHolds,
       ]);
@@ -490,7 +490,7 @@ void main() {
             ),
           );
           expect(vm.ledgerLines, <String>[
-            '구 폰: 거실 폰(Android)',
+            '기존 폰: 거실 폰(Android)',
             '마지막 접속: 2026-08-29 21:40',
             RestartTexts.thisPhoneHolds,
             RestartTexts.planReceiveUnfinished,
@@ -612,19 +612,19 @@ void main() {
   test('글자 꼴 — 남은 시간 · 플랫폼', () {
     expect(
       RestartTexts.leaseLeft(const Duration(minutes: 59, seconds: 59)),
-      '리스 남은 시간: 약 59분',
+      '운영 권한 남은 시간: 약 59분',
     );
     expect(
       RestartTexts.leaseLeft(const Duration(minutes: 61)),
-      '리스 남은 시간: 약 1시간',
+      '운영 권한 남은 시간: 약 1시간',
     );
     expect(
       RestartTexts.leaseLeft(const Duration(seconds: 30)),
-      '리스 남은 시간: 1분 미만',
+      '운영 권한 남은 시간: 1분 미만',
     );
-    expect(RestartTexts.oldPhone('a', null), '구 폰: a');
-    expect(RestartTexts.oldPhone('a', 'ios'), '구 폰: a(iOS)');
-    expect(RestartTexts.oldPhone('a', 'web'), '구 폰: a(web)');
+    expect(RestartTexts.oldPhone('a', null), '기존 폰: a');
+    expect(RestartTexts.oldPhone('a', 'ios'), '기존 폰: a(iOS)');
+    expect(RestartTexts.oldPhone('a', 'web'), '기존 폰: a(web)');
     expect(RestartTexts.lastSeen(null), RestartTexts.lastSeenUnknown);
   });
 

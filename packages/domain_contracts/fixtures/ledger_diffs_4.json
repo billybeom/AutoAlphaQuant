@@ -25,7 +25,7 @@
       "route": "APPROVAL",
       "evidence_hash": "ev_8f21c0a4b7d3",
       "applicable": true,
-      "pair_label": "브로커 대조",
+      "pair_label": "증권사 대조",
       "axis_label": "수량",
       "severity_label": "주문 차단",
       "status_label": "열림",
@@ -42,20 +42,20 @@
       "pair": "CANON_SUPABASE",
       "axis": "EXECUTION_ROW",
       "authored_date": "2026-08-30",
-      "delta_label": "미러에 체결 2행이 아직 없습니다",
+      "delta_label": "원격 사본에 체결 2행이 아직 없습니다",
       "severity": "OBSERVATIONAL",
       "candidate_origin_codes": ["PUSH_LAG"],
       "status": "OPEN",
       "route": "AUTO",
       "evidence_hash": "ev_2b90d5e14c6f",
       "applicable": true,
-      "pair_label": "미러 대조",
+      "pair_label": "원격 사본 대조",
       "axis_label": "체결 건",
-      "severity_label": "관측 항목 — 주문을 막지 않습니다",
+      "severity_label": "참고 항목 · 주문을 막지 않습니다",
       "status_label": "열림",
       "route_label": "자동 재동기화",
       "candidate_origins": [
-        { "code": "PUSH_LAG", "label": "미러 전송 지연", "tone": "NEUTRAL" }
+        { "code": "PUSH_LAG", "label": "원격 사본 전송 지연", "tone": "NEUTRAL" }
       ],
       "detected_at_text": "탐지 2026-08-30 09:00",
       "action_link": null
@@ -65,20 +65,20 @@
       "pair": "CANON_GITHUB",
       "axis": "CHAIN_HASH",
       "authored_date": "2026-08-29",
-      "delta_label": "아카이브 체인 해시가 하루 뒤처집니다",
+      "delta_label": "보관 기록 날짜별 확인값이 하루 뒤처집니다",
       "severity": "OBSERVATIONAL",
       "candidate_origin_codes": ["ARCHIVE_LAG"],
       "status": "ACCEPTED",
       "route": "AUTO",
       "evidence_hash": "ev_71ac3d9e05b2",
       "applicable": true,
-      "pair_label": "아카이브 대조",
-      "axis_label": "체인 해시",
-      "severity_label": "관측 항목 — 주문을 막지 않습니다",
-      "status_label": "받아들임 · 2026-08-30",
+      "pair_label": "보관 기록 대조",
+      "axis_label": "날짜별 확인값",
+      "severity_label": "참고 항목 · 주문을 막지 않습니다",
+      "status_label": "차이 인정 · 2026-08-30",
       "route_label": "자동 재동기화",
       "candidate_origins": [
-        { "code": "ARCHIVE_LAG", "label": "아카이브 적체", "tone": "NEUTRAL" }
+        { "code": "ARCHIVE_LAG", "label": "기록 보관 밀림", "tone": "NEUTRAL" }
       ],
       "detected_at_text": "탐지 2026-08-29 09:00",
       "action_link": null
@@ -97,8 +97,8 @@
       "applicable": true,
       "pair_label": "캘린더 대조",
       "axis_label": "체결 건",
-      "severity_label": "관측 항목 — 주문을 막지 않습니다",
-      "status_label": "해소됨 · 2026-08-29",
+      "severity_label": "참고 항목 · 주문을 막지 않습니다",
+      "status_label": "해결됨 · 2026-08-29",
       "route_label": "자동 재동기화",
       "candidate_origins": [
         { "code": "CAL_WRITE_FAILED", "label": "캘린더 쓰기 실패", "tone": "NEUTRAL" }

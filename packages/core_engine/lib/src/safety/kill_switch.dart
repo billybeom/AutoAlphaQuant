@@ -151,18 +151,18 @@ KillSwitchView killSwitchViewOf(
   final DateTime? confirmed = effectiveChecklistConfirmedAt(r);
   return KillSwitchView(
     active: true,
-    stateLabel: '킬스위치 작동 중 — 신규 주문을 막고 있습니다',
+    stateLabel: '킬스위치 작동 중: 신규 주문을 막고 있습니다',
     activatedAt: r.activatedAtUtc,
     activatedByDeviceLabel: r.activatedByDeviceLabel,
     checklistStateLabel: confirmed == null
-        ? '체크리스트를 먼저 마치십시오 — 마친 때부터 48시간을 셉니다'
+        ? '체크리스트를 먼저 마치세요. 마친 때부터 48시간을 셉니다.'
         : '체크리스트 확인 ${_kstMdHm(confirmed)}',
     releaseEtaText: switch (ready.kind) {
       ResumeReadinessKind.checklistNotConfirmed => null,
       ResumeReadinessKind.trustedTimeUnknown =>
         '서버 시각을 확인하지 못해 해제 시각을 셀 수 없습니다',
       ResumeReadinessKind.waiting => '해제 가능 예정 ${_kstMdHm(ready.etaUtc!)}',
-      ResumeReadinessKind.ready => '해제 가능 — 재개 체크리스트를 진행하십시오',
+      ResumeReadinessKind.ready => '해제 가능: 재개 체크리스트를 진행하세요',
       ResumeReadinessKind.inactive => null,
     },
   );

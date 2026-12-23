@@ -670,7 +670,7 @@ void main() {
         ]);
         expect(v.rows.first.route, 'aaq://report/2026-10');
         expect(v.rows.first.sectionLabel, '2026년 · 모의투자');
-        expect(v.asOf.label, '아카이브 기준 2026-11-19');
+        expect(v.asOf.label, '보관 기록 기준 2026-11-19');
         // 보관함이 싣는 달 = S7-1 이 짓는 달 · 이번 달(미생성)은 싣지 않는다.
         await expectLater(
           p.monthlyReport('2026-11'),
@@ -825,7 +825,7 @@ void main() {
       expect(none.emptyKind, EmptyKind.noData);
       expect(none.emptyLabel, AnnualReviewVmTexts.gapNoData);
       expect(none.report, isNull);
-      expect(none.asOf.label, '이행 갭 기준 2026-11-19');
+      expect(none.asOf.label, '계획·실행 차이 기준 2026-11-19');
 
       r.view.value = _viewOf(files.sim, OperatingMode.autoTrade);
       for (final String? m in <String?>[null, '2026-10']) {

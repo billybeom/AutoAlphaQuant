@@ -172,10 +172,10 @@ void main() {
     final ListResult<LedgerDiffRow> diffs = await l1();
     final ListResult<LedgerRepairRow> repairs = await l2();
     final SelfReportSession past = await august();
-    expect(gate.diffs.single.deltaLabel, '133690 수량 −3주 (원장 245 / 자가 보고 242)');
-    expect(diffs.rows.single.deltaLabel, contains('원장 245'));
+    expect(gate.diffs.single.deltaLabel, '133690 수량 −3주 (장부 245 / 자가 보고 242)');
+    expect(diffs.rows.single.deltaLabel, contains('장부 245'));
     expect(repairs.rows.single.targetText, '133690 수량 240 → 245주');
-    expect(past.result!.diffs.single.deltaLabel, contains('원장 245'));
+    expect(past.result!.diffs.single.deltaLabel, contains('장부 245'));
 
     expect(sr.start('b1', args('2026-09')).level, UiLevel.ok);
     expect(await m513(), gate.copyWith(diffs: hide(gate.diffs)));
@@ -248,8 +248,8 @@ void main() {
 
   test('다른 계좌의 세션이 열려 있어도 같다(세션 = 폰 전체) · 열지 못한 세션은 가리지 않는다', () async {
     expect(sr.start('e1', args('2026-08', '일반')).level, UiLevel.blocked);
-    expect((await m513()).diffs.single.deltaLabel, contains('원장 245'));
-    expect((await l1()).rows.single.deltaLabel, contains('원장 245'));
+    expect((await m513()).diffs.single.deltaLabel, contains('장부 245'));
+    expect((await l1()).rows.single.deltaLabel, contains('장부 245'));
     expect(sr.start('e2', args('2026-09', '일반')).level, UiLevel.ok);
     expect((await m513()).diffs.single.deltaLabel, _hidden);
     expect((await l1()).rows.single.deltaLabel, _hidden);
@@ -260,7 +260,7 @@ void main() {
     sr.start('f1', args('2026-09'));
     expect(
       operatorReadModelReposOf(c).allDiffs!().rows.single.deltaLabel,
-      '133690 수량 −3주 (원장 245 / 자가 보고 242)',
+      '133690 수량 −3주 (장부 245 / 자가 보고 242)',
     );
   });
 }

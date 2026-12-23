@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "headline": "조회 전용 기기 연결", "scanner_slot_id": "VIEWER_QR_SCAN", "result": { "level": "BLOCKED", "headline": "폐기된 연결 코드입니다. 운영 폰에서 새로 발급하십시오.", "reason_code": "PAIRING_TOKEN_REVOKED", "next_link": null } }
+    { "headline": "조회 전용 기기 연결", "scanner_slot_id": "VIEWER_QR_SCAN", "result": { "level": "BLOCKED", "headline": "폐기된 연결 코드입니다. 운영 폰에서 새로 발급하세요.", "reason_code": "PAIRING_TOKEN_REVOKED", "next_link": null } }
   ]
 }

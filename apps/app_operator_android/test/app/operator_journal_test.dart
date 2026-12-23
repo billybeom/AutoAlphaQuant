@@ -244,7 +244,7 @@ void main() {
       final DecisionJournalVm j = await r
           .watchDecisionJournal('B-SMA-2026-07-31@2026-08-03')
           .first;
-      expect((j.journalStateLabel, j.body), ('저널 미작성', null));
+      expect((j.journalStateLabel, j.body), ('일지 미작성', null));
       expect(
         j.decisionLink!.deepLink,
         'aaq://journal/decision/B-SMA-2026-07-31@2026-08-03',
@@ -288,7 +288,7 @@ void main() {
         "UPDATE order_intents SET status = 'FILLED' WHERE intent_id = 'iU'",
       );
       await until(() => got.last.items.isEmpty, 'resolved');
-      expect(got.last.emptyLabel, '미해소 건이 없습니다');
+      expect(got.last.emptyLabel, '확인할 주문이 없습니다');
     },
   );
 
@@ -445,7 +445,7 @@ void main() {
       (
         CommandKind.blindReviewScore,
         CommandState.executed,
-        '기록됨 — 과정 점수가 저장되었습니다',
+        '기록됨: 과정 점수가 저장되었습니다',
         null,
       ),
     );
@@ -456,7 +456,7 @@ void main() {
     expect(scored.copyWith(result: null, asOf: c.asOf), c);
     expect(
       (scored.result!.processScoreText, scored.result!.outcomeText),
-      ('과정 점수 5점 — 좋은 결정(4점 이상)', '체결 없음 — 결과 없음'),
+      ('과정 점수 5점: 좋은 결정(4점 이상)', '체결이 없어 결과 없음'),
     );
     expect(scored.result!.detailLines, isEmpty);
     final List<Row> scores = live.select(
@@ -496,7 +496,7 @@ void main() {
     expect(spec.ruleCitedOptions, hasLength(3));
     expect(
       (await j.watchDecisionJournal('JIV-1').first).journalStateLabel,
-      '저널 미작성',
+      '일지 미작성',
     );
     JournalDraft draft(String key) => JournalDraft(
       decisionId: key,
@@ -509,10 +509,10 @@ void main() {
       (ok.kind, ok.state, ok.issuedByDeviceId, ok.rejectReasonCode),
       (CommandKind.journalDraft, CommandState.executed, 'dev-1', null),
     );
-    expect(ok.stateLabel, '저장됨 — 사전 저널이 기록되었습니다');
+    expect(ok.stateLabel, '저장됨: 사전 일지가 기록되었습니다');
     expect(await api.watchCommand(ok.commandId).first, ok);
     final DecisionJournalVm read = await j.watchDecisionJournal('JIV-1').first;
-    expect(read.journalStateLabel, '저널 작성됨');
+    expect(read.journalStateLabel, '일지 작성됨');
     expect(read.body!.ruleCitedLabel, spec.ruleCitedOptions.first.label);
     expect(
       (await api.submitJournalDraft(draft('JIV-1'))).rejectReasonCode,

@@ -141,7 +141,7 @@ void main() {
           q.deltaLabel,
         ),
         (
-          '브로커 대조',
+          '증권사 대조',
           '수량',
           '주문 차단',
           '열림',
@@ -200,8 +200,8 @@ void main() {
       LedgerDiffRow row(String id) => repo.recentDiffs().rows.firstWhere(
         (LedgerDiffRow x) => x.diffId == id,
       );
-      expect(row('qty').statusLabel, '해소됨 · 2026-11-05');
-      expect(row('gh').statusLabel, '해소됨');
+      expect(row('qty').statusLabel, '해결됨 · 2026-11-05');
+      expect(row('gh').statusLabel, '해결됨');
       // 한국 11-05 01:00 = 탐지 뒤 첫 해제 · 더 뒤 해제(한국 11-06) · 앞선 해제(11-01)는 보지 않는다.
       db.execute(
         "UPDATE ledger_diff SET status = 'OPEN', detected_at = '2026-11-05T02:00:00.000Z' WHERE diff_id = 'qty'",
@@ -320,12 +320,12 @@ void main() {
       expect(v.headline, '아직 점검한 칸이 없습니다.');
       expect(cell(v, LedgerPair.canonBroker), (
         'NOT_CHECKED',
-        '아직 대사 전 — 점검 안 함',
+        '아직 대조 전 · 점검 안 함',
         UiLevel.info,
       ));
       expect(cell(v, LedgerPair.canonGithub), (
         'NOT_CHECKED',
-        '아직 연결 전 — 점검 안 함',
+        '아직 연결 전: 점검 안 함',
         UiLevel.info,
       ));
       expect(cell(v, LedgerPair.canonSelfReport).$1, 'NOT_APPLICABLE');
@@ -348,7 +348,7 @@ void main() {
       );
       expect(cell(board.diagnostics(), LedgerPair.canonBroker), (
         'CASH_OBSERVED',
-        '현금이 기록과 다릅니다(관측)',
+        '현금이 기록과 다릅니다(참고)',
         UiLevel.watch,
       ));
       diff('qty', detected: _t0);
@@ -388,12 +388,12 @@ void main() {
       DiagnosticsVm v = board.diagnostics();
       expect(cell(v, LedgerPair.canonSupabase), (
         'LAG',
-        '미러가 뒤처집니다',
+        '원격 사본이 뒤처집니다',
         UiLevel.watch,
       ));
       // GitHub 은 연결 전이라 열린 행이 있어도 점검 안 함.
       expect(cell(v, LedgerPair.canonGithub).$1, 'NOT_CHECKED');
-      expect(v.headline, '다섯 칸 중 한 칸이 뒤처집니다. 파생 불일치는 주문을 막지 않습니다.');
+      expect(v.headline, '다섯 칸 중 한 칸이 뒤처집니다. 사본의 차이는 주문을 막지 않습니다.');
       expect(v.asOf.observedAt, DateTime.utc(2026, 11, 5, 0, 10));
       mode = OperatingMode.advisory;
       v = board.diagnostics();

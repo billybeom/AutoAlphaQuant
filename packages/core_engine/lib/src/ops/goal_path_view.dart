@@ -69,10 +69,10 @@ abstract final class GoalPathTexts {
   static const String onTrack = '목표 경로를 따라가고 있습니다(유지).';
 
   /// 판정 — 이탈(표본 `_off`).
-  static const String offTrack = '목표 경로보다 뒤처져 있습니다(이탈).';
+  static const String offTrack = '목표 경로보다 뒤처져 있습니다.';
 
   /// 판정 — 유보(표본 `_hold`).
-  static const String withheld = '관측이 짧아 목표 경로 판정을 보류합니다(판정 유보).';
+  static const String withheld = '기간이 짧아 아직 목표 경로와 비교하지 않습니다(판정 보류).';
 
   /// 근거 — 허용 범위 안(표본 `_on`).
   static String basisWithin(int month) =>
@@ -83,11 +83,11 @@ abstract final class GoalPathTexts {
       '$month월 말 평가액이 계획 경로의 허용 범위 아래에 있습니다.';
 
   /// 🆕 근거 — 관측 부족(표본 `_hold` 의 «재개 점검 뒤» = 재개 원천 전이라 뺐다).
-  static const String basisShort = '판정에 필요한 관측이 아직 쌓이지 않았습니다.';
+  static const String basisShort = '판단에 필요한 기록이 아직 쌓이지 않았습니다.';
 
   /// 🆕 근거 — 그 달 마감 평가 0.
   static String basisNoMonthEnd(int month) =>
-      '$month월 마감 평가액 기록이 없어 판정에 쓸 관측이 모자랍니다.';
+      '$month월 마감 평가액 기록이 없어 판단할 기록이 모자랍니다.';
 
   /// 이탈 문장(표본 `_off`).
   static const String deviation = '계획선보다 뒤처져 있습니다. 규칙을 바꿀 근거는 아닙니다.';
@@ -99,28 +99,28 @@ abstract final class GoalPathTexts {
   static const String actualLabel = '실제 평가액';
 
   /// 불가 카드(표본 `_hold`).
-  static const String chartUnavailable =
-      '관측이 모자라 경로를 그리지 않습니다. 관측이 쌓이면 다시 그립니다.';
+  static const String chartUnavailable = '기록이 모자라 경로를 그리지 않습니다. 기록이 쌓이면 그립니다.';
 
   /// 가정 카드 1줄(표본 `_on`).
-  static const String backtestBasis = '계획 경로는 백테스트 기준 실행을 정직 기대 수익률로 낮춰 그렸습니다.';
+  static const String backtestBasis =
+      '계획 경로는 과거 데이터로 계산한 결과를 현실적인 기대 수익률에 맞춰 낮춰 그렸습니다.';
 
   /// 가정 카드 2줄(표본 `_on` · 금액 없음 — 03 §17-17).
-  static const String startingCapital = '당신의 현재 원금과 월 납입 설정에서 출발한 경로입니다.';
+  static const String startingCapital = '지금 원금과 월 납입 설정을 바탕으로 그린 경로입니다.';
 
   /// 정직 기대 인용(01 §14-10 예외 조문 · 표본 글자).
   static String get honest =>
-      '정직 기대는 전 계좌 세후 연 ${pct1(kGoalPathHonestAnnualRate)}% 안팎입니다.';
+      '현실적 기대치는 전 계좌 세후 연 ${pct1(kGoalPathHonestAnnualRate)}% 안팎입니다.';
 
   /// 최악 가정 인용.
   static String get honestWorst =>
       '세금을 가장 불리하게 가정하면 연 ${pct1(kGoalPathHonestWorstAnnualRate)}% 안팎입니다.';
 
   /// 고지(표본).
-  static const String disclaimer = '이 경로는 약속이 아니며 수익을 보증하지 않습니다.';
+  static const String disclaimer = '이 경로는 수익을 약속하거나 보장하지 않습니다.';
 
   /// 월간 리포트 목표 줄 — 앞섬(표본 `m7_monthly_2026_08`).
-  static const String reportAhead = '목표 경로 대비 앞서 있습니다. 앞으로의 약속은 아닙니다.';
+  static const String reportAhead = '목표 경로보다 앞서 있습니다. 앞으로도 그렇다는 뜻은 아닙니다.';
 
   /// 기준 줄.
   static String asOfLabel(String day) => '목표 경로 기준 $day';

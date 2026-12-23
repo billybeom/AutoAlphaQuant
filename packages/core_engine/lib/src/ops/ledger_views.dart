@@ -23,9 +23,9 @@ const Duration kReconStaleAfter = Duration(hours: 26);
 
 /// 쌍 라벨(R59 S3 · `DiagnosticCell.label` 과 같은 사전).
 String pairLabelOf(LedgerPair p) => switch (p) {
-  LedgerPair.canonBroker => '브로커 대조',
-  LedgerPair.canonSupabase => '미러 대조',
-  LedgerPair.canonGithub => '아카이브 대조',
+  LedgerPair.canonBroker => '증권사 대조',
+  LedgerPair.canonSupabase => '원격 사본 대조',
+  LedgerPair.canonGithub => '보관 기록 대조',
   LedgerPair.canonCalendar => '캘린더 대조',
   LedgerPair.canonSelfReport => '자가 보고 대조',
 };
@@ -35,13 +35,13 @@ String axisLabelOf(LedgerAxis a) => switch (a) {
   LedgerAxis.quantity => '수량',
   LedgerAxis.executionRow => '체결 건',
   LedgerAxis.cash => '현금',
-  LedgerAxis.chainHash => '체인 해시',
+  LedgerAxis.chainHash => '날짜별 확인값',
 };
 
 /// 심각도 라벨.
 String severityLabelOf(DiffSeverity s) => switch (s) {
   DiffSeverity.blocking => '주문 차단',
-  DiffSeverity.observational => '관측 항목 — 주문을 막지 않습니다',
+  DiffSeverity.observational => '참고 항목 · 주문을 막지 않습니다',
 };
 
 /// 경로(R59 S4) — 차단 = 승인 · 관측 = 자동.
@@ -54,25 +54,25 @@ RepairRoute routeOf(DiffSeverity s) => switch (s) {
 String routeLabelOf(RepairRoute r) => switch (r) {
   RepairRoute.auto => '자동 재동기화',
   RepairRoute.approval => '승인 필요',
-  RepairRoute.x1Emergency => '긴급 경로',
+  RepairRoute.x1Emergency => '긴급 절차',
 };
 
 /// 원인 코드 라벨(R59 S3 · 정해진 6 + 초안).
 const Map<String, String> kOriginLabels = <String, String>{
   OriginCodes.fillLag: '체결 반영 지연',
   OriginCodes.manualOrder: '수동 주문',
-  OriginCodes.dbError: '원장 기록 오류',
-  OriginCodes.brokerError: '브로커 응답 오류',
+  OriginCodes.dbError: '장부 기록 오류',
+  OriginCodes.brokerError: '증권사 응답 오류',
   OriginCodes.externalCashflow: '시스템 밖 입출금',
   OriginCodes.corporateAction: '분할 · 병합',
-  OriginCodes.corpActionLegacy: '분할 · 병합(옛 코드)',
-  OriginCodes.pushLag: '미러 전송 지연',
-  OriginCodes.pushFailed: '미러 전송 실패',
-  OriginCodes.archiveLag: '아카이브 적체',
+  OriginCodes.corpActionLegacy: '분할 · 병합(예전 코드)',
+  OriginCodes.pushLag: '원격 사본 전송 지연',
+  OriginCodes.pushFailed: '원격 사본 전송 실패',
+  OriginCodes.archiveLag: '기록 보관 밀림',
   OriginCodes.calWriteFailed: '캘린더 쓰기 실패',
-  OriginCodes.schemaSkew: '스키마 판 어긋남',
-  OriginCodes.chainBroken: '체인 끊김',
-  OriginCodes.restoreRollback: '복원 되돌림',
+  OriginCodes.schemaSkew: '장부 버전 어긋남',
+  OriginCodes.chainBroken: '날짜별 확인값 끊김',
+  OriginCodes.restoreRollback: '복원으로 되돌아감',
   OriginCodes.advisoryFill: '안내 체결',
   OriginCodes.unrecordedFill: '기록 안 된 체결',
   OriginCodes.misrecordedFill: '잘못 기록된 체결',
@@ -118,8 +118,8 @@ String statusLabelOf(DiffStatus s, DateTime? closedAtUtc) {
       : ' · ${kstDateText(closedAtUtc)}';
   return switch (s) {
     DiffStatus.open => '열림',
-    DiffStatus.resolved => '해소됨$day',
-    DiffStatus.accepted => '받아들임$day',
+    DiffStatus.resolved => '해결됨$day',
+    DiffStatus.accepted => '차이 인정$day',
   };
 }
 
@@ -449,7 +449,7 @@ DiagnosticCell brokerCellOf(OperatingMode mode, BrokerReconSummary s) {
     return _cell(
       p,
       DiagnosticStates.notChecked,
-      '아직 대사 전 — 점검 안 함',
+      '아직 대조 전 · 점검 안 함',
       UiLevel.info,
       applicable: false,
     );
@@ -471,13 +471,18 @@ DiagnosticCell brokerCellOf(OperatingMode mode, BrokerReconSummary s) {
     );
   }
   if (s.lastActionCode == 'UNAVAILABLE') {
-    return _cell(p, DiagnosticStates.unavailable, '대사하지 못했습니다', UiLevel.watch);
+    return _cell(
+      p,
+      DiagnosticStates.unavailable,
+      '증권사 잔고와 대조하지 못했습니다',
+      UiLevel.watch,
+    );
   }
   if (s.openObservational) {
     return _cell(
       p,
       DiagnosticStates.cashObserved,
-      '현금이 기록과 다릅니다(관측)',
+      '현금이 기록과 다릅니다(참고)',
       UiLevel.watch,
     );
   }
@@ -491,11 +496,15 @@ const Set<String> kLagOriginCodes = <String>{
 };
 
 String _derivedNoun(LedgerPair p) => switch (p) {
-  LedgerPair.canonSupabase => '미러',
-  LedgerPair.canonGithub => '아카이브',
+  LedgerPair.canonSupabase => '원격 사본',
+  LedgerPair.canonGithub => '보관 기록',
   LedgerPair.canonCalendar => '캘린더',
   _ => throw ArgumentError.value(p, 'pair', '파생 쌍이 아니다'),
 };
+
+/// 이름 뒤 주격 조사 — 받침이 있으면 «이», 없으면 «가».
+String _subjectParticle(String noun) =>
+    (noun.codeUnitAt(noun.length - 1) - 0xAC00) % 28 == 0 ? '가' : '이';
 
 /// 파생 칸(R59 S5) — 🔴 늘 `watch` 이하(주문을 막지 않는다).
 DiagnosticCell derivedCellOf(LedgerPair p, DerivedPairSummary s) {
@@ -504,7 +513,7 @@ DiagnosticCell derivedCellOf(LedgerPair p, DerivedPairSummary s) {
     return _cell(
       p,
       DiagnosticStates.notChecked,
-      '아직 연결 전 — 점검 안 함',
+      '아직 연결 전: 점검 안 함',
       UiLevel.info,
       applicable: false,
     );
@@ -516,8 +525,18 @@ DiagnosticCell derivedCellOf(LedgerPair p, DerivedPairSummary s) {
     (List<String> c) => c.isNotEmpty && c.every(kLagOriginCodes.contains),
   );
   return lagOnly
-      ? _cell(p, DiagnosticStates.lag, '$noun가 뒤처집니다', UiLevel.watch)
-      : _cell(p, DiagnosticStates.mismatch, '$noun가 어긋납니다', UiLevel.watch);
+      ? _cell(
+          p,
+          DiagnosticStates.lag,
+          '$noun${_subjectParticle(noun)} 뒤처집니다',
+          UiLevel.watch,
+        )
+      : _cell(
+          p,
+          DiagnosticStates.mismatch,
+          '$noun${_subjectParticle(noun)} 어긋납니다',
+          UiLevel.watch,
+        );
 }
 
 /// 자가 보고 칸(R59 S5 · E18 전).
@@ -568,12 +587,12 @@ String diagnosticsHeadline(List<DiagnosticCell> cells) {
       ? '$total 칸 중 ${_countWords[mismatch]} 칸이 어긋납니다.'
       : lag > 0
       ? '$total 칸 중 ${_countWords[lag]} 칸이 뒤처집니다.'
-      : '$total 칸 중 ${_countWords[notOk]} 칸을 확인해 주십시오.';
+      : '$total 칸 중 ${_countWords[notOk]} 칸을 확인해 주세요.';
   final bool derivedOff = checked.any(
     (DiagnosticCell c) =>
         _derivedPairs.contains(c.pair) && c.stateCode != DiagnosticStates.ok,
   );
-  return derivedOff ? '$first 파생 불일치는 주문을 막지 않습니다.' : first;
+  return derivedOff ? '$first 사본의 차이는 주문을 막지 않습니다.' : first;
 }
 
 /// 5칸 보드(R59 S5 · S6) — 칸 순서 = `LedgerPair` 순서.

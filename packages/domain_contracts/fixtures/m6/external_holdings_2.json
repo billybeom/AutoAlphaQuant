@@ -16,7 +16,7 @@
     {
       "external_id": "ex_0001",
       "symbol": "005930",
-      "symbol_label": "005930 (유니버스 밖 종목)",
+      "symbol_label": "005930 (투자 대상 밖 종목)",
       "account_alias": "일반",
       "quantity": 40,
       "quantity_text": "40주",
@@ -27,7 +27,7 @@
     {
       "external_id": "ex_0002",
       "symbol": "329200",
-      "symbol_label": "329200 (유니버스 밖 종목)",
+      "symbol_label": "329200 (투자 대상 밖 종목)",
       "account_alias": "일반",
       "quantity": 15,
       "quantity_text": "15주",

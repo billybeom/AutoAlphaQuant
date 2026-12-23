@@ -15,13 +15,13 @@
   "rows": [
     {
       "anchor": "rebalance/band",
-      "title": "밴드 이탈 리밸런싱",
+      "title": "허용 범위(밴드)를 벗어났을 때의 리밸런싱",
       "blocks": [
-        { "kind": "PARAGRAPH", "text": "목표 비중에서 밴드만큼 벗어나면 리밸런싱이 걸립니다.", "deep_link": null, "live": null },
-        { "kind": "CAUTION", "text": "밴드 폭은 엔진 설정이 정합니다. 이 장의 설명이 설정보다 늦을 수 있습니다.", "deep_link": "handbook://safety", "live": null }
+        { "kind": "PARAGRAPH", "text": "목표 비중에서 밴드만큼 벗어나면 리밸런싱합니다.", "deep_link": null, "live": null },
+        { "kind": "CAUTION", "text": "밴드 폭은 앱의 운용 설정에서 정합니다. 설정이 바뀐 뒤 이 설명이 늦게 바뀔 수 있습니다.", "deep_link": "handbook://safety", "live": null }
       ],
       "config_hash": "cfg_fake_0000000000000000",
-      "outdated_notice": "설명이 규칙보다 뒤처졌습니다. 규칙이 바뀐 뒤 아직 고치지 않은 장이 있습니다 — 본문보다 지금 설정이 먼저입니다.",
+      "outdated_notice": "규칙이 바뀐 뒤 아직 고치지 않은 장이 있습니다. 설명과 지금 설정이 다르면 설정이 맞습니다.",
       "missing_label": null,
       "as_of": null
     }

@@ -142,7 +142,7 @@ class LedgerIntegrityCheck {
             <Object?>[
               FlagIds.ledgerIntegrity,
               at,
-              '정본 자가 대조 불일치 — ${v.firstBadDate ?? '날짜 모름'} ${v.reason!.code} ($reconId)',
+              '장부 자가 대조 불일치: ${v.firstBadDate ?? '날짜 모름'} ${v.reason!.code} ($reconId)',
             ],
           );
           raised = true;

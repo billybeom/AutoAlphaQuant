@@ -74,7 +74,7 @@ void main() {
         kr: _kr,
         nowUtc: _monthEnd,
       ).discretionBudgetText,
-      '재량 예산 — 신뢰 시각 확인 중',
+      '재량 예산: 정확한 시각 확인 중',
     );
     expect(
       opsDailySummaryOf(
@@ -88,13 +88,13 @@ void main() {
         kr: _kr,
         nowUtc: _monthEnd,
       ).discretionBudgetText,
-      '재량 예산 소진 — 12개월 4회 중 4회 사용 · 다음 회복 2026-12-01',
+      '재량 예산 소진: 12개월 4회 중 4회 사용 · 다음 회복 2026-12-01',
     );
   });
 
   test('🔴 X2 한 줄 = 받은 그대로', () {
     const LinkAction line = LinkAction(
-      label: '마지막 성공 거래일 D+2 · 대기 작업 1건',
+      label: '마지막으로 정상 작동한 날부터 2거래일 지남 · 대기 작업 1건',
       deepLink: AppRoutes.x2ResumeReport,
     );
     expect(

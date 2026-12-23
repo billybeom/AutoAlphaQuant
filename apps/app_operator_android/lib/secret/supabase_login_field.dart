@@ -34,11 +34,11 @@ abstract final class SupabaseLoginLabels {
   static const String paste = '붙여넣기';
 
   /// 클립보드 비었음.
-  static const String clipboardEmpty = '클립보드가 비어 있습니다 — 값을 복사한 뒤 다시 누르세요.';
+  static const String clipboardEmpty = '클립보드가 비어 있습니다. 값을 복사한 뒤 다시 누르세요.';
 
   /// 안내(늘).
   static const String guide =
-      '값은 붙여넣기로만 받습니다 · 클립보드는 60초 뒤 비웁니다 · 비밀번호는 저장하지 않습니다(로그인 상태만 이 기기에).';
+      '값은 붙여넣기로만 입력할 수 있습니다. 복사한 값은 60초 뒤 클립보드에서 지웁니다. 비밀번호는 저장하지 않고 로그인 상태만 이 기기에 남깁니다.';
 }
 
 /// 칸 둘.

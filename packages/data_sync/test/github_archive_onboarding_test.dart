@@ -335,7 +335,7 @@ void main() {
           .connect(repo: _repo, token: _token);
       expect(o.level, UiLevel.watch);
       expect(o.reasonCode, GithubArchiveResultCodes.headMoving);
-      expect(o.headline, '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하십시오.');
+      expect(o.headline, '다른 곳에서 이 저장소에 올리는 중입니다. 잠시 뒤 다시 확인하세요.');
       expect(o.headline, isNot(contains('서버')));
       expect(o.retryable, isTrue);
       expect(gh.count(_At.newCommit), 2);

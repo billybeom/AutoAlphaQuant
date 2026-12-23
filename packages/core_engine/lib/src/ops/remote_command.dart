@@ -21,17 +21,18 @@ import 'package:domain_contracts/domain_contracts.dart';
 abstract final class RemoteCommandTexts {
   /// 실행 모드 불일치 거부.
   static const String runModeMismatch =
-      '거부됨 — 다른 실행 모드에서 낸 명령입니다(모의 · 실전 원장은 서로 닿지 않습니다 · 지금 모드에서 다시 내 주세요)';
+      '거부됨: 다른 투자 모드에서 보낸 요청입니다. 모의와 실전 장부는 따로 관리하니 지금 모드에서 다시 보내 주세요.';
 
   /// 내용을 읽을 수 없음.
   static const String inputInvalid =
-      '거부됨 — 명령 내용을 읽을 수 없습니다(앱을 업데이트한 뒤 다시 내 주세요)';
+      '거부됨: 요청 내용을 읽을 수 없습니다. 앱을 업데이트한 뒤 다시 보내 주세요.';
 
   /// 만료.
-  static const String expired = '만료됨 — 운영 폰이 받기 전에 유효 기간이 지났습니다(필요하면 다시 내 주세요)';
+  static const String expired =
+      '만료됨: 운영 폰이 받기 전에 유효 기간이 지났습니다. 필요하면 다시 보내 주세요.';
 
   /// 킬스위치 이력의 «누른 기기» 이름표(뷰어가 낸 발동).
-  static const String viewerDevice = '뷰어 기기';
+  static const String viewerDevice = '조회 기기';
 }
 
 /// 원장 채널 규약(`kill_switch_event.channel`)의 뷰어 값.

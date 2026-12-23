@@ -169,7 +169,7 @@ void main() {
       final RuleChangeGateVm before = src().gate();
       expect(
         (before.headline, before.candidates.single.candidateId),
-        ('승인된 설정이 없습니다 — 실전 기동 전에 첫 승인이 필요합니다', hash),
+        ('승인된 설정이 없습니다. 실전 투자를 시작하기 전에 첫 승인이 필요합니다.', hash),
       );
       expect(src(canWrite: false).gate().candidates, isEmpty);
       expect(src(current: 'unregistered').candidate(), isNull);
@@ -178,9 +178,9 @@ void main() {
       final RuleChangeGateVm after = src().gate();
       expect(
         (after.headline, after.candidates.length, after.rows.single.requestId),
-        ('첫 승인 요청이 냉각 중입니다', 0, 'RC-JRC-1'),
+        ('첫 승인을 요청하고 기다리는 중입니다', 0, 'RC-JRC-1'),
       );
-      expect(after.rows.single.coolingText, '냉각 중 — 01-09 10:05 이후 승인');
+      expect(after.rows.single.coolingText, '대기 중: 01-09 10:05 이후 승인');
       expect(after.rows.single.cancel?.args, <String, String>{
         'request_id': 'RC-JRC-1',
       });

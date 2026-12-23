@@ -219,9 +219,9 @@ void main() {
       clock: clock,
     ).record('o_07', StepState.inProgress);
     await until(
-      () => got.last.step?.verificationLabel == '로그인됨 — SQL 단계가 남았습니다',
+      () => got.last.step?.verificationLabel == '로그인됨: SQL 단계가 남았습니다',
     );
-    expect(got.last.step!.verificationLabel, '로그인됨 — SQL 단계가 남았습니다');
+    expect(got.last.step!.verificationLabel, '로그인됨: SQL 단계가 남았습니다');
     expect(got.last.step!.state, StepState.inProgress);
     expect(got.last.secretSlotId, OnboardingSlotIds.supabaseLogin);
     expect(got.last.verify?.id, SettingsActionId.supabaseSignIn);
@@ -230,10 +230,9 @@ void main() {
       batteryExempt: false,
     );
     await until(
-      () =>
-          got.last.step?.verificationLabel == '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다',
+      () => got.last.step?.verificationLabel == '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다',
     );
-    expect(got.last.step!.verificationLabel, '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다');
+    expect(got.last.step!.verificationLabel, '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다');
     expect(got.last.secretSlotId, OnboardingSlotIds.supabaseLogin);
   });
 
@@ -375,8 +374,8 @@ void main() {
       final OnboardingFinishVm v = await OperatorOnboardingRepository(rt)
           .watchFinish()
           .first;
-      expect(v.stages[0].lines, contains('설정 해시 $hash'));
-      expect(v.stages[5].lines, contains('시작 상태를 선언했습니다'));
+      expect(v.stages[0].lines, contains('설정 확인값 $hash'));
+      expect(v.stages[5].lines, contains('시작할 때의 보유와 현금을 기록했습니다'));
     },
   );
 

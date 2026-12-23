@@ -448,7 +448,7 @@ class OperatorCommandApi implements CommandApi {
   ) async {
     if (submission.purpose != SelfReportPurpose.simOpening) {
       final OperatorSelfReport? sr = selfReport;
-      if (sr == null) return _none('submitSelfReportBalance(정기 실사)');
+      if (sr == null) return _none('submitSelfReportBalance(정기 잔고 점검)');
       // 🆕 R276 ⓓ — 정기 실사 = 화면 상태의 원장에 쓴다(화면 상태 · 기기 id 없음 오류 = 정기 실사 몫 그대로).
       final OperatorView? v = _rt.view.value;
       final String? dev = _rt.deviceId;

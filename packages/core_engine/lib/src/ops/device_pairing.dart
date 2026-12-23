@@ -53,32 +53,32 @@ enum PairingCallFailure {
 /// 페어링 결과 글자(엔진).
 abstract final class DevicePairingTexts {
   /// 발급 성공 — `{hhmm}` 자리 = 서버 만료 한국 시각(표본 ar_s06_01).
-  static String issued(String hhmm) => 'QR 을 만들었습니다. $hhmm 까지 스캔하세요.';
+  static String issued(String hhmm) => 'QR을 만들었습니다. $hhmm까지 스캔하세요.';
 
   /// 발급 — 서버에 닿지 못함(표본 ar_s06_02).
   static const String issueUnreachable =
-      '서버에 닿지 못해 QR 을 만들지 못했습니다. 네트워크를 확인하세요.';
+      '서버에 연결하지 못해 QR을 만들지 못했습니다. 네트워크를 확인하세요.';
 
   /// 발급 — 답을 읽지 못함.
   static const String issueUnreadable =
-      '서버 답을 읽지 못해 QR 을 만들지 못했습니다. 잠시 뒤 다시 시도하세요.';
+      '서버의 응답을 읽지 못해 QR을 만들지 못했습니다. 잠시 뒤 다시 시도하세요.';
 
   /// 발급 — 생체(표본 ar_s06_03).
-  static const String issueBiometric = '생체 확인이 없어 QR 을 만들지 않았습니다.';
+  static const String issueBiometric = '생체 인증이 없어 QR을 만들지 않았습니다.';
 
   /// 발급 — 티켓 수명 설정.
-  static const String issueNoTtl = '운영 설정의 QR 유효 시간을 읽지 못해 QR 을 만들지 않았습니다.';
+  static const String issueNoTtl = '운영 설정의 QR 유효 시간을 읽지 못해 QR을 만들지 않았습니다.';
 
   /// 발급 — 서버가 티켓을 받지 않음(`PAIRING_TICKET_INVALID` — 해시는 늘 맞는 꼴이라 남는 까닭 = 수명).
   static const String issueTicketInvalid =
-      '서버가 QR 티켓을 받지 않았습니다. 운영 설정의 QR 유효 시간을 확인하세요.';
+      '서버가 QR 코드를 받지 않았습니다. 운영 설정의 QR 유효 시간을 확인하세요.';
 
   /// 폐기 성공(표본 ar_s06_04).
   static const String revoked = '연결을 끊었습니다. 지금부터 그 기기의 조회가 차단됩니다.';
 
   /// 🔴 폐기 — 답을 받지 못함(끊겼을 수 있다 · 다시 눌러도 안전).
   static const String revokeUnknown =
-      '연결 끊기 결과를 확인하지 못했습니다 — 이미 끊겼을 수 있습니다. 목록에 그대로 남아 있으면 다시 누르세요(다시 눌러도 안전합니다).';
+      '연결 끊기 결과를 확인하지 못했습니다. 이미 끊겼을 수 있습니다. 목록에 그대로 남아 있으면 다시 누르세요(다시 눌러도 안전합니다).';
 
   /// 폐기 — 대상이 이 계정의 조회 전용 기기가 아님(`PAIRING_DEVICE_NOT_ELIGIBLE`).
   static const String revokeNotViewer =
@@ -86,26 +86,26 @@ abstract final class DevicePairingTexts {
 
   /// 공용 — 연결 값.
   static String notConfigured(String what) =>
-      'Supabase 연결 값이 없거나 맞지 않아 $what — 온보딩의 Supabase 연결을 먼저 마치세요.';
+      'Supabase 연결 정보가 없거나 맞지 않아 $what. 처음 설정의 Supabase 연결을 먼저 마치세요.';
 
   /// 공용 — 로그인.
   static String notSignedIn(String what) =>
-      'Supabase 로그인이 풀려 $what — 설정에서 다시 로그인하세요.';
+      'Supabase에서 로그아웃되어 $what. 설정에서 다시 로그인하세요.';
 
   /// 공용 — 리스를 쥔 적 없음.
   static String noLease(String what) =>
-      '이 폰이 아직 운영 리스를 쥔 적이 없어 $what — 첫 리스(온보딩 마무리) 뒤에 할 수 있습니다.';
+      '이 폰은 아직 운영 권한을 받은 적이 없어 $what. 처음 설정을 마친 뒤에 할 수 있습니다.';
 
   /// 공용 — 리스를 잃음(`LEASE_LOST`).
   static String leaseLost(String what) =>
-      '이 폰이 지금 운영 리스를 쥐고 있지 않아 $what — 리스가 돌아온 뒤 다시 시도하세요.';
+      '지금 이 폰에 운영 권한이 없어 $what. 권한을 되찾은 뒤 다시 시도하세요.';
 
   /// 공용 — 운영 기기 아님(`LEASE_DEVICE_NOT_ELIGIBLE`).
   static String notOperator(String what) =>
-      '이 폰이 서버에 운영 기기로 올라 있지 않아 $what — 기기 이전 · 복구 화면을 확인하세요.';
+      '이 폰이 서버에 운영 기기로 등록되어 있지 않아 $what. 기기 이전·복구 화면을 확인하세요.';
 }
 
-const String _issueWhat = 'QR 을 만들지 않았습니다';
+const String _issueWhat = 'QR을 만들지 않았습니다';
 const String _revokeWhat = '연결을 끊지 않았습니다';
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -118,16 +118,16 @@ String pairingExpiryClockText(DateTime expiresAtUtc) {
 
 /// QR 카드 만료 글자(«09:15 까지 유효» · `PairingTicketCard.expiresText` 원천 · 표본 `m9/device_access_ticket`).
 String pairingExpiresText(DateTime expiresAtUtc) =>
-    '${pairingExpiryClockText(expiresAtUtc)} 까지 유효';
+    '${pairingExpiryClockText(expiresAtUtc)}까지 유효';
 
 /// 🆕 R358 — S06 QR 카드 글자(엔진 · 표본 `m9/device_access` · `device_access_ticket` · `device_access_locked`).
 abstract final class PairingTicketCardTexts {
   /// 머리 — 티켓 없음 · 잠김(표본 그대로 — 조회 전용 0대여도 같은 문장).
-  static const String headlineIssue = '조회 전용 기기를 하나 더 연결합니다.';
+  static const String headlineIssue = '보기 전용 기기를 하나 더 연결합니다.';
 
   /// 머리 — QR 을 보이는 동안.
   static const String headlineShowing =
-      '조회 전용 기기에서 이 QR 을 스캔하세요. 다른 사람에게 보이지 마세요.';
+      '조회 전용 기기에서 이 QR을 스캔하세요. 다른 사람에게 보이지 마세요.';
 
   /// 🆕 v1.54 — 머리 — 방금 이 QR 로 연결됐다(표본 `m9/device_access_claimed` · 원래 QR 만료까지만).
   static const String headlineClaimed =
@@ -140,7 +140,7 @@ abstract final class PairingTicketCardTexts {
   static const String qrLabel = '조회 기기 연결 QR';
 
   /// QR 칸 — 이 폰 메모리에 티켓이 없거나 만료가 지났다(카드가 닫히기 전 잠깐 · 앱을 다시 열었다).
-  static const String qrGone = 'QR 유효 시간이 지났거나 QR 이 없습니다. «QR 만들기»로 새로 만드세요.';
+  static const String qrGone = 'QR 유효 시간이 지났거나 QR이 없습니다. «QR 만들기»로 새로 만드세요.';
 }
 
 /// 🆕 R358 — S06 QR 카드 사실(조립 → 엔진).

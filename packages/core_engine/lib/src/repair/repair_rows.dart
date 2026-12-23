@@ -112,14 +112,14 @@ enum RepairTargetKind {
 
 /// 정본 정정 원인 구(«~으로» · «~아» — 뒤에 «수량 정정» · «앞선 정정을 다시 정정»이 붙는다).
 const Map<String, String> kRepairReasonPhrases = <String, String>{
-  OriginCodes.fillLag: '브로커 기준으로',
+  OriginCodes.fillLag: '증권사 기준으로',
   OriginCodes.manualOrder: '수동 주문 반영으로',
-  OriginCodes.dbError: '원장 기록 오류를 바로잡아',
-  OriginCodes.brokerError: '브로커 응답 오류를 바로잡아',
+  OriginCodes.dbError: '장부 기록 오류를 바로잡아',
+  OriginCodes.brokerError: '증권사 응답 오류를 바로잡아',
   OriginCodes.externalCashflow: '시스템 밖 입출금 반영으로',
   OriginCodes.corporateAction: '분할 · 병합 반영으로',
-  OriginCodes.chainBroken: '체인 끊김을 바로잡아',
-  OriginCodes.schemaSkew: '스키마 판 어긋남을 바로잡아',
+  OriginCodes.chainBroken: '날짜별 확인값 끊김을 바로잡아',
+  OriginCodes.schemaSkew: '장부 버전 어긋남을 바로잡아',
   OriginCodes.advisoryFill: '안내 체결 반영으로',
   OriginCodes.unrecordedFill: '기록 안 된 체결 반영으로',
   OriginCodes.misrecordedFill: '잘못 기록된 체결을 바로잡아',
@@ -167,10 +167,10 @@ String repairTargetTextOf(StoredLedgerRepair r) {
     RepairTargetKind.quantity =>
       '${_str(t, 'symbol')} 수량 ${_int(t, 'before')} → ${_int(t, 'after')}주',
     RepairTargetKind.ledgerIntegrity => '숨김',
-    RepairTargetKind.mirrorExecRows => '미러 체결 행 ${_count(t)}건',
+    RepairTargetKind.mirrorExecRows => '원격 사본 체결 행 ${_count(t)}건',
     RepairTargetKind.calendarEvents => '캘린더 이벤트 ${_count(t)}건',
-    RepairTargetKind.archiveDays => '아카이브 ${_count(t)}일',
-    RepairTargetKind.ledgerStamps => '원격 스탬프 ${_count(t)}일',
+    RepairTargetKind.archiveDays => '보관 기록 ${_count(t)}일',
+    RepairTargetKind.ledgerStamps => '원격 확인값 ${_count(t)}일',
     RepairTargetKind.timeseries => '시계열 재계산',
   };
 }
@@ -184,21 +184,23 @@ String repairLabelOf(StoredLedgerRepair r) {
     throw FormatException('방향과 대상 종류가 맞지 않다', '${d.wire} ${k.wire}');
   }
   final String head = switch (k) {
-    RepairTargetKind.mirrorExecRows => '미러에 체결 ${_count(t)}행을 다시 보냈습니다',
+    RepairTargetKind.mirrorExecRows => '원격 사본에 체결 ${_count(t)}행을 다시 보냈습니다',
     RepairTargetKind.calendarEvents => '캘린더 이벤트 ${_count(t)}건을 다시 썼습니다',
-    RepairTargetKind.archiveDays => '아카이브 ${_count(t)}일을 다시 썼습니다',
-    RepairTargetKind.ledgerStamps => '원격 사본에 스탬프 ${_count(t)}일을 다시 보냈습니다',
+    RepairTargetKind.archiveDays => '보관 기록 ${_count(t)}일 치를 다시 썼습니다',
+    RepairTargetKind.ledgerStamps => '원격 사본에 ${_count(t)}일 치 확인값을 다시 보냈습니다',
     RepairTargetKind.timeseries => '시계열을 다시 계산했습니다',
-    RepairTargetKind.ledgerIntegrity => '새 기준점 선언 · 다시 스탬프',
+    RepairTargetKind.ledgerIntegrity => '새 기준점을 정하고 확인값을 다시 만듦',
     RepairTargetKind.quantity => () {
       final String? phrase = kRepairReasonPhrases[r.originCode];
       if (phrase == null) {
         throw ArgumentError.value(r.originCode, 'originCode', '정본 정정 원인 사전 밖');
       }
-      return r.supersedes != null ? '$phrase 앞선 정정을 다시 정정' : '$phrase 수량 정정';
+      return r.supersedes != null ? '$phrase 앞서 고친 내용을 다시 정정' : '$phrase 수량 정정';
     }(),
   };
-  return r.recomputedFrom == null ? head : '$head · ${r.recomputedFrom}부터 재계산';
+  if (r.recomputedFrom == null) return head;
+  // 문장으로 끝나면 마침표로, 명사로 끝나면 가운뎃점으로 잇는다.
+  return '$head${head.endsWith('다') ? '.' : ' ·'} ${r.recomputedFrom}부터 재계산';
 }
 
 /// 한 행 → 표시 행([superseded] = 뒤 행 하나가 이 행을 대체한다).
@@ -216,8 +218,8 @@ LedgerRepairRow ledgerRepairRowOf(
     diffId: r.diffId,
     directionCode: d.wire,
     directionLabel: switch (d) {
-      RepairDirection.derivedResync => '파생 재생성 · 자동',
-      RepairDirection.canonCorrect => '정본 정정 · 승인',
+      RepairDirection.derivedResync => '사본 다시 만들기 · 자동',
+      RepairDirection.canonCorrect => '장부 정정 · 승인',
     },
     originCode: r.originCode,
     decisionId: r.decisionId,

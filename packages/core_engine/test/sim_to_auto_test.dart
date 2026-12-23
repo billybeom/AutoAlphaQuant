@@ -32,7 +32,7 @@ const SimTrialReport _warn = SimTrialReport(
   complete: true,
   needsWarning: true,
   counters: SimTrialCounters.zero,
-  headline: '체험 항목을 채웠습니다 — 월말 리밸런싱은 아직이라 경고 후 진행합니다.',
+  headline: '체험 항목을 채웠습니다. 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다.',
 );
 const SimTrialReport _open = SimTrialReport(
   started: true,
@@ -40,7 +40,7 @@ const SimTrialReport _open = SimTrialReport(
   complete: false,
   needsWarning: true,
   counters: SimTrialCounters.zero,
-  headline: '모의 체험 진행 중 — 남은 항목 1개',
+  headline: '모의 체험 진행 중, 남은 항목 1개',
 );
 
 const Map<String, String> _accounts = <String, String>{
@@ -111,7 +111,7 @@ void main() {
     expect(r.code, isNull);
     expect(r.readyToCommit, isTrue);
     expect(r.needsTrialWarning, isFalse);
-    expect(r.headline, '확정할 수 있습니다 — 확정하면 실전 관찰(주문 0)부터 시작합니다');
+    expect(r.headline, '확정할 수 있습니다. 확정하면 먼저 주문 없이 실전 계좌를 관찰합니다.');
     expect(
       <(String, GateState, String)>[
         for (final SimToAutoStepResult s in r.steps)
@@ -119,12 +119,16 @@ void main() {
       ],
       <(String, GateState, String)>[
         ('SIM_TO_AUTO_S1', GateState.pass, '체험 5항목 완료'),
-        ('SIM_TO_AUTO_S2', GateState.pass, '골든 벡터 통과'),
+        ('SIM_TO_AUTO_S2', GateState.pass, '계산 자가 검사 통과'),
         ('SIM_TO_AUTO_S3', GateState.pass, '실전 키 조회 확인'),
         ('SIM_TO_AUTO_S4', GateState.pass, '전략 4개 모두 계좌 연결'),
-        ('SIM_TO_AUTO_S5', GateState.pass, '모의 기록을 앱 밖 보관본으로 남깁니다'),
-        ('SIM_TO_AUTO_S6', GateState.pass, '생체 확인 2027-01-12 10:00'),
-        ('SIM_TO_AUTO_S7', GateState.pass, '냉각 끝 — 2027-01-14 10:00 전까지 확정하세요'),
+        ('SIM_TO_AUTO_S5', GateState.pass, '모의 기록을 앱 밖에 파일로 보관합니다'),
+        ('SIM_TO_AUTO_S6', GateState.pass, '생체 인증 2027-01-12 10:00'),
+        (
+          'SIM_TO_AUTO_S7',
+          GateState.pass,
+          '대기가 끝났습니다. 2027-01-14 10:00 전까지 확정하세요.',
+        ),
       ],
     );
     expect(r.coolingEndsAtUtc, _k('2027-01-13', 10));
@@ -143,13 +147,13 @@ void main() {
       expect(w.needsTrialWarning, isTrue);
       expect(
         w.of(SimToAutoStep.trial).label,
-        '체험 완료 — 월말 리밸런싱은 아직이라 경고 후 진행합니다',
+        '체험 완료: 월말 리밸런싱은 아직 하지 않아 경고를 확인하고 진행합니다',
       );
       final SimToAutoReport o = _judge(_facts(trial: _open));
       expect(o.of(SimToAutoStep.trial).state, GateState.block);
       expect(o.code, SimToAutoCodes.trialIncomplete);
       expect(o.needsTrialWarning, isFalse);
-      expect(o.headline, '모의 체험 확인 — 모의 체험 진행 중 — 남은 항목 1개');
+      expect(o.headline, '모의 체험 확인: 모의 체험 진행 중, 남은 항목 1개');
     });
 
     test('S2 · S3 포트 — 거짓 = 막힘 코드 · 아직 = unknown(코드 = 단계 id)', () {
@@ -188,7 +192,7 @@ void main() {
       expect(_judge(_facts(fate: null)).code, 'SIM_TO_AUTO_S5');
       final SimToAutoReport s = _judge(_facts(noSession: true));
       expect(s.code, 'SIM_TO_AUTO_S6');
-      expect(s.of(SimToAutoStep.cooling).label, '생체 확인 뒤 시작합니다');
+      expect(s.of(SimToAutoStep.cooling).label, '생체 인증 뒤 시작합니다');
       expect(s.coolingEndsAtUtc, isNull);
       expect(s.commitDeadlineUtc, isNull);
     });
@@ -200,7 +204,7 @@ void main() {
       expect(c.code, SimToAutoCodes.cooling);
       expect(
         c.of(SimToAutoStep.cooling).label,
-        '냉각 중 — 2027-01-13 10:00 이후 확정할 수 있습니다',
+        '대기 중입니다. 2027-01-13 10:00 이후 확정할 수 있습니다.',
       );
       expect(_judge(_facts(now: _k('2027-01-13', 10))).readyToCommit, isTrue);
       final SimToAutoReport x = _judge(_facts(now: _k('2027-01-14', 10)));
@@ -234,7 +238,7 @@ void main() {
       final SimToAutoReport r = _judge(f);
       expect(r.code, SimToAutoCodes.safetyBlock);
       expect(r.readyToCommit, isFalse);
-      expect(r.headline, '킬스위치 · 주문 차단 플래그가 있어 확정하지 않습니다');
+      expect(r.headline, '킬스위치나 주문 차단이 켜져 있어 확정하지 않습니다');
     }
   });
 
@@ -255,7 +259,7 @@ void main() {
       expect(b.sessionsBeforeRound, 1);
       expect(
         b.label,
-        '정기 리밸런싱 2027-02-01 전에 관찰 2거래일을 채울 수 없습니다 — 2027-02-01 09:10 뒤에 확정할 수 있습니다',
+        '정기 리밸런싱 2027-02-01 전에 관찰 2거래일을 채울 수 없습니다. 2027-02-01 09:10 뒤에 확정할 수 있습니다.',
       );
       expect(w(_k('2027-01-28', 10), 1).allowed, isTrue);
     });
@@ -281,7 +285,7 @@ void main() {
       final SimToAutoCommitWindow end = w(_k('2027-12-30', 8));
       expect(end.allowed, isFalse);
       expect(end.roundSession, isNull);
-      expect(end.label, '달력 범위 밖이라 확정하지 않습니다');
+      expect(end.label, '앱에 담긴 거래일 달력의 범위를 벗어나 확정하지 않습니다');
     });
 
     test('판정에 합쳐짐 — 단계 다 통과해도 창이 막으면 확정 불가 · 머리말 = 창 문구', () {
@@ -323,10 +327,10 @@ void main() {
       ],
       <Object?>[
         'SIM_TO_AUTO_S2',
-        '계산 자가검사',
-        '실전과 같은 계산인지 골든 벡터로 다시 확인합니다',
+        '계산 자가 검사',
+        '정답을 아는 예제를 풀어 앱의 계산이 맞는지 다시 확인합니다',
         GateState.block,
-        '골든 벡터가 맞지 않습니다 — 실전으로 옮기지 않습니다',
+        '계산 결과가 정답과 달라 실전으로 옮기지 않습니다',
         SimToAutoCodes.goldenVectorFailed,
       ],
     );

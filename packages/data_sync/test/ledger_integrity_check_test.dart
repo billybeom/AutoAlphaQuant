@@ -129,7 +129,7 @@ void main() {
           (f['set_at'], f['reason'], f['cleared_at']),
           (
             _t0.toIso8601String(),
-            '정본 자가 대조 불일치 — 2026-11-02 DAY_HASH_MISMATCH (${r.reconId})',
+            '장부 자가 대조 불일치: 2026-11-02 DAY_HASH_MISMATCH (${r.reconId})',
             null,
           ),
         );

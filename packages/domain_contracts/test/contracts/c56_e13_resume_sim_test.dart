@@ -71,12 +71,12 @@ const List<String> _new = <String>[
 /// ④ simToAuto 7단계 제목(core `mode/sim_to_auto.dart:53-77` `SimToAutoStep.title`).
 const List<String> _stepTitles = <String>[
   '모의 체험 확인',
-  '계산 자가검사',
+  '계산 자가 검사',
   '실전 키 확인',
   '계좌 연결',
   '모의 기록 처리',
-  '생체 확인',
-  '24시간 냉각',
+  '생체 인증',
+  '24시간 대기',
 ];
 
 /// ④ 경로 글자(core `mode/sim_to_auto.dart` `simToAutoPlan` `pathLabel`).
@@ -91,32 +91,32 @@ const List<String> _ladderLabels = <String>['정상', '경보', '축소 운용',
 /// 엔진 설정이 바뀌면 이 표 · 표본 2 · 생성기 `LADDER_TEXT` 를 같은 PR 에서 함께 고친다(엔진 대조 시험 = 01 §31-8 ⑥).
 const List<(String, String, String)> _ladderTexts = <(String, String, String)>[
   ('dd > -15%', '—', '정상 운용'),
-  ('dd ≤ -15%', 'dd > -13% · 20거래일 유지', '알림 · 새틀라이트 신규 진입 · 증액 중단(지금은 대상 없음)'),
+  ('dd ≤ -15%', 'dd > -13% · 20거래일 유지', '알림 · 새틀라이트 신규 매수·추가 매수 중단(지금은 대상 없음)'),
   ('dd ≤ -20%', 'dd ≥ -12% · 방향 점수 50 이상 · 20거래일 유지', '새틀라이트 × 0.5(지금은 대상 없음)'),
   (
     'dd ≤ -25%',
-    'dd ≥ -15% · BULL 3일 연속 · 20거래일 유지',
+    'dd ≥ -15% · 강세 3일 연속 · 20거래일 유지',
     '새틀라이트 0%(지금은 대상 없음) · 슬리브 A 신규 매수 정지',
   ),
   (
     'dd ≤ -35%',
-    '자동 해제 없음 — 20거래일 · SEV1 postmortem · 가족 합의 · 결정 A/B/C',
-    '신규 주문 전면 중단 · 보유 유지 · 자동 청산 없음',
+    '자동으로 풀리지 않음: 20거래일 · 사후 검토 · 가족 합의 · 재개 결정(A/B/C)',
+    '새 주문 모두 중단 · 보유 유지 · 자동 매도 없음',
   ),
 ];
 
 /// ⑥ 재개 사유 줄 — 시점 무관 12(core `resume/resume_text.dart:45-66` `resumeReevaluatedLine`).
 const Map<String, String> _fixedReasonLines = <String, String>{
-  'ADVISORY_PENDING': '안내 모드 재개 조건 결정을 기다립니다',
-  'SAFETY_STOP': '안전 정지 — 기기와 원장 검증이 먼저입니다',
-  'OBSERVING': '관찰 회차라 다음 회차에 재판정합니다',
-  'RECON_MISMATCH_REMAINS': '대사 불일치가 남아 있어 미뤄 둡니다',
-  'UNKNOWN_ORDERS_REMAIN': '결과를 모르는 주문이 남아 있어 미뤄 둡니다',
+  'ADVISORY_PENDING': '투자 안내 모드의 재개 조건이 정해지기를 기다립니다',
+  'SAFETY_STOP': '안전 정지: 기기와 장부 검증이 먼저입니다',
+  'OBSERVING': '지금은 관찰만 하므로 다음 회차에 다시 판정합니다',
+  'RECON_MISMATCH_REMAINS': '잔고 불일치가 남아 있어 미뤄 둡니다',
+  'UNKNOWN_ORDERS_REMAIN': '체결됐는지 모르는 주문이 남아 있어 미뤄 둡니다',
   'RESIDUAL_ORDERS_REMAIN': '처리 중인 주문이 남아 있어 미뤄 둡니다',
   'HUMAN_DECISION': '계절 진입은 직접 결정해야 합니다',
-  'CONSERVATIVE_DEFER': '보수 모드라 다음 정기 회차로 넘겼습니다',
+  'CONSERVATIVE_DEFER': '신중하게 운영하는 상태라 다음 정기 회차로 넘겼습니다',
   'HUMAN_SKIP': '직접 건너뛰었습니다',
-  'HUMAN_REDUCED': '직접 축소 진입을 골랐습니다',
+  'HUMAN_REDUCED': '직접 줄여서 진입을 골랐습니다',
   'HUMAN_AS_IS': '직접 그대로 진입을 골랐습니다',
   'REEVALUATION_FAILED': '재판정에 필요한 자료가 없어 미뤄 둡니다',
 };
@@ -130,21 +130,21 @@ final Map<String, RegExp> _datedReasonLines = <String, RegExp>{
 
 /// ⑦ verdict 라벨(core `resume/resume_text.dart:30-37` `resumeVerdictLabel`).
 const Map<String, String> _verdictLabels = <String, String>{
-  'EXECUTED_AS_REEVALUATED': '재판정 값으로 집행 예정',
+  'EXECUTED_AS_REEVALUATED': '다시 판정한 값으로 주문 예정',
   'EXPIRED': '만료',
   'SUPERSEDED': '대체됨',
   'BLOCKED': '차단',
-  'UNRECOVERABLE': '복구 불가',
+  'UNRECOVERABLE': '복구할 수 없음',
 };
 
 /// ⑦ 리포트 머리 꼬리(core `resume/resume_text.dart:126-137` `_tail` · 모드 → 멈춤 사유).
 const Map<String, String> _reportTails = <String, String>{
-  'RECOVERY_DRY': '관찰 회차라 발주하지 않습니다.',
-  'RECOVERY_FULL': '안전 정지 — 매매하지 않습니다.',
+  'RECOVERY_DRY': '지금은 관찰만 하므로 주문하지 않습니다.',
+  'RECOVERY_FULL': '안전 정지: 매매하지 않습니다.',
 };
 
 /// ⑦ 멈춤 사유 없음 꼬리(같은 함수 `null` 갈래).
-const String _tailExecuted = '주문은 다음 주문 회차가 냅니다.';
+const String _tailExecuted = '주문은 다음 주문 시간에 나갑니다.';
 const String _tailNothing = '새로 낼 주문은 없습니다.';
 
 /// ⑨ 엔진 ds 명령 kind 6(`local/stopped_decision_store.dart:19` · `incident_store.dart:13` · `intervention_store.dart:16` ·
@@ -284,8 +284,9 @@ String _screamingSnake(String camel) => camel
 
 /// 재개 리포트 머리(core `resume/resume_text.dart:116` `resumeHeadline` 틀).
 String _headline(int gap, ResumeCounts c, String tail) =>
-    '$gap거래일 미실행: 재판정 ${c.executed} / 만료 ${c.expired} / '
-    '대체 ${c.superseded} / 차단 ${c.blocked} / 복구 불가 ${c.unrecoverable}. $tail';
+    '$gap거래일 미실행: 재판정 ${c.executed} / 만료 ${c.expired} / 대체 '
+    '${c.superseded} / 차단 ${c.blocked} / 복구할 수 없음 '
+    '${c.unrecoverable}. $tail';
 
 /// ⑮ `executions.fill_origin` CHECK 값 — [file] 판.
 Set<String> _fillOriginValues(LedgerFile file, String raw) => <String>{
@@ -635,7 +636,7 @@ void main() {
       for (final String path in _gates) {
         final ResumeGateVm vm = ResumeGateVm.fromJson(_vm(path));
         expect(
-          RegExp(r'^[0-9]+거래일 미실행 — .+$').hasMatch(vm.modeLabel),
+          RegExp(r'^[0-9]+거래일 미실행: .+$').hasMatch(vm.modeLabel),
           isTrue,
           reason: path,
         );
@@ -747,7 +748,7 @@ void main() {
           reason: path,
         );
         expect(
-          r.modeLabel.startsWith('${r.gapTradingDays}거래일 미실행 — '),
+          r.modeLabel.startsWith('${r.gapTradingDays}거래일 미실행: '),
           isTrue,
           reason: path,
         );

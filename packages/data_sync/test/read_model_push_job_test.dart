@@ -763,7 +763,7 @@ void main() {
                 asOf: <String, Object?>{'label': 'x'},
                 emptyKind: EmptyKind.noData,
                 filteredEmptyLabel: '조건에 맞는 기록이 없습니다',
-                scopeEmptyLabel: '이 회차에 묶인 기록이 없습니다',
+                scopeEmptyLabel: '이 회차의 기록이 없습니다',
               ),
               _env(ReadModelListCodes.ledgerWatchOpenDiffs),
             ],
@@ -776,7 +776,7 @@ void main() {
             r['list_code'] == ReadModelListCodes.journalWatchTimeline,
       );
       expect(j['filtered_empty_label'], '조건에 맞는 기록이 없습니다');
-      expect(j['scope_empty_label'], '이 회차에 묶인 기록이 없습니다');
+      expect(j['scope_empty_label'], '이 회차의 기록이 없습니다');
       final Map<String, Object?> d = env.firstWhere(
         (Map<String, Object?> r) =>
             r['list_code'] == ReadModelListCodes.ledgerWatchOpenDiffs,
@@ -1121,7 +1121,7 @@ void main() {
           ReadModelSnapshot(
             rows: <ReadModelRowInput>[_watchdog(RunMode.live)],
             envelopes: <ReadModelEnvelopeDraft>[
-              envelope(journalList, label: '워치독'),
+              envelope(journalList, label: '작업 감시'),
             ],
           ),
         ),
@@ -1163,7 +1163,7 @@ void main() {
       final _Pusher ok = _Pusher();
       await job(ok, both()).run(deviceId: 'd', epoch: 3);
       expect(envelopesSent(ok), <(Object?, Object?, Object?)>[
-        ('LIVE', journalList, '워치독'),
+        ('LIVE', journalList, '작업 감시'),
         ('SIM_BROKER', journalList, '알림'),
       ], reason: '둘 다 감 = 뒤 것 하나(전과 같다)');
     },

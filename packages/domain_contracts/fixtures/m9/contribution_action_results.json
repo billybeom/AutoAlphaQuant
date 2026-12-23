@@ -26,7 +26,7 @@
       "action_run_id": "ar_s13_02",
       "id": "SETTINGS_CONTRIBUTION_UPDATE",
       "level": "BLOCKED",
-      "headline": "생체 확인이 없어 바꾸지 않았습니다.",
+      "headline": "생체 인증이 없어 바꾸지 않았습니다.",
       "reason_code": "BIOMETRIC_UNAVAILABLE",
       "handoff_route": null,
       "retryable": false

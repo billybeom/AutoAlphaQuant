@@ -655,12 +655,12 @@ void main() {
           (
             'cmd_a',
             'RECEIVED',
-            '접수됨 — 2026-09-02 10:40 보관 확정 · 같은 명령의 원문이 다시 들어오면 처리합니다',
+            '접수됨: 2026-09-02 10:40 보관 확정 · 같은 요청이 다시 들어오면 처리합니다',
           ),
           (
             'cmd_b',
             'RECEIVED',
-            '접수됨 — 2026-09-02 10:40 보관 확정 · 같은 명령의 원문이 다시 들어오면 처리합니다',
+            '접수됨: 2026-09-02 10:40 보관 확정 · 같은 요청이 다시 들어오면 처리합니다',
           ),
         ],
       );
@@ -758,7 +758,7 @@ void main() {
             'SELECT reason FROM trading_block WHERE flag_id = ?',
             <Object?>[FlagIds.adviceLedgerUnverified],
           ).single['reason'],
-          '미처리 갭 7거래일 — 강등 문턱 3거래일 이상',
+          '안내를 기록하지 않은 지 7거래일 · 3거래일부터 신뢰 등급이 내려갑니다',
         );
         expect(refresh(3), isFalse);
       },

@@ -75,8 +75,8 @@
           "crosses_closed_period": false
         },
         "cost_source": "BROKER",
-        "cost_source_label": "브로커 원장",
-        "origin_label": "브로커 체결",
+        "cost_source_label": "증권사 기록",
+        "origin_label": "증권사 체결",
         "detail_deep_link": "aaq://journal/decision/d_20260824_c_16_re",
         "as_of": {
           "observed_at": "2026-08-24T09:30:00Z",
@@ -105,12 +105,12 @@
           "tone": "NEUTRAL",
           "occurred_at_text": "08-24 08:53",
           "detail_lines": [
-            "의도 i_0016 · 150주 매수"
+            "주문 계획 i_0016 · 150주 매수"
           ]
         },
         {
           "stage_code": "BROKER_ORDER",
-          "stage_label": "브로커 주문",
+          "stage_label": "증권사 주문",
           "state_label": "완료",
           "tone": "NEUTRAL",
           "occurred_at_text": "08-24 14:20",
@@ -135,16 +135,16 @@
           "tone": "NEUTRAL",
           "occurred_at_text": "08-24 18:10",
           "detail_lines": [
-            "원장 반영 · 확정"
+            "장부 반영 · 확정"
           ]
         },
         {
           "stage_code": "JOURNAL",
-          "stage_label": "저널",
+          "stage_label": "일지",
           "state_label": "대상 아님",
           "tone": "NEUTRAL",
           "detail_lines": [
-            "규칙대로 집행된 거래입니다"
+            "규칙대로 체결된 거래입니다"
           ]
         }
       ],
@@ -235,8 +235,8 @@
             "crosses_closed_period": false
           },
           "cost_source": "BROKER",
-          "cost_source_label": "브로커 원장",
-          "origin_label": "브로커 체결",
+          "cost_source_label": "증권사 기록",
+          "origin_label": "증권사 체결",
           "detail_deep_link": "aaq://journal/decision/d_20260824_c_16_re",
           "as_of": {
             "observed_at": "2026-08-24T09:30:00Z",
@@ -249,10 +249,10 @@
         }
       ],
       "parent_link": {
-        "label": "원행 보기",
+        "label": "원래 기록 보기",
         "deep_link": "aaq://journal/decision/d_20260824_c_16"
       },
-      "journal_state_label": "규칙대로 — 저널 대상이 아닙니다",
+      "journal_state_label": "규칙대로: 일지 대상이 아닙니다",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

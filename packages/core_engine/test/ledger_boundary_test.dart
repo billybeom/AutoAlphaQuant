@@ -164,7 +164,7 @@ void main() {
         expect(v.firstBadDate, '2026-11-12');
         expect(
           v.headline,
-          '지난 기록이 스탬프와 다릅니다(2026-11-12 · ${r.code}) — 정정 마법사에서 원인을 고르십시오.',
+          '지난 기록이 마감 때의 확인값과 다릅니다(2026-11-12 · ${r.code}): 정정 마법사에서 원인을 고르세요.',
         );
       }
     },
@@ -187,7 +187,10 @@ void main() {
         daysChecked: 0,
       ),
     );
-    expect(v.headline, startsWith('지난 기록이 스탬프와 다릅니다(날 모름 · ATTRIBUTION)'));
+    expect(
+      v.headline,
+      startsWith('지난 기록이 마감 때의 확인값과 다릅니다(날짜 모름 · ATTRIBUTION)'),
+    );
   });
 
   test('🔴 통과 × 아카이브 BEHIND · IN_SYNC · EMPTY · REBASED · 모름 = CLEAN', () {
@@ -260,7 +263,7 @@ void main() {
       expect(v.headline, isNot(contains('DRY_RUN')));
       expect(v.headline, isNot(matches(RegExp(r'\d원'))));
     }
-    expect(kBoundaryX1Headline, contains('자동으로 다시 켜지 않습니다'));
+    expect(kBoundaryX1Headline, contains('자동으로 다시 시작하지 않습니다'));
   });
 
   test('사유 글자 8 · 길 3', () {

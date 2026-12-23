@@ -568,7 +568,10 @@ void main() {
     expect((res.reasonCode, res.level), (null, UiLevel.ok));
     // 🆕 미결 243 ⓑ(R276 · K350) — 대화상자 = «실전 전환 시작»(서약 글자 아님).
     expect(asked, <BiometricPurpose>[BiometricPurpose.handoverStart]);
-    expect(res.headline, startsWith('생체 확인 완료 — 24시간 냉각 뒤 2027-01-09 12:00부터'));
+    expect(
+      res.headline,
+      startsWith('생체 인증을 마쳤습니다. 24시간이 지난 뒤 2027-01-09 12:00부터'),
+    );
     expect(liveFile(), isTrue);
     final Database live = files.liveIfExists()!;
     final List<Map<String, Object?>> rows = <Map<String, Object?>>[
@@ -952,7 +955,7 @@ void main() {
         (r.reasonCode, r.level, r.handoffRoute),
         (null, UiLevel.ok, AppRoutes.settingsOperations),
       );
-      expect(r.headline, startsWith('실전 자동 매매로 옮겼습니다 — 계좌 2곳'));
+      expect(r.headline, startsWith('실전 자동 매매로 옮겼습니다. 계좌 2곳'));
       expect(liveRuns(), 1);
       expect(
         files

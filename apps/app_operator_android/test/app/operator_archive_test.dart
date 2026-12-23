@@ -235,7 +235,7 @@ void main() {
       final OperatorBackup b = OperatorBackup(r, upload: a);
       addTearDown(b.dispose);
       final BackupVm vm = await screen(r, b);
-      expect(vm.lastBackupText, '마지막 백업 01-14 07:20 · 바깥 저장소에 올림');
+      expect(vm.lastBackupText, '마지막 백업 01-14 07:20 · 외부 저장소에 올림');
       expect(vm.level, UiLevel.ok);
       expect(vm.noticeText, BackupScreenTexts.uploadedNotice);
       expect(vm.runAction?.id, SettingsActionId.backupRunNow);
@@ -273,7 +273,7 @@ void main() {
     expect(carried, hasLength(2));
     expect(b.revision.value, before + 1);
     final BackupVm vm = await screen(r, b);
-    expect(vm.lastBackupText, '마지막 백업 01-14 07:25 · 바깥 저장소에 올림');
+    expect(vm.lastBackupText, '마지막 백업 01-14 07:25 · 외부 저장소에 올림');
     expect(vm.points, hasLength(1));
   });
 
@@ -328,7 +328,7 @@ void main() {
     expect(remote.messages, isEmpty);
     final BackupVm vm = await screen(r, b);
     expect(vm.level, UiLevel.watch);
-    expect(vm.lastBackupText, '마지막 백업 01-14 07:20 · 바깥 저장소에 못 올림');
+    expect(vm.lastBackupText, '마지막 백업 01-14 07:20 · 외부 저장소에 못 올림');
   });
 
   test('③ 못 올림 = 전송 실패 · 연결 없음 → WATCH(지점은 이 폰에)', () async {

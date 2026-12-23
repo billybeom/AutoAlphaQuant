@@ -29,7 +29,7 @@ const String kSupabaseStampCheck = 'derived_supabase';
 /// 스탬프를 보내지 않은 까닭.
 enum SupabaseStampSkip {
   /// 정본 무결성 깃발이 열려 있다.
-  integrity('무결성'),
+  integrity('장부 점검'),
 
   /// 원격 사본 FORK(끈적).
   fork('FORK'),

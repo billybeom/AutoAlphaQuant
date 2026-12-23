@@ -236,7 +236,7 @@ void main() {
         'REB-MONTHLY-2026-07-31',
       ],
     );
-    expect(r.rows[1].statusLabel, '접수 — 체결 대기');
+    expect(r.rows[1].statusLabel, '접수: 체결 대기');
     expect(r.rows[1].priceText, '시장가');
     expect(r.rows[2].reasons.single.code, 'KILL_SWITCH');
     // 🔴 원장 한 파일 = 그 파일의 행 전부 — 모드로 거르지 않는다.
@@ -315,7 +315,7 @@ void main() {
     );
     expect(
       (j.journalStateLabel, j.body!.writtenAtText, j.body!.note),
-      ('저널 작성됨', '2026-08-03 09:05 작성', null),
+      ('일지 작성됨', '2026-08-03 09:05 작성', null),
     );
     expect(() => src().decisionDetail('none'), throwsA(isA<StateError>()));
     final JournalRebalanceScope s = src().rebalanceScope(
@@ -471,7 +471,7 @@ void main() {
     expect(c.journal!.writtenAtText, '2026-08-11 13:55 작성');
     expect(
       c.questions.last.evidenceText,
-      '저널 작성 2026-08-11 13:55 · 주문 2026-08-11 14:39',
+      '일지 작성 2026-08-11 13:55 · 주문 2026-08-11 14:39',
     );
     expect(on(live, RunMode.live).blindReviewCard('D28'), c);
     expect(
@@ -499,6 +499,6 @@ void main() {
     expect(r.emptyLabel, startsWith('아직 기록된 거래가 없습니다'));
     expect(src().rangePresets().last.from, const TradeDate('2026-08-31'));
     expect(src().badges(), isEmpty);
-    expect(src().unknownBoard().emptyLabel, '미해소 건이 없습니다');
+    expect(src().unknownBoard().emptyLabel, '확인할 주문이 없습니다');
   });
 }

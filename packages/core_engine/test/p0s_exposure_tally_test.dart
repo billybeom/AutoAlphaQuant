@@ -56,10 +56,10 @@ void main() {
       expect(t.krwLowDays, 1);
       expect(t.unmeasuredDays, 3);
       expect(t.unmeasured[0], ('2026-07-01', '평가 행 없음'));
-      expect(t.unmeasured[1], ('2026-07-02', '계측 없음'));
+      expect(t.unmeasured[1], ('2026-07-02', '측정값 없음'));
       expect(t.unmeasured[2].$1, '2026-07-03');
       expect(t.unmeasured[2].$2, contains('종가 없음'));
-      expect(t.line, '307 초과 1/4일 · 원화 유동성 밑 1일 · 계측 없음 3일');
+      expect(t.line, '307 초과 1/4일 · 원화 유동성 밑 1일 · 측정값 없음 3일');
     });
 
     test('문턱 = 설정 값(기준선을 올리면 덜 센다)', () {
@@ -86,7 +86,7 @@ void main() {
         setup: setup,
       );
       expect(t.tradingDays, 0);
-      expect(t.line, '307 초과 0/0일 · 원화 유동성 밑 0일 · 계측 없음 0일');
+      expect(t.line, '307 초과 0/0일 · 원화 유동성 밑 0일 · 측정값 없음 0일');
     });
   });
 

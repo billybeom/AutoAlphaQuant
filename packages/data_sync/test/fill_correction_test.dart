@@ -520,7 +520,7 @@ void main() {
         storedLedgerRepairs(db)
             .firstWhere((StoredLedgerRepair s) => s.repairId == 'rp-2'),
       ),
-      startsWith('잘못 기록된 체결을 바로잡아 앞선 정정을 다시 정정'),
+      startsWith('잘못 기록된 체결을 바로잡아 앞서 고친 내용을 다시 정정'),
     );
   });
 

@@ -70,7 +70,7 @@ void main() {
     expect(s.signalMatchText, '신호 일치 판정 보류');
     expect(s.streakText, '규칙 준수 판정 보류');
     // 신뢰 시각 = 아직 없음(Supabase 리스 전) → 엔진 문장.
-    expect(s.discretionBudgetText, '재량 예산 — 신뢰 시각 확인 중');
+    expect(s.discretionBudgetText, '재량 예산: 정확한 시각 확인 중');
     expect(s.nextRebalanceDDayText, 'D-13');
     final ListResult<OpsRhythmRow> rhythm = await r.watchRhythm().first;
     expect(s.upcoming, rhythm.rows.take(3).toList());

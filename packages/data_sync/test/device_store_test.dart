@@ -691,10 +691,10 @@ void main() {
     test('비종단 접수증도 저장된다 — 다시 열어도 · 새 구독 첫 값 = 마지막 접수증', () async {
       await _enqueue(rig.queue, 'c1');
       await rig.queue.applyReceipt(
-        _receipt('c1', CommandState.received, label: '엔진 수신'),
+        _receipt('c1', CommandState.received, label: '앱 수신'),
       );
       await rig.reopen();
-      expect((await rig.queue.receiptOf('c1'))!.stateLabel, '엔진 수신');
+      expect((await rig.queue.receiptOf('c1'))!.stateLabel, '앱 수신');
       final _Watch w = _Watch(rig.queue.watchCommand('c1'));
       await _settle();
       expect(w.states, <CommandState>[CommandState.received]);

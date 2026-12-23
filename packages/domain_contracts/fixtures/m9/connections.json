@@ -17,11 +17,11 @@
       "rows": [
         {
           "target": "SUPABASE",
-          "label": "미러(Supabase)",
+          "label": "원격 사본(Supabase)",
           "status_code": "LAGGED",
           "status_label": "일부 지연",
           "last_ok_text": "2분 전에 성공",
-          "detail_line": "9개 표 중 1개 지연 — 보유현황",
+          "detail_line": "9개 표 중 1개 지연: 보유현황",
           "level": "WATCH",
           "actions": [
             { "id": "CONNECTION_TEST", "args": { "target": "SUPABASE" }, "label": "연결 테스트" },
@@ -32,7 +32,7 @@
         },
         {
           "target": "GITHUB_ARCHIVE",
-          "label": "아카이브(GitHub)",
+          "label": "기록 저장소(GitHub)",
           "status_code": "FAILED",
           "status_label": "올리기 실패",
           "last_ok_text": "어제 23:40에 마지막으로 성공",
@@ -68,8 +68,8 @@
               },
               { "code": "KAKAO", "label": "카카오톡", "selected": true, "select_action": null }
             ],
-            "capability_notice": "카카오톡은 보내기만 됩니다. 메시지로 자동 매매를 멈출 수 없으니, 멈출 때는 앱의 정지 버튼이나 웹 화면을 쓰십시오.",
-            "token_badge_text": "카카오 연결 만료 3일 전 — 다시 연결해 주세요",
+            "capability_notice": "카카오톡은 보내기만 됩니다. 메시지로 자동 매매를 멈출 수 없으니, 멈출 때는 앱의 정지 버튼이나 웹 화면을 쓰세요.",
+            "token_badge_text": "카카오 연결 만료 3일 전: 다시 연결해 주세요",
             "watchdog_channel_line": "생존 신호 경보는 이 선택과 따로 텔레그램이나 이메일로 갑니다."
           }
         },
@@ -79,7 +79,7 @@
           "status_code": "FAILED",
           "status_label": "신호 끊김",
           "last_ok_text": "3시간 전에 마지막 수신",
-          "detail_line": "체크 6개 중 1개 유예 초과",
+          "detail_line": "감시 항목 6개 중 1개 신호 끊김",
           "level": "BLOCKED",
           "actions": [],
           "route": "aaq://ops/watchdog",

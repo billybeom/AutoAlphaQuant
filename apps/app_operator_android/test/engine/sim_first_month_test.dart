@@ -613,7 +613,7 @@ void main() {
             candidateId: before.candidates.single.candidateId,
             reason: '첫 승인',
             rollbackMethod: '이전 설정으로',
-            rationaleBefore: '모의 개시',
+            rationaleBefore: '모의 시작',
             expectedOutcome: '실전 기동 조건',
             ruleCited: '03 §6-4',
           ),

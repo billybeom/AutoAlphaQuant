@@ -103,7 +103,7 @@ void main() {
       expect(<String, Object?>{...now, 'list_notice': null}, base);
       final DeviceListNotice n = DeviceAccessVm.fromJson(now).listNotice!;
       expect(n.level, UiLevel.act);
-      expect(n.text, matches(RegExp(r'\d\d-\d\d \d\d:\d\d 에 읽은 것입니다')));
+      expect(n.text, matches(RegExp(r'\d\d-\d\d \d\d:\d\d에 읽은 것입니다')));
     });
 
     test('C-87 ⑤ 글자 — 못 읽었다 + 할 일 · 합쇼체 끝 · 줄표 · 코드 0 · 기준 고지에는 실패 글자 0', () {

@@ -430,13 +430,13 @@ void main() {
           ],
         ),
       );
-      expect(vm.headline, '정정할 대상 3건 — 하나를 고르십시오');
+      expect(vm.headline, '정정할 대상 3건: 하나를 고르세요');
       expect(
         vm.targetLinks.map((LinkAction l) => (l.label, l.deepLink)),
         <(String, String)>[
-          ('체결 차이 — 08-29 탐지', 'aaq://x5/repair-wizard/ld-c'),
-          ('체결 차이 — 08-28 탐지 · A 문장', 'aaq://x5/repair-wizard/ld-a'),
-          ('체결 차이 — 08-28 탐지 · B 문장', 'aaq://x5/repair-wizard/ld-b'),
+          ('체결 차이: 08-29 탐지', 'aaq://x5/repair-wizard/ld-c'),
+          ('체결 차이: 08-28 탐지 · A 문장', 'aaq://x5/repair-wizard/ld-a'),
+          ('체결 차이: 08-28 탐지 · B 문장', 'aaq://x5/repair-wizard/ld-b'),
         ],
       );
       _invariants(vm, 'order');
@@ -451,7 +451,7 @@ void main() {
       );
       expect(
         (vm.headline, vm.level),
-        ('정정할 대상 1건 — 이 앱에서는 열 수 없습니다', UiLevel.watch),
+        ('정정할 대상 1건: 이 앱에서는 열 수 없습니다', UiLevel.watch),
       );
       expect(vm.targetLinks, isEmpty);
       expect(vm.historyLink, isNotNull);
@@ -536,7 +536,7 @@ void main() {
       );
       expect(
         (r.headline, r.doneLabel),
-        (RepairWizardTexts.doneResolved, '해소됨'),
+        (RepairWizardTexts.doneResolved, '해결됨'),
       );
       expect(r.diff, isNotNull);
       final RepairWizardVm a = target(
@@ -544,7 +544,7 @@ void main() {
       );
       expect(
         (a.headline, a.doneLabel),
-        (RepairWizardTexts.doneAccepted, '받아들임'),
+        (RepairWizardTexts.doneAccepted, '차이 인정'),
       );
       _invariants(r, 'resolved');
       _invariants(a, 'accepted');
@@ -611,7 +611,7 @@ void main() {
           sessions: <InterventionState>[_session('x5:ld_0001:1', 1)],
         ),
       );
-      expect(vm.headline, '정정 마찰 2단계 — 카드 · 서약 다시 읽기');
+      expect(vm.headline, '정정 2단계: 카드 · 서약 다시 읽기');
       expect(vm.stages[1].lines, <String>['서약 하나', '서약 둘', '서약 셋']);
       expect(
         vm.stages[1].actions.map((SafetyActionCall a) => a.args['outcome']),
@@ -657,7 +657,7 @@ void main() {
         (r4.stateLabel, r4.level),
         (RepairWizardTexts.cooling, UiLevel.watch),
       );
-      expect(r4.lines, <String>['09-01 16:00 부터']);
+      expect(r4.lines, <String>['09-01 16:00부터']);
       expect(
         r4.actions.map((SafetyActionCall a) => a.args['outcome']),
         <String>['ABANDONED'],
@@ -778,12 +778,12 @@ void main() {
       final RepairWizardVm vm = repairWizardVmOf(f, targetId: li);
       expect(
         vm.headline,
-        startsWith('지난 기록이 스탬프와 다릅니다(2026-08-20 · FORMAT_VERSION)'),
+        startsWith('지난 기록이 마감 때의 확인값과 다릅니다(2026-08-20 · FORMAT_VERSION)'),
       );
       expect(vm.origins.map((RepairOriginChoice o) => o.originCode), <String>[
         'SCHEMA_SKEW',
       ]);
-      expect(vm.origins.single.label, '스키마 판 어긋남');
+      expect(vm.origins.single.label, '장부 버전 어긋남');
       expect(vm.stages.first.lines.first, RepairWizardTexts.ruleIntegrity);
       expect(vm.doNothingAction, isNull);
       final RepairWizardVm locked = repairWizardVmOf(
@@ -927,7 +927,7 @@ void main() {
           SafetyActionId.interventionJournal,
           'INTERVENTION_STAGE_OUT_OF_ORDER',
         ),
-        '지금은 저널 단계가 아닙니다',
+        '지금은 일지 단계가 아닙니다',
       );
       expect(
         h(SafetyActionId.interventionStep, 'INTERVENTION_STAGE_OUT_OF_ORDER'),
@@ -935,7 +935,7 @@ void main() {
       );
       expect(
         h(SafetyActionId.repairBaseline, 'REPAIR_DELTA_CHANGED'),
-        '무결성 판정이 바뀌었습니다 — 처음부터 다시 보십시오',
+        '장부 점검 결과가 바뀌었습니다. 처음부터 다시 보세요.',
       );
     });
   });
@@ -1011,7 +1011,7 @@ void main() {
             restated: true,
           ),
         ),
-        '11-02 매도 133690 3주 · 174,180.5원 · 정정본',
+        '11-02 매도 133690 3주 · 174,180.5원 · 고친 기록',
       );
       expect(repairFillLabelOf(_fill), '08-28 매수 069500 10주 · 9,850원');
     });

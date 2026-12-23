@@ -30,11 +30,11 @@ const Duration kLedgerClosedReceiptTtl = Duration(minutes: 30);
 abstract final class LedgerWriteGateTexts {
   /// 접수증 글자(«거부됨 — » 꼴 · 할 일 = 잠시 뒤 다시 · 🔴 수치 · 계좌 0).
   static const String closed =
-      '거부됨 — 실전 전환으로 이 원장이 닫혔습니다. 잠시 뒤 다시 누르면 새 원장에 적힙니다';
+      '거부됨: 실전 전환으로 이 장부가 마감되었습니다. 잠시 뒤 다시 누르면 새 장부에 기록됩니다.';
 
   /// 🆕 R279 — 동작 결과 글자(결과 headline 꼴 · 접수증과 같은 뜻 · 🔴 수치 · 계좌 0).
   static const String closedAction =
-      '실전 전환으로 이 원장이 닫혀 적지 않았습니다. 잠시 뒤 다시 누르면 새 원장에 적힙니다.';
+      '실전 전환으로 이 장부가 마감되어 기록하지 않았습니다. 잠시 뒤 다시 누르면 새 장부에 기록됩니다.';
 }
 
 /// 🆕 R279(미결 249) — 닫힌 원장 안전 동작 결과(쓰기 0 · `retryable` true · 동작 id = 부른 동작 그대로).

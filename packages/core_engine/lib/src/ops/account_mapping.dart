@@ -28,10 +28,10 @@ import 'ledger_views.dart' show kstDateText;
 const Duration kAccountMappingStaleAfter = Duration(hours: 26);
 
 /// 슬리브 미지정 한 줄(표본 문장).
-const String kSleeveUnmappedLine = '미지정 — 이 슬리브의 주문은 내지 않습니다.';
+const String kSleeveUnmappedLine = '계좌를 정하지 않았습니다. 이 슬리브의 주문은 내지 않습니다.';
 
 /// 🆕 R154 — 정한 대응표만 있고 모의 개시 판이 아직 없을 때의 한 줄.
-const String kSleevePendingLine = '모의 개시 전 — 시작하면 이 계좌로 운영합니다.';
+const String kSleevePendingLine = '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.';
 
 /// 모의 계좌 사실(금고의 모의 키 세트 · 마지막 검증).
 class PaperAccountFacts {
@@ -91,7 +91,7 @@ AccountRow _paperRow(PaperAccountFacts p) {
       kindLabel: '모의',
       maskedNumberText: '등록 전',
       checkText: '모의 키를 먼저 등록하세요(증권사 키)',
-      badgeText: '실전 매핑 대상 아님',
+      badgeText: '실전 계좌 연결 대상 아님',
       level: UiLevel.act,
     );
   }
@@ -102,7 +102,7 @@ AccountRow _paperRow(PaperAccountFacts p) {
     checkText: at == null
         ? '모의 서버 잔고 확인 기록 없음'
         : '모의 서버 잔고 확인 ${_kstShort(at)}',
-    badgeText: '실전 매핑 대상 아님',
+    badgeText: '실전 계좌 연결 대상 아님',
     level: at == null ? UiLevel.watch : UiLevel.info,
   );
 }
@@ -135,7 +135,7 @@ AccountMappingVm accountMappingVmOf(
         label: labelOf(alias),
         kindLabel: labelOf(alias),
         maskedNumberText: '등록 전',
-        checkText: '실전 키 등록 전 — 잔고를 확인할 수 없습니다',
+        checkText: '실전 키 등록 전: 잔고를 확인할 수 없습니다',
         level: UiLevel.watch,
       ),
     _paperRow(f.paper),
@@ -148,7 +148,7 @@ AccountMappingVm accountMappingVmOf(
           accountLabel: labelOf(alias),
           subbookLine:
               id == P0sStrategyIds.sleeveA && map![P0sStrategyIds.pot] == alias
-              ? 'POT 서브북도 이 계좌에서 운용합니다.'
+              ? 'POT(슬리브 A가 쉬는 동안 굴리는 돈)도 이 계좌에서 운용합니다.'
               : null,
           statusLine: pending ? kSleevePendingLine : null,
           level: pending ? UiLevel.info : UiLevel.ok,

@@ -404,7 +404,7 @@ void main() {
     await pumpEventQueue();
     final X1TicketCard card = seen.last.ticket!;
     expect(card.ticketSlotId, X1SlotIds.ticketQrDisplay);
-    expect(card.expiresText, '10:45 까지 유효');
+    expect(card.expiresText, '10:45까지 유효');
     expect('$card', isNot(contains(held.ticket.nonce)));
 
     // ③ 재발급 = 덮는다 · 저널 쓰기 0 · 화면 다시 냄.
@@ -423,7 +423,7 @@ void main() {
     expect(second.ticket.ticketId, held.ticket.ticketId);
     expect(stepRows(r), rows);
     await pumpEventQueue();
-    expect(seen.last.ticket!.expiresText, '11:30 까지 유효');
+    expect(seen.last.ticket!.expiresText, '11:30까지 유효');
 
     // 404 = 이주 SQL 전 글자 · 티켓 그대로.
     retire.next = const LeaseRpcResult.failed(
@@ -443,7 +443,7 @@ void main() {
       r,
       plan: fresh,
     ).watchPlanWizard().first;
-    expect(again.ticket!.expiresText, '10:45 까지 유효');
+    expect(again.ticket!.expiresText, '10:45까지 유효');
     expect(again.ticket!.ticketSlotId, X1SlotIds.ticketQrDisplay);
   });
 

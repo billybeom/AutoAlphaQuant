@@ -31,11 +31,11 @@ abstract final class GithubArchiveFieldLabels {
   static const String paste = '붙여넣기';
 
   /// 클립보드 비었음.
-  static const String clipboardEmpty = '클립보드가 비어 있습니다 — 값을 복사한 뒤 다시 누르세요.';
+  static const String clipboardEmpty = '클립보드가 비어 있습니다. 값을 복사한 뒤 다시 누르세요.';
 
   /// 안내(늘).
   static const String guide =
-      '값은 붙여넣기로만 받습니다 · 클립보드는 60초 뒤 비웁니다 · 저장은 «연결 확인» 이 통과한 뒤에만 합니다.';
+      '값은 붙여넣기로만 입력할 수 있습니다. 복사한 값은 60초 뒤 클립보드에서 지웁니다. «연결 확인»에 성공해야 저장됩니다.';
 }
 
 /// 칸 둘.

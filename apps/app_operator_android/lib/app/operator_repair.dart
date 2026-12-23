@@ -183,7 +183,7 @@ class OperatorRepairActions {
     String digest,
     InterventionJournalSubmission s,
   ) {
-    final OperatorView v = _view('사전 저널');
+    final OperatorView v = _view('사전 일지');
     final InterventionStepResult r =
         SqliteInterventionStore(
           v.db,

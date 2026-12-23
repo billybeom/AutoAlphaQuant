@@ -18,7 +18,7 @@ import 'navigation/app_links.dart';
 /// `V-01` 고정 글자.
 abstract final class ViewerPairingText {
   /// 스캔 전 머리(`PairingVm.headline` · `result` null).
-  static const String waiting = '운영 폰에 뜬 QR 코드를 비추십시오.';
+  static const String waiting = '운영 폰에 뜬 QR 코드를 비추세요.';
 
   /// 결과가 있을 때의 머리(`PairingVm.headline`).
   static const String title = '조회 전용 기기 연결';
@@ -32,17 +32,17 @@ abstract final class ViewerPairingText {
   /// 모르는 코드.
   static const String unknown = '연결하지 못했습니다. $_again';
 
-  static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+  static const String _again = '운영 폰에서 QR 코드를 새로 띄워 비추세요.';
 
   static const String _same =
-      '같은 QR 코드를 다시 비추십시오. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추십시오.';
+      '같은 QR 코드를 다시 비추세요. 쓸 수 없는 코드라고 나오면 운영 폰에서 QR 코드를 새로 띄워 비추세요.';
 
   static const String _broken = '연결 코드가 온전하지 않습니다. $_again';
 
   static const String _secret =
-      '연결 코드에 앱이 받지 않는 비밀 키가 있어 쓰지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하십시오.';
+      '연결 코드에 앱에서 쓰면 안 되는 비밀 키가 들어 있어 연결하지 않았습니다. 운영 폰의 Supabase 연결에서 공개 키를 확인하세요.';
 
-  static const String _unread = '서버의 답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
+  static const String _unread = '서버의 응답을 읽지 못해 결과를 확인하지 못했습니다. 잠시 뒤 $_same';
 
   /// 성공 결과 — 다음 링크는 이때만(K27).
   static PairingResult ok() => const PairingResult(
@@ -79,20 +79,20 @@ abstract final class ViewerPairingText {
         ),
         PairingRpcResultCodes.deviceNotEligible: (
           UiLevel.blocked,
-          '이 기기는 이 연결 코드로 연결할 수 없습니다. 운영 폰의 기기 목록을 확인하십시오.',
+          '이 기기는 이 연결 코드로 연결할 수 없습니다. 운영 폰의 기기 목록을 확인하세요.',
         ),
         OnboardingResultCodes.pairingTokenRevoked: (
           UiLevel.blocked,
-          '폐기된 연결 코드입니다. 운영 폰에서 새로 발급하십시오.',
+          '폐기된 연결 코드입니다. 운영 폰에서 새로 발급하세요.',
         ),
         // ── QR 을 읽지 못했다(망에 가지 않았다) ──
         PairingQrResultCodes.notRecognized: (
           UiLevel.act,
-          '이 앱의 연결 코드가 아닙니다. 운영 폰에 뜬 QR 코드를 비추십시오.',
+          '이 앱의 연결 코드가 아닙니다. 운영 폰에 뜬 QR 코드를 비추세요.',
         ),
         PairingQrResultCodes.versionUnsupported: (
           UiLevel.act,
-          '이 앱이 읽지 못하는 판의 연결 코드입니다. 두 기기의 앱을 모두 최신으로 맞추십시오.',
+          '이 앱에서 읽을 수 없는 버전의 연결 코드입니다. 두 기기의 앱을 모두 최신으로 맞추세요.',
         ),
         PairingQrResultCodes.invalid: (UiLevel.act, _broken),
         SupabaseInputResultCodes.empty: (UiLevel.act, _broken),
@@ -104,13 +104,13 @@ abstract final class ViewerPairingText {
         // ── 답을 받지 못했거나 믿을 답이 아니다 ──
         SupabaseTimeResultCodes.network: (
           UiLevel.watch,
-          '인터넷에 닿지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
+          '인터넷에 연결되지 않아 결과를 확인하지 못했습니다. 연결을 확인한 뒤 $_same',
         ),
         SupabaseTimeResultCodes.server: (UiLevel.watch, _unread),
         SupabaseTimeResultCodes.badResponse: (UiLevel.watch, _unread),
         SupabaseAuthResultCodes.rateLimited: (
           UiLevel.watch,
-          '요청이 잦아 서버가 받지 않았습니다. 잠시 뒤 $_same',
+          '요청이 너무 잦아 서버가 거절했습니다. 잠시 뒤 $_same',
         ),
         SupabaseTimeResultCodes.unauthorized: (
           UiLevel.act,

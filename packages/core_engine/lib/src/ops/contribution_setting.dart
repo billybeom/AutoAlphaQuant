@@ -167,8 +167,8 @@ String _monthDayText(String ymd) =>
 /// 12%-등가 대비 한 줄(R54 J4).
 String contributionEquivalentNoteText(Decimal amount, ContributionConfig cfg) =>
     amount >= cfg.equivalentAmount
-    ? '12% 등가 납입액 대비 충족합니다.'
-    : '12% 등가 납입액 대비 부족합니다.';
+    ? '연 12% 수익과 같은 효과를 내는 납입액을 채웠습니다.'
+    : '연 12% 수익과 같은 효과를 내는 납입액보다 적습니다.';
 
 /// 연금 한도와의 관계 한 줄(R54 J4) — 0원 = null(비교할 것이 없다).
 String? contributionPensionLimitNoteText(
@@ -178,10 +178,10 @@ String? contributionPensionLimitNoteText(
   if (amount <= Decimal.zero) return null;
   final Decimal year = amount * Decimal.fromInt(12);
   if (year > cfg.pensionAnnualLimit) {
-    return '월 납입을 1년 모으면 ${wonText(year)}으로 연 합산 납입한도(${wonText(cfg.pensionAnnualLimit)})를 넘습니다 — 넘는 몫은 연금 계좌에 넣을 수 없습니다.';
+    return '월 납입을 1년 모으면 ${wonText(year)}으로 연 합산 납입한도(${wonText(cfg.pensionAnnualLimit)})를 넘습니다. 넘는 몫은 연금 계좌에 넣을 수 없습니다.';
   }
   if (year > cfg.taxCreditBand) {
-    return '월 납입을 1년 모으면 ${wonText(year)}으로 세액공제 대상 구간(${wonText(cfg.taxCreditBand)})을 넘습니다 — 넘는 몫은 공제되지 않습니다.';
+    return '월 납입을 1년 모으면 ${wonText(year)}으로 세액공제 대상 구간(${wonText(cfg.taxCreditBand)})을 넘습니다. 넘는 몫은 공제되지 않습니다.';
   }
   return '월 납입만으로는 연 합산 납입한도에 닿지 않습니다.';
 }

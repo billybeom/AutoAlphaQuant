@@ -47,7 +47,7 @@
             "reasons": [
               {
                 "code": "BROKER_ERROR",
-                "label": "브로커 응답이 확인되지 않았습니다",
+                "label": "증권사 응답이 확인되지 않았습니다",
                 "tone": "CAUTION",
                 "detail_deep_link": "handbook://unknown/resolve"
               }
@@ -76,7 +76,7 @@
             },
             "cost_source": "ESTIMATED",
             "cost_source_label": "추정치",
-            "origin_label": "브로커 체결",
+            "origin_label": "증권사 체결",
             "detail_deep_link": "aaq://journal/decision/d_20260807_c_u1",
             "as_of": {
               "observed_at": "2026-08-21T09:30:00Z",
@@ -93,7 +93,7 @@
               "step_id": "RECORDED",
               "order": 1,
               "title": "기록됨",
-              "why_line": "결과를 모르는 주문으로 기록했습니다",
+              "why_line": "체결 여부를 모르는 주문으로 기록했습니다",
               "state": "PASS",
               "state_label": "완료"
             },
@@ -101,30 +101,30 @@
               "step_id": "QUERY_PENDING",
               "order": 2,
               "title": "조회 대기",
-              "why_line": "다음 배치에서 브로커에 체결 여부를 묻습니다",
+              "why_line": "다음 작업 때 증권사에 체결 여부를 조회합니다",
               "state": "UNKNOWN",
               "state_label": "진행 중"
             },
             {
               "step_id": "BROKER_CONFIRMED",
               "order": 3,
-              "title": "브로커 확인",
-              "why_line": "브로커 답으로 체결·미체결을 확정합니다",
+              "title": "증권사 확인",
+              "why_line": "증권사 조회 결과로 체결 여부를 확정합니다",
               "state": "NOT_APPLICABLE",
               "state_label": "대기"
             },
             {
               "step_id": "RESOLVED",
               "order": 4,
-              "title": "해소",
-              "why_line": "원장에 반영하고 이 종목의 주문 차단을 풉니다",
+              "title": "해결",
+              "why_line": "장부에 반영하고 이 종목의 주문 차단을 풉니다",
               "state": "NOT_APPLICABLE",
               "state_label": "대기"
             }
           ],
           "emphasized": true,
           "escalation_link": {
-            "label": "장기 미해소 안내 보기",
+            "label": "오래 확인되지 않은 주문 안내 보기",
             "deep_link": "aaq://m5/block-board"
           }
         },
@@ -154,7 +154,7 @@
             "reasons": [
               {
                 "code": "BROKER_ERROR",
-                "label": "브로커 응답이 확인되지 않았습니다",
+                "label": "증권사 응답이 확인되지 않았습니다",
                 "tone": "CAUTION",
                 "detail_deep_link": "handbook://unknown/resolve"
               }
@@ -184,7 +184,7 @@
             },
             "cost_source": "ESTIMATED",
             "cost_source_label": "추정치",
-            "origin_label": "브로커 체결",
+            "origin_label": "증권사 체결",
             "detail_deep_link": "aaq://journal/decision/d_20260821_a_15",
             "as_of": {
               "observed_at": "2026-08-21T09:30:00Z",
@@ -202,7 +202,7 @@
               "step_id": "RECORDED",
               "order": 1,
               "title": "기록됨",
-              "why_line": "결과를 모르는 주문으로 기록했습니다",
+              "why_line": "체결 여부를 모르는 주문으로 기록했습니다",
               "state": "PASS",
               "state_label": "완료"
             },
@@ -210,23 +210,23 @@
               "step_id": "QUERY_PENDING",
               "order": 2,
               "title": "조회 대기",
-              "why_line": "다음 배치에서 브로커에 체결 여부를 묻습니다",
+              "why_line": "다음 작업 때 증권사에 체결 여부를 조회합니다",
               "state": "UNKNOWN",
               "state_label": "진행 중"
             },
             {
               "step_id": "BROKER_CONFIRMED",
               "order": 3,
-              "title": "브로커 확인",
-              "why_line": "브로커 답으로 체결·미체결을 확정합니다",
+              "title": "증권사 확인",
+              "why_line": "증권사 조회 결과로 체결 여부를 확정합니다",
               "state": "NOT_APPLICABLE",
               "state_label": "대기"
             },
             {
               "step_id": "RESOLVED",
               "order": 4,
-              "title": "해소",
-              "why_line": "원장에 반영하고 이 종목의 주문 차단을 풉니다",
+              "title": "해결",
+              "why_line": "장부에 반영하고 이 종목의 주문 차단을 풉니다",
               "state": "NOT_APPLICABLE",
               "state_label": "대기"
             }
@@ -234,7 +234,7 @@
           "emphasized": false
         }
       ],
-      "next_batch_notice_text": "다음 배치(18:10)에서 조회로 확정됩니다",
+      "next_batch_notice_text": "다음 작업(18:10) 때 조회해서 확정합니다",
       "as_of": {
         "observed_at": "2026-08-31T09:00:00Z",
         "trade_date": "2026-08-31",

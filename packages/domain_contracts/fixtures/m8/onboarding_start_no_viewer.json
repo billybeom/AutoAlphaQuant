@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "이 폰을 어떻게 쓸지 고르십시오.",
+      "headline": "이 폰을 어떻게 쓸지 고르세요.",
       "tracks": [
         { "track": "FRESH", "title": "처음 시작하기", "estimated_text": "약 60~90분", "deep_link": "aaq://onboarding/mode" },
         { "track": "RECONNECT", "title": "기존 계정에서 다시 시작하기", "estimated_text": "약 15분 + 대기", "deep_link": null }

@@ -48,8 +48,8 @@ abstract final class BiometricPromptText {
 
   /// 🆕 v1.43(K381) `M5-13` 보관 명령 일괄 확정.
   static const BiometricPrompt heldCommandsConfirm = BiometricPrompt(
-    '보관된 명령 확정',
-    '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.',
+    '보관된 요청 확정',
+    '장부를 점검하는 동안 보관해 둔 기록 요청을 확정해 다시 처리합니다.',
   );
 
   /// 🆕 v1.50(01 §58 · K474) `S06` 조회 기기 연결 QR 발급 — 🔴 «조회»만 말한다(QR 하나가 이 계정의 기록을 볼 권한을 준다) ·

@@ -47,8 +47,8 @@ enum DerivedTarget {
     'GITHUB',
     LedgerPair.canonGithub,
     OriginCodes.archiveLag,
-    '아카이브',
-    '아카이브가',
+    '보관 기록',
+    '보관 기록이',
   ),
 
   /// 캘린더.
@@ -442,13 +442,13 @@ DerivedChainDiff? derivedChainDiffOf(
   final String n = target.label;
   final String s = target.subject;
   final String label = switch (relation) {
-    DerivedRelation.empty => '$s 비어 있습니다 — 정본 ${canon.firstDate} 부터 채웁니다',
+    DerivedRelation.empty => '$s 비어 있습니다. 장부의 ${canon.firstDate} 기록부터 채웁니다.',
     DerivedRelation.behind =>
-      '$s ${derived!.authoredDate} 에 멈춰 있습니다 — 정본 ${canon.lastDate}',
-    DerivedRelation.rebased => '$s 새 기준점 전 기록입니다 — 다시 만듭니다',
-    DerivedRelation.ahead => '$s 정본보다 앞서 있습니다 — 쓰기를 멈췄습니다',
-    DerivedRelation.diverged => '$n 기록이 정본과 다릅니다 — 쓰기를 멈췄습니다',
-    DerivedRelation.epochAhead => '$n에 더 새 기기의 기록이 있습니다 — 쓰기를 멈췄습니다',
+      '$s ${derived!.authoredDate}에 멈춰 있습니다. 장부는 ${canon.lastDate}까지 있습니다.',
+    DerivedRelation.rebased => '$s 새 기준점 전 기록입니다. 다시 만듭니다.',
+    DerivedRelation.ahead => '$s 장부보다 앞서 있습니다. 쓰기를 멈췄습니다.',
+    DerivedRelation.diverged => '$n 기록이 장부와 다릅니다. 쓰기를 멈췄습니다.',
+    DerivedRelation.epochAhead => '$n에 더 새 기기의 기록이 있습니다. 쓰기를 멈췄습니다.',
     DerivedRelation.inSync => '',
   };
   final String deltaJson = jsonEncode(<String, Object?>{

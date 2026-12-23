@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "headline": "운영 폰에 뜬 QR 코드를 비추십시오.", "scanner_slot_id": "VIEWER_QR_SCAN", "result": null }
+    { "headline": "운영 폰에 뜬 QR 코드를 비추세요.", "scanner_slot_id": "VIEWER_QR_SCAN", "result": null }
   ]
 }

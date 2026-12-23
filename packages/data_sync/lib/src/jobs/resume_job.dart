@@ -624,7 +624,7 @@ class ResumeJob {
         _childIdOf(item, today),
         _clock.nowUtc().toUtc().toIso8601String(),
         today.yyyyMmDd,
-        '$why — ${item.oneLine} 재판정 값으로 다음 주문 회차에 위임',
+        '$why: ${item.oneLine} 다시 판정한 값을 다음 주문으로 넘김',
         parent,
       ],
     );

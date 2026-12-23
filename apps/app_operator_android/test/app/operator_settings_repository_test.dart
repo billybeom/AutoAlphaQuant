@@ -399,7 +399,7 @@ void main() {
       rt,
       hasBody: onlyS02,
     ).home();
-    expect(vm.statusChip.label, '모의 · 내부 가상 체결 · 자동 매매');
+    expect(vm.statusChip.label, '모의 · 앱 안에서 가상 체결 · 자동 매매');
     expect(codes(vm), <String>[
       'SET_CREDENTIALS',
       'SET_OPERATIONS',
@@ -454,7 +454,7 @@ void main() {
     );
     expect(
       (vm.statusChip.label, vm.statusChip.level),
-      ('실전 · 투자 안내 · 골든벡터 판정 보류', UiLevel.watch),
+      ('실전 · 투자 안내 · 계산 검사 판정 보류', UiLevel.watch),
     );
     expect(cardOf(vm, 'SET_OPERATIONS')?.statusLabel, '실전 · 투자 안내');
   });
@@ -487,7 +487,7 @@ void main() {
         ),
         const SettingsCard(
           code: 'SET_RULE_CHANGE',
-          title: '규칙 변경 게이트',
+          title: '규칙 변경 화면',
           level: UiLevel.info,
           statusLabel: RuleChangeGateTexts.headlineNoConfig,
           route: AppRoutes.m5RuleChangeGate,
@@ -518,7 +518,7 @@ void main() {
         cardOf(got.last, 'SET_RULE_CHANGE'),
         const SettingsCard(
           code: 'SET_RULE_CHANGE',
-          title: '규칙 변경 게이트',
+          title: '규칙 변경 화면',
           level: UiLevel.act,
           statusLabel: RuleChangeGateTexts.headlineFirst,
           attentionText: '1',
@@ -544,7 +544,7 @@ void main() {
         cardOf(got.last, 'SET_RULE_CHANGE'),
         const SettingsCard(
           code: 'SET_RULE_CHANGE',
-          title: '규칙 변경 게이트',
+          title: '규칙 변경 화면',
           level: UiLevel.watch,
           statusLabel: RuleChangeGateTexts.headlineCooling,
           route: AppRoutes.m5RuleChangeGate,
@@ -565,7 +565,7 @@ void main() {
       cardOf(vm, 'SET_RULE_CHANGE'),
       const SettingsCard(
         code: 'SET_RULE_CHANGE',
-        title: '규칙 변경 게이트',
+        title: '규칙 변경 화면',
         level: UiLevel.watch,
         statusLabel: '규칙 변경 상태를 읽지 못했습니다',
         route: AppRoutes.m5RuleChangeGate,
@@ -595,7 +595,7 @@ void main() {
     ).home();
     for (final (String code, String title, String route)
         in <(String, String, String)>[
-          ('SET_RUNBOOKS', '런북 목록', AppRoutes.opsRunbooks),
+          ('SET_RUNBOOKS', '대응 절차 목록', AppRoutes.opsRunbooks),
           ('SET_HANDBOOK', '핸드북', AppRoutes.handbookIndex),
           ('SET_DEVICE_RISK', '기기 점검', AppRoutes.opsDeviceRisk),
         ]) {
@@ -621,7 +621,7 @@ void main() {
     // 장애 때 = 더보기 맨 위(일반 설정 본문이 아직 없다 → 문서 두 줄이 첫 묶음).
     expect(vm.groups.first.label, '일반');
     expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
-      '런북 목록',
+      '대응 절차 목록',
       '핸드북',
     ]);
   });
@@ -713,7 +713,7 @@ void main() {
       expect(vm.accounts.single.level, UiLevel.act);
       expect(
         vm.mappings.map((SleeveMappingRow m) => m.statusLine).toSet(),
-        <String>{'미지정 — 이 슬리브의 주문은 내지 않습니다.'},
+        <String>{'계좌를 정하지 않았습니다. 이 슬리브의 주문은 내지 않습니다.'},
       );
     },
   );
@@ -810,7 +810,10 @@ void main() {
           ('general', UiLevel.ok),
         ],
       );
-      expect(got.last.mappings.first.subbookLine, 'POT 서브북도 이 계좌에서 운용합니다.');
+      expect(
+        got.last.mappings.first.subbookLine,
+        'POT(슬리브 A가 쉬는 동안 굴리는 돈)도 이 계좌에서 운용합니다.',
+      );
     },
   );
 
@@ -839,7 +842,7 @@ void main() {
         ('일반 위탁', UiLevel.info),
       ],
     );
-    expect(vm.mappings.first.statusLine, '모의 개시 전 — 시작하면 이 계좌로 운영합니다.');
+    expect(vm.mappings.first.statusLine, '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.');
     expect(vm.accounts.map((AccountRow a) => a.label).toList(), <String>[
       'ISA',
       '연금저축',
@@ -963,7 +966,7 @@ void main() {
     final AccountMappingVm vm = await r.accountMapping();
     expect(
       vm.mappings.map((SleeveMappingRow m) => m.statusLine),
-      isNot(contains('미지정 — 이 슬리브의 주문은 내지 않습니다.')),
+      isNot(contains('계좌를 정하지 않았습니다. 이 슬리브의 주문은 내지 않습니다.')),
     );
     // 같은 실전 원장을 모의 모드로 = 모의 개시 없음(실전 판을 빌리지 않는다).
     rt.view.value = viewOf(live);

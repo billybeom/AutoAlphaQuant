@@ -113,7 +113,7 @@ void main() {
     expect(
       settingsStatusChipOf(RunMode.simInternal, OperatingMode.advisory),
       const EngineStatusChip(
-        label: '모의 · 내부 가상 체결 · 투자 안내',
+        label: '모의 · 앱 안에서 가상 체결 · 투자 안내',
         level: UiLevel.info,
       ),
     );
@@ -123,13 +123,13 @@ void main() {
     expect(
       settingsStatusChipOf(RunMode.live, OperatingMode.autoTrade),
       const EngineStatusChip(
-        label: '실전 · 자동 주문 중 · 골든벡터 판정 보류',
+        label: '실전 · 자동 주문 중 · 계산 검사 판정 보류',
         level: UiLevel.watch,
       ),
     );
     expect(
       settingsStatusChipOf(RunMode.live, OperatingMode.advisory).label,
-      '실전 · 투자 안내 · 골든벡터 판정 보류',
+      '실전 · 투자 안내 · 계산 검사 판정 보류',
     );
   });
 
@@ -141,7 +141,7 @@ void main() {
         vm.groups.map((SettingsGroup g) => (g.tier, g.label)).toList(),
         <(SettingTier, String)>[
           (SettingTier.operational, '운영'),
-          (SettingTier.rule, '규칙 · 12월 창에서만 적용'),
+          (SettingTier.rule, '규칙 · 12월에만 변경'),
         ],
       );
       expect(_codes(vm), <String>[
@@ -288,7 +288,7 @@ void main() {
         rule.cards.last,
         const SettingsCard(
           code: 'SET_RULE_CHANGE',
-          title: '규칙 변경 게이트',
+          title: '규칙 변경 화면',
           level: UiLevel.act,
           statusLabel: RuleChangeGateTexts.headlineFirst,
           attentionText: '1',
@@ -308,7 +308,7 @@ void main() {
       for (final (String what, RuleChangeGateVm g, String? badge)
           in <(String, RuleChangeGateVm, String?)>[
             ('첫 승인 요청 차례', _gate(), '1'),
-            ('냉각 중', _gate(open: <RuleChangeGateItem>[_asked(_now)]), null),
+            ('대기 중', _gate(open: <RuleChangeGateItem>[_asked(_now)]), null),
             (
               '냉각 끝 = 승인 차례',
               _gate(
@@ -335,7 +335,7 @@ void main() {
       gateCard(null),
       const SettingsCard(
         code: 'SET_RULE_CHANGE',
-        title: '규칙 변경 게이트',
+        title: '규칙 변경 화면',
         level: UiLevel.watch,
         statusLabel: '규칙 변경 상태를 읽지 못했습니다',
         route: AppRoutes.m5RuleChangeGate,
@@ -354,7 +354,7 @@ void main() {
             '일반',
             const SettingsCard(
               code: 'SET_RUNBOOKS',
-              title: '런북 목록',
+              title: '대응 절차 목록',
               level: UiLevel.info,
               route: AppRoutes.opsRunbooks,
             ),
@@ -410,7 +410,7 @@ void main() {
     );
     expect(vm.groups.first.tier, SettingTier.general);
     expect(vm.groups.first.cards.map((SettingsCard c) => c.title), <String>[
-      '런북 목록',
+      '대응 절차 목록',
       '핸드북',
     ]);
   });

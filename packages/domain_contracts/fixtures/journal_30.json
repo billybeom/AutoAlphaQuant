@@ -36,7 +36,7 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "ENTRY_GATE_OCT", "label": "10월말 진입 게이트 통과", "tone": "NEUTRAL", "detail_deep_link": "handbook://sleeve-a/entry-gate" }
+        { "code": "ENTRY_GATE_OCT", "label": "10월말 진입 조건 통과", "tone": "NEUTRAL", "detail_deep_link": "handbook://sleeve-a/entry-gate" }
       ],
       "decision": { "decision_id": "d_20260803_a_01", "intent_id": "i_0001", "broker_order_no": "B0001", "execution_id": "X0001#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -45,8 +45,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-03", "authored_at": "2026-08-03T05:12:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-03", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260803_a_01",
       "as_of": { "observed_at": "2026-08-03T09:30:00Z", "trade_date": "2026-08-03", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:10" },
       "executed_at": "2026-08-03T05:12:00Z",
@@ -84,8 +84,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-04", "authored_at": "2026-08-04T06:13:01Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-04", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260804_b_02",
       "as_of": { "observed_at": "2026-08-04T09:30:00Z", "trade_date": "2026-08-04", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:11" },
       "executed_at": "2026-08-04T06:13:01Z"
@@ -122,8 +122,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-05", "authored_at": "2026-08-05T07:14:02Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-05", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260805_c_03",
       "as_of": { "observed_at": "2026-08-05T09:30:00Z", "trade_date": "2026-08-05", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:12" },
       "executed_at": "2026-08-05T07:14:02Z"
@@ -160,8 +160,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-06", "authored_at": "2026-08-06T05:15:03Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-06", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260806_c_04",
       "as_of": { "observed_at": "2026-08-06T09:30:00Z", "trade_date": "2026-08-06", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:13" },
       "executed_at": "2026-08-06T05:15:03Z"
@@ -198,8 +198,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-07", "authored_at": "2026-08-07T06:16:04Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-07", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260807_b_05",
       "as_of": { "observed_at": "2026-08-07T09:30:00Z", "trade_date": "2026-08-07", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:14" },
       "executed_at": "2026-08-07T06:16:04Z"
@@ -227,7 +227,7 @@
       "visibility": "PENDING_BATCH",
       "visibility_label": "반영 대기",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260810_a_06", "intent_id": "i_0006", "broker_order_no": "B0006", "execution_id": "X0006#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -236,8 +236,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-10", "authored_at": "2026-08-10T07:17:05Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-10", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260810_a_06",
       "as_of": { "observed_at": "2026-08-10T09:30:00Z", "trade_date": "2026-08-10", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:15" },
       "executed_at": "2026-08-10T07:17:05Z"
@@ -265,7 +265,7 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260811_b_07", "intent_id": "i_0007", "broker_order_no": "B0007", "execution_id": "X0007#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -274,8 +274,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-11", "authored_at": "2026-08-11T05:18:06Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-11", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260811_b_07",
       "as_of": { "observed_at": "2026-08-11T09:30:00Z", "trade_date": "2026-08-11", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:16" },
       "executed_at": "2026-08-11T05:18:06Z"
@@ -312,8 +312,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-12", "authored_at": "2026-08-12T06:19:07Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-12", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260812_pot_08",
       "as_of": { "observed_at": "2026-08-12T09:30:00Z", "trade_date": "2026-08-12", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:17" },
       "executed_at": "2026-08-12T06:19:07Z"
@@ -351,7 +351,7 @@
       "backdate": { "trade_date": "2026-08-13", "authored_at": "2026-08-13T06:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-13", "crosses_closed_period": false },
       "cost_source": "ESTIMATED",
       "cost_source_label": "추정치",
-      "origin_label": "브로커 체결",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260813_c_09",
       "as_of": { "observed_at": "2026-08-13T09:30:00Z", "trade_date": "2026-08-13", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:18" }
     },
@@ -378,7 +378,7 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260814_c_10", "intent_id": "i_0010", "broker_order_no": "B0010", "execution_id": "X0010#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -387,8 +387,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-14", "authored_at": "2026-08-14T05:21:09Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-14", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260814_c_10",
       "as_of": { "observed_at": "2026-08-14T09:30:00Z", "trade_date": "2026-08-14", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:19" },
       "executed_at": "2026-08-14T05:21:09Z"
@@ -425,8 +425,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-17", "authored_at": "2026-08-17T06:22:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-17", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260817_a_11",
       "as_of": { "observed_at": "2026-08-17T09:30:00Z", "trade_date": "2026-08-17", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:20" },
       "executed_at": "2026-08-17T06:22:00Z",
@@ -455,7 +455,7 @@
       "visibility": "PENDING_BATCH",
       "visibility_label": "반영 대기",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260818_b_12", "intent_id": "i_0012", "broker_order_no": "B0012", "execution_id": "X0012#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -464,8 +464,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-18", "authored_at": "2026-08-18T07:23:01Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-18", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260818_b_12",
       "as_of": { "observed_at": "2026-08-18T09:30:00Z", "trade_date": "2026-08-18", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:21" },
       "executed_at": "2026-08-18T07:23:01Z"
@@ -502,8 +502,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-19", "authored_at": "2026-08-19T05:24:02Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-19", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260819_b_13",
       "as_of": { "observed_at": "2026-08-19T09:30:00Z", "trade_date": "2026-08-19", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:22" },
       "executed_at": "2026-08-19T05:24:02Z"
@@ -540,8 +540,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-20", "authored_at": "2026-08-20T06:25:03Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-20", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260820_c_14",
       "as_of": { "observed_at": "2026-08-20T09:30:00Z", "trade_date": "2026-08-20", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:23" },
       "executed_at": "2026-08-20T06:25:03Z"
@@ -569,7 +569,7 @@
       "visibility": "AWAITING_CONFIRM",
       "visibility_label": "확인 대기",
       "reasons": [
-        { "code": "BROKER_ERROR", "label": "브로커 응답이 확인되지 않았습니다", "tone": "CAUTION", "detail_deep_link": "handbook://unknown/resolve" }
+        { "code": "BROKER_ERROR", "label": "증권사 응답이 확인되지 않았습니다", "tone": "CAUTION", "detail_deep_link": "handbook://unknown/resolve" }
       ],
       "decision": { "decision_id": "d_20260821_a_15", "intent_id": "i_0015", "broker_order_no": "B0015", "execution_id": "X0015#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -579,7 +579,7 @@
       "backdate": { "trade_date": "2026-08-21", "authored_at": "2026-08-21T07:26:04Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-21", "crosses_closed_period": false },
       "cost_source": "ESTIMATED",
       "cost_source_label": "추정치",
-      "origin_label": "브로커 체결",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260821_a_15",
       "as_of": { "observed_at": "2026-08-21T09:30:00Z", "trade_date": "2026-08-21", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:24" },
       "executed_at": "2026-08-21T07:26:04Z"
@@ -616,8 +616,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-24", "authored_at": "2026-08-24T05:27:05Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-24", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260824_c_16",
       "as_of": { "observed_at": "2026-08-24T09:30:00Z", "trade_date": "2026-08-24", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:25" },
       "executed_at": "2026-08-24T05:27:05Z"
@@ -654,8 +654,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-25", "authored_at": "2026-08-25T06:28:06Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-25", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260825_pot_17",
       "as_of": { "observed_at": "2026-08-25T09:30:00Z", "trade_date": "2026-08-25", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:26" },
       "executed_at": "2026-08-25T06:28:06Z"
@@ -678,7 +678,7 @@
       "commission_text": "0원",
       "tax_text": "0원",
       "status": "PREVENTED",
-      "status_label": "이중 발주 차단",
+      "status_label": "중복 주문 차단",
       "status_tone": "PREVENTED",
       "visibility": "SETTLED",
       "visibility_label": "확정",
@@ -693,7 +693,7 @@
       "backdate": { "trade_date": "2026-08-26", "authored_at": "2026-08-26T06:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-26", "crosses_closed_period": false },
       "cost_source": "ESTIMATED",
       "cost_source_label": "추정치",
-      "origin_label": "브로커 체결",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260826_b_18",
       "as_of": { "observed_at": "2026-08-26T09:30:00Z", "trade_date": "2026-08-26", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:27" }
     },
@@ -729,8 +729,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-27", "authored_at": "2026-08-27T05:30:08Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-27", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260827_b_19",
       "as_of": { "observed_at": "2026-08-27T09:30:00Z", "trade_date": "2026-08-27", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:28" },
       "executed_at": "2026-08-27T05:30:08Z"
@@ -767,8 +767,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-28", "authored_at": "2026-08-28T06:31:09Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-28", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260828_a_20",
       "as_of": { "observed_at": "2026-08-28T09:30:00Z", "trade_date": "2026-08-28", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:29" },
       "executed_at": "2026-08-28T06:31:09Z"
@@ -806,7 +806,7 @@
       "backdate": { "trade_date": "2026-08-31", "authored_at": "2026-08-31T06:00:00Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-31", "crosses_closed_period": false },
       "cost_source": "ESTIMATED",
       "cost_source_label": "추정치",
-      "origin_label": "브로커 체결",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260831_b_21",
       "as_of": { "observed_at": "2026-08-31T09:30:00Z", "trade_date": "2026-08-31", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:30" }
     },
@@ -842,8 +842,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-03", "authored_at": "2026-08-03T05:33:01Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-03", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260803_c_22",
       "as_of": { "observed_at": "2026-08-03T09:30:00Z", "trade_date": "2026-08-03", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:31" },
       "executed_at": "2026-08-03T05:33:01Z"
@@ -871,7 +871,7 @@
       "visibility": "PENDING_BATCH",
       "visibility_label": "반영 대기",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260804_c_23", "intent_id": "i_0023", "broker_order_no": "B0023", "execution_id": "X0023#1", "config_hash": "cfg_fake_0000000000000000" },
       "deviation": { "is_deviation": false, "label": "규칙대로" },
@@ -880,8 +880,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-04", "authored_at": "2026-08-04T06:34:02Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-04", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260804_c_23",
       "as_of": { "observed_at": "2026-08-04T09:30:00Z", "trade_date": "2026-08-04", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:32" },
       "executed_at": "2026-08-04T06:34:02Z"
@@ -918,8 +918,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-05", "authored_at": "2026-08-05T07:35:03Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-05", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260805_b_24",
       "as_of": { "observed_at": "2026-08-05T09:30:00Z", "trade_date": "2026-08-05", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:33" },
       "executed_at": "2026-08-05T07:35:03Z"
@@ -956,8 +956,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-06", "authored_at": "2026-08-06T05:36:04Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-06", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260806_a_25",
       "as_of": { "observed_at": "2026-08-06T09:30:00Z", "trade_date": "2026-08-06", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:34" },
       "executed_at": "2026-08-06T05:36:04Z",
@@ -995,8 +995,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-07", "authored_at": "2026-08-07T06:37:05Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-07", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260807_pot_26",
       "as_of": { "observed_at": "2026-08-07T09:30:00Z", "trade_date": "2026-08-07", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:35" },
       "executed_at": "2026-08-07T06:37:05Z"
@@ -1024,17 +1024,17 @@
       "visibility": "SETTLED",
       "visibility_label": "확정",
       "reasons": [
-        { "code": "REBALANCE_BAND", "label": "밴드 이탈 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
+        { "code": "REBALANCE_BAND", "label": "허용 범위(밴드)를 벗어났을 때의 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/band" }
       ],
       "decision": { "decision_id": "d_20260810_b_27", "intent_id": "i_0027", "broker_order_no": "B0027", "execution_id": "X0027#1", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "대사에서 복구된 체결", "kind_code": "RECON_CLEAR" },
+      "deviation": { "is_deviation": true, "label": "잔고 대조에서 복구된 체결", "kind_code": "RECON_CLEAR" },
       "account_alias": "연금저축",
       "fill_origin": "BROKER_RECOVERED",
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-10", "authored_at": "2026-08-10T07:38:06Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-10", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 복구",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 복구",
       "detail_deep_link": "aaq://journal/decision/d_20260810_b_27",
       "as_of": { "observed_at": "2026-08-10T09:30:00Z", "trade_date": "2026-08-10", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:36" },
       "executed_at": "2026-08-10T07:38:06Z"
@@ -1065,7 +1065,7 @@
         { "code": "MONTHLY_REGULAR", "label": "월간 정기 리밸런싱", "tone": "NEUTRAL", "detail_deep_link": "handbook://rebalance/monthly" }
       ],
       "decision": { "decision_id": "d_20260811_c_28", "intent_id": "i_0028", "execution_id": "X0028#1", "config_hash": "cfg_fake_0000000000000000" },
-      "deviation": { "is_deviation": true, "label": "수기 기록 — 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
+      "deviation": { "is_deviation": true, "label": "직접 기록: 재량 예산 차감", "kind_code": "MANUAL_ENTRY" },
       "account_alias": "일반",
       "fill_origin": "MANUAL",
       "fill_kind": "ORIGINAL",
@@ -1074,13 +1074,13 @@
         "authored_at": "2026-08-11T11:20:00Z",
         "backdate_trading_days": 1,
         "is_backdated": true,
-        "label": "1거래일 소급 기록",
+        "label": "1거래일 지나서 기록",
         "price_range_source_date": "2026-08-10",
         "crosses_closed_period": false
       },
       "cost_source": "USER_ENTERED",
       "cost_source_label": "직접 입력",
-      "origin_label": "수기 기록",
+      "origin_label": "직접 기록",
       "detail_deep_link": "aaq://journal/decision/d_20260811_c_28",
       "as_of": { "observed_at": "2026-08-11T09:30:00Z", "trade_date": "2026-08-11", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:37" },
       "executed_at": "2026-08-11T05:39:07Z"
@@ -1117,8 +1117,8 @@
       "fill_kind": "ORIGINAL",
       "backdate": { "trade_date": "2026-08-12", "authored_at": "2026-08-12T06:40:08Z", "backdate_trading_days": 0, "is_backdated": false, "label": "당일 기록", "price_range_source_date": "2026-08-12", "crosses_closed_period": false },
       "cost_source": "BROKER",
-      "cost_source_label": "브로커 원장",
-      "origin_label": "브로커 체결",
+      "cost_source_label": "증권사 기록",
+      "origin_label": "증권사 체결",
       "detail_deep_link": "aaq://journal/decision/d_20260812_c_29",
       "as_of": { "observed_at": "2026-08-12T09:30:00Z", "trade_date": "2026-08-12", "source": "LOCAL_SQLITE", "stale_after_seconds": 93600, "label": "체결 반영 18:38" },
       "executed_at": "2026-08-12T06:40:08Z"

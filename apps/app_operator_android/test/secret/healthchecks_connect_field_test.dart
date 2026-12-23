@@ -227,7 +227,7 @@ void main() {
                     actionRunId: 'ar_1',
                     id: a.id,
                     level: UiLevel.ok,
-                    headline: '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르십시오.',
+                    headline: '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.',
                     retryable: false,
                   );
                 },
@@ -254,7 +254,7 @@ void main() {
           tester
               .widget<Text>(find.byKey(const Key('m4-notify-test-result')))
               .data,
-          '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르십시오.',
+          '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.',
         );
         expect(settled, 1);
       },

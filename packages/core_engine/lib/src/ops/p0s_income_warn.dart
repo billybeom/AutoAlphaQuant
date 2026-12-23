@@ -95,9 +95,9 @@ List<(String, Decimal)> positiveRealizedGainsOf(List<LedgerFillRow> fills) {
   try {
     live = effectiveFillsOf(fills);
   } on StateError catch (e) {
-    throw RiskCheckUnavailable('금융소득 — 체결 링크: ${e.message}');
+    throw RiskCheckUnavailable('금융소득: 체결 링크: ${e.message}');
   } on ArgumentError catch (e) {
-    throw RiskCheckUnavailable('금융소득 — 체결 링크: ${e.message}');
+    throw RiskCheckUnavailable('금융소득: 체결 링크: ${e.message}');
   }
   int held = 0;
   Decimal cost = Decimal.zero;
@@ -112,7 +112,7 @@ List<(String, Decimal)> positiveRealizedGainsOf(List<LedgerFillRow> fills) {
     }
     if (f.quantity > held) {
       throw RiskCheckUnavailable(
-        '금융소득 — 평균 단가 모름(매도 ${f.quantity} > 보유 $held · ${f.executionId})',
+        '금융소득: 평균 단가 모름(매도 ${f.quantity} > 보유 $held · ${f.executionId})',
       );
     }
     final Decimal share = mulDiv(cost, q, Decimal.fromInt(held));

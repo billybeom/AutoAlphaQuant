@@ -64,8 +64,8 @@ enum BoundaryPath {
 
 /// X1 안내 문장.
 const String kBoundaryX1Headline =
-    '원장 파일을 믿을 수 없습니다 — 기기 이전(비상 경로)으로 검증된 백업을 복원해야 합니다. '
-    '자동으로 다시 켜지 않습니다.';
+    '장부 파일에 이상이 있습니다. 기기 이전의 비상 절차로 확인된 백업을 복원해야 합니다. 자동으로 다시 시작하지 '
+    '않습니다.';
 
 /// 경계 판정 — 🔴 안내 재료만(기동 · 복원 · 리스 조작 0).
 class LedgerBoundaryVerdict {
@@ -126,8 +126,8 @@ LedgerBoundaryVerdict _x5(
   originCandidates: List<String>.unmodifiable(candidates),
   firstBadDate: firstBadDate,
   headline:
-      '지난 기록이 스탬프와 다릅니다(${firstBadDate ?? '날 모름'} · $cause) — '
-      '정정 마법사에서 원인을 고르십시오.',
+      '지난 기록이 마감 때의 확인값과 다릅니다(${firstBadDate ?? '날짜 모름'} · $cause): '
+      '정정 마법사에서 원인을 고르세요.',
   route: RepairRoute.approval,
   guideLink: AppRoutes.x5RepairWizard,
 );

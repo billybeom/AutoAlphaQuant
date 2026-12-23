@@ -287,7 +287,7 @@ Map<String, List<Map<String, Object?>>> _allRows() {
           asOf: _env('journal_30.json')['as_of']! as Map<String, Object?>,
           emptyKind: EmptyKind.noData,
           filteredEmptyLabel: '조건에 맞는 기록이 없습니다',
-          scopeEmptyLabel: '이 회차에 묶인 기록이 없습니다',
+          scopeEmptyLabel: '이 회차의 기록이 없습니다',
         ),
       ];
       continue;
@@ -638,7 +638,7 @@ void main() {
       expect(all['rm_config_view']!.single['range_presets'], hasLength(4));
       final Map<String, Object?> env = all['rm_list_envelope']!.single;
       expect(env['filtered_empty_label'], '조건에 맞는 기록이 없습니다');
-      expect(env['scope_empty_label'], '이 회차에 묶인 기록이 없습니다');
+      expect(env['scope_empty_label'], '이 회차의 기록이 없습니다');
       // 요구 0 — 목록 열 없이도 행(서버 null = 그 목록 밖).
       final ReadModelRowInput a = s['rm_alert']!;
       ReadModelRowInput alert(Map<String, Object?> list) => ReadModelRowInput(

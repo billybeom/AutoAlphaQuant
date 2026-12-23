@@ -131,60 +131,61 @@ import 'operator_pairing.dart' show OperatorPairing;
 /// 검증 결과 문구(엔진 몫 — 화면은 그대로 그린다).
 abstract final class CredentialVerifyText {
   /// 통과 · 저장.
-  static const String saved = '검증을 통과해 저장했습니다. 다음 회차부터 이 키를 씁니다.';
+  static const String saved = '키를 확인하고 저장했습니다. 다음 주문부터 이 키를 씁니다.';
 
   /// 🆕 R129 — 금고 키 다시 검증 통과(표본 `m9/credential_action_results` ar_s02_02).
-  static const String reverified = '다시 검증했습니다 — 바뀐 것이 없습니다.';
+  static const String reverified = '다시 확인했습니다. 바뀐 내용은 없습니다.';
 
   /// 🆕 R196 — 실전 계좌 거절(실전 세트).
   static const String accountRejectedLive =
-      '계좌번호가 이 키와 맞지 않습니다. 실전 종합계좌번호(8자리)를 다시 확인하십시오.';
+      '계좌번호가 이 키와 맞지 않습니다. 실전 종합계좌번호(8자리)를 다시 확인하세요.';
 
   /// 🆕 R196 — 실전 서버에 닿지 못함(실전 세트).
   static const String unreachableLive =
-      'KIS 실전 서버에 닿지 못했습니다 — 연결을 확인한 뒤 다시 시도하십시오.';
+      '한국투자증권 실전 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.';
 
   /// 🆕 R196 — 실전 서버 응답을 읽지 못함(실전 세트).
   static const String unreadableLive =
-      'KIS 실전 서버의 응답을 읽지 못했습니다 — 잠시 뒤 다시 시도하십시오.';
+      '한국투자증권 실전 서버의 응답을 읽지 못했습니다. 잠시 뒤 다시 시도하세요.';
 
   /// 칸이 화면에 없다.
-  static const String noField = '키 입력 칸이 화면에 없습니다 — 키를 붙여넣는 화면에서 검증하십시오.';
+  static const String noField = '이 화면에는 키 입력 칸이 없습니다. 키를 붙여 넣는 화면에서 확인하세요.';
 
   /// 칸이 덜 찼다.
   static const String incomplete =
-      'APP Key · APP Secret · 계좌번호를 모두 붙여넣은 뒤 다시 검증하십시오.';
+      'APP Key, APP Secret, 계좌번호를 모두 붙여 넣은 뒤 다시 확인해 주세요.';
 
   /// 토큰 1분 1회.
-  static const String rateLimited = '접근토큰은 1분에 한 번만 발급됩니다. 잠시 뒤 다시 시도하십시오.';
+  static const String rateLimited = '접근토큰은 1분에 한 번만 발급됩니다. 잠시 뒤 다시 시도하세요.';
 
   /// 앱키 거절.
-  static const String keyRejected = '앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하십시오.';
+  static const String keyRejected = '앱키가 거절되었습니다. 발급 화면에서 키를 다시 확인하세요.';
 
   /// 계좌 거절.
   static const String accountRejected =
-      '계좌번호가 이 키와 맞지 않습니다. 모의투자 계좌번호를 다시 확인하십시오.';
+      '계좌번호가 이 키와 맞지 않습니다. 모의투자 계좌번호를 다시 확인하세요.';
 
   /// 닿지 못함.
   static const String unreachable =
-      'KIS 모의 서버에 닿지 못했습니다 — 연결을 확인한 뒤 다시 시도하십시오.';
+      '한국투자증권 모의투자 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.';
 
   /// 응답을 읽지 못함.
-  static const String unreadable = 'KIS 모의 서버의 응답을 읽지 못했습니다 — 잠시 뒤 다시 시도하십시오.';
+  static const String unreadable =
+      '한국투자증권 모의투자 서버의 응답을 읽지 못했습니다. 잠시 뒤 다시 시도하세요.';
 
   /// 저장 실패.
-  static const String saveFailed = '검증은 통과했지만 키 금고에 저장하지 못했습니다 — 다시 시도하십시오.';
+  static const String saveFailed = '키는 맞지만 이 폰에 저장하지 못했습니다. 다시 시도하세요.';
 
   /// 아직 이 기기에 없는 세트.
   static const String setNotYet = '이 키 세트는 아직 이 기기에서 검증할 수 없습니다.';
 
   /// 🆕 R262(미결 233 ⓐ · 리뷰 3차 A-2) — 실전 칸에 위탁(01)이 아닌 상품코드를 붙여넣었다(서버 0 · 저장 0).
   static const String productNotGeneralLive =
-      '이 칸에는 일반 위탁(끝이 -01) 계좌번호를 넣습니다. 연금저축(-22)은 연금저축 카드에 따로 넣으십시오.';
+      '이 칸에는 일반 위탁(끝이 -01) 계좌번호를 넣습니다. 연금저축(-22)은 연금저축 카드에 따로 넣으세요.';
 
   /// 🆕 R387(01 §66) — 연금저축 칸에 22 가 아닌 상품코드를 붙여넣었다(서버 0 · 저장 0).
   static const String productNotPension =
-      '이 칸에는 연금저축(개인연금) 계좌번호를 넣습니다. 끝이 -22 인 번호를 다시 붙여넣으십시오.';
+      '이 칸에는 연금저축(개인연금) 계좌번호를 넣습니다. 끝이 -22 인 번호를 다시 붙여넣으세요.';
 }
 
 /// 검증용 KIS 클라이언트를 만든다(시험 = 가짜 HTTP).

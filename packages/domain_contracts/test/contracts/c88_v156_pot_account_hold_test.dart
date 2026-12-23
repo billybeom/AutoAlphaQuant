@@ -93,7 +93,7 @@ void main() {
       expect(text, contains('새 주문을 멈췄습니다.'));
       expect(text, endsWith('필요합니다.'));
       expect(text, isNot(matches(RegExp('[A-Z]{2,}_|SAF|—'))));
-      expect(text, isNot(contains('배치')), reason: '대사 · 판정 잡은 돈다');
+      expect(text, isNot(contains('작업')), reason: '대사 · 판정 잡은 돈다');
     });
 
     test('C-88 ⑤ 원천 주석 · 판 이력 — 1.56.0 · 01 §64 · 코드 · 생성 도구 · 앞 판 그대로', () {

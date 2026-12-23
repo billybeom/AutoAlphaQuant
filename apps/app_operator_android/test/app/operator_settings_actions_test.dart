@@ -560,7 +560,7 @@ void main() {
       );
       expect(r.id, SettingsActionId.selftestIntegrityRun);
       expect(r.level, UiLevel.ok, reason: r.headline);
-      expect(r.headline, '정본 자가 대조가 일치합니다.');
+      expect(r.headline, '장부 자가 진단에서 이상이 없습니다.');
       expect(r.reasonCode, isNull);
       expect(
         files.sim

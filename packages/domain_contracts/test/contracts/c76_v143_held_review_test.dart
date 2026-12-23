@@ -81,8 +81,8 @@ void main() {
         final BiometricPrompt b = BiometricPromptText.of(
           BiometricPurpose.heldCommandsConfirm,
         );
-        expect(b.title, '보관된 명령 확정');
-        expect(b.subtitle, '원장 점검 중에 보관된 기록 명령을 확정해 다시 처리하게 합니다.');
+        expect(b.title, '보관된 요청 확정');
+        expect(b.subtitle, '장부를 점검하는 동안 보관해 둔 기록 요청을 확정해 다시 처리합니다.');
         expect(
           '${b.title}${b.subtitle}',
           isNot(matches(RegExp(r'\d|서약|계좌|원을|주문'))),
@@ -106,7 +106,7 @@ void main() {
             );
         expect((r.level, r.retryable), (UiLevel.blocked, false));
         expect(r.headline, contains('확정하지 않았습니다'));
-        expect(r.headline, contains('보관된 명령은 그대로 남습니다'));
+        expect(r.headline, contains('보관된 요청은 그대로 남습니다'));
       },
     );
 
@@ -134,14 +134,14 @@ void main() {
         );
         expect(v.confirmHeld, isNull);
         expect(v.heldBlockedText, contains('다시 처리할 수 있는지 확인되지 않은 명령'));
-        expect(v.heldBlockedText, contains('보관된 명령은 그대로 남습니다'));
-        expect(v.heldBlockedText, isNot(contains('무결성')));
+        expect(v.heldBlockedText, contains('보관된 요청은 그대로 남습니다'));
+        expect(v.heldBlockedText, isNot(contains('장부 점검')));
         expect(v.heldCommands, hasLength(2));
         expect(v.heldEmptyLabel, isNull);
-        expect(v.headline, isNot(contains('무결성')));
+        expect(v.headline, isNot(contains('장부 점검')));
         expect(
           v.heldCommands.last.summaryText,
-          '원문은 원장에 없습니다 — 접수 사실과 지문만 남아 있습니다',
+          '요청의 원래 내용은 장부에 없고, 접수했다는 기록만 남아 있습니다',
         );
         for (final HeldCommandRow h in v.heldCommands) {
           expect(
@@ -184,11 +184,11 @@ void main() {
       for (final String path in FixturePaths.all) {
         for (final Map<String, Object?> r in _selfReportRows(_env(path))) {
           rows++;
-          expect(r['route_label'], '다음 실사로 해소', reason: path);
+          expect(r['route_label'], '다음 잔고 점검으로 해결', reason: path);
           final Object? link = r['action_link'];
           expect(
-            link is Map<String, Object?> ? link['label'] : '실사 결과 보기',
-            '실사 결과 보기',
+            link is Map<String, Object?> ? link['label'] : '잔고 점검 결과 보기',
+            '잔고 점검 결과 보기',
             reason: path,
           );
         }
@@ -206,8 +206,8 @@ void main() {
         expect(
           v.auditLinks.map((LinkAction l) => (l.label, l.deepLink)),
           <(String, String)>[
-            ('일반 계좌 실사 하기', 'aaq://ledger/self-report/2026-09/일반'),
-            ('연금저축 계좌 실사 하기', 'aaq://ledger/self-report/2026-09/연금저축'),
+            ('일반 계좌 잔고 점검 하기', 'aaq://ledger/self-report/2026-09/일반'),
+            ('연금저축 계좌 잔고 점검 하기', 'aaq://ledger/self-report/2026-09/연금저축'),
           ],
         );
         final Set<String> done = <String>{

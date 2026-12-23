@@ -347,7 +347,7 @@ class SeasonalAJob {
           kind,
           P0sStrategyIds.sleeveA,
           _aSymbol,
-          '계절 A ${dec.outcome.reasonCode} — ${dec.side?.wire ?? '주문 없음'} ${dec.targetShares}주${dec.liquidatePot ? ' · POT 청산' : ''}',
+          '계절 A ${dec.outcome.reasonCode}: ${dec.side?.wire ?? '주문 없음'} ${dec.targetShares}주${dec.liquidatePot ? ' · POT 청산' : ''}',
           dec.outcome.reasonCode,
           _configHash,
         ],

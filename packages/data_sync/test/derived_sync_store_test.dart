@@ -403,7 +403,7 @@ void main() {
       clock.at = _t0.add(const Duration(days: 1));
       final DailyArchiveReport bad = job().run();
       expect((bad.skipped, bad.relation), (ArchiveSkip.integrity, null));
-      expect(bad.toString(), contains('건너뜀 무결성'));
+      expect(bad.toString(), contains('건너뜀 장부 점검'));
       // 🆕 E16j-a — 커밋 = 개입 세션 5단계(결정 = 세션 저널).
       seedExecutableSession(
         db,

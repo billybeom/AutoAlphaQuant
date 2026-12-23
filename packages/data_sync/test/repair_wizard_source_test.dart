@@ -99,7 +99,7 @@ void main() {
     expect(vm.targetLinks.map((LinkAction l) => l.deepLink), <String>[
       'aaq://x5/repair-wizard/ld-a',
     ]);
-    expect(vm.targetLinks.single.label, '체결 차이 — 11-04 탐지');
+    expect(vm.targetLinks.single.label, '체결 차이: 11-04 탐지');
   });
 
   test('② 대상 = diff · 후보 없음(원장 체결 0) = 아무것도 안 하기만 · 근거 행', () {
@@ -175,7 +175,7 @@ void main() {
     expect(li, integrityTargetIdOf(source().facts()));
     final RepairWizardVm start = source().vm(targetId: li);
     expect(start.reasonCode, 'CONTENT_MISMATCH');
-    expect(start.targetLines, <String>['첫 어긋난 날 11-02']);
+    expect(start.targetLines, <String>['처음 어긋난 날 11-02']);
     expect(start.baselineLabel, isNull);
     final String sid = start.stages.first.actions.single.args['session_id']!;
     expect(sid, x5SessionIdOf(li, 1));

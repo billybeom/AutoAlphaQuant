@@ -877,8 +877,8 @@ void main() {
         final FgsNotice n = fgsNoticeForLedgerRefused(of(kind));
         expect(
           n.text,
-          '모드 모름 · ${guide.headline} · '
-          '앱을 지우거나 앱 데이터를 지우지 마세요 — 기록이 사라집니다 · ${kind.wire}',
+          '모드 모름 · ${guide.headline}. 앱이나 앱 데이터를 지우지 마세요. 기록이 사라집니다. '
+          '(${kind.wire})',
         );
         expect(n.level, UiLevel.blocked);
         expect(n.channel, FgsChannel.opsStatus);

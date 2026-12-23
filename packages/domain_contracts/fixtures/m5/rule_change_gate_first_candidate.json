@@ -14,11 +14,11 @@
   "has_more": false,
   "rows": [
     {
-      "headline": "(합성) 승인된 설정이 없습니다 — 실전 기동 전에 첫 승인이 필요합니다",
+      "headline": "(합성) 승인된 설정이 없습니다. 실전 투자를 시작하기 전에 첫 승인이 필요합니다.",
       "level": "ACT",
-      "window_text": "(합성) 첫 승인은 12월 창 밖에서도 요청할 수 있습니다 — 냉각 30일은 그대로입니다",
+      "window_text": "(합성) 첫 승인은 12월이 아니어도 요청할 수 있습니다. 대신 30일은 똑같이 기다려야 합니다.",
       "candidates": [
-        { "candidate_id": "cfg_cand_3f2a9c1d", "label": "(합성) 지금 쓰는 설정 — 첫 승인", "category_label": "(합성) 전략 규칙", "hash_text": "(합성) 승인 없음 → 3f2a9c1d", "request_label": "(합성) 첫 승인 요청", "notice_text": "(합성) 요청 뒤 30일 냉각이 끝나야 승인할 수 있습니다" }
+        { "candidate_id": "cfg_cand_3f2a9c1d", "label": "(합성) 지금 쓰는 설정: 첫 승인", "category_label": "(합성) 전략 규칙", "hash_text": "(합성) 승인 없음 → 3f2a9c1d", "request_label": "(합성) 첫 승인 요청", "notice_text": "(합성) 요청 뒤 30일 대기가 끝나야 승인할 수 있습니다" }
       ],
       "rows": [],
       "empty_label": null,

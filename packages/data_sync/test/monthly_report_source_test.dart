@@ -22,8 +22,8 @@ final ExchangeCalendar _kr = frozenExchangeCalendar(Market.kr);
 const LedgerTrustBadge _trust = LedgerTrustBadge(
   grade: LedgerTrustGrade.reconciled,
   level: UiLevel.ok,
-  label: '대사 완료',
-  consequenceLine: '브로커 원장과 수량·현금이 맞습니다.',
+  label: '잔고 대조 완료',
+  consequenceLine: '증권사 기록과 수량·현금이 맞습니다.',
 );
 
 SafetyState _safety0() => SafetyState.fromJson(
@@ -229,7 +229,7 @@ void main() {
       expect(item(r, 'C1_MAX_DRAWDOWN').valueText, '0.0%');
       expect(item(r, 'C2_TIME_UNDER_WATER').valueText, '전고점 아래 구간 없음');
       expect(item(r, 'D1_REGIME_SWITCHES').valueText, '이번 달 1회');
-      expect(item(r, 'D1_REGIME_SWITCHES').noteText, '국면을 판정할 수 없던 날 1일');
+      expect(item(r, 'D1_REGIME_SWITCHES').noteText, '시장 상태를 판정할 수 없던 날 1일');
       expect(
         item(r, 'D2_ALLOCATION').valueText,
         '회계 기준 A 20.0% · B 42.0% · C 38.0%',
@@ -239,13 +239,13 @@ void main() {
       expect(item(r, 'D4_DISCRETION_BUDGET').valueText, '12개월 4회 중 1회 사용');
       expect(
         item(r, 'E1_STRATEGY_STATE').valueText,
-        '정상 · 계층 B B2 충족 · 차단 플래그 없음',
+        '정상 · 계층 B B2 충족 · 차단 표시 없음',
       );
       expect(
         item(r, 'G1_SAMPLE_NOTICE').valueText,
-        '관측 표본은 1개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.',
+        '기록이 1개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.',
       );
-      expect(item(r, 'G2_OPS_RAMP').valueText, '운영 램프 L3');
+      expect(item(r, 'G2_OPS_RAMP').valueText, '투자 규모 단계 L3');
       for (final String c in <String>['B1_BENCHMARK', 'F1_SCORING_2X2']) {
         expect(item(r, c).valueText, MonthlyReportTexts.notComputed);
       }
@@ -366,7 +366,7 @@ void main() {
       expect(monthlyExposureNoteOf(t), monthlyExposureNoteOf(same));
       expect(
         monthlyExposureNoteOf(t),
-        '${july.length}거래일 중 달러 노출 50% 넘은 날 0일 · 원화 유동성 1% 밑 0일 · 계측 없음 1일',
+        '${july.length}거래일 중 달러 노출 50% 넘은 날 0일 · 원화 유동성 1% 밑 0일 · 측정값 없음 1일',
       );
     });
   });
@@ -756,7 +756,7 @@ void main() {
           trust: const LedgerTrustBadge(
             grade: LedgerTrustGrade.drifting,
             level: UiLevel.watch,
-            label: '어긋남 확인 중',
+            label: '차이 확인 중',
             consequenceLine: '어긋남',
           ),
           disclosureViewCount: 0,

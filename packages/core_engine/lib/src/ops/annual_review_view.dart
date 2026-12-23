@@ -57,10 +57,10 @@ abstract final class AnnualReviewVmTexts {
   static String asOfLabel(String day) => '연간 점검 기준 $day';
 
   /// 세후 사다리 기준(표본 `aftertax_ladder_1`).
-  static String afterTaxAsOfLabel(String day) => '세후 사다리 기준 $day';
+  static String afterTaxAsOfLabel(String day) => '단계별 세후 수익률 기준 $day';
 
   /// 이행 갭 기준(표본).
-  static String gapAsOfLabel(String day) => '이행 갭 기준 $day';
+  static String gapAsOfLabel(String day) => '계획·실행 차이 기준 $day';
 
   /// 자동 매매 구간 — 해당 없음(표본 `execution_gap_not_applicable`).
   static const String gapNotApplicable =
@@ -83,11 +83,11 @@ const List<_Section> _firstYearSections = <_Section>[
   (
     'A_RETURNS',
     '한 해의 결과',
-    <String>['첫 해라 비교할 지난해가 없습니다.', '표본이 짧아 우열을 가릴 수 없습니다.'],
+    <String>['첫 해라 비교할 지난해가 없습니다.', '기간이 짧아 어느 쪽이 나은지 판단할 수 없습니다.'],
     false,
   ),
-  ('B_AFTERTAX', '세후 사다리', <String>['첫 산출입니다. 참조용입니다.'], false),
-  ('C_EXECUTION', '이행 갭', <String>['첫 해 기록을 그대로 둡니다.'], false),
+  ('B_AFTERTAX', '단계별 세후 수익률', <String>['처음 계산한 값입니다. 참고만 하세요.'], false),
+  ('C_EXECUTION', '계획·실행 차이', <String>['첫 해 기록을 그대로 둡니다.'], false),
   ('D_RULES', '규칙 점검', <String>['첫 해에는 규칙을 바꾸지 않습니다.'], false),
 ];
 
@@ -96,17 +96,17 @@ const List<_Section> _yearSections = <_Section>[
   (
     'A_RETURNS',
     '한 해의 결과',
-    <String>['연간 수익률과 벤치마크를 나란히 봅니다.', '표본은 여전히 짧습니다.'],
+    <String>['연간 수익률과 벤치마크를 나란히 봅니다.', '판단하기에는 아직 기간이 짧습니다.'],
     true,
   ),
   (
     'B_AFTERTAX',
-    '세후 사다리',
-    <String>['세후는 연 1회만 산출합니다.', '월간 리포트에는 세후를 싣지 않습니다.'],
+    '단계별 세후 수익률',
+    <String>['세후 수익률은 1년에 한 번만 계산합니다.', '월간 리포트에는 세후 수익률이 나오지 않습니다.'],
     false,
   ),
-  ('C_EXECUTION', '이행 갭', <String>['못 한 것과 안 한 것을 갈라 봅니다.'], false),
-  ('D_RULES', '규칙 점검', <String>['바꾸지 않은 것도 기록입니다.'], false),
+  ('C_EXECUTION', '계획·실행 차이', <String>['못 한 것과 하지 않은 것을 나눠서 봅니다.'], false),
+  ('D_RULES', '규칙 점검', <String>['바꾸지 않은 결정도 기록으로 남깁니다.'], false),
 ];
 
 final RegExp _yearForm = RegExp(r'^\d{4}$');

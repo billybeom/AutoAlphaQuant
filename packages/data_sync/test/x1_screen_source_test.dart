@@ -410,7 +410,7 @@ void main() {
         expect(state().holds, <String>[SafetyHoldCodes.migrationInProgress]);
         // 🆕 미결 220 ⓓ — 짝 문장(같은 차례 · 같은 길이) · 기동 hold 와 함께 = 사전 차례(키 → 이전).
         expect(state().holdLabels, <String>[
-          '기기 이전 중입니다 — 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 돕니다.',
+          '기기 이전 중입니다. 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 작동합니다.',
         ]);
         final SafetyState both = SqliteSafetyRepository(
           db,

@@ -63,26 +63,26 @@ void main() {
       ]);
       expect(
         resumeModeLabel(gapSessions: 7, mode: ResumeMode.recoveryDry),
-        '7거래일 미실행 — 복구 관찰',
+        '7거래일 미실행: 복구 관찰',
       );
     });
 
     test('verdict 라벨 5 · 모르는 코드 = 오류', () {
       expect(VerdictCodes.values.map(resumeVerdictLabel).toSet(), <String>{
-        '재판정 값으로 집행 예정',
+        '다시 판정한 값으로 주문 예정',
         '만료',
         '대체됨',
         '차단',
-        '복구 불가',
+        '복구할 수 없음',
       });
       expect(
         resumeVerdictLabel(VerdictCodes.executedAsReevaluated),
-        '재판정 값으로 집행 예정',
+        '다시 판정한 값으로 주문 예정',
       );
       expect(resumeVerdictLabel(VerdictCodes.expired), '만료');
       expect(resumeVerdictLabel(VerdictCodes.superseded), '대체됨');
       expect(resumeVerdictLabel(VerdictCodes.blocked), '차단');
-      expect(resumeVerdictLabel(VerdictCodes.unrecoverable), '복구 불가');
+      expect(resumeVerdictLabel(VerdictCodes.unrecoverable), '복구할 수 없음');
       expect(() => resumeVerdictLabel('DONE'), throwsArgumentError);
     });
 
@@ -92,28 +92,31 @@ void main() {
       expect(_line(ResumeReasonCodes.duePassed), '유효기한(11월 5일)이 지났습니다');
       expect(
         _line(ResumeReasonCodes.reevaluated),
-        '11월 20일 재판정 값으로 다음 주문 회차에 넘겼습니다',
+        '11월 20일 다시 판정한 값을 다음 주문으로 넘겼습니다',
       );
       expect(
         _line(ResumeReasonCodes.reevaluatedEmpty),
-        '11월 20일 재판정 결과 할 일이 없습니다',
+        '11월 20일 다시 판정해 보니 할 일이 없습니다',
       );
-      expect(_line(ResumeReasonCodes.observing), '관찰 회차라 다음 회차에 재판정합니다');
-      expect(_line(ResumeReasonCodes.safetyStop), '안전 정지 — 기기와 원장 검증이 먼저입니다');
-      expect(_line(ResumeReasonCodes.advisoryPending), '안내 모드 재개 조건 결정을 기다립니다');
-      expect(_line(ResumeReasonCodes.reconMismatch), '대사 불일치가 남아 있어 미뤄 둡니다');
+      expect(_line(ResumeReasonCodes.observing), '지금은 관찰만 하므로 다음 회차에 다시 판정합니다');
+      expect(_line(ResumeReasonCodes.safetyStop), '안전 정지: 기기와 장부 검증이 먼저입니다');
+      expect(
+        _line(ResumeReasonCodes.advisoryPending),
+        '투자 안내 모드의 재개 조건이 정해지기를 기다립니다',
+      );
+      expect(_line(ResumeReasonCodes.reconMismatch), '잔고 불일치가 남아 있어 미뤄 둡니다');
       expect(
         _line(ResumeReasonCodes.unknownOrders),
-        '결과를 모르는 주문이 남아 있어 미뤄 둡니다',
+        '체결됐는지 모르는 주문이 남아 있어 미뤄 둡니다',
       );
       expect(_line(ResumeReasonCodes.residualOrders), '처리 중인 주문이 남아 있어 미뤄 둡니다');
       expect(_line(ResumeReasonCodes.humanDecision), '계절 진입은 직접 결정해야 합니다');
       expect(
         _line(ResumeReasonCodes.conservativeDefer),
-        '보수 모드라 다음 정기 회차로 넘겼습니다',
+        '신중하게 운영하는 상태라 다음 정기 회차로 넘겼습니다',
       );
       expect(_line(ResumeReasonCodes.humanSkip), '직접 건너뛰었습니다');
-      expect(_line(ResumeReasonCodes.humanReduced), '직접 축소 진입을 골랐습니다');
+      expect(_line(ResumeReasonCodes.humanReduced), '직접 줄여서 진입을 골랐습니다');
       expect(_line(ResumeReasonCodes.humanAsIs), '직접 그대로 진입을 골랐습니다');
       expect(
         _line(ResumeReasonCodes.reevaluationFailed),
@@ -199,30 +202,30 @@ void main() {
           resumeHeadline(gapSessions: 7, counts: c, haltReason: halt);
       expect(
         h(_c(e: 4, x: 3, s: 2, b: 1, u: 2), null),
-        '7거래일 미실행: 재판정 4 / 만료 3 / 대체 2 / 차단 1 / 복구 불가 2. '
-        '주문은 다음 주문 회차가 냅니다.',
+        '7거래일 미실행: 재판정 4 / 만료 3 / 대체 2 / 차단 1 / 복구할 수 없음 2. 주문은 다음 주문 '
+        '시간에 나갑니다.',
       );
       expect(h(_c(x: 1), null), endsWith('. 새로 낼 주문은 없습니다.'));
       expect(
         h(_c(b: 5), ResumeReasonCodes.observing),
-        '7거래일 미실행: 재판정 0 / 만료 0 / 대체 0 / 차단 5 / 복구 불가 0. '
-        '관찰 회차라 발주하지 않습니다.',
+        '7거래일 미실행: 재판정 0 / 만료 0 / 대체 0 / 차단 5 / 복구할 수 없음 0. 지금은 관찰만 '
+        '하므로 주문하지 않습니다.',
       );
       expect(
         h(_c(), ResumeReasonCodes.safetyStop),
-        endsWith('. 안전 정지 — 매매하지 않습니다.'),
+        endsWith('. 안전 정지: 매매하지 않습니다.'),
       );
       expect(
         h(_c(), ResumeReasonCodes.advisoryPending),
-        endsWith('. 안내 모드 재개 조건 결정을 기다립니다.'),
+        endsWith('. 투자 안내 모드의 재개 조건이 정해지기를 기다립니다.'),
       );
       expect(
         h(_c(), ResumeReasonCodes.reconMismatch),
-        endsWith('. 대사 불일치가 풀릴 때까지 매매를 멈춰 둡니다.'),
+        endsWith('. 잔고 불일치가 풀릴 때까지 매매를 멈춰 둡니다.'),
       );
       expect(
         h(_c(), ResumeReasonCodes.unknownOrders),
-        endsWith('. 결과를 모르는 주문이 풀릴 때까지 매매를 멈춰 둡니다.'),
+        endsWith('. 체결됐는지 모르는 주문이 확인될 때까지 매매를 멈춰 둡니다.'),
       );
       expect(
         h(_c(), ResumeReasonCodes.residualOrders),
@@ -242,15 +245,15 @@ void main() {
       expect(resumeLineText(gapSessions: null, pendingWork: 0), isNull);
       expect(
         resumeLineText(gapSessions: 0, pendingWork: 0),
-        '마지막 성공 거래일 D+0 · 대기 작업 없음',
+        '마지막으로 정상 작동한 날부터 0거래일 지남 · 대기 작업 없음',
       );
       expect(
         resumeLineText(gapSessions: 7, pendingWork: 3),
-        '마지막 성공 거래일 D+7 · 대기 작업 3건',
+        '마지막으로 정상 작동한 날부터 7거래일 지남 · 대기 작업 3건',
       );
       expect(
         resumeLineText(gapSessions: 0, pendingWork: 1),
-        '마지막 성공 거래일 D+0 · 대기 작업 1건',
+        '마지막으로 정상 작동한 날부터 0거래일 지남 · 대기 작업 1건',
       );
       expect(
         () => resumeLineText(gapSessions: null, pendingWork: -1),
@@ -302,7 +305,7 @@ void main() {
           from: const TradeDate('2026-11-02'),
           to: const TradeDate('2026-11-12'),
         ),
-        '11월 2일~11월 12일 평가액 스냅샷 없음 — 복구 불가',
+        '11월 2일~11월 12일 평가액 기록 없음: 복구할 수 없음',
       );
       expect(
         resumeGapLabel(
@@ -310,7 +313,7 @@ void main() {
           from: const TradeDate('2026-11-02'),
           to: const TradeDate('2026-11-02'),
         ),
-        '11월 2일 평가액 스냅샷 없음 — 복구 불가',
+        '11월 2일 평가액 기록 없음: 복구할 수 없음',
       );
       expect(
         resumeGapLabel(
@@ -318,7 +321,7 @@ void main() {
           from: const TradeDate('2026-01-05'),
           to: const TradeDate('2026-01-06'),
         ),
-        '1월 5일~1월 6일 prices 없음 — 복구 불가',
+        '1월 5일~1월 6일 prices 없음: 복구할 수 없음',
       );
     });
 

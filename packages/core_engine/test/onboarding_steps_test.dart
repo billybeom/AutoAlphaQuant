@@ -333,14 +333,14 @@ void main() {
           'o_11',
           const OnboardingStepFact(state: StepState.inProgress),
         ).verificationLabel,
-        '5분 실측 중 — 앱을 강제 종료하지 말고 5분 뒤 다시 보십시오',
+        '5분 확인 중입니다. 앱을 강제 종료하지 말고 5분 뒤 다시 보세요.',
       );
       expect(
         at(
           'o_11',
           const OnboardingStepFact(state: StepState.verified),
         ).verificationLabel,
-        '상시 알림 5분 생존 · 정확 알람 1회',
+        '상시 알림 5분 유지 · 정확한 알람 1회',
       );
       final Set<String> texts = <String>{};
       for (final String code in SurvivalProbeCodes.values) {
@@ -376,7 +376,7 @@ void main() {
         nowUtc: _now,
       );
       expect(o11.whereText, contains('알람 및 리마인더'));
-      expect(o11.howText, contains('이 화면을 열면 5분 실측을 시작합니다'));
+      expect(o11.howText, contains('이 화면을 열면 5분 확인을 시작합니다'));
     });
   });
 
@@ -494,7 +494,7 @@ void main() {
         nowUtc: _now,
       );
       expect(got.step!.state, StepState.inProgress);
-      expect(got.step!.verificationLabel, '로그인됨 — SQL 단계가 남았습니다');
+      expect(got.step!.verificationLabel, '로그인됨: SQL 단계가 남았습니다');
       expect(got.secretSlotId, OnboardingSlotIds.supabaseLogin);
       expect(got.verify!.id, SettingsActionId.supabaseSignIn);
       String? label(String id, OnboardingStepFact f) =>
@@ -511,7 +511,7 @@ void main() {
           'o_07',
           const OnboardingStepFact(state: StepState.inProgress, stage: 'X'),
         ),
-        '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다',
+        '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다',
       );
       // 진행 중이 아니면 stage 를 보지 않는다.
       expect(
@@ -522,7 +522,7 @@ void main() {
             stage: kOnboardingStageSignedIn,
           ),
         ),
-        '기기 행 쓰기-읽기 왕복 1회',
+        '기기 정보 저장하고 다시 읽기 1회',
       );
       // 다른 단계에 stage 를 붙여도 그 단계 글자 그대로(o_02).
       expect(
@@ -542,7 +542,7 @@ void main() {
         kOnboardingStageSignedIn: 'SQL 단계가 남았습니다',
         kOnboardingStageSignupOpen: '새 사용자 가입이 열려 있습니다',
         kOnboardingStageDeviceBlocked: '은퇴했거나 회수된 기기입니다',
-        kOnboardingStageUnreachable: '서버에 닿지 못해',
+        kOnboardingStageUnreachable: '서버에 연결하지 못해',
         kOnboardingStageRejected: '서버가 확인을 받아 주지 않았습니다',
       };
       final Set<String> seen = <String>{};
@@ -559,7 +559,7 @@ void main() {
           nowUtc: _now,
         );
         final String label = vm.step!.verificationLabel!;
-        expect(label, startsWith('로그인됨 — '));
+        expect(label, startsWith('로그인됨: '));
         expect(label, contains(e.value));
         seen.add(label);
         expect(vm.step!.state, StepState.inProgress);
@@ -596,11 +596,11 @@ void main() {
                 ).rows
                 .singleWhere((OnboardingStep s) => s.stepId == 'o_07')
                 .verificationLabel;
-        expect(label(StepState.inProgress), '서버 시각 확인됨 — 로그인과 SQL 단계가 남았습니다');
+        expect(label(StepState.inProgress), '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다');
         expect(label(StepState.notStarted), isNull);
         expect(label(null), isNull);
-        expect(label(StepState.verified), '기기 행 쓰기-읽기 왕복 1회');
-        expect(label(StepState.failed), '기기 행 쓰기-읽기 왕복 1회');
+        expect(label(StepState.verified), '기기 정보 저장하고 다시 읽기 1회');
+        expect(label(StepState.failed), '기기 정보 저장하고 다시 읽기 1회');
         // 다른 단계의 진행 중 = 그 단계의 기본 확인 글자 그대로(o_02).
         expect(
           onboardingStepsVmOf(
@@ -922,7 +922,7 @@ void main() {
           }
         }
         expect(n, person.length);
-        expect(failure('TOKEN_EXPIRED'), '저장소 토큰이 만료되었습니다. 새로 발급해 다시 검증하십시오.');
+        expect(failure('TOKEN_EXPIRED'), '저장소 토큰이 만료되었습니다. 새로 발급해 다시 검증하세요.');
       });
     });
 

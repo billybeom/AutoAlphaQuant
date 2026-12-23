@@ -256,9 +256,9 @@ void main() {
   test('문구 — 열림 = 냉각 끝 · 기한(한국 분) · 거부마다 · DRY_RUN 글자 0', () {
     expect(
       handoverSessionHeadline(null, openedAtUtc: _now),
-      '생체 확인 완료 — 24시간 냉각 뒤 2027-01-13 10:00부터 2027-01-14 10:00 전까지 확정할 수 있습니다.',
+      '생체 인증을 마쳤습니다. 24시간이 지난 뒤 2027-01-13 10:00부터 2027-01-14 10:00 전까지 확정할 수 있습니다.',
     );
-    expect(handoverSessionHeadline(null), '전환 세션을 열었습니다.');
+    expect(handoverSessionHeadline(null), '전환 절차를 시작했습니다.');
     final List<String> codes = <String>[
       HandoverSessionCodes.biometricUnavailable,
       SimToAutoCodes.trustedTimeUnavailable,

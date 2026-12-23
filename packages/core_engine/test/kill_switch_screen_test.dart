@@ -194,7 +194,7 @@ void main() {
     );
     expect(vm.cancelRows.single.outcomeLabel, KillSwitchScreenTexts.noBroker);
     expect(vm.cancelRows.single.level, UiLevel.act);
-    expect(vm.cancelHeadline, '미체결 1건 — 실패 1.');
+    expect(vm.cancelHeadline, '미체결 1건: 실패 1.');
   });
 
   test('제출 원문 → 엔진 답 — 고르지 않음 · 숫자 아님 · 빈 시나리오 = null · 규칙 · 감정 읽기', () {
@@ -299,7 +299,7 @@ void main() {
       deviceId: 'd',
       executed: true,
     );
-    expect(a.stateLabel, '켜짐 — 신규 주문을 막았습니다');
+    expect(a.stateLabel, '켜짐: 신규 주문을 막았습니다');
     expect(a.expiresAt.difference(a.requestedAt), kKillCommandTtl);
     expect(kKillCommandTtl, const Duration(minutes: 30), reason: '명령 선례 30분');
     expect(

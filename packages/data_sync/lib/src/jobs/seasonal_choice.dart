@@ -99,7 +99,7 @@ class SqliteSeasonalChoice {
         decisionId,
         _clock.nowUtc().toUtc().toIso8601String(),
         today.yyyyMmDd,
-        '계절 A 진입 사람 선택 — ${choice.name}',
+        '계절 A 진입 사람 선택: ${choice.name}',
         j.reasonCode,
         row.decisionId,
       ],

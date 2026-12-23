@@ -13,6 +13,6 @@
   "empty_label": null,
   "has_more": false,
   "rows": [
-    { "step": { "step_id": "o_06", "track": "FRESH", "order": 5, "title": "배터리 최적화 예외", "why_line": "새벽 배치가 잠들지 않게 합니다.", "where_deep_link": null, "estimated_seconds": 240, "estimated_text": "약 4분", "requirement": "RECOMMENDED", "state": "NOT_STARTED", "verification_label": null, "verified_until": null, "failure_reason_code": null, "requirement_label": "권장", "warning_label": "권장 단계가 남았습니다 — 진행은 막지 않습니다", "verified_until_text": null, "failure_text": null, "gate": null, "detail_deep_link": "aaq://onboarding/o_06" }, "missing_label": null, "where_text": "휴대폰 설정 → 배터리 → 앱 최적화 제외에서 이 앱을 고릅니다.", "how_text": "다음 새벽 배치가 깨어나면 엔진이 확인합니다.", "verify": null, "secret_slot_id": null }
+    { "step": { "step_id": "o_06", "track": "FRESH", "order": 5, "title": "배터리 최적화 예외", "why_line": "새벽 자동 작업이 절전 때문에 멈추지 않게 합니다.", "where_deep_link": null, "estimated_seconds": 240, "estimated_text": "약 4분", "requirement": "RECOMMENDED", "state": "NOT_STARTED", "verification_label": null, "verified_until": null, "failure_reason_code": null, "requirement_label": "권장", "warning_label": "권장 단계가 남았지만 계속 진행할 수 있습니다", "verified_until_text": null, "failure_text": null, "gate": null, "detail_deep_link": "aaq://onboarding/o_06" }, "missing_label": null, "where_text": "휴대폰 설정 → 배터리 → 앱 최적화 제외에서 이 앱을 고릅니다.", "how_text": "다음 새벽 작업이 시작되면 앱이 확인합니다.", "verify": null, "secret_slot_id": null }
   ]
 }

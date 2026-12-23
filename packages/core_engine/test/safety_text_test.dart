@@ -146,7 +146,7 @@ void main() {
         FlagIds.selfAuditPatternUnverified: null,
       });
       for (final String bad in <String>[
-        '원장 실사 기한(목적지 없음 · 달 모름)',
+        '잔고 점검 기한(목적지 없음 · 해당 월 모름)',
         'aaq://ledger/self-report/2026-13/연금저축',
         'aaq://ledger/self-report/2026-08/연금/저축',
         'aaq://ledger/self-report/2026-08/',
@@ -260,7 +260,7 @@ void main() {
         <(String, String)>[
           ('DD_RECOVERY', '회복 50% 진행'),
           ('HOLD', '유지 완료'),
-          ('BULL_STREAK', 'BULL 연속 2/3일'),
+          ('BULL_STREAK', '강세 연속 2/3일'),
         ],
       );
       expect(h[1].$2, 1.0);
@@ -272,11 +272,7 @@ void main() {
       );
       expect(
         s.map(((String, double, String) x) => (x.$2, x.$3)),
-        <(double, String)>[
-          (1.0, '회복 완료'),
-          (1.0, '유지 완료'),
-          (1.0, 'BULL 연속 5/5일'),
-        ],
+        <(double, String)>[(1.0, '회복 완료'), (1.0, '유지 완료'), (1.0, '강세 연속 5/5일')],
       );
       final List<(String, double, String)> deep = g(
         BreakerLevel.stopped,
@@ -284,7 +280,7 @@ void main() {
       );
       expect(
         (deep[0].$2, deep[0].$3, deep[2].$3),
-        (0.0, '회복 0% 진행', 'BULL 연속 0/5일'),
+        (0.0, '회복 0% 진행', '강세 연속 0/5일'),
       );
       expect(g(BreakerLevel.stopped, dd: -0.3001).first.$3, '회복 49% 진행');
     });
@@ -300,7 +296,7 @@ void main() {
       );
       expect(g(BreakerLevel.normal, ks: unconfirmed, trusted: now), isEmpty);
       expect(g(BreakerLevel.normal, ks: confirmed), <(String, double, String)>[
-        ('COOLDOWN', 0.0, '신뢰 시각 확인 중'),
+        ('COOLDOWN', 0.0, '정확한 시각 확인 중'),
       ]);
       final (String, double, String) q = g(
         BreakerLevel.normal,
@@ -323,7 +319,7 @@ void main() {
           ks: confirmed,
           trusted: act.add(const Duration(hours: 49)),
         ).single,
-        ('COOLDOWN', 1.0, '냉각 완료'),
+        ('COOLDOWN', 1.0, '대기 완료'),
       );
       // 해제됐으면(48h 지나 · 결정 있음) 게이지 없음.
       final KillSwitchRecord cleared = KillSwitchRecord(

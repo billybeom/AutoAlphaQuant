@@ -120,11 +120,11 @@ void main() {
       expect(monthlyPlanOneLine('2026-12-30'), '12월말 정기 리밸런싱');
       expect(
         seasonalPlanOneLine('2026-10-30', OrderSide.buy),
-        '10월 계절 A 진입 분할 집행',
+        '10월 계절 A 진입 나눠서 주문',
       );
       expect(
         seasonalPlanOneLine('2027-04-30', OrderSide.sell),
-        '4월 계절 A 청산 분할 집행',
+        '4월 계절 A 청산 나눠서 주문',
       );
       expect(plannedWorkDigestOf('{"a":1}'), '015abd7f5cc5');
       expect(plannedWorkIdOf('X'), 'PW-X');

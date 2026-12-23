@@ -23,7 +23,7 @@
       "fencing": null,
       "reissue": [],
       "scan_slot_id": null,
-      "restore": { "headline": "(합성) 백업이 최신 기록보다 오래됐습니다", "level": "BLOCKED", "code": "RESTORE_ROLLBACK", "lines": ["(합성) 백업 08-30 18:00 · 최신 기록은 08-31 입니다"], "chain_hash_text": "9b2e44d1" },
+      "restore": { "headline": "(합성) 백업이 최신 기록보다 오래됐습니다", "level": "BLOCKED", "code": "RESTORE_ROLLBACK", "lines": ["(합성) 백업 08-30 18:00 · 최신 기록은 08-31입니다"], "chain_hash_text": "9b2e44d1" },
       "steps": [],
       "gate": null,
       "restart_link": null,

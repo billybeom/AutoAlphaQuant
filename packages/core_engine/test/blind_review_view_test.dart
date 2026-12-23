@@ -352,7 +352,7 @@ void main() {
       );
       // ⑤ = 표본 글자 그대로(같은 시각) · ② = «이탈 기록: » + 이탈 배지 글자 · ①③④ = 원장 원천 없음 → 줄 부재.
       expect(eq[4]['evidence_text'], fq[4]['evidence_text']);
-      expect(eq[1]['evidence_text'], '이탈 기록: ${c.deviation.label}');
+      expect(eq[1]['evidence_text'], '규칙 이탈 기록: ${c.deviation.label}');
       expect(
         <Object?>[
           eq[0]['evidence_text'],

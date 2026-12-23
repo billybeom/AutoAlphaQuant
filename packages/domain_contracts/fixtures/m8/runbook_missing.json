@@ -14,11 +14,11 @@
   "has_more": false,
   "rows": [
     {
-      "title": "런북",
+      "title": "대응 절차",
       "intro_text": null,
       "steps": [],
       "local_check_notice": "확인 표시는 이 화면에서만 보입니다. 저장되지 않고, 아무것도 실행하지 않습니다.",
-      "missing_label": "이 런북은 지금 목록에 없습니다. 런북 목록에서 다시 고르십시오."
+      "missing_label": "이 대응 절차는 지금 목록에 없습니다. 대응 절차 목록에서 다시 고르세요."
     }
   ]
 }

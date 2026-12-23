@@ -46,11 +46,11 @@ void main() {
       'package:ui_journal/journal_draft.dart': 'T-3 사전 저널 폼',
       'package:ui_analytics/planner.dart': 'T-4 입금 플래너',
       'package:ui_safety/': 'T-1 해제 화면(발동 = 252 뒤)',
-      'package:core_engine': '엔진',
-      'package:data_sync': '원장',
+      'package:core_engine': '앱',
+      'package:data_sync': '장부',
       'package:broker_gateway': '주문',
       'package:trading_runtime': '실행',
-      'package:sqlite3': '원장',
+      'package:sqlite3': '장부',
     };
     final List<String> hits = _libLines()
         .where(((String, String) l) => l.$2.trimLeft().startsWith('import '))

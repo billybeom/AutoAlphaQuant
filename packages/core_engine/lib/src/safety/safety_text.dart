@@ -35,15 +35,15 @@ class FlagEntry {
 /// 플래그 12 사전(R62 U3 · 픽스처 5종 글자 그대로 + 초안 7).
 const Map<String, FlagEntry> kFlagDictionary = <String, FlagEntry>{
   FlagIds.ledgerIntegrity: FlagEntry(
-    '원장 무결성 점검이 필요합니다',
+    '장부 점검이 필요합니다',
     ClearRoute.wizardOnly,
-    '복구 위저드에서만 해소됩니다.',
+    '복구 마법사를 거쳐야만 해결됩니다.',
     0,
   ),
   FlagIds.reconMismatch: FlagEntry(
-    '브로커 원장과 어긋납니다',
+    '증권사 기록과 어긋납니다',
     ClearRoute.causeCodeRequired,
-    '원인 코드를 골라 해소하십시오. /resume 으로는 풀리지 않습니다.',
+    '원인을 골라 해결하세요. 재개만으로는 풀리지 않습니다.',
     1,
   ),
   FlagIds.resumeIncomplete: FlagEntry(
@@ -53,21 +53,21 @@ const Map<String, FlagEntry> kFlagDictionary = <String, FlagEntry>{
     2,
   ),
   FlagIds.ledgerFix: FlagEntry(
-    '정정 진행 중 — 기록이 바뀔 수 있습니다',
+    '정정 진행 중: 기록이 바뀔 수 있습니다',
     ClearRoute.noManualPath,
     '정정이 끝나면 저절로 사라집니다. 직접 풀 수 없습니다.',
     3,
   ),
   FlagIds.adviceLedgerUnverified: FlagEntry(
-    '원장 실사가 확인되지 않았습니다',
+    '잔고 점검이 확인되지 않았습니다',
     ClearRoute.wizardOnly,
-    '원장 실사 해소 · 격리 검토에서만 풀립니다. 청산 · 방어 안내는 계속 나갑니다.',
+    '잔고 점검이나 격리 검토를 마쳐야 풀립니다. 매도와 방어 안내는 계속 나갑니다.',
     4,
   ),
   FlagIds.selfAuditOverdue: FlagEntry(
-    '원장 실사 기한이 지났습니다',
+    '잔고 점검 기한이 지났습니다',
     ClearRoute.automatic,
-    '실사를 한 번 마치면 자동으로 풀립니다.',
+    '잔고 점검을 한 번 마치면 자동으로 풀립니다.',
     4,
   ),
   FlagIds.journalMissing: FlagEntry(
@@ -77,7 +77,7 @@ const Map<String, FlagEntry> kFlagDictionary = <String, FlagEntry>{
     5,
   ),
   FlagIds.tierBUnjudged: FlagEntry(
-    'TIER B 판정이 남아 있습니다',
+    '계층 B 판정이 남아 있습니다',
     ClearRoute.automatic,
     '판정이 끝나면 자동으로 풀립니다.',
     5,
@@ -85,25 +85,25 @@ const Map<String, FlagEntry> kFlagDictionary = <String, FlagEntry>{
   FlagIds.dstWeek: FlagEntry(
     '미국 서머타임 전환 주간입니다',
     ClearRoute.automatic,
-    '주간이 끝나면 자동으로 사라집니다. 주문을 막지 않습니다.',
+    '전환 주간이 끝나면 자동으로 사라집니다. 주문을 막지 않습니다.',
     5,
   ),
   FlagIds.selfAuditDue: FlagEntry(
-    '분기 실사 기한이 다가옵니다',
+    '분기 잔고 점검 기한이 다가옵니다',
     ClearRoute.automatic,
-    '실사를 마치면 자동으로 풀립니다.',
+    '잔고 점검을 마치면 자동으로 풀립니다.',
     5,
   ),
   FlagIds.selfAuditPatternUnverified: FlagEntry(
-    '실사 오차 0 이 이어졌습니다',
+    '잔고 점검에서 계속 차이가 0으로 나왔습니다',
     ClearRoute.automatic,
-    '다음 실사에서 원 단위 현금을 적으면 사라집니다. 주문을 막지 않습니다.',
+    '다음 잔고 점검에서 원 단위 현금을 적으면 사라집니다. 주문을 막지 않습니다.',
     5,
   ),
   FlagIds.adviceSelectiveExecution: FlagEntry(
-    '진입 · 청산 이행률이 기울어 있습니다',
+    '매수와 매도 안내를 따른 비율이 서로 다릅니다',
     ClearRoute.automatic,
-    '월간 리포트에서 확인하십시오. 주문을 막지 않습니다.',
+    '월간 리포트에서 확인하세요. 주문을 막지 않습니다.',
     5,
   ),
 };
@@ -244,7 +244,7 @@ List<GaugeProgress> releaseProgressOf({
     out.add(
       GaugeProgress(
         code: GaugeCodes.ddRecovery,
-        label: '드로다운 회복',
+        label: '낙폭 회복',
         normalized: ratio,
         valueText: ratio + 1e-9 >= 1
             ? '회복 완료'
@@ -271,9 +271,9 @@ List<GaugeProgress> releaseProgressOf({
       out.add(
         GaugeProgress(
           code: GaugeCodes.bullStreak,
-          label: 'BULL 연속',
+          label: '강세 연속',
           normalized: b / bullNeed,
-          valueText: 'BULL 연속 $b/$bullNeed일',
+          valueText: '강세 연속 $b/$bullNeed일',
         ),
       );
     }
@@ -286,9 +286,9 @@ List<GaugeProgress> releaseProgressOf({
       out.add(
         const GaugeProgress(
           code: GaugeCodes.cooldown,
-          label: '냉각 기간',
+          label: '대기 기간',
           normalized: 0,
-          valueText: '신뢰 시각 확인 중',
+          valueText: '정확한 시각 확인 중',
         ),
       );
     } else {
@@ -301,9 +301,9 @@ List<GaugeProgress> releaseProgressOf({
       out.add(
         GaugeProgress(
           code: GaugeCodes.cooldown,
-          label: '냉각 기간',
+          label: '대기 기간',
           normalized: ratio,
-          valueText: ratio + 1e-9 >= 1 ? '냉각 완료' : '남은 $hours시간',
+          valueText: ratio + 1e-9 >= 1 ? '대기 완료' : '남은 $hours시간',
         ),
       );
     }
@@ -336,12 +336,13 @@ AsOf safetyAsOf({required String? lastSnapshotDate, required DateTime nowUtc}) {
 /// 🔴 S05 `RunModeCard.holdLabel` 과 같은 문장(표본 `m9/operations_live_hold_keys` · `safety_states_holds` 글자 그대로) ·
 ///    화면은 코드를 보지 않고 이 문장만 차례대로 그린다(C-68 ⑧) · 키 = `SafetyHoldCodes.values` 전량(대조 시험).
 const Map<String, String> kSafetyHoldLabels = <String, String>{
-  SafetyHoldCodes.liveAwaitingKeys: '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.',
+  SafetyHoldCodes.liveAwaitingKeys:
+      '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.',
   SafetyHoldCodes.migrationInProgress:
-      '기기 이전 중입니다 — 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 돕니다.',
+      '기기 이전 중입니다. 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 작동합니다.',
   // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold(과세 · 확인 안 됨 둘 다 맞는 문장 · 할 일 = 온보딩 o_03 과 같다).
   SafetyHoldCodes.potAccountUnconfirmed:
-      'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 대응표를 고친 앱이 필요합니다.',
+      'POT 계좌가 절세계좌로 확인되지 않아 새 주문을 멈췄습니다. 계좌 연결표를 고친 새 버전의 앱이 필요합니다.',
 };
 
 /// 🆕 R378 — 주문만 멈추는 hold(대사 · 판정 잡은 돈다) · 그 밖 = 배치 전부(`S05` 엔진 줄이 가른다).

@@ -334,7 +334,7 @@ void main() {
           decisions: <JournalDecisionFact>[
             _decision(
               'd_20260803_a_01',
-              reason: '계절 진입 게이트 통과 · 추세 점수 0.62',
+              reason: '계절 진입 조건 통과 · 추세 점수 0.62',
               code: 'SEASONAL_ENTRY',
               kind: 'ENTRY',
               created: '2026-08-02T23:40:00Z',
@@ -346,7 +346,7 @@ void main() {
         want[4] = want[4].copyWith(occurredAtText: null);
         final DecisionDetailVm vm = decisionDetailVmOf(f, 'd_20260803_a_01');
         expect(vm.steps, want);
-        expect(vm.journalStateLabel, '규칙대로 — 저널 대상이 아닙니다');
+        expect(vm.journalStateLabel, '규칙대로: 일지 대상이 아닙니다');
         expect(vm.snapshot!.kindLabel, '진입');
         expect(vm.remainingText, isNull);
         expect(vm.rejectTraces, isEmpty);
@@ -447,8 +447,11 @@ void main() {
         );
         final DecisionDetailVm vm = decisionDetailVmOf(f, 'd_20260821_a_15');
         expect(vm.steps, steps('decision_detail_unknown.json'));
-        expect(vm.pendingNoticeText, '브로커 결과 확인 중 — 다음 배치에서 조회로 확정됩니다');
-        expect(vm.entry.reasons.single.label, '브로커 응답이 확인되지 않았습니다');
+        expect(
+          vm.pendingNoticeText,
+          '증권사에 체결 결과를 확인하는 중입니다. 다음 작업 때 조회해서 확정합니다.',
+        );
+        expect(vm.entry.reasons.single.label, '증권사 응답이 확인되지 않았습니다');
       });
 
       test('rejected_saf309 — 브로커 전 거부 · 거부 추적(층 = 포트폴리오) 그대로', () {
@@ -608,7 +611,7 @@ void main() {
       final String? exec = nextRegularExecutionSession(_kr, _now);
       expect(
         empty.emptyLabel,
-        '아직 기록된 거래가 없습니다 · 첫 주문은 리밸런싱일에 나갑니다 · 다음 리밸런싱 '
+        '아직 기록된 거래가 없습니다. 첫 주문은 리밸런싱일에 나갑니다. 다음 리밸런싱 '
         '${opsDDayText('2026-08-31', exec!)}',
       );
       expect(
@@ -665,14 +668,14 @@ void main() {
           DecisionJournalVm.fromJson(fx),
         );
         final DecisionJournalVm not = decisionJournalVmOf(f, 'd_20260810_b_27');
-        expect((not.journalStateLabel, not.body), ('저널 미작성', null));
+        expect((not.journalStateLabel, not.body), ('일지 미작성', null));
         expect(
           () => decisionJournalVmOf(f, 'd_none'),
           throwsA(isA<StateError>()),
         );
         // 저널이 있는 결정 = J-2 저널 단계 «작성됨» · «저널 보기» → J-3R · 이탈 배지.
         final DecisionDetailVm d = decisionDetailVmOf(f, 'd_20260901_a_31');
-        expect(d.journalStateLabel, '저널 작성됨');
+        expect(d.journalStateLabel, '일지 작성됨');
         expect(d.journalLink!.deepLink, 'aaq://journal/read/d_20260901_a_31');
         expect(d.steps.last.stateLabel, '작성됨');
         expect(d.entry.deviation.isDeviation, true);
@@ -825,7 +828,7 @@ void main() {
       ).single;
       expect(
         (e.status, e.statusLabel, e.statusTone, e.visibilityLabel, e.priceText),
-        (JournalStatus.partial, '접수 — 체결 대기', ChipTone.neutral, '반영 대기', '시장가'),
+        (JournalStatus.partial, '접수: 체결 대기', ChipTone.neutral, '반영 대기', '시장가'),
       );
       expect(e.executedAt, isNull);
       expect(e.costSourceLabel, '추정치');
@@ -869,12 +872,12 @@ void main() {
       ReasonChip c(String id) => by[id]!.reasons.single;
       expect(
         (c('a').code, c('a').label, c('a').tone),
-        ('LEASE_INVALID', '이 기기에 발주권이 없어 주문을 내지 않았습니다', ChipTone.blocked),
+        ('LEASE_INVALID', '이 기기에 주문 권한이 없어 주문을 내지 않았습니다', ChipTone.blocked),
       );
       expect((by['b']!.statusLabel, c('b').tone), ('건너뜀', ChipTone.neutral));
       expect(
         (c('c').code, c('c').label),
-        ('BROKER_REJECTED', '브로커가 주문을 거부했습니다'),
+        ('BROKER_REJECTED', '증권사가 주문을 거부했습니다'),
       );
       expect(
         (c('d').code, c('d').label),
@@ -962,7 +965,7 @@ void main() {
         (d.rebalanceLink, d.journalLink, d.parentLink),
         (null, null, null),
       );
-      expect(d.journalStateLabel, '저널 작성됨');
+      expect(d.journalStateLabel, '일지 작성됨');
       final DecisionDetailVm on = decisionDetailVmOf(
         _facts(
           intents: <JournalIntentFact>[_je0002()],
@@ -1046,10 +1049,10 @@ void main() {
           facts(),
           'B-SMA-2026-07-31@2026-08-04',
         );
-        expect(d.journalStateLabel, '저널 미작성');
+        expect(d.journalStateLabel, '일지 미작성');
         expect(
           d.journalLink,
-          const LinkAction(label: '저널 작성', deepLink: 'aaq://journal/draft/J-9'),
+          const LinkAction(label: '일지 작성', deepLink: 'aaq://journal/draft/J-9'),
         );
         expect(
           decisionDetailVmOf(
@@ -1062,7 +1065,7 @@ void main() {
           facts(rationale: '근거', rule: 'RULE_OTHER'),
           'B-SMA-2026-07-31@2026-08-04',
         );
-        expect(w.journalStateLabel, '저널 작성됨');
+        expect(w.journalStateLabel, '일지 작성됨');
         expect(
           w.journalLink!.deepLink,
           'aaq://journal/read/B-SMA-2026-07-31@2026-08-04',
@@ -1072,7 +1075,7 @@ void main() {
       test('J-3R — 저널 id 먼저 · 미완성 = 본문 부재 · 코드 인용 = 선택지 글자 · 붙은 결정 없음 = «이 결정 보기» 부재 · 모름 = 실패', () {
         final DecisionJournalVm open = decisionJournalVmOf(facts(), 'J-9');
         expect(open.decisionId, 'J-9');
-        expect(open.journalStateLabel, '저널 미작성');
+        expect(open.journalStateLabel, '일지 미작성');
         expect(open.body, isNull);
         expect(
           open.decisionLink!.deepLink,
@@ -1082,7 +1085,7 @@ void main() {
           facts(rationale: '근거', rule: 'RULE_OTHER'),
           'J-9',
         );
-        expect(done.journalStateLabel, '저널 작성됨');
+        expect(done.journalStateLabel, '일지 작성됨');
         expect(done.body!.ruleCitedLabel, '그 밖의 규칙(메모 필수)');
         expect(
           decisionJournalVmOf(
@@ -1112,7 +1115,7 @@ void main() {
         // 결정 id 로 열면 그 결정의 저널(기존 길).
         expect(
           decisionJournalVmOf(facts(), 'B-SMA-2026-07-31').journalStateLabel,
-          '저널 미작성',
+          '일지 미작성',
         );
         expect(() => decisionJournalVmOf(facts(), 'nope'), throwsStateError);
       });

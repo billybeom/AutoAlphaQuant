@@ -538,12 +538,12 @@ void main() {
       expect(gap7.branches.map((LinkAction b) => b.deepLink), <String>[
         AppRoutes.x1MigrationEmergency,
       ]);
-      expect(gap7.inheritNotice, contains('이어받지 않습니다'));
+      expect(gap7.inheritNotice, contains('넘겨받지 않습니다'));
       expect(gap7.inheritNotice, isNot(contains('켜진 그대로')));
       final RestartVm lost = RestartVm.fromJson(
         _rows(FixturePaths.m8RestartVmLostPhone).single,
       );
-      expect(lost.inheritNotice, '킬스위치와 차단 플래그는 켜진 그대로 이어받습니다.');
+      expect(lost.inheritNotice, '킬스위치와 주문 차단은 켜진 상태 그대로 넘겨받습니다.');
     });
 
     test('C-72 ⑬ 화면 경계 — postmortem 창구 · 목록 열은 `ui_safety` · 뷰어 밖 화면이 부르지 않는다 · 수치 0', () {

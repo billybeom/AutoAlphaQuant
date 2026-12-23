@@ -41,19 +41,20 @@ const String kPerfGapSnapshotMissing = 'EQUITY_SNAPSHOT_MISSING';
 /// 시리즈 글자(표본 그대로 · 🆕 = 표본 밖 상태).
 abstract final class PerfSeriesTexts {
   /// 인터스티셜.
-  static const String interstitial = '수익률은 결과이지 목표가 아닙니다. 열람 기록이 남습니다.';
+  static const String interstitial = '수익률은 결과일 뿐 목표가 아닙니다. 열람 기록이 남습니다.';
 
   /// 정직 기대 줄.
-  static const String honestExpectation = '정직 기대는 백테스트 점추정보다 낮습니다.';
+  static const String honestExpectation = '현실적 기대치는 과거 데이터로 계산한 추정치보다 낮습니다.';
 
   /// 낙폭 경고 줄.
-  static const String drawdownCaveat = '최대낙폭은 관측 하한이며 앞으로의 상한이 아닙니다.';
+  static const String drawdownCaveat =
+      '최대 낙폭은 지금까지의 기록입니다. 앞으로 더 크게 떨어질 수도 있습니다.';
 
   /// 무결성 가림.
-  static const String integrityMasked = '원장 무결성 점검 중에는 수익률을 보여 주지 않습니다.';
+  static const String integrityMasked = '장부 점검 중에는 수익률을 보여 주지 않습니다.';
 
   /// 🆕 금액가중 — 산출 방식 미정.
-  static const String mwrUnavailable = '금액가중 수익률은 아직 산출하지 않습니다. 시간가중으로 보십시오.';
+  static const String mwrUnavailable = '금액가중 수익률은 아직 계산하지 않습니다. 시간가중 수익률을 보세요.';
 
   /// 🆕 스냅숏 0(운용 첫 마감 전).
   static const String noSnapshot = '아직 마감 평가액 기록이 없어 수익률을 낼 수 없습니다.';
@@ -63,20 +64,19 @@ abstract final class PerfSeriesTexts {
       '$n${_unit(g)} 동안 기록이 비어 이 기간의 수익률을 낼 수 없습니다.';
 
   /// 표본 없음.
-  static const String sampleNone = '관측 표본이 없습니다. 이 기간은 산출할 수 없습니다.';
+  static const String sampleNone = '기록이 없어 이 기간은 계산할 수 없습니다.';
 
   /// 일별 표본 크기.
-  static String sampleDaily(int n) =>
-      '관측 표본은 $n거래일입니다. 이 길이로는 아무것도 판정할 수 없습니다.';
+  static String sampleDaily(int n) => '기록이 $n거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.';
 
   /// 월별 표본 크기.
   static String sampleMonthly(int n) =>
-      '관측 표본은 $n개월입니다. 이 길이로는 규칙의 우열을 가릴 수 없습니다.';
+      '기록이 $n개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.';
 
   /// 연도별 표본 크기 — [lastMonth] = 마지막 해가 끝나지 않았으면 그 달.
   static String sampleYearly(int n, int? lastMonth) => lastMonth == null
-      ? '관측 표본은 $n개 연도입니다.'
-      : '관측 표본은 $n개 연도입니다(마지막 해는 $lastMonth월까지).';
+      ? '기록 기간은 $n개 연도입니다.'
+      : '기록 기간은 $n개 연도입니다(마지막 해는 $lastMonth월까지).';
 
   /// 본선 이름.
   static String seriesLabel(PerfMetric m, PerfGranularity g, bool cumulative) =>
@@ -87,10 +87,10 @@ abstract final class PerfSeriesTexts {
   static const String measured = '측정 구간';
 
   /// 결측 띠.
-  static const String missing = '결측 — 스냅샷 없음';
+  static const String missing = '기록 빠짐';
 
   /// 결측 점.
-  static const String notComputable = '산출 불가';
+  static const String notComputable = '계산할 수 없음';
 
   /// 기준(마감 스냅숏 날).
   static String asOfLabel(String day) => '성과 기준 $day 종가';
