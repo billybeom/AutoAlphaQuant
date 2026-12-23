@@ -78,6 +78,7 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, ResultSet;
 
 import '../engine/kill_cancel.dart' show killBrokersOrNone;
+import 'operator_ledger_event.dart' show OperatorLedgerEvent;
 import 'operator_ledger_gate.dart' show operatorLedgerClosed;
 import 'operator_ops_summary.dart' show operatorRebalanceSourceOf;
 import 'operator_runtime.dart';
@@ -87,14 +88,21 @@ import 'operator_view.dart';
 /// 명령 API(operator) — 지금 = 알림 수신 확인 · 모의 개시 가상 초기금.
 class OperatorCommandApi implements CommandApi {
   /// 만든다 — [random] = 명령 id · nonce 원천(기본 = `Random.secure()`).
-  OperatorCommandApi(this._rt, {Random? random, this.selfReport})
-    : _random = random ?? Random.secure();
+  OperatorCommandApi(
+    this._rt, {
+    Random? random,
+    this.selfReport,
+    this.ledgerEvent,
+  }) : _random = random ?? Random.secure();
 
   final OperatorRuntime _rt;
   final Random _random;
 
   /// 🆕 E11q-q6 — `L-3` 정기 실사(없음 = 정기 실사 구현 없음 · 오류).
   final OperatorSelfReport? selfReport;
+
+  /// 🆕 R393(미결 495) — `L-4` 입출금 · 분배금 기록(없으면 구현 없음).
+  final OperatorLedgerEvent? ledgerEvent;
 
   /// 이 인스턴스가 낸 명령의 접수증(명령 id → 접수증).
   final Map<String, CommandReceipt> _issued = <String, CommandReceipt>{};
@@ -608,9 +616,27 @@ class OperatorCommandApi implements CommandApi {
     return receipt;
   }
 
+  /// 🆕 R393(미결 495 · 계약 v1.59 01 §67) — `L-4` 입출금 · 분배금 기록 · 무효(갈래 · 판정 · 멱등 = 엔진 · 원장 한 트랜잭션 ·
+  /// 접수증 글자 = 엔진 · 깨어남 0).
   @override
-  Future<CommandReceipt> recordLedgerEvent(LedgerEventRecord record) =>
-      _none('recordLedgerEvent');
+  Future<CommandReceipt> recordLedgerEvent(
+    LedgerEventSubmission submission,
+  ) async {
+    final OperatorLedgerEvent? le = ledgerEvent;
+    if (le == null) return _none('recordLedgerEvent');
+    final OperatorView? v = _rt.view.value;
+    final String? deviceId = _rt.deviceId;
+    if (v != null && deviceId != null) {
+      final CommandReceipt? closed = _ledgerClosed(
+        v.db,
+        CommandKind.ledgerEventRecord,
+        deviceId,
+      );
+      if (closed != null) return closed;
+    }
+    final CommandReceipt receipt = le.submit(submission, random: _random);
+    return _issued[receipt.commandId] = receipt;
+  }
 
   @override
   Future<CommandReceipt> deferAdviceConfirm(String adviceId) =>

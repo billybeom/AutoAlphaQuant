@@ -324,7 +324,11 @@ void main() {
               'safety_common_result',
             },
             // 🆕 v1.10 ㊲ — 원장 사건 기록은 자기 사전을 쓴다(설계 13 §8 R21 L6).
-            CommandKind.ledgerEventRecord: <String>{'ledger_event_reject'},
+            // 🆕 v1.59(01 §67) — 원문 거부(`INPUT_INVALID`) · 리스 봉인(`LEASE_EXPIRED`) = 다른 «화면 제출» 과 같은 공용 사전.
+            CommandKind.ledgerEventRecord: <String>{
+              'ledger_event_reject',
+              'advice_reject',
+            },
             // 🆕 v1.11(E7b0 · 01 §20) — 실입금 등록(`m7_deposit_register_receipts_5` 거부 행).
             CommandKind.depositRegister: <String>{'deposit_register_reject'},
             // 🆕 v1.12(01 §21 · K14 ⓐ) — 만료 확인 카드 「내일 다시」(`m6/advice_defer_receipts_3` 거부 행 ·
@@ -373,6 +377,8 @@ void main() {
           FixturePaths.m7M7DepositRegisterReceipts5,
           // 🆕 v1.21(01 §30 · K40) — 킬스위치 발동 기록 접수증(거부 6행).
           FixturePaths.m5KillChecklistReceipts,
+          // 🆕 v1.59(01 §67) — 입출금 · 분배금 기록 접수증(거부 4행).
+          FixturePaths.m6LedgerEventReceipts8,
         ]),
         reason: '거부 접수증 픽스처를 못 읽었다 — 이 검사가 아무것도 보지 않고 통과하면 안 된다.',
       );
