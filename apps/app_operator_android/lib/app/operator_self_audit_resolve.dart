@@ -20,7 +20,8 @@ import 'package:core_engine/core_engine.dart'
         selfAuditLinksOf,
         selfAuditOpenDiffAccountsOf,
         selfAuditResolveVmOf,
-        selfReportAccountsOf;
+        selfReportAccountsOf,
+        selfReportLeftoverAccountsOf;
 import 'package:data_sync/data_sync.dart'
     show SqliteSelfAuditResolveSource, watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -80,6 +81,7 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
     }
     final DateTime? flagAt = src.unverifiedSetAt();
     final List<StoredLedgerDiff> open = src.openSelfReportDiffs();
+    final Set<String> openAccounts = selfAuditOpenDiffAccountsOf(open);
     final SelfAuditResolveVm vm = selfAuditResolveVmOf(
       flagSetAtUtc: flagAt,
       counterLines: selfAuditCounterLinesOf(
@@ -89,13 +91,17 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
         auditGap: gap,
       ),
       openDiffs: open,
+      leftoverAccounts: selfReportLeftoverAccountsOf(
+        accounts: accounts,
+        openDiffAccounts: openAccounts,
+      ),
       auditLinks: selfAuditLinksOf(
         flagSetAtUtc: flagAt,
         accounts: accounts,
         latestZeroError: zero,
         zeroErrorFiledAtUtc: src.zeroErrorFiledAt(),
         lastVerified: last,
-        openDiffAccounts: selfAuditOpenDiffAccountsOf(open),
+        openDiffAccounts: openAccounts,
         trustedNowUtc: trusted,
         kr: _rt.calendars.kr,
       ),

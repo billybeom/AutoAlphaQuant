@@ -290,6 +290,22 @@ void main() {
       expect(standing(), isFalse);
     });
 
+    test('🔴 R392 — 차이가 열린 계좌를 대응에서 빼도 나머지만으로 풀지 않는다 → 그 계좌의 0오차 실사가 차이를 닫고 같은 트랜잭션에서 내린다(미결 282)', () {
+      const List<String> now = <String>['일반'];
+      up();
+      record('연금저축', '2026-09-30', diffs: one('연금저축', '2026-09-30'));
+      record('일반', '2026-09-30', accounts: now);
+      expect(standing(), isTrue, reason: '연금저축 차이가 열려 있다');
+      record(
+        '연금저축',
+        '2026-10-30',
+        accounts: now,
+        at: DateTime.utc(2026, 11, 2, 5),
+      );
+      expect(statuses().values, <String>['RESOLVED']);
+      expect(standing(), isFalse);
+    });
+
     test('F5 — 나중에 낸 옛 달 0오차가 더 늦은 달의 열린 차이를 넘어 풀지 못한다', () {
       up();
       record('연금저축', '2026-10-30');
@@ -331,7 +347,7 @@ void main() {
       expect(standing(), isFalse);
     });
 
-    test('대응 밖 계좌의 열린 차이는 막지 않는다(닫을 길이 없다 — 01 §8 미결 282)', () {
+    test('🔴 R392 — 대응에서 빠진 계좌의 열린 차이도 막는다(그 계좌의 L-3 가 열려 닫을 길이 있다) · 차이 없이 빠진 계좌는 막지 않는다', () {
       up();
       record(
         '옛계좌',
@@ -339,8 +355,11 @@ void main() {
         diffs: one('옛계좌', '2026-09-30'),
         accounts: const <String>[],
       );
+      record('빈계좌', '2026-08-31', accounts: const <String>[]);
       record('일반', '2026-09-30');
       record('연금저축', '2026-09-30');
+      expect(standing(), isTrue);
+      record('옛계좌', '2026-10-30', at: DateTime.utc(2026, 11, 2, 5));
       expect(standing(), isFalse);
     });
 

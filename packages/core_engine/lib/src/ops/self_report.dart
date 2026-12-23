@@ -264,6 +264,15 @@ List<String> selfReportAccountsOf(Map<String, String> accountByStrategy) =>
           accountByStrategy[s]!,
     }.toList(growable: false);
 
+/// 🆕 R392(01 §8 미결 282 · §46-11) 🔴 대응에서 빠졌지만 열린 자가 보고 차이([openDiffAccounts])가 남은 계좌(별칭 차례) — 그 차이가
+/// 남은 동안만 실사를 연다(닫는 길 = 그 계좌의 0오차 실사 하나 · 수동 0) · [accounts] = 대응 계좌 차례 · 대응 계좌 0 = 빈 목록(대응이 먼저).
+List<String> selfReportLeftoverAccountsOf({
+  required List<String> accounts,
+  required Set<String> openDiffAccounts,
+}) => accounts.isEmpty
+    ? const <String>[]
+    : (openDiffAccounts.difference(accounts.toSet()).toList()..sort());
+
 /// 그 계좌에 묶인 전략(설정 `accountByStrategy`).
 List<String> selfReportStrategiesOf(
   Map<String, String> accountByStrategy,
@@ -369,11 +378,13 @@ String? selfReportLaterMonthOf(
 
 /// 🔴 세션 시작 판정(K8 · K9) — 차례 = 운영 방식 → 계좌 대응 → 별칭 → 달 → 신뢰 시각 → 기준일 종가 확정 → 🔴 R317 더 늦은 달을 낼 수
 /// 있으면 열지 않음(미결 280). 신뢰 시각 = E11k-a 관문([trustedNowUtc] null = 열지 않는다 · 기기 시계로 대신하지 않는다).
+/// 🆕 R392 별칭 = 대응 계좌 ∪ 빠졌지만 열린 차이([openDiffAccounts])가 남은 계좌(미결 282 — 그 차이를 닫을 길).
 SelfReportStartVerdict selfReportStartOf({
   required String yyyyMm,
   required String accountAlias,
   required OperatingMode? operatingMode,
   required Map<String, String> accountByStrategy,
+  required Set<String> openDiffAccounts,
   required DateTime? trustedNowUtc,
   required ExchangeCalendar kr,
 }) {
@@ -384,7 +395,11 @@ SelfReportStartVerdict selfReportStartOf({
   if (accounts.isEmpty) {
     return const SelfReportStartRefused(SelfReportTexts.closedNoAccounts);
   }
-  if (!accounts.contains(accountAlias)) {
+  if (!accounts.contains(accountAlias) &&
+      !selfReportLeftoverAccountsOf(
+        accounts: accounts,
+        openDiffAccounts: openDiffAccounts,
+      ).contains(accountAlias)) {
     return const SelfReportStartRefused(SelfReportTexts.closedUnknownAccount);
   }
   final TradeDate? asOf = selfReportAsOfOf(yyyyMm, kr);
@@ -931,14 +946,15 @@ SelfReportResult selfReportResultOf({
   );
 }
 
-/// 이 달 아직 실사하지 않은 다음 계좌 — [accounts] 차례로 [current] 뒤 먼저 · 다음 앞쪽(없음 = null).
+/// 이 달 아직 실사하지 않은 다음 계좌 — [accounts] 차례로 [current] 뒤 먼저 · 다음 앞쪽(없음 = null) · 🆕 R392 [current] 가 목록 밖(대응에서
+/// 빠진 계좌가 방금 차이를 닫음)이면 처음부터 전부.
 String? selfReportNextAccountOf({
   required List<String> accounts,
   required String current,
   required Set<String> audited,
 }) {
   final int at = accounts.indexOf(current);
-  for (int i = 1; i < accounts.length; i++) {
+  for (int i = 1; i <= accounts.length; i++) {
     final String a = accounts[(at + i) % accounts.length];
     if (a != current && !audited.contains(a)) return a;
   }

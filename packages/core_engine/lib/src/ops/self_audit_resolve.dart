@@ -6,7 +6,7 @@
 //    닫힌다(경로 글자 «다음 실사로 해소» · 행 조치 «실사 결과 보기» = 그 달 · 그 계좌 `L-3` — `ledgerDiffRowOf` · v1.43 K389).
 // 🔴 두 카운터(K321 ② ③ · X7-3):
 //    · 미처리 갭 = 미이행 · 미기록으로 닫힌(만료) 안내 가운데 아직 0오차 실사로 덮이지 않은 가장 이른 것의 마감 뒤 경과 거래일 ·
-//      그날 열린 안내가 0건인 거래일은 세지 않는다(경보 피로 규칙) · 덮임 = 그 안내 계좌(계좌 없음 = 대응 계좌 전부)의 0오차 실사
+//      그날 열린 안내가 0건인 거래일은 세지 않는다(경보 피로 규칙) · 덮임 = 그 안내 계좌(계좌 없음 · 🔴 R392 대응에서 빠짐 = 대응 계좌 전부)의 0오차 실사
 //      기준일 ≥ 마감(그 실사가 마감 뒤 원장 상태를 대조했다) · 리셋 = 0오차 실사 통과만.
 //    · 실사 갭 = 계좌별 마지막 실사 기준일 뒤 달력일(R240 그대로 · 리셋 = 실사 1회 — 차이 있어도) · 표시 = 가장 큰 계좌 한 줄.
 //    · 오늘 = 신뢰 시각(모르면 세지 않는다 — 기기 시계로 대신하지 않는다) · 투자 안내 모드에서만 두 줄 · 그 밖 0줄.
@@ -15,7 +15,8 @@
 //      값이 없으면 발동 0(엔진 기본값 · 상수 0 — 새 수치를 짓지 않는다).
 //    · 해제 = 발동한 날(한국 날) 이후 기준일의 실사가 대응 계좌 전부에서 0오차 — 실사를 적는 그 트랜잭션에서 내린다(ds `record`) ·
 //      🔴 R291 — 그 계좌의 마지막 실사가 0오차이고 열린 자가 보고 차이가 없을 때만 센다(0오차 뒤의 차이를 무시하지 않는다) ·
-//      🔴 R302 — 그 0오차 실사를 **발동 뒤에** 냈을 때만 센다(같은 날 기준일을 발동 앞에 낸 실사 = 세지 않는다 · 미결 268).
+//      🔴 R302 — 그 0오차 실사를 **발동 뒤에** 냈을 때만 센다(같은 날 기준일을 발동 앞에 낸 실사 = 세지 않는다 · 미결 268) ·
+//      🔴 R392 — 대응에서 빠진 계좌라도 열린 자가 보고 차이가 남아 있으면 풀지 않는다(미결 282) · 그 계좌의 `L-3` 는 차이가 남은 동안 연다.
 // 🔴 보관 명령(B18 · K319) 검토 = 일괄 확정 하나 — `review_id` = 지금 보관 묶음 스냅숏(접수 차례 명령 id 의 지문) ·
 //    확정 = 그 묶음의 `HELD_FOR_INTEGRITY` 전부 → `RECEIVED`(상태 기계 무변경) · 그 뒤 = 보통 소비 규칙.
 //    🔴 지금은 막아 둔다 — 묶음 전부를 다시 처리할 수 있을 때만(계약 v1.43 K382 · 원문 = 기기 로컬 내구 큐 ⓐ) · 운영 앱이 큐를 잇고
@@ -36,6 +37,7 @@ import 'self_report.dart'
         selfReportAccountOfDelta,
         selfReportAsOfOf,
         selfReportLaterMonthOf,
+        selfReportLeftoverAccountsOf,
         selfReportLinkOf;
 
 /// 해소 게이트 글자표(표본 `m5/self_audit_resolve_*` · `m5/held_review_results` 문장 꼴 — «(합성)» 없이).
@@ -65,6 +67,12 @@ abstract final class SelfAuditResolveTexts {
   /// 해제 규칙(수동 해제 0).
   static const String releaseRule =
       '대응 계좌의 실사가 모두 0오차로 통과하면 엔진이 스스로 풉니다 · 수동 해제는 없습니다';
+
+  /// 🆕 R392 해제 규칙 — 대응에서 빠진 계좌에 열린 차이가 남음(그 계좌를 이름으로 — «대응 계좌»만 적으면 다 마쳤는데 왜 안 풀리는지 모른다).
+  static String releaseRuleLeftover(List<String> aliases) =>
+      '대응 계좌의 실사가 모두 0오차로 통과하고, 대응에서 빠진 '
+      '${aliases.map(SelfReportTexts.account).join(' · ')}의 열린 차이도 실사로 닫혀야 엔진이 스스로 풉니다 · '
+      '수동 해제는 없습니다';
 
   /// 미처리 갭.
   static String unprocessedGap(int n) => n == 0
@@ -203,7 +211,8 @@ String _nextDay(String yyyyMmDd) =>
         .substring(0, 10);
 
 /// 🔴 미처리 갭(거래일 · K321 ②) — [latestZeroError] = 계좌 → 가장 늦은 0오차 실사 기준일 · [accounts] = 대응 계좌 차례 ·
-/// [today] = 신뢰 시각의 한국 날. 덮이지 않은 만료 안내 없음 = 0 · 달력 밖 = null(세지 않는다).
+/// [today] = 신뢰 시각의 한국 날. 덮이지 않은 만료 안내 없음 = 0 · 달력 밖 = null(세지 않는다). 덮임 = 그 계좌의 0오차 실사 · 계좌를
+/// 모르거나 🔴 R392 대응에서 빠진 계좌(실사가 더 열리지 않는다 — 미결 282)면 대응 계좌 전부의 0오차 실사.
 int? selfAuditUnprocessedGapOf({
   required List<LapsedAdvice> lapsed,
   required List<AdviceWindow> windows,
@@ -215,12 +224,12 @@ int? selfAuditUnprocessedGapOf({
   String? start;
   for (final LapsedAdvice a in lapsed) {
     final String? alias = a.accountAlias;
-    final bool covered = alias != null && alias.trim().isNotEmpty
-        ? _covers(latestZeroError[alias], a.deadline)
-        : accounts.isNotEmpty &&
-              accounts.every(
-                (String x) => _covers(latestZeroError[x], a.deadline),
-              );
+    final bool covered =
+        _covers(latestZeroError[alias], a.deadline) ||
+        (accounts.isNotEmpty &&
+            accounts.every(
+              (String x) => _covers(latestZeroError[x], a.deadline),
+            ));
     if (covered) continue;
     if (start == null || a.deadline.yyyyMmDd.compareTo(start) < 0) {
       start = a.deadline.yyyyMmDd;
@@ -356,7 +365,8 @@ bool _releaseReady(
 /// 🔴 플래그 해제(K321 ④) — 대응 계좌 전부가 발동한 날([flagSetAtUtc] 의 한국 날) 이후 기준일의 0오차 실사를 가졌다 · 대응 계좌 0 =
 /// 풀지 않는다(실사로 풀 길이 없으면 사람 해제도 없다 — 계좌 대응이 먼저) · 🔴 R291 — 마지막 실사([lastVerified])가 0오차가 아니거나
 /// 열린 자가 보고 차이([openDiffAccounts])가 남은 계좌는 세지 않는다 · 🔴 R302 — 그 0오차 실사를 낸 시각([zeroErrorFiledAtUtc] ·
-/// [latestZeroError] 와 같은 실사)이 발동 시각 뒤가 아니면 세지 않는다.
+/// [latestZeroError] 와 같은 실사)이 발동 시각 뒤가 아니면 세지 않는다 · 🔴 R392 — 대응에서 빠진 계좌의 열린 차이가 남아 있으면 풀지
+/// 않는다(대응을 바꾸는 것이 해제가 되지 않는다 · 미결 282).
 bool adviceLedgerUnverifiedReleaseOf({
   required DateTime flagSetAtUtc,
   required List<String> accounts,
@@ -375,7 +385,11 @@ bool adviceLedgerUnverifiedReleaseOf({
         lastVerified: lastVerified,
         openDiffAccounts: openDiffAccounts,
       ),
-    );
+    ) &&
+    selfReportLeftoverAccountsOf(
+      accounts: accounts,
+      openDiffAccounts: openDiffAccounts,
+    ).isEmpty;
 
 String _monthAfter(String yyyyMm) {
   final int y = int.parse(yyyyMm.substring(0, 4));
@@ -399,7 +413,8 @@ String? selfAuditReleaseMonthOf(TradeDate flagSetDay, ExchangeCalendar kr) {
 /// (발동 뒤 기준일 0오차가 없다 · 🔴 R291 마지막 실사가 차이 · 열린 차이가 남음 · 🔴 R302 발동 앞에 낸 실사 — 해제 판정과 같은 한 셈) ·
 /// 목적지 = 해제에 필요한 달의 그 계좌 `L-3` — 🔴 그 달을 이미 실사했으면([lastVerified]) 그 뒤 첫 달(같은 달 다시 실사 = 없다 —
 /// 결과만 열리는 막다른 길로 보내지 않는다) · 🔴 R317 — 그 달이 지나 더 늦은 달을 낼 수 있으면([trustedNowUtc]) 지금 낼 수 있는 달(지난
-/// 달 `L-3` 는 열리지 않는다 · 미결 280 · 더 늦은 기준일도 해제에 센다) · 신뢰 시각 모름 = 해제에 필요한 첫 달 그대로.
+/// 달 `L-3` 는 열리지 않는다 · 미결 280 · 더 늦은 기준일도 해제에 센다) · 신뢰 시각 모름 = 해제에 필요한 첫 달 그대로 · 🔴 R392 — 대응에서
+/// 빠졌지만 열린 차이가 남은 계좌 = 대응 계좌 뒤에 · 플래그가 없어도(실사 표식 · 알림은 대응 계좌만 보므로 이 링크가 닫는 길이다).
 List<LinkAction> selfAuditLinksOf({
   required DateTime? flagSetAtUtc,
   required List<String> accounts,
@@ -411,24 +426,31 @@ List<LinkAction> selfAuditLinksOf({
   required ExchangeCalendar kr,
 }) {
   final DateTime? at = flagSetAtUtc;
-  if (at == null) return const <LinkAction>[];
-  final TradeDate f = _flagDay(at);
+  final TradeDate? f = at == null ? null : _flagDay(at);
   final List<LinkAction> out = <LinkAction>[];
-  for (final String a in accounts) {
-    if (_releaseReady(
-      a,
-      flagSetAtUtc: at,
-      latestZeroError: latestZeroError,
-      zeroErrorFiledAtUtc: zeroErrorFiledAtUtc,
-      lastVerified: lastVerified,
+  for (final String a in <String>[
+    if (at != null)
+      for (final String x in accounts)
+        if (!_releaseReady(
+          x,
+          flagSetAtUtc: at,
+          latestZeroError: latestZeroError,
+          zeroErrorFiledAtUtc: zeroErrorFiledAtUtc,
+          lastVerified: lastVerified,
+          openDiffAccounts: openDiffAccounts,
+        ))
+          x,
+    ...selfReportLeftoverAccountsOf(
+      accounts: accounts,
       openDiffAccounts: openDiffAccounts,
-    )) {
-      continue;
-    }
+    ),
+  ]) {
     final TradeDate? last = lastVerified[a];
-    final TradeDate need = last != null && _covers(last, f)
+    final TradeDate? need = last != null && (f == null || _covers(last, f))
         ? TradeDate(_nextDay(last.yyyyMmDd))
         : f;
+    // 차이 행만 있고 실사 줄이 없는 계좌(한 트랜잭션이라 생기지 않는다) — 달을 지어내지 않는다.
+    if (need == null) continue;
     final String? first = selfAuditReleaseMonthOf(need, kr);
     if (first == null) continue;
     final String month =
@@ -557,12 +579,14 @@ int _axisRank(LedgerAxis a) => LedgerAxis.values.indexOf(a);
 
 /// 🔴 `M5-13` VM(K318 · 불변식 C-70 ②) — [flagSetAtUtc] = `ADVICE_LEDGER_UNVERIFIED` 가 서 있으면 선 시각(아니면 null) ·
 /// [openDiffs] = 열린 `CANON_SELF_REPORT` 차이(다른 쌍 · 닫힌 행은 빠진다) · [held] = 보관 명령 · [integrityActive] =
-/// `LEDGER_INTEGRITY` 서 있음 · [confirmReady] = 묶음 전부를 다시 처리할 수 있나(K382 · 🔴 지금 조립 = 거짓 — 확정 0 · 막힘 문장 ·
+/// `LEDGER_INTEGRITY` 서 있음 · 🆕 R392 [leftoverAccounts] = 대응에서 빠졌지만 열린 차이가 남은 계좌(`selfReportLeftoverAccountsOf` —
+/// 해제 규칙 문장이 이름으로 말한다) · [confirmReady] = 묶음 전부를 다시 처리할 수 있나(K382 · 🔴 지금 조립 = 거짓 — 확정 0 · 막힘 문장 ·
 /// 01 §8 미결 267) · [nowUtc] = 관측. 머리 차례 = 플래그 → 보관 → 차이 → 없음.
 SelfAuditResolveVm selfAuditResolveVmOf({
   required DateTime? flagSetAtUtc,
   required List<String> counterLines,
   required List<StoredLedgerDiff> openDiffs,
+  required List<String> leftoverAccounts,
   required List<LinkAction> auditLinks,
   required List<StoredHeldCommand> held,
   required bool integrityActive,
@@ -608,7 +632,9 @@ SelfAuditResolveVm selfAuditResolveVmOf({
     flagLine: flagAt != null
         ? SelfAuditResolveTexts.flagLine(kstDateText(flagAt).substring(5))
         : SelfAuditResolveTexts.flagNone,
-    releaseRuleText: SelfAuditResolveTexts.releaseRule,
+    releaseRuleText: leftoverAccounts.isEmpty
+        ? SelfAuditResolveTexts.releaseRule
+        : SelfAuditResolveTexts.releaseRuleLeftover(leftoverAccounts),
     counterLines: counterLines,
     diffs: <LedgerDiffRow>[
       for (final StoredLedgerDiff d in diffs) ledgerDiffRowOf(d),
