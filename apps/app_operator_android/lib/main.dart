@@ -11,6 +11,7 @@
 //   5) 🆕 R371(설계 13 §8 · 미결 452) — 앞 화면일 때 1분마다 화면 신선도를 다시 본다(`OperatorClockBeat`).
 //   6) 🆕 R375(설계 13 §8 · 미결 294 ⓒ) — 첫 열기가 실패해도 깨어남마다 실행 묶음을 다시 연다(`OperatorRuntimeSlot`) — 열리면 화면 ·
 //      push · 갱신기를 그 자리에서 붙인다(`OperatorMount`).
+//   7) 🆕 R395 — 앞으로 올 때마다 «뒤로를 앱이 받는다»를 창에 다시 알린다(`OperatorBackSignal` · 창만 닫혔다 다시 열린 때).
 
 import 'dart:async';
 
@@ -19,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_shell/ui_shell.dart';
 
+import 'app/operator_back_signal.dart' show OperatorBackSignal;
 import 'app/operator_clock.dart' show OperatorClockBeat;
 import 'app/operator_mount.dart';
 import 'app/operator_root.dart';
@@ -114,6 +116,9 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
 }
 
 // 🆕 R371(미결 452) — 화면 시계의 박자도 여기서 돈다(셸 · 온보딩 어디에 서 있든 하나).
-Widget _band(BuildContext context, Widget? child) => OperatorClockBeat(
-  child: ShellBandOverlay(child: child ?? const SizedBox.shrink()),
+// 🆕 R395 — 뒤로 신호도 여기서 듣는다(셸 · 온보딩 · 비상 내비게이터 모두의 바깥).
+Widget _band(BuildContext context, Widget? child) => OperatorBackSignal(
+  child: OperatorClockBeat(
+    child: ShellBandOverlay(child: child ?? const SizedBox.shrink()),
+  ),
 );
