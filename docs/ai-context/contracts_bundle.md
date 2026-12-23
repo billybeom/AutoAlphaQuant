@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 145개 · 계약 v1.57.0 · 조립일 2026-12-22(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 145개 · 계약 v1.58.0 · 조립일 2026-12-23(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -658,7 +658,13 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    픽스처 420 → 420(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v157_alarm_not_set_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 12-29 모의 개시 뒤 따로 한 창 1.58.0) · DTO 칸 · 코드 사전 · 창구 · 라우트 ·
 //    동작 id · DDL · `ui_*` · 뷰어 · read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.57.0';
+// 🆕 '1.58.0'(연금저축 전용 실전 앱키 · 01 §66 · 13 §8 R387 · 발주자 위임 2026-11-14 — 권고대로 · K526~) — 발주자 실물(2026-12-23):
+//    연금저축(22) 계좌의 앞 8자리가 일반 위탁과 다르다 = «위탁 · 연금저축 앱키 하나 공유» 가 성립하지 않는다(계약 + core · broker_gateway ·
+//    data_sync · 운영 앱 한 PR): `CredentialKindCodes` += `KIS_PENSION`(5) · `SettingsSlotIds` += `SECRET_KIS_PENSION`(5) · 실전 카드 이름
+//    «실전 · 위탁 01» · 🆕 C-90 · 픽스처 420 → 421(신설 1 · 개정 5 · 나머지 버전 줄만) — 🆕 tool/gen_v158_pension_key_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 다음 창 1.59.0) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` lib · 뷰어 ·
+//    read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.58.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -10597,7 +10603,7 @@ abstract class CredentialCardVm with _$CredentialCardVm {
     /// `CredentialKindCodes` 값(K8) — 🔴 화면 미참조(분기·아이콘 0).
     required String kind,
 
-    /// 카드 제목 — 엔진(«실전 · 위탁 01 + 연금저축 22»).
+    /// 카드 제목 — 엔진(«실전 · 위탁 01» · 🔵 v1.58 «연금저축 22 · 개인연금» 은 다른 카드).
     required String kindLabel,
 
     /// 🔴 화면 미참조 · 사전 밖 축(DDL `credential_registry.health` 5 ∪ `NOT_REGISTERED` — C-5 `_fieldsOutsideDictionary`) · 색 = [level].
@@ -13993,6 +13999,10 @@ abstract final class FixturePaths {
   static const String m9CredentialsSimUnregistered =
       'm9/credentials_sim_unregistered.json';
 
+  /// 🆕 v1.58(01 §66 · R387) — `S02` SIM · 실전 셋 가운데 연금저축만 미등록(칸 + «검증 후 저장») · 실전 · ISA 통과 = 동작 0.
+  static const String m9CredentialsSimPension =
+      'm9/credentials_sim_pension.json';
+
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
@@ -14599,6 +14609,7 @@ abstract final class FixturePaths {
     m9Credentials,
     m9CredentialsAdvisory,
     m9CredentialsLocked,
+    m9CredentialsSimPension,
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,
@@ -18400,11 +18411,16 @@ abstract final class EngineStopReasonCodes {
 /// 🔴 `SECRET_KIS_MOCK`(슬롯 이름)은 이 사전의 값이 아니다 — 자리 이름과 키 세트는 다른 축(v1.16 표본 `KIS_MOCK` = v1.20 에서 `KIS_PAPER` 로 정정).
 /// 🔴 화면은 이 값으로 분기·아이콘·색을 고르지 않는다(카드 글자 = `kindLabel` · 색 = `level`).
 abstract final class CredentialKindCodes {
-  /// 실전 종합계좌(위탁 01 + 연금저축 22 공유) — 주문·조회.
+  /// 실전 일반 위탁(01) 종합계좌 — 주문·조회 · 실전 시세.
+  /// 🔵 v1.58(01 §66) — ~~연금저축 22 공유~~: 앱키는 종합계좌(앞 8자리) 단위인데 연금저축은 앞 8자리가 다를 수 있다 → [kisPension].
   static const String kisLive = 'KIS_LIVE';
 
   /// ISA 중개형 전용 종합계좌.
   static const String kisIsa = 'KIS_ISA';
+
+  /// 🆕 v1.58(01 §66) 연금저축(상품코드 22 · 증권사 앱 이름 «개인연금») 전용 — 주문·조회.
+  /// 🔴 위탁과 같은 종합계좌여도 이 세트에 따로 넣는다(같은 앱키 + `-22`) — 계좌가 어디서 왔는지 엔진이 짐작하지 않는다.
+  static const String kisPension = 'KIS_PENSION';
 
   /// 모의투자(SIM 계열 · 내부 시뮬레이터도 시세는 이 키 — 01 §9-5 ②).
   static const String kisPaper = 'KIS_PAPER';
@@ -18415,6 +18431,7 @@ abstract final class CredentialKindCodes {
   static const Set<String> values = <String>{
     kisLive,
     kisIsa,
+    kisPension,
     kisPaper,
     kisReconcile,
   };
@@ -18432,6 +18449,9 @@ abstract final class SettingsSlotIds {
   /// `S02` ISA 키 입력 — 같은 위젯.
   static const String secretKisIsa = 'SECRET_KIS_ISA';
 
+  /// 🆕 v1.58(01 §66) `S02` 연금저축 키 입력 — 같은 위젯(`CredentialKindCodes.kisPension` 의 짝).
+  static const String secretKisPension = 'SECRET_KIS_PENSION';
+
   /// `S02` 대사 전용 키 입력 — 같은 위젯(X7).
   static const String secretKisReconcile = 'SECRET_KIS_RECONCILE';
 
@@ -18441,6 +18461,7 @@ abstract final class SettingsSlotIds {
   static const Set<String> values = <String>{
     secretKisLive,
     secretKisIsa,
+    secretKisPension,
     secretKisReconcile,
     pairingQrDisplay,
   };

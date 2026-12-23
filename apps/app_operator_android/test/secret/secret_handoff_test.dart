@@ -127,6 +127,36 @@ void main() {
     });
   });
 
+  test('🔴 R387(01 §66) — 연금저축 칸 = `8자리-22` 만 · 끝자리 없음 = 거부(01 로 짐작하지 않는다) · 앱키 칸은 세트와 무관', () {
+    KisPasteProblem? of(String v) =>
+        kisPasteProblem(KisPasteField.account, v, set: KisKeySet.pension);
+    expect(of('65432109-22'), isNull);
+    expect(of(' 65432109-22 '), isNull);
+    for (final String v in <String>[
+      '65432109',
+      '65432109-01',
+      '65432109-29',
+      '6543210-22',
+      '6543210922',
+    ]) {
+      expect(of(v), KisPasteProblem.notPensionProduct, reason: v);
+    }
+    // 빈칸 · 다른 서비스 키 판정이 먼저.
+    expect(of(''), KisPasteProblem.empty);
+    expect(of('65432109 -22'), KisPasteProblem.whitespace);
+    expect(of('eyJabc'), KisPasteProblem.foreignKey);
+    expect(
+      kisPasteProblem(KisPasteField.appKey, _key, set: KisKeySet.pension),
+      isNull,
+    );
+    expect(
+      <String?>[
+        for (final KisKeySet s in KisKeySet.values) kisOnlyProductOf(s),
+      ],
+      <String?>[null, '01', null, '22'],
+    );
+  });
+
   test('🔴 슬롯 이름 → 키 세트 = 엔진에 있는 세트만', () {
     expect(kisKeySetOfSlot(OnboardingSlotIds.secretKisMock), KisKeySet.paper);
     for (final String s in OnboardingSlotIds.values) {
@@ -136,6 +166,10 @@ void main() {
     // 🆕 R196 — 실전 2 세트 칸 · 대사 전용 = 아직 없음.
     expect(kisKeySetOfSlot(SettingsSlotIds.secretKisLive), KisKeySet.live);
     expect(kisKeySetOfSlot(SettingsSlotIds.secretKisIsa), KisKeySet.isa);
+    expect(
+      kisKeySetOfSlot(SettingsSlotIds.secretKisPension),
+      KisKeySet.pension,
+    ); // 🆕 R387
     expect(kisKeySetOfSlot(SettingsSlotIds.secretKisReconcile), isNull);
   });
 

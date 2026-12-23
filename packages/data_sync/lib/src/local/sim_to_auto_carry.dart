@@ -7,7 +7,7 @@
 //    같다). 승인 기록이 없거나 어긋나면 «승인 아님»(null) → 커밋 거부 `SIM_TO_AUTO_CONFIG_NOT_APPROVED`
 //    (승인의 길 = 규칙 변경 승인뿐 · SAF-405 · 냉각 30일 수치 무변경).
 // 🔴 옮기는 것 = 설정 판 1(approved 1 그대로) · 그 승인 요청 · 결정 · 요청 저널 · 서약 전 판 · 서약 편집 저널(208) ·
-//    🆕 R196 실전 키 세트 검증 기록(`credential_registry` 의 `KIS_LIVE` · `KIS_ISA` 행 — 값 0 · 실전 기동 «실키 검증» 원천 · 207 ⓑ).
+//    🆕 R196 실전 키 세트 검증 기록(`credential_registry` 의 `KIS_LIVE` · `KIS_ISA` · 🆕 R387 `KIS_PENSION` 행 — 값 0 · 실전 기동 «실키 검증» 원천 · 207 ⓑ).
 //    큐(미결정 요청) · 승인 안 된 판 · 취소 · 명령 행(`command_inbox` — 파일마다 멱등) · 서약 재생 = 옮기지 않는다.
 // 🔵 열 = 모의 파일 행 그대로(같은 스키마 — `openLocalLedger`) · 표 = 아래 고정 목록뿐.
 
@@ -125,8 +125,13 @@ SimToAutoCarry readSimToAutoCarry(Database sim) {
       for (final Row p in pledges) SimToAutoCarriedRow('pledge', _values(p)),
       // 🆕 R196 — 실전 키 세트 검증 기록(값 0).
       for (final Row k in sim.select(
-        'SELECT * FROM credential_registry WHERE kind IN (?, ?) ORDER BY alias',
-        <Object?>[CredentialKindCodes.kisLive, CredentialKindCodes.kisIsa],
+        'SELECT * FROM credential_registry WHERE kind IN (?, ?, ?) '
+        'ORDER BY alias',
+        <Object?>[
+          CredentialKindCodes.kisLive,
+          CredentialKindCodes.kisIsa,
+          CredentialKindCodes.kisPension, // 🆕 R387(01 §66)
+        ],
       ))
         SimToAutoCarriedRow('credential_registry', _values(k)),
     ],

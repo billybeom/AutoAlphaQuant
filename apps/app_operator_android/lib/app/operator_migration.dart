@@ -7,7 +7,7 @@
 //    `D-03` 확인 결정 id = `D03-<명령 id>`(이전 저널 `decision_id` · 🔴 `decision_log` 1행 = kind 결정 뒤 · 미결 218 ⓖ).
 // 🆕 E16t3c(R244) — 비상 앞쪽이 열렸다: 비상 시작 = data_sync `SupabaseX1Emergency`(새 복구 카드 · 종이 확인 · 기기 행 ·
 //    `lease_revoke` · sim `command_inbox` 회수 행 · 비상 선언 결정 id = `X1EMG-<명령 id>`) · 재발급 기록 = 지문만 · 옛 지문 =
-//    이 폰 금고(KIS 앱키 셋 · 감시 핑 키 · GitHub 토큰 — 🔴 옛 폰 금고는 새 폰에 없다) · 판정 = core 체크리스트. 이 폰에 live 원장이
+//    이 폰 금고(KIS 앱키 넷 · 감시 핑 키 · GitHub 토큰 — 🔴 옛 폰 금고는 새 폰에 없다) · 판정 = core 체크리스트. 이 폰에 live 원장이
 //    있으면 시작 0.
 // 🆕 D9g2(R361 GH2 ~ GH6 · 01 §8 미결 428) — 옛 지문 = 회수 **앞** 금고: 비상 시작이 `lease_revoke` 를 부르기 앞에 재발급 칸 지문을
 //    표식 폴더 파일 하나에 결정 id 와 함께 둔다(🔴 지문만 · 쓰지 못함 = 회수 0) → 회수 뒤 이은 값(새 폰 307 GitHub 토큰) = 새 값 ·
@@ -139,7 +139,7 @@ Future<X1EmergencyRestoreResult> _restoreBody(
   LedgerOpenRefusal? liveRefusal,
 ) => restorer.restore(operatingMode: operatingMode, liveRefusal: liveRefusal);
 
-/// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 세 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
+/// 🔴 X1 재발급 옛 값 지문을 셀 이 폰 금고 칸(KIS = 네 세트 앱키 · 감시 = 핑 키 · 🆕 R308(01 §8 362 ⓑ) GitHub = o_08 토큰
 /// `github.archive_token`) · 값이 없는 항목 = 빈 목록.
 ///
 /// 🆕 D9g2(R361 GH1 · 미결 306) — GitHub 토큰 항목이 core `kX1ReissueUsedServices` 안으로 들어왔다(재발급 «남음») · 옛 지문 =
@@ -156,7 +156,7 @@ List<SecretId> x1PriorSecretIdsOf(ReissueItem item) => switch (item) {
 };
 
 /// 🆕 R367(미결 439) — 재발급한 새 값이 들어갈 이 폰 금고 칸(기록 지문 = 이 칸의 지금 값) · 🔴 KIS = 실전 위탁 앱키 하나(되살리는
-/// 원장 = 실계좌 · ISA · 모의 키는 되살린 뒤 키 화면) · 값 칸이 없는 항목 = null.
+/// 원장 = 실계좌 · ISA · 연금저축 · 모의 키는 되살린 뒤 키 화면) · 값 칸이 없는 항목 = null.
 SecretId? x1ReissueTargetIdOf(ReissueItem item) => switch (item) {
   ReissueItem.kisAppKey => KisCredentialSlots.of(KisKeySet.live).appKey,
   ReissueItem.watchdogPingKey => HealthchecksClient.pingKeyId,

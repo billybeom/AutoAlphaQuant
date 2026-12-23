@@ -115,11 +115,16 @@ abstract final class EngineStopReasonCodes {
 /// 🔴 `SECRET_KIS_MOCK`(슬롯 이름)은 이 사전의 값이 아니다 — 자리 이름과 키 세트는 다른 축(v1.16 표본 `KIS_MOCK` = v1.20 에서 `KIS_PAPER` 로 정정).
 /// 🔴 화면은 이 값으로 분기·아이콘·색을 고르지 않는다(카드 글자 = `kindLabel` · 색 = `level`).
 abstract final class CredentialKindCodes {
-  /// 실전 종합계좌(위탁 01 + 연금저축 22 공유) — 주문·조회.
+  /// 실전 일반 위탁(01) 종합계좌 — 주문·조회 · 실전 시세.
+  /// 🔵 v1.58(01 §66) — ~~연금저축 22 공유~~: 앱키는 종합계좌(앞 8자리) 단위인데 연금저축은 앞 8자리가 다를 수 있다 → [kisPension].
   static const String kisLive = 'KIS_LIVE';
 
   /// ISA 중개형 전용 종합계좌.
   static const String kisIsa = 'KIS_ISA';
+
+  /// 🆕 v1.58(01 §66) 연금저축(상품코드 22 · 증권사 앱 이름 «개인연금») 전용 — 주문·조회.
+  /// 🔴 위탁과 같은 종합계좌여도 이 세트에 따로 넣는다(같은 앱키 + `-22`) — 계좌가 어디서 왔는지 엔진이 짐작하지 않는다.
+  static const String kisPension = 'KIS_PENSION';
 
   /// 모의투자(SIM 계열 · 내부 시뮬레이터도 시세는 이 키 — 01 §9-5 ②).
   static const String kisPaper = 'KIS_PAPER';
@@ -130,6 +135,7 @@ abstract final class CredentialKindCodes {
   static const Set<String> values = <String>{
     kisLive,
     kisIsa,
+    kisPension,
     kisPaper,
     kisReconcile,
   };
@@ -147,6 +153,9 @@ abstract final class SettingsSlotIds {
   /// `S02` ISA 키 입력 — 같은 위젯.
   static const String secretKisIsa = 'SECRET_KIS_ISA';
 
+  /// 🆕 v1.58(01 §66) `S02` 연금저축 키 입력 — 같은 위젯(`CredentialKindCodes.kisPension` 의 짝).
+  static const String secretKisPension = 'SECRET_KIS_PENSION';
+
   /// `S02` 대사 전용 키 입력 — 같은 위젯(X7).
   static const String secretKisReconcile = 'SECRET_KIS_RECONCILE';
 
@@ -156,6 +165,7 @@ abstract final class SettingsSlotIds {
   static const Set<String> values = <String>{
     secretKisLive,
     secretKisIsa,
+    secretKisPension,
     secretKisReconcile,
     pairingQrDisplay,
   };

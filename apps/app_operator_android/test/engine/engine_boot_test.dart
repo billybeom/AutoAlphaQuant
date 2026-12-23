@@ -228,6 +228,15 @@ void main() {
       keystoreRef: 'kis.isa',
       passed: true,
     );
+    // 🔴 R387 — 위탁 · ISA 만으로는 풀리지 않는다(연금저축 = 제 앱키).
+    expect(await registryLiveKeysVerified(live), isFalse);
+    expect(await holds(), <String>{SafetyHoldCodes.liveAwaitingKeys});
+    reg.recordVerification(
+      alias: 'kis_pension',
+      kind: 'KIS_PENSION',
+      keystoreRef: 'kis.pension',
+      passed: true,
+    );
     expect(await registryLiveKeysVerified(live), isTrue);
     expect(await holds(), isEmpty);
     // 🔴 기록은 기동이 고른 원장 것만 — 모의 파일 기록은 실전 기동을 풀지 않는다.

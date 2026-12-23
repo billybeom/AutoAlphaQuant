@@ -439,7 +439,13 @@
 //    픽스처 420 → 420(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v157_alarm_not_set_fixtures.py.
 //    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 12-29 모의 개시 뒤 따로 한 창 1.58.0) · DTO 칸 · 코드 사전 · 창구 · 라우트 ·
 //    동작 id · DDL · `ui_*` · 뷰어 · read_model_client · 새 의존 · 수치 0.
-const String contractVersion = '1.57.0';
+// 🆕 '1.58.0'(연금저축 전용 실전 앱키 · 01 §66 · 13 §8 R387 · 발주자 위임 2026-11-14 — 권고대로 · K526~) — 발주자 실물(2026-12-23):
+//    연금저축(22) 계좌의 앞 8자리가 일반 위탁과 다르다 = «위탁 · 연금저축 앱키 하나 공유» 가 성립하지 않는다(계약 + core · broker_gateway ·
+//    data_sync · 운영 앱 한 PR): `CredentialKindCodes` += `KIS_PENSION`(5) · `SettingsSlotIds` += `SECRET_KIS_PENSION`(5) · 실전 카드 이름
+//    «실전 · 위탁 01» · 🆕 C-90 · 픽스처 420 → 421(신설 1 · 개정 5 · 나머지 버전 줄만) — 🆕 tool/gen_v158_pension_key_fixtures.py.
+//    🔴 뺀 것 = 앱 글자 문체 정리(01 §8 미결 420 · 453 — 다음 창 1.59.0) · DTO 칸 · 창구 · 라우트 · 동작 id · DDL · `ui_*` lib · 뷰어 ·
+//    read_model_client · 새 의존 · 수치 0.
+const String contractVersion = '1.58.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

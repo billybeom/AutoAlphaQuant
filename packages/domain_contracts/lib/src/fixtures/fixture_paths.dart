@@ -1034,6 +1034,10 @@ abstract final class FixturePaths {
   static const String m9CredentialsSimUnregistered =
       'm9/credentials_sim_unregistered.json';
 
+  /// 🆕 v1.58(01 §66 · R387) — `S02` SIM · 실전 셋 가운데 연금저축만 미등록(칸 + «검증 후 저장») · 실전 · ISA 통과 = 동작 0.
+  static const String m9CredentialsSimPension =
+      'm9/credentials_sim_pension.json';
+
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
@@ -1640,6 +1644,7 @@ abstract final class FixturePaths {
     m9Credentials,
     m9CredentialsAdvisory,
     m9CredentialsLocked,
+    m9CredentialsSimPension,
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,

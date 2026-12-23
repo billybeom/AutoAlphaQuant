@@ -16,11 +16,13 @@ import 'package:domain_contracts/domain_contracts.dart'
     show OnboardingSlotIds, SettingsSlotIds;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
-/// 🔴 슬롯 이름 → KIS 키 세트(엔진에 있는 세트만 · 없으면 null = 자리 부재) · 🆕 R196 실전 2(`SECRET_KIS_LIVE` · `SECRET_KIS_ISA`).
+/// 🔴 슬롯 이름 → KIS 키 세트(엔진에 있는 세트만 · 없으면 null = 자리 부재) · 🆕 R196 실전 2(`SECRET_KIS_LIVE` · `SECRET_KIS_ISA`) ·
+/// 🆕 R387 연금저축(`SECRET_KIS_PENSION`).
 KisKeySet? kisKeySetOfSlot(String slotId) {
   if (slotId == OnboardingSlotIds.secretKisMock) return KisKeySet.paper;
   if (slotId == SettingsSlotIds.secretKisLive) return KisKeySet.live;
   if (slotId == SettingsSlotIds.secretKisIsa) return KisKeySet.isa;
+  if (slotId == SettingsSlotIds.secretKisPension) return KisKeySet.pension;
   return null;
 }
 
@@ -270,12 +272,25 @@ enum KisPasteProblem {
   notAccount,
 
   /// 🆕 R262(미결 233 ⓐ · 리뷰 3차 A-2) — 실전 칸(`KIS_LIVE`)의 상품코드가 위탁 `01` 이 아니다(연금저축 `22` 등) ·
-  /// 연금저축은 같은 종합계좌라 엔진이 상품코드 22 로 따로 부른다(05 S02 «실전(위탁 01 + 연금저축 22 공유)»).
+  /// 🔵 R387 연금저축은 제 칸(`KIS_PENSION`)에 넣는다.
   notGeneralProduct,
+
+  /// 🆕 R387(01 §66) — 연금저축 칸(`KIS_PENSION`)의 번호가 `8자리-22` 꼴이 아니다(끝자리를 안 붙인 번호 포함 — 짐작하지 않는다).
+  notPensionProduct,
 }
 
-/// 🆕 R262(A-2) — 위탁 상품코드 — 실전 칸(`KIS_LIVE`)이 받는 유일한 값 · 어느 칸이든 상품코드를 안 붙이면 이 값(`KisKeySetField` 기본).
+/// 🆕 R262(A-2) — 위탁 상품코드 — 실전 칸(`KIS_LIVE`)이 받는 유일한 값 · 연금저축 밖의 칸은 상품코드를 안 붙이면 이 값(`KisKeySetField` 기본).
 const String kKisGeneralProductCode = '01';
+
+/// 🆕 R387(01 §66) — 연금저축 상품코드 — 연금저축 칸(`KIS_PENSION`)이 받는 유일한 값(꼭 붙여야 한다).
+const String kKisPensionProductCode = '22';
+
+/// 🆕 R387 — [set] 칸이 받는 유일한 상품코드(모의 · ISA = 정해 두지 않음 = null).
+String? kisOnlyProductOf(KisKeySet set) => switch (set) {
+  KisKeySet.live => kKisGeneralProductCode,
+  KisKeySet.pension => kKisPensionProductCode,
+  KisKeySet.paper || KisKeySet.isa => null,
+};
 
 final RegExp _space = RegExp(r'''[\s"'`]''');
 final RegExp _account = RegExp(r'^(\d{8})(?:-(\d{2}))?$');
@@ -289,7 +304,8 @@ const List<String> _foreign = <String>[
 ];
 
 /// 🔴 붙여넣기 판정(원칙 6) — 문제 없음 = null. [raw] 는 앞뒤 빈칸을 떼고 본다.
-/// 🆕 R262(A-2) [set] = 그 칸의 세트 — 실전(`KIS_LIVE`) 계좌의 상품코드는 `01` 만(없음 = 01) · 모의 · ISA = 꼴만(그대로).
+/// 🆕 R262(A-2) [set] = 그 칸의 세트 — 실전(`KIS_LIVE`) 계좌의 상품코드는 `01` 만(없음 = 01) · 모의 · ISA = 꼴만(그대로) ·
+/// 🆕 R387 연금저축(`KIS_PENSION`) = `8자리-22` 만(🔴 없음 = 거부 — 01 로 두면 남의 계좌를 부른다).
 KisPasteProblem? kisPasteProblem(
   KisPasteField field,
   String raw, {
@@ -308,6 +324,11 @@ KisPasteProblem? kisPasteProblem(
       return ascii && v.length >= 16 ? null : KisPasteProblem.notAppKey;
     case KisPasteField.account:
       final RegExpMatch? m = _account.firstMatch(v);
+      if (set == KisKeySet.pension) {
+        return m?.group(2) == kKisPensionProductCode
+            ? null
+            : KisPasteProblem.notPensionProduct;
+      }
       if (m == null) return KisPasteProblem.notAccount;
       final String? product = m.group(2);
       return set == KisKeySet.live &&

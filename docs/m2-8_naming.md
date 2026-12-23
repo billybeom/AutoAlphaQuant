@@ -1094,7 +1094,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BI. 🆕 계약 v1.57 (2026-12-22 · 다음 알람이 걸리지 않은 것을 말한다) — 이름 5
 
-`contractVersion` = **`1.57.0`**. 상태 = 🔄 PR [#457](https://github.com/billybeom/AutoAlphaQuant/pull/457) 열림(R380). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §65 · 13 §8 R380 · 01 §8 미결 449).
+`contractVersion` = **`1.57.0`**. 상태 = ✅ 병합 PR [#457](https://github.com/billybeom/AutoAlphaQuant/pull/457) squash `35e87227`(R380). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §65 · 13 §8 R380 · 01 §8 미결 449).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1103,3 +1103,14 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BI-3 | 🆕 `EngineWakeText.alarmUnplanned` · `alarmUnplannedTodo` | 같은 파일 · 다음 시각을 정하지 못한 작업(거래일 달력 끝)과 할 일(앱 새 판) |
 | BI-4 | 🆕 엔진 `AlarmTrouble` · `alarmBoardRowsFor` | trading_runtime `jobs/alarm_trouble.dart` · 마지막 재무장의 탈(거는 일 실패 · 못 정한 작업) → 감시 보드 행(`ALARM_NOT_SET` · `ALARM_UNPLANNED` · 조치) |
 | BI-5 | 🆕 엔진 `buildFgsAlarmNotice` | trading_runtime `jobs/fgs_notice.dart` · 상시 알림(모드 표지 + 머리 · 조치 · 운영 상태 채널 · 탭 = 감시 보드) |
+
+## BJ. 🆕 계약 v1.58 (2026-12-23 · 연금저축 전용 실전 앱키) — 이름 4
+
+`contractVersion` = **`1.58.0`**. 상태 = 🔄 PR [#468](https://github.com/billybeom/AutoAlphaQuant/pull/468) 열림(R387). 결정 = 발주자 «고쳐 줘»(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §66 · 13 §8 R387).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BJ-1 | 🆕 `CredentialKindCodes.kisPension`(`KIS_PENSION`) | `labels/settings_codes.dart` · 연금저축(22 · 증권사 앱 이름 «개인연금») 전용 실전 키 세트 · 엔진 `KisKeySet.pension.wire` 와 같은 글자 |
+| BJ-2 | 🆕 `SettingsSlotIds.secretKisPension`(`SECRET_KIS_PENSION`) | 같은 파일 · S02 연금저축 키 입력 자리(BJ-1 의 짝) |
+| BJ-3 | 🆕 `FixturePaths.m9CredentialsSimPension`(`m9/credentials_sim_pension.json`) | `fixtures/fixture_paths.dart` · SIM · 연금저축만 미등록 |
+| BJ-4 | 🆕 엔진 `LiveCredentialTexts.slotOf` · 운영 앱 `kisOnlyProductOf` · `KisPasteProblem.notPensionProduct` | core `onboarding/credential_list.dart` · 운영 앱 `secret/secret_handoff.dart` · 세트 → 자리 · 그 칸이 받는 유일한 상품코드 · `8자리-22` 꼴이 아님 |

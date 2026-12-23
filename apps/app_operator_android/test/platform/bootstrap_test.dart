@@ -170,6 +170,29 @@ void main() {
     expect(await p.quoteFeed(RunMode.live), isA<KisQuoteFeed>());
     final Future<AccountBroker> Function(String alias) live =
         p.liveAccountBroker!;
+    expect(await live('general'), isA<KisOrderBroker>());
+    // 🔴 R387 — 연금저축 = 제 세트(위탁 키만 있으면 위탁 키로 부르지 않는다).
+    await expectLater(
+      live('pension'),
+      throwsA(
+        isA<KisSessionUnavailable>().having(
+          (KisSessionUnavailable e) => e.reason,
+          'reason',
+          contains('KIS_PENSION'),
+        ),
+      ),
+    );
+    await storeKisCredentials(
+      vault,
+      KisKeySet.pension,
+      KisCredentials(
+        environment: KisEnvironment.live,
+        appKey: 'fakePensionAppKey${'E' * 19}',
+        appSecret: 'fakeLiveSecret${'Y' * 166}',
+        accountNo: '65432109',
+        productCode: '22',
+      ),
+    );
     expect(await live('pension'), isA<KisOrderBroker>());
     await expectLater(live('isa'), throwsA(isA<KisSessionUnavailable>()));
     await expectLater(live('brokerage'), throwsA(isA<KisSessionUnavailable>()));

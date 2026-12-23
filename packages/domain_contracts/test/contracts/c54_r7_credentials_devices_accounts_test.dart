@@ -22,11 +22,12 @@ import 'package:test/test.dart';
 
 import 'c00_support.dart';
 
-/// S02 `CredentialListVm` 4벌 · 🆕 v1.28 K208 +1 = 5벌.
+/// S02 `CredentialListVm` 4벌 · 🆕 v1.28 K208 +1 = 5벌 · 🆕 v1.58(01 §66) +1 = 6벌.
 const List<String> _s02 = <String>[
   FixturePaths.m9Credentials,
   FixturePaths.m9CredentialsSimSealed,
   FixturePaths.m9CredentialsSimUnregistered,
+  FixturePaths.m9CredentialsSimPension,
   FixturePaths.m9CredentialsAdvisory,
   FixturePaths.m9CredentialsLocked,
 ];
@@ -86,6 +87,7 @@ const List<String> _forbiddenKeys = <String>[
 const Map<String, String> _slotOfKind = <String, String>{
   CredentialKindCodes.kisLive: SettingsSlotIds.secretKisLive,
   CredentialKindCodes.kisIsa: SettingsSlotIds.secretKisIsa,
+  CredentialKindCodes.kisPension: SettingsSlotIds.secretKisPension,
   CredentialKindCodes.kisPaper: OnboardingSlotIds.secretKisMock,
   CredentialKindCodes.kisReconcile: SettingsSlotIds.secretKisReconcile,
 };
@@ -548,7 +550,8 @@ void main() {
           }
         }
         if (path != FixturePaths.m9CredentialsSimSealed &&
-            path != FixturePaths.m9CredentialsSimUnregistered) {
+            path != FixturePaths.m9CredentialsSimUnregistered &&
+            path != FixturePaths.m9CredentialsSimPension) {
           expect(vm.modeNotice, isNull, reason: path);
         }
       }
@@ -559,12 +562,14 @@ void main() {
       for (final String path in <String>[
         FixturePaths.m9CredentialsSimSealed,
         FixturePaths.m9CredentialsSimUnregistered,
+        FixturePaths.m9CredentialsSimPension,
       ]) {
         final CredentialListVm sim = _cred(path);
         expect(sim.modeNotice, isNotNull, reason: path);
         for (final CredentialCardVm c in sim.cards) {
           if (c.kind == CredentialKindCodes.kisLive ||
-              c.kind == CredentialKindCodes.kisIsa) {
+              c.kind == CredentialKindCodes.kisIsa ||
+              c.kind == CredentialKindCodes.kisPension) {
             expect(c.sealLabel, isNotNull, reason: c.alias);
             expect(c.rotateLink, isNull, reason: c.alias);
             if (c.healthCode == 'OK') {
@@ -579,7 +584,8 @@ void main() {
           }
         }
       }
-      expect(openCards, 1);
+      // 🔵 v1.58(01 §66) — 실전 미등록 1 + 연금저축 미등록 1.
+      expect(openCards, 2);
       final CredentialListVm adv = _cred(FixturePaths.m9CredentialsAdvisory);
       const Set<UiLevel> warn = <UiLevel>{UiLevel.act, UiLevel.blocked};
       final CredentialCardVm recon = adv.cards.singleWhere(
@@ -946,10 +952,11 @@ void main() {
       expect(CredentialKindCodes.values, <String>{
         'KIS_LIVE',
         'KIS_ISA',
+        'KIS_PENSION', // 🆕 v1.58(01 §66)
         'KIS_PAPER',
         'KIS_RECONCILE',
       });
-      expect(SettingsSlotIds.values, hasLength(4));
+      expect(SettingsSlotIds.values, hasLength(5)); // 🔵 v1.58 4 → 5
       expect(
         ContractCodes.byDomain.keys,
         containsAll(<String>['credential_kind', 'settings_slot']),

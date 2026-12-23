@@ -316,6 +316,51 @@ void main() {
       );
     });
 
+    test('🆕 R387(01 §66) — 실전 셋 · 연금저축만 미등록 = 표본 `credentials_sim_pension` 그대로(차례 · 이름 · 칸 · 검증)', () {
+      final CredentialListVm vm = list(
+        RunMode.simInternal,
+        <LiveCredentialFacts>[
+          ok(CredentialKindCodes.kisLive),
+          ok(CredentialKindCodes.kisIsa),
+          const LiveCredentialFacts(
+            kind: CredentialKindCodes.kisPension,
+            stored: false,
+          ),
+        ],
+      );
+      expect(
+        vm.cards[2],
+        cardOf('credentials_sim_pension', CredentialKindCodes.kisPension),
+      );
+      expect(vm.cards[2].credentialSlotId, SettingsSlotIds.secretKisPension);
+      final Map<String, Object?> env = jsonDecode(
+        File('../domain_contracts/fixtures/m9/credentials_sim_pension.json')
+            .readAsStringSync(),
+      ) as Map<String, Object?>;
+      expect(
+        <String>[for (final CredentialCardVm c in vm.cards) c.kind],
+        <Object?>[
+          for (final Object? c
+              in ((env['rows']! as List<Object?>).first!
+                      as Map<String, Object?>)['cards']!
+                  as List<Object?>)
+            (c! as Map<String, Object?>)['kind'],
+        ],
+      );
+      expect(vm.cards.first.kindLabel, isNot(contains('연금')));
+    });
+
+    test('🔴 R387 — 실전 세트가 아닌 종류 = 던진다(다른 계좌의 이름 · 칸을 빌리지 않는다)', () {
+      for (final String kind in <String>[
+        CredentialKindCodes.kisPaper,
+        CredentialKindCodes.kisReconcile,
+        'KIS_IRP',
+      ]) {
+        expect(() => LiveCredentialTexts.kindLabel(kind), throwsArgumentError);
+        expect(() => LiveCredentialTexts.slotOf(kind), throwsArgumentError);
+      }
+    });
+
     test('실전 모드 — 기록 없음 = WATCH «다시 검증» · 미등록 = ACT(필수) · 실패 = ACT · 통과 기록이 있어도 금고에 키가 없으면 미등록', () {
       String look(LiveCredentialFacts f) {
         final CredentialCardVm c = list(RunMode.live, <LiveCredentialFacts>[

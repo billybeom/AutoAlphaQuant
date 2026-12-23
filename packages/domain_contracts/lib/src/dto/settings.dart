@@ -245,7 +245,7 @@ abstract class CredentialCardVm with _$CredentialCardVm {
     /// `CredentialKindCodes` 값(K8) — 🔴 화면 미참조(분기·아이콘 0).
     required String kind,
 
-    /// 카드 제목 — 엔진(«실전 · 위탁 01 + 연금저축 22»).
+    /// 카드 제목 — 엔진(«실전 · 위탁 01» · 🔵 v1.58 «연금저축 22 · 개인연금» 은 다른 카드).
     required String kindLabel,
 
     /// 🔴 화면 미참조 · 사전 밖 축(DDL `credential_registry.health` 5 ∪ `NOT_REGISTERED` — C-5 `_fieldsOutsideDictionary`) · 색 = [level].

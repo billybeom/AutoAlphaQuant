@@ -426,7 +426,7 @@ class OperatorHandover {
     return _done(id, r.committed ? null : r.code, r.headline);
   }
 
-  /// 🆕 R202(207 ⓖ) — 대응표 계좌마다 실전 조회(별칭 → 세트 · 연금저축 = 상품코드 22 · 같은 앱키 = 같은 토큰 저장소 — 1분 1회 발급) ·
+  /// 🆕 R202(207 ⓖ) — 대응표 계좌마다 실전 조회(별칭 → 세트 · 연금저축 = 🔵 R387 제 세트 · 상품코드 22 · 같은 앱키 = 같은 토큰 저장소 — 1분 1회 발급) ·
   /// 금고 · 검증 HTTP 없음 · 키 없음 · 조회 실패 = 그 계좌 조회 0(관문 `PROBE_MISSING` · fail-closed) · 🔴 조회 TR 만(주문 0).
   /// 🆕 R262(A-2) — 조회마다 실제로 부른 계좌의 표지(`liveAccountMark` · 상품코드 갈음 뒤 값) → 관문이 «다른 별칭 = 같은 계좌»를 거부.
   Future<List<LiveAccountProbe>> _probes(

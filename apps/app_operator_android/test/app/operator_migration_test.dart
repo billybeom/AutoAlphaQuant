@@ -405,7 +405,7 @@ void main() {
     expect(asked, <BiometricPurpose>[BiometricPurpose.x1Migration]);
   });
 
-  test('🆕 R308(01 §8 362 ⓑ) — 재발급 옛 지문 칸 = KIS 앱키 셋 · 감시 핑 키 · GitHub o_08 토큰 · 나머지 0', () {
+  test('🆕 R308(01 §8 362 ⓑ) — 재발급 옛 지문 칸 = KIS 앱키 넷 · 감시 핑 키 · GitHub o_08 토큰 · 나머지 0', () {
     expect(
       <String, List<String>>{
         for (final ReissueItem i in ReissueItem.values)
@@ -418,6 +418,7 @@ void main() {
           'kis.paper.app_key',
           'kis.live.app_key',
           'kis.isa.app_key',
+          'kis.pension.app_key', // 🆕 R387
         ],
         'MESSENGER_TOKEN': <String>[],
         'WATCHDOG_PING_KEY': <String>['healthchecks.ping_key'],

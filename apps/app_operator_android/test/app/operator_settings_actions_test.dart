@@ -848,6 +848,57 @@ void main() {
       expect((await live('KIS_ISA')).headline, CredentialVerifyText.saved);
     });
 
+    test('🆕 R387(01 §66) — 연금저축 칸 = 22 만 · 통과 = 제 칸 · 제 기록(kis_pension) · 조회 계좌 = 그 번호 그대로 · 위탁 칸 · 기록 0', () async {
+      final _Src src = _Src()
+        ..value = KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: _key,
+          appSecret: _secret,
+          accountNo: '65432109',
+          productCode: '01',
+        );
+      handoff.attach(KisKeySet.pension, src);
+      final ActionResult no = await live('KIS_PENSION');
+      expect(
+        (no.headline, no.level, no.reasonCode),
+        (CredentialVerifyText.productNotPension, UiLevel.act, null),
+      );
+      expect(urls, isEmpty);
+      expect(registry(), isEmpty);
+      expect(src.cleared, 0);
+      expect(
+        await readKisCredentials(vault, KisKeySet.pension),
+        isA<KisCredentialsMissing>(),
+      );
+      src.value = KisCredentials(
+        environment: KisEnvironment.live,
+        appKey: _key,
+        appSecret: _secret,
+        accountNo: '65432109',
+        productCode: '22',
+      );
+      expect((await live('KIS_PENSION')).headline, CredentialVerifyText.saved);
+      expect(
+        (
+          urls.last.queryParameters['CANO'],
+          urls.last.queryParameters['ACNT_PRDT_CD'],
+        ),
+        ('65432109', '22'),
+      );
+      expect(registry(), <String>['KIS_PENSION:OK']);
+      expect(
+        files.sim
+            .select('SELECT alias, keystore_ref FROM credential_registry')
+            .single
+            .values,
+        <Object?>['kis_pension', 'kis.pension'],
+      );
+      expect(
+        await readKisCredentials(vault, KisKeySet.live),
+        isA<KisCredentialsMissing>(),
+      );
+    });
+
     test('🆕 A-5 — 금고를 못 열어 금고 키가 있는지 모르면 = draft 거절은 기록을 바꾸지 않는다(멀쩡한 키를 INVALID 로 만들지 않는다)', () async {
       expect((await live()).headline, CredentialVerifyText.saved);
       vault.failReadsOf.add('kis.live.app_key');

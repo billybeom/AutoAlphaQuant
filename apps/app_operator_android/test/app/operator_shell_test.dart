@@ -956,6 +956,10 @@ void main() {
     // 🆕 R196 — 실전 세트 칸 = 키 세트 칸(실전 · ISA) · 대사 전용 = 아직 자리 부재.
     expect((b!('SECRET_KIS_LIVE') as KisKeySetField).set, KisKeySet.live);
     expect((b('SECRET_KIS_ISA') as KisKeySetField).set, KisKeySet.isa);
+    expect(
+      (b('SECRET_KIS_PENSION') as KisKeySetField).set,
+      KisKeySet.pension,
+    ); // 🆕 R387
     expect(b('SECRET_KIS_RECONCILE').key, const Key('m4-slot-absent'));
   });
 
@@ -2909,8 +2913,8 @@ void main() {
       Finder inHome(String t) =>
           find.descendant(of: home, matching: find.text(t));
       expect(inHome('모의 · 내부 가상 체결 · 자동 매매'), findsOneWidget);
-      // 🆕 R196 — 키 3벌(실전 · ISA = SIM 봉인 INFO · 모의 = 필수 미등록 ACT).
-      expect(inHome('3벌 중 1벌 확인 필요'), findsOneWidget);
+      // 🆕 R196 — 키 4벌(실전 · ISA · 연금저축 = SIM 봉인 INFO · 모의 = 필수 미등록 ACT).
+      expect(inHome('4벌 중 1벌 확인 필요'), findsOneWidget);
       expect(inHome('모의 · 자동 매매'), findsOneWidget);
       expect(inHome('월 10만원'), findsOneWidget);
       // 시험 원장 = 운영 설정 없음(지문 '') → 전략 카드는 P0S 를 지어내지 않는다(🆕 R301 — 첫 묶음 = 문서 두 줄이라 화면 아래 · 내려서 보고 돌아온다).

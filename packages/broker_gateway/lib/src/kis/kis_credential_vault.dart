@@ -5,8 +5,8 @@
 // 🔴 칸 묶음이 환경을 정한다 — `kis.paper.*` 에서 읽은 키는 늘 모의 환경이다. SIM 기동은 이 묶음만 쓴다(01 §9-3).
 // 🔴 세트는 «다 있거나 없다» — 쓰기 = 넷 다 지운 뒤 넷 다 쓴다. 도중에 끊기면 «없음»이지 옛 값 · 새 값이 섞인 세트가 아니다.
 // 🔴 값은 `toString` · 오류 · 결과 어디에도 없다 — 칸 이름 · 사유만.
-// 🔵 모의(`KIS_PAPER`) · 🆕 E11q-c1b(설계 13 §8 R196 · 미결 207 ⓑ) 실전 2(`KIS_LIVE` = 종합계좌 위탁 01 + 연금저축 22 공유 ·
-//    `KIS_ISA` = ISA 종합계좌) — 등록 · 조회 검증(토큰 + 잔고 1회). 🆕 E11q-c1d(R207 · 실전 개시) [kisKeySetFor] live =
+// 🔵 모의(`KIS_PAPER`) · 🆕 E11q-c1b(설계 13 §8 R196 · 미결 207 ⓑ) 실전 3(`KIS_LIVE` = 일반 위탁 01 ·
+//    `KIS_ISA` = ISA 종합계좌 · 🆕 R387(01 §66) `KIS_PENSION` = 연금저축 22 — 앞 8자리가 위탁과 다를 수 있어 앱키가 따로다) — 등록 · 조회 검증(토큰 + 잔고 1회). 🆕 E11q-c1d(R207 · 실전 개시) [kisKeySetFor] live =
 //    `KIS_LIVE`(모드 세트 = 시세 · 현재가 — 계좌와 무관) · 계좌별 주문 세트(별칭 → 세트 · 연금저축 22)는 조립 앱이 고른다.
 //    대사 전용(`KIS_RECONCILE`)은 X7 창 뒤.
 
@@ -21,11 +21,14 @@ enum KisKeySet {
   /// 모의투자 — `KIS_PAPER`.
   paper('KIS_PAPER', 'kis.paper', KisEnvironment.mock),
 
-  /// 🆕 R196 — 실전 종합계좌(위탁 01 · 연금저축 22 공유) — `KIS_LIVE`.
+  /// 🆕 R196 — 실전 일반 위탁(01) 종합계좌 — `KIS_LIVE`(🔵 R387 — ~~연금저축 22 공유~~ → [pension]).
   live('KIS_LIVE', 'kis.live', KisEnvironment.live),
 
   /// 🆕 R196 — 실전 ISA 종합계좌 — `KIS_ISA`.
-  isa('KIS_ISA', 'kis.isa', KisEnvironment.live);
+  isa('KIS_ISA', 'kis.isa', KisEnvironment.live),
+
+  /// 🆕 R387(01 §66) — 실전 연금저축(22 · 증권사 앱 이름 «개인연금») — `KIS_PENSION`.
+  pension('KIS_PENSION', 'kis.pension', KisEnvironment.live);
 
   const KisKeySet(this.wire, this.slotPrefix, this.environment);
 
