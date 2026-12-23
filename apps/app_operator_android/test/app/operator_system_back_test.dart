@@ -59,9 +59,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final TestDefaultBinaryMessenger m = tester.binding.defaultBinaryMessenger;
     m.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
-      if (c.method == 'SystemNavigator.pop') left++;
-      if (c.method == 'SystemNavigator.setFrameworkHandlesBack') {
-        told.add(c.arguments as bool);
+      switch (c.method) {
+        case 'SystemNavigator.pop':
+          left++;
+        case 'SystemNavigator.setFrameworkHandlesBack':
+          told.add(c.arguments as bool);
       }
       return null;
     });
