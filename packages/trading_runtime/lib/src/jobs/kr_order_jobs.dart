@@ -4,11 +4,14 @@
 // 🔴 오전 순서 = 09:05~15:00 안에서만 · UNKNOWN 해소 → 앞 세션 실효 이월 + 오늘 대상 → 초안 → 배치 → 배치 직후 대사.
 //    15:00 뒤면 내지 않고 «다음 거래일»(00_SPEC v2.38) · 09:05 앞이면 실패(알람 설정 오류 — LP 호가 공백).
 // 🔴 마감 = UNKNOWN 해소 → 일 마감 체결 동기화(15:40 뒤 — core 가 막는다). 이월은 다음 오전이 앞 세션 EXPIRED 로 정한다.
+// 🆕 R397(01 §8 미결 494) — 🔴 마감 조회가 실패하면 주문번호를 아는 주문은 **열린 채로** 두고 그 회차를 실패로 남긴다: 같은 날 다음
+//    깨어남이 다시 묻고(늦은 끝 23:59), 그래도 안 되면 다음 거래일의 재개 가드가 그 날짜로 마저 마친다(R389). 그동안 오전 배치는
+//    같은 (시장 · 종목 · 전략)을 내지 않는다(이중 매수 · 이중 매도 막음).
 // 🔴 대사 · 순서기의 안전 판정은 core 가 한다 — 잡은 순서와 시각과 보고만 정한다(규칙을 다시 만들지 않는다).
 // 🔵 대상 생성(월말 계획 → 대상 · 계절 분할 몫)은 [TargetSource] 너머다(이 판 밖 · R42 S9).
 
 import 'package:core_engine/core_engine.dart';
-import 'package:domain_contracts/domain_contracts.dart';
+import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 
 import 'job_contract.dart';
 import 'job_schedule.dart' show jobDeadlineUtc, jobSpecOf;
@@ -148,6 +151,86 @@ class KrOrderCloseReport {
   final int plannedSettled;
 }
 
+/// 🆕 R397(미결 494) — 마감 체결 조회를 못 한 계좌가 있다 → 그 회차 실패(다음 깨어남이 다시 묻는다).
+/// 🔴 글자가 하트비트 메모로 바깥에 나간다 — 계좌 별칭 · 원래 오류를 싣지 않는다(곳 수만).
+class _DayEndUnconfirmed implements Exception {
+  /// 만든다.
+  const _DayEndUnconfirmed(this.accounts);
+
+  /// 조회를 못 한 계좌 수.
+  final int accounts;
+
+  @override
+  String toString() =>
+      '마감 체결 조회 실패 — 계좌 $accounts곳 · 주문은 열린 채로 두고 다음 회차가 다시 묻는다';
+}
+
+/// 🆕 R397 — 2.5단계(04 §3-1 ④)만 넓힌 원장: 지난 날 결과를 아직 모르는 주문이 있는 (시장 · 종목 · 전략)도 «미해소»로 답한다.
+/// 나머지는 그대로 넘긴다(쓰기 포함).
+class _UnsettledPastDays implements OrderLedger {
+  const _UnsettledPastDays(this._ledger, this._unsettled);
+
+  final OrderLedger _ledger;
+  final Set<(String, String, String)> _unsettled;
+
+  @override
+  Future<bool> hasUnresolvedUnknown(
+    String market,
+    String symbol,
+    String strategyId,
+  ) async =>
+      _unsettled.contains((market, symbol, strategyId)) ||
+      await _ledger.hasUnresolvedUnknown(market, symbol, strategyId);
+
+  @override
+  Future<bool> killSwitchActive() => _ledger.killSwitchActive();
+
+  @override
+  Future<BreakerLevel> breakerLevel(TradeDate executionDate) =>
+      _ledger.breakerLevel(executionDate);
+
+  @override
+  Future<Set<String>> activeBlockFlags() => _ledger.activeBlockFlags();
+
+  @override
+  Future<bool> strategyRegistered(String strategyId) =>
+      _ledger.strategyRegistered(strategyId);
+
+  @override
+  Future<int> ordersToday(TradeDate tradeDate) =>
+      _ledger.ordersToday(tradeDate);
+
+  @override
+  Future<bool> journalMissing() => _ledger.journalMissing();
+
+  @override
+  Future<bool> tierBUnjudged(TradeDate tradeDate) =>
+      _ledger.tierBUnjudged(tradeDate);
+
+  @override
+  Future<bool> insertIntent(IntentRow row) => _ledger.insertIntent(row);
+
+  @override
+  Future<void> markSubmitting(String intentId) =>
+      _ledger.markSubmitting(intentId);
+
+  @override
+  Future<void> markSubmitted(String intentId, String brokerOrderNo) =>
+      _ledger.markSubmitted(intentId, brokerOrderNo);
+
+  @override
+  Future<void> markBrokerRejected(String intentId, String message) =>
+      _ledger.markBrokerRejected(intentId, message);
+
+  @override
+  Future<void> markUnknown(String intentId, String message) =>
+      _ledger.markUnknown(intentId, message);
+
+  @override
+  Future<void> markSkipped(String intentId, String message) =>
+      _ledger.markSkipped(intentId, message);
+}
+
 /// 주문 잡 묶음(R42 S4~S6) — 조립 앱이 원장 · 브로커 · 포트를 넣는다.
 class KrOrderJobs {
   /// 잡을 만든다. [brokers] = 계좌 별칭 → 브로커(바꿔 끼울 수 있게 그대로 쓴다).
@@ -278,6 +361,17 @@ class KrOrderJobs {
     sleep: sleep,
   );
 
+  /// 🆕 R397 — 지난 날 나갔는데 결과를 아직 모르는 주문의 (시장 · 종목 · 전략) — 이월 상한 세션까지 거슬러 본다.
+  Future<Set<(String, String, String)>> _unsettledBefore(
+    TradeDate today,
+  ) async => <(String, String, String)>{
+    for (int n = 1; n <= kCarrySessionLimit; n++)
+      for (final OpenIntent i in await ledger.openIntents(
+        kr.nthSessionBefore(today, n),
+      ))
+        (i.market, i.symbol, i.strategyId),
+  };
+
   /// 오전 배치(09:10 · R42 S4).
   Future<JobRun<KrOrderOpenReport>>
   runOpen() => _run<KrOrderOpenReport>(KrJobs.order, (TradeDate today) async {
@@ -325,7 +419,7 @@ class KrOrderJobs {
     final BatchOutcome batch = await runOrderBatch(
       draft.drafts,
       brokers: brokers,
-      ledger: ledger,
+      ledger: _UnsettledPastDays(ledger, await _unsettledBefore(today)),
       limitStateFor: limitStateFor,
       limitConfig: config.limits,
       buyCostRate: config.buyCostRate,
@@ -376,7 +470,16 @@ class KrOrderJobs {
       nowUtc: now,
       dayEnd: true,
       costs: config.fillCosts,
+      keepOpenOnFailure: true,
     );
+    // 🆕 R397(미결 494) — 못 물은 계좌가 있으면 여기서 멈춘다: 계획은 정리하지 않고(체결을 모른다) · 알림은 전과 같은 P0(하루 한 건) ·
+    // 회차는 실패(= 늦은 끝까지 다음 깨어남이 다시 돈다).
+    if (fills.unavailableAccounts.isNotEmpty) {
+      await alerts.emit(checkOf(KrJobs.orderClose), const <String>{
+        AlertCodes.orderOutcomeUnknown,
+      });
+      throw _DayEndUnconfirmed(fills.unavailableAccounts.length);
+    }
     // 🆕 E14c2(R74 M4 · M5) — 그날 발주 · 체결이 끝난 뒤 계획 행을 정리(끝남 = DONE · 기한 지남 = EXPIRED).
     final int settled = await plannedWork.settle(today);
     return JobBody<KrOrderCloseReport>(
