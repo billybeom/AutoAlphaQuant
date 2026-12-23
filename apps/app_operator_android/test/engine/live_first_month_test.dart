@@ -368,10 +368,10 @@ class _Kis {
   ]..sort();
 
   /// 받은 (앱키 · 계좌) 짝 — 저마다 제 것만이면 [ownPairs] 와 같다.
-  Set<(String, String)> get keyPairs => <(String, String)>{
-    for (final _Hit h in hits)
-      if (h.account.isNotEmpty) (h.appKey, h.account),
-  };
+  Set<(String, String)> get keyPairs => hits
+      .where((_Hit h) => h.account.isNotEmpty)
+      .map((_Hit h) => (h.appKey, h.account))
+      .toSet();
 
   Set<(String, String)> get ownPairs => <(String, String)>{
     for (final _KisAccount a in accounts) (a.appKey, '${a.cano}-${a.product}'),
@@ -380,8 +380,7 @@ class _Kis {
   /// (앱키 · KST 날) → 토큰을 받은 횟수.
   Map<(String, String), int> get tokensPerDay {
     final Map<(String, String), int> out = <(String, String), int>{};
-    for (final _Hit h in hits) {
-      if (h.path != '/oauth2/tokenP') continue;
+    for (final _Hit h in hits.where((_Hit h) => h.path == '/oauth2/tokenP')) {
       final (String, String) k = (h.appKey, _iso(_kstOf(h.at)));
       out[k] = (out[k] ?? 0) + 1;
     }
@@ -397,8 +396,9 @@ class _Kis {
 
   void _settle() {
     for (final _KisAccount a in accounts) {
-      for (final _KisOrder o in a.orders) {
-        if (o.filled || clock.now.isBefore(o.at.add(fillAfter))) continue;
+      for (final _KisOrder o in a.orders.where(
+        (_KisOrder o) => !o.filled && !clock.now.isBefore(o.at.add(fillAfter)),
+      )) {
         o.filled = true;
         o.done = cap(o);
         final int n = o.buy ? o.done : -o.done;
@@ -461,33 +461,38 @@ class _Kis {
     switch ((r.url.path, r.headers['tr_id'])) {
       case (orderPath, 'TTTC0012U' || 'TTTC0011U'):
         final String symbol = field('PDNO')!;
-        final bool? answer = lost(a, symbol);
-        if (answer != false) {
-          a.orders.add(
-            _KisOrder(
-              at: clock.now,
-              odno: '${++_odno}'.padLeft(10, '0'),
-              symbol: symbol,
-              buy: r.headers['tr_id'] == 'TTTC0012U',
-              qty: int.parse(field('ORD_QTY')!),
-              price: int.parse(field('ORD_UNPR')!),
-            ),
-          );
+        final _KisOrder order = _KisOrder(
+          at: clock.now,
+          odno: '${++_odno}'.padLeft(10, '0'),
+          symbol: symbol,
+          buy: r.headers['tr_id'] == 'TTTC0012U',
+          qty: int.parse(field('ORD_QTY')!),
+          price: int.parse(field('ORD_UNPR')!),
+        );
+        switch (lost(a, symbol)) {
+          case false:
+            throw TimeoutException('연습 — 접수 전 유실');
+          case true:
+            a.orders.add(order);
+            throw TimeoutException('연습 — 접수 뒤 응답 유실');
+          case null:
+            a.orders.add(order);
+            return _json(<String, Object>{
+              'rt_cd': '0',
+              'output': <String, String>{'ODNO': order.odno},
+            });
         }
-        if (answer != null) throw TimeoutException('연습 — 응답 유실');
-        return _json(<String, Object>{
-          'rt_cd': '0',
-          'output': <String, String>{'ODNO': a.orders.last.odno},
-        });
       case (fillsPath, 'TTTC0081R'):
         return _json(<String, Object>{
           'rt_cd': '0',
-          'output1': <Object>[
-            for (final _KisOrder o in a.orders)
-              if (_iso(_kstOf(o.at)).replaceAll('-', '') ==
-                  field('INQR_STRT_DT'))
-                _row(o),
-          ],
+          'output1': a.orders
+              .where(
+                (_KisOrder o) =>
+                    _iso(_kstOf(o.at)).replaceAll('-', '') ==
+                    field('INQR_STRT_DT'),
+              )
+              .map(_row)
+              .toList(),
         });
       case (balancePath, 'TTTC8434R'):
         return _json(<String, Object>{
@@ -603,9 +608,10 @@ class _Phone {
   bool _closed = false;
 
   void _close() {
-    if (_closed) return;
-    _closed = true;
-    files.close();
+    if (!_closed) {
+      _closed = true;
+      files.close();
+    }
   }
 
   KisRestClient _client(http.Client h, KisCredentials c, KisTokenStore t) =>
@@ -885,9 +891,10 @@ class _Phone {
   /// 날(KST)마다 돌아간 잡 — `+` 성공 · `-` 휴장이라 본체 0 · `!` 실패.
   Map<String, String> journal({String from = ''}) {
     final Map<String, List<String>> out = <String, List<String>>{};
-    for (final _Ran r in ran) {
+    for (final _Ran r in ran.where(
+      (_Ran r) => _iso(_kstOf(r.at)).compareTo(from) >= 0,
+    )) {
       final String day = _iso(_kstOf(r.at));
-      if (day.compareTo(from) < 0) continue;
       final String mark = switch (r.run.status) {
         JobStatus.success => '+',
         JobStatus.holiday => '-',
@@ -1004,19 +1011,21 @@ void knownDefect(
 }
 
 /// 증권사 접수 줄을 원장 의도 줄로 — «날 계좌 전략 종목 방향 수량 상태»(전략은 계좌로 정해진다).
-List<String> _ordersOf(Iterable<String> booked, String status) => <String>[
-  for (final String b in booked)
-    if (b.split(' ') case [
-      final String day,
-      final String account,
-      final String symbol,
-      final String side,
-      final String qty,
-      _,
-    ])
-      '$day $account ${account == 'general' ? 'P0S_C' : 'P0S_B'} '
-          '$symbol $side $qty $status',
-];
+List<String> _ordersOf(Iterable<String> booked, String status) =>
+    booked.map((String b) {
+      final [
+        String day,
+        String account,
+        String symbol,
+        String side,
+        String qty,
+        _,
+      ] = b.split(
+        ' ',
+      );
+      final String strategy = account == 'general' ? 'P0S_C' : 'P0S_B';
+      return '$day $account $strategy $symbol $side $qty $status';
+    }).toList();
 
 /// 미결 502 의 지금 동작 — 계획 0 · 주문 0 인데 알림은 «재개를 마쳤다»뿐이다.
 void _expectSilentMonth(_Phone p) {
