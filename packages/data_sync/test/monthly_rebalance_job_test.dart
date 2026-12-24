@@ -904,6 +904,148 @@ void main() {
     });
   });
 
+  group('🆕 R409(미결 502) — 놓친 월말 계획을 늦게 세운다(M 의 판정 + T 의 금액)', () {
+    const TradeDate t = TradeDate('2026-08-05');
+
+    // T 앞 마지막 세션(08-04) 종가 = 월말의 1.5배.
+    void valuationBars([Database? on]) {
+      final Database d = on ?? db;
+      for (final Row r in d.select(
+        "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-07-31'",
+      )) {
+        _bar(d, r['symbol'] as String, '2026-08-04', (r['close'] as num) * 1.5);
+      }
+    }
+
+    MonthlyRebalanceJob jh() => job(
+      held: <LedgerHolding>[
+        const LedgerHolding(P0sStrategyIds.sleeveB, '133690', 20),
+      ],
+    );
+
+    Map<String, Object?> outputs(String planId) => jsonDecode(
+      db.select(
+            'SELECT outputs FROM plan_snapshot WHERE plan_id = ?',
+            <Object?>[planId],
+          ).single['outputs']
+          as String,
+    ) as Map<String, Object?>;
+
+    List<Object?> sizes(Map<String, Object?> o) => <Object?>[
+      for (final Object? x in o['targets']! as List<Object?>)
+        <Object?>[
+          (x! as Map<String, Object?>)['symbol'],
+          (x as Map<String, Object?>)['side'],
+          x['sizing'],
+        ],
+    ];
+
+    test(
+      '🔴 원 계획 자리에 한 번에 — 판정 · 만료 · 램프 달 = M · 집행 · 금액 = T(재개 child 와 같은 수량)',
+      () async {
+        // 견줄 값 — 제때 선 계획을 T 에 재판정한 child.
+        await jh().run(_me);
+        valuationBars();
+        await jh().replanAsOf(
+          _me,
+          t,
+          parentWorkId: 'PW-MONTH-END-2026-07-31',
+          childDecisionId: 'PW-MONTH-END-2026-07-31#RESUME-2026-08-05',
+          dueBy: const TradeDate('2026-08-31'),
+        );
+        final List<Object?> child = sizes(
+          outputs('REBAL-2026-07-31#RESUME-2026-08-05'),
+        );
+        final List<Object?> onTime = sizes(outputs('REBAL-2026-07-31'));
+        db.close();
+        for (final FileSystemEntity f in template.listSync()) {
+          if (f is File) {
+            f.copySync('${dir.path}/${f.uri.pathSegments.last}');
+          }
+        }
+        db = openLocalLedger(dir.path, RunMode.live);
+        expect(_count(db, 'plan_snapshot'), 0);
+
+        valuationBars();
+        final MonthlyRebalanceReport r = await jh().run(_me, executionDay: t);
+        expect(
+          (r.created, r.planId, r.monthEnd, r.executionDay, r.monthIndex),
+          (true, 'REBAL-2026-07-31', '2026-07-31', '2026-08-05', 1),
+        );
+        final Row p = db.select('SELECT * FROM plan_snapshot').single;
+        expect(
+          (p['as_of_trade_date'], p['expires_at']),
+          ('2026-07-31', '2026-09-01'),
+        );
+        final Map<String, Object?> o = outputs('REBAL-2026-07-31');
+        expect(
+          (o['execution_day'], o['valuation_day']),
+          ('2026-08-05', '2026-08-04'),
+        );
+        expect(sizes(o), child);
+        expect(sizes(o), isNot(onTime));
+        expect(
+          db.select('SELECT regime_ref FROM decision_log').single['regime_ref'],
+          '2026-07-31',
+        );
+        final Row w = db.select('SELECT * FROM planned_work').single;
+        expect(
+          (w['work_id'], w['state'], w['due_by']),
+          ('PW-MONTH-END-2026-07-31', 'PLANNED', '2026-08-31'),
+        );
+        // 그날부터만 대상이 된다.
+        final StoredPlanTargetSource source = StoredPlanTargetSource(db);
+        expect(await source.targetsFor(const TradeDate('2026-08-04')), isEmpty);
+        expect(await source.targetsFor(t), hasLength(r.targets.length));
+        // 그날도 놓치면 다음 날 재판정이 이 계획에서 이어진다.
+        for (final Row b in db.select(
+          "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-08-04'",
+        )) {
+          _bar(db, b['symbol'] as String, '2026-08-05', b['close'] as double);
+        }
+        expect(
+          await jh().replanAsOf(
+            _me,
+            const TradeDate('2026-08-06'),
+            parentWorkId: 'PW-MONTH-END-2026-07-31',
+            childDecisionId: 'PW-MONTH-END-2026-07-31#RESUME-2026-08-06',
+            dueBy: const TradeDate('2026-08-31'),
+          ),
+          greaterThan(0),
+        );
+      },
+    );
+
+    test('🔴 T 앞 세션 종가가 없으면 실패(시세) · 아무것도 안 씀', () async {
+      await expectLater(
+        jh().run(_me, executionDay: t),
+        throwsA(isA<MonthEndDataGapError>()),
+      );
+      for (final String x in <String>[
+        'plan_snapshot',
+        'rebalance_event',
+        'decision_log',
+        'planned_work',
+      ]) {
+        expect(_count(db, x), 0, reason: x);
+      }
+    });
+
+    test('계획 날 그대로면 평소와 같은 계획 · 계획 날보다 앞 · 휴장 = ArgumentError', () async {
+      await jh().run(_me, executionDay: const TradeDate('2026-08-03'));
+      final Map<String, Object?> o = outputs('REBAL-2026-07-31');
+      expect(o['execution_day'], '2026-08-03');
+      expect(o.containsKey('valuation_day'), isFalse);
+      for (final String bad in <String>['2026-07-31', '2026-08-08']) {
+        await expectLater(
+          jh().run(_me, executionDay: TradeDate(bad)),
+          throwsArgumentError,
+          reason: bad,
+        );
+      }
+    });
+  });
+
   group('🆕 R381 계획 종목의 종가가 비면 — 부분 계획 금지(R23 D4 · 미결 481 · 482)', () {
     const List<String> plan = <String>['0085P0', '133690', '214980', '411060'];
 
@@ -1431,50 +1573,75 @@ void main() {
       expect(r.capsStale, isFalse);
     });
 
-    test('🆕 R259 G-5 🔴 전이 달 weights_after = A 축소 매도(4주 × 월말 종가 12,000) 만큼 A → C(계획 · rebalance_event 같은 값 · 합 1)', () async {
-      seed();
-      await job(held: held, tierBCard: () => breach).run(_me);
-      final Map<String, Object?> o = outputs();
-      Map<String, double> weights(Object? j) => <String, double>{
-        for (final Object? e in j! as List<Object?>)
-          (e! as Map<String, Object?>)['sleeve']! as String:
-              ((e as Map<String, Object?>)['weight']! as num).toDouble(),
-      };
-      final Map<String, double> after = weights(o['weights_after']);
-      // 계획기 after 상태로 다시 센 «축소 전» 비중(sleeveWeightsOf 와 같은 셈).
-      final Map<String, Object?> st = o['after']! as Map<String, Object?>;
-      Decimal p(Object? v) =>
-          v == null ? Decimal.zero : Decimal.parse(v as String);
-      Decimal sum(Object? m) => (m! as Map<String, Object?>).values.fold(
-        Decimal.zero,
-        (Decimal x, Object? y) => x + p(y),
+    // 🆕 R409 — 늦게 세운 계획은 T 앞 세션(08-04) 종가로 센다(재료 = 월말 수정주가 11,400 의 1.5배).
+    for (final (String name, TradeDate? exec, int close)
+        in <(String, TradeDate?, int)>[
+          ('월말 종가 12,000', null, 12000),
+          ('🆕 R409 늦게 세움 · 08-04 종가 17,100', TradeDate('2026-08-05'), 17100),
+        ]) {
+      test(
+        '🆕 R259 G-5 🔴 전이 달 weights_after = A 축소 매도(4주 × $name) 만큼 A → C(계획 · rebalance_event 같은 값 · 합 1)',
+        () async {
+          seed();
+          if (exec != null) {
+            for (final Row b in db.select(
+              "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-07-31'",
+            )) {
+              _bar(
+                db,
+                b['symbol'] as String,
+                '2026-08-04',
+                (b['close'] as num) * 1.5,
+              );
+            }
+          }
+          await job(
+            held: held,
+            tierBCard: () => breach,
+          ).run(_me, executionDay: exec);
+          final Map<String, Object?> o = outputs();
+          Map<String, double> weights(Object? j) => <String, double>{
+            for (final Object? e in j! as List<Object?>)
+              (e! as Map<String, Object?>)['sleeve']! as String:
+                  ((e as Map<String, Object?>)['weight']! as num).toDouble(),
+          };
+          final Map<String, double> after = weights(o['weights_after']);
+          // 계획기 after 상태로 다시 센 «축소 전» 비중(sleeveWeightsOf 와 같은 셈).
+          final Map<String, Object?> st = o['after']! as Map<String, Object?>;
+          Decimal p(Object? v) =>
+              v == null ? Decimal.zero : Decimal.parse(v as String);
+          Decimal sum(Object? m) => (m! as Map<String, Object?>).values.fold(
+            Decimal.zero,
+            (Decimal x, Object? y) => x + p(y),
+          );
+          final Decimal total = p(st['total_equity']);
+          final Decimal b = sum(st['b_assets']) + p(st['b_parking']);
+          final Decimal c =
+              p(st['c_bond']) +
+              p(st['c_gold']) +
+              p(st['b_parking_reclassified']) +
+              p(st['krw_cash']) +
+              p(st['reserved_krw']);
+          final Decimal pot = p(st['pot_cash']) + sum(st['pot_assets']);
+          final double t = total.toDouble();
+          final double shift = 4 * close / t;
+          expect(
+            after['A'],
+            closeTo((total - b - c - pot).toDouble() / t - shift, 1e-12),
+          );
+          expect(after['C'], closeTo(c.toDouble() / t + shift, 1e-12));
+          expect(after['B'], closeTo(b.toDouble() / t, 1e-12));
+          expect(
+            after.values.fold(0.0, (double x, double y) => x + y),
+            closeTo(1, 1e-9),
+          );
+          final Row e = db
+              .select('SELECT weights_after FROM rebalance_event')
+              .single;
+          expect(weights(jsonDecode(e['weights_after'] as String)), after);
+        },
       );
-      final Decimal total = p(st['total_equity']);
-      final Decimal b = sum(st['b_assets']) + p(st['b_parking']);
-      final Decimal c =
-          p(st['c_bond']) +
-          p(st['c_gold']) +
-          p(st['b_parking_reclassified']) +
-          p(st['krw_cash']) +
-          p(st['reserved_krw']);
-      final Decimal pot = p(st['pot_cash']) + sum(st['pot_assets']);
-      final double t = total.toDouble();
-      final double shift = 48000 / t;
-      expect(
-        after['A'],
-        closeTo((total - b - c - pot).toDouble() / t - shift, 1e-12),
-      );
-      expect(after['C'], closeTo(c.toDouble() / t + shift, 1e-12));
-      expect(after['B'], closeTo(b.toDouble() / t, 1e-12));
-      expect(
-        after.values.fold(0.0, (double x, double y) => x + y),
-        closeTo(1, 1e-9),
-      );
-      final Row e = db
-          .select('SELECT weights_after FROM rebalance_event')
-          .single;
-      expect(weights(jsonDecode(e['weights_after'] as String)), after);
-    });
+    }
   });
 
   group('🆕 R259 리뷰 3차 카드 ② — 계획 대상 «냄» 판정(G-U1 · G-1)', () {

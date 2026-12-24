@@ -5,6 +5,8 @@
 // 🔴 차단 승격 = **재대사 1회 뒤에도 같은 값으로 남은 것만**(04 v2.33 · 06 M1-10). 재대사에서 사라진 것 = 일시(로그만).
 // 🔴 대사는 플래그를 **풀지 않는다** — 일치해도. 해제는 사람만(`clearRecon` · 04 §3-5 ①~④).
 // 🔴 자동 수정 없음 — 어느 쪽이 맞는지 시스템은 모른다(04 §3-5). positions · executions 를 고치지 않는다.
+// 🆕 R408(01 §8 미결 501) — 다만 «아직 적지 않은 우리 주문의 체결»은 어긋남이 아니다: 견주기 직전마다 [runReconciliation] 의
+//    `syncFills` 로 먼저 적는다(적는 길은 장중 체결 동기화 하나 — 여기서 새로 고치는 것이 아니다).
 
 import 'dart:convert';
 
@@ -520,6 +522,8 @@ Future<Set<String>?> freshReconDiffIds({
 /// 일일 대사 실행(R40 A6 · A7) — 장 시작 전 1회 + 주문 배치 직후(배선 = E11).
 ///
 /// 첫 판에 어긋남이 있으면 [recheckDelay] 뒤 한 번 더 읽고, 두 판에 같은 값으로 남은 것만 차단한다.
+/// 🆕 R408(01 §8 미결 501) — [syncFills] = 견주기 직전마다 부르는 장중 체결 동기화(오늘 열린 주문이 없으면 조회 0). 재확인 앞에서도
+/// 부르므로 그 사이 난 체결은 두 판에 같은 값으로 남지 못한다. 🔴 적지 못해도 대사는 그대로 견준다(어긋남은 차단) — 실패 수만 로그에.
 Future<ReconReport> runReconciliation({
   required ReconLedger ledger,
   required Map<String, OrderBroker> brokers,
@@ -529,15 +533,25 @@ Future<ReconReport> runReconciliation({
   required DateTime Function() nowUtc,
   Duration recheckDelay = kReconRecheckDelay,
   Future<void> Function(Duration) sleep = _sleep,
+  Future<void> Function()? syncFills,
 }) async {
   final DateTime started = nowUtc().toUtc();
-  Future<_Pass> once() => _pass(
-    ledger: ledger,
-    brokers: brokers,
-    balances: balances,
-    accountByStrategy: accountByStrategy,
-    tradeDate: tradeDate,
-  );
+  int syncFailures = 0;
+  Future<_Pass> once() async {
+    try {
+      await syncFills?.call();
+    } on Object {
+      syncFailures++;
+    }
+    return _pass(
+      ledger: ledger,
+      brokers: brokers,
+      balances: balances,
+      accountByStrategy: accountByStrategy,
+      tradeDate: tradeDate,
+    );
+  }
+
   final _Pass first = await once();
   _Pass? second;
   List<ReconDiff> blocking = const <ReconDiff>[];
@@ -580,6 +594,7 @@ Future<ReconReport> runReconciliation({
     if (second != null)
       'recheck': <Object?>[for (final ReconDiff d in second.diffs) d.toJson()],
     'unavailable': unavailable,
+    if (syncFailures > 0) 'fill_sync_failures': syncFailures,
     'cash_krw_observed': <String, Object?>{
       for (final MapEntry<String, Decimal?> e in last.cash.entries)
         e.key: e.value?.toString(),
