@@ -4,11 +4,14 @@
 //    감싸고 보고의 [DailyJobReport.alerts] 를 `JobBody` 알림으로 넘긴다(trading_runtime ↛ data_sync — R42 S2).
 // 🔴 수집 실패는 잡을 실패시키지 않는다 — 나머지를 모으고 P1 `DATA_SOURCE_DOWN` 코드를 싣는다(결측은 `data_gap` 이 말한다).
 // 🔴 `equity_snapshot` 은 소급 불가라 **틀린 값을 쓰지 않는다** — 종가 · 현금을 못 얻으면 쓰지 않고 던진다(늦은 끝까지 재시도).
+//    🆕 R404(01 §8 미결 504) — 산 것 · 판 것을 아직 모르면 그것도 쓰지 않는다(현금은 움직였는데 보유는 그대로라 평가가 꺼지거나 부푼다 ·
+//    브레이커는 저장된 행을 처음부터 다시 읽어 한 번 굳은 거짓 정지가 풀리지 않는다).
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/order_ledger.dart' show SqliteOrderLedger;
 import '../local/position_replay_sql.dart' show krSignedFillsAfter;
 import '../market/fetch_log.dart' show FetchOutcome;
 import '../market/gap_store.dart';
@@ -420,21 +423,24 @@ class EquitySnapshotReport implements DailyJobReport {
 
 /// `equity_snapshot`(20:30 KST · 늦은 끝 23:59 · R47 F6~F9).
 class EquitySnapshotJob {
-  /// 잡을 만든다 — [cash] = 계좌 별칭 → 브로커(현금 = `orderableCashKrw` · D+2).
+  /// 잡을 만든다 — [cash] = 계좌 별칭 → 브로커(현금 = `orderableCashKrw` · D+2 · 🆕 R404 결과 모르는 주문이 있을 때만 `balance`) ·
+  /// [accountByStrategy] = 전략 → 계좌 별칭(장부 보유를 계좌로 묶는다).
   EquitySnapshotJob(
     this._db, {
-    required Map<String, OrderBroker> cash,
+    required Map<String, AccountBroker> cash,
+    required this._accountByStrategy,
     required this._mode,
     required this._holdings,
     required this._clock,
     this._config,
     this._warn,
-  }) : _cash = Map<String, OrderBroker>.unmodifiable(cash) {
+  }) : _cash = Map<String, AccountBroker>.unmodifiable(cash) {
     if (cash.isEmpty) throw ArgumentError('현금 계좌가 없다');
   }
 
   final Database _db;
-  final Map<String, OrderBroker> _cash;
+  final Map<String, AccountBroker> _cash;
+  final Map<String, String> _accountByStrategy;
   final RunMode _mode;
   final Future<List<LedgerHolding>> Function() _holdings;
   final Clock _clock;
@@ -511,10 +517,46 @@ class EquitySnapshotJob {
     );
   }
 
+  /// 🆕 R404(01 §8 미결 504 · 13 §8 R404) — 결과를 모르는 주문 때문에 평가가 틀릴 수 있으면 던진다(모르는 주문이 없으면 조회 0).
+  ///
+  /// 🔴 열린 주문 = 늘 막는다 — 다시 물으면 풀린다(그날 저녁 마감 재시도 R397 · 다음 날 재개 R389). 모의도 같다(판정 전 매수만큼 현금을
+  ///    빼 둔다).
+  /// 🔴 UNKNOWN · SUBMITTING = 증권사 보유가 장부와 **다르거나 못 읽을 때만** 막는다 — 주문번호가 있는 UNKNOWN 은 스스로 풀리지 않아
+  ///    상태만 보고 막으면 평가가 영영 비고 재개 갭이 쌓여 매매 전체가 선다. 보유가 같으면 그 주문은 평가를 바꾸지 않았다.
+  /// 🔴 사유에 계좌 · 종목을 적지 않는다 — 하트비트 메모로 밖에 나간다(R397 과 같다).
+  Future<void> _requireKnownFills(
+    TradeDate day,
+    List<LedgerHolding> held,
+  ) async {
+    final (:int open, :Set<(String, String)> unsure) =
+        SqliteOrderLedger.unsettledUpTo(_db, day);
+    if (open > 0) throw EquitySnapshotError('체결을 아직 모르는 주문 $open건');
+    final Map<String, Map<String, int>> atBroker = <String, Map<String, int>>{};
+    for (final (String account, String symbol) in unsure) {
+      final Map<String, int> broker;
+      try {
+        broker = atBroker[account] ??=
+            (await _cash[account]!.balance()).holdings;
+      } on Object {
+        throw const EquitySnapshotError('결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+      }
+      int ledger = 0;
+      for (final LedgerHolding h in held) {
+        if (h.symbol == symbol && _accountByStrategy[h.strategyId] == account) {
+          ledger += h.quantity;
+        }
+      }
+      if (ledger != (broker[symbol] ?? 0)) {
+        throw const EquitySnapshotError('결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다');
+      }
+    }
+  }
+
   /// [day](KR 세션) 의 평가 행을 쓴다 — 실패면 [EquitySnapshotError](쓰지 않음).
   Future<EquitySnapshotReport> run(TradeDate day) async {
     final String d = day.yyyyMmDd;
     final List<LedgerHolding> held = await _holdings();
+    await _requireKnownFills(day, held);
     final SqliteEquitySnapshotStore store = SqliteEquitySnapshotStore(
       _db,
       mode: _mode,
