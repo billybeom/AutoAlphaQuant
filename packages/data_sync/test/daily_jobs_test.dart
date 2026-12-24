@@ -762,8 +762,9 @@ void main() {
 
         test('🔴 $status = 증권사에 더 있거나 덜 있거나 못 읽으면 쓰지 않는다', () async {
           intent(status);
-          for (final int atBroker in <int>[0, 2]) {
-            broker.holdings['133690'] = atBroker;
+          // 처음 = 증권사 잔고에 그 종목 줄이 아예 없다.
+          for (final int? atBroker in <int?>[null, 0, 2]) {
+            if (atBroker != null) broker.holdings['133690'] = atBroker;
             expect(await result(), '결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다');
           }
           broker

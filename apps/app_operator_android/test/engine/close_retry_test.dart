@@ -556,6 +556,18 @@ void main() {
         expect(count('trading_block WHERE cleared_at IS NULL'), 0);
       });
 
+      test('🔴 전부터 가진 종목이면 그 계좌 전략의 장부 보유와 견준다 — 같으면 쓴다', () async {
+        db.execute(
+          'INSERT INTO positions(market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+          "VALUES ('KR', ?, ?, 3, 10000, 'x', 'x')",
+          <Object?>[_symbol, P0sStrategyIds.sleeveB],
+        );
+        final JobRun<Object?> r = await evening();
+        expect(brokers['pension']!.holdings, <String, int>{_symbol: 3});
+        expect(r.status, JobStatus.success, reason: '${r.error}');
+        expect(snapshot()['total_equity'], 80000);
+      });
+
       test('🔴 증권사 보유가 장부와 다르면 쓰지 않는다', () async {
         final JobRun<Object?> r = await evening();
         expect(r.status, JobStatus.failed);
