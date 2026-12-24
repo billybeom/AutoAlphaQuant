@@ -582,6 +582,7 @@ export 'src/ops/blind_review_view.dart'
         issueBlindReviewScore,
         kBlindReviewGoodScore,
         kBlindReviewTtl;
+export 'src/ops/cash_close_trail.dart' show CashClose, CashCloseTrail;
 export 'src/ops/config_fingerprint.dart'
     show canonicalConfigJson, configFingerprint, kConfigFingerprintLength;
 // 🆕 E11p3d-5f — M9 S07 연결 관리(설계 13 §8 R140).

@@ -516,25 +516,28 @@ void main() {
     );
   });
 
-  test(
-    '🆕 R260 F-1 — 실전 = 그날 평가가 있어도 등록 날(옛 규칙 · 돈이 평가에 드는 날 = 브로커 입금 날)',
-    () async {
-      void snap(Database db, String day, String mode) => db.execute(
-        'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, drawdown, mode) '
-        'VALUES (?, 1, 1, 0, 1, 0, ?)',
-        <Object?>[day, mode],
-      );
-      final DateTime night = DateTime.utc(2026, 9, 1, 12); // KST 09-01 21:00
-      final Database live = open(RunMode.live);
-      snap(live, '2026-09-01', 'LIVE');
-      final DepositPlan q = await plan(live);
-      await registrar(live, now: night).register(command(q.planId, at: night));
-      expect(
-        live.select('SELECT trade_date FROM decision_log').single['trade_date'],
-        '2026-09-01',
-      );
-    },
-  );
+  test('🆕 R260 F-1 · R414 — 실전 = 결정의 기준일은 그날 평가가 있어도 등록한 날 · 현금 줄은 모르면(개시 없는 원장) 다음 평가 날', () async {
+    void snap(Database db, String day, String mode) => db.execute(
+      'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, drawdown, mode) '
+      'VALUES (?, 1, 1, 0, 1, 0, ?)',
+      <Object?>[day, mode],
+    );
+    final DateTime night = DateTime.utc(2026, 9, 1, 12); // KST 09-01 21:00
+    final Database live = open(RunMode.live);
+    snap(live, '2026-09-01', 'LIVE');
+    final DepositPlan q = await plan(live);
+    await registrar(live, now: night).register(command(q.planId, at: night));
+    expect(
+      live.select('SELECT trade_date FROM decision_log').single['trade_date'],
+      '2026-09-01',
+    );
+    expect(
+      live
+          .select('SELECT DISTINCT trade_date FROM cash_flow')
+          .single['trade_date'],
+      '2026-09-02',
+    );
+  });
 
   test(
     '🆕 R260 F-5 🔴 연금 한도 «그해» = 요청 시각(신뢰 시각) KST 연도 — 기기 시계가 해를 넘겨도 그해 한도로 판정',

@@ -12,6 +12,8 @@
 // 🔴 만료는 명령의 **서버 `requested_at`** 으로 잰다(D9) — 엔진 처리 시각이 아니다(오프라인 큐·재시작 지연으로
 //    만료 전에 누른 등록을 거부하지 않는다).
 // 🔴 금액은 스냅샷에서 · 기준일은 등록 시점(D10 — `requested_at` 의 KST 날짜 · 거래일이 아니면 다음 KR 거래일).
+// 🔴 🆕 R414(미결 234) — **현금 줄의 날짜**는 기준일과 다를 수 있다: 실전 · 브로커 모의는 그 돈을 처음 담은 마감 평가 날([CashCloseTrail]) ·
+//    아직 안 담았거나 모르면 다음 평가 날(한도가 엄해지는 쪽). 결정의 기준일은 등록한 날 그대로다.
 // 🔴 계좌는 스냅샷의 계좌 매핑(`PlanInputs`)에서 — B 몫 → 연금 · 나머지(A · C · 원화 대기) → 일반(D6).
 // 🔴 등록은 기록만 한다(D11) — 파킹 매수·안내·`rebalance_event` 는 E10·E18.
 // 🔵 명령 TTL(30분) 만료와 «보류는 TTL 을 쓰지 않는다»는 수송(E11 · M4-3)의 몫이다 — 여기는 받은 명령의 판정만.
@@ -25,6 +27,7 @@ import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 
 import '../calendar/exchange_calendar.dart';
+import '../ops/cash_close_trail.dart';
 import '../orders/idempotency.dart';
 import 'plan_inputs.dart';
 import 'what_if_gates.dart';
@@ -194,6 +197,7 @@ class DepositLedgerEntry {
     required this.configHash,
     required this.reason,
     required this.cash,
+    this.cashDates = const <String, TradeDate>{},
   });
 
   final String decisionId;
@@ -209,6 +213,13 @@ class DepositLedgerEntry {
   final String reason;
   final List<DepositCashRow> cash;
 
+  /// 🆕 R414 — 기준일과 다른 날로 적을 현금 줄(`flow_id` → 날짜).
+  final Map<String, TradeDate> cashDates;
+
+  /// 🆕 R414 — [row] 의 현금 날짜(`cash_flow.trade_date`).
+  TradeDate cashDateOf(DepositCashRow row) =>
+      cashDates[row.flowId] ?? tradeDate;
+
   String get strategyId => kDepositStrategyId;
   String get reasonCode => DecisionReasonCodes.depositRegistered;
 }
@@ -216,6 +227,7 @@ class DepositLedgerEntry {
 /// 등록 판정(순수) — [snapshot] null = 이 파일에 그 계획이 없다 · [pensionRemaining] = 지금 남은 연금 납입 한도
 /// (연 한도 − [pensionUsedInYear] · 🆕 R260 명령 요청 시각의 KST 연도).
 /// 🆕 R260(리뷰 3차 F-1) — [snapshotThrough] = 이미 쓴 마감 평가의 마지막 날(앱 안 모의 원장만 · [depositTradeDate]).
+/// 🆕 R414(미결 234) — [closes] = 마감 평가가 말해 주는 «언제 담았나»(실전 · 브로커 모의만 — 현금 줄의 날짜를 정한다).
 ///
 /// 기록 갈래는 [state] 의 KR 달력이 필요하다 — 없거나 범위 밖이면 [StateError](모르는 날을 지어내지 않는다).
 DepositRegisterOutcome judgeDepositRegistration({
@@ -224,6 +236,7 @@ DepositRegisterOutcome judgeDepositRegistration({
   required WhatIfState state,
   required Decimal pensionRemaining,
   TradeDate? snapshotThrough,
+  CashCloseTrail? closes,
 }) {
   if (snapshot == null || snapshot.plan.planId != command.planId) {
     return const DepositRegisterRejected(
@@ -276,16 +289,45 @@ DepositRegisterOutcome judgeDepositRegistration({
         kr,
         snapshotThrough: snapshotThrough,
       ),
+      cashDates: closes == null
+          ? null
+          : depositCashDates(
+              command.requestedAt,
+              kr,
+              amounts: <Decimal>[
+                for (final DepositAccountAmount a in depositAccountSplit(
+                  snapshot,
+                ))
+                  a.amount,
+              ],
+              closes: closes,
+            ),
     ),
   );
 }
+
+/// 🆕 R414(미결 234) — 계좌별 입금 [amounts] 의 현금 날짜 = 그 돈을 처음 담은 마감 평가 날 · 아직 안 담았거나 모르면 등록한 날과 마지막
+/// 평가 다음 거래일 가운데 늦은 날(= 다음 평가 날).
+///
+/// 🔴 모를 때 다음 평가 날로 두는 까닭: 돈이 실제로는 이미 담겼다면 그날 아침 한도가 «잃었다»로 보고 새 매수를 막는다(엄한 쪽). 지난 날로 두면
+///    아직 안 담은 돈이 «번 것»으로 보여 진짜 손실을 가린다(느슨한 쪽).
+List<TradeDate> depositCashDates(
+  DateTime requestedAt,
+  ExchangeCalendar kr, {
+  required List<Decimal> amounts,
+  required CashCloseTrail closes,
+}) => <TradeDate>[
+  for (final TradeDate? held in closes.depositsHeldAt(amounts))
+    held ?? depositTradeDate(requestedAt, kr, snapshotThrough: closes.last),
+];
 
 /// 입금 기준일 — [requestedAt] 의 KST 날짜 · 거래일이 아니면 다음 KR 거래일(D10).
 ///
 /// 🆕 R260(리뷰 3차 F-1) — [snapshotThrough] = 이미 쓴 마감 평가(`equity_snapshot`)의 마지막 날. 기준일이 그날 이하면 그 다음
 /// KR 세션이다 — 앱 안 모의 원장은 등록하는 순간 현금이 생기므로, 그날 마감 평가가 이미 끝났으면 그 돈은 다음 평가에 처음 든다.
 /// 그날 흐름으로 두면 TWR 이 그날 −D/E · 다음 날 +D/E(지수 영구 손실 (D/E)² · 거짓 최대 낙폭 · 계층 B 거짓 PROBATION ·
-/// 03 알고리즘 §5-5b «유출입 당일 = 하위기간 경계»). null = 옛 규칙(실전 · 브로커 모의 — 돈이 평가에 드는 날 = 브로커 입금 날).
+/// 03 알고리즘 §5-5b «유출입 당일 = 하위기간 경계»). null = 등록한 날(실전 · 브로커 모의의 결정 기준일 — 그쪽 현금 줄의 날짜는
+/// [depositCashDates]).
 TradeDate depositTradeDate(
   DateTime requestedAt,
   ExchangeCalendar kr, {
@@ -355,11 +397,13 @@ class DepositAccountAmount {
   final Decimal amount;
 }
 
-/// 원장에 남길 값 — 금액은 스냅샷 · 계좌는 스냅샷 매핑 · 기준일은 [tradeDate].
+/// 원장에 남길 값 — 금액은 스냅샷 · 계좌는 스냅샷 매핑 · 기준일은 [tradeDate] · 🆕 R414 현금 줄의 날짜는 [cashDates]
+/// ([depositAccountSplit] 차례 · null = 전부 기준일).
 DepositLedgerEntry depositLedgerEntry(
   DepositPlanSnapshot snapshot,
-  TradeDate tradeDate,
-) {
+  TradeDate tradeDate, {
+  List<TradeDate>? cashDates,
+}) {
   final DepositPlan plan = snapshot.plan;
   final String decisionId = depositDecisionId(plan.planId);
   final List<DepositCashRow> cash = <DepositCashRow>[
@@ -381,6 +425,10 @@ DepositLedgerEntry depositLedgerEntry(
     configHash: plan.configHash,
     reason: '실입금 ${wonText(plan.depositAmount)} 등록 — 계획 ${plan.planId}($split)',
     cash: cash,
+    cashDates: <String, TradeDate>{
+      if (cashDates != null)
+        for (int i = 0; i < cash.length; i++) cash[i].flowId: cashDates[i],
+    },
   );
 }
 

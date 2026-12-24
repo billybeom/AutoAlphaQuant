@@ -2,7 +2,8 @@
 
 import 'dart:io';
 
-import 'package:core_engine/core_engine.dart' show LimitLedgerFacts;
+import 'package:core_engine/core_engine.dart'
+    show ExchangeCalendar, LimitLedgerFacts, Market, frozenExchangeCalendar;
 import 'package:data_sync/data_sync.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
@@ -58,7 +59,7 @@ void main() {
     );
   });
 
-  test('🔴 입출금 = 그날 앞 합 · 그날 합(입금 + · 출금 −)', () {
+  test('🔴 입출금(평가가 아직 없음) = 그날 앞 합 · 그날 합(입금 + · 출금 −)', () {
     flow('f1', '2026-11-02', 1000000);
     flow('f2', '2026-11-13', 50000);
     flow('f3', '2026-11-16', 100000);
@@ -68,6 +69,40 @@ void main() {
         .factsFor(const TradeDate('2026-11-16'));
     expect(f.flowsBefore, 1050000);
     expect(f.flowsToday, 70000);
+  });
+
+  // 🆕 R414(미결 519 ⓐ) — 전일 평가가 담지 못한 입출금은 전부 뺀다.
+  test('🔴 평가가 빠진 날의 입출금도 «오늘 것»이다 — 앞 마지막 평가 뒤 전부(그 평가 날까지는 아니다)', () {
+    snap('2026-11-12', 1000000);
+    flow('f1', '2026-11-12', 50000);
+    flow('f2', '2026-11-13', 200000); // 11-13(금) 평가가 빠졌다.
+    flow('f3', '2026-11-14', -30000, kind: 'WITHDRAWAL'); // 토요일 날짜로 적은 출금.
+    flow('f4', '2026-11-16', 7000);
+    flow('f5', '2026-11-17', 9);
+    final SqliteLimitLedgerFacts facts = SqliteLimitLedgerFacts(db);
+    expect(
+      facts.factsFor(const TradeDate('2026-11-16')).flowsToday,
+      200000 - 30000 + 7000,
+    );
+    expect(facts.factsFor(const TradeDate('2026-11-16')).flowsBefore, 220000);
+    // 월요일 평가가 서면 화요일에는 화요일 것만.
+    snap('2026-11-16', 1177000);
+    expect(facts.factsFor(const TradeDate('2026-11-17')).flowsToday, 9);
+  });
+
+  test('🔵 거래일마다 평가가 선 원장(모의 지금까지)은 «그날 합»과 같다', () {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    TradeDate day = const TradeDate('2026-12-23');
+    for (int i = 0; i < 40; i++, day = kr.nextSession(day)) {
+      if (i % 3 == 0) flow('d$i', day.yyyyMmDd, 1000.0 + i);
+      if (i % 7 == 0) flow('w$i', day.yyyyMmDd, -300.0 - i, kind: 'WITHDRAWAL');
+      final double today = <double>[
+        if (i % 3 == 0) 1000.0 + i,
+        if (i % 7 == 0) -300.0 - i,
+      ].fold(0, (double a, double b) => a + b);
+      expect(SqliteLimitLedgerFacts(db).factsFor(day).flowsToday, today);
+      snap(day.yyyyMmDd, 20000000);
+    }
   });
 
   // 🆕 미결 495(R393) — 분배금 · 원천징수 · 단주 대금은 벌고 치른 돈이다(외부 입출금이 아니다 — C-45 ①). 그날 손익에서 빼면 안 된다.
