@@ -11,6 +11,7 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import '../orders/carry_over.dart';
 import '../orders/fill_sync.dart';
 import '../orders/fills.dart';
+import '../orders/missing_order.dart' show MissingOrder;
 import '../orders/order_path_ports.dart';
 import '../orders/order_ports.dart';
 import '../orders/reconcile.dart';
@@ -154,7 +155,10 @@ class FakeOrderLedger implements OrderPathLedger {
     final FillVerdict v = application.verdict;
     final OpenIntent it = v.intent;
     final FakeIntentRecord? rec = records[it.intentId];
-    if (rec == null || !_open.contains(rec.status)) {
+    // 🆕 R410 — 다시 물은 UNKNOWN 도 적는다(SQLite 와 같이 = 읽은 상태 그대로일 때만).
+    if (rec == null ||
+        rec.status != it.status ||
+        !(_open.contains(rec.status) || rec.status == IntentStatus.unknown)) {
       throw StateError('${it.intentId}: 열린 의도가 아니다');
     }
     if (!const <IntentStatus>{
@@ -368,6 +372,77 @@ class FakeOrderLedger implements OrderPathLedger {
       throw StateError('$intentId: UNKNOWN 이 아니다');
     }
     r.errorMessage = message;
+  }
+
+  // ── 🆕 R410 번호 있는 UNKNOWN(MissingOrderLedger · 01 §8 미결 518) ─────────────
+
+  @override
+  Future<List<MissingOrder>> missingOrders(TradeDate before) async {
+    _enter('missingOrders');
+    return <MissingOrder>[
+      for (final FakeIntentRecord r in records.values)
+        if (r.status == IntentStatus.unknown &&
+            r.brokerOrderNo != null &&
+            r.row.tradeDate.yyyyMmDd.compareTo(before.yyyyMmDd) < 0)
+          MissingOrder(
+            OpenIntent(
+              intentId: r.row.intentId,
+              brokerOrderNo: r.brokerOrderNo!,
+              tradeDate: r.row.tradeDate,
+              market: r.row.market,
+              account: r.row.account,
+              strategyId: r.row.strategyId,
+              symbol: r.row.symbol,
+              side: r.row.side,
+              quantity: r.row.quantity,
+              decisionId: r.row.decisionId,
+              status: r.status,
+            ),
+            r.errorMessage,
+          ),
+    ];
+  }
+
+  @override
+  Future<bool> oppositeUnsettled(
+    String account,
+    String symbol,
+    OrderSide side,
+  ) async {
+    _enter('oppositeUnsettled');
+    return records.values.any(
+      (FakeIntentRecord r) =>
+          r.row.account == account &&
+          r.row.symbol == symbol &&
+          r.row.side != side &&
+          const <IntentStatus>{
+            IntentStatus.submitting,
+            IntentStatus.submitted,
+            IntentStatus.partial,
+            IntentStatus.unknown,
+          }.contains(r.status),
+    );
+  }
+
+  @override
+  Future<void> rejectMissing(String intentId, String message) async {
+    _enter('rejectMissing');
+    if (!message.startsWith(kUnknownNotFoundPrefix)) {
+      throw ArgumentError.value(
+        message,
+        'message',
+        '`$kUnknownNotFoundPrefix` 접두가 없다',
+      );
+    }
+    if (records[intentId]?.brokerOrderNo == null) {
+      throw StateError('$intentId: 브로커 주문이 없다');
+    }
+    _move(
+      intentId,
+      <IntentStatus>{IntentStatus.unknown},
+      IntentStatus.rejected,
+      message,
+    ).brokerRejected = true;
   }
 
   // ── 🆕 E10f 대사 원장(ReconLedger · R40 A2 · A7 · A8) ─────────────────────────
