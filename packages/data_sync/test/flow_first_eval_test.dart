@@ -757,13 +757,16 @@ void main() {
       }
     });
 
-    test('가상 출금 — 평가 뒤 = 다음 거래일 · 손익 0', () async {
-      final _World w = await sim();
-      await w.close(1, 29);
-      expect(w.withdraw(_day(1, 29), 500, _k(1, 30, 11)), '2027-02-01');
-      w.syncSim();
-      await rest(w, week.sublist(3));
-      flat(w, '모의: 출금 토 11시', '2027-02-01');
+    test('가상 출금 — 이미 쓴 평가 뒤 = 다음 거래일(며칠 전 날짜로 적어도) · 손익 0', () async {
+      for (final int on in <int>[29, 27]) {
+        dir = Directory.systemTemp.createTempSync('aaq_flow_');
+        final _World w = await sim();
+        await w.close(1, 29);
+        expect(w.withdraw(_day(1, on), 500, _k(1, 30, 11)), '2027-02-01');
+        w.syncSim();
+        await rest(w, week.sublist(3));
+        flat(w, '모의: 출금 토 11시($on일 날짜)', '2027-02-01');
+      }
     });
 
     test('🔴 설명 안 되는 현금이 있어도 모의는 증거를 쓰지 않는다', () async {

@@ -185,6 +185,29 @@ void main() {
       );
     });
 
+    test('밀린 같은 금액 둘을 차례로 등록하면 가까운 평가부터 하나씩 — 둘 다 제 날을 찾는다', () {
+      // 화 · 목에 500 씩 왔고 둘 다 안 적었다.
+      List<CashClose> closes({num thu = 0}) => <CashClose>[
+        _c(_tue, 2500),
+        _c(_wed, 2500),
+        _c(_thu, 3000, flow: thu),
+      ];
+      expect(_held(_trail(closes()), <num>[500]), <String?>[_thu]);
+      expect(_held(_trail(closes()), <num>[210, 290]), <String?>[_thu, _thu]);
+      expect(_held(_trail(closes(thu: 500)), <num>[500]), <String?>[_tue]);
+    });
+
+    test('계좌마다 따로 찾을 때도 가까운 평가부터 · 한 번 찾은 몫은 더 앞에서 다시 찾지 않는다', () {
+      // 연금 몫 100 만 화 · 목에 한 번씩 왔다(일반 몫 400 은 아직).
+      expect(
+        _held(
+          _trail(<CashClose>[_c(_tue, 2100), _c(_wed, 2100), _c(_thu, 2200)]),
+          <num>[100, 400],
+        ),
+        <String?>[_thu, null],
+      );
+    });
+
     test('🔴 모르는 평가와 그 앞은 보지 않는다', () {
       expect(
         _held(_trail(<CashClose>[_c(_tue, 2500, unknown: true)]), <num>[500]),
