@@ -3,6 +3,7 @@
 // 🔴 잡는 것: 글자 = 계약 것 그대로(🆕 R314 · 경로 · SQL · 까닭 0 · 버튼 0) · 열리면 걷는다 · 온보딩 · 선 셸은 치우지 않는다.
 // 🆕 R367(미결 439) — 비상 길: 문 닫힘(운영) = 링크 0 · 문 열림 ∧ 실계좌 손상 = 링크 → X1 비상 화면(셸 없는 내비게이터 · 셋째 키) ·
 //    되살아나도 하던 화면을 치우지 않음 → 나가면 셸 · 시스템 뒤로 = 그 화면만 · 겹쳐 누름 = 한 장.
+// 🆕 R412(미결 532) — 이전받은 폰(모의 커밋 0)은 같은 비상 길을 첫 실행 화면보다 먼저 본다(문 닫힘 · 손상 아님 = 온보딩 그대로).
 
 import 'dart:io';
 
@@ -445,6 +446,74 @@ void main() {
         expect(tester.takeException(), isNull);
         await done(tester);
       });
+
+      // 🆕 R412(미결 532) — 기기 이전으로 넘겨받은 폰 = 모의 커밋 0 → 실전 장부를 못 읽으면 온보딩이 «안 끝남»으로 읽힌다.
+      testWidgets(
+        '🔴 이전받은 폰(모의 커밋 0) ∧ 문 열림 ∧ 실계좌 손상 = 첫 실행 화면 대신 까닭 + 링크 → 되살아나도 그대로 → 나가면 온보딩',
+        (WidgetTester tester) async {
+          openDoor();
+          await pump(tester, onboarded: false);
+          await tester.pump();
+          expect(find.byType(OnboardingStart), findsOneWidget);
+          refusal.value = damaged;
+          await tester.pump();
+          expect(find.byType(OnboardingStart), findsNothing);
+          expect(find.text(_line), findsOneWidget);
+          await tester.tap(link);
+          await settle(tester);
+          expect(find.byType(X1RecoveryScreen), findsOneWidget);
+          // 링크 여는 곳 = 비상 내비게이터(온보딩 내비게이터는 서 있지 않다).
+          expect(
+            container.read(shellNavigatorKeyProvider),
+            same(container.read(operatorX1EmergencyNavigatorKeyProvider)),
+          );
+          container.read(shellLinkOpenerProvider).open(AppRoutes.opsRunbooks);
+          await settle(tester);
+          expect(
+            find.byType(ShellLinkPage, skipOffstage: false),
+            findsNWidgets(2),
+          );
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await settle(tester);
+          refusal.value = null;
+          await tester.pump();
+          expect(find.byType(X1RecoveryScreen), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await settle(tester);
+          expect(find.byType(X1EmergencyHost), findsNothing);
+          expect(find.byType(OnboardingStart), findsOneWidget);
+          expect(
+            container.read(shellNavigatorKeyProvider),
+            same(container.read(operatorOnboardingNavigatorKeyProvider)),
+          );
+          expect(tester.takeException(), isNull);
+          await done(tester);
+        },
+      );
+
+      testWidgets(
+        '🔴 온보딩 중 ∧ 손상 = 문이 닫혀 있으면 온보딩 그대로 · 문이 열려도 손상 아닌 거부는 온보딩 그대로',
+        (WidgetTester tester) async {
+          await pump(tester, onboarded: false);
+          refusal.value = damaged;
+          await tester.pump();
+          expect(find.byType(OnboardingStart), findsOneWidget);
+          expect(find.byType(X1EmergencyHost), findsNothing);
+          await tester.pumpWidget(const SizedBox.shrink());
+          openDoor();
+          await pump(tester, onboarded: false);
+          for (final LedgerOpenRefused r in <LedgerOpenRefused>[
+            _refused(LedgerFile.live, LedgerOpenKind.newerThanApp),
+            _refused(LedgerFile.live),
+          ]) {
+            refusal.value = r;
+            await tester.pump();
+            expect(find.byType(OnboardingStart), findsOneWidget);
+            expect(find.byType(OperatorStub), findsNothing);
+          }
+          await done(tester);
+        },
+      );
     });
 
     testWidgets('까닭이 없으면 셸 그대로(뼈대) · 알림 자리가 없어도 선다', (
