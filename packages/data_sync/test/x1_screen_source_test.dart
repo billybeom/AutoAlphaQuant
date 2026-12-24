@@ -570,7 +570,11 @@ void main() {
           writerDeviceId: 'dev-old',
         ),
       );
-      X1RecoveryVm read(ResumeLadder? ladder, {bool gap = false}) =>
+      X1RecoveryVm read(
+        ResumeLadder? ladder, {
+        bool gap = false,
+        Set<String> missing = const <String>{},
+      }) =>
           SqliteX1Screens(
             db,
             deviceId: 'dev-new',
@@ -587,6 +591,7 @@ void main() {
             ),
             ladder: ladder,
             gapRunnable: gap,
+            gapKeysMissing: missing,
           );
       final X1RecoveryVm vm = read(null);
       expect(vm.kindLabel, X1ScreenTexts.emergencyKind);
@@ -598,6 +603,14 @@ void main() {
       expect(read(null, gap: true).steps[1].lines, <String>[
         X1ScreenTexts.gapTurnLine,
       ]);
+      // 🆕 R412(미결 531) — 이 폰에 없는 실전 키 = 엔진에 그대로 넘긴다(머리 · 링크).
+      final X1RecoveryVm noKey = read(
+        null,
+        gap: true,
+        missing: const <String>{CredentialKindCodes.kisIsa},
+      );
+      expect(noKey.headline, X1ScreenTexts.gapKeysHeadline);
+      expect(noKey.keysLink?.deepLink, AppRoutes.settingsCredentials);
       final String runId =
           db.select('SELECT run_id FROM migration_run').single['run_id']
               as String;

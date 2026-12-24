@@ -8,7 +8,8 @@
 //    / 망 · 서버 · 인증 = 기록 0 · 새 카드 그대로.
 // 🔴 응답을 잃었는데 서버는 바꿨다면(드묾) 옛 코드는 «맞지 않음»이 된다 — 그때 유효한 것은 방금 적은 새 종이다(같은 흐름을 그 코드로 다시).
 // 🔴 평문 = [IssuedRecoveryCode] 하나 · 원장 · 금고 · 로그 · `toString` 0 · 앱이 죽으면 사라진다(새 카드).
-// 🔴 이 폰에 live 원장이 있으면 부르지 않는다(부르는 쪽 · 화면 = `X1_LIVE_EXISTS`) · 이미 회수한 판이 있으면 `X1_RUN_EXISTS`.
+// 🔴 이 폰에 live 원장이 있으면 부르지 않는다(부르는 쪽 · 화면 = `X1_LIVE_EXISTS`) · 복원을 끝내지 않은 회수 판이 있으면 `X1_RUN_EXISTS` ·
+//    🆕 R412(미결 530) 앞 판의 복원이 끝났으면 같은 폰에서도 다음 비상을 처음부터 시작한다(되살린 원장이 또 망가진 폰).
 
 import 'dart:async';
 import 'dart:math' show Random;
@@ -61,9 +62,9 @@ class SupabaseX1Emergency {
 
   SqliteX1EmergencyStore get _store => SqliteX1EmergencyStore(_sim);
 
-  /// 🔴 새 카드 줄 — 처음 부를 때 발급(메모리) · 같은 프로세스에선 같은 카드 · 이미 회수한 판이 있으면 빈 목록.
+  /// 🔴 새 카드 줄 — 처음 부를 때 발급(메모리) · 같은 프로세스에선 같은 카드 · 복원을 끝내지 않은 회수 판이 있으면 빈 목록.
   List<String> cardLines() {
-    if (_store.latest() != null) return const <String>[];
+    if (_store.openRun() != null) return const <String>[];
     final IssuedRecoveryCode c = _card ??= issueRecoveryCode(_random);
     return recoveryCardIssueLines(c.code);
   }
@@ -92,7 +93,7 @@ class SupabaseX1Emergency {
     if (decisionId.trim().isEmpty) {
       throw ArgumentError.value(decisionId, 'decisionId', '비울 수 없다');
     }
-    if (_store.latest() != null) return X1JournalResultCodes.runExists;
+    if (_store.openRun() != null) return X1JournalResultCodes.runExists;
     final IssuedRecoveryCode? c = _card;
     if (c == null || !_confirmed) {
       return LeaseRpcResultCodes.recoveryCodeRequired;

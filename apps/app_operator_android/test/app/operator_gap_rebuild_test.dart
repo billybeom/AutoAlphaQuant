@@ -3,19 +3,32 @@
 // 🔵 잡는 것: ① 누르면 설정의 계좌마다 실전 브로커에 갭 창 체결을 묻고 끝을 적는다(화면 = 다음 단계) ② 어긋남 = 복구 행 0 ·
 //    위반 글자 · 화면 종목 줄 · 다시 누르면 다시 센다 ③ 조회 실패 = 던진다(끝 0 · 대사 기록 0) ④ 겹쳐 누름 = 한 번
 //    ⑤ 조립 없음 = 오류(쓰기 0) · 설정 없음 = 오류.
+// 🆕 R412(미결 531) — ⑥ 이 폰 금고에 없는 실전 키 = 화면이 어느 키인지 말하고 키 화면 링크를 준다 · 키를 넣자마자(1분 주기 전에) 이어진다 ·
+//    금고를 못 읽음 = 막지 않는다(없다고 지어내지 않는다) · 다시 계산을 끝낸 뒤 = 보지 않는다 ⑦ 셸 = 키 저장이 그 신호를 울린다.
 import 'dart:async';
 import 'dart:math' show Random;
 
 import 'package:app_operator_android/app/operator_migration.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/app/operator_settings_actions.dart';
+import 'package:app_operator_android/app/operator_shell.dart';
 import 'package:app_operator_android/engine/data_job_runners.dart';
 import 'package:app_operator_android/engine/gap_rebuild_wiring.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
+import 'package:broker_gateway/broker_gateway.dart'
+    show
+        KisCredentialSlots,
+        KisCredentials,
+        KisEnvironment,
+        KisKeySet,
+        storeKisCredentials;
 import 'package:core_engine/core_engine.dart';
-import 'package:core_engine/testing.dart' show FakeOrderBroker;
+import 'package:core_engine/testing.dart'
+    show FakeOrderBroker, MemorySecretVault;
 import 'package:data_sync/data_sync.dart';
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -26,6 +39,29 @@ import '../engine/support.dart';
 import 'kill_cancel_support.dart' show FixedTrusted, killOpsConfig;
 
 const String _dev = 'dev-new';
+
+/// 읽을 때마다 던지는 금고(잠긴 폰).
+class _LockedVault extends MemorySecretVault {
+  int reads = 0;
+  @override
+  Future<String?> read(SecretId id) async {
+    reads++;
+    throw const SecretVaultError('잠김');
+  }
+}
+
+Future<void> _putKey(SecretVault vault, KisKeySet set, String product) =>
+    storeKisCredentials(
+      vault,
+      set,
+      KisCredentials(
+        environment: KisEnvironment.live,
+        appKey: 'PS${'A' * 34}',
+        appSecret: 'S' * 180,
+        accountNo: '1' * 8,
+        productCode: product,
+      ),
+    );
 
 DailyFillRow _fill(String day, {int qty = 5}) => DailyFillRow(
   orderDate: TradeDate(day),
@@ -98,7 +134,7 @@ void main() {
     us: frozenExchangeCalendar(Market.us),
   );
 
-  OperatorRuntime rt({bool wired = true}) {
+  OperatorRuntime rt({bool wired = true, SecretVault? vault}) {
     final http.Client net = MockClient(
       (http.Request q) async => throw StateError('망 0'),
     );
@@ -119,6 +155,8 @@ void main() {
       trusted: FixedTrusted(clock),
       deviceId: _dev,
       calendars: calendars,
+      vault: vault,
+      kisHttp: vault == null ? null : net,
       gapRebuild: wired
           ? (Database db) => operatorGapRebuild(
               db: db,
@@ -236,6 +274,116 @@ void main() {
     expect((await one).reasonCode, isNull);
     expect(await two, await one);
     expect(runs, 1);
+  });
+
+  group('🔴 531 — 이 폰에 없는 증권사 키', () {
+    test(
+      '어느 키인지 말한다 · 단계 버튼 0 · 키 화면 링크 · 넣자마자 남은 것만 · 다 넣으면 버튼이 돌아온다',
+      () async {
+        final MemorySecretVault vault = MemorySecretVault();
+        final OperatorRuntime r = rt(vault: vault);
+        final StreamIterator<X1RecoveryVm> it = StreamIterator<X1RecoveryVm>(
+          OperatorMigrationRepository(r).watchPlanRecovery(),
+        );
+        addTearDown(it.cancel);
+        Future<X1RecoveryVm> until(bool Function(X1RecoveryVm v) ok) async {
+          while (await it.moveNext().timeout(const Duration(seconds: 5))) {
+            if (ok(it.current)) return it.current;
+          }
+          throw TestFailure('화면이 끝났다');
+        }
+
+        // 설정의 계좌 = 위탁 · 연금저축(ISA 는 이 설정이 쓰지 않는다).
+        final X1RecoveryVm none = await until(
+          (X1RecoveryVm v) => v.headline == X1ScreenTexts.gapKeysHeadline,
+        );
+        expect(
+          none.steps[1].lines.first,
+          X1ScreenTexts.gapKeysLine(const <String>{'KIS_LIVE', 'KIS_PENSION'}),
+        );
+        expect(none.steps[1].actions, isEmpty);
+        expect(none.keysLink?.deepLink, AppRoutes.settingsCredentials);
+
+        await _putKey(vault, KisKeySet.live, '01');
+        r.kisKeysStored.value++;
+        final X1RecoveryVm one = await until(
+          (X1RecoveryVm v) =>
+              v.steps[1].lines.first != none.steps[1].lines.first,
+        );
+        expect(
+          one.steps[1].lines.first,
+          X1ScreenTexts.gapKeysLine(const <String>{'KIS_PENSION'}),
+        );
+
+        await _putKey(vault, KisKeySet.pension, '22');
+        r.kisKeysStored.value++;
+        final X1RecoveryVm all = await until(
+          (X1RecoveryVm v) => v.steps[1].actions.isNotEmpty,
+        );
+        expect(all.headline, X1ScreenTexts.gapTurnHeadline);
+        expect(all.keysLink, isNotNull);
+      },
+    );
+
+    test('칸 하나가 비면 그 키는 없는 것이다', () async {
+      final MemorySecretVault vault = MemorySecretVault();
+      await _putKey(vault, KisKeySet.live, '01');
+      await _putKey(vault, KisKeySet.pension, '22');
+      await vault.delete(KisCredentialSlots.of(KisKeySet.pension).appSecret);
+      final OperatorRuntime r = rt(vault: vault);
+      final X1RecoveryVm vm = await OperatorMigrationRepository(r)
+          .watchPlanRecovery()
+          .firstWhere(
+            (X1RecoveryVm v) => v.headline == X1ScreenTexts.gapKeysHeadline,
+          )
+          .timeout(const Duration(seconds: 5));
+      expect(
+        vm.steps[1].lines.first,
+        X1ScreenTexts.gapKeysLine(const <String>{'KIS_PENSION'}),
+      );
+    });
+
+    test('🔴 금고를 못 읽음 = 막지 않는다(버튼 · 링크 그대로)', () async {
+      final _LockedVault vault = _LockedVault();
+      final OperatorRuntime r = rt(vault: vault);
+      final List<X1RecoveryVm> seen = <X1RecoveryVm>[];
+      final StreamSubscription<X1RecoveryVm> sub = OperatorMigrationRepository(
+        r,
+      ).watchPlanRecovery().listen(seen.add);
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      expect(vault.reads, greaterThan(0));
+      expect(seen, hasLength(1));
+      expect(seen.single.steps[1].actions, hasLength(1));
+      expect(seen.single.keysLink, isNotNull);
+    });
+
+    test('다시 계산을 끝낸 뒤 = 금고를 보지 않는다(앞에서 센 것도 비운다)', () async {
+      brokers['pension']!.holdings['133690'] = 10;
+      await press(OperatorMigrationActions(rt(), Random(7)));
+      final _LockedVault vault = _LockedVault();
+      final OperatorRuntime r = rt(vault: vault);
+      r.x1KeysMissing.value = const <String>{'KIS_ISA'};
+      final StreamSubscription<X1RecoveryVm> sub = OperatorMigrationRepository(
+        r,
+      ).watchPlanRecovery().listen((_) {});
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      expect(vault.reads, 0);
+      expect(r.x1KeysMissing.value, isEmpty);
+    });
+
+    test('🔴 셸 배선 — 키 저장이 복구 화면을 깨우는 신호를 울린다', () {
+      final OperatorRuntime r = rt(vault: MemorySecretVault());
+      final ProviderContainer c = ProviderContainer(
+        overrides: operatorShellOverrides(r),
+      );
+      addTearDown(c.dispose);
+      final OperatorSettingsActions a =
+          c.read(operatorSettingsActionsProvider)! as OperatorSettingsActions;
+      a.keysStored!();
+      expect(r.kisKeysStored.value, 1);
+    });
   });
 
   test('조립 없음 · 설정 없음 = 오류(쓰기 0) · 화면 = 막힘 문장 · 동작 0', () async {

@@ -1213,6 +1213,8 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.x1RecoveryGapViolation: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1RecoveryGateBiometric: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1RecoveryGateObserving: FixtureBinding(_x1RecoveryVm),
+  // 🆕 v1.61(01 §69 K551 · 미결 531) — 새 폰에 증권사 키가 없음.
+  FixturePaths.x1RecoveryKeysMissing: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1RecoveryPlanScan: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1RecoveryRestoreRejected: FixtureBinding(_x1RecoveryVm),
   FixturePaths.x1X1ActionResults: FixtureBinding(_safetyActionResult),

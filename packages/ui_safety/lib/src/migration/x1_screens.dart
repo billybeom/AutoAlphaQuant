@@ -473,6 +473,8 @@ class _RecoveryState extends ConsumerState<X1RecoveryScreen>
                 ),
             ],
           ),
+        // 🆕 v1.61(01 §69) — 증권사 키 화면 링크(생체 전까지 이 화면이 그리로 가는 하나뿐인 길 · 있음/없음 = 엔진).
+        if (vm.keysLink != null) _link('x1r-keys', vm.keysLink!),
         if (vm.steps.isNotEmpty) _section(context, SafetyLabels.x1Steps),
         for (final X1StepRow r in vm.steps) stepRow('x1r', r),
         if (g != null)
@@ -489,25 +491,24 @@ class _RecoveryState extends ConsumerState<X1RecoveryScreen>
                 _line(g.checklistLines[i], 'x1r-gate-check-$i'),
             ],
           ),
-        if (vm.restartLink != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const Key('x1r-restart'),
-                onPressed: () => ref
-                    .read(safetyLinkOpenerProvider)
-                    .open(vm.restartLink!.deepLink),
-                child: Text(vm.restartLink!.label),
-              ),
-            ),
-          ),
+        if (vm.restartLink != null) _link('x1r-restart', vm.restartLink!),
         if (vm.doneLabel != null) _line(vm.doneLabel!, 'x1r-done'),
         _asOf(context, vm.asOf, 'x1r-asof'),
       ],
     );
   }
+
+  Widget _link(String key, LinkAction link) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        key: Key(key),
+        onPressed: () => ref.read(safetyLinkOpenerProvider).open(link.deepLink),
+        child: Text(link.label),
+      ),
+    ),
+  );
 
   Widget _reissueRow(X1ReissueRow r, SafetyX1SlotBuilder? slot) {
     final ThemeData theme = Theme.of(context);

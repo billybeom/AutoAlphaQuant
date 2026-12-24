@@ -27,8 +27,10 @@ import 'package:app_operator_android/secret/secret_handoff.dart'
     show X1SecretDraftSource;
 import 'package:core_engine/core_engine.dart'
     show
+        BackupManifest,
         BiometricOutcome,
         LedgerOpenKind,
+        MigrationKind,
         OperationsConfig,
         ReissueItem,
         SecretId,
@@ -48,11 +50,13 @@ import 'package:data_sync/data_sync.dart'
         ArchiveRemote,
         GithubArchiveRepoFile,
         LedgerOpenRefusal,
+        SqliteRecoveryJournal,
         SqliteX1EmergencyRestorer,
         SqliteX1EmergencyStore,
         SupabaseAuth,
         SupabaseLeaseRpc,
         SupabaseX1Emergency,
+        X1EmergencyRecord,
         X1EmergencyRestoreResult;
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1067,6 +1071,107 @@ void main() {
         expect((r.level, r.reasonCode), (UiLevel.ok, null));
         expect(revokeRows(), 1);
       });
+
+      test('🔴 530 — 되살린 원장이 또 손상(앞 판 = 복원 끝) = 화면이 시작 · 새 카드를 준다 · 둘째 회수 · 옛 지문 = 새 판의 회수 앞 금고', () async {
+        damage();
+        recordRunWithKis('0123abcd');
+        SqliteX1EmergencyStore(
+          files.sim,
+        ).recordRestored(runId: rec, restoredAtUtc: DateTime.utc(2027, 2, 9));
+        final String markers = tempLedgerDir().path;
+        final String dir = files.directory;
+        files.close();
+        files = LedgerFiles.open(dir, clock: clock, markerDirectory: markers);
+        writeX1EmergencyPrior(
+          markers,
+          decisionId: 'X1EMG-1',
+          prior: const <ReissueItem, Set<String>>{},
+        );
+        final ({
+          OperatorRuntime rt,
+          SupabaseX1Emergency flow,
+          List<http.Request> calls,
+        })
+        g = rig(ops: ops);
+        final X1RecoveryVm vm = await first(
+          OperatorMigrationRepository(
+            g.rt,
+            emergencyRestoreOpen: true,
+          ).watchEmergencyRecovery(),
+        );
+        expect(vm.startAction?.id, SafetyActionId.x1EmergencyStart);
+        expect(vm.recoveryCodeSlotId, X1SlotIds.recoveryCode);
+        expect(vm.reissue, isEmpty);
+        g.flow.confirmCard(newCode(g.flow));
+        g.rt.secrets.attachX1RecoveryCode(_Draft('ABCD-EFGH-JKLM-NPQR-STUV'));
+        final OperatorMigrationActions a = OperatorMigrationActions(
+          g.rt,
+          Random(7),
+          restoreOpen: true,
+        );
+        expect(
+          (await a.run(
+            SafetyActionId.x1EmergencyStart,
+            const <String, String>{},
+          )).reasonCode,
+          isNull,
+        );
+        expect(revokeRows(), 2);
+        final X1EmergencyRecord now = SqliteX1EmergencyStore(files.sim)
+            .openRun()!;
+        expect(now.runId, isNot(rec));
+        // 🔴 회수 앞 금고 지문을 새 판 것으로 다시 두었다 — 지금 쓰던 앱키를 «새 키»로 받지 않는다.
+        expect(
+          x1EmergencyPriorOf(markers, now.decisionId)![ReissueItem.kisAppKey],
+          <String>{secretFingerprint(oldKis)},
+        );
+        expect(
+          (await a.run(SafetyActionId.x1ReissueRecord, <String, String>{
+            'run_id': now.runId,
+            'item': 'KIS_APP_KEY',
+          })).reasonCode,
+          X1ReissueResultCodes.keyReused,
+        );
+      });
+
+      test(
+        '🔴 530 — 끝 행 앞에서 꺼진 판 = 다음 복구 단계를 누를 때 잇는다(열린 판 0) · 다른 판의 복구 = 그대로',
+        () async {
+          final Database l = live();
+          SqliteRecoveryJournal(l, deviceId: 'dev-new', trusted: trusted).start(
+            kind: MigrationKind.emergency,
+            operatingMode: OperatingMode.autoTrade,
+            decisionId: 'X1EMG-1',
+            operatorEpoch: 3,
+            manifest: BackupManifest(
+              sha256: 'a' * 64,
+              chainHash: 'b' * 64,
+              authoredDate: '2027-02-05',
+              schemaVersion: 1,
+              hashFormatVersion: 1,
+              operatorEpoch: 1,
+              writerDeviceId: 'dev-old',
+            ),
+          );
+          recordRun();
+          final SqliteX1EmergencyStore store = SqliteX1EmergencyStore(
+            files.sim,
+          );
+          expect(store.openRun()?.runId, rec);
+          await expectLater(
+            actions(rig(ops: ops).rt).run(
+              SafetyActionId.x1RecoveryStep,
+              args: const <String, String>{
+                'run_id': 'x',
+                'step': 'GOLDEN_SELF_TEST',
+              },
+            ),
+            throwsUnsupportedError,
+          );
+          expect(store.openRun(), isNull);
+          expect(store.latest()?.runId, rec);
+        },
+      );
 
       test(
         '🔴 손상 아닌 거부(낮은 판) = X1_LIVE_REFUSED(화면 · 시작 · 문 열림이어도) · 회수 0 · 망 0',

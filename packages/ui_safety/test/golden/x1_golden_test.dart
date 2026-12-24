@@ -63,6 +63,7 @@ const Map<String, String> _recoveries = <String, String>{
   'x1r_fencing': 'recovery_emergency_fencing',
   'x1r_gap_violation': 'recovery_gap_violation',
   'x1r_gate_biometric': 'recovery_gate_biometric',
+  'x1r_keys_missing': 'recovery_keys_missing',
   'x1r_full': 'recovery_full',
 };
 

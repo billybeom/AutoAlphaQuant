@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 147개 · 계약 v1.60.0 · 조립일 2026-12-24(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 147개 · 계약 v1.61.0 · 조립일 2026-12-24(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -678,7 +678,14 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    픽스처 425 → 425(신설 0 · 한글 글자 값만 개정) — 🆕 tool/gen_v160_plain_korean_fixtures.py(글자 밖은 그대로인지 대조).
 //    🔴 폰에 이미 저장된 옛 글자(일지 · 개입 기록의 보류 문구)는 계속 읽는다 · 뺀 것 = DTO 칸 · 코드 사전 · 창구 · 라우트 · 동작 id · DDL ·
 //    새 의존 · 수치 0.
-const String contractVersion = '1.60.0';
+// 🆕 '1.61.0'(X1 새 폰 복구의 «증권사 키» 링크 · 01 §69 · 13 §8 R412 · 발주자 2026-12-24 «고쳐 줘» · 세부 = 발주자 위임 2026-11-14 —
+//    권고대로 · K550~) — 미결 531 한 창: 복원한 새 폰은 생체 인증 전까지 온보딩 밖으로 나가지 못해, 빈 기간 다시 계산에 드는 실전 키를
+//    넣을 길이 없었다 → `X1RecoveryVm` += `keysLink?`(복원 끝 ∧ 생체 전 ⇔ 링크 = `settingsCredentials`) · 🆕 C-93 · 픽스처 425 → 426
+//    (신설 1 = `x1/recovery_keys_missing` · 개정 8 = `x1/recovery_*` 에 `keys_link` 한 줄 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v161_x1_keys_link_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL · 뷰어 · 새 의존 · 수치 0 · 문(`kX1PlanOpenThrough` · `kX1EmergencyRestoreOpen`)은
+//    닫힌 그대로.
+const String contractVersion = '1.61.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -6428,6 +6435,7 @@ abstract class X1TicketCard with _$X1TicketCard {
 /// 🔴 받기 = [scanSlotId] · [startAction] null · [reissue] 빈 목록 / 비상 = [startAction] `x1EmergencyStart{}` · [recoveryCodeSlotId] ·
 ///    [fencing] · [reissue] 6행.
 /// 🔴 [lockedLabel] · [doneLabel] 가 non-null 이면 동작 0 · 슬롯 0. [restartLink] non-null ⇔ `X1_RECOVERY_FULL`(그때 동작 0).
+/// 🆕 v1.61(01 §69 K550 · 미결 531) — [keysLink] non-null ⇔ 복원이 끝났고 생체 인증 전(5행 · 잠김 · 끝 · RECOVERY_FULL 아님).
 @freezed
 abstract class X1RecoveryVm with _$X1RecoveryVm {
   const factory X1RecoveryVm({
@@ -6468,6 +6476,11 @@ abstract class X1RecoveryVm with _$X1RecoveryVm {
     /// RECOVERY_FULL → `onboardingRestart`(잔고 승계 새 시작 · 엔진 완성).
     LinkAction? restartLink,
 
+    /// 🆕 v1.61(01 §69 K550 · 미결 531) — 증권사 키 화면(`settingsCredentials`)으로 가는 링크 · 엔진 완성.
+    /// 🔴 복원한 새 폰은 생체 인증 전까지 온보딩 밖(설정 · 알림 · 배너)으로 나가지 못하는데, 빈 기간 다시 계산 · 관찰은 실전 키
+    ///    세 벌을 쓴다 — 그동안 그 화면으로 가는 길은 이 칸 하나다.
+    LinkAction? keysLink,
+
     /// 감시 창 글자 — 엔진.
     String? windowText,
 
@@ -6482,7 +6495,7 @@ abstract class X1RecoveryVm with _$X1RecoveryVm {
       _$X1RecoveryVmFromJson(json);
 }
 // JSON 키: headline · level · reason_code · kind_label · start_action · recovery_code_slot_id · fencing · reissue · scan_slot_id ·
-//          restore · steps · gate · restart_link · window_text · notice_text · done_label · locked_label · as_of
+//          restore · steps · gate · restart_link · keys_link · window_text · notice_text · done_label · locked_label · as_of
 
 /// 펜싱 대기 카드(비상 · 옛 리스 만료까지).
 @freezed
@@ -14352,6 +14365,9 @@ abstract final class FixturePaths {
   static const String x1RecoveryGateObserving =
       'x1/recovery_gate_observing.json';
 
+  /// 🆕 v1.61 — 새 폰에 실전 증권사 키가 없음(2단계 막힘 · 어느 키인지 · `keysLink` · 01 §69 K551).
+  static const String x1RecoveryKeysMissing = 'x1/recovery_keys_missing.json';
+
   /// 🆕 v1.33 — 새 폰 받기 시작 전(QR 스캔 자리).
   static const String x1RecoveryPlanScan = 'x1/recovery_plan_scan.json';
 
@@ -14846,6 +14862,7 @@ abstract final class FixturePaths {
     x1RecoveryGapViolation,
     x1RecoveryGateBiometric,
     x1RecoveryGateObserving,
+    x1RecoveryKeysMissing,
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,

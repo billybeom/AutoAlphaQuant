@@ -447,6 +447,66 @@ void main() {
     });
   });
 
+  // 🆕 v1.61(01 §69 · 미결 531) — 복원한 새 폰은 생체 전까지 온보딩 밖으로 나가지 못한다: 증권사 키 화면으로 가는 길 = 이 링크 하나.
+  group('🆕 v1.61 증권사 키 링크 — 새 폰', () {
+    for (final (String name, X1RecoveryRoute route)
+        in <(String, X1RecoveryRoute)>[
+          ('recovery_keys_missing', X1RecoveryRoute.plan),
+          ('recovery_gate_biometric', X1RecoveryRoute.emergency),
+        ]) {
+      testWidgets('🔴 $name = 링크 하나(엔진 완성 · 단계 목록 앞) · 누르면 그 화면', (
+        WidgetTester t,
+      ) async {
+        final (_Repo repo, _Links links) = await _pump(
+          t,
+          X1RecoveryScreen(route: route),
+          actions: _Actions(),
+        );
+        final X1RecoveryVm vm = X1RecoveryVm.fromJson(_row(name));
+        (route == X1RecoveryRoute.plan ? repo.receive : repo.emergency).add(vm);
+        await _settle(t);
+        final Finder link = find.byKey(const Key('x1r-keys'));
+        expect(
+          find.descendant(of: link, matching: find.text(vm.keysLink!.label)),
+          findsOneWidget,
+        );
+        expect(
+          t.getTopLeft(link).dy,
+          lessThan(
+            t
+                .getTopLeft(
+                  find.text(vm.steps.first.title, skipOffstage: false),
+                )
+                .dy,
+          ),
+        );
+        expect(find.byKey(const Key('x1r-restart')), findsNothing);
+        await t.tap(link);
+        await _settle(t);
+        expect(links.opened, <String>[vm.keysLink!.deepLink]);
+      });
+    }
+
+    testWidgets('엔진이 주지 않으면(RECOVERY_FULL · 받기 전) 링크 0', (
+      WidgetTester t,
+    ) async {
+      for (final String name in <String>[
+        'recovery_full',
+        'recovery_plan_scan',
+      ]) {
+        final (_Repo repo, _) = await _pump(
+          t,
+          const X1RecoveryScreen(route: X1RecoveryRoute.plan),
+          actions: _Actions(),
+        );
+        repo.receive.add(X1RecoveryVm.fromJson(_row(name)));
+        await _settle(t);
+        expect(find.byKey(const Key('x1r-headline')), findsOneWidget);
+        expect(find.byKey(const Key('x1r-keys')), findsNothing);
+      }
+    });
+  });
+
   // 🔴 시작되면 엔진이 시작 버튼을 비운다 · 그만두면 행이 빠진다 · 계획이 실패로 닫히면 같은 열쇠로 시작 버튼이 다시 선다 → 시험 대역도
   //    버튼 · 행을 빼고 다시 넣어 본다(설계 13 §8 R284 · 미결 264).
   group('🆕 R284 결과 문장 — 옛 폰', () {

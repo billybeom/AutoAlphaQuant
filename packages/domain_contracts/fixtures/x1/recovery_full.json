@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.60.0",
+    "contract_version": "1.61.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -27,6 +27,7 @@
       "steps": [],
       "gate": null,
       "restart_link": { "label": "(합성) 현재 잔고로 새로 시작하기", "deep_link": "aaq://onboarding/restart" },
+      "keys_link": null,
       "window_text": null,
       "notice_text": null,
       "done_label": null,

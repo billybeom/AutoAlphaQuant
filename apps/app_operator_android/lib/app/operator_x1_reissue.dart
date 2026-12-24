@@ -82,7 +82,7 @@ class OperatorX1Reissue {
       return (level: UiLevel.act, text: X1ScreenTexts.reissueIncomplete);
     }
     final String? decision = SqliteX1EmergencyStore(_rt.files.sim)
-        .latest()
+        .openRun()
         ?.decisionId;
     if (decision == null) throw StateError('X1 재발급: 회수 판 없음');
     if (_snapshotMissing(decision)) {

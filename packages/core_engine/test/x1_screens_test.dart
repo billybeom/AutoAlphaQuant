@@ -804,6 +804,148 @@ void main() {
       expect(vmOf(locked: '잠김').steps[1].actions, isEmpty);
     });
 
+    test(
+      '🔴 531 — 복원 뒤 · 생체 전에는 늘 «증권사 키» 링크(온보딩 밖 S02 로 가는 하나뿐인 길) · 그 밖 = 0',
+      () {
+        X1RecoveryVm vmOf({
+          bool rebuilt = false,
+          bool full = false,
+          bool broken = false,
+          String? locked,
+          MigrationGateVerdict? gate,
+          Set<String> golden = const <String>{},
+        }) => x1RecoveryVmOf(
+          X1RecoveryFacts(
+            routeKind: MigrationKind.plan,
+            nowUtc: _now,
+            run: run(rebuilt: rebuilt),
+            recoveryFull: full,
+            journalBroken: broken,
+            gapRunnable: true,
+            goldenStates: golden,
+            gate: gate,
+            lockedLabel: locked,
+          ),
+        );
+        final Map<String, Object?> fx =
+            _fixtureRow('recovery_keys_missing')['keys_link']!
+                as Map<String, Object?>;
+        for (final X1RecoveryVm vm in <X1RecoveryVm>[
+          vmOf(),
+          vmOf(rebuilt: true, gate: _gate(_gf(golden: null))),
+          vmOf(
+            rebuilt: true,
+            golden: const <String>{'DONE'},
+            gate: _gate(_gf(observed: 2), days: 5),
+          ),
+          vmOf(
+            rebuilt: true,
+            golden: const <String>{'DONE'},
+            gate: _gate(_gf(observed: 5, checklist: true), days: 5),
+          ),
+        ]) {
+          expect(vm.keysLink?.deepLink, AppRoutes.settingsCredentials);
+          expect(vm.keysLink?.label, _plain(fx['label']));
+        }
+        for (final X1RecoveryVm vm in <X1RecoveryVm>[
+          vmOf(locked: '잠김'),
+          vmOf(full: true),
+          vmOf(broken: true),
+          vmOf(
+            rebuilt: true,
+            golden: const <String>{'DONE'},
+            gate: _gate(_gf(observed: 2, checklist: true, bio: true)),
+          ),
+          x1RecoveryVmOf(
+            X1RecoveryFacts(routeKind: MigrationKind.plan, nowUtc: _now),
+          ),
+          x1RecoveryVmOf(
+            X1RecoveryFacts(
+              routeKind: MigrationKind.emergency,
+              nowUtc: _now,
+              emergencyRunnable: true,
+            ),
+          ),
+        ]) {
+          expect(vm.keysLink, isNull, reason: vm.headline);
+        }
+      },
+    );
+
+    test('🔴 531 — 없는 증권사 키 = 표본(recovery_keys_missing) 머리 · 줄 · 동작 0 · 다시 계산한 뒤에는 보지 않는다', () {
+      X1RecoveryVm vmOf(
+        Set<String> missing, {
+        bool rebuilt = false,
+        bool runnable = true,
+        List<GapViolation> violations = const <GapViolation>[],
+      }) => x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          run: run(rebuilt: rebuilt),
+          gapRunnable: runnable,
+          gapViolations: violations,
+          gapKeysMissing: missing,
+          gate: rebuilt ? _gate(_gf(golden: null)) : null,
+        ),
+      );
+      final X1RecoveryVm vm = vmOf(const <String>{
+        CredentialKindCodes.kisPension,
+        CredentialKindCodes.kisLive,
+        CredentialKindCodes.kisIsa,
+      });
+      final Map<String, Object?> fx = _fixtureRow('recovery_keys_missing');
+      final Map<String, Object?> fxRow =
+          (fx['steps']! as List<Object?>)[1]! as Map<String, Object?>;
+      expect(vm.headline, _plain(fx['headline']));
+      expect(vm.level.wire, fx['level']);
+      expect(vm.reasonCode, fx['reason_code']);
+      expect(vm.steps[1].stateLabel, _plain(fxRow['state_label']));
+      expect(vm.steps[1].level.wire, fxRow['level']);
+      expect(vm.steps[1].lines, <String>[
+        for (final Object? l in fxRow['lines']! as List<Object?>) _plain(l),
+      ]);
+      expect(vm.steps[1].blockCode, isNull);
+      expect(vm.steps[1].actions, isEmpty);
+      // 하나만 없으면 그 이름만 말한다.
+      final String one = vmOf(const <String>{CredentialKindCodes.kisIsa})
+          .steps[1]
+          .lines
+          .first;
+      expect(one, contains('ISA'));
+      expect(one, isNot(contains('위탁')));
+      expect(one, isNot(contains('연금저축')));
+      // 앞선 어긋남이 있어도 키가 먼저다(키 없이는 다시 셀 수 없다).
+      final X1RecoveryVm both = vmOf(
+        const <String>{CredentialKindCodes.kisIsa},
+        violations: const <GapViolation>[
+          GapViolation(GapViolationKind.unmapped, '411060'),
+        ],
+      );
+      expect(both.headline, vm.headline);
+      expect(both.steps[1].blockCode, isNull);
+      expect(both.steps[1].actions, isEmpty);
+      // 다 있음 · 다시 계산을 끝냄 · 실행기 없음 = 앞 글자 그대로.
+      expect(vmOf(const <String>{}).headline, X1ScreenTexts.gapTurnHeadline);
+      expect(
+        vmOf(const <String>{
+          CredentialKindCodes.kisIsa,
+        }, rebuilt: true).headline,
+        X1ScreenTexts.goldenNotRunHeadline,
+      );
+      expect(
+        vmOf(const <String>{
+          CredentialKindCodes.kisIsa,
+        }, runnable: false).headline,
+        X1ScreenTexts.gapBlocked,
+      );
+      // 🔴 실행기가 없으면 화면 전체가 키를 모르던 때와 같다.
+      expect(
+        vmOf(const <String>{CredentialKindCodes.kisIsa}, runnable: false),
+        vmOf(const <String>{}, runnable: false),
+      );
+    });
+
     test('🆕 375 ⓐ — 체결이 맞지 않음 = 표본 머리 · 종목 줄 · 위반 코드 · 다시 할 수 있다', () {
       final X1RecoveryVm vm = x1RecoveryVmOf(
         X1RecoveryFacts(

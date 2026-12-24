@@ -610,6 +610,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
             KisRestClient(net, c, environment: c.environment),
         clock: rt.clock,
         sim: rt.files.sim,
+        // 🆕 R412(미결 531) — X1 복구 화면이 «없는 키»를 곧바로 다시 센다.
+        keysStored: () => rt.kisKeysStored.value++,
         // 🆕 R160 — S10 무결성 자가진단 = 지금 화면이 읽는 원장.
         ledger: () => rt.view.value?.db,
         // 🆕 R167 — S10 골든벡터 셀프테스트(같은 원장에 기록).
@@ -1383,11 +1385,11 @@ List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
   // 🆕 R125 — 지금 서 있는 내비게이터의 키(온보딩 중 = 온보딩 · 뒤 = 셸) — 🔴 둘이 키를 나눠 쓰면 끝날 때
   //    온보딩 쪽 내비게이터(쌓인 화면째)가 셸 자리로 옮겨 붙는다(GlobalKey 재부착). 링크 열기 · 딥링크 중계 = 이 키를 따른다.
   shellNavigatorKeyProvider.overrideWith(
-    (Ref ref) => ref.watch(operatorOnboardingDoneProvider).valueOrNull == false
-        ? ref.watch(operatorOnboardingNavigatorKeyProvider)
-        // 🆕 R367 — 셸 없는 비상 화면이 서 있는 동안 = 비상 내비게이터.
-        : ref.watch(operatorX1EmergencyPageProvider)
+    // 🆕 R367 — 셸 없는 비상 화면이 서 있는 동안 = 비상 내비게이터(🆕 R412 온보딩보다 먼저 — 앱 루트와 같은 차례).
+    (Ref ref) => ref.watch(operatorX1EmergencyPageProvider)
         ? ref.watch(operatorX1EmergencyNavigatorKeyProvider)
+        : ref.watch(operatorOnboardingDoneProvider).valueOrNull == false
+        ? ref.watch(operatorOnboardingNavigatorKeyProvider)
         : ref.watch(operatorShellNavigatorKeyProvider),
   ),
   // 🆕 R125 — 온보딩 읽기 모델.

@@ -7,6 +7,8 @@
 // 🔴 판정을 아직 모름(첫 값 전) · 오류 = 셸(그 자체가 뼈대 · 다시 시도) — 판정을 지어내지 않는다.
 // 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못했고(`refusal`) 화면 상태가 없으면(셸은 끝없는 뼈대다) 셸 대신 빈 화면 + 까닭 글자(🆕 R314 계약).
 //    🔴 온보딩 중 · 화면 상태가 선 셸은 그대로 둔다(X1 복구 화면 등 사람이 하던 일을 치우지 않는다 — FGS 는 이미 BLOCKED).
+//    🆕 R412(01 §8 미결 532) — 온보딩 쪽 예외 하나 = 비상 링크를 그릴 거부(비상 문 열림 ∧ 실계좌 ∧ 손상): 기기 이전으로 넘겨받은 폰은 모의
+//    커밋이 0 이라 실전 장부를 못 읽으면 «온보딩 안 끝남»으로 읽힌다(R346) — «처음 시작하기»가 아니라 까닭과 비상 길을 보인다.
 // 🆕 R367(설계 13 §8 R367 · 01 §8 미결 439) — 같은 폰 비상 복원의 길: 실계좌 장부 손상 ∧ 비상 문 열림이면 빈 화면을 비상 내비게이터
 //    ([X1EmergencyHost])의 첫 쪽으로 세우고 링크가 X1 비상 화면을 그 위에 민다(셸은 화면 상태가 없어 설 수 없다).
 //    🔴 비상 화면이 서 있는 동안은 원장이 되살아나도 셸로 바꾸지 않는다(하던 일 · 결과 줄을 치우지 않는다) — 사람이 나가면 셸.
@@ -43,10 +45,12 @@ class OperatorRoot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool? done = ref.watch(operatorOnboardingDoneProvider).valueOrNull;
-    if (done == false) return const OnboardingHost();
+    final bool onboarding =
+        ref.watch(operatorOnboardingDoneProvider).valueOrNull == false;
     final ValueListenable<LedgerOpenRefused?>? refusal = this.refusal;
-    if (refusal == null) return const ShellRoot();
+    if (refusal == null) {
+      return onboarding ? const OnboardingHost() : const ShellRoot();
+    }
     final OperatorRuntime rt = ref.watch(operatorRuntimeProvider);
     final bool door = ref.watch(operatorX1EmergencyDoorProvider);
     final bool page = ref.watch(operatorX1EmergencyPageProvider);
@@ -58,6 +62,7 @@ class OperatorRoot extends ConsumerWidget {
         if (page || (stub && x1EmergencyLinkShown(refused, door: door))) {
           return X1EmergencyHost(refused: refused);
         }
+        if (onboarding) return const OnboardingHost();
         return stub ? OperatorStub(refused: refused) : shell!;
       },
       child: const ShellRoot(),

@@ -2,7 +2,7 @@
 // (🆕 계약 v1.60 · 발주자 요청 2026-12-23 · 세부 = 발주자 위임 2026-11-14 — 권고대로 · 13 §8 R399 · 01 §8 미결 420 · 453).
 //
 // 정의: 「사람에게 보이는 글자는 «~세요 · ~습니다»로 말하고, 두 문장을 줄표로 잇지 않는다. 글자를 고치는 판은 글자 밖을 바꾸지 않는다」.
-//   ① 판 · 표본(1.60.0 · 425 · 신설 0) ② 표본 글자 — «~십시오» 0 · 줄표로 이은 문장 0 ③ 453 — 운영 방식 고르는 화면의 설명 셋
+//   ① 판 · 표본(1.60.0 이상 · 425 이상 · 신설 0) ② 표본 글자 — «~십시오» 0 · 줄표로 이은 문장 0 ③ 453 — 운영 방식 고르는 화면의 설명 셋
 //   ④ 원천 주석 · 판 이력.
 // 🔴 글자 밖(키 · 수 · 코드 · 링크)이 그대로인지는 tool/gen_v160_plain_korean_fixtures.py 가 기준 커밋과 견준다.
 
@@ -38,10 +38,11 @@ Iterable<(String, String)> _texts(Object? v, String where) sync* {
 
 void main() {
   group('C-92 계약 v1.60 (01 §68)', () {
-    test('C-92 ① 판 · 표본 — 1.60.0 · 425(신설 0) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.60.0');
-      expect(FixturePaths.all, hasLength(425));
-      expect(allFixtureFilesOnDisk(), hasLength(425));
+    // 🔵 v1.61(01 §69) — 판 글자 · 수 고정 = 최신 창 시험(C-93 ①)만.
+    test('C-92 ① 판 · 표본 — 1.60.0 이상 · 425 이상(신설 0) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.60.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(425));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

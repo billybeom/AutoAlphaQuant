@@ -228,6 +228,86 @@ void main() {
       expect(rec.toString(), isNot(contains(hash)));
     });
 
+    test('🔴 530 — 복원을 끝낸 판 뒤 = 같은 폰의 다음 비상이 열린다: 새 카드 · 둘째 회수 = 새 판 이름 · 재발급 처음부터', () async {
+      final _Rig rig = _Rig(sim);
+      final SqliteX1EmergencyStore store = SqliteX1EmergencyStore(sim);
+      final String first = rig.newCode();
+      rig.flow.confirmCard(first);
+      expect(
+        await rig.flow.start(recoveryCode: _oldCode, decisionId: 'X1EMG-c1'),
+        isNull,
+      );
+      const String run1 = 'rec-2026-12-08-1';
+      expect(
+        store.recordReissue(
+          runId: run1,
+          item: ReissueItem.kisAppKey,
+          fingerprint: '0123abcd',
+          priorFingerprints: const <String>{},
+          trustedNowUtc: _revoked,
+        ),
+        isNull,
+      );
+      expect(store.openRun()!.runId, run1);
+      final DateTime done = _revoked.add(const Duration(days: 1));
+      store.recordRestored(runId: run1, restoredAtUtc: done);
+      store.recordRestored(runId: run1, restoredAtUtc: done); // 다시 = 쓰기 0.
+      final Map<String, Object?> row = rig
+          .rows(kX1EmergencyRestoredKind)
+          .single;
+      expect(row['command_id'], '$run1:RESTORED');
+      expect(row['state'], 'EXECUTED');
+      expect(row['ingested_at'], done.toIso8601String());
+      expect(row['decision_id'], run1);
+      expect(row['run_mode'], 'LIVE');
+      expect(row['lease_epoch'], 5);
+      expect(row['payload_digest'], '');
+      // 이 판은 닫혔다 — 마지막 회수 판은 그대로 읽힌다.
+      expect(store.openRun(), isNull);
+      expect(store.facts(), isNull);
+      expect(store.latest()!.runId, run1);
+      expect(
+        store.recordReissue(
+          runId: run1,
+          item: ReissueItem.watchdogPingKey,
+          fingerprint: '4567cdef',
+          priorFingerprints: const <String>{},
+          trustedNowUtc: _revoked,
+        ),
+        X1FencingResultCodes.notStarted,
+      );
+      // 새 카드는 앞 카드가 아니다 · 종이 확인부터 다시.
+      final String second = rig.newCode();
+      expect(second, isNot(first));
+      expect(
+        await rig.flow.start(recoveryCode: first, decisionId: 'X1EMG-c2'),
+        LeaseRpcResultCodes.recoveryCodeRequired,
+      );
+      rig.flow.confirmCard(second);
+      rig.rpc = (_) => _row(null, 6, _revokedAt);
+      expect(
+        await rig.flow.start(recoveryCode: first, decisionId: 'X1EMG-c2'),
+        isNull,
+      );
+      final X1EmergencyRecord rec = store.openRun()!;
+      expect(
+        (rec.runId, rec.operatorEpoch, rec.decisionId),
+        ('rec-2026-12-08-2', 6, 'X1EMG-c2'),
+      );
+      expect(store.latest()!.runId, rec.runId);
+      expect(store.facts()!.checklist.entries, isEmpty);
+      // 둘째 판이 열려 있는 동안 = 다시 막힌다.
+      expect(rig.flow.cardLines(), isEmpty);
+      expect(
+        await rig.flow.start(recoveryCode: second, decisionId: 'X1EMG-c3'),
+        X1JournalResultCodes.runExists,
+      );
+      expect(
+        () => store.recordRestored(runId: 'rec-x', restoredAtUtc: done),
+        throwsStateError,
+      );
+    });
+
     test('🔴 서버 거부 = 거부 행(감사) · 상태 0 · 새 카드 그대로(같은 해시로 다시 → 성공)', () async {
       final _Rig rig = _Rig(sim)
         ..rpc = (int i) => i == 0

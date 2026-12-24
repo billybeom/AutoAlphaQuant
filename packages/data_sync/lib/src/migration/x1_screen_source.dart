@@ -250,13 +250,15 @@ class SqliteX1Screens {
   /// 복구 없음 · live 없음이면 스캔 칸 · live 있음이면 `X1_LIVE_EXISTS`) · 🆕 D9f2b2a(R348) [planReceiveClaimed] = 이 폰 받기가 클레임
   /// 앞까지 갔다(원장 밖 표식 — live 있음 ∧ 복구 없음이면 받다 꺼짐 안내) · 🆕 D9g3(R364 DG4 · DG5) [emergencyRestoreRunnable] = 비상 복원
   /// 조립 있음 · [emergencyRestoreOpen] = 문(기본 = core 상수 · 시험만 true) · [liveDamaged] · [liveRefused] = 이 폰 live 를 여는 길이 붙인
-  /// 거부(손상 · 손상 아님 — 그때 이 원천의 원장 = null) · 🆕 R377 [reissueStale] = 재발급을 기록한 뒤 이 폰 금고 값이 바뀐 항목.
+  /// 거부(손상 · 손상 아님 — 그때 이 원천의 원장 = null) · 🆕 R377 [reissueStale] = 재발급을 기록한 뒤 이 폰 금고 값이 바뀐 항목 ·
+  /// 🆕 R412(01 §69 · 미결 531) [gapKeysMissing] = 이 폰 금고에 없는 실전 키 세트(`CredentialKindCodes` · 아직 모름 = 빈 집합).
   X1RecoveryVm recovery(
     MigrationKind routeKind, {
     required ExchangeCalendar kr,
     MigrationObservationConfig? observation,
     ResumeLadder? ladder,
     bool gapRunnable = false,
+    Set<String> gapKeysMissing = const <String>{},
     bool goldenRunnable = false,
     bool biometricRunnable = false,
     String? lockedLabel,
@@ -340,6 +342,7 @@ class SqliteX1Screens {
         gapViolations: db == null || run == null || run.gapRebuilt
             ? const <GapViolation>[]
             : lastGapViolationsOf(db, run.runId),
+        gapKeysMissing: gapKeysMissing,
         goldenStates: golden,
         gate: gate,
         goldenRunnable: goldenRunnable,

@@ -9,6 +9,9 @@
 //    · kind `X1_REISSUE_RECORD` · state `EXECUTED` = 재발급 항목 하나 — command_id = `{판}:{항목}` · 🆕 R377(미결 446) 다른 새 값을 다시
 //      기록 = `{판}:{항목}:{n}`(n = 2부터 · 덧붙이기만 · 마지막이 이김) ·
 //      ingested_at = 신뢰 시각 · decision_id = 판 · payload_digest = 새 값 지문(sha256 앞 8 · 확인만 항목 = 빈 글자) · 🔴 값 0.
+//    · 🆕 R412(미결 530) kind `X1_EMERGENCY_RESTORED` · state `EXECUTED` = 그 판의 복원이 끝났다 — command_id = `{판}:RESTORED` · ingested_at =
+//      복구 시각(신뢰 시각) · decision_id = 판 · payload_digest = 빈 글자 → 이 행이 있는 판은 닫혔다([openRun] · [facts] = null) → 같은 폰의
+//      다음 비상은 처음부터(새 카드 · 새 회수 · 새 재발급 · 펜싱 다시) · 🔴 이 행이 없으면 둘째 비상 = `X1_RUN_EXISTS`(영영 막힘).
 // 🔴 판정(재발급 차례 · 해당 없음 · 키 재사용 · 신뢰 시각) = core `ReissueChecklist` · 펜싱 = core `fencingVerdictOf`.
 
 import 'package:core_engine/core_engine.dart'
@@ -16,7 +19,9 @@ import 'package:core_engine/core_engine.dart'
         ReissueChecklist,
         ReissueItem,
         X1EmergencyFacts,
+        MigrationKind,
         X1ReissueRecord,
+        kX1EmergencyRestoredKind,
         kX1EmergencyRevokeKind,
         kX1ReissueRecordKind,
         kstDateText,
@@ -24,6 +29,8 @@ import 'package:core_engine/core_engine.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show RunMode, X1FencingResultCodes;
 import 'package:sqlite3/sqlite3.dart';
+
+import 'recovery_journal_store.dart' show RecoveryRun, latestRecoveryOf;
 
 /// 회수 한 판(🔴 평문 0).
 class X1EmergencyRecord {
@@ -62,7 +69,7 @@ class SqliteX1EmergencyStore {
 
   final Database _db;
 
-  /// 마지막 회수 판(없음 = null) · 꼴 아님 = [FormatException].
+  /// 마지막 회수 판(🔵 복원을 끝낸 판도 — «이 폰이 비상을 한 적이 있나» · 없음 = null) · 꼴 아님 = [FormatException].
   X1EmergencyRecord? latest() {
     final ResultSet rs = _db.select(
       'SELECT command_id, ingested_at, lease_epoch, payload_digest, decision_id FROM command_inbox '
@@ -83,6 +90,56 @@ class SqliteX1EmergencyStore {
       newCodeHash: r['payload_digest'] as String,
       decisionId: decision,
     );
+  }
+
+  /// 🆕 R412(미결 530) — 아직 복원을 끝내지 않은 마지막 회수 판(없음 · 끝남 = null → 다음 비상을 시작할 수 있다).
+  X1EmergencyRecord? openRun() {
+    final X1EmergencyRecord? e = latest();
+    return e == null || _restored(e.runId) ? null : e;
+  }
+
+  bool _restored(String runId) => _db.select(
+    'SELECT 1 FROM command_inbox WHERE command_id = ? AND kind = ?',
+    <Object?>[_restoredIdOf(runId), kX1EmergencyRestoredKind],
+  ).isNotEmpty;
+
+  static String _restoredIdOf(String runId) => '$runId:RESTORED';
+
+  /// 🔴 🆕 R412(미결 530) — 마지막 회수 판 [runId] 의 복원 끝 한 행(다시 = 쓰기 0) · 마지막 판이 아님 = [StateError].
+  void recordRestored({
+    required String runId,
+    required DateTime restoredAtUtc,
+  }) {
+    final X1EmergencyRecord? e = latest();
+    if (e == null || e.runId != runId) {
+      throw StateError('마지막 비상 회수 판이 아니다: $runId');
+    }
+    if (_restored(runId)) return;
+    _db.execute(
+      'INSERT INTO command_inbox(command_id, kind, ingested_at, state, state_label, reject_reason_code, '
+      'decision_id, run_mode, operating_mode, lease_epoch, payload_digest) '
+      "VALUES (?, ?, ?, 'EXECUTED', '실행됨', NULL, ?, ?, NULL, ?, '')",
+      <Object?>[
+        _restoredIdOf(runId),
+        kX1EmergencyRestoredKind,
+        restoredAtUtc.toUtc().toIso8601String(),
+        runId,
+        RunMode.live.wire,
+        e.operatorEpoch,
+      ],
+    );
+  }
+
+  /// 🆕 R412 — live 를 놓은 뒤 끝 행 앞에서 꺼진 판을 잇는다: [live] 의 이 기기 마지막 복구가 열린 판의 비상 선언으로 시작한 것이면 끝 행을
+  /// 적는다(그 밖 = 쓰기 0).
+  void settleRestored(Database live, {required String deviceId}) {
+    final X1EmergencyRecord? e = openRun();
+    if (e == null) return;
+    final RecoveryRun? r = latestRecoveryOf(live, deviceId);
+    if (r?.kind != MigrationKind.emergency || r!.decisionId != e.decisionId) {
+      return;
+    }
+    recordRestored(runId: e.runId, restoredAtUtc: r.restoredAtUtc);
   }
 
   /// 그 한국 날의 다음 순번(회수 판 · 거부 행은 세지 않는다).
@@ -170,10 +227,10 @@ class SqliteX1EmergencyStore {
     );
   }
 
-  /// 🔴 화면 재료 — 마지막 회수 판 + 재발급 진행(없음 = null) · 어긋난 기록 = [FormatException] · 🆕 R377 [stale] = 기록한 뒤 이 폰 금고
+  /// 🔴 화면 재료 — 열린 회수 판([openRun]) + 재발급 진행(없음 · 🆕 R412 복원 끝 = null) · 어긋난 기록 = [FormatException] · 🆕 R377 [stale] = 기록한 뒤 이 폰 금고
   /// 값이 바뀐 항목(운영 앱이 금고를 읽어 넘긴다 → 다시 «남음»).
   X1EmergencyFacts? facts({Set<ReissueItem> stale = const <ReissueItem>{}}) {
-    final X1EmergencyRecord? e = latest();
+    final X1EmergencyRecord? e = openRun();
     if (e == null) return null;
     return X1EmergencyFacts(
       runId: e.runId,
@@ -183,7 +240,7 @@ class SqliteX1EmergencyStore {
     );
   }
 
-  /// 🔴 재발급 항목 하나 — 거부 = 코드(회수 판 아님 = `FENCING_NOT_STARTED` · 그 밖 = core 체크리스트 글자) · 받음 = null(한 행).
+  /// 🔴 재발급 항목 하나 — 거부 = 코드(열린 회수 판 아님 = `FENCING_NOT_STARTED` · 그 밖 = core 체크리스트 글자) · 받음 = null(한 행).
   ///
   /// [fingerprint] = 새 값 지문(확인만 항목 = null) · [priorFingerprints] = 옛 값 지문(이 폰 금고 · 🔴 옛 폰 금고는 새 폰에 없다) · 🆕 R377
   /// 이미 기록한 값 항목 = 다른 새 값이면 새 행 하나(앞 행은 그대로 · 같은 값 = `DUPLICATE`).
@@ -194,7 +251,7 @@ class SqliteX1EmergencyStore {
     required Set<String> priorFingerprints,
     required DateTime? trustedNowUtc,
   }) {
-    final X1EmergencyRecord? e = latest();
+    final X1EmergencyRecord? e = openRun();
     if (e == null || e.runId != runId) return X1FencingResultCodes.notStarted;
     final List<X1ReissueRecord> before = reissues(runId);
     final ReissueChecklist c = reissueChecklistOf(before);

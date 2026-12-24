@@ -1219,6 +1219,9 @@ abstract final class FixturePaths {
   static const String x1RecoveryGateObserving =
       'x1/recovery_gate_observing.json';
 
+  /// 🆕 v1.61 — 새 폰에 실전 증권사 키가 없음(2단계 막힘 · 어느 키인지 · `keysLink` · 01 §69 K551).
+  static const String x1RecoveryKeysMissing = 'x1/recovery_keys_missing.json';
+
   /// 🆕 v1.33 — 새 폰 받기 시작 전(QR 스캔 자리).
   static const String x1RecoveryPlanScan = 'x1/recovery_plan_scan.json';
 
@@ -1713,6 +1716,7 @@ abstract final class FixturePaths {
     x1RecoveryGapViolation,
     x1RecoveryGateBiometric,
     x1RecoveryGateObserving,
+    x1RecoveryKeysMissing,
     x1RecoveryPlanScan,
     x1RecoveryRestoreRejected,
     x1X1ActionResults,

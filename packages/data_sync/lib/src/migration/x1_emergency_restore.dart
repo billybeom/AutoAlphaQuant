@@ -7,6 +7,8 @@
 //    ③ 재발급 체크리스트 끝(아니면 `X1_REISSUE_INCOMPLETE`) ④ 시작 판정(core 차례 — 안내 모드 · 선언 결정 · 신뢰 시각)
 //    ⑤ 이 폰 live 자리: 없음 = 그대로 · 🆕 322 손상(여는 길이 붙인 이름표 `LedgerOpenRefusal.damaged`) · 남은 찌꺼기(0바이트 본체 · 본체 없는
 //       곁 파일) = 격리 후보 · 멀쩡함(거부 없음) = `X1_LIVE_EXISTS` · 손상 아닌 거부(새 판 · 이주 · 남의 파일) = `X1_LIVE_REFUSED`(건드리지 않음)
+//       · 🆕 R412(미결 530) 비었거나 손상인데 이 회수 판의 복원이 이미 끝났다 = `FENCING_NOT_STARTED`(새 비상부터 — 회수 epoch 이 그 뒤 백업보다 크지
+//         않을 수 있다)
 //    ⑥ 원격 지점 = 가장 새것(매니페스트 꼴인 것 · 없음 = `BACKUP_REMOTE_MISSING` · 전송 실패 = `X1_BACKUP_FETCH_FAILED`) → 받기 → 원격 체크포인트 →
 //       복원 검증 4중(sha · integrity · 체인 · 체크포인트 같음만 — 🔵 아카이브가 지점보다 앞서면 더 옛 지점도 같지 않다 → 내려가 찾지 않는다)
 //    ⑦ 지점 사본에 선언 행을 넣을 수 있나(같은 결정 id · 개시 판 · 복원 날 스탬프 — 복구 시작과 같은 함수) ⑧ 회수 epoch > 매니페스트 epoch
@@ -14,6 +16,7 @@
 //       (사이 꺼짐 = 본체 없는 곁 파일 = «사라짐»으로 읽힘 · 곁 파일 없는 옛 본체가 멀쩡해 보이는 자리 0) · 다시 하면 같은 판 자리로 잇는다
 //    ⑩ R352 한 걸음 — 검증한 바이트 `.partial` → 그 안 한 트랜잭션: 복구 run(비상 · 결정 = 선언) + RESTORED + 리스 세대(`sync_state` SUPABASE =
 //       회수 epoch · 마지막 원격 성공 = 서버 REVOKED 시각 · 봉인 풂) + 비상 선언 결정 1행 + 옛 이전 창 닫기 → 닫기 → 이름 바꾸기 하나.
+//    ⑪ 🆕 R412(미결 530) sim 에 그 판의 끝 행 하나(→ 이 폰의 다음 비상이 열린다) · 사이 꺼짐 = 다음 복구 단계 앞에서 잇는다(`settleRestored`).
 // 🔴 격리 뒤 ⑩ 이 거부 · 꺼짐 = live 0 · 격리본 그대로 → 다시 하면 «live 없음»으로 이어진다(손상 원장은 어차피 쓸 수 없었다 · 바이트는 격리 폴더에).
 // 🔴 같은 폰 복원 가능 — 서버 같은 기기 회수 = 그 행 ACTIVE · epoch+1 → 이 폰이 그 epoch 을 쥔다(지점에 실려 온 이 폰의 지난 복구는 막지 않는다).
 // 🔴 이 프로세스가 live 를 열어 쥔 채로 부르지 않는다(운영 앱 = `LedgerFiles.liveIfExists` 가 거부한 뒤만 · D9g3) — 여기서 live 를 열지 않는다
@@ -244,6 +247,8 @@ class SqliteX1EmergencyRestorer {
       case _Live.absent || _Live.remnant || _Live.damaged:
         break;
     }
+    // 🆕 R412(미결 530) — 이 판의 복원은 이미 끝났다(그 원장이 또 망가졌다) = 새 비상부터.
+    if (store.openRun() == null) return no(FencingCodes.notStarted);
     // ⑥ 원격 지점 · 받기 · 검증(바꾸는 일 0).
     final ({LedgerSnapshot? snapshot, ArchiveCheckpoint? archive, String? code})
     got;
@@ -312,6 +317,8 @@ class SqliteX1EmergencyRestorer {
     );
     if (placed.rejectCode != null) return no(placed.rejectCode!, quarantined);
     placeProbe?.call(X1EmergencyRestorePoint.placed);
+    // ⑪ 🆕 R412(미결 530) — 이 판은 끝났다.
+    store.recordRestored(runId: rec.runId, restoredAtUtc: now);
     return (runId: runId, code: null, quarantinedTo: quarantined);
   }
 
