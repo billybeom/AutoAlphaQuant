@@ -3,6 +3,7 @@
 // 재료: 실물 SQLite 원장(임시 폴더) · 앱의 진짜 잡 실행기 · 깨어남 판정(`planWake`). 가짜 = 시계 · 시세 · 계좌 브로커(바깥 망 0).
 // 🔴 못 보는 것 — 실제 KIS 응답(실전 마감 뒤 조회의 꼴) · 실기기의 알람.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,6 +32,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         TaxAccountType,
         TierBCard,
+        kReconRecheckDelay,
         orderTargetToJson,
         p0sRegimeConfigHash;
 import 'package:core_engine/testing.dart' show FakeOrderBroker;
@@ -527,7 +529,7 @@ void main() {
       });
     });
 
-    group('🆕 R404 — 주문번호는 있는데 증권사에 주문이 없다(UNKNOWN · 스스로 풀리지 않는다)', () {
+    group('🆕 R404 — 주문번호는 있는데 증권사에 주문이 없다(UNKNOWN)', () {
       /// 15:45 마감 조회는 됐지만 원주문 행이 없던 날의 20:30.
       Future<JobRun<Object?>> evening({int cash = 50000}) async {
         afterBuying();
@@ -587,6 +589,124 @@ void main() {
         final JobRun<Object?> r = await evening();
         expect(r.status, JobStatus.failed);
         expect(count("equity_snapshot WHERE trade_date = '2027-01-04'"), 0);
+      });
+    });
+
+    group('🆕 R410(미결 518) — 주문번호는 있는데 증권사에 주문이 없고, 저녁 평가까지 하루 빠졌다', () {
+      /// 어제(12-30) 평가는 마쳤다 → 01-04 마감 조회에 원주문 행이 없다(UNKNOWN) → 그날 저녁 폰이 꺼져 평가가 빈다.
+      Future<void> missed({
+        Map<String, int> holdings = const <String, int>{},
+      }) async {
+        brokers['general']!.cashKrw = Decimal.zero;
+        brokers['pension']!
+          ..cashKrw = Decimal.fromInt(80000)
+          ..fillsError = null
+          ..fills.clear()
+          ..holdings.clear();
+        clock.now = kst(2026, 12, 30, 20, 30);
+        final JobRun<Object?> r = await run('equity_snapshot', '2026-12-30');
+        expect(r.status, JobStatus.success, reason: '${r.error}');
+        brokers['pension']!.holdings.addAll(holdings);
+        clock.now = kst(2027, 1, 4, 15, 45);
+        await run('kr_order_close', '2027-01-04');
+        expect(statuses(), <String>['UNKNOWN']);
+      }
+
+      /// [day] 의 주문 잡 셋을 제시각에 돌린다(셋 다 재개 가드를 먼저 지난다).
+      Future<void> tradingDay(String day) async {
+        for (final (String job, int h, int m) in <(String, int, int)>[
+          ('daily_reconcile', 7, 5),
+          ('kr_order', 9, 10),
+          ('kr_order_close', 15, 45),
+        ]) {
+          clock.now = kst(2027, 1, int.parse(day.substring(8)), h, m);
+          await run(job, day);
+        }
+      }
+
+      List<String> blocks() => <String>[
+        for (final Row r in db.select(
+          'SELECT flag_id FROM trading_block WHERE cleared_at IS NULL ORDER BY flag_id',
+        ))
+          r['flag_id']! as String,
+      ];
+
+      test('🔴 증권사에도 산 것이 없으면 스스로 풀린다 — 매매 멈춤이 영영 남지 않는다', () async {
+        await missed();
+        for (final String day in <String>[
+          '2027-01-05',
+          '2027-01-06',
+          '2027-01-07',
+        ]) {
+          await tradingDay(day);
+        }
+        expect(blocks(), isEmpty);
+        expect((held(), count('executions')), (0, 0));
+      });
+
+      /// 01-05 의 [h]:[m] 에 [job] 하나.
+      Future<JobRun<Object?>> at(String job, int h, int m) {
+        clock.now = kst(2027, 1, 5, h, m);
+        return run(job, '2027-01-05');
+      }
+
+      test('07:05 에 한 번 · 09:10 에 두 번째로 없으면 닫는다 — 그날 주문 잡이 바로 돈다', () async {
+        await missed();
+        await at('daily_reconcile', 7, 5);
+        expect(statuses(), <String>['UNKNOWN']);
+        expect(blocks(), <String>['RESUME_INCOMPLETE']);
+        final JobRun<Object?> open = await at('kr_order', 9, 10);
+        expect(open.status, JobStatus.success, reason: '${open.error}');
+        expect(statuses(), <String>['REJECTED']);
+        expect(blocks(), isEmpty);
+        expect(brokers['pension']!.submitCount, 0);
+      });
+
+      test('🔴 조회에 늦게 나왔다(실제로 샀다) = 체결 한 번 · 거짓 대사 불일치 0 · 멈춤이 풀린다', () async {
+        final List<DailyFillRow> rows = List<DailyFillRow>.of(
+          brokers['pension']!.fills['2027-01-04']!,
+        );
+        await missed(holdings: <String, int>{_symbol: 3});
+        brokers['pension']!.fills['2027-01-04'] = rows;
+        await at('daily_reconcile', 7, 5);
+        expect(statuses(), <String>['FILLED']);
+        expect((held(), count('executions')), (3, 1));
+        expect(blocks(), isEmpty);
+        await at('kr_order', 9, 10);
+        await at('kr_order_close', 15, 45);
+        expect((held(), count('executions')), (3, 1));
+      });
+
+      test('🔴 실제로 샀는데 조회에 끝내 안 나온다 = 닫지 않는다 · 매매 멈춤 · 날마다 알린다', () async {
+        await missed(holdings: <String, int>{_symbol: 3});
+        // 대사가 어긋남을 다시 확인하려고 쉬는 시간만 0 으로(다른 타이머는 그대로).
+        await runZoned(
+          () async {
+            for (final String day in <String>['2027-01-05', '2027-01-06']) {
+              await tradingDay(day);
+            }
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (_, ZoneDelegate parent, Zone zone, Duration d, f) =>
+                parent.createTimer(
+                  zone,
+                  d == kReconRecheckDelay ? Duration.zero : d,
+                  f,
+                ),
+          ),
+        );
+        expect(statuses(), <String>['UNKNOWN']);
+        expect(blocks(), contains('RESUME_INCOMPLETE'));
+        expect((held(), count('executions')), (0, 0));
+        expect(brokers['pension']!.submitCount, 0);
+        final Set<Object?> days = <Object?>{
+          for (final Row r in db.select(
+            'SELECT substr(raised_at, 1, 10) AS d FROM alert_event WHERE code = ?',
+            <Object?>[AlertCodes.orderOutcomeUnknown],
+          ))
+            r['d'],
+        };
+        expect(days, containsAll(<String>['2027-01-05', '2027-01-06']));
       });
     });
   });

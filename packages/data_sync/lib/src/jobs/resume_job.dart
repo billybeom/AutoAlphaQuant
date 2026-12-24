@@ -9,6 +9,8 @@
 //    계산한다([ResumeJob._replanBlocked] · 회차 · 플래그 · 재개 알림 0 · 주문은 여전히 `kr_order` 가 낸다).
 // 🆕 R389(미결 490 · 492) — 무엇보다 먼저 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 마저 마감한다([ResumeJob._closePastDays]) ·
 //    오늘 만든 재판정 계획은 그날 다시 갈음하지 않는다.
+// 🆕 R410(미결 518) — 지난 날 결과를 모르는 주문도 여기서 끝낸다: 접수 도중 멈춘 의도([ResumeJob._settleInterrupted]) · 번호는
+//    있는데 조회에 없던 주문([ResumeJob._recheckMissing]). 끝내지 않으면 R6 전제(UNKNOWN 0 · 잔류 0)가 영영 안 차 전 주문이 멈춘다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -192,15 +194,80 @@ class ResumeJob {
   bool get _sim => _runMode == RunMode.simInternal;
   bool get _advisory => _operatingMode == OperatingMode.advisory;
 
-  /// 한 번 돈다 — 놓친 마감을 마저 하고(R389) → 열린 회차를 잇거나 새 회차를 연다(갭 > 0 ∨ 플래그) · 아니면 할 일 없음.
+  /// 한 번 돈다 — 지난 날 주문을 끝내고(R389 · 🆕 R410) → 열린 회차를 잇거나 새 회차를 연다(갭 > 0 ∨ 플래그) · 아니면 할 일 없음.
   Future<ResumeJobReport> run(TradeDate today) async {
     final SqlitePlannedWorkStore planned = SqlitePlannedWorkStore(
       _db,
       carry: _ledger,
       clock: _clock,
     );
-    final Set<String> late = await _closePastDays(planned, today);
+    final Set<String> late = <String>{
+      ...await _settleInterrupted(today),
+      ...await _closePastDays(planned, today),
+      ...await _recheckMissing(planned, today),
+    };
     return (await _round(planned, today)).withAlerts(late);
+  }
+
+  // 🆕 R410(01 §8 미결 518 · 13 §8 R410) — 지난 날 접수 도중 앱이 멈춰 남은 의도를 끝낸다.
+  //
+  // RESERVED = 브로커를 부르기 전 → 나가지 않았다(SKIPPED). SUBMITTING = 부르는 중 → 나갔는지 모른다(UNKNOWN · 번호 없음) → 기존
+  // 해소 절차가 체결조회에 맞춘다. 연결되면 바로 뒤 [_closePastDays] 가 체결을 적는다 — 대사(R3)보다 먼저라 거짓 불일치가 없다.
+  // 🔴 안내 모드의 RESERVED 는 낸 안내의 평소 상태다(`AdviceSink`) — 건드리지 않는다.
+  // 🔴 그날 안에는 하지 않는다 — 지금 돌고 있는 배치의 의도일 수 있다.
+  Future<Set<String>> _settleInterrupted(TradeDate today) async {
+    final Set<String> alerts = <String>{};
+    for (final (String id, IntentStatus s) in _ledger.interruptedBefore(
+      today,
+    )) {
+      if (s == IntentStatus.submitting) {
+        await _ledger.markUnknown(id, 'SUBMIT_INTERRUPTED: 접수 도중 앱이 멈췄다');
+        alerts.add(AlertCodes.orderOutcomeUnknown);
+      } else if (!_advisory) {
+        await _ledger.markSkipped(id, 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다');
+      }
+    }
+    try {
+      if ((await _ledger.unknownIntents()).any(
+        (UnknownIntent i) => i.tradeDate.yyyyMmDd.compareTo(today.yyyyMmDd) < 0,
+      )) {
+        final UnknownResolutionReport r = await resolveUnknownOrders(
+          ledger: _ledger,
+          brokers: _brokers,
+          nowUtc: _clock.nowUtc(),
+        );
+        if (r.ambiguous.isNotEmpty) alerts.add(AlertCodes.orderOutcomeUnknown);
+        if (r.unavailable.isNotEmpty) alerts.add(AlertCodes.dataSourceDown);
+      }
+    } on Object {
+      // R4 와 같다 — 남은 UNKNOWN 은 R6 전제로 다시 센다.
+    }
+    return alerts;
+  }
+
+  // 🆕 R410 — 지난 날 «주문번호는 있는데 조회에 없던» 주문을 그 날짜로 다시 묻고 끝낸다(닫는 조건 = core `resolveMissingOrders`).
+  Future<Set<String>> _recheckMissing(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async {
+    final MissingOrderReport r = await resolveMissingOrders(
+      ledger: _ledger,
+      brokers: _brokers,
+      balances: _brokers,
+      accountByStrategy: _accountByStrategy,
+      today: today,
+      nowUtc: _clock.nowUtc(),
+      costs: _fillCosts,
+    );
+    for (final TradeDate d in <TradeDate>{
+      for (final FillVerdict v in r.applied) v.intent.tradeDate,
+    }) {
+      await planned.settle(d);
+    }
+    return <String>{
+      if (r.kept.isNotEmpty) AlertCodes.orderOutcomeUnknown,
+      if (r.unavailableAccounts.isNotEmpty) AlertCodes.dataSourceDown,
+    };
   }
 
   // 🆕 R389(01 §8 미결 492 · 13 §8 R389) — 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 그 날짜로 마저 마감한다(체결 · 실효 → 계획
@@ -208,7 +275,7 @@ class ResumeJob {
   //
   // 🔴 대사 · 재판정보다 먼저다 — 어제 산 것이 보유에 없으면 같은 매수를 다시 계산한다(이중 매수).
   // 🔴 조회 실패 = 열린 채로 두고 다음 회차가 다시(뒷날도 미룬다 — 날짜 차례). 그동안 월말 계획 · 재판정은 `MonthlyRebalanceJob` 이
-  //    거부한다. UNKNOWN 으로 보내지 않는다 — 주문번호가 있는 UNKNOWN 은 스스로 풀리지 않는다(미결 494).
+  //    거부한다. UNKNOWN 으로 보내지 않는다 — 못 물은 것은 «조회에 없는 주문»이 아니다(미결 494).
   // 🔴 적는 시각 = 지금 — 지난 날로 꾸미면 이미 굳은 그날 원장 해시와 어긋난다.
   Future<Set<String>> _closePastDays(
     SqlitePlannedWorkStore planned,

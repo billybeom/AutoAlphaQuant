@@ -1390,6 +1390,13 @@ export 'src/orders/limit_inputs.dart'
         LimitLedgerFacts,
         LimitLedgerFactsSource,
         limitStateOf;
+// 🆕 R410 — 주문번호가 있는 UNKNOWN 을 끝내는 길(01 §8 미결 518).
+export 'src/orders/missing_order.dart'
+    show
+        MissingOrder,
+        MissingOrderLedger,
+        MissingOrderReport,
+        resolveMissingOrders;
 export 'src/orders/order_batch.dart'
     show BatchOutcome, CashFit, CashShortfall, fitBuysToCash, runOrderBatch;
 export 'src/orders/order_draft.dart'
@@ -1459,6 +1466,7 @@ export 'src/orders/unknown_resolution.dart'
         UnknownIntent,
         UnknownLedger,
         UnknownLinked,
+        UnknownMissStep,
         UnknownMissed,
         UnknownNotFound,
         UnknownResolution,
@@ -1470,6 +1478,7 @@ export 'src/orders/unknown_resolution.dart'
         resolveUnknown,
         resolveUnknownOrders,
         unknownMissAt,
+        unknownMissStep,
         withUnknownMiss;
 export 'src/portfolio/allocation.dart'
     show AllocationTargets, kAllocationProfiles, resolveAllocation;
