@@ -548,12 +548,12 @@ void main() {
     return p;
   }
 
-  /// 어느 갈래든 지켜야 하는 것 — [unpriced] = 종가가 없어 평가를 못 한 날 · [unplanned] = 계획이 서지 못한 월말.
+  /// 어느 갈래든 지켜야 하는 것 — [unpriced] = 종가가 없어 평가를 못 한 날 · [late] = 계획 날을 놓쳐 늦게 선 월말(→ 집행일 · R409).
   List<String> audit(
     _Phone p, {
     required String openedOn,
     Set<String> unpriced = const <String>{},
-    Set<String> unplanned = const <String>{},
+    Map<String, String> late = const <String, String>{},
   }) {
     final List<String> bad = <String>[];
     final ExchangeCalendar kr = p.cals.kr;
@@ -563,7 +563,7 @@ void main() {
         if (kr.isSession(TradeDate(_iso(d)))) _iso(d),
     ];
 
-    // ① 월말마다 계획 하나 · 집행일 = 다음 세션.
+    // ① 월말마다 계획 하나 · 집행일 = 다음 세션(놓친 달만 [late]).
     final Map<String, Object?> plans = <String, Object?>{
       for (final Row r in p.q(
         "SELECT plan_id, outputs FROM plan_snapshot WHERE plan_id NOT LIKE '%RESUME%'",
@@ -572,9 +572,8 @@ void main() {
     };
     final Map<String, Object?> wanted = <String, Object?>{
       for (int i = 0; i + 1 < sessions.length; i++)
-        if (sessions[i].substring(0, 7) != sessions[i + 1].substring(0, 7) &&
-            !unplanned.contains(sessions[i]))
-          'REBAL-${sessions[i]}': sessions[i + 1],
+        if (sessions[i].substring(0, 7) != sessions[i + 1].substring(0, 7))
+          'REBAL-${sessions[i]}': late[sessions[i]] ?? sessions[i + 1],
     };
     if (plans.toString() != wanted.toString()) {
       bad.add('① 계획 $plans ≠ $wanted');
@@ -1148,20 +1147,23 @@ void main() {
         '2027-10-01 monthly_rebalance 2027-09-30',
         '2027-10-27 seasonal_a 2027-10-27',
       });
-      // 9월 말 계획은 서지 않는다(미결 502 — 다음 월말이 메운다) · 그 밖은 평온한 해와 같다.
+      // 9월 말 계획은 시세가 돌아온 다음 거래일에 선다(R409 · 미결 502 — 거래일 이틀까지) · 그 밖은 평온한 해와 같다.
       expect(
         audit(
           p,
           openedOn: '2027-06-28',
           unpriced: blank,
-          unplanned: const <String>{'2027-09-30'},
+          late: const <String, String>{'2027-09-30': '2027-10-06'},
         ),
         isEmpty,
       );
       expect(p.orders("status <> 'FILLED'"), isEmpty);
       expect(
         p.orders("trade_date BETWEEN '2027-09-02' AND '2027-10-31'"),
-        isEmpty,
+        <String>[
+          '2027-10-06 pension P0S_B 133690 BUY 6 FILLED',
+          '2027-10-06 pension P0S_B 411060 BUY 9 FILLED',
+        ],
       );
       knownDefect(
         '513',
@@ -1184,7 +1186,8 @@ void main() {
         '2027-09 RESUME_COMPLETED': 1,
         '2027-10 RESUME_COMPLETED': 3,
         '2027-10 RESUME_DATA_GAP': 3,
-        '2027-10 DATA_SOURCE_DOWN': 3,
+        // 평가 둘 · 월말 계획 하나 · 10-05 아침의 늦은 계획 하나(그 앞 종가도 아직 비어 다음 날로 미룸).
+        '2027-10 DATA_SOURCE_DOWN': 4,
       });
     }, timeout: Timeout.none);
 
