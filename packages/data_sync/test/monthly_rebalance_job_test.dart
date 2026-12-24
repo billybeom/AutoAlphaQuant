@@ -1847,6 +1847,9 @@ void main() {
       test('🔴 대상이 전부 0주인 달 = 주문일 전에는 그대로 · 주문일에 DONE', () async {
         await planWith(<OrderTarget>[b(won(50000)), c(50000)]);
         expect(await session('2026-08-03'), isEmpty);
+        // 전날 종가를 알아도(= 0주인 것을 알아도) 주문일 전에는 끝내지 않는다.
+        _bar(db, '133690', '2026-07-30', 120000);
+        _bar(db, '214980', '2026-07-30', 120000);
         expect(await store().settle(_me), 0);
         expect(state(), 'PLANNED');
         expect(await store().settle(exec), 1);
