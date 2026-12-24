@@ -463,7 +463,7 @@ void main() {
 
   group('equity_snapshot(F6~F9)', () {
     EquitySnapshotJob job({
-      Map<String, OrderBroker>? cash,
+      Map<String, AccountBroker>? cash,
       List<LedgerHolding> held = const <LedgerHolding>[
         LedgerHolding('P0S_B', '133690', 1),
       ],
@@ -471,9 +471,13 @@ void main() {
       db,
       cash:
           cash ??
-          <String, OrderBroker>{
+          <String, AccountBroker>{
             'main': FakeOrderBroker(cashKrw: Decimal.parse('49832955')),
           },
+      accountByStrategy: const <String, String>{
+        'P0S_B': 'main',
+        'P0S_C': 'main',
+      },
       mode: RunMode.live,
       holdings: () async => held,
       clock: clock,
@@ -564,7 +568,7 @@ void main() {
       _price(db, '133690', '2026-11-05', 100000);
       await job().run(const TradeDate('2026-11-04'));
       await job(
-        cash: <String, OrderBroker>{
+        cash: <String, AccountBroker>{
           'main': FakeOrderBroker(cashKrw: Decimal.parse('1000')),
         },
       ).run(const TradeDate('2026-11-04'));
@@ -578,7 +582,7 @@ void main() {
       );
       expect(s.at('2026-11-04')!.highWaterMark, 168000.0);
       final EquitySnapshotReport d = await job(
-        cash: <String, OrderBroker>{
+        cash: <String, AccountBroker>{
           'main': FakeOrderBroker(cashKrw: Decimal.parse('1000')),
         },
       ).run(const TradeDate('2026-11-05'));
@@ -598,7 +602,7 @@ void main() {
       _price(db, '133690', '2026-11-06', 100);
       await expectLater(
         job(
-          cash: <String, OrderBroker>{
+          cash: <String, AccountBroker>{
             'main': FakeOrderBroker(cashError: StateError('끊김')),
           },
         ).run(const TradeDate('2026-11-06')),
@@ -662,11 +666,136 @@ void main() {
       );
     });
 
+    group('🆕 R404(01 §8 미결 504) 결과를 모르는 주문', () {
+      int seq = 0;
+
+      /// [day] 에 낸 주문 하나(상태 [status]).
+      void intent(
+        String status, {
+        String day = '2026-11-04',
+        String market = 'KR',
+        String symbol = '133690',
+        String account = 'main',
+      }) => db.execute(
+        'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, '
+        'strategy_id, decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, '
+        "updated_at, mode) VALUES (?, ?, 't', ?, ?, ?, 'P0S_B', 'd', ?, 'BUY', 'LIMIT', 1, 1, ?, 'cfg', 't', 'LIVE')",
+        <Object?>['u${++seq}', 'u$seq', day, market, account, symbol, status],
+      );
+
+      late FakeOrderBroker broker;
+      setUp(() {
+        broker = FakeOrderBroker(cashKrw: Decimal.parse('1000'));
+        _price(db, '133690', '2026-11-04', 1000);
+      });
+
+      /// 11-04 평가 — 쓴 총평가 · 못 썼으면 까닭.
+      Future<Object> result({
+        List<LedgerHolding> held = const <LedgerHolding>[
+          LedgerHolding('P0S_B', '133690', 1),
+        ],
+      }) async {
+        try {
+          final EquitySnapshotReport r = await job(
+            cash: <String, AccountBroker>{'main': broker},
+            held: held,
+          ).run(const TradeDate('2026-11-04'));
+          return r.row.totalEquity;
+        } on EquitySnapshotError catch (e) {
+          expect(db.select('SELECT 1 FROM equity_snapshot'), isEmpty);
+          return e.reason;
+        }
+      }
+
+      for (final String status in <String>['SUBMITTED', 'PARTIAL']) {
+        test(
+          '🔴 열린 주문($status) = 쓰지 않는다 · 지난 날 것도 · 현금 조회 0 · 까닭에 종목 · 계좌 0',
+          () async {
+            broker.holdings['133690'] = 1;
+            intent(status, day: '2026-11-03');
+            intent(status);
+            expect(await result(), '체결을 아직 모르는 주문 2건');
+            expect((broker.cashReads, broker.balanceReads), (0, 0));
+          },
+        );
+      }
+
+      test('결과를 아는 주문 · 뒷날 주문 · 다른 시장 = 막지 않는다 · 보유 조회 0(지금과 같은 길)', () async {
+        for (final String status in <String>[
+          'RESERVED',
+          'FILLED',
+          'CANCELLED',
+          'REJECTED',
+          'SKIPPED',
+          'EXPIRED',
+        ]) {
+          intent(status);
+        }
+        intent('SUBMITTED', day: '2026-11-05');
+        intent('UNKNOWN', day: '2026-11-05');
+        intent('SUBMITTED', market: 'US');
+        expect(await result(), 2000.0);
+        expect(broker.balanceReads, 0);
+      });
+
+      for (final String status in <String>['UNKNOWN', 'SUBMITTING']) {
+        test(
+          '🔴 $status = 증권사 보유가 장부와 같으면 쓴다(계좌 안 전략 합 · 조회는 계좌마다 한 번)',
+          () async {
+            _price(db, '411060', '2026-11-04', 100);
+            broker.holdings['133690'] = 3;
+            intent(status);
+            intent(status, day: '2026-10-01');
+            intent(status, symbol: '411060');
+            expect(
+              await result(
+                held: const <LedgerHolding>[
+                  LedgerHolding('P0S_B', '133690', 1),
+                  LedgerHolding('P0S_C', '133690', 2),
+                ],
+              ),
+              4000.0,
+            );
+            expect(broker.balanceReads, 1);
+          },
+        );
+
+        test('🔴 $status = 증권사에 더 있거나 덜 있거나 못 읽으면 쓰지 않는다', () async {
+          intent(status);
+          // 처음 = 증권사 잔고에 그 종목 줄이 아예 없다.
+          for (final int? atBroker in <int?>[null, 0, 2]) {
+            if (atBroker != null) broker.holdings['133690'] = atBroker;
+            expect(await result(), '결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다');
+          }
+          broker
+            ..holdings['133690'] = 1
+            ..balanceError = StateError('끊김 133690');
+          expect(await result(), '결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+        });
+      }
+
+      test('🔴 모르는 주문의 계좌가 설정에 없으면 쓰지 않는다 · 다른 계좌의 보유를 빌리지 않는다', () async {
+        intent('UNKNOWN', account: 'gone');
+        expect(await result(), '결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+        db.execute('DELETE FROM order_intents');
+        intent('UNKNOWN');
+        broker.holdings['133690'] = 1;
+        // 장부의 1주는 다른 계좌 전략의 것이다.
+        expect(
+          await result(
+            held: const <LedgerHolding>[LedgerHolding('P0S_A', '133690', 1)],
+          ),
+          '결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다',
+        );
+      });
+    });
+
     test('현금 계좌 없음 = ArgumentError', () {
       expect(
         () => EquitySnapshotJob(
           db,
-          cash: const <String, OrderBroker>{},
+          cash: const <String, AccountBroker>{},
+          accountByStrategy: const <String, String>{},
           mode: RunMode.live,
           holdings: () async => const <LedgerHolding>[],
           clock: clock,
@@ -715,9 +844,10 @@ void main() {
       bool warn = true,
     }) => EquitySnapshotJob(
       db,
-      cash: <String, OrderBroker>{
+      cash: <String, AccountBroker>{
         'main': FakeOrderBroker(cashKrw: Decimal.parse(cash)),
       },
+      accountByStrategy: const <String, String>{},
       mode: RunMode.live,
       holdings: () async => held,
       clock: clock,
