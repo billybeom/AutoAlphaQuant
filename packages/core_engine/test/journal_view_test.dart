@@ -864,6 +864,18 @@ void main() {
                 error: 'SAF-404: 화이트리스트 밖',
               ),
               _intent('e', decision: 'E@x', status: 'REJECTED'),
+              _intent(
+                'f',
+                decision: 'F@x',
+                status: 'REJECTED',
+                error: 'UNKNOWN_NOT_FOUND: 같은 날 두 번 조회에 없다',
+              ),
+              _intent(
+                'g',
+                decision: 'G@x',
+                status: 'SKIPPED',
+                error: 'SUBMIT_INTERRUPTED: 접수 전에 멈췄다',
+              ),
             ],
           ),
         ))
@@ -884,6 +896,9 @@ void main() {
         ('SAF-404', '주문 전 검사에 막혔습니다(SAF-404)'),
       );
       expect(c('e').code, 'REJECT_UNKNOWN');
+      // 🆕 R410 — «주문 전 검사에 막혔다»가 아니다.
+      expect(c('f').label, '증권사 조회에 없는 주문이라 나가지 않은 것으로 닫았습니다');
+      expect(c('g').label, '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다');
     });
 
     test('모의 원장 — 출처 선택지 = «모의 체결만» · 체결 0 행 출처 = 모의 · 모드 = 행이 말한다', () {

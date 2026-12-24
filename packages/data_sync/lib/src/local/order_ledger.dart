@@ -36,6 +36,7 @@ import 'package:core_engine/core_engine.dart'
         IntentStatus,
         LedgerHolding,
         LedgerOrderFill,
+        MissingOrder,
         OpenIntent,
         OrderPathLedger,
         P0sStrategyIds,
@@ -474,7 +475,7 @@ final class SqliteOrderLedger implements OrderPathLedger {
   /// 🆕 R404(01 §8 미결 504) — [day] 까지 낸 KR 주문 가운데 결과를 아직 모르는 것(저녁 평가가 본다).
   ///
   /// `open` = 열린 주문 수(다시 물으면 풀린다) · `unsure` = 나갔는지 · 체결됐는지 모르는 주문(UNKNOWN · SUBMITTING)의 (계좌 · 종목) —
-  /// 스스로 풀리지 않는 것이 있어 상태만으로는 언제 끝날지 말할 수 없다.
+  /// 사람이 봐야 끝나는 것이 있어(🆕 R410 `resolveMissingOrders` 의 kept) 상태만으로는 언제 끝날지 말할 수 없다.
   static ({int open, Set<(String, String)> unsure}) unsettledUpTo(
     Database db,
     TradeDate day,
@@ -903,6 +904,84 @@ final class SqliteOrderLedger implements OrderPathLedger {
     );
     if (_db.updatedRows != 1) throw StateError('$intentId: UNKNOWN 이 아니다');
   }
+
+  // ── 🆕 R410 번호 있는 UNKNOWN(MissingOrderLedger · 01 §8 미결 518) ─────────────
+
+  @override
+  Future<List<MissingOrder>> missingOrders(TradeDate before) async =>
+      <MissingOrder>[
+        for (final Row r in _db.select(
+          'SELECT i.intent_id, b.broker_order_no, i.trade_date, i.market, i.account, i.strategy_id, '
+          'i.symbol, i.side, i.quantity, i.decision_id, i.error_message FROM order_intents i '
+          'JOIN broker_orders b ON b.intent_id = i.intent_id '
+          "WHERE i.status = 'UNKNOWN' AND i.trade_date < ? "
+          'ORDER BY i.trade_date, i.created_at, i.intent_id',
+          <Object?>[before.yyyyMmDd],
+        ))
+          MissingOrder(
+            OpenIntent(
+              intentId: r['intent_id'] as String,
+              brokerOrderNo: r['broker_order_no'] as String,
+              tradeDate: TradeDate(r['trade_date'] as String),
+              market: r['market'] as String,
+              account: r['account'] as String,
+              strategyId: r['strategy_id'] as String,
+              symbol: r['symbol'] as String,
+              side: r['side'] == 'BUY' ? OrderSide.buy : OrderSide.sell,
+              quantity: r['quantity'] as int,
+              decisionId: r['decision_id'] as String,
+              status: IntentStatus.unknown,
+            ),
+            r['error_message'] as String?,
+          ),
+      ];
+
+  @override
+  Future<bool> oppositeUnsettled(
+    String account,
+    String symbol,
+    OrderSide side,
+  ) async => _exists(
+    'SELECT 1 FROM order_intents WHERE account = ? AND symbol = ? AND side <> ? '
+    "AND status IN (?, ?, 'UNKNOWN', 'SUBMITTING') LIMIT 1",
+    <Object?>[account, symbol, side.wire, ..._openCodes],
+  );
+
+  @override
+  Future<void> rejectMissing(String intentId, String message) async {
+    if (!message.startsWith(kUnknownNotFoundPrefix)) {
+      throw ArgumentError.value(
+        message,
+        'message',
+        '`$kUnknownNotFoundPrefix` 접두가 없다',
+      );
+    }
+    _db.execute(
+      'UPDATE order_intents AS i SET status = ?, error_message = ?, updated_at = ? '
+      "WHERE i.intent_id = ? AND i.status = 'UNKNOWN' AND NOT $_noBrokerOrder",
+      <Object?>[IntentStatus.rejected.code, message, _now(), intentId],
+    );
+    if (_db.updatedRows != 1) {
+      throw StateError('$intentId: 브로커 주문이 있는 UNKNOWN 이 아니다');
+    }
+  }
+
+  /// 🆕 R410 — [before] 앞 집행일에 접수 도중 멈춘 의도(id · 상태) — RESERVED(브로커를 부르기 전) · SUBMITTING(부르는 중).
+  List<(String, IntentStatus)> interruptedBefore(TradeDate before) =>
+      <(String, IntentStatus)>[
+        for (final Row r in _db.select(
+          'SELECT intent_id, status FROM order_intents '
+          "WHERE status IN ('RESERVED', 'SUBMITTING') AND trade_date < ? "
+          'ORDER BY created_at, intent_id',
+          <Object?>[before.yyyyMmDd],
+        ))
+          (
+            r['intent_id'] as String,
+            r['status'] == 'RESERVED'
+                ? IntentStatus.reserved
+                : IntentStatus.submitting,
+          ),
+      ];
 
   // ── 🆕 E10f 대사 원장(ReconLedger · R40 A2 · A7 · A8) ─────────────────────────
 

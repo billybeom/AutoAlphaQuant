@@ -5,7 +5,8 @@
 // 🔴 일 마감(15:40 KST 뒤)에만 실효를 쓴다 — 잔여 > 0 인 원주문은 `EXPIRED`(취소가 아니다 · 취소 호출도 없다).
 //    장중 동기화(D10 «매도 → 체결조회»)는 같은 길을 타되 실효를 쓰지 않는다.
 // 🔴 일 마감 조회가 실패하면 이월하지 않는다 — 열린 채로 두고 다음 회차가 다시 묻는다(04 §3-1 ③ ⑥ · 🆕 R397 = 잡은 늘
-//    `keepOpenOnFailure` 로 부른다). 접수했는데 조회에 원주문 행이 없으면 UNKNOWN 이다(조용히 넘기지 않는다).
+//    `keepOpenOnFailure` 로 부른다). 접수했는데 조회에 원주문 행이 없으면 UNKNOWN 이다(조용히 넘기지 않는다 · 🆕 R410 = 다음 날부터
+//    `resolveMissingOrders` 가 다시 묻고 끝낸다).
 // 🔵 이월(다음 날 의도) · UNKNOWN 해소는 E10e2 몫이다 — 여기는 실효 목록을 돌려줄 뿐이다.
 
 import 'package:decimal/decimal.dart';
@@ -15,7 +16,7 @@ import '../decimal_rules.dart';
 import 'fills.dart';
 import 'order_ports.dart';
 
-/// 브로커 주문이 있는 열린 의도(SUBMITTED · PARTIAL).
+/// 브로커 주문이 있는 열린 의도(SUBMITTED · PARTIAL · 🆕 R410 — 다시 묻는 UNKNOWN).
 class OpenIntent {
   /// 의도를 만든다.
   const OpenIntent({
@@ -53,7 +54,7 @@ class OpenIntent {
   /// decision_id.
   final String decisionId;
 
-  /// 지금 상태(SUBMITTED · PARTIAL).
+  /// 지금 상태(SUBMITTED · PARTIAL · 🆕 R410 UNKNOWN).
   final IntentStatus status;
 }
 

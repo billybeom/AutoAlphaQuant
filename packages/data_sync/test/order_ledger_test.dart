@@ -1252,6 +1252,128 @@ void main() {
       expect(status(id), 'UNKNOWN');
     });
 
+    test('🆕 R410 — 번호 있는 UNKNOWN 끝내기: 두 번째 놓침 · 보유 같음 = REJECTED · 같은 주문을 다시 내지 않는다', () async {
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final OrderIntentDraft d = _draft();
+      await executeIntent(d, _ok, ctx(broker));
+      await dayEnd(broker, _exec);
+      final String id = intentIdFor(d.idempotencyKey);
+      expect(status(id), 'UNKNOWN');
+      const TradeDate next = TradeDate('2026-11-03');
+      Future<MissingOrderReport> ask(DateTime now, {TradeDate today = next}) =>
+          resolveMissingOrders(
+            ledger: ledger,
+            brokers: <String, OrderBroker>{'pension': broker},
+            balances: <String, BrokerBalanceSource>{'pension': broker},
+            accountByStrategy: const <String, String>{
+              P0sStrategyIds.sleeveB: 'pension',
+            },
+            today: today,
+            nowUtc: now,
+            costs: rates,
+          );
+      final DateTime t1 = DateTime.utc(2026, 11, 2, 22, 5); // KST 11-03 07:05
+      // 집행일 당일 · 브로커 주문이 없는 UNKNOWN = 대상이 아니다.
+      expect(await ledger.missingOrders(_exec), isEmpty);
+      final MissingOrder m = (await ledger.missingOrders(next)).single;
+      expect(
+        (m.intent.intentId, m.intent.quantity, m.intent.side, m.intent.status),
+        (id, 5, OrderSide.buy, IntentStatus.unknown),
+      );
+      expect(m.errorMessage, startsWith('ORDER_MISSING'));
+
+      expect((await ask(t1)).waiting, hasLength(1));
+      expect(status(id), 'UNKNOWN');
+      expect((await ask(t1.add(kUnknownMissGap))).closed, hasLength(1));
+      expect(status(id), 'REJECTED');
+      expect(await ledger.missingOrders(next), isEmpty);
+      expect(await ledger.expiredIntents(_exec), isEmpty);
+      expect(await ledger.ordersToday(_exec), 1);
+      // 🔴 같은 주문을 다시 부르면 = 중복(접수 0).
+      expect(
+        (await executeIntent(d, _ok, ctx(broker))).status,
+        ExecutionStatus.prevented,
+      );
+      expect(broker.submitCount, 1);
+      // 끝난 의도는 다시 못 닫는다 · 접두 없는 글도 못 적는다.
+      await expectLater(
+        ledger.rejectMissing(id, '${kUnknownNotFoundPrefix}x'),
+        throwsStateError,
+      );
+      await expectLater(ledger.rejectMissing(id, '사유'), throwsArgumentError);
+    });
+
+    test('🆕 R410 — 늦게 나온 행 = UNKNOWN 에 체결을 한 번만 적는다', () async {
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final OrderIntentDraft d = _draft();
+      await executeIntent(d, _ok, ctx(broker));
+      await dayEnd(broker, _exec);
+      broker.fills['2026-11-02'] = <DailyFillRow>[row(cum: 5, remaining: 0)];
+      for (int i = 0; i < 2; i++) {
+        await resolveMissingOrders(
+          ledger: ledger,
+          brokers: <String, OrderBroker>{'pension': broker},
+          balances: <String, BrokerBalanceSource>{'pension': broker},
+          accountByStrategy: const <String, String>{
+            P0sStrategyIds.sleeveB: 'pension',
+          },
+          today: const TradeDate('2026-11-03'),
+          nowUtc: DateTime.utc(2026, 11, 2, 22, 5 + 5 * i),
+          costs: rates,
+        );
+      }
+      expect(status(intentIdFor(d.idempotencyKey)), 'FILLED');
+      expect(db.select('SELECT * FROM executions'), hasLength(1));
+      expect(db.select('SELECT quantity FROM positions').single['quantity'], 5);
+    });
+
+    test('🆕 R410 — 반대 방향 미결 · 접수 도중 멈춘 의도 읽기', () async {
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final OrderIntentDraft d = _draft();
+      await executeIntent(d, _ok, ctx(broker));
+      final String id = intentIdFor(d.idempotencyKey);
+      void set(String s) => db.execute(
+        'UPDATE order_intents SET status = ? WHERE intent_id = ?',
+        <Object?>[s, id],
+      );
+      Future<bool> against(
+        OrderSide side, {
+        String account = 'pension',
+        String symbol = '133690',
+      }) => ledger.oppositeUnsettled(account, symbol, side);
+      for (final (String s, bool open) in <(String, bool)>[
+        ('SUBMITTING', true),
+        ('SUBMITTED', true),
+        ('PARTIAL', true),
+        ('UNKNOWN', true),
+        ('FILLED', false),
+        ('EXPIRED', false),
+        ('REJECTED', false),
+      ]) {
+        set(s);
+        expect(await against(OrderSide.sell), open, reason: s);
+        expect(await against(OrderSide.buy), isFalse, reason: s);
+      }
+      set('SUBMITTED');
+      expect(await against(OrderSide.sell, account: 'isa'), isFalse);
+      expect(await against(OrderSide.sell, symbol: '411060'), isFalse);
+
+      for (final (String s, IntentStatus? want) in <(String, IntentStatus?)>[
+        ('RESERVED', IntentStatus.reserved),
+        ('SUBMITTING', IntentStatus.submitting),
+        ('SUBMITTED', null),
+        ('UNKNOWN', null),
+      ]) {
+        set(s);
+        expect(ledger.interruptedBefore(_exec), isEmpty, reason: s);
+        expect(
+          ledger.interruptedBefore(const TradeDate('2026-11-03')),
+          <(String, IntentStatus)>[if (want != null) (id, want)],
+          reason: s,
+        );
+      }
+    });
+
     test('실효 행의 기록된 취소 확인 꼴이 틀리면 StateError', () async {
       await submitted(_draft(), fill: row());
       db.execute(
