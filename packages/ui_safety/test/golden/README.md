@@ -24,3 +24,4 @@ light / dark 두 벌을 찍고, 렌더 입력은 `packages/domain_contracts/fixt
 
 - 🆕 2026-12-23 요즘 앱처럼(`design/modern-ui` · 모양만 · 키 · 글자 · 순서 그대로) — 안전 골든 다시 찍기(`golden:approved` 필요) · 캔버스 크기 그대로 · 사다리의 지금 단계 = 짙은 면.
 - 🆕 2026-12-24 글자를 쉬운 말로(계약 1.60.0 · 미결 420 · R399 · 글자만 · 키 · 순서 · 모양 그대로) — 안전 골든 다시 찍기(`golden:approved` 필요).
+- 🆕 2026-12-24 X1 새 폰의 «증권사 키» 링크(계약 1.61.0 · 미결 531 · R412) — `x1r_gap_violation` · `x1r_gate_biometric` 다시 찍기 + 새 `x1r_keys_missing`(`golden:approved` 필요) · 나머지 사진 그대로.

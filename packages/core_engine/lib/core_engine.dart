@@ -252,6 +252,7 @@ export 'src/migration/x1_emergency.dart'
     show
         X1EmergencyFacts,
         X1ReissueRecord,
+        kX1EmergencyRestoredKind,
         kX1EmergencyRevokeKind,
         kX1ReissueRecordKind,
         kX1ReissueUsedServices,

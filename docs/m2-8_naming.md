@@ -1131,4 +1131,15 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BL. 🆕 계약 v1.60 (2026-12-23 · 화면 · 알림 글자를 쉬운 말로) — 새 이름 0
 
-`contractVersion` = **`1.60.0`**. 상태 = 🔄 앱 PR [#475](https://github.com/billybeom/AutoAlphaQuant/pull/475) 열림(R399). 결정 = 발주자 요청(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §68 · 13 §8 R399 · 01 §8 미결 420 · 453). 코드 이름 · 코드값은 그대로이고 사람에게 보이는 글자만 바뀐다.
+`contractVersion` = **`1.60.0`**. 상태 = ✅ 병합 앱 PR [#475](https://github.com/billybeom/AutoAlphaQuant/pull/475) squash `5fdfc513`(R399). 결정 = 발주자 요청(2026-12-23) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §68 · 13 §8 R399 · 01 §8 미결 420 · 453). 코드 이름 · 코드값은 그대로이고 사람에게 보이는 글자만 바뀐다.
+
+## BM. 🆕 계약 v1.61 (2026-12-24 · X1 새 폰 복구의 «증권사 키» 링크) — 이름 4
+
+`contractVersion` = **`1.61.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R412). 결정 = 발주자 «고쳐 줘»(2026-12-24) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §69 · 13 §8 R412 · 01 §8 미결 531).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BM-1 | 🆕 `X1RecoveryVm.keysLink`(JSON `keys_link`) | `dto/migration.dart` · 증권사 키 화면 링크 · 있음 ⇔ 복원 끝 ∧ 생체 인증 전 |
+| BM-2 | 🆕 `FixturePaths.x1RecoveryKeysMissing`(`x1/recovery_keys_missing.json`) | `fixtures/fixture_paths.dart` · 새 폰에 실전 키가 없음 |
+| BM-3 | 🆕 엔진 `X1RecoveryFacts.gapKeysMissing` · `X1ScreenTexts.keysLink` · `gapKeysHeadline` · `gapKeysLine` · `gapKeysActionLine` | core `migration/x1_screens.dart` · 없는 키 세트(이름만) · 글자 |
+| BM-4 | 🆕 운영 앱 `x1MissingLiveKeys` · `OperatorRuntime.x1KeysMissing` · `kisKeysStored` | 운영 앱 `app/operator_migration.dart` · `app/operator_runtime.dart` · 금고에서 센 것 · 키 저장 신호 |

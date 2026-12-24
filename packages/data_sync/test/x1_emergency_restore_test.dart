@@ -13,6 +13,8 @@
 //    ⑥ 꺼짐 지점(격리 본체만 · 격리 끝 · `.partial` · 저널 커밋 · 닫음 · 놓음) — 그때의 원장 폴더를 베껴 «거기서 꺼진 폰» → 놓기 앞 = 다시 = 통과
 //       (복구 · 선언 하나 · 찌꺼기 0 · 남은 곁 파일 = 본체가 간 같은 격리 폴더로) · 놓은 뒤 = X1_LIVE_EXISTS(원격 0)
 //    ⑦ 복구 시작 선언 갈래 — 계획 + 선언 = ArgumentError · 개시 없음 · 같은 결정 = 쓰기 0 · 선언 없는 비상 = 앞 그대로 · 판정 함수
+//    ⑨ 🆕 R412(미결 530) — 통과 = sim 에 끝 행 하나(거부 = 0) · 끝난 판 + 손상 live = `FENCING_NOT_STARTED`(원격 0 · 원장 그대로) · 새 회수 판 =
+//       둘째 복원까지 통과 · 놓기와 끝 행 사이에 꺼짐 = live 의 복구로 잇는다(같은 결정 · 비상일 때만)
 //    ⑧ 격리 함수 — 옮길 것 없음 = StateError · 같은 이름이 있으면 새 폴더(-2 · -3) · 본체 먼저.
 // 🔴 실 Supabase · GitHub 0(가짜 원격) · 시험 값 = 이어 붙여 만든 합성 값.
 
@@ -778,7 +780,9 @@ void main() {
       final LedgerOpenRefusal refusal = damageHeader();
       final Map<X1EmergencyRestorePoint, Map<String, Uint8List>> at =
           <X1EmergencyRestorePoint, Map<String, Uint8List>>{};
+      // 🆕 R412 — 끝까지 도는 것은 딴 sim 에서(꺼진 폰의 [sim] 에는 끝 행이 없다).
       final X1EmergencyRestoreResult r = await restorer(
+        withSim: freshSim(),
         probe: (X1EmergencyRestorePoint p) => at[p] = filesOf(newDir),
       ).restore(operatingMode: OperatingMode.autoTrade, liveRefusal: refusal);
       expect(r.code, isNull);
@@ -900,6 +904,132 @@ void main() {
       expect((await restore()).code, X1RestoreResultCodes.liveExists);
       expect(remote.reads, reads);
     });
+  });
+
+  group('⑨ 🆕 R412(미결 530) 복원을 끝낸 판', () {
+    List<Object?> restoredRows([Database? s]) => <Object?>[
+      for (final Row r in (s ?? sim).select(
+        'SELECT command_id FROM command_inbox WHERE kind = ?',
+        <Object?>[kX1EmergencyRestoredKind],
+      ))
+        r['command_id'],
+    ];
+
+    /// 복원한 live 를 다시 망가뜨린다(여는 길 = 손상).
+    LedgerOpenRefusal spoil() {
+      File(livePath())
+          .writeAsBytesSync(List<int>.filled(8192, 0x5a), flush: true);
+      final LedgerOpenRefusal r = _refusedBy(
+        () => openLocalLedger(newDir.path, RunMode.live).close(),
+      );
+      expect(r.damaged, isTrue);
+      return r;
+    }
+
+    test('🔴 통과 = 끝 행 하나 · 거부 = 끝 행 0', () async {
+      final Database waiting = freshSim(
+        reissued: const <ReissueItem, String?>{
+          ReissueItem.kisAppKey: '0123abcd',
+        },
+      );
+      expect(
+        (await restore(withSim: waiting)).code,
+        X1EmergencyRestoreCodes.reissueIncomplete,
+      );
+      expect(restoredRows(waiting), isEmpty);
+      expect(SqliteX1EmergencyStore(waiting).openRun(), isNotNull);
+      expect((await restore()).code, isNull);
+      expect(restoredRows(), <Object?>['$_run:RESTORED']);
+      expect(SqliteX1EmergencyStore(sim).openRun(), isNull);
+    });
+
+    test('🔴 끝난 판으로는 다시 복원하지 않는다(손상 live = FENCING_NOT_STARTED · 원격 0 · 그대로) → 새 회수 판 = 둘째 복원까지 통과', () async {
+      expect((await restore()).code, isNull);
+      final LedgerOpenRefusal refusal = spoil();
+      final Map<String, Uint8List> before = filesOf(newDir);
+      final int reads = remote.reads;
+      expect((await restore(refusal: refusal)).code, FencingCodes.notStarted);
+      expect(remote.reads, reads);
+      untouched(before);
+
+      // 같은 폰의 둘째 비상 — 새 회수(epoch + 1) · 재발급 · 펜싱 뒤 복원.
+      const String run2 = 'rec-2026-11-04-1';
+      final DateTime rv2 = _t5.add(const Duration(hours: 1));
+      final SqliteX1EmergencyStore store = SqliteX1EmergencyStore(sim)
+        ..recordRevoked(
+          runId: run2,
+          decisionId: 'X1EMG-cmd-2',
+          operatorEpoch: _epoch + 2,
+          revokedAtUtc: rv2,
+          newCodeHash: 'sha256:${'c' * 32}:${'d' * 64}',
+        );
+      clock.at = _t5.add(const Duration(days: 2));
+      trusted.at = clock.at;
+      _reissueAll.forEach(
+        (ReissueItem i, String? fp) => expect(
+          store.recordReissue(
+            runId: run2,
+            item: i,
+            fingerprint: fp,
+            priorFingerprints: const <String>{},
+            trustedNowUtc: clock.at,
+          ),
+          isNull,
+        ),
+      );
+      final X1EmergencyRestoreResult r = await restore(refusal: refusal);
+      expect(r.code, isNull);
+      expect(r.quarantinedTo, contains('live-$run2'));
+      final Database l = openLocalLedger(newDir.path, RunMode.live);
+      try {
+        final RecoveryRun run = latestRecoveryOf(l, _new)!;
+        expect(
+          (run.operatorEpoch, run.decisionId),
+          (_epoch + 2, 'X1EMG-cmd-2'),
+        );
+      } finally {
+        l.close();
+      }
+      expect(restoredRows(), <Object?>['$_run:RESTORED', '$run2:RESTORED']);
+      expect(store.openRun(), isNull);
+    });
+
+    test(
+      '🔴 놓기와 끝 행 사이에 꺼짐 = live 의 비상 복구(같은 결정)로 잇는다 · 다른 결정 · 다른 기기 = 쓰기 0',
+      () async {
+        expect((await restore()).code, isNull);
+        final Database l = openLocalLedger(newDir.path, RunMode.live);
+        try {
+          final Database crashed = freshSim();
+          final SqliteX1EmergencyStore store = SqliteX1EmergencyStore(crashed);
+          store.settleRestored(l, deviceId: 'dev-else');
+          expect(restoredRows(crashed), isEmpty);
+          store.settleRestored(l, deviceId: _new);
+          store.settleRestored(l, deviceId: _new);
+          expect(restoredRows(crashed), <Object?>['$_run:RESTORED']);
+          expect(
+            crashed.select(
+              'SELECT ingested_at FROM command_inbox WHERE kind = ?',
+              <Object?>[kX1EmergencyRestoredKind],
+            ).single['ingested_at'],
+            _t5.toIso8601String(),
+          );
+          // 그 뒤의 새 회수 판(다른 결정)은 이 live 로 닫히지 않는다.
+          store
+            ..recordRevoked(
+              runId: 'rec-2026-11-04-1',
+              decisionId: 'X1EMG-cmd-2',
+              operatorEpoch: _epoch + 2,
+              revokedAtUtc: _t5,
+              newCodeHash: 'x',
+            )
+            ..settleRestored(l, deviceId: _new);
+          expect(store.openRun()!.runId, 'rec-2026-11-04-1');
+        } finally {
+          l.close();
+        }
+      },
+    );
   });
 
   group('⑦ 복구 시작 선언 갈래', () {

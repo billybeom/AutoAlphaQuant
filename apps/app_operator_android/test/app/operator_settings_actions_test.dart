@@ -86,6 +86,7 @@ void main() {
   late http.Response Function() token;
   late http.Response Function() balance;
   late OperatorSettingsActions acts;
+  late int keysStored;
 
   setUp(() {
     vault = MemorySecretVault();
@@ -100,6 +101,7 @@ void main() {
       );
     handoff.attach(KisKeySet.paper, src);
     paths = <String>[];
+    keysStored = 0;
     token = () => _json(<String, Object>{
       'access_token': 'eyFAKE-TOKEN',
       'token_type': 'Bearer',
@@ -129,6 +131,7 @@ void main() {
         gate: KisRateGate(Duration.zero, sleep: (_) async {}),
       ),
       clock: FakeClock(kst(2026, 12, 22, 9, 30)),
+      keysStored: () => keysStored++,
     );
   });
 
@@ -163,6 +166,25 @@ void main() {
     expect(c.accountNo, '12345678');
     expect(src.cleared, 1);
     expect(await acts.watch(r.actionRunId).single, r);
+  });
+
+  test('🔴 531 — 금고에 저장했을 때만 알린다(거절 · 다시 검증 = 0)', () async {
+    balance = () => _json(<String, String>{'rt_cd': '1', 'msg_cd': 'X'});
+    await verify();
+    expect((await stored(), keysStored), (false, 0));
+    balance = () => _json(<String, Object>{
+      'rt_cd': '0',
+      'msg_cd': '20310000',
+      'msg1': '모의투자 조회가 완료되었습니다.',
+      'output1': <Object>[],
+      'output2': <Object>[
+        <String, String>{'prvs_rcdl_excc_amt': '10000000'},
+      ],
+    });
+    expect((await verify()).headline, CredentialVerifyText.saved);
+    expect((await stored(), keysStored), (true, 1));
+    expect((await verify()).headline, CredentialVerifyText.reverified);
+    expect(keysStored, 1);
   });
 
   test('🔴 칸 없음 · 덜 참(금고에도 키 없음) = 다른 문구(조치가 다르다) · 서버 0 · 금고 쓰기 0', () async {

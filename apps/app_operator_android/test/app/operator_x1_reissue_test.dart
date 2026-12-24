@@ -402,6 +402,25 @@ void main() {
     expect(k.value, isNotNull);
   });
 
+  test(
+    '🔴 530(R412) — 복원을 끝낸 회수 판 = 차례 없음 · 새 값을 넣어도 저장하지 않는다(망 0 · 금고 그대로)',
+    () async {
+      final OperatorRuntime rt = runtime();
+      await revoked(rt);
+      final OperatorX1Reissue x = make(rt).x;
+      expect(x.turn(), ReissueItem.kisAppKey);
+      SqliteX1EmergencyStore(
+        files.sim,
+      ).recordRestored(runId: _run, restoredAtUtc: DateTime.utc(2027, 2, 10));
+      expect(x.turn(), isNull);
+      rt.secrets.attachHealthchecks(_Hc(_api, _newPing));
+      vault.calls.clear();
+      await expectLater(x.save(ReissueItem.watchdogPingKey), throwsStateError);
+      expect(<String>[...kisCalls, ...hcCalls, ...ghCalls], isEmpty);
+      expect(vault.calls.where((String c) => c.startsWith('write:')), isEmpty);
+    },
+  );
+
   test('🔴 빈 칸 = 망 0 · 저장 0 — KIS 칸이 비어도 금고의 옛 키를 다시 확인하지 않는다', () async {
     final OperatorRuntime rt = runtime();
     await revoked(rt);

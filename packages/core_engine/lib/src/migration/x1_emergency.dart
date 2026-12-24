@@ -18,6 +18,10 @@ const String kX1EmergencyRevokeKind = 'X1_EMERGENCY_REVOKE';
 /// n = 2부터 · 덧붙이기만 · 마지막이 이김).
 const String kX1ReissueRecordKind = 'X1_REISSUE_RECORD';
 
+/// 🆕 R412(01 §8 미결 530) — sim 원장 `command_inbox.kind` — 비상 회수 한 판의 복원 끝(`command_id` = `{run_id}:RESTORED`) — 이 행이 있는 판은
+/// 닫혔다: 같은 폰의 다음 비상이 새 카드 · 새 회수 · 새 재발급으로 시작된다.
+const String kX1EmergencyRestoredKind = 'X1_EMERGENCY_RESTORED';
+
 /// 🔴 재발급 적용 항목(KIS 앱키는 [ReissueChecklist.start] 가 늘 넣는다) — 이 앱이 값을 쥐거나 로그인하는 서비스만.
 ///
 /// 감시 핑 키 = 바깥 감시 healthchecks(`healthchecks.ping_key` · 온보딩 o_10 필수) · Supabase 로그인 = 리스 · 신뢰 시각(o_07 필수 ·

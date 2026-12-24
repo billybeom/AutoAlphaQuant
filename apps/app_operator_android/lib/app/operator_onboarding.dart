@@ -547,6 +547,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     }
     bool emergency;
     try {
+      // 🔵 복원을 끝낸 판도 센다(R412) — 남은 단계가 있는 동안 «비상 이전 이어 하기»가 사라지면 안 된다.
       emergency = SqliteX1EmergencyStore(_db).latest() != null;
     } on FormatException {
       // 기록은 있는데 꼴이 깨졌다 — 이어 하기 링크를 주고 X1 화면이 깨짐을 말한다.

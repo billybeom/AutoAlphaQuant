@@ -215,7 +215,11 @@ class OperatorSettingsActions implements SettingsActions {
     this.healthchecks,
     this.github,
     this.githubRepo,
+    this.keysStored,
   });
+
+  /// 🆕 R412(01 §69 · 미결 531) — 증권사 키를 금고에 저장한 뒤 한 번(X1 복구 화면이 다시 센다 · 없음 = 알림 0).
+  final void Function()? keysStored;
 
   /// 🆕 R307 — o_10 · o_09 healthchecks 흐름(없음 = 구현 없음).
   final HealthchecksOnboarding? healthchecks;
@@ -971,6 +975,7 @@ class OperatorSettingsActions implements SettingsActions {
     }
     secrets.clearAfterSave(set);
     _progress(set, StepState.verified, null);
+    keysStored?.call();
     return _result(id, UiLevel.ok, CredentialVerifyText.saved);
   }
 

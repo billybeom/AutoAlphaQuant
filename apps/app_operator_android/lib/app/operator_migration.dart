@@ -23,6 +23,10 @@
 //    화면 행 · 재발급 칸 차례 · 430 금고 확인이 보는 규칙 하나 · 기록 = 덧붙이기만).
 // 🆕 R407(미결 375 ⓐ) — 새 폰 갭 재구성 = 런타임 `gapRebuild`(`engine/gap_rebuild_wiring.dart` · 증권사 조회만 · 주문 0) · 어긋남 = 첫 글자 +
 //    화면 종목 줄 · 조회 실패 = 던짐(끝 0) · 조립 없음 = 막힘 문장.
+// 🆕 R412(미결 530) — 복원을 끝낸 회수 판 = 닫힘(`openRun` null): 같은 폰의 원장이 또 손상돼도 비상을 처음부터 다시 시작한다(새 카드 · 새
+//    회수 앞 지문 · 새 재발급) · 끝 행 앞에서 꺼진 판 = 다음 복구 단계 앞에서 잇는다.
+// 🆕 R412(01 §69 · 미결 531) — 새 폰 «빈 기간 다시 계산» 앞에 이 폰 금고의 실전 키(모드 세트 + 설정의 계좌별 세트)를 세어 없는 세트 이름을
+//    화면에 넘긴다([x1MissingLiveKeys] · 읽을 때마다 뒤에서 · 키 저장 직후 · 금고 못 읽음 = 앞 판정 그대로 — 막지 않는다).
 // 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원(백업 바이트 D9) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
@@ -35,7 +39,11 @@ import 'dart:io' show Directory, File;
 import 'dart:math' show Random;
 
 import 'package:broker_gateway/broker_gateway.dart'
-    show KisCredentialSlots, KisKeySet;
+    show
+        KisCredentialSlots,
+        KisCredentialsStored,
+        KisKeySet,
+        readKisCredentials;
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -67,6 +75,8 @@ import 'package:data_sync/data_sync.dart'
         GithubArchiveRemote,
         HealthchecksClient,
         LedgerOpenRefusal,
+        OpsConfigRead,
+        OpsConfigReady,
         SqliteRecoveryGate,
         SqliteX1EmergencyRestorer,
         SqliteX1EmergencyStore,
@@ -74,6 +84,8 @@ import 'package:data_sync/data_sync.dart'
         SqliteX1Screens,
         SupabaseX1Emergency,
         X1EmergencyRestoreResult,
+        currentP0sOpsConfig,
+        gapRebuildDoneOf,
         kX1WatchedTables,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -89,10 +101,12 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1PlanWizardVm,
         X1RecoveryVm,
         X1RestoreResultCodes;
-import 'package:flutter/foundation.dart' show Listenable, setEquals;
+import 'package:flutter/foundation.dart'
+    show Listenable, ValueNotifier, setEquals;
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import '../engine/kis_sessions.dart' show liveAccountKeyOf;
 import '../engine/ledger_files.dart' show LedgerOpenRefused;
 import 'operator_archive.dart'
     show OperatorArchiveRemoteOf, operatorArchiveRemote;
@@ -214,6 +228,29 @@ Future<Set<ReissueItem>> x1StaleReissues(
 /// 🆕 R377 — 바뀐 항목을 화면에 알린다(같으면 알림 0).
 void x1PutStaleReissues(OperatorRuntime rt, Set<ReissueItem> next) {
   if (!setEquals(rt.x1ReissueStale.value, next)) rt.x1ReissueStale.value = next;
+}
+
+/// 🆕 R412(01 §69 K551 · 미결 531) — 복원한 [live] 의 «빈 기간 다시 계산»이 쓰는 실전 키 세트 중 이 폰 금고에 온전히 없는 것(와이어
+/// 이름 · 필요한 것 = 위탁(모드 세트) + 실전 개시 설정의 계좌별 세트 — 계좌 브로커 조립과 같은 [liveAccountKeyOf]).
+/// 복구 없음 · 다시 계산을 끝냄 · 실행기 · 금고 · 기기 id 없음 · 설정 없음 = 빈 집합(금고를 읽지 않는다) · 🔴 금고 못 읽음 = 던진다.
+Future<Set<String>> x1MissingLiveKeys(OperatorRuntime rt, Database live) async {
+  final SecretVault? vault = rt.vault;
+  final String? device = rt.deviceId;
+  if (vault == null || device == null || rt.gapRebuild == null) {
+    return const <String>{};
+  }
+  if (gapRebuildDoneOf(live, device)) return const <String>{};
+  final OpsConfigRead cfg = currentP0sOpsConfig(live, RunMode.live);
+  if (cfg is! OpsConfigReady) return const <String>{};
+  final Set<KisKeySet> need = <KisKeySet>{
+    KisKeySet.live,
+    for (final String alias in cfg.config.human.accountByStrategy.values)
+      ?liveAccountKeyOf(alias)?.set,
+  };
+  return <String>{
+    for (final KisKeySet s in need)
+      if (await readKisCredentials(vault, s) is! KisCredentialsStored) s.wire,
+  };
 }
 
 /// 🆕 D9g2(R361 GH2 · GH4) — 지문 칸이 있는 재발급 항목 모두의 지금 금고 지문 → 스냅숏(표식 폴더 없음 = 두지 않는다 — 재발급 =
@@ -423,7 +460,7 @@ class OperatorMigrationRepository implements MigrationRepository {
     Future<void> restale() async {
       try {
         final String? run = SqliteX1EmergencyStore(_rt.files.sim)
-            .latest()
+            .openRun()
             ?.runId;
         if (run == null) return;
         x1PutStaleReissues(_rt, await x1StaleReissues(_rt, run));
@@ -432,9 +469,22 @@ class OperatorMigrationRepository implements MigrationRepository {
       }
     }
 
+    // 🆕 R412(미결 531) — 복원 뒤 화면만: 읽을 때마다 금고의 실전 키를 뒤에서 다시 세고, 달라졌을 때만 알린다(→ 다시 읽기).
+    //    금고 못 읽음 = 앞 판정 그대로(없다고 지어내지 않는다 — 단계는 제 조회에서 실패한다).
+    Future<void> recount(Database db) async {
+      try {
+        final Set<String> next = await x1MissingLiveKeys(_rt, db);
+        final ValueNotifier<Set<String>> v = _rt.x1KeysMissing;
+        if (!setEquals(v.value, next)) v.value = next;
+      } on Object {
+        return;
+      }
+    }
+
     X1RecoveryVm read() {
       final ({Database? db, LedgerOpenRefused? refused}) l = live();
       if (kind == MigrationKind.emergency && l.db == null) unawaited(restale());
+      if (l.db case final Database db) unawaited(recount(db));
       final LedgerOpenRefused? refused = l.refused;
       final bool damaged = refused != null && _damagedLive(refused);
       return SqliteX1Screens(
@@ -452,6 +502,8 @@ class OperatorMigrationRepository implements MigrationRepository {
         ladder: _rt.operations?.resumeLadder,
         // 🆕 R407(375 ⓐ) — 증권사 체결 조회 조립.
         gapRunnable: _rt.gapRebuild != null,
+        // 🆕 R412(미결 531) — 이 폰에 없는 실전 키(세트 이름만).
+        gapKeysMissing: _rt.x1KeysMissing.value,
         goldenRunnable: _rt.golden != null,
         biometricRunnable: _rt.biometricSign != null,
         // 🆕 E16t3c — 비상 앞쪽 기록(sim) · 펜싱 설정(운영 설정 잠정 값).
@@ -492,6 +544,8 @@ class OperatorMigrationRepository implements MigrationRepository {
         receive?.received,
         _rt.x1EmergencyRestored,
         _rt.x1ReissueStale,
+        _rt.x1KeysMissing,
+        _rt.kisKeysStored,
       ]),
     );
   }
@@ -660,9 +714,9 @@ class OperatorMigrationActions {
       }
     }
     final String decisionId = 'X1EMG-$run';
-    // 🆕 D9g2(R361 GH2) — 회수가 아직 없을 때만(회수 판이 있으면 흐름이 `X1_RUN_EXISTS` · 스냅숏을 덮지 않는다) 회수 **앞** 금고
-    // 지문을 둔다 · 🔴 금고 못 읽음 · 쓰지 못함 = 던진다(회수 부름 0 · 서버 · 원장 바뀐 것 0).
-    if (SqliteX1EmergencyStore(_rt.files.sim).latest() == null) {
+    // 🆕 D9g2(R361 GH2) — 열린 회수 판이 없을 때만(있으면 흐름이 `X1_RUN_EXISTS` · 스냅숏을 덮지 않는다) 회수 **앞** 금고 지문을 둔다 ·
+    // 🔴 금고 못 읽음 · 쓰지 못함 = 던진다(회수 부름 0 · 서버 · 원장 바뀐 것 0) · 🆕 R412(미결 530) 앞 판의 복원이 끝났으면 새 판 것으로 다시 둔다.
+    if (SqliteX1EmergencyStore(_rt.files.sim).openRun() == null) {
       await x1SnapshotPrior(_rt, decisionId);
     }
     return _result(
@@ -784,6 +838,9 @@ class OperatorMigrationActions {
       throw StateError('X1 복구: 이 기기 id · live 원장 없음');
     }
     if (step == null) throw ArgumentError.value(args, 'args', 'step 필요');
+    // 🆕 R412(미결 530) — 비상 복원이 끝 행을 남기기 앞에서 꺼졌으면 여기서 잇는다(다음 비상이 막히지 않게 · 이미 있음 = 쓰기 0).
+    SqliteX1EmergencyStore(_rt.files.sim)
+        .settleRestored(live, deviceId: device);
     final String run = _commandId(args);
     final SqliteRecoveryGate gate = SqliteRecoveryGate(
       live,

@@ -117,6 +117,7 @@ abstract class X1TicketCard with _$X1TicketCard {
 /// 🔴 받기 = [scanSlotId] · [startAction] null · [reissue] 빈 목록 / 비상 = [startAction] `x1EmergencyStart{}` · [recoveryCodeSlotId] ·
 ///    [fencing] · [reissue] 6행.
 /// 🔴 [lockedLabel] · [doneLabel] 가 non-null 이면 동작 0 · 슬롯 0. [restartLink] non-null ⇔ `X1_RECOVERY_FULL`(그때 동작 0).
+/// 🆕 v1.61(01 §69 K550 · 미결 531) — [keysLink] non-null ⇔ 복원이 끝났고 생체 인증 전(5행 · 잠김 · 끝 · RECOVERY_FULL 아님).
 @freezed
 abstract class X1RecoveryVm with _$X1RecoveryVm {
   const factory X1RecoveryVm({
@@ -157,6 +158,11 @@ abstract class X1RecoveryVm with _$X1RecoveryVm {
     /// RECOVERY_FULL → `onboardingRestart`(잔고 승계 새 시작 · 엔진 완성).
     LinkAction? restartLink,
 
+    /// 🆕 v1.61(01 §69 K550 · 미결 531) — 증권사 키 화면(`settingsCredentials`)으로 가는 링크 · 엔진 완성.
+    /// 🔴 복원한 새 폰은 생체 인증 전까지 온보딩 밖(설정 · 알림 · 배너)으로 나가지 못하는데, 빈 기간 다시 계산 · 관찰은 실전 키
+    ///    세 벌을 쓴다 — 그동안 그 화면으로 가는 길은 이 칸 하나다.
+    LinkAction? keysLink,
+
     /// 감시 창 글자 — 엔진.
     String? windowText,
 
@@ -171,7 +177,7 @@ abstract class X1RecoveryVm with _$X1RecoveryVm {
       _$X1RecoveryVmFromJson(json);
 }
 // JSON 키: headline · level · reason_code · kind_label · start_action · recovery_code_slot_id · fencing · reissue · scan_slot_id ·
-//          restore · steps · gate · restart_link · window_text · notice_text · done_label · locked_label · as_of
+//          restore · steps · gate · restart_link · keys_link · window_text · notice_text · done_label · locked_label · as_of
 
 /// 펜싱 대기 카드(비상 · 옛 리스 만료까지).
 @freezed

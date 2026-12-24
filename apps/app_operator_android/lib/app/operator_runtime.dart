@@ -163,6 +163,15 @@ class OperatorRuntime {
   final ValueNotifier<Set<ReissueItem>> x1ReissueStale =
       ValueNotifier<Set<ReissueItem>>(const <ReissueItem>{});
 
+  /// 🆕 R412(01 §69 K551 · 미결 531) — 복원한 이 폰 금고에 없는 실전 키 세트(`CredentialKindCodes` · 복구 화면이 읽을 때마다 다시 센다 ·
+  /// 🔴 세트 이름만 — 값 0 · 원장 쓰기 0).
+  final ValueNotifier<Set<String>> x1KeysMissing = ValueNotifier<Set<String>>(
+    const <String>{},
+  );
+
+  /// 🆕 R412 — 증권사 키를 금고에 저장할 때마다 하나 오른다(복구 화면이 곧바로 다시 센다 — 1분 주기를 기다리지 않는다).
+  final ValueNotifier<int> kisKeysStored = ValueNotifier<int>(0);
+
   /// 🆕 E11p3d-2(R109) — 시장 달력(감시 보드 · 엔진과 같은 동결 달력).
   final JobCalendars calendars;
 

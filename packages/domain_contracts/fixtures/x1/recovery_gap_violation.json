@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.60.0",
+    "contract_version": "1.61.0",
     "generated_at": "2026-11-21T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -27,6 +27,7 @@
       "steps": [{ "code": "RESTORED", "title": "(합성) 1 복원", "state_label": "(합성) 끝", "level": "OK", "lines": [], "block_code": null, "actions": [] }, { "code": "GAP_REBUILT", "title": "(합성) 2 빈 기간 다시 계산", "state_label": "(합성) 막힘", "level": "BLOCKED", "lines": ["(합성) 069500: 가진 것보다 많이 판 기록이 있습니다"], "block_code": "GAP_OVERSOLD", "actions": [] }, { "code": "GOLDEN_SELF_TEST", "title": "(합성) 3 계산 자가 검사", "state_label": "(합성) 대기", "level": "INFO", "lines": [], "block_code": null, "actions": [] }, { "code": "CHECKLIST_CONFIRMED", "title": "(합성) 4 확인 목록", "state_label": "(합성) 대기", "level": "INFO", "lines": [], "block_code": null, "actions": [] }, { "code": "BIOMETRIC_CONFIRMED", "title": "(합성) 5 생체 인증", "state_label": "(합성) 대기", "level": "INFO", "lines": [], "block_code": null, "actions": [] }],
       "gate": null,
       "restart_link": null,
+      "keys_link": { "label": "(합성) 증권사 키 넣기 · 확인", "deep_link": "aaq://settings/credentials" },
       "window_text": null,
       "notice_text": null,
       "done_label": null,

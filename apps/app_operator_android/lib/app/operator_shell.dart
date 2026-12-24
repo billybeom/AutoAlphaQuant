@@ -610,6 +610,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
             KisRestClient(net, c, environment: c.environment),
         clock: rt.clock,
         sim: rt.files.sim,
+        // 🆕 R412(미결 531) — X1 복구 화면이 «없는 키»를 곧바로 다시 센다.
+        keysStored: () => rt.kisKeysStored.value++,
         // 🆕 R160 — S10 무결성 자가진단 = 지금 화면이 읽는 원장.
         ledger: () => rt.view.value?.db,
         // 🆕 R167 — S10 골든벡터 셀프테스트(같은 원장에 기록).

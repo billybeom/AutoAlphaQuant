@@ -14,6 +14,7 @@
 
 import 'package:domain_contracts/domain_contracts.dart';
 
+import '../onboarding/credential_list.dart' show LiveCredentialTexts;
 import '../ops/ledger_views.dart' show kstDateText, kstMinuteText;
 import 'backup_manifest.dart' show BackupManifest;
 import 'fencing.dart' show FencingConfig, FencingVerdict, fencingVerdictOf;
@@ -403,6 +404,27 @@ abstract final class X1ScreenTexts {
   /// 🆕 R407 — 갭 재구성 차례 줄.
   static const String gapTurnLine =
       '멈춘 동안의 체결 내역을 증권사에서 받아 장부에 더합니다. 주문은 내지 않습니다.';
+
+  /// 🆕 R412(01 §69 K550 · 미결 531) — 증권사 키 화면 링크(표본 `x1/recovery_keys_missing`).
+  static const String keysLink = '증권사 키 넣기 · 확인';
+
+  /// 🆕 R412(K551) — 증권사 키 없음 머리.
+  static const String gapKeysHeadline = '증권사 키를 먼저 넣어 주세요';
+
+  /// 🆕 R412(K551) — 없는 키 이름 줄(이름 = 증권사 키 화면의 카드 제목 그대로 · 차례 = 그 화면의 카드 차례).
+  static String gapKeysLine(Set<String> missing) =>
+      '이 폰에 아직 없는 증권사 키: ${<String>[for (final String k in _liveKeyOrder)
+        if (missing.contains(k)) LiveCredentialTexts.kindLabel(k)].join(', ')}';
+
+  static const List<String> _liveKeyOrder = <String>[
+    CredentialKindCodes.kisLive,
+    CredentialKindCodes.kisIsa,
+    CredentialKindCodes.kisPension,
+  ];
+
+  /// 🆕 R412(K551) — 할 일 줄.
+  static const String gapKeysActionLine =
+      '위의 «$keysLink»에서 넣고 확인까지 마치면 여기서 이어집니다.';
 
   /// 🆕 R407 — 갭 재구성 어긋남 머리(표본 `x1/recovery_gap_violation` 에서 «(합성)»만 뺀 것).
   static const String gapViolationHeadline = '공백 동안의 체결이 맞지 않습니다';
@@ -940,6 +962,7 @@ class X1RecoveryFacts {
     this.recoveryFull = false,
     this.gapRunnable = false,
     this.gapViolations = const <GapViolation>[],
+    this.gapKeysMissing = const <String>{},
     this.goldenStates = const <String>{},
     this.gate,
     this.goldenRunnable = false,
@@ -978,6 +1001,9 @@ class X1RecoveryFacts {
 
   /// 🆕 R407 — 이 복구의 마지막 갭 재구성 어긋남(없음 · 아직 = 빈 목록).
   final List<GapViolation> gapViolations;
+
+  /// 🆕 R412(01 §69 K551 · 미결 531) — 이 폰 금고에 없는 실전 증권사 키 세트(`CredentialKindCodes` · 다 있음 · 아직 모름 = 빈 집합).
+  final Set<String> gapKeysMissing;
 
   /// 골든 단계 행 상태(`DONE` · `FAILED`).
   final Set<String> goldenStates;
@@ -1129,7 +1155,9 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
   }
   final bool act = f.lockedLabel == null;
   // 🆕 R407(375 ⓐ) — 지금 차례 = 실행기 있음 ∧ 마지막 어긋남 0.
-  final bool gapTurn = f.gapRunnable && f.gapViolations.isEmpty;
+  // 🆕 R412(01 §69 K551 · 미결 531) — 실행기가 있어도 이 폰에 실전 키가 없으면 먼저 키(어긋남보다 앞 — 키 없이는 다시 셀 수 없다).
+  final bool keysMissing = f.gapKeysMissing.isNotEmpty;
+  final bool gapTurn = f.gapRunnable && !keysMissing && f.gapViolations.isEmpty;
   final MigrationGateVerdict? g = r.gapRebuilt ? f.gate : null;
   final String? gc = g?.code;
   final bool goldenDone = f.goldenStates.contains('DONE');
@@ -1155,16 +1183,19 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
         lines: <String>[
           if (!f.gapRunnable)
             X1ScreenTexts.gapBlockedLine
-          else if (gapTurn)
+          else if (keysMissing) ...<String>[
+            X1ScreenTexts.gapKeysLine(f.gapKeysMissing),
+            X1ScreenTexts.gapKeysActionLine,
+          ] else if (gapTurn)
             X1ScreenTexts.gapTurnLine
           else
             for (final GapViolation v in f.gapViolations)
               X1ScreenTexts.gapViolationLine(v),
         ],
-        blockCode: f.gapRunnable
+        blockCode: f.gapRunnable && !keysMissing
             ? f.gapViolations.firstOrNull?.kind.wire
             : null,
-        action: act && f.gapRunnable
+        action: act && f.gapRunnable && !keysMissing
             ? _recoveryStep(r.runId, RecoveryStep.gapRebuilt)
             : null,
       ),
@@ -1219,6 +1250,8 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
       ? (
           !f.gapRunnable
               ? X1ScreenTexts.gapBlocked
+              : keysMissing
+              ? X1ScreenTexts.gapKeysHeadline
               : gapTurn
               ? X1ScreenTexts.gapTurnHeadline
               : X1ScreenTexts.gapViolationHeadline,
@@ -1268,6 +1301,13 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
     restore: restore,
     steps: steps,
     gate: g == null ? null : _gateCard(g),
+    // 🆕 R412(01 §69 K550 · 미결 531) — 생체 인증 전 = 온보딩 밖으로 나가지 못한다 → 키 화면으로 가는 하나뿐인 길.
+    keysLink: !act || biometricDone
+        ? null
+        : const LinkAction(
+            label: X1ScreenTexts.keysLink,
+            deepLink: AppRoutes.settingsCredentials,
+          ),
     lockedLabel: f.lockedLabel,
     asOf: asOf,
   );

@@ -35,6 +35,7 @@ const List<String> _recoveries = <String>[
   FixturePaths.x1RecoveryGapViolation,
   FixturePaths.x1RecoveryGateBiometric,
   FixturePaths.x1RecoveryGateObserving,
+  FixturePaths.x1RecoveryKeysMissing,
   FixturePaths.x1RecoveryPlanScan,
   FixturePaths.x1RecoveryRestoreRejected,
 ];
