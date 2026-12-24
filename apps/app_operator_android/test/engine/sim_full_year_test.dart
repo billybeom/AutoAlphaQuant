@@ -1173,15 +1173,15 @@ void main() {
         now: () => expect(p.orders("strategy_id = 'P0S_A'"), isEmpty),
       );
       // 미결 515 — 폰은 켜져 있었는데 시세가 빈 날마다 «재개» 알림이 함께 쌓인다.
+      // 그 달에 살 것을 다 샀으므로 «매매 멈춤»은 없다(R405 · 미결 514).
       expect(alerts(p), <String, int>{
         '2027-06 DEFENSIVE_FLOOR_BREACHED': 1,
         '2027-08 DATA_SOURCE_DOWN': 5,
         '2027-08 RESUME_DATA_GAP': 5,
-        '2027-08 RESUME_TRADING_HALTED': 2,
-        '2027-08 RESUME_COMPLETED': 3,
+        '2027-08 RESUME_COMPLETED': 5,
         '2027-09 DATA_SOURCE_DOWN': 2,
         '2027-09 RESUME_DATA_GAP': 1,
-        '2027-09 RESUME_TRADING_HALTED': 1,
+        '2027-09 RESUME_COMPLETED': 1,
         '2027-10 RESUME_COMPLETED': 3,
         '2027-10 RESUME_DATA_GAP': 3,
         '2027-10 DATA_SOURCE_DOWN': 3,
