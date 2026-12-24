@@ -941,6 +941,40 @@ void main() {
       timeout: Timeout.none,
     );
 
+    test(
+      '🔴 하루를 통째로(계획 앞부터) 꺼 두면 다음 날 09:10 에 그날 금액으로 한 벌이 나간다(미결 502)',
+      () async {
+        final _Phone p = await opened();
+        await p.alarmsUntil(kst(2026, 12, 30, 21, 0));
+        await p.offUntil(kst(2027, 1, 5, 6, 30));
+        await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+        expect(p.plans().keys, <String>['REBAL-2026-12-30']);
+        expect(planStates(p), <String>['DONE']);
+        expect(heads(p.orders()), firstOrdersOn('2027-01-05'));
+        expect(p.orders(), everyElement(endsWith(' FILLED')));
+        expect(p.count('broker_orders'), 4);
+        healthy(p);
+      },
+      timeout: Timeout.none,
+    );
+
+    test(
+      '🔴 그날 주문 시간이 지나(15:30) 켜지면 마감 회차에서 세우지 않고 다음 날 아침에 그날 금액으로 세운다',
+      () async {
+        final _Phone p = await opened();
+        await p.alarmsUntil(kst(2026, 12, 30, 21, 0));
+        await p.offUntil(kst(2027, 1, 5, 15, 30));
+        await p.alarmsUntil(kst(2027, 1, 5, 21, 0));
+        expect(p.plans(), isEmpty);
+        await p.alarmsUntil(kst(2027, 1, 8, 16, 0));
+        expect(p.plans().keys, <String>['REBAL-2026-12-30']);
+        expect(heads(p.orders()), firstOrdersOn('2027-01-06'));
+        expect(p.count('broker_orders'), 4);
+        healthy(p);
+      },
+      timeout: Timeout.none,
+    );
+
     test('🔴 주문 뒤 이틀(01-06 아침까지) 꺼져도 같다', () async {
       final _Phone p = await opened();
       await p.alarmsUntil(kst(2027, 1, 4, 9, 30));

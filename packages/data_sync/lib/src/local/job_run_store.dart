@@ -70,14 +70,15 @@ class SqliteJobRunLog implements JobRunLog {
     );
   }
 
-  /// [job] 의 마지막 성공 세션일(SUCCESS · LATE) — 없으면 null.
-  TradeDate? lastSuccessSession(String job) {
+  /// [job] 의 마지막 성공 세션일(SUCCESS · LATE · [through] 이하만 — 비우면 전부) — 없으면 null.
+  TradeDate? lastSuccessSession(String job, {TradeDate? through}) {
     final List<String> c = _checksOf(job);
     final ResultSet rs = _db.select(
       'SELECT MAX(session_day) AS d FROM job_run '
       'WHERE check_name IN (?, ?, ?, ?) '
-      'AND status IN (${_wires((JobRunStatus s) => s.succeeded)})',
-      c,
+      'AND status IN (${_wires((JobRunStatus s) => s.succeeded)}) '
+      'AND session_day <= ?',
+      <Object?>[...c, through?.yyyyMmDd ?? '9999-12-31'],
     );
     final Object? d = rs.first['d'];
     return d == null ? null : TradeDate(d as String);

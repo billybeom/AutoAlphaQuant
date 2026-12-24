@@ -471,7 +471,7 @@ void main() {
     },
   );
 
-  test('🔴 R381 — 시세가 아닌 까닭의 실패에는 «시세를 받지 못했다»를 내지 않는다', () async {
+  test('🔴 R409 — 시세가 아닌 까닭의 실패 = «제때 실행되지 않았다»(«시세를 받지 못했다»가 아니다)', () async {
     openSim();
     final SqliteMarketStore store = SqliteMarketStore(files.sim);
     PriceBar bar(String day) => PriceBar(
@@ -506,6 +506,6 @@ void main() {
     expect(r.status, JobStatus.failed);
     expect(r.error, isA<MonthlyRebalanceError>());
     expect('${r.error}', contains('귀속 불가 보유: P0S_X'));
-    expect(alerts(), isEmpty);
+    expect(alerts(), <String>['sim-auto-monthly_rebalance WATCHDOG_LATE']);
   });
 }

@@ -57,6 +57,7 @@ void main() {
   ResumeJob job({
     OperatingMode op = OperatingMode.autoTrade,
     Map<String, String> accounts = const <String, String>{},
+    Future<Set<String>> Function(TradeDate monthEnd, TradeDate today)? missed,
   }) => ResumeJob(
     db,
     runMode: runMode,
@@ -70,6 +71,7 @@ void main() {
     lease: lease,
     reevaluator: reeval,
     ladder: ResumeLadder.defaults,
+    planMissedMonthEnd: missed,
     recheckDelay: Duration.zero,
     sleep: (Duration d) async {},
   );
@@ -452,6 +454,37 @@ void main() {
     expect(r.flagReleased, isFalse);
   });
 
+  // 매수 주문이 막혀 있는 상태들(재판정 · 놓친 계획이 기다려야 하는 까닭).
+  final List<(String, void Function())> blocks = <(String, void Function())>[
+    (
+      '차단 표시',
+      () => db.execute(
+        "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', 'x', 'y')",
+      ),
+    ),
+    ('리스 무효', () => lease.verdict = LeaseVerdict.invalid),
+    (
+      '킬스위치',
+      () => db.execute(
+        "INSERT INTO kill_switch_state(id, activated_at, activated_by) VALUES (1, 'x', 'user')",
+      ),
+    ),
+    (
+      '차단기 정지 STOPPED: 사람이 풀 때까지',
+      () => db.execute(
+        'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, '
+        "drawdown, mode, breaker_level) VALUES ('2026-11-02', 1, 1, 0, 1, 0, 'SIM_INTERNAL', 'STOPPED')",
+      ),
+    ),
+    (
+      '이탈 저널 미작성(그날 다시 판정)',
+      () => db.execute(
+        'INSERT INTO decision_journal(journal_id, trade_date, strategy_id, signal_value, action_taken, is_deviation, '
+        "created_at) VALUES ('j1', '2026-11-02', 'x', '{}', '{}', 1, 'x')",
+      ),
+    ),
+  ];
+
   group('🆕 R384(미결 488) — 막혀서 한 건도 못 나간 월말 계획을 풀린 날 다시 계산한다', () {
     const TradeDate d1 = TradeDate('2026-11-02'); // 첫 집행일(월)
     const TradeDate d2 = TradeDate('2026-11-03');
@@ -557,36 +590,7 @@ void main() {
       expect(count("decision_log WHERE kind = 'RESUME'"), 0);
     });
 
-    for (final (String name, void Function() block)
-        in <(String, void Function())>[
-          (
-            '차단 표시',
-            () => db.execute(
-              "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', 'x', 'y')",
-            ),
-          ),
-          ('리스 무효', () => lease.verdict = LeaseVerdict.invalid),
-          (
-            '킬스위치',
-            () => db.execute(
-              "INSERT INTO kill_switch_state(id, activated_at, activated_by) VALUES (1, 'x', 'user')",
-            ),
-          ),
-          (
-            '차단기 정지 STOPPED: 사람이 풀 때까지',
-            () => db.execute(
-              'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, '
-              "drawdown, mode, breaker_level) VALUES ('2026-11-02', 1, 1, 0, 1, 0, 'SIM_INTERNAL', 'STOPPED')",
-            ),
-          ),
-          (
-            '이탈 저널 미작성(그날 다시 판정)',
-            () => db.execute(
-              'INSERT INTO decision_journal(journal_id, trade_date, strategy_id, signal_value, action_taken, is_deviation, '
-              "created_at) VALUES ('j1', '2026-11-02', 'x', '{}', '{}', 1, 'x')",
-            ),
-          ),
-        ]) {
+    for (final (String name, void Function() block) in blocks) {
       test('🔴 아직 막혀 있으면($name) 다시 계산하지 않고 기다린다', () async {
         await blockedPlan();
         block();
@@ -947,6 +951,245 @@ void main() {
       await job().run(_today);
       expect(status('1'), 'EXPIRED');
       expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
+    });
+  });
+
+  group('🆕 R409(미결 502) — 계획 날을 놓친 월말 계획을 그날 금액으로 세운다', () {
+    const TradeDate m = TradeDate('2026-10-30'); // 10월 마지막 세션(금)
+    const TradeDate d1 = TradeDate('2026-11-02'); // 계획 날(월)
+    const TradeDate d2 = TradeDate('2026-11-03');
+    const TradeDate d3 = TradeDate('2026-11-04');
+    const TradeDate d4 = TradeDate('2026-11-05');
+    late List<(TradeDate, TradeDate)> calls;
+    late List<(int, bool)> atCall; // 세우는 순간 — 재개 회차 수 · 매매 정지 표시
+    Exception? failure;
+    late Set<String> planAlerts;
+
+    setUp(() {
+      planAlerts = <String>{};
+      calls = <(TradeDate, TradeDate)>[];
+      atCall = <(int, bool)>[];
+      failure = null;
+    });
+
+    Future<ResumeJobReport> go(
+      TradeDate today, {
+      OperatingMode op = OperatingMode.autoTrade,
+    }) => job(
+      op: op,
+      missed: (TradeDate monthEnd, TradeDate t) async {
+        calls.add((monthEnd, t));
+        atCall.add((
+          db.select('SELECT COUNT(*) AS n FROM resume_run').single['n']! as int,
+          flag(),
+        ));
+        if (failure case final Exception e) throw e;
+        return planAlerts;
+      },
+    ).run(today);
+
+    // 월말까지 돌던 원장 — 평가는 [more] 까지 남고 이번 달 계획은 없다.
+    Future<void> alive([List<TradeDate> more = const <TradeDate>[d1]]) async {
+      await lastSuccess(m.yyyyMmDd);
+      for (final TradeDate d in more) {
+        await lastSuccess(d.yyyyMmDd);
+      }
+    }
+
+    // 이번 달 계획 행(값은 최소) — [exec] 날 금액으로 세웠다.
+    void planned(TradeDate exec, {bool late = true}) {
+      monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+      db.execute(
+        'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+        "VALUES ('REBAL-2026-10-30', 'REBALANCE', 'x', '2026-10-30', '2026-11-30', '{}', ?, 'c')",
+        <Object?>[
+          jsonEncode(<String, Object?>{
+            'targets': <Object?>[],
+            'execution_day': exec.yyyyMmDd,
+            if (late) 'valuation_day': d1.yyyyMmDd,
+          }),
+        ],
+      );
+    }
+
+    test('🔴 켜져 있었는데 계획이 서지 않은 다음 세션 = 세운다 · 재개 회차 · 알림 0', () async {
+      await alive();
+      final ResumeJobReport r = await go(d2);
+      expect(calls, <(TradeDate, TradeDate)>[(m, d2)]);
+      expect(r.resumeRunId, isNull);
+      expect(r.alerts, isEmpty);
+    });
+
+    test('세운 계획이 낸 알림(금융소득 상한)을 버리지 않는다', () async {
+      await alive();
+      planAlerts = <String>{AlertCodes.financialIncomeCapExceeded};
+      expect((await go(d2)).alerts, planAlerts);
+    });
+
+    test('🔴 하루 꺼져 있었으면 재개 회차를 마친 뒤(매매 정지 표시가 내려간 뒤) 세운다', () async {
+      await alive(const <TradeDate>[]);
+      final ResumeJobReport r = await go(d2);
+      expect((r.gapTradingDays, r.flagReleased), (1, true));
+      expect(calls, <(TradeDate, TradeDate)>[(m, d2)]);
+      expect(atCall, <(int, bool)>[(1, false)]);
+      expect(r.alerts, contains(kResumeCompletedAlertCode));
+      expect(r.alerts, isNot(contains(AlertCodes.watchdogLate)));
+    });
+
+    test('계획 날 당일은 그날 잡의 몫이다 · 거래일 2일까지 세운다', () async {
+      await alive(const <TradeDate>[]);
+      expect((await go(d1)).alerts, isEmpty);
+      expect(calls, isEmpty);
+      await lastSuccess(d1.yyyyMmDd);
+      await lastSuccess(d2.yyyyMmDd);
+      await go(d3);
+      expect(calls, <(TradeDate, TradeDate)>[(m, d3)]);
+    });
+
+    test('🔴 사흘째부터는 세우지 않고 «제때 실행되지 않았다»를 한 번만 말한다', () async {
+      await alive(const <TradeDate>[d1, d2, d3]);
+      final ResumeJobReport r = await go(d4);
+      expect(calls, isEmpty);
+      expect(r.alerts, <String>{AlertCodes.watchdogLate});
+      await SqliteAlertSink(
+        db,
+        clock: _Clock(),
+      ).emit(kResumeAlertSource, r.alerts);
+      expect((await go(d4)).alerts, isEmpty);
+    });
+
+    test('🔴 실패 = 까닭에 맞는 알림 · 다음 회차가 다시 · 다른 주문은 막지 않는다', () async {
+      await alive();
+      failure = const MonthEndDataGapError('종가 없음');
+      expect((await go(d2)).alerts, <String>{AlertCodes.dataSourceDown});
+      failure = const MonthlyRebalanceError('현금 조회 실패');
+      expect((await go(d2)).alerts, <String>{AlertCodes.watchdogLate});
+      expect(flag(), isFalse);
+      failure = null;
+      expect((await go(d2)).alerts, isEmpty);
+      expect(calls, hasLength(3));
+    });
+
+    test('이미 있는 계획 = 다시 세우지 않는다 · 사흘째에도 말하지 않는다', () async {
+      await alive();
+      planned(d1, late: false);
+      expect((await go(d2)).alerts, isEmpty);
+      await lastSuccess(d2.yyyyMmDd);
+      await lastSuccess(d3.yyyyMmDd);
+      expect((await go(d4)).alerts, isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    test('🔴 월말 잡이 일부러 세우지 않은 달(차단기 정지) = 세우지 않고 말하지도 않는다', () async {
+      await alive();
+      await SqliteJobRunLog(db).record(
+        JobRunEntry(
+          rid: 'rid-monthly',
+          checkName: 'sim-auto-monthly_rebalance',
+          sessionDay: m,
+          startedAtUtc: _now,
+          finishedAtUtc: _now,
+          status: JobRunStatus.success,
+        ),
+      );
+      expect((await go(d2)).alerts, isEmpty);
+      await lastSuccess(d2.yyyyMmDd);
+      await lastSuccess(d3.yyyyMmDd);
+      expect((await go(d4)).alerts, isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    test('🔴 월말 뒤에 시작한 원장 = 첫 계획은 다음 월말(R85 AA6)', () async {
+      await lastSuccess(d1.yyyyMmDd);
+      expect((await go(d2)).alerts, isEmpty);
+      await lastSuccess(d3.yyyyMmDd);
+      expect((await go(d4)).alerts, isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    test('안내 모드 · 세울 길을 주지 않은 회차(15:45 마감) = 하지 않는다', () async {
+      await alive();
+      await go(d2, op: OperatingMode.advisory);
+      expect((await job().run(d2)).alerts, isEmpty);
+      await lastSuccess(d2.yyyyMmDd);
+      await lastSuccess(d3.yyyyMmDd);
+      expect((await job().run(d4)).alerts, isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    for (final (String name, void Function() block) in blocks) {
+      test('🔴 매수가 막혀 있으면($name) 세우지 않고 기다린다', () async {
+        await alive();
+        block();
+        expect((await go(d2)).alerts, isEmpty);
+        expect(calls, isEmpty);
+      });
+    }
+
+    // 재개 회차가 있든(하루 꺼짐 — 매매를 멈춰 둔 채 끝난다) 없든(켜져 있었다 — 멈춤 표시 0) 같다.
+    for (final bool wasOff in <bool>[true, false]) {
+      test(
+        '🔴 결과 모르는 주문이 있으면 세우지 않는다(${wasOff ? '하루 꺼짐' : '켜져 있었음'})',
+        () async {
+          db.close();
+          dir.deleteSync(recursive: true);
+          dir.createSync();
+          open(RunMode.live);
+          await alive(<TradeDate>[if (!wasOff) d1]);
+          db.execute(
+            'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+            'decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES '
+            "('u1', 'ku1', 'x', '2026-10-29', 'KR', 'main', ?, 'X-1@2026-10-29', '0085P0', 'BUY', 'LIMIT', 1, 'UNKNOWN', "
+            "'c', 'x', 'LIVE')",
+            <Object?>[P0sStrategyIds.sleeveC],
+          );
+          final ResumeJobReport r = await go(d2);
+          expect(r.resumeRunId == null, !wasOff);
+          expect(flag(), wasOff);
+          expect(calls, isEmpty);
+        },
+      );
+    }
+
+    test('🔴 앞 세션에 실효된 주문이 있으면(오늘 이월이 나간다) 다음 세션으로 미룬다', () async {
+      await alive();
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES '
+        "('e1', 'ke1', 'x', '2026-11-02', 'KR', 'main', ?, 'DEP-2026-11@2026-11-02', '411060', 'BUY', 'LIMIT', 1, "
+        "'EXPIRED', 'c', 'x', ?)",
+        <Object?>[P0sStrategyIds.deposit, runMode.wire],
+      );
+      expect((await go(d2)).alerts, isEmpty);
+      expect(calls, isEmpty);
+      await lastSuccess(d2.yyyyMmDd);
+      await go(d3);
+      expect(calls, <(TradeDate, TradeDate)>[(m, d3)]);
+    });
+
+    test('제때 세운 계획은 예전 그대로 — 계획 날의 재개가 다시 본다', () async {
+      await lastSuccess('2026-10-29');
+      planned(d1, late: false);
+      await go(d1);
+      expect(reeval.calls, <(String, TradeDate)>[
+        ('PW-MONTH-END-2026-10-30', d1),
+      ]);
+      expect(calls, isEmpty);
+    });
+
+    test('🔴 오늘 금액으로 세운 계획은 그날 다시 갈음하지 않는다 · 다음 날은 한다 — 이중 주문 0', () async {
+      await alive(const <TradeDate>[]);
+      planned(d2);
+      await go(d2);
+      expect(reeval.calls, isEmpty);
+      expect(
+        db.select('SELECT state FROM planned_work').single['state'],
+        'PLANNED',
+      );
+      await go(d3);
+      expect(reeval.calls, <(String, TradeDate)>[
+        ('PW-MONTH-END-2026-10-30', d3),
+      ]);
     });
   });
 

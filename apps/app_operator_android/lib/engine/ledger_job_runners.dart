@@ -277,12 +277,17 @@ JobRunner seasonalARunner(JobContext c, JobParts p) =>
         });
 
 /// `monthly_rebalance`(월말 다음 KR 세션 08:00 · 세션일 = 월말) — 연금 계좌 = B 전략의 계좌.
-/// 🆕 R381(미결 481 · 482) — 🔴 시세가 비어 계획을 세우지 못하면 회차 실패 + `DATA_SOURCE_DOWN`(P1 · R23 D4 · 하루 한 건). 다른 까닭의
-/// 실패는 그대로 회차 실패만.
+/// 🆕 R381(미결 481 · 482) — 🔴 시세가 비어 계획을 세우지 못하면 회차 실패 + `DATA_SOURCE_DOWN`(P1 · R23 D4 · 하루 한 건).
+/// 🆕 R409(미결 483 ⓐ) — 다른 까닭의 실패(현금 조회 실패 등)는 `WATCHDOG_LATE`(P1 «자동 작업이 제때 실행되지 않았습니다» · 하루 한 건) — 이 잡은
+/// 바깥 감시에 없어(`kWatchdogSpecExcluded`) 여기서 말하지 않으면 아무도 말하지 않는다.
 JobRunner monthlyRebalanceRunner(JobContext c, JobParts p) =>
     (JobOccurrence o) =>
         runOccurrence<MonthlyRebalanceReport>(c, o, (TradeDate monthEnd) async {
           final P0sOpsConfig cfg = opsConfigOf(c);
+          Future<void> say(String code) => c.alerts.emit(
+            watchdogCheckName(c.runMode, c.operatingMode, o.spec.job),
+            <String>{code},
+          );
           try {
             final MonthlyRebalanceReport r = await monthlyRebalanceJobOf(
               c,
@@ -292,10 +297,10 @@ JobRunner monthlyRebalanceRunner(JobContext c, JobParts p) =>
             ).run(monthEnd);
             return JobBody<MonthlyRebalanceReport>(r, alerts: r.alerts);
           } on MonthEndDataGapError {
-            await c.alerts.emit(
-              watchdogCheckName(c.runMode, c.operatingMode, o.spec.job),
-              const <String>{AlertCodes.dataSourceDown},
-            );
+            await say(AlertCodes.dataSourceDown);
+            rethrow;
+          } on Object {
+            await say(AlertCodes.watchdogLate);
             rethrow;
           }
         });

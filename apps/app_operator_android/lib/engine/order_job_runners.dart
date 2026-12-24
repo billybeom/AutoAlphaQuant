@@ -23,6 +23,7 @@ import 'package:core_engine/core_engine.dart'
         kResumeAlertSource;
 import 'package:data_sync/data_sync.dart'
     show
+        MonthlyRebalanceJob,
         ResumeJob,
         ResumeJobReport,
         SeasonalTargetSource,
@@ -143,6 +144,7 @@ KrOrderJobs orderJobsOf(
   final ResumeLadder ladder =
       c.operations?.resumeLadder ??
       (throw JobNotAssembled(job, const <String>['operations.resume']));
+  final MonthlyRebalanceJob monthly = monthlyRebalanceJobOf(c, p, cfg, brokers);
   final ResumeJob resume = ResumeJob(
     c.db,
     runMode: c.runMode,
@@ -154,13 +156,15 @@ KrOrderJobs orderJobsOf(
     accountByStrategy: cfg.human.accountByStrategy,
     fillCosts: cfg.fillCosts,
     lease: lease,
-    reevaluator: SqliteResumeReevaluator(
-      c.db,
-      monthly: monthlyRebalanceJobOf(c, p, cfg, brokers),
-      carry: ledger,
-    ),
+    reevaluator: SqliteResumeReevaluator(c.db, monthly: monthly, carry: ledger),
     ladder: ladder,
     backupGapDays: x1.backupGapDays(),
+    // 🆕 R409(미결 502) — 놓친 월말 계획을 그날 금액으로 세운다. 🔴 15:45 마감 앞에서는 세우지 않는다(그날 주문이 이미 지나, 하루 묵은
+    //    금액이 다음 날 나간다 — 다음 날 아침에 세운다).
+    planMissedMonthEnd: job == 'kr_order_close'
+        ? null
+        : (TradeDate monthEnd, TradeDate today) async =>
+              (await monthly.run(monthEnd, executionDay: today)).alerts,
   );
   return KrOrderJobs(
     ledger: ledger,
