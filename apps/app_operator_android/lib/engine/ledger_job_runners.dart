@@ -247,6 +247,8 @@ JobRunner equitySnapshotRunner(JobContext c, JobParts p) =>
           final EquitySnapshotReport r = await EquitySnapshotJob(
             c.db,
             cash: cashBrokersOf(c, p, cfg, 'equity_snapshot'),
+            // 🆕 R404(미결 504) — 결과 모르는 주문이 있으면 계좌별 보유를 맞춰 본다.
+            accountByStrategy: cfg.human.accountByStrategy,
             mode: c.runMode,
             holdings: holdingsOf(c),
             clock: c.clock,

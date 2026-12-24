@@ -471,6 +471,31 @@ final class SqliteOrderLedger implements OrderPathLedger {
           TradeDate(r['trade_date'] as String),
       ];
 
+  /// 🆕 R404(01 §8 미결 504) — [day] 까지 낸 KR 주문 가운데 결과를 아직 모르는 것(저녁 평가가 본다).
+  ///
+  /// `open` = 열린 주문 수(다시 물으면 풀린다) · `unsure` = 나갔는지 · 체결됐는지 모르는 주문(UNKNOWN · SUBMITTING)의 (계좌 · 종목) —
+  /// 스스로 풀리지 않는 것이 있어 상태만으로는 언제 끝날지 말할 수 없다.
+  static ({int open, Set<(String, String)> unsure}) unsettledUpTo(
+    Database db,
+    TradeDate day,
+  ) {
+    int open = 0;
+    final Set<(String, String)> unsure = <(String, String)>{};
+    for (final Row r in db.select(
+      'SELECT account, symbol, status FROM order_intents '
+      "WHERE market = 'KR' AND trade_date <= ? AND status IN (?, ?, 'UNKNOWN', 'SUBMITTING') "
+      'ORDER BY account, symbol',
+      <Object?>[day.yyyyMmDd, ..._openCodes],
+    )) {
+      if (_openCodes.contains(r['status'])) {
+        open++;
+      } else {
+        unsure.add((r['account'] as String, r['symbol'] as String));
+      }
+    }
+    return (open: open, unsure: unsure);
+  }
+
   @override
   Future<List<OpenIntent>> openIntents(TradeDate tradeDate) async {
     final List<OpenIntent> out = <OpenIntent>[];

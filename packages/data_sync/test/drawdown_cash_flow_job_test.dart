@@ -131,7 +131,7 @@ void main() {
     }
     return EquitySnapshotJob(
       db,
-      cash: <String, OrderBroker>{
+      cash: <String, AccountBroker>{
         for (final (String a, int m) in <(String, int)>[
           ('일반', general),
           ('ISA', isa),
@@ -139,6 +139,7 @@ void main() {
         ])
           a: FakeOrderBroker(cashKrw: Decimal.fromInt(m * _man)),
       },
+      accountByStrategy: _accounts,
       mode: RunMode.live,
       holdings: () async => <LedgerHolding>[
         if (units > 0) LedgerHolding(P0sStrategyIds.sleeveB, _etf, units),
@@ -317,7 +318,7 @@ void main() {
     /// 모의 마감 평가 — 현금 = 실제 가상 현금 창구(원장에서 읽는다).
     Future<EquitySnapshotReport> simClose(String day) => EquitySnapshotJob(
       db,
-      cash: <String, OrderBroker>{
+      cash: <String, AccountBroker>{
         for (final String a in const <String>['일반', 'ISA', '연금저축'])
           a: FakeOrderBroker(
             cashKrw: Decimal.parse(
@@ -330,6 +331,7 @@ void main() {
             ),
           ),
       },
+      accountByStrategy: _accounts,
       mode: RunMode.simInternal,
       holdings: () async => const <LedgerHolding>[],
       clock: _Clock(),
