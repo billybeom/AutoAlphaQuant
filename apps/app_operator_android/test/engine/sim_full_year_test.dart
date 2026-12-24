@@ -570,11 +570,14 @@ void main() {
       ))
         r['plan_id']! as String: p.outputs(r)['execution_day'],
     };
-    final Map<String, Object?> wanted = <String, Object?>{
-      for (int i = 0; i + 1 < sessions.length; i++)
-        if (sessions[i].substring(0, 7) != sessions[i + 1].substring(0, 7))
-          'REBAL-${sessions[i]}': late[sessions[i]] ?? sessions[i + 1],
-    };
+    final Map<String, Object?> wanted = <String, Object?>{};
+    for (int i = 0; i + 1 < sessions.length; i++) {
+      final String d = sessions[i];
+      final String next = sessions[i + 1];
+      if (d.substring(0, 7) != next.substring(0, 7)) {
+        wanted['REBAL-$d'] = late[d] ?? next;
+      }
+    }
     if (plans.toString() != wanted.toString()) {
       bad.add('① 계획 $plans ≠ $wanted');
     }
