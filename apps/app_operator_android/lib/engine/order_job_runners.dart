@@ -193,6 +193,7 @@ KrOrderJobs orderJobsOf(
       c.db,
       carry: ledger,
       clock: c.clock,
+      kr: c.calendars.kr,
       brokers: brokers,
       accountByStrategy: cfg.human.accountByStrategy,
     ),

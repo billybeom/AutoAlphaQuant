@@ -664,7 +664,7 @@ void main() {
       bad.add('⑥ 사슬 ok=${v.ok} ${v.daysChecked} ≠ $stamped');
     }
 
-    // ⑦ 월말 계획은 주문한 날 끝난다(R405 · 미결 514) — 예정으로 남거나 기한을 넘긴 것 0(재개가 넘긴 달은 따로 적힌다).
+    // ⑦ 월말 계획은 늦어도 셋째 세션에 끝난다(R405 · 미결 514) — 예정으로 남거나 기한을 넘긴 것 0(재개가 넘긴 달은 따로 적힌다).
     bad.addAll(<String>[
       for (final Row r in p.q(
         "SELECT decision_id, state FROM planned_work WHERE kind = 'MONTHLY_PLAN' AND state IN ('PLANNED', 'EXPIRED')",
@@ -857,13 +857,16 @@ void main() {
     // 첫 달은 다 산다 → 둘째 달 C 계좌에는 남은 돈이 거의 없다(R405 · 미결 514).
     final _Phone p = await opened(kst(2027, 1, 28, 8, 40), cash: '20,000,000');
     await p.alarmsUntil(kst(2027, 3, 3, 21, 0));
+    // 세 세션(03-02 ~ 03-04)까지는 늦게 들어올 돈을 기다린다(03 §5-4).
+    expect(p.work(), contains('MONTHLY_PLAN PLANNED'));
+    await p.alarmsUntil(kst(2027, 3, 4, 21, 0));
     final List<String> bought = p.orders("trade_date = '2027-03-02'");
     expect(bought, isNotEmpty);
     expect(bought.join('\n'), isNot(contains('P0S_C 411060')));
     p.market.shape = (String s, String d) =>
-        s == '411060' && d.compareTo('2027-03-03') > 0 ? 1.25 : 1;
-    await p.offUntil(kst(2027, 3, 5, 6, 30));
-    await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+        s == '411060' && d.compareTo('2027-03-04') > 0 ? 1.25 : 1;
+    await p.offUntil(kst(2027, 3, 8, 6, 30));
+    await p.alarmsUntil(kst(2027, 3, 8, 21, 0));
     expect(p.failures(), isEmpty);
     expect(p.work(), <String>['MONTHLY_PLAN DONE', 'MONTHLY_PLAN DONE']);
     expect(p.resumed(), isEmpty);
@@ -891,7 +894,7 @@ void main() {
         'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
         "VALUES ('T-PENSION', '2026-12-29', 17500000, 'KRW', 'DEPOSIT', NULL, '2026-12-29T01:00:00.000Z', 'pension')",
       );
-      await pension.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      await pension.alarmsUntil(kst(2027, 2, 3, 21, 0));
       expect(pension.failures(), isEmpty);
       expect(audit(pension, openedOn: '2026-12-29'), isEmpty);
       final List<(num, num)> used = <(num, num)>[

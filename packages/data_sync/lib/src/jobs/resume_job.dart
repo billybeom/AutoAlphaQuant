@@ -200,6 +200,7 @@ class ResumeJob {
       _db,
       carry: _ledger,
       clock: _clock,
+      kr: _kr,
       brokers: _brokers,
       accountByStrategy: _accountByStrategy,
     );
@@ -294,12 +295,13 @@ class ResumeJob {
         costs: _fillCosts,
         keepOpenOnFailure: true,
       );
-      await planned.settle(d);
       if (r.unresolved.isNotEmpty) alerts.add(AlertCodes.orderOutcomeUnknown);
       if (r.unavailableAccounts.isNotEmpty) {
         alerts.add(AlertCodes.dataSourceDown);
         break;
       }
+      // 🆕 R405 — 못 물은 계좌가 있으면 계획은 정리하지 않는다(체결 · 보유를 모른다 · 15:45 마감과 같은 규칙 R397).
+      await planned.settle(d);
     }
     return alerts;
   }

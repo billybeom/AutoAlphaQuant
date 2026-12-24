@@ -15,7 +15,11 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/monthly_rebalance_job.dart'
-    show blockedPlanDay, planFullyIssued, rebalancePlanIdOfDecision;
+    show
+        blockedPlanDay,
+        planFullyIssued,
+        rebalancePlanIdOfDecision,
+        unissuedPlanTargets;
 import '../market/market_store.dart' show inLedgerTransaction;
 
 /// 등록 행 id(R74 M2).
@@ -153,11 +157,12 @@ String _dayAfter(TradeDate d) =>
 /// `planned_work` 저장소(R74 M3 · M4 · M7).
 class SqlitePlannedWorkStore implements PlannedWorkLedger {
   /// 저장소를 만든다 — [carry] = 계절 분할 진행(체결 누계) · [clock] = 전이 시각.
-  /// 🆕 R405 — [brokers] · [accountByStrategy] = 월말 «끝남»이 계좌 예수금을 묻는 곳(비우면 안 낸 대상이 있는 계획은 미완으로 남는다).
+  /// 🆕 R405 — [kr] · [brokers] · [accountByStrategy] = 월말 «끝남»이 안 낸 대상을 다시 세는 데 쓴다([kr] 이 없으면 그런 계획은 미완으로 남는다).
   SqlitePlannedWorkStore(
     this._db, {
     required this._carry,
     required this._clock,
+    this._kr,
     this._brokers = const <String, OrderBroker>{},
     this._accountByStrategy = const <String, String>{},
   });
@@ -165,6 +170,7 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
   final Database _db;
   final CarryLedger _carry;
   final Clock _clock;
+  final ExchangeCalendar? _kr;
   final Map<String, OrderBroker> _brokers;
   final Map<String, String> _accountByStrategy;
 
@@ -266,7 +272,7 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     final String? planId = rebalancePlanIdOfDecision(decisionId);
     if (planId == null) return false;
     final ResultSet rs = _db.select(
-      "SELECT as_of_trade_date, outputs FROM plan_snapshot WHERE plan_id = ? AND kind = 'REBALANCE'",
+      "SELECT outputs FROM plan_snapshot WHERE plan_id = ? AND kind = 'REBALANCE'",
       <Object?>[planId],
     );
     if (rs.isEmpty) return false;
@@ -275,14 +281,17 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     final String exec = o['execution_day']! as String;
     if (today.yyyyMmDd.compareTo(exec) < 0) return false;
     // 🆕 R384(미결 488) — 막혀서 한 건도 못 나갔으면 끝난 것이 아니다(PLANNED 로 남아 `ResumeJob` 이 다시 계산하거나 기한에 EXPIRED).
-    return blockedPlanDay(_db, o) == null &&
-        await planFullyIssued(
-          _db,
-          rs.first['as_of_trade_date'] as String,
-          o,
-          brokers: _brokers,
-          accountByStrategy: _accountByStrategy,
-        );
+    if (blockedPlanDay(_db, o) != null) return false;
+    final ExchangeCalendar? kr = _kr;
+    if (kr == null) return unissuedPlanTargets(_db, o).isEmpty;
+    return planFullyIssued(
+      _db,
+      o,
+      today: today,
+      kr: kr,
+      brokers: _brokers,
+      accountByStrategy: _accountByStrategy,
+    );
   }
 
   // 계절 = 체결 누계 ≥ 목표 ∨ 기준 날(마지막 분할 날) 몫을 냈다(계절은 이월하지 않는다).

@@ -60,6 +60,17 @@ final ExchangeCalendar _us = frozenExchangeCalendar(Market.us);
 const String _seedAt = '2026-08-15T00:00:00.000Z';
 const TradeDate _me = TradeDate('2026-07-31');
 
+/// 예수금 조회를 세는 가짜.
+class _CashBroker extends FakeOrderBroker {
+  int asked = 0;
+
+  @override
+  Future<Decimal> orderableCashKrw() {
+    asked++;
+    return super.orderableCashKrw();
+  }
+}
+
 void _bar(Database db, String symbol, String day, double close) => db.execute(
   'INSERT OR REPLACE INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
   "VALUES (?, 'KR', ?, ?, ?, ?, ?, ?, 1)",
@@ -1512,10 +1523,7 @@ void main() {
       instrument: InstrumentKind.etf,
     );
     // 월말 계획을 만든 뒤 대상만 갈아 끼운다(계획 · planned_work 행은 진짜 잡이 쓴 것).
-    Future<void> planWith(
-      List<OrderTarget> targets, {
-      Map<String, Object?> extra = const <String, Object?>{},
-    }) async {
+    Future<void> planWith(List<OrderTarget> targets) async {
       await job().run(_me);
       final Row p = db
           .select(
@@ -1527,7 +1535,6 @@ void main() {
       o['targets'] = <Object?>[
         for (final OrderTarget t in targets) orderTargetToJson(t),
       ];
-      o.addAll(extra);
       db.execute(
         'UPDATE plan_snapshot SET outputs = ? WHERE plan_id = ?',
         <Object?>[jsonEncode(o), p['plan_id']],
@@ -1800,16 +1807,23 @@ void main() {
       );
       AmountSizing won(int krw) => AmountSizing(Decimal.fromInt(krw));
       const TradeDate exec = TradeDate('2026-08-03');
-      late FakeOrderBroker main;
-      setUp(() => main = FakeOrderBroker());
+      const TradeDate day2 = TradeDate('2026-08-04');
+      const TradeDate day3 = TradeDate('2026-08-05');
+      late _CashBroker main, pension;
+      setUp(() {
+        main = _CashBroker();
+        pension = _CashBroker();
+        for (final String symbol in <String>['133690', '214980']) {
+          _bar(db, symbol, '2026-08-03', 120000);
+          _bar(db, symbol, '2026-08-04', 120000);
+        }
+      });
       SqlitePlannedWorkStore store() => SqlitePlannedWorkStore(
         db,
         carry: _NoCarry(),
         clock: _Clock(),
-        brokers: <String, OrderBroker>{
-          'pension': FakeOrderBroker(),
-          'main': main,
-        },
+        kr: _kr,
+        brokers: <String, OrderBroker>{'pension': pension, 'main': main},
         accountByStrategy: draftCfg.accountByStrategy,
       );
       String state() =>
@@ -1903,24 +1917,59 @@ void main() {
         ('120738', 'DONE'),
         ('482954', 'PLANNED'), // 네 주 값(482,954.76원)에서 1원 모자람 = 세 주
       ]) {
-        test('🔴 계좌에 남은 돈 $cash원 = $want', () async {
-          hold(P0sStrategyIds.sleeveC, '0085P0', 30);
-          main.cashKrw = Decimal.parse(cash);
-          await cashShort();
-          await store().settle(exec);
-          expect(state(), want);
-        });
+        test(
+          '🔴 계좌 돈이 모자란 매수 = 세 세션까지 기다린다 · 셋째 날 남은 돈 $cash원 = $want',
+          () async {
+            hold(P0sStrategyIds.sleeveC, '0085P0', 30);
+            main.cashKrw = Decimal.parse(cash);
+            await cashShort();
+            for (final TradeDate d in <TradeDate>[exec, day2]) {
+              expect(await store().settle(d), 0, reason: '$d');
+            }
+            expect((state(), main.asked), ('PLANNED', 0));
+            await store().settle(day3);
+            expect((state(), main.asked), (want, 1));
+          },
+        );
       }
+
+      test(
+        '🔴 그날 안 팔린 매도의 돈으로 살 매수가 남았다 = PLANNED · 다음 날 그 매수를 낸다(03 §5-4)',
+        () async {
+          holdB(10);
+          await planWith(<OrderTarget>[
+            b(const ShareSizing(2), side: OrderSide.sell),
+            target(
+              'B-SMA-2026-07-31',
+              P0sStrategyIds.sleeveB,
+              '214980',
+              OrderSide.buy,
+              const ShareSizing(1),
+            ),
+          ]);
+          await session(
+            '2026-08-03',
+            status: 'EXPIRED',
+            held: (OrderIntentDraft x) => x.symbol == '214980',
+          );
+          pension.cashKrw = Decimal.zero;
+          expect(await store().settle(exec), 0);
+          expect(
+            (await session('2026-08-04')).map((OrderIntentDraft x) => x.symbol),
+            <String>['214980'],
+          );
+        },
+      );
 
       test(
         '🔴 든 것이 없는 계좌에 돈이 없다 = 첫 돈을 기다린다(PLANNED) · 들어온 날 그 대상을 낸다',
         () async {
           main.cashKrw = Decimal.zero;
           await cashShort();
-          expect(await store().settle(exec), 0);
+          expect(await store().settle(day3), 0);
           expect(state(), 'PLANNED');
           expect(
-            (await session('2026-08-04')).map((OrderIntentDraft x) => x.symbol),
+            (await session('2026-08-06')).map((OrderIntentDraft x) => x.symbol),
             <String>['214980'],
           );
         },
@@ -1930,8 +1979,8 @@ void main() {
         hold(P0sStrategyIds.sleeveC, '0085P0', 30);
         main.cashError = StateError('조회 실패');
         await cashShort();
-        expect(await store().settle(exec), 0);
-        expect(state(), 'PLANNED');
+        expect(await store().settle(day3), 0);
+        expect((state(), main.asked), ('PLANNED', 1));
       });
 
       test('🔴 막혀서 한 건도 못 나갔으면 0주 대상이 섞여 있어도 = PLANNED(R384)', () async {
@@ -1960,15 +2009,24 @@ void main() {
         expect(state(), 'PLANNED');
       });
 
-      test('🔴 재개 재판정 계획 = 그 계획이 쓴 종가(valuation_day)로 센다', () async {
-        // 130,000원 = 월말 종가(120,000)로는 한 주 · 재판정 종가(180,000)로는 0주.
-        _bar(db, '133690', '2026-08-04', 180000);
-        await planWith(
-          <OrderTarget>[b(won(130000))],
-          extra: const <String, Object?>{'valuation_day': '2026-08-04'},
-        );
-        expect(await store().settle(const TradeDate('2026-08-05')), 1);
+      test('🔴 기준가 = 그날 주문 잡과 같은 전 세션 종가(계획이 선 날의 종가가 아니다)', () async {
+        // 130,000원 = 월말 종가(120,000)로는 한 주 · 다음 날 기준가(180,000)로는 0주.
+        _bar(db, '133690', '2026-08-03', 180000);
+        await planWith(<OrderTarget>[b(won(130000))]);
+        expect(await store().settle(exec), 0);
+        expect(await store().settle(day2), 1);
         expect(state(), 'DONE');
+      });
+
+      test('달력을 주지 않은 저장소 = 안 낸 대상이 있으면 PLANNED(다시 세지 않는다)', () async {
+        await planWith(<OrderTarget>[b(won(50000))]);
+        final SqlitePlannedWorkStore bare = SqlitePlannedWorkStore(
+          db,
+          carry: _NoCarry(),
+          clock: _Clock(),
+        );
+        expect(await bare.settle(exec), 0);
+        expect(state(), 'PLANNED');
       });
     });
   });

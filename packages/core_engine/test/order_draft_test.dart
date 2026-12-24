@@ -352,10 +352,17 @@ void main() {
         b(OrderSide.buy, const ShareSizing(1)),
         c(const ShareSizing(1)),
       ];
-      pension.cashKrw = Decimal.zero;
-      expect(await nothing(ts), isFalse);
-      general.cashKrw = Decimal.zero;
-      expect(await nothing(ts), isTrue);
+      final Decimal enough = general.cashKrw;
+      for (final (Decimal p, Decimal g, bool want)
+          in <(Decimal, Decimal, bool)>[
+            (Decimal.zero, enough, false),
+            (enough, Decimal.zero, false),
+            (Decimal.zero, Decimal.zero, true),
+          ]) {
+        pension.cashKrw = p;
+        general.cashKrw = g;
+        expect(await nothing(ts), want, reason: '연금 $p · 일반 $g');
+      }
     });
 
     test('🔴 팔 것이 남았으면 있음 · 돈이 없어도', () async {
