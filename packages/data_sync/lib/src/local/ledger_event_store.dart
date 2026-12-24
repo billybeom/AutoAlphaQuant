@@ -36,6 +36,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         CommandReceipt,
         CommandState,
         FlagIds,
+        LedgerEventKind,
         LedgerEventRecord,
         OperatingMode,
         RunMode,
@@ -43,6 +44,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart' show Database, ResultSet, Row;
 
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'cash_close_source.dart' show cashCloseTrailOf;
 import 'deposit_ledger.dart' show openingCashTradeDate;
 import 'self_report_source.dart' show SqliteSelfReportSource;
 import 'sim_ledger_view.dart' show SqliteSimLedgerView;
@@ -185,6 +187,10 @@ class SqliteLedgerEventStore {
       recent: _authoredSince(now.subtract(kLedgerEventDuplicateWindow)),
       integrityBroken: integrityBroken(),
       snapshotThrough: sim ? _snapshotThrough() : null,
+      // 🆕 R414(미결 234) — 실전 · 브로커 모의의 출금만(무효의 상쇄 줄은 원 줄의 날짜 그대로다).
+      closes: !sim && target == null && r.kind == LedgerEventKind.withdrawal
+          ? cashCloseTrailOf(_db)
+          : null,
       simCashText: sim && target == null
           ? SqliteSimLedgerView(
               _db,

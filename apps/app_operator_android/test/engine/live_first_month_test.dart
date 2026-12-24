@@ -15,6 +15,8 @@ import 'dart:math' show Random;
 import 'package:app_operator_android/app/operator_command_api.dart';
 import 'package:app_operator_android/app/operator_handover.dart';
 import 'package:app_operator_android/app/operator_live_promotion.dart';
+import 'package:app_operator_android/app/operator_ops_summary.dart'
+    show OperatorWhatIfApi;
 import 'package:app_operator_android/app/operator_pledge.dart'
     show OperatorSafetyActions;
 import 'package:app_operator_android/app/operator_rule_change.dart'
@@ -48,6 +50,8 @@ import 'package:core_engine/core_engine.dart'
     show
         BiometricOutcome,
         DailyQuoteFeed,
+        DepositAccountAmount,
+        EngineWhatIfApi,
         ExchangeCalendar,
         LiveObservationConfig,
         Market,
@@ -58,13 +62,25 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         SimToAutoCodes,
         TrustedClock,
+        WhatIfAccounts,
+        WhatIfState,
+        WhatIfStateSource,
+        depositAccountSplit,
         frozenExchangeCalendar,
+        issueDepositRegister,
         kReconRecheckDelay,
         p0sRegimeConfigHash;
 import 'package:core_engine/testing.dart'
     show FakeLeaseGate, FakeWatchdogRemote, MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
-    show FredClient, OfrClient, P0sHumanDecision, SqliteCredentialRegistry;
+    show
+        FredClient,
+        HoldingsSourceUnavailable,
+        OfrClient,
+        P0sHumanDecision,
+        SqliteCredentialRegistry,
+        SqliteDepositRegistrar,
+        SqlitePlanSnapshotStore;
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -537,6 +553,34 @@ class _Kis {
 typedef _Ran = ({DateTime at, String job, JobRun<Object?> run});
 
 /// 운영 폰 하나 — 원장 · 엔진 · 알람 · 위저드 · 승격을 앱과 같은 부품으로 잇는다.
+/// 입금 계획의 입력 — 2천만 원 원장(슬리브 20 · 42 · 38).
+class _DepositState implements WhatIfStateSource {
+  const _DepositState(this.now);
+  final DateTime now;
+
+  @override
+  Future<WhatIfState> load() async => WhatIfState(
+    asOfTradeDate: const TradeDate('2027-01-29'),
+    configHash: 'cfg_test',
+    activeFlags: const <BlockFlag>[],
+    recovery: false,
+    accounts: const WhatIfAccounts(
+      pensionAlias: 'pension',
+      generalAlias: 'general',
+    ),
+    pensionUsedThisYear: Decimal.zero,
+    observedAt: now,
+    source: AsOfSource.localSqlite,
+    sleeveValues: <SleeveId, Decimal>{
+      SleeveId.a: Decimal.fromInt(4000000),
+      SleeveId.b: Decimal.fromInt(8400000),
+      SleeveId.c: Decimal.fromInt(7600000),
+    },
+    prices: <String, Decimal>{'214980': Decimal.fromInt(104235)},
+    krCalendar: frozenExchangeCalendar(Market.kr),
+  );
+}
+
 class _Phone {
   _Phone(this.operations, this.human, DateTime start, {Directory? ledger})
     : clock = FakeClock(start),
@@ -879,6 +923,42 @@ class _Phone {
     return r;
   }
 
+  /// 실전 원장에 입금 계획을 세운다 — 화면 길(S7-4)은 실전 현금 원천이 없어 아직 서지 않으므로(미결 540) 상태만 손으로 준다.
+  Future<String> _depositPlan(int krw) async => (await EngineWhatIfApi(
+    source: _DepositState(clock.now),
+    store: SqlitePlanSnapshotStore(live),
+    clock: clock,
+  ).simulateDeposit(amountInput: '$krw')).plan!.planId;
+
+  /// 지금 증권사 계좌에 [krw] 가 들어온다 — 계좌 몫 = 입금 계획 그대로.
+  Future<void> payIn(int krw) async {
+    for (final DepositAccountAmount s in depositAccountSplit(
+      SqlitePlanSnapshotStore(live).readSnapshot(await _depositPlan(krw))!,
+    )) {
+      kis.accounts
+          .firstWhere((_KisAccount a) => a.name == s.accountAlias)
+          .cash += s.amount
+          .toBigInt()
+          .toInt();
+    }
+  }
+
+  /// 지금 앱에서 실입금 등록 — 화면이 부르는 엔진 기록기 그대로.
+  Future<CommandReceipt> registerDeposit(int krw) async =>
+      SqliteDepositRegistrar(
+        live,
+        mode: RunMode.live,
+        state: _DepositState(clock.now),
+        clock: clock,
+      ).register(
+        issueDepositRegister(
+          planId: await _depositPlan(krw),
+          requestedAtUtc: clock.now,
+          deviceId: _dev,
+          random: Random(1),
+        ),
+      );
+
   Database get live => files.liveIfExists()!;
 
   List<Row> q(String sql) => live.select(sql).toList();
@@ -1207,6 +1287,43 @@ void main() {
     },
     timeout: Timeout.none,
   );
+
+  test('🔴 01-29(금) 낮에 넣은 돈을 주말에 등록해도 02-01 첫 실주문이 나간다(미결 234)', () async {
+    final _Phone p = await launched();
+    await p.payIn(5000000);
+    await p.alarmsUntil(kst(2027, 1, 30, 11, 0));
+    final Row fri = p
+        .q('SELECT * FROM equity_snapshot ORDER BY trade_date')
+        .last;
+    expect((fri['trade_date'], fri['total_equity']), ('2027-01-29', 25e6));
+    final CommandReceipt r = await p.registerDeposit(5000000);
+    expect(r.state, CommandState.executed, reason: r.stateLabel);
+    await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+    // 하루 손실 한도가 넣은 돈을 «잃은 것»으로 보면 02-01 매수가 전부 거부된다.
+    expect(p.orders(), hasLength(4));
+    expect(
+      p.orders(),
+      everyElement(allOf(startsWith('2027-02-01 '), endsWith(' FILLED'))),
+    );
+    expect(p.holdings(), p.kis.holdings);
+    expect(p.flags(), isEmpty);
+    expect(
+      p
+          .q(
+            "SELECT DISTINCT trade_date FROM cash_flow WHERE note <> 'OPENING_BALANCE'",
+          )
+          .single['trade_date'],
+      '2027-01-29',
+    );
+    // 🔴 지금 이렇다(미결 540) — 화면(S7-4)으로는 실전에서 입금 계획이 서지 않는다: 실계좌 현금 원천이 없다.
+    await expectLater(
+      OperatorWhatIfApi(
+        p.rt,
+        hasBody: (String _) => true,
+      ).simulateDeposit(amountInput: '5000000'),
+      throwsA(isA<HoldingsSourceUnavailable>()),
+    );
+  }, timeout: Timeout.none);
 
   test('🔴 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다(미결 501 ⓐ)', () async {
     final _Phone p = await launched();

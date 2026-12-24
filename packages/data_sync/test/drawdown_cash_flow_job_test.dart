@@ -274,14 +274,9 @@ void main() {
       expect(perfDd(_d4), closeTo(-0.20, 1e-12));
     });
 
-    test('🔴 실전 입금의 날짜 = 앱에서 등록한 날 — 3일에 들어온 돈을 4일에 등록하면 4일로 적힌다(계층 B 도 같은 거짓 하락을 본다)', () async {
-      final TradeDate on = depositTradeDate(
-        DateTime.utc(2027, 2, 4, 1), // 2027-02-04(목) 10:00 KST
-        frozenExchangeCalendar(Market.kr),
-      );
-      expect(on.yyyyMmDd, _d4);
+    test('🔴 3일에 들어온 돈을 등록한 날(4일)로 적으면 계층 B 도 같은 거짓 하락을 본다 — R414 앞의 실전 규칙(지금 = 처음 담은 평가 날 · `flow_first_eval_test.dart`)', () async {
       await money();
-      cash(on.yyyyMmDd, 500, '연금저축');
+      cash(_d4, 500, '연금저축');
       expect(tierBMetrics(tierBSeries(db, _d4), _d4).dd, closeTo(-0.20, 1e-12));
     });
 

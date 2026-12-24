@@ -7,6 +7,8 @@
 // 🔴 현금 줄 = 출금(WITHDRAWAL −) · 분배금(DISTRIBUTION + 세전 · TAX_WITHHELD − 세금) · 원천징수(TAX_WITHHELD −) · 무효 = 원 줄의 부호를 뒤집은 상쇄 줄
 //    (원 줄은 그대로 둔다 — append-only).
 // 🔴 현금 날짜 = 효력일. 앱 안 모의만 = 그날 마감 평가를 이미 썼으면 다음 거래일(R260 F-1 과 같은 까닭 — 가상 현금은 적는 순간 바뀐다).
+//    🆕 R414(미결 234) — 실전 · 브로커 모의의 **출금**만 = 그 돈이 처음 빠진 마감 평가 날([CashCloseTrail.withdrawalDate] · 밤에 나간 돈은 다음
+//    평가에 든다). 사건의 효력일은 사람이 적은 그대로다. 분배금 · 세금은 손익이라 어느 구간에 들어도 같아 효력일 그대로.
 //    무효의 상쇄 줄 = 원 줄의 날짜(같은 규칙).
 // 🔴 분할 · 병합 = 아직 받지 않는다(보유 수량 투영이 없다 — 01 §8 미결 498) → `CORPORATE_ACTION_UNSUPPORTED`.
 // 🔴 금액 상한(발주자 수치) = 두지 않는다. 원장 열(REAL)이 원 단위까지 정확히 담지 못하는 크기만 거부한다(기술 한계).
@@ -45,6 +47,7 @@ import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
 import '../repair/repair_plan.dart' show LedgerRepairPlanRow, RepairDirection;
 import '../repair/repair_rows.dart' show RepairTargetKind;
 import '../whatif/what_if_text.dart' show commaWonText;
+import 'cash_close_trail.dart' show CashCloseTrail;
 import 'ledger_views.dart' show evidenceHashOf, kReconStaleAfter, kstDateText;
 import 'self_report.dart'
     show SelfReportCashFacts, SelfReportTexts, selfReportLedgerCashOf;
@@ -545,6 +548,7 @@ class LedgerEventFacts {
     required this.recent,
     this.integrityBroken = false,
     this.snapshotThrough,
+    this.closes,
     this.simCash,
     this.estimatedCash,
     this.knownSymbols,
@@ -559,6 +563,7 @@ class LedgerEventFacts {
     required List<StoredLedgerEvent> recent,
     required bool integrityBroken,
     String? snapshotThrough,
+    CashCloseTrail? closes,
     String? simCashText,
     SelfReportCashFacts? cashFacts,
     Set<String>? knownSymbols,
@@ -571,6 +576,7 @@ class LedgerEventFacts {
     snapshotThrough: snapshotThrough == null
         ? null
         : TradeDate(snapshotThrough),
+    closes: closes,
     simCash: simCashText == null ? null : Decimal.parse(simCashText),
     estimatedCash: cashFacts == null ? null : selfReportLedgerCashOf(cashFacts),
     knownSymbols: knownSymbols,
@@ -589,6 +595,9 @@ class LedgerEventFacts {
 
   /// 앱 안 모의만 — 이미 쓴 마감 평가의 마지막 날.
   final TradeDate? snapshotThrough;
+
+  /// 🆕 R414 — 실전 · 브로커 모의의 출금만: 마감 평가가 말해 주는 «언제 나갔나»(없으면 효력일 그대로).
+  final CashCloseTrail? closes;
 
   /// 앱 안 모의만 — 그 계좌의 가상 주문 가능 현금.
   final Decimal? simCash;
@@ -862,7 +871,11 @@ LedgerEventOutcome _judgeNew(
     );
   }
   final String eventId = ledgerEventIdOf(commandId);
-  final TradeDate cashDate = _cashDate(r.effectiveDate, kr, f.snapshotThrough);
+  final CashCloseTrail? closes = f.closes;
+  final TradeDate cashDate =
+      closes != null && r.kind == LedgerEventKind.withdrawal
+      ? closes.withdrawalDate(r.effectiveDate, amount, kr)
+      : _cashDate(r.effectiveDate, kr, f.snapshotThrough);
   LedgerEventCashRow row(CashFlowKind kind, Decimal signed) =>
       LedgerEventCashRow(
         flowId: '$eventId-${kind.wire}',

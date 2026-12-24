@@ -10,6 +10,8 @@
 // 🔴 🆕 E7b3 한도 재검사(R22 D13) — 남은 한도 = 연 한도 − 연금 납입 누계(D7 · 같은 트랜잭션 안에서 원장을 읽는다 ·
 //    처리 시점 KST 연도 · 시스템 밖 신고값은 트랜잭션 전에 포트에서). 상태 공급자의 `pensionUsedThisYear` 는 쓰지 않는다
 //    — 등록 순간의 정본은 원장이다(두 등록이 같은 한도를 두 번 쓰지 못한다).
+// 🔴 🆕 R414(미결 234) — 현금 줄의 날짜: 실전 · 브로커 모의 = 그 돈을 처음 담은 마감 평가 날(원장만 읽어 가른다 — `cash_close_source.dart`) ·
+//    아직 안 담았거나 모르면 다음 평가 날. 결정의 기준일은 등록한 날 그대로. 앱 안 모의 = R260 그대로(기준일 = 현금 날짜).
 // 🔴 `decision_log.mode` = 연 파일의 [RunMode] — 잘못 연 파일이면 CHECK 가 즉시 실패한다(fail-closed).
 // 🔵 수송 맥락(`run_mode`·`operating_mode`·`lease_epoch`)은 X7 명령에만 실린다 — 입금 등록은 NULL(01 §4-2).
 // 🔵 주문(파킹 매수)·안내·`rebalance_event` 는 쓰지 않는다(R22 D11 — E10·E18).
@@ -37,6 +39,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, CommandKind, CommandReceipt, CommandState, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'cash_close_source.dart' show cashCloseTrailOf;
 import 'deposit_ledger.dart';
 import 'plan_snapshot_store.dart';
 
@@ -94,10 +97,12 @@ final class SqliteDepositRegistrar {
         command: command,
         snapshot: snapshot,
         state: s,
-        // 🆕 R260(리뷰 3차 F-1) — 앱 안 모의 = 등록 순간 현금이 생긴다 → 이미 쓴 마감 평가 뒤로(실전 · 브로커 모의 = 옛 규칙).
+        // 🆕 R260(리뷰 3차 F-1) — 앱 안 모의 = 등록 순간 현금이 생긴다 → 이미 쓴 마감 평가 뒤로.
         snapshotThrough: mode == RunMode.simInternal
             ? _snapshotThrough()
             : null,
+        // 🆕 R414(미결 234) — 실전 · 브로커 모의 = 돈이 들어온 날과 등록한 날이 다를 수 있다 → 그 돈을 처음 담은 평가를 원장에서 찾는다.
+        closes: mode == RunMode.simInternal ? null : cashCloseTrailOf(_db),
         pensionRemaining: pensionAlias == null
             ? config.pensionAnnualLimit
             : config.pensionAnnualLimit -
@@ -189,7 +194,7 @@ final class SqliteDepositRegistrar {
       "account_alias) VALUES (?, ?, ?, 'KRW', 'DEPOSIT', ?, ?, ?)",
       <Object?>[
         r.flowId,
-        e.tradeDate.yyyyMmDd,
+        e.cashDateOf(r).yyyyMmDd,
         r.amount.toDouble(),
         e.planId,
         now,
