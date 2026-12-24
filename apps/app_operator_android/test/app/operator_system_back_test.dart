@@ -3,6 +3,7 @@
 // 🔴 잡는 것: 온보딩 · 셸 어디서든 열린 화면이 있으면 앱을 내리지 않는다 · 걷을 화면이 없을 때만(온보딩 첫 화면 · 홈 탭) 앱을 내린다.
 //    (비상 화면 = `operator_stub_test.dart` R367)
 // 🔴 창만 닫혔다 다시 열린 때(엔진은 FGS 가 살려 둔다) — 새 창은 «뒤로를 앱이 받는다»를 모른다 → 앞으로 올 때마다 다시 알린다.
+// 🔴 창 없이 먼저 깨어난 때(설치 · 재부팅 · 알람 뒤 첫 열기) — 시계 · 배터리 글자색도 창이 생긴 뒤 다시 보낸다.
 
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_shell.dart';
@@ -35,6 +36,7 @@ void main() {
   late ProviderContainer container;
   late int left;
   late List<bool> told;
+  late List<Object?> bar;
 
   setUp(() {
     clock = FakeClock(kst(2026, 12, 23, 14, 0));
@@ -43,6 +45,7 @@ void main() {
     container = ProviderContainer(overrides: operatorShellOverrides(rt));
     left = 0;
     told = <bool>[];
+    bar = <Object?>[];
   });
   tearDown(() => files.close());
 
@@ -64,6 +67,10 @@ void main() {
           left++;
         case 'SystemNavigator.setFrameworkHandlesBack':
           told.add(c.arguments as bool);
+        case 'SystemChrome.setSystemUIOverlayStyle':
+          bar.add(
+            (c.arguments as Map<Object?, Object?>)['statusBarIconBrightness'],
+          );
       }
       return null;
     });
@@ -181,6 +188,31 @@ void main() {
     await settle(tester);
     expect(pages(), findsOneWidget);
     expect(told.last, isFalse);
+    await done(tester);
+  });
+
+  testWidgets('🔴 창 없이 먼저 그려진 앱 — 창이 처음 열릴 때 시계 · 배터리 글자색을 다시 보낸다', (
+    WidgetTester tester,
+  ) async {
+    writeSimMode(files.sim, clock, committed: OperatingMode.autoTrade);
+    final EngineBoot b = (await tester.runAsync(
+      () => bootEngine(files, clock: clock),
+    ))!;
+    rt.view.value = operatorViewOf(b, files);
+    await pump(tester);
+    expect(find.byKey(const Key('s01-band')), findsOneWidget);
+    expect(bar, isNotEmpty); // 받을 창이 없을 때 나간 첫 색.
+
+    bar.clear();
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(bar, <Object?>['Brightness.dark']);
     await done(tester);
   });
 }

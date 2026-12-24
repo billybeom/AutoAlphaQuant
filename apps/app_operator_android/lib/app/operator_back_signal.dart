@@ -4,10 +4,12 @@
 //    이 앱은 창이 닫혀도 엔진이 산다(FGS · `MainActivity.shouldDestroyEngineWithHost` = false) → 최근 앱에서 밀어 닫고 다시 열면
 //    보던 화면은 그대로인데 새 창은 답을 들은 적이 없어, 뒤로 한 번에 앱이 내려갔다(에뮬레이터 실측 2026-12-23).
 // 🔵 앞으로 올 때마다 마지막 답을 그대로 다시 보낸다 — 같은 값이면 창 쪽이 아무것도 하지 않는다.
+// 🔵 시계 · 배터리 글자색도 같다: 창 없이 먼저 깨어나면(설치 · 재부팅 · 알람) 첫 색은 받을 창이 없어 사라지는데 Flutter 는 보냈다고
+//    적어 둔다 → 그 기록을 지워 다음 그림에서 화면이 정한 색(`ShellBandOverlay` · AppBar)을 다시 보내게 한다.
 
 import 'dart:async' show unawaited;
 
-import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:flutter/services.dart' show SystemChrome, SystemNavigator;
 import 'package:flutter/widgets.dart';
 
 /// 마지막 답을 쥐고 있다가 앞으로 올 때 다시 보낸다(`MaterialApp.builder` 안 — 모든 내비게이터의 바깥).
@@ -37,6 +39,9 @@ class _OperatorBackSignalState extends State<OperatorBackSignal> {
     if (_takes case final bool takes) {
       unawaited(SystemNavigator.setFrameworkHandlesBack(takes));
     }
+    // «창이 떨어졌다» 처리 = 보낸 색의 기록만 지운다(다른 일 0).
+    SystemChrome.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   @override

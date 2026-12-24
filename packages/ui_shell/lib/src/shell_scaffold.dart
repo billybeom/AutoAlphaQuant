@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/labels.dart';
@@ -542,25 +543,35 @@ class ShellBandOverlay extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Material(
-          key: const Key('s01-band'),
-          color: tone,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: <Widget>[
-                  for (final (int i, String l) in labels.indexed)
-                    ShellPill(
-                      key: ValueKey<String>('s01-band-chip-$i'),
-                      text: l,
-                      background: ink,
-                      foreground: tone,
-                    ),
-                ],
+        // 🔴 R395 — 띠가 시계 · 배터리 자리를 덮으므로 그 글자색도 띠가 정한다. 없으면 창만 닫혔다 다시 열릴 때(엔진은 FGS 가
+        //    살려 둔다) 새 창에 아무도 색을 보내지 않아, 옅은 띠 위에 흰 글자가 남는다(에뮬레이터 실측 2026-12-24).
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: cs.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: Material(
+            key: const Key('s01-band'),
+            color: tone,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 7,
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    for (final (int i, String l) in labels.indexed)
+                      ShellPill(
+                        key: ValueKey<String>('s01-band-chip-$i'),
+                        text: l,
+                        background: ink,
+                        foreground: tone,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
