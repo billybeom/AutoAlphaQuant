@@ -87,6 +87,34 @@ String withUnknownMiss(String? errorMessage, DateTime at) {
   return rest.isEmpty ? head : '$head · $rest';
 }
 
+/// 조회에 없던 것이 몇 번째인가(R39 T6 · 🆕 R410 — 번호 있는 UNKNOWN 도 같은 셈).
+enum UnknownMissStep {
+  /// 그날(KST) 첫 놓침 — 표시를 남긴다.
+  first,
+
+  /// 간격이 안 찼다 — 표시를 고치지 않는다.
+  waiting,
+
+  /// 같은 날 간격을 둔 두 번째 놓침.
+  second,
+}
+
+/// [errorMessage] 의 «놓침» 표시와 지금 시각으로 이번이 몇 번째인지 센다.
+UnknownMissStep unknownMissStep(
+  String? errorMessage,
+  DateTime nowUtc, {
+  Duration missGap = kUnknownMissGap,
+}) {
+  final DateTime now = nowUtc.toUtc();
+  final DateTime? prior = unknownMissAt(errorMessage);
+  if (prior == null || _kstDate(prior) != _kstDate(now)) {
+    return UnknownMissStep.first;
+  }
+  return now.difference(prior) >= missGap
+      ? UnknownMissStep.second
+      : UnknownMissStep.waiting;
+}
+
 /// 해소 판정 한 줄.
 sealed class UnknownResolution {
   const UnknownResolution(this.intent);
@@ -180,20 +208,22 @@ UnknownResolution resolveUnknown(
   ];
   if (hits.length == 1) return UnknownLinked(it, hits.single);
   if (hits.length > 1) return UnknownAmbiguous(it, hits.length);
-  final DateTime? prior = unknownMissAt(it.errorMessage);
-  final DateTime now = nowUtc.toUtc();
-  if (prior == null || _kstDate(prior) != _kstDate(now)) {
-    return UnknownMissed(it, now, first: true);
-  }
-  if (now.difference(prior) >= missGap) return UnknownNotFound(it);
-  return UnknownMissed(it, prior, first: false);
+  return switch (unknownMissStep(it.errorMessage, nowUtc, missGap: missGap)) {
+    UnknownMissStep.first => UnknownMissed(it, nowUtc.toUtc(), first: true),
+    UnknownMissStep.waiting => UnknownMissed(
+      it,
+      unknownMissAt(it.errorMessage)!,
+      first: false,
+    ),
+    UnknownMissStep.second => UnknownNotFound(it),
+  };
 }
 
 /// 해소 원장 포트(R39 T9) — 구현 = data_sync `SqliteOrderLedger`.
 abstract interface class UnknownLedger {
   /// 브로커 주문이 없는 UNKNOWN 의도 전부(날 무관 — 2.5단계가 날을 넘겨 막는다).
   ///
-  /// 🔴 주문번호가 있는 UNKNOWN(일 마감 조회 실패 · 원주문 행 없음 — E10e1)은 맞출 것이 없다 — 넣지 않는다.
+  /// 🔴 주문번호가 있는 UNKNOWN(원주문 행 없음 — E10e1)은 맞출 것이 없다 — 넣지 않는다(🆕 R410 — `resolveMissingOrders` 몫).
   Future<List<UnknownIntent>> unknownIntents();
 
   /// [brokerOrderNos] 가운데 이미 `broker_orders` 에 있는 것.

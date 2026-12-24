@@ -2067,6 +2067,9 @@ const Map<String, String> _rejectLabels = <String, String>{
   'SAF309_DENY_TAXABLE_ACCOUNT': '절세계좌가 아니라서 주문을 내지 않았습니다',
   'SIM_INVALID_ORDER': '모의 주문의 수량이나 형식이 맞지 않아 접수하지 않았습니다',
   'BROKER_REJECTED': '증권사가 주문을 거부했습니다',
+  // 🆕 R410(01 §8 미결 518) — 결과를 모르던 주문을 끝낸 까닭 · 접수 도중 앱이 멈춘 주문.
+  'UNKNOWN_NOT_FOUND': '증권사 조회에 없는 주문이라 나가지 않은 것으로 닫았습니다',
+  'SUBMIT_INTERRUPTED': '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다',
   'REJECT_UNKNOWN': '거부 사유가 기록되지 않았습니다',
 };
 

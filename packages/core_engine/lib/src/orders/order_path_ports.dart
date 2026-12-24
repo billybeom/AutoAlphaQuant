@@ -10,6 +10,7 @@ import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
 import 'carry_over.dart';
 import 'fill_sync.dart';
 import 'fills.dart' show DailyFillRow;
+import 'missing_order.dart' show MissingOrderLedger;
 import 'order_ports.dart';
 import 'reconcile.dart';
 import 'unknown_resolution.dart';
@@ -21,6 +22,7 @@ abstract interface class OrderPathLedger
         FillLedger,
         CarryLedger,
         UnknownLedger,
+        MissingOrderLedger,
         ReconLedger {}
 
 /// 계좌 하나의 브로커 — 주문 · 체결조회 · 예수금 · 잔고(구현 = broker_gateway `KisOrderBroker` · 시험 `FakeOrderBroker`).
