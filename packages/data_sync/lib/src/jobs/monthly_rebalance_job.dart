@@ -325,6 +325,21 @@ bool planExpiredOn(Database db, String decisionId, TradeDate session) {
   );
 }
 
+/// 🆕 R409 — [decisionId] 의 월말 계획이 [today] 에 [today] 금액으로 세운 것인가(놓친 계획을 늦게 세운 것 · 재개 child).
+/// 그날 안에는 다시 계산하지 않는다 — 아침에 낸 주문의 체결이 아직 원장에 없어 같은 매수를 또 계산한다(R389 와 같은 까닭).
+bool planPricedOn(Database db, String decisionId, TradeDate today) {
+  final String? planId = rebalancePlanIdOfDecision(decisionId);
+  if (planId == null) return false;
+  final ResultSet rs = db.select(
+    "SELECT outputs FROM plan_snapshot WHERE plan_id = ? AND kind = 'REBALANCE'",
+    <Object?>[planId],
+  );
+  if (rs.isEmpty) return false;
+  final Map<String, Object?> o =
+      jsonDecode(rs.first['outputs'] as String) as Map<String, Object?>;
+  return o['valuation_day'] != null && o['execution_day'] == today.yyyyMmDd;
+}
+
 /// 🆕 E14c2(R74 M4) — 계획의 대상 가운데 아직 낸 적 없는 것(`StoredPlanTargetSource` · 평시 정리가 같은 축).
 List<OrderTarget> unissuedPlanTargets(
   Database db,
@@ -819,11 +834,27 @@ class MonthlyRebalanceJob {
   }
 
   /// [monthEnd](월 마지막 KR 세션)의 계획을 만든다 — 실패면 [MonthlyRebalanceError](아무것도 쓰지 않음).
-  Future<MonthlyRebalanceReport> run(TradeDate monthEnd) async {
+  ///
+  /// 🆕 R409(01 §8 미결 502) — [executionDay] = 계획 날(월말 다음 세션)을 놓쳐 늦게 세우는 날. «M 의 판정 + T 의 금액»(R76 과 같은
+  /// 규칙): 국면 · 브레이커 · 램프 달 · 월 종가 = M 그대로 · 보유 · 현금 = 지금 · 평가 종가 = T 앞 마지막 세션. 원 계획 자리에
+  /// 한 번에 적으므로 월말 금액이 나갈 틈이 없다. 계획 날보다 앞 · 휴장 = [ArgumentError].
+  Future<MonthlyRebalanceReport> run(
+    TradeDate monthEnd, {
+    TradeDate? executionDay,
+  }) async {
     final String d = monthEnd.yyyyMmDd;
     if (!_kr.isLastSessionOfMonth(monthEnd)) {
       throw ArgumentError.value(d, 'monthEnd', '월 마지막 KR 세션이 아니다');
     }
+    final TradeDate planDay = _kr.nextSession(monthEnd);
+    final TradeDate execDay = executionDay ?? planDay;
+    final String execution = execDay.yyyyMmDd;
+    if (!_kr.isSession(execDay) || execution.compareTo(planDay.yyyyMmDd) < 0) {
+      throw ArgumentError.value(execution, 'executionDay', '계획 날 뒤 세션이 아니다');
+    }
+    // 평가 종가의 날 — 제때면 월말 그날이다.
+    final TradeDate valuationDay = _kr.nthSessionBefore(execDay, 1);
+    final String valuation = valuationDay.yyyyMmDd;
     final P0sIncomeWarnStep? income = _incomeStep(d);
     final P0sWarnSetup? tallySetup = _exposureTally;
     final P0sExposureTally? tally = tallySetup == null
@@ -856,7 +887,7 @@ class MonthlyRebalanceJob {
         planId: rebalancePlanIdOf(d),
         created: false,
         monthEnd: d,
-        executionDay: _kr.nextSession(monthEnd).yyyyMmDd,
+        executionDay: execution,
         targets: const <OrderTarget>[],
         sleeveBHeld: false,
         monthIndex: 0,
@@ -899,7 +930,7 @@ class MonthlyRebalanceJob {
     }
 
     final List<LedgerHolding> held = await _holdings();
-    _requireCloses(monthEnd, held);
+    _requireCloses(valuationDay, held);
     final String month = d.substring(0, 7);
     final SqliteMarketStore market = SqliteMarketStore(_db);
     final Map<String, List<double>> monthly = <String, List<double>>{
@@ -919,7 +950,7 @@ class MonthlyRebalanceJob {
       run = await computeMonthEndRun(
         monthEnd: monthEnd,
         holdings: held,
-        closeTexts: _closeTexts(d, <String>{
+        closeTexts: _closeTexts(valuation, <String>{
           ..._planSymbols,
           for (final LedgerHolding h in held) h.symbol,
         }),
@@ -947,10 +978,14 @@ class MonthlyRebalanceJob {
     final MonthEndPlan plan = run.plan;
     final List<OrderTarget> trims = _aCapTrims(held, monthEnd, caps);
     final List<OrderTarget> targets = <OrderTarget>[...run.targets, ...trims];
-    final String execution = _kr.nextSession(monthEnd).yyyyMmDd;
     final String now = _clock.nowUtc().toIso8601String();
     final Map<String, double> before = run.weightsBefore;
-    final Map<String, double> after = _afterWithTrims(run, trims, held, d);
+    final Map<String, double> after = _afterWithTrims(
+      run,
+      trims,
+      held,
+      valuation,
+    );
     final Map<String, Object?> outputs = <String, Object?>{
       'targets': <Object?>[
         for (final OrderTarget t in targets) orderTargetToJson(t),
@@ -964,6 +999,7 @@ class MonthlyRebalanceJob {
         for (final MonthEndAction a in plan.actions) monthEndActionToJson(a),
       ],
       'after': monthEndStateToJson(plan.after),
+      if (valuation != d) 'valuation_day': valuation,
       if (!caps.isFull) 'risk_caps': caps.toJson(),
     };
     final String decisionId = monthEndDecisionIdOf(d);

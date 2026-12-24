@@ -5,8 +5,6 @@
 // 가짜 = 시계 · 시세(날짜로만 정해지는 연습 값) · 원격 리스 · 바깥 감시 · KIS 서버([_Kis] — 계좌 셋 · 바깥 망 0 · 진짜 키 0).
 //
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 501 · 502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
-//    실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 금액만 본다.
 
 import 'dart:async';
@@ -990,26 +988,6 @@ const String _tradingDay =
     'daily_reconcile+ us_data+ seasonal_a+ kr_order+ kr_order_close+ '
     'daily_data+ daily_signal+ equity_snapshot+';
 
-/// 아직 고치지 않은 결함 — [want] = **바른 기대**(지금은 깨져야 한다) · [now] = 지금 동작. 고치면 이 시험이 실패해 풀라고 말한다.
-void knownDefect(
-  String issue, {
-  required void Function() want,
-  required void Function() now,
-}) {
-  bool broken = false;
-  try {
-    want();
-  } on TestFailure {
-    broken = true;
-  }
-  expect(
-    broken,
-    isTrue,
-    reason: '미결 $issue — 고쳐진 듯합니다. knownDefect 를 풀고 보통 확인으로 두세요',
-  );
-  now();
-}
-
 /// 증권사 접수 줄을 원장 의도 줄로 — «날 계좌 전략 종목 방향 수량 상태»(전략은 계좌로 정해진다).
 List<String> _ordersOf(Iterable<String> booked, String status) =>
     booked.map((String b) {
@@ -1026,21 +1004,6 @@ List<String> _ordersOf(Iterable<String> booked, String status) =>
       final String strategy = account == 'general' ? 'P0S_C' : 'P0S_B';
       return '$day $account $strategy $symbol $side $qty $status';
     }).toList();
-
-/// 미결 502 의 지금 동작 — 계획 0 · 주문 0 인데 알림은 «재개를 마쳤다»뿐이다.
-void _expectSilentMonth(_Phone p) {
-  expect(p.count('plan_snapshot'), 0);
-  expect(p.kis.orderHits, isEmpty);
-  expect(p.orders(), isEmpty);
-  expect(
-    p.alerts(from: '2027-02-01').map((String a) => a.split(' ').last).toSet(),
-    <String>{
-      AlertCodes.monthlyReportPublished,
-      AlertCodes.resumeCompleted,
-      AlertCodes.resumeDataGap,
-    },
-  );
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1245,39 +1208,45 @@ void main() {
     timeout: Timeout.none,
   );
 
-  test('🔴 결함(미결 501 ⓐ) — 주문이 바로 체결되면 그 자리의 대사가 거래를 멈춘다(사람이 풀어야 한다)', () async {
+  test('🔴 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다(미결 501 ⓐ)', () async {
     final _Phone p = await launched();
     p.kis.fillAfter = Duration.zero;
     await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
-    // 주문 넷은 나갔다. 증권사에는 체결이 있고 원장은 15:45 에야 적는다 — 30초 뒤 다시 봐도 같다.
+    // 주문 넷이 나갔고, 대사가 체결을 먼저 적고 견준다.
     expect(p.kis.booked, _firstBooked);
-    knownDefect(
-      '501 ⓐ',
-      want: () => expect(p.flags(), isEmpty),
-      now: () {
-        expect(p.flags(), <String>[FlagIds.reconMismatch]);
-        expect(p.recons().last, 'BLOCKED');
-        expect(p.alerts(), contains('2027-02-01 ${AlertCodes.reconMismatch}'));
-      },
-    );
-    // 체결이 다 적혀 다음 대사가 맞아도 멈춤은 남는다 — 돈은 한 벌만 나갔다.
+    expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    expect(p.recons().last, 'MATCHED');
+    expect(p.flags(), isEmpty);
+    // 15:45 마감 · 다음 날 대사까지 — 돈도 체결도 한 벌이다.
     await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
     expect(p.kis.booked, _firstBooked);
     expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
     expect(p.holdings(), p.kis.holdings);
     expect(p.recons().last, 'MATCHED');
-    knownDefect(
-      '501 ⓐ',
-      want: () => expect(p.flags(), isEmpty),
-      now: () => expect(p.flags(), <String>[FlagIds.reconMismatch]),
+    expect(p.flags(), isEmpty);
+    expect(
+      p.alerts(),
+      isNot(contains('2027-02-01 ${AlertCodes.reconMismatch}')),
     );
-    // 피하는 길 — 15:45 뒤 M5-5 에서 «체결 반영 지연»으로 푼다.
+  }, timeout: Timeout.none);
+
+  test('장부 밖에서 산 것이 있으면 대사가 멈춘다 — 15:45 뒤 M5-5 에서 사람이 푼다', () async {
+    final _Phone p = await launched();
+    p.kis.fillAfter = Duration.zero;
+    await p.alarmsUntil(kst(2027, 2, 1, 9, 0));
+    p.kis.accounts
+            .singleWhere((_KisAccount a) => a.name == 'general')
+            .holdings['0085P0'] =
+        1;
+    await p.alarmsUntil(kst(2027, 2, 1, 16, 0));
+    expect(p.flags(), <String>[FlagIds.reconMismatch]);
+    expect(p.alerts(), contains('2027-02-01 ${AlertCodes.reconMismatch}'));
     final SafetyActionResult r =
         await OperatorSafetyActions(p.rt, random: Random(11)).runReconClear(
           const ReconClearSubmission(
-            originCode: OriginCodes.fillLag,
-            rationaleBefore: '체결 반영 전 대사',
-            expectedOutcome: '다음 대사에서 맞는다',
+            originCode: OriginCodes.manualOrder,
+            rationaleBefore: '증권사 앱에서 채권 1주를 손으로 샀다',
+            expectedOutcome: '장부를 정정하면 다음 대사에서 맞는다',
             ruleCited: '04 §3-5 ②',
           ),
         );
@@ -1308,16 +1277,9 @@ void main() {
       await p.wake();
       expect(p.kis.booked, _nextDayBooked);
       expect(p.flags(), isEmpty);
-      // 🔴 결함 — 재개 날은 15:45 회차가 재개 대사부터 하고 체결을 적는다 → 체결이 5분 늦어도 거래가 멈춘다.
+      // 🔴 재개 날은 15:45 회차가 재개 대사부터 돈다 — 오늘 체결을 먼저 적으므로 멈추지 않는다(미결 501 ⓑ).
       await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
-      knownDefect(
-        '501 ⓑ',
-        want: () => expect(p.flags(), isEmpty),
-        now: () => expect(p.flags(), <String>[
-          FlagIds.reconMismatch,
-          FlagIds.resumeIncomplete,
-        ]),
-      );
+      expect(p.flags(), isEmpty);
       expect(p.kis.booked, _nextDayBooked);
       expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
       expect(p.holdings(), p.kis.holdings);
@@ -1335,16 +1297,42 @@ void main() {
     }, timeout: Timeout.none);
 
     test(
-      '🔴 결함(미결 502 ⓐ) — 하루를 통째로(계획 앞부터) 꺼 두면 그 달 계획이 서지 않아 매수가 0건이다',
+      '🔴 하루를 통째로(계획 앞부터) 꺼 두면 02-02 에 그날 금액으로 한 벌이 나간다(미결 502 ⓐ)',
       () async {
         final _Phone p = await launched();
         await p.alarmsUntil(kst(2027, 1, 29, 21, 0));
         await p.offUntil(kst(2027, 2, 2, 6, 30));
-        await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
-        knownDefect(
-          '502 ⓐ',
-          want: () => expect(p.kis.booked, hasLength(4)),
-          now: () => _expectSilentMonth(p),
+        await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+        expect(p.kis.booked, _nextDayBooked);
+        expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+        // 07:05 회차가 세운 계획 하나뿐 — 09:10 · 15:45 회차가 또 갈음하지 않고 다음 날도 더 내지 않는다.
+        await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+        expect(p.count('plan_snapshot'), 1);
+        expect(p.kis.booked, _nextDayBooked);
+        expect(
+          p.alerts(from: '2027-02-01'),
+          isNot(contains(endsWith(AlertCodes.watchdogLate))),
+        );
+      },
+      timeout: Timeout.none,
+    );
+
+    test(
+      '🔴 나흘을 꺼 두면(02-05 아침에 켬) 그 달은 사지 않고 «제때 실행되지 않았다»를 한 번 말한다',
+      () async {
+        final _Phone p = await launched();
+        await p.alarmsUntil(kst(2027, 1, 29, 21, 0));
+        await p.offUntil(kst(2027, 2, 5, 6, 30));
+        await p.alarmsUntil(kst(2027, 2, 10, 16, 0));
+        expect(p.count('plan_snapshot'), 0);
+        expect(p.kis.orderHits, isEmpty);
+        expect(
+          p
+              .alerts(from: '2027-02-01')
+              .where((String a) => a.endsWith(AlertCodes.watchdogLate)),
+          <String>['2027-02-05 ${AlertCodes.watchdogLate}'],
         );
       },
       timeout: Timeout.none,
@@ -1388,22 +1376,25 @@ void main() {
     }, timeout: Timeout.none);
 
     test(
-      '🔴 결함(미결 502 ⓑ) — 주문이 없는 ISA 라도 02-01 하루 내내 죽어 있으면 그 달 매수가 0건이다',
+      '🔴 주문이 없는 ISA 가 02-01 하루 내내 죽어 있어도 02-02 에 한 벌이 나간다(미결 502 ⓑ)',
       () async {
         final _Phone p = await launched();
         p.kis.down = (_KisAccount a, String _) =>
             a.name == 'isa' &&
             within(p, kst(2027, 2, 1, 0, 0), kst(2027, 2, 2, 0, 0));
-        await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
+        await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+        // 세 계좌 현금을 다 알아야 계획이 선다 — 그날은 서지 않고, 서지 않았다고 말한다.
         expect(
           p.journal(from: '2027-02-01')['02-01'],
           contains('monthly_rebalance!'),
         );
-        knownDefect(
-          '502 ⓑ',
-          want: () => expect(p.kis.booked, hasLength(4)),
-          now: () => _expectSilentMonth(p),
-        );
+        expect(p.kis.orderHits, isEmpty);
+        expect(p.alerts(), contains('2027-02-01 ${AlertCodes.watchdogLate}'));
+        await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+        expect(p.kis.booked, _nextDayBooked);
+        expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
       },
       timeout: Timeout.none,
     );

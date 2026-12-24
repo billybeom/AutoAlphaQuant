@@ -9,6 +9,8 @@
 //    계산한다([ResumeJob._replanBlocked] · 회차 · 플래그 · 재개 알림 0 · 주문은 여전히 `kr_order` 가 낸다).
 // 🆕 R389(미결 490 · 492) — 무엇보다 먼저 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 마저 마감한다([ResumeJob._closePastDays]) ·
 //    오늘 만든 재판정 계획은 그날 다시 갈음하지 않는다.
+// 🆕 R409(미결 502) — 계획 날(월말 다음 세션)을 놓쳐 이번 달 계획이 아예 없으면, 재개를 마친 뒤 그날 금액으로 세운다
+//    ([ResumeJob._planMissed] · 거래일 2일까지). 끝내 세우지 못하면 «제때 실행되지 않았다»(P1)를 말한다.
 // 🆕 R410(미결 518) — 지난 날 결과를 모르는 주문도 여기서 끝낸다: 접수 도중 멈춘 의도([ResumeJob._settleInterrupted]) · 번호는
 //    있는데 조회에 없던 주문([ResumeJob._recheckMissing]). 끝내지 않으면 R6 전제(UNKNOWN 0 · 잔류 0)가 영영 안 차 전 주문이 멈춘다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
@@ -25,11 +27,13 @@ import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
 import 'daily_jobs.dart' show DailyJobReport;
 import 'monthly_rebalance_job.dart'
     show
+        MonthEndDataGapError,
         SqliteRebalancePlanStore,
         blockedPlanDay,
         monthEndOfDecision,
         planDecisionIdOf,
-        planExpiredOn;
+        planExpiredOn,
+        planPricedOn;
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
@@ -148,7 +152,8 @@ class ResumeJobReport implements DailyJobReport {
 /// 재개 실행기(R75 N1).
 class ResumeJob {
   /// 실행기를 만든다 — [runMode] = 이 원장 파일의 실행 모드 · [operatingMode] = 운영 모드(원장에 없다 · 주입) ·
-  /// [backupGapDays] = 복원 백업 나이(null = 축 빠짐).
+  /// [backupGapDays] = 복원 백업 나이(null = 축 빠짐) · 🆕 R409 [planMissedMonthEnd] = 놓친 월말 계획을 그날 금액으로 세우는 길
+  /// (낼 알림을 돌려준다 · null = 세우지 않는다 — 그날 주문이 이미 지난 15:45 마감 회차).
   ResumeJob(
     this._db, {
     required this._runMode,
@@ -163,6 +168,7 @@ class ResumeJob {
     required this._reevaluator,
     required this._ladder,
     this._backupGapDays,
+    this._planMissedMonthEnd,
     this._recheckDelay = kReconRecheckDelay,
     Future<void> Function(Duration)? sleep,
   }) : _sleep = sleep ?? Future<void>.delayed;
@@ -180,6 +186,8 @@ class ResumeJob {
   final ResumeReevaluator _reevaluator;
   final ResumeLadder _ladder;
   final int? _backupGapDays;
+  final Future<Set<String>> Function(TradeDate monthEnd, TradeDate today)?
+  _planMissedMonthEnd;
   final Duration _recheckDelay;
   final Future<void> Function(Duration) _sleep;
 
@@ -209,7 +217,8 @@ class ResumeJob {
       ...await _closePastDays(planned, today),
       ...await _recheckMissing(planned, today),
     };
-    return (await _round(planned, today)).withAlerts(late);
+    final ResumeJobReport r = await _round(planned, today);
+    return r.withAlerts(<String>{...late, ...await _planMissed(today)});
   }
 
   // 🆕 R410(01 §8 미결 518 · 13 §8 R410) — 지난 날 접수 도중 앱이 멈춰 남은 의도를 끝낸다.
@@ -272,6 +281,66 @@ class ResumeJob {
       if (r.unavailableAccounts.isNotEmpty) AlertCodes.dataSourceDown,
     };
   }
+
+  // 🆕 R409(01 §8 미결 502 · 13 §8 R409) — 계획 날(월말 다음 세션) 하루를 통째로 놓쳤거나 그날 계획이 끝내 실패해 이번 달 계획이
+  // 없으면 그날 금액으로 세운다. 낼 알림을 돌려준다(주문은 여전히 `kr_order` 가 낸다).
+  //
+  // 🔴 이중 주문 0 — 계획이 하나라도 있으면 보지 않는다(그 뒤는 재개 재판정 · R384 의 몫) · 재개를 마친 뒤에만(대사 · 결과 모르는
+  //    주문 전제 = child 와 같다) · 앞 세션에 실효된 주문이 있으면(오늘 이월이 나간다) 다음 세션으로 미룬다.
+  // 🔴 만들지 않는 달 — 월말 잡이 일부러 세우지 않았다(차단기 정지 = 잡은 성공) · 월말 뒤에 시작한 원장(첫 계획 = 다음 월말 · R85 AA6).
+  // 🔴 며칠까지 = 재개 사다리 NORMAL(R384 와 같은 셈) — 그 뒤는 다음 월말이 메운다 · 그 달에 한 번 말한다.
+  Future<Set<String>> _planMissed(TradeDate today) async {
+    final Future<Set<String>> Function(TradeDate, TradeDate)? plan =
+        _planMissedMonthEnd;
+    if (plan == null || _advisory) return const <String>{};
+    TradeDate monthEnd = _kr.nthSessionBefore(today, 1);
+    final TradeDate previous = monthEnd;
+    while (!_kr.isLastSessionOfMonth(monthEnd)) {
+      monthEnd = _kr.nthSessionBefore(monthEnd, 1);
+    }
+    final int gap = resumeGapSessions(
+      calendar: _kr,
+      lastSuccessSession: monthEnd,
+      today: today,
+    )!;
+    final SqliteJobRunLog log = SqliteJobRunLog(_db);
+    if (gap == 0 || // 오늘이 계획 날 — `monthly_rebalance` 의 몫
+        SqliteRebalancePlanStore(_db).outputsOf(monthEnd.yyyyMmDd) != null ||
+        log
+            .doneSessions('monthly_rebalance', from: monthEnd)
+            .contains(monthEnd) ||
+        log.lastSuccessSession('equity_snapshot', through: monthEnd) == null) {
+      return const <String>{};
+    }
+    final ResumeMode mode = resumeModeOf(
+      gapSessions: gap,
+      backupGapDays: _backupGapDays,
+      ladder: _ladder,
+    );
+    if (mode != ResumeMode.normal) {
+      return _saidMissed(monthEnd)
+          ? const <String>{}
+          : const <String>{AlertCodes.watchdogLate};
+    }
+    if ((await _preconditions()).failureCode != null ||
+        _expiredOn(previous) ||
+        await _ordersBlocked(today)) {
+      return const <String>{};
+    }
+    try {
+      return await plan(monthEnd, today);
+    } on MonthEndDataGapError {
+      return const <String>{AlertCodes.dataSourceDown};
+    } on Object {
+      return const <String>{AlertCodes.watchdogLate};
+    }
+  }
+
+  // [monthEnd] 의 계획이 빠졌다고 이미 말했나(재개 묶음 알림의 출처 — 앱이 이 이름으로 적는다).
+  bool _saidMissed(TradeDate monthEnd) => _db.select(
+    'SELECT 1 FROM alert_event WHERE code = ? AND source = ? AND substr(raised_at, 1, 10) > ? LIMIT 1',
+    <Object?>[AlertCodes.watchdogLate, kResumeAlertSource, monthEnd.yyyyMmDd],
+  ).isNotEmpty;
 
   // 🆕 R389(01 §8 미결 492 · 13 §8 R389) — 폰이 꺼져 15:45 마감 확인을 놓친 날의 주문을 그 날짜로 마저 마감한다(체결 · 실효 → 계획
   // 정리 · 날짜 차례 · 마칠 것이 없으면 브로커 호출 0). 낼 알림을 돌려준다.
@@ -356,6 +425,7 @@ class ResumeJob {
     // R2 — 갭 · 모드는 회차를 열 때 정했다(이어갈 때 다시 재지 않는다).
     if (due(ResumePhase.r2)) commit(ResumePhase.r2);
     // R3 · R4 — 대사 · UNKNOWN 해소(simInternal = 자동 충족 · 실패해도 단계는 끝난다).
+    // 🆕 R408(01 §8 미결 501) — 15:45 회차는 이 대사부터 돈다: 오늘 아침 체결을 먼저 적고 견준다(장중 동기화).
     if (due(ResumePhase.r3)) {
       if (!_sim) {
         try {
@@ -368,6 +438,14 @@ class ResumeJob {
             nowUtc: _clock.nowUtc,
             recheckDelay: _recheckDelay,
             sleep: _sleep,
+            syncFills: () => runFillSync(
+              ledger: _ledger,
+              brokers: _brokers,
+              tradeDate: today,
+              nowUtc: _clock.nowUtc(),
+              dayEnd: false,
+              costs: _fillCosts,
+            ),
           );
         } on Object {
           // 결과는 R6 전제(대사 불일치 플래그)로 남는다.
@@ -415,7 +493,11 @@ class ResumeJob {
       for (final ResumeWorkItem item in work) {
         // 🔴 R389(미결 490) — 오늘 만든 재판정 계획은 아직 낼 차례가 안 왔을 뿐이다 — 또 갈음하면 주문이 0 이 된다(멈출 사유가
         //    있으면 아래 플래그가 막는다).
-        if (isResumeChildOfDay(item.workId, today)) continue;
+        //    🆕 R409 — 놓친 계획을 오늘 늦게 세운 것도 같다.
+        if (isResumeChildOfDay(item.workId, today) ||
+            _pricedToday(item, today)) {
+          continue;
+        }
         final ResumeItemStep step = judgeResumeItem(
           item: item,
           today: today,
@@ -600,6 +682,11 @@ class ResumeJob {
     final String? decision = _parentOf(item.workId);
     return decision != null &&
         planExpiredOn(_db, decision, _kr.nthSessionBefore(today, 1));
+  }
+
+  bool _pricedToday(ResumeWorkItem item, TradeDate today) {
+    final String? decision = _parentOf(item.workId);
+    return decision != null && planPricedOn(_db, decision, today);
   }
 
   // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만).
