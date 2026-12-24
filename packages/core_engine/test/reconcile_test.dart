@@ -184,10 +184,12 @@ void main() {
         P0sStrategyIds.sleeveB: 'pension',
       },
       Map<String, FakeOrderBroker>? brokers,
+      Future<void> Function()? syncFills,
     }) {
       final Map<String, FakeOrderBroker> bs =
           brokers ?? <String, FakeOrderBroker>{'pension': broker};
       return runReconciliation(
+        syncFills: syncFills,
         ledger: ledger,
         brokers: bs,
         balances: bs,
@@ -398,6 +400,82 @@ void main() {
       );
       expect(ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 3);
       expect(ledger.executions, hasLength(1));
+    });
+
+    // 🆕 R408(01 §8 미결 501) — 원장이 아직 적지 않은 체결은 어긋남이 아니다: 견주기 직전마다 체결을 먼저 적는다.
+    group('🆕 R408 견주기 전에 체결을 적는다(미결 501)', () {
+      Future<FillSyncReport> sync() => runFillSync(
+        ledger: ledger,
+        brokers: <String, OrderBroker>{'pension': broker},
+        tradeDate: _day,
+        nowUtc: DateTime.utc(2026, 11, 2, 1),
+        dayEnd: false,
+        costs: _rates,
+      );
+
+      void filled(int cum) {
+        broker.fills['2026-11-02'] = <DailyFillRow>[_row(cum: cum)];
+        broker.holdings['133690'] = cum;
+      }
+
+      setUp(() async {
+        await executeIntent(draftOf(), portfolioOk(), ctxOf(ledger, broker));
+      });
+
+      test('🔴 주문이 바로 체결됐어도 일치 — 재확인 · 차단 0', () async {
+        filled(5);
+        final ReconReport r = await run(syncFills: sync);
+        expect(r.action, ReconAction.matched);
+        expect(sleeps, isEmpty);
+        expect(ledger.flags, isNot(contains(FlagIds.reconMismatch)));
+        expect(ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 5);
+        expect(ledger.executions, hasLength(1));
+      });
+
+      test('🔴 적은 직후 더 체결돼도 재확인 앞에서 한 번 더 적는다 → 일시(차단 0)', () async {
+        filled(3);
+        int syncs = 0;
+        final ReconReport r = await run(
+          syncFills: () async {
+            await sync();
+            if (++syncs == 1) filled(5);
+          },
+        );
+        expect(syncs, 2);
+        expect(r.action, ReconAction.transient);
+        expect(r.alertCodes, isEmpty);
+        expect(ledger.flags, isNot(contains(FlagIds.reconMismatch)));
+        expect(ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 5);
+      });
+
+      test('🔴 장부에 없는 주문(손으로 낸 주문)은 체결을 적어도 그대로 차단한다', () async {
+        filled(5);
+        broker.fills['2026-11-02']!.add(_row(odno: '0000000099', cum: 2));
+        broker.holdings['133690'] = 7;
+        final ReconReport r = await run(syncFills: sync);
+        expect(r.action, ReconAction.blocked);
+        expect(
+          r.blocking.map((ReconDiff d) => (d.kind, d.ledger, d.broker)),
+          <(ReconKind, int, int)>[
+            (ReconKind.quantity, 5, 7),
+            (ReconKind.unknownOrder, 0, 2),
+          ],
+        );
+        expect(ledger.flags, contains(FlagIds.reconMismatch));
+      });
+
+      test('🔴 체결을 적지 못해도 대사는 돈다 — 어긋남은 차단 · 로그에 실패 수', () async {
+        filled(5);
+        final ReconReport r = await run(
+          syncFills: () async => throw StateError('원장 잠김'),
+        );
+        expect(r.action, ReconAction.blocked);
+        final Map<String, Object?> log = jsonDecode(
+          ledger.reconRecords.single.discrepanciesJson,
+        ) as Map<String, Object?>;
+        expect(log['fill_sync_failures'], 2);
+        expect('$log', isNot(contains('원장 잠김')));
+      });
     });
   });
 

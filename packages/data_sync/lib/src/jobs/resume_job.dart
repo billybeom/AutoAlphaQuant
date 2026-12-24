@@ -285,6 +285,7 @@ class ResumeJob {
     // R2 — 갭 · 모드는 회차를 열 때 정했다(이어갈 때 다시 재지 않는다).
     if (due(ResumePhase.r2)) commit(ResumePhase.r2);
     // R3 · R4 — 대사 · UNKNOWN 해소(simInternal = 자동 충족 · 실패해도 단계는 끝난다).
+    // 🆕 R408(01 §8 미결 501) — 15:45 회차는 이 대사부터 돈다: 오늘 아침 체결을 먼저 적고 견준다(장중 동기화).
     if (due(ResumePhase.r3)) {
       if (!_sim) {
         try {
@@ -297,6 +298,14 @@ class ResumeJob {
             nowUtc: _clock.nowUtc,
             recheckDelay: _recheckDelay,
             sleep: _sleep,
+            syncFills: () => runFillSync(
+              ledger: _ledger,
+              brokers: _brokers,
+              tradeDate: today,
+              nowUtc: _clock.nowUtc(),
+              dayEnd: false,
+              costs: _fillCosts,
+            ),
           );
         } on Object {
           // 결과는 R6 전제(대사 불일치 플래그)로 남는다.

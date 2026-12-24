@@ -54,7 +54,10 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  ResumeJob job({OperatingMode op = OperatingMode.autoTrade}) => ResumeJob(
+  ResumeJob job({
+    OperatingMode op = OperatingMode.autoTrade,
+    Map<String, String> accounts = const <String, String>{},
+  }) => ResumeJob(
     db,
     runMode: runMode,
     operatingMode: op,
@@ -62,7 +65,7 @@ void main() {
     clock: _Clock(),
     ledger: ledger,
     brokers: brokers,
-    accountByStrategy: const <String, String>{},
+    accountByStrategy: accounts,
     fillCosts: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
     lease: lease,
     reevaluator: reeval,
@@ -822,6 +825,22 @@ void main() {
         ('FILLED', 'FILLED', 'EXPIRED'),
       );
       expect(held(), isNull);
+    });
+
+    // 🆕 R408(01 §8 미결 501) — 15:45 회차는 재개 대사부터 돈다: 오늘 아침 체결을 먼저 적고 견준다.
+    test('🔴 재개 날 오늘 나간 주문이 체결돼 있어도 재개 대사가 멈추지 않는다 · 플래그 풂', () async {
+      db.close();
+      open(RunMode.live);
+      await lastSuccess(d0.yyyyMmDd); // 갭 1(어제)
+      sent(_today, '1');
+      broker.holdings['0085P0'] = 3;
+      final ResumeJobReport r = await job(
+        accounts: const <String, String>{P0sStrategyIds.sleeveC: 'main'},
+      ).run(_today);
+      expect(count('reconciliation_log WHERE matched = 1'), 1);
+      expect(count("trading_block WHERE flag_id = 'RECON_MISMATCH'"), 0);
+      expect((status('1'), held(), count('executions')), ('FILLED', 3, 1));
+      expect((r.haltReason, r.flagReleased), (null, true));
     });
 
     test('마칠 것이 없으면 브로커를 부르지 않는다 · 오늘 나간 주문은 15:45 몫', () async {

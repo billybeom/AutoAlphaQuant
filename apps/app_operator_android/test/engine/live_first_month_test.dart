@@ -5,7 +5,7 @@
 // 가짜 = 시계 · 시세(날짜로만 정해지는 연습 값) · 원격 리스 · 바깥 감시 · KIS 서버([_Kis] — 계좌 셋 · 바깥 망 0 · 진짜 키 0).
 //
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 501 · 502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
 //    실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 금액만 본다.
 
@@ -1245,39 +1245,45 @@ void main() {
     timeout: Timeout.none,
   );
 
-  test('🔴 결함(미결 501 ⓐ) — 주문이 바로 체결되면 그 자리의 대사가 거래를 멈춘다(사람이 풀어야 한다)', () async {
+  test('🔴 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다(미결 501 ⓐ)', () async {
     final _Phone p = await launched();
     p.kis.fillAfter = Duration.zero;
     await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
-    // 주문 넷은 나갔다. 증권사에는 체결이 있고 원장은 15:45 에야 적는다 — 30초 뒤 다시 봐도 같다.
+    // 주문 넷이 나갔고, 대사가 체결을 먼저 적고 견준다.
     expect(p.kis.booked, _firstBooked);
-    knownDefect(
-      '501 ⓐ',
-      want: () => expect(p.flags(), isEmpty),
-      now: () {
-        expect(p.flags(), <String>[FlagIds.reconMismatch]);
-        expect(p.recons().last, 'BLOCKED');
-        expect(p.alerts(), contains('2027-02-01 ${AlertCodes.reconMismatch}'));
-      },
-    );
-    // 체결이 다 적혀 다음 대사가 맞아도 멈춤은 남는다 — 돈은 한 벌만 나갔다.
+    expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    expect(p.recons().last, 'MATCHED');
+    expect(p.flags(), isEmpty);
+    // 15:45 마감 · 다음 날 대사까지 — 돈도 체결도 한 벌이다.
     await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
     expect(p.kis.booked, _firstBooked);
     expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
     expect(p.holdings(), p.kis.holdings);
     expect(p.recons().last, 'MATCHED');
-    knownDefect(
-      '501 ⓐ',
-      want: () => expect(p.flags(), isEmpty),
-      now: () => expect(p.flags(), <String>[FlagIds.reconMismatch]),
+    expect(p.flags(), isEmpty);
+    expect(
+      p.alerts(),
+      isNot(contains('2027-02-01 ${AlertCodes.reconMismatch}')),
     );
-    // 피하는 길 — 15:45 뒤 M5-5 에서 «체결 반영 지연»으로 푼다.
+  }, timeout: Timeout.none);
+
+  test('장부 밖에서 산 것이 있으면 대사가 멈춘다 — 15:45 뒤 M5-5 에서 사람이 푼다', () async {
+    final _Phone p = await launched();
+    p.kis.fillAfter = Duration.zero;
+    await p.alarmsUntil(kst(2027, 2, 1, 9, 0));
+    p.kis.accounts
+            .singleWhere((_KisAccount a) => a.name == 'general')
+            .holdings['0085P0'] =
+        1;
+    await p.alarmsUntil(kst(2027, 2, 1, 16, 0));
+    expect(p.flags(), <String>[FlagIds.reconMismatch]);
+    expect(p.alerts(), contains('2027-02-01 ${AlertCodes.reconMismatch}'));
     final SafetyActionResult r =
         await OperatorSafetyActions(p.rt, random: Random(11)).runReconClear(
           const ReconClearSubmission(
-            originCode: OriginCodes.fillLag,
-            rationaleBefore: '체결 반영 전 대사',
-            expectedOutcome: '다음 대사에서 맞는다',
+            originCode: OriginCodes.manualOrder,
+            rationaleBefore: '증권사 앱에서 채권 1주를 손으로 샀다',
+            expectedOutcome: '장부를 정정하면 다음 대사에서 맞는다',
             ruleCited: '04 §3-5 ②',
           ),
         );
@@ -1308,16 +1314,9 @@ void main() {
       await p.wake();
       expect(p.kis.booked, _nextDayBooked);
       expect(p.flags(), isEmpty);
-      // 🔴 결함 — 재개 날은 15:45 회차가 재개 대사부터 하고 체결을 적는다 → 체결이 5분 늦어도 거래가 멈춘다.
+      // 🔴 재개 날은 15:45 회차가 재개 대사부터 돈다 — 오늘 체결을 먼저 적으므로 멈추지 않는다(미결 501 ⓑ).
       await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
-      knownDefect(
-        '501 ⓑ',
-        want: () => expect(p.flags(), isEmpty),
-        now: () => expect(p.flags(), <String>[
-          FlagIds.reconMismatch,
-          FlagIds.resumeIncomplete,
-        ]),
-      );
+      expect(p.flags(), isEmpty);
       expect(p.kis.booked, _nextDayBooked);
       expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
       expect(p.holdings(), p.kis.holdings);

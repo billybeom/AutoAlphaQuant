@@ -960,6 +960,57 @@ void main() {
       },
     );
 
+    // 🆕 R408(01 §8 미결 501) — 09:10 배치 직후 대사는 방금 난 체결을 먼저 적고 견준다.
+    test('🔴 주문이 바로 체결돼도 09:10 대사가 거래를 멈추지 않는다 · 마감은 두 번 적지 않는다', () async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.broker.onSubmit = (BrokerOrderRequest q) async {
+        rig.broker.fills[_d1.yyyyMmDd] = <DailyFillRow>[
+          _row(_d1, qty: 10, cum: 10),
+        ];
+        rig.broker.holdings['133690'] = 10;
+      };
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+      expect(open.status, JobStatus.success);
+      expect(open.report!.recon!.action, ReconAction.matched);
+      expect(open.alerts, isEmpty);
+      expect(rig.sleeps, isEmpty);
+      expect(rig.ledger.flags, isNot(contains(FlagIds.reconMismatch)));
+      expect(rig.ledger.records.values.single.status, IntentStatus.filled);
+
+      rig.at(_d1, 15, 45);
+      final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose();
+      expect(close.status, JobStatus.success);
+      expect(close.report!.fills.applied, isEmpty);
+      expect(rig.ledger.executions, hasLength(1));
+      expect(rig.ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 10);
+    });
+
+    test('🔴 일부만 바로 체결 = 09:10 에 그만큼 · 15:45 에 실효 · 다음 날 남은 몫만 이월', () async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.broker.onSubmit = (BrokerOrderRequest q) async {
+        rig.broker.fills[_d1.yyyyMmDd] = <DailyFillRow>[
+          _row(_d1, qty: 10, cum: 6),
+        ];
+        rig.broker.holdings['133690'] = 6;
+      };
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();
+      expect(open.report!.recon!.action, ReconAction.matched);
+      expect(rig.ledger.records.values.single.status, IntentStatus.partial);
+      rig.at(_d1, 15, 45);
+      final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose();
+      expect(close.report!.fills.expired.single.expiredQty, 4);
+      expect(rig.ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 6);
+      rig.brokers['pension'] = FakeOrderBroker(orderDate: _d2)
+        ..holdings['133690'] = 6;
+      rig.at(_d2, 9, 10);
+      await rig.jobs.runOpen();
+      expect(rig.broker.submitted.single.quantity, 4);
+    });
+
     test('대상 없는 날 = 초안 0 · 시세 묻지 않음 · 대사만', () async {
       final _Rig rig = _Rig();
       rig.at(_d1, 9, 10);
