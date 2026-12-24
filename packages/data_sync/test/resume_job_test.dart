@@ -1109,6 +1109,25 @@ void main() {
       expect((r.haltReason, flag()), (null, false));
     });
 
+    test('🔴 접수 도중 멈췄고 실제로는 샀는데 맞는 행이 없다 = 닫히기 전에 대사가 매매를 멈춘다', () async {
+      await lastSuccess('2026-11-11');
+      intent('s', 'SUBMITTING');
+      broker.holdings['0085P0'] = 3;
+      List<Object?> blocks() => <Object?>[
+        for (final Row r in db.select(
+          'SELECT flag_id FROM trading_block WHERE cleared_at IS NULL',
+        ))
+          r['flag_id'],
+      ];
+      await later(Duration.zero);
+      expect(state('s').$1, 'UNKNOWN');
+      expect(blocks(), contains('RECON_MISMATCH'));
+      final ResumeJobReport r = await later(kUnknownMissGap);
+      expect(state('s').$1, 'REJECTED');
+      expect(blocks(), contains('RECON_MISMATCH'));
+      expect(r.flagReleased, isFalse);
+    });
+
     test('🔴 오늘 의도는 건드리지 않는다(지금 돌고 있는 배치일 수 있다)', () async {
       intent('r', 'RESERVED', day: _today);
       intent('s', 'SUBMITTING', day: _today);
