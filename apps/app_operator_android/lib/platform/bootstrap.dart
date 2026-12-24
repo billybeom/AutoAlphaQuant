@@ -102,6 +102,7 @@ import '../engine/fgs_status_source.dart'
         WakeFailure,
         fgsNoticeForLedgerRefused,
         fgsNoticeForWakeFailed;
+import '../engine/gap_rebuild_wiring.dart' show operatorGapRebuild;
 import '../engine/job_runners.dart' show JobContext, composeJobRunners;
 import '../engine/kill_cancel.dart'
     show killBrokersFor, killFollowUpOf, withKillFollowUp;
@@ -914,6 +915,20 @@ Future<OperatorRuntime?> openOperatorRuntime({
       ),
       // 🆕 R309(01 §8 미결 239) — 킬스위치 미체결 취소의 브로커(실계좌만 · 엔진과 같은 KIS 부품).
       killBrokers: _killBrokers,
+      // 🆕 R407(미결 375 ⓐ) — 새 폰 갭 재구성(주문 잡과 같은 계좌 브로커 · 조회만).
+      gapRebuild: deviceId == null
+          ? null
+          : (Database live) => operatorGapRebuild(
+              db: live,
+              deviceId: deviceId,
+              trusted: trusted,
+              clock: clock,
+              calendars: JobCalendars(
+                kr: frozenExchangeCalendar(Market.kr),
+                us: frozenExchangeCalendar(Market.us),
+              ),
+              parts: _kisParts,
+            ),
       // 🆕 E16j-a(R227 · 미결 217 ⓒ) — 정정 직전 재대사(주문 잡과 같은 브로커 조립 · 쓰기 0 · 못 하면 null).
       freshRecon: (OperatorView v, TradeDate day) => operatorFreshReconIds(
         db: v.db,

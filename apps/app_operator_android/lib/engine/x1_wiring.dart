@@ -11,7 +11,9 @@ import 'package:data_sync/data_sync.dart'
         MigrationAwareLeaseGate,
         SqliteLeaseGate,
         SqliteMigrationJournal,
+        latestRecoveryOf,
         migrationServiceStoppedOf,
+        recoveryApprovedOf,
         recoveryBackupGapDaysOf,
         x1StartupOf;
 import 'package:domain_contracts/domain_contracts.dart' show RunMode;
@@ -70,6 +72,15 @@ class X1Wiring {
   bool serviceRetired() {
     final SqliteMigrationJournal? j = journal;
     return j != null && migrationServiceStoppedOf(j);
+  }
+
+  /// 🆕 R407(01 §8 미결 522 · 06 X1-5) — 새 폰 재개 관찰 중(이 기기 복구가 있고 승인 2(생체)가 아직 · 꺼짐 = 거짓) —
+  /// 기동이 집행 정책을 DRY_RUN 으로 낮춘다(잡은 돈다 — 관찰 일수 = 무사히 끝난 배치 날) · 깨진 저널 = 던진다(기동 거부가 앞선다).
+  bool observing() {
+    final SqliteMigrationJournal? j = journal;
+    return j != null &&
+        latestRecoveryOf(_db, j.deviceId) != null &&
+        !recoveryApprovedOf(_db, j.deviceId);
   }
 
   /// 🔴 주문용 리스(꺼짐 = [base] 그대로 · 켜짐 = 동결 중 INVALID).

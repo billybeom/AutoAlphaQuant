@@ -232,7 +232,7 @@ Future<EngineBoot> bootEngine(
     accountTypes: await accountTypesOrNone(inputs.accountTypes),
   );
   // 🆕 E16t2a(R141 V2) — X1 거부(기기 id ∧ live 일 때만)를 기동 판정 뒤에 이어 붙인다(겹침 없음).
-  final List<String> x1 = X1Wiring.of(
+  final X1Wiring wiring = X1Wiring.of(
     db,
     runMode: resolved.runMode,
     deviceId: inputs.deviceId,
@@ -244,7 +244,8 @@ Future<EngineBoot> bootEngine(
       clock: clock,
       remote: inputs.leaseRemote,
     ),
-  ).bootRefusals();
+  );
+  final List<String> x1 = wiring.bootRefusals();
   if (!gate.start || x1.isNotEmpty) {
     return EngineRejected(
       runMode: resolved.runMode,
@@ -262,7 +263,8 @@ Future<EngineBoot> bootEngine(
     file: resolved.file,
     runMode: resolved.runMode,
     operatingMode: op,
-    execPolicy: resolved.execPolicy,
+    // 🆕 R407(미결 522) — 새 폰 재개 게이트(관찰 · 승인 둘)를 마치기 전 = 관찰(원장의 모드 행은 그대로 · 승인 뒤 저절로 풀린다).
+    execPolicy: wiring.observing() ? ExecPolicy.dryRun : resolved.execPolicy,
     holds: gate.holds,
     repaired: repaired,
     orderHold: gate.orderHold,

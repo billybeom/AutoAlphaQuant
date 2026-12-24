@@ -779,6 +779,80 @@ void main() {
       ], isEmpty);
     });
 
+    test('🆕 375 ⓐ — 갭 재구성 실행기 있음 = 지금 차례 · 진행 동작 · 봉인 코드 그대로 · 잠김 = 동작 0', () {
+      X1RecoveryVm vmOf({String? locked}) => x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          run: run(rebuilt: false),
+          gapRunnable: true,
+          lockedLabel: locked,
+        ),
+      );
+      final X1RecoveryVm vm = vmOf();
+      expect(vm.headline, X1ScreenTexts.gapTurnHeadline);
+      expect(vm.level, UiLevel.act);
+      expect(vm.reasonCode, X1OrderSealCodes.inProgress);
+      expect(vm.steps[1].stateLabel, X1ScreenTexts.stateTurn);
+      expect(vm.steps[1].lines, <String>[X1ScreenTexts.gapTurnLine]);
+      expect(vm.steps[1].actions.single.args, <String, String>{
+        'run_id': _run,
+        'step': 'GAP_REBUILT',
+      });
+      _argsMatchRows(vm.steps);
+      expect(vm.gate, isNull);
+      expect(vmOf(locked: '잠김').steps[1].actions, isEmpty);
+    });
+
+    test('🆕 375 ⓐ — 체결이 맞지 않음 = 표본 머리 · 종목 줄 · 위반 코드 · 다시 할 수 있다', () {
+      final X1RecoveryVm vm = x1RecoveryVmOf(
+        X1RecoveryFacts(
+          routeKind: MigrationKind.plan,
+          nowUtc: _now,
+          run: run(rebuilt: false),
+          gapRunnable: true,
+          gapViolations: const <GapViolation>[
+            GapViolation(
+              GapViolationKind.oversold,
+              '069500',
+              ledgerAfter: -1,
+              broker: 0,
+            ),
+            GapViolation(
+              GapViolationKind.mismatch,
+              '133690',
+              ledgerAfter: 3,
+              broker: 5,
+            ),
+            GapViolation(GapViolationKind.unmapped, '411060'),
+          ],
+        ),
+      );
+      final Map<String, Object?> fx = _fixtureRow('recovery_gap_violation');
+      final Map<String, Object?> fxRow =
+          (fx['steps']! as List<Object?>)[1]! as Map<String, Object?>;
+      expect(vm.headline, _plain(fx['headline']));
+      expect(vm.level, UiLevel.blocked);
+      expect(vm.reasonCode, fx['reason_code']);
+      expect(vm.steps[1].stateLabel, _plain(fxRow['state_label']));
+      expect(vm.steps[1].blockCode, fxRow['block_code']);
+      expect(vm.steps[1].lines, <String>[
+        _plain((fxRow['lines']! as List<Object?>).single),
+        '133690: 다시 계산하면 3주인데 증권사에는 5주가 있습니다',
+        '411060: 어느 전략의 종목인지 알 수 없습니다',
+      ]);
+      expect(vm.steps[1].actions.single.args['step'], 'GAP_REBUILT');
+      for (final GapViolationKind k in GapViolationKind.values) {
+        final SafetyActionResult r = x1ActionResultOf(
+          id: SafetyActionId.x1RecoveryStep,
+          actionRunId: 'a',
+          code: k.wire,
+        );
+        expect(r.headline, X1ScreenTexts.gapViolationHeadline);
+        expect((r.level, r.retryable), (UiLevel.blocked, true));
+      }
+    });
+
     test('🔴 골든 아직 = 진행 동작(실행기 있을 때만) · 실패 = 실패 줄 · 코드 · 다시', () {
       X1RecoveryVm vmOf(Set<String> golden, bool runnable, bool? passed) =>
           x1RecoveryVmOf(

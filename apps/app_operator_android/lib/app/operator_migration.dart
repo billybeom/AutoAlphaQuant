@@ -21,7 +21,9 @@
 //    넣은 새 값의 지문(`operator_x1_reissue.dart` · 칸 → 지문만 남기던 길 0) · 문 = 셸이 한 원천으로 넘긴다(운영 = core 상수).
 // 🆕 R377(01 §8 미결 446) — 재발급을 기록한 뒤 금고 값이 또 바뀌면 그 항목을 다시 «남음»으로 열고 다른 새 값을 다시 기록한다([x1StaleReissues] =
 //    화면 행 · 재발급 칸 차례 · 430 금고 확인이 보는 규칙 하나 · 기록 = 덧붙이기만).
-// 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원 · 갭 재구성(백업 바이트 D9 · 브로커 체결 연결) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
+// 🆕 R407(미결 375 ⓐ) — 새 폰 갭 재구성 = 런타임 `gapRebuild`(`engine/gap_rebuild_wiring.dart` · 증권사 조회만 · 주문 0) · 어긋남 = 첫 글자 +
+//    화면 종목 줄 · 조회 실패 = 던짐(끝 0) · 조립 없음 = 막힘 문장.
+// 🔴 막힘(지어내지 않는다 — 오류): 새 폰 계획 복원(백업 바이트 D9) · 옛 폰 4단계 이후(core `kX1PlanOpenThrough`) ·
 //    비상 흐름 조립 없음(기기 id · Supabase 없음).
 // 🔴 생체 = 플랫폼(`biometricSign`) · 없음 = `BIOMETRIC_UNAVAILABLE` · 취소 = 쓰기 0(오류) · 골든 = E11o 실행기(없음 = 행 동작 부재).
 // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ ⓑ) — 옛 폰 4~9단계 = `OperatorX1Plan`(재료 · 티켓 보관 · 문 = 같은 값) · 재료 없음 = «아직 열리지 않았다» ·
@@ -39,6 +41,7 @@ import 'package:core_engine/core_engine.dart'
     show
         BiometricOutcome,
         FencingConfig,
+        GapViolation,
         GoldenRunResult,
         GoldenSelfTest,
         MigrationGateCodes,
@@ -60,6 +63,7 @@ import 'package:core_engine/core_engine.dart'
 import 'package:data_sync/data_sync.dart'
     show
         ArchiveRemote,
+        GapRebuildReport,
         GithubArchiveRemote,
         HealthchecksClient,
         LedgerOpenRefusal,
@@ -446,6 +450,8 @@ class OperatorMigrationRepository implements MigrationRepository {
         kr: _rt.calendars.kr,
         observation: _rt.operations?.migrationObservation,
         ladder: _rt.operations?.resumeLadder,
+        // 🆕 R407(375 ⓐ) — 증권사 체결 조회 조립.
+        gapRunnable: _rt.gapRebuild != null,
         goldenRunnable: _rt.golden != null,
         biometricRunnable: _rt.biometricSign != null,
         // 🆕 E16t3c — 비상 앞쪽 기록(sim) · 펜싱 설정(운영 설정 잠정 값).
@@ -594,6 +600,7 @@ class OperatorMigrationActions {
   final http.Client Function() _restoreHttp;
   final X1EmergencyRestoreBody _restore;
   Future<SafetyActionResult>? _restoreInFlight;
+  Future<SafetyActionResult>? _gapInFlight;
 
   /// 🆕 D9f2c — 옛 폰 4~9단계(같은 인스턴스가 티켓을 쥔다).
   final OperatorX1Plan? plan;
@@ -789,8 +796,17 @@ class OperatorMigrationActions {
         _rt.operations?.migrationObservation;
     switch (step) {
       case RecoveryStep.restored:
+        return _closed('X1 ${step.wire}(백업 바이트 D9)');
       case RecoveryStep.gapRebuilt:
-        return _closed('X1 ${step.wire}(백업 바이트 D9 · 증권사 체결 연결)');
+        // 🆕 R407(미결 375 ⓐ) — 증권사 체결을 받아 다시 센다(겹쳐 누름 = 같은 Future · 던짐 = 끝 0 · 다시 누른다).
+        final Future<GapRebuildReport> Function(Database live)? rebuild =
+            _rt.gapRebuild;
+        if (rebuild == null) return _closed('X1 ${step.wire}(증권사 체결 연결 없음)');
+        return _gapInFlight ??= _gapRebuild(
+          rebuild,
+          live,
+          run,
+        ).whenComplete(() => _gapInFlight = null);
       case RecoveryStep.goldenSelfTest:
         if (_rt.golden == null) return _closed('X1 골든(실행기 없음)');
         final ({bool? passed, String? rejectCode}) g = await gate
@@ -828,6 +844,25 @@ class OperatorMigrationActions {
           gate.confirmBiometric(decisionId: 'X1BIO-$run', config: obs),
         );
     }
+  }
+
+  // 🆕 R407 — 갭 재구성 한 번(거부 코드 · 첫 어긋남 글자 · 끝 = 접수).
+  Future<SafetyActionResult> _gapRebuild(
+    Future<GapRebuildReport> Function(Database live) rebuild,
+    Database live,
+    String run,
+  ) async {
+    final GapRebuildReport g = await rebuild(live);
+    return _result(
+      SafetyActionId.x1RecoveryStep,
+      run,
+      g.rejectCode ??
+          g.violations.values
+              .expand((List<GapViolation> v) => v)
+              .firstOrNull
+              ?.kind
+              .wire,
+    );
   }
 
   /// 🆕 D9g3(R364 DG7 · DG8 · DG9 · DG10) — 비상 복원 한 번(겹쳐 누름 = 같은 Future).
