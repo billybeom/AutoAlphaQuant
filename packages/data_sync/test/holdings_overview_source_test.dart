@@ -1,7 +1,8 @@
 // 🆕 E11q1 — M6 H6-1 보유 현황 원천(설계 13 §8 R171): 원장 원문 → 엔진 VM.
 //
 // 🔴 셈은 엔진 — 여기는 모으기만 한다: 보유 ⋈ 진입 결정(같은 전략 · 종목의 첫 매수 의도) · 계좌마다 가상 현금 합 ·
-//    기준일 = 보유 종목 마지막 원가 종가 중 가장 이른 날 · 그날까지의 원가 종가 · 트랜치 = 수정 종가 · 차단 가림 · 모의 밖 = 원천 없음.
+//    기준일 = 보유 종목 마지막 원가 종가 중 가장 이른 날 · 그날까지의 원가 종가 · 트랜치 = 수정 종가 · 차단 가림.
+// 🆕 R416(미결 540) — 실전 현금 = 마지막 마감 평가 + 그 뒤 원장이 아는 변화 · 기준일 = 종가 날과 평가 날 가운데 이른 날 · 모르면 던진다.
 
 import 'dart:io';
 
@@ -340,7 +341,7 @@ void main() {
       expect(() => src().overview(), throwsStateError);
     });
 
-    test('🔴 모의 밖 = 원천 없음(실계좌 현금 = 트랙 C) · 🆕 R265 모의 파일을 실전 모드로 읽으면 = 실전 개시 없음(모의 판을 빌리지 않는다)', () {
+    test('🔴 R265 모의 파일을 실전 모드로 읽으면 = 실전 개시 없음(모의 판을 빌리지 않는다)', () {
       expect(
         () => src(mode: RunMode.live).overview(),
         throwsA(
@@ -350,11 +351,6 @@ void main() {
             OpsConfigCodes.noOpening,
           ),
         ),
-      );
-      // 실전 원장(실전 개시 판) = 설정은 읽고 현금 원천이 없다 — 배분 시험(보유 0)이 실제 실전 파일로 본다.
-      expect(
-        () => src(mode: RunMode.simBroker).overview(),
-        throwsA(isA<HoldingsSourceUnavailable>()),
       );
     });
 
@@ -418,6 +414,174 @@ void main() {
     expect(() => src().overview(), throwsA(isA<OpsConfigUnavailable>()));
   });
 
+  group('🆕 R416(미결 540) 실전 현금', () {
+    late Database live;
+
+    SqliteHoldingsOverviewSource liveSrc() => SqliteHoldingsOverviewSource(
+      live,
+      clock: clock,
+      kr: frozenExchangeCalendar(Market.kr),
+      runMode: RunMode.live,
+      accountLabels: _labels,
+      hasBody: (String _) => false,
+    );
+    (String, Decimal) now() {
+      final HoldingsOverviewFacts f = liveSrc().facts(needCash: true);
+      return (f.closeDate.yyyyMmDd, f.cashKrw);
+    }
+
+    void cash(
+      String id,
+      String day,
+      double amount, {
+      String kind = 'DEPOSIT',
+      String currency = 'KRW',
+      String? note,
+    }) => live.execute(
+      'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>[
+        id,
+        day,
+        amount,
+        currency,
+        kind,
+        note,
+        _t0.toIso8601String(),
+        'general',
+      ],
+    );
+    void close(String day, double won) => live.execute(
+      'INSERT INTO equity_snapshot (trade_date, mode, total_equity, cash_krw, positions_value, '
+      'high_water_mark, drawdown) VALUES (?, ?, ?, ?, 0, ?, 0)',
+      <Object?>[day, RunMode.live.wire, won, won, won],
+    );
+    void price(String day) => live.execute(
+      'INSERT INTO daily_prices (trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+      "VALUES (?, 'KR', '133690', 1, 1, 1, 1, 1, 0)",
+      <Object?>[day],
+    );
+
+    /// 증권사 주문이 [day] 에 체결됐다.
+    void fill(String id, String day, String side, int qty, double won) {
+      live.execute(
+        'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, '
+        'strategy_id, decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, '
+        "updated_at, mode) VALUES (?, ?, ?, ?, 'KR', 'pension', 'P0S_B', ?, '133690', ?, 'LIMIT', ?, ?, "
+        "'FILLED', 'cfg_t', ?, ?)",
+        <Object?>[
+          'i-$id',
+          'k-$id',
+          _t0.toIso8601String(),
+          day,
+          'D-$id',
+          side,
+          qty,
+          won,
+          _t0.toIso8601String(),
+          RunMode.live.wire,
+        ],
+      );
+      live.execute(
+        'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+        "VALUES (?, ?, ?, 'FILLED')",
+        <Object?>['$day:$id', 'i-$id', _t0.toIso8601String()],
+      );
+      live.execute(
+        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
+        'VALUES (?, ?, ?, ?, ?, 10, 0)',
+        <Object?>['x-$id', '$day:$id', _t0.toIso8601String(), qty, won],
+      );
+    }
+
+    final Matcher unknown = throwsA(isA<HoldingsSourceUnavailable>());
+
+    setUp(() {
+      live = openLocalLedger(dir.path, RunMode.live, clock: () => _t0);
+      addTearDown(live.close);
+      seedOpening(live, RunMode.live, clock: clock);
+      for (final String d in <String>[
+        '2026-08-26',
+        '2026-08-27',
+        '2026-08-28',
+      ]) {
+        price(d);
+      }
+    });
+
+    void opened() => cash(
+      'open',
+      '2026-08-26',
+      20000000,
+      note: DecisionReasonCodes.openingBalance,
+    );
+
+    test('개시 뒤 첫 평가 전 = 개시 현금부터의 원장 합 · 기준일 = 개시 날', () {
+      opened();
+      expect(now(), ('2026-08-26', Decimal.fromInt(20000000)));
+    });
+
+    test('🔴 마지막 평가 + 그 뒤 체결 · 현금 줄 — 평가가 이미 담은 것은 다시 세지 않는다 · 기준일 = 평가 날', () {
+      opened();
+      fill('a', '2026-08-27', 'BUY', 10, 10000);
+      close('2026-08-27', 19899990);
+      expect(now(), ('2026-08-27', Decimal.fromInt(19899990)));
+      fill('b', '2026-08-28', 'BUY', 100, 20000);
+      fill('c', '2026-08-28', 'SELL', 5, 10000);
+      cash('d', '2026-08-28', 500000);
+      // 19,899,990 − 2,000,010 + 49,990 + 500,000.
+      expect(now(), ('2026-08-27', Decimal.fromInt(18449970)));
+      // 화면의 기준 줄이 그 날을 말한다.
+      expect(liveSrc().allocation().asOf.label, '배분 기준 2026-08-27 종가');
+      // 다음 평가가 오면 그 값이 이긴다(증권사가 말한 현금).
+      close('2026-08-28', 18450000);
+      expect(now(), ('2026-08-28', Decimal.fromInt(18450000)));
+    });
+
+    test('기준일 = 종가 날이 더 이르면 종가 날', () {
+      opened();
+      close('2026-08-31', 20000000);
+      expect(now(), ('2026-08-28', Decimal.fromInt(20000000)));
+    });
+
+    test('🔴 모르면 지어내지 않는다 — 개시 현금 없음 · 셀 수 없는 줄 · 다음 평가에서 풀린다', () {
+      expect(now, unknown);
+      opened();
+      close('2026-08-27', 20000000);
+      live.execute(
+        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin, '
+        'fill_kind, trade_date, symbol, side, account_alias, strategy_id, market, decision_id) VALUES '
+        "('m', NULL, ?, 1, 10000, 'MANUAL', 'ORIGINAL', '2026-08-28', '133690', 'BUY', 'pension', 'P0S_B', "
+        "'KR', 'dm')",
+        <Object?>[_t0.toIso8601String()],
+      );
+      expect(now, unknown, reason: '수기 체결 대금은 아직 세지 않는다');
+      expect(() => liveSrc().allocation(), unknown);
+      close('2026-08-28', 19990000);
+      expect(now(), ('2026-08-28', Decimal.fromInt(19990000)));
+      cash('usd', '2026-08-31', 100, currency: 'USD');
+      expect(now, unknown, reason: '원화 아닌 줄');
+    });
+
+    test('마감 평가가 쓰이면 화면이 다시 읽는다', () {
+      expect(
+        SqliteHoldingsOverviewSource.watchedTables,
+        contains('equity_snapshot'),
+      );
+    });
+
+    test('미리보기 상태 — 실전은 평가 자취를 싣는다 · 앱 안 모의는 싣지 않는다(등록 전 돈은 장부에 없다)', () {
+      opened();
+      close('2026-08-27', 25000000);
+      expect(
+        liveSrc().cashCloses()!.heldOf(Decimal.fromInt(5000000)),
+        Decimal.fromInt(5000000),
+      );
+      open();
+      expect(src().cashCloses(), isNull);
+    });
+  });
+
   group('🆕 R172 배분 — 보유 0', () {
     test('개시 전(설정 · 현금 0) = 빈 상태', () {
       final SleeveAllocationVm a = src().allocation();
@@ -425,30 +589,11 @@ void main() {
       expect(a.emptyLabel, HoldingsTexts.allocationEmpty);
     });
 
-    test('개시 뒤 보유 0 = 원화 현금 대기 100% · 모의 밖 = 원천 없음', () {
+    test('개시 뒤 보유 0 = 원화 현금 대기 100%', () {
       open();
       final SleeveAllocationVm a = src().allocation();
       expect(a.rows.last.bandNoteText, '원화 현금 대기 100.0% · 다음 매수에 쓸 돈입니다');
       expect(src().overview().cards, isEmpty, reason: 'H6-1 = 빈 보유 그대로');
-      // 🆕 R265 — 실전 원장(실전 개시 판) = 설정은 읽지만 실계좌 현금 원천 없음(트랙 C).
-      final Database live = openLocalLedger(
-        dir.path,
-        RunMode.live,
-        clock: () => _t0,
-      );
-      addTearDown(live.close);
-      seedOpening(live, RunMode.live, clock: clock);
-      expect(
-        () => SqliteHoldingsOverviewSource(
-          live,
-          clock: clock,
-          kr: frozenExchangeCalendar(Market.kr),
-          runMode: RunMode.live,
-          accountLabels: _labels,
-          hasBody: (String _) => false,
-        ).allocation(),
-        throwsA(isA<HoldingsSourceUnavailable>()),
-      );
     });
 
     test('🆕 리뷰 3차 E-1(미결 231 ⓒ · R265 · K206) — 개시 결정 없음만 빈 상태 · 판 바뀜 · 미등재 · 꼴 오류 = 그 사유를 던진다', () {

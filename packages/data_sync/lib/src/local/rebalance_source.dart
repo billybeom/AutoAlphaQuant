@@ -134,6 +134,7 @@ class SqliteRebalanceSource {
         ))
           r['symbol'] as String,
       },
+      cashCloses: _holdings.cashCloses(),
     );
   }
 

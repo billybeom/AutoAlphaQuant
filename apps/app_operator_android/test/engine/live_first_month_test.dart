@@ -16,7 +16,7 @@ import 'package:app_operator_android/app/operator_command_api.dart';
 import 'package:app_operator_android/app/operator_handover.dart';
 import 'package:app_operator_android/app/operator_live_promotion.dart';
 import 'package:app_operator_android/app/operator_ops_summary.dart'
-    show OperatorWhatIfApi;
+    show OperatorHoldingsRepository, OperatorWhatIfApi;
 import 'package:app_operator_android/app/operator_pledge.dart'
     show OperatorSafetyActions;
 import 'package:app_operator_android/app/operator_rule_change.dart'
@@ -51,23 +51,19 @@ import 'package:core_engine/core_engine.dart'
         BiometricOutcome,
         DailyQuoteFeed,
         DepositAccountAmount,
-        EngineWhatIfApi,
         ExchangeCalendar,
         LiveObservationConfig,
         Market,
         OperationsConfig,
+        PlanInputs,
         PriceAdjust,
         QuoteBar,
         QuoteFetch,
         QuoteKind,
         SimToAutoCodes,
         TrustedClock,
-        WhatIfAccounts,
-        WhatIfState,
-        WhatIfStateSource,
         depositAccountSplit,
         frozenExchangeCalendar,
-        issueDepositRegister,
         kReconRecheckDelay,
         p0sRegimeConfigHash;
 import 'package:core_engine/testing.dart'
@@ -75,11 +71,9 @@ import 'package:core_engine/testing.dart'
 import 'package:data_sync/data_sync.dart'
     show
         FredClient,
-        HoldingsSourceUnavailable,
         OfrClient,
         P0sHumanDecision,
         SqliteCredentialRegistry,
-        SqliteDepositRegistrar,
         SqlitePlanSnapshotStore;
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
@@ -553,34 +547,6 @@ class _Kis {
 typedef _Ran = ({DateTime at, String job, JobRun<Object?> run});
 
 /// 운영 폰 하나 — 원장 · 엔진 · 알람 · 위저드 · 승격을 앱과 같은 부품으로 잇는다.
-/// 입금 계획의 입력 — 2천만 원 원장(슬리브 20 · 42 · 38).
-class _DepositState implements WhatIfStateSource {
-  const _DepositState(this.now);
-  final DateTime now;
-
-  @override
-  Future<WhatIfState> load() async => WhatIfState(
-    asOfTradeDate: const TradeDate('2027-01-29'),
-    configHash: 'cfg_test',
-    activeFlags: const <BlockFlag>[],
-    recovery: false,
-    accounts: const WhatIfAccounts(
-      pensionAlias: 'pension',
-      generalAlias: 'general',
-    ),
-    pensionUsedThisYear: Decimal.zero,
-    observedAt: now,
-    source: AsOfSource.localSqlite,
-    sleeveValues: <SleeveId, Decimal>{
-      SleeveId.a: Decimal.fromInt(4000000),
-      SleeveId.b: Decimal.fromInt(8400000),
-      SleeveId.c: Decimal.fromInt(7600000),
-    },
-    prices: <String, Decimal>{'214980': Decimal.fromInt(104235)},
-    krCalendar: frozenExchangeCalendar(Market.kr),
-  );
-}
-
 class _Phone {
   _Phone(this.operations, this.human, DateTime start, {Directory? ledger})
     : clock = FakeClock(start),
@@ -923,17 +889,20 @@ class _Phone {
     return r;
   }
 
-  /// 실전 원장에 입금 계획을 세운다 — 화면 길(S7-4)은 실전 현금 원천이 없어 아직 서지 않으므로(미결 540) 상태만 손으로 준다.
-  Future<String> _depositPlan(int krw) async => (await EngineWhatIfApi(
-    source: _DepositState(clock.now),
-    store: SqlitePlanSnapshotStore(live),
-    clock: clock,
-  ).simulateDeposit(amountInput: '$krw')).plan!.planId;
+  /// `S7-4` 화면이 쓰는 미리보기 창구.
+  late final OperatorWhatIfApi whatIf = OperatorWhatIfApi(
+    rt,
+    hasBody: (String _) => true,
+  );
 
-  /// 지금 증권사 계좌에 [krw] 가 들어온다 — 계좌 몫 = 입금 계획 그대로.
-  Future<void> payIn(int krw) async {
+  /// `S7-4` 미리보기 — 실전 원장에 입금 계획을 세운다.
+  Future<DepositPlan> previewDeposit(int krw) async =>
+      (await whatIf.simulateDeposit(amountInput: '$krw')).plan!;
+
+  /// 지금 증권사 계좌에 [plan] 대로 돈이 들어온다(계좌 몫 = 입금 계획 그대로).
+  void payIn(DepositPlan plan) {
     for (final DepositAccountAmount s in depositAccountSplit(
-      SqlitePlanSnapshotStore(live).readSnapshot(await _depositPlan(krw))!,
+      SqlitePlanSnapshotStore(live).readSnapshot(plan.planId)!,
     )) {
       kis.accounts
           .firstWhere((_KisAccount a) => a.name == s.accountAlias)
@@ -943,21 +912,77 @@ class _Phone {
     }
   }
 
-  /// 지금 앱에서 실입금 등록 — 화면이 부르는 엔진 기록기 그대로.
-  Future<CommandReceipt> registerDeposit(int krw) async =>
-      SqliteDepositRegistrar(
-        live,
-        mode: RunMode.live,
-        state: _DepositState(clock.now),
-        clock: clock,
-      ).register(
-        issueDepositRegister(
-          planId: await _depositPlan(krw),
-          requestedAtUtc: clock.now,
-          deviceId: _dev,
-          random: Random(1),
-        ),
-      );
+  /// `S7-4` «이 계획으로 입금 등록».
+  Future<CommandReceipt> registerDeposit(DepositPlan plan) =>
+      OperatorCommandApi(
+        rt,
+        random: Random(1),
+      ).registerDeposit(DepositRegistration(planId: plan.planId));
+
+  /// 계좌 현금을 쓰는 화면 창구를 모두 불러 본다 — «화면 → `ok` 또는 던진 오류»([plan] = 이미 받아 둔 입금 계획).
+  ///
+  /// 뷰어의 배분 표(`rm_sleeve_allocation`)는 H6-3 과 같은 창구 `watchAllocation` 이다.
+  Future<Map<String, String>> cashScreens({DepositPlan? plan}) async {
+    final OperatorHoldingsRepository holdings = OperatorHoldingsRepository(
+      rt,
+      hasBody: (String _) => true,
+    );
+    final Map<String, Future<Object?> Function()> calls =
+        <String, Future<Object?> Function()>{
+          'H-01 홈 비중 · H6-3 배분': () => holdings.watchAllocation().first,
+          'H6-1 보유 현황': () => holdings.watchHoldingsOverview().first,
+          'H6-2 종목 상세': () async {
+            final List<HoldingsSleeveCard> cards =
+                (await holdings.watchHoldingsOverview().first).cards;
+            final List<HoldingRow> rows = <HoldingRow>[
+              for (final HoldingsSleeveCard c in cards) ...c.rows,
+            ];
+            return rows.isEmpty
+                ? null
+                : holdings.watchHoldingDetail(rows.first.holdingId).first;
+          },
+          'S7-4 입금 미리보기': () => whatIf.simulateDeposit(amountInput: '5000000'),
+          'S7-4 계획 다시 찾기': () async =>
+              plan == null ? null : (await whatIf.findPlan(plan.planId))!,
+          'S7-4 실입금 등록': () => OperatorCommandApi(rt).registerDeposit(
+            DepositRegistration(planId: plan?.planId ?? 'pv_none'),
+          ),
+          'S7-6c 리밸런싱 초안': whatIf.previewRebalance,
+        };
+    final Map<String, String> out = <String, String>{};
+    for (final MapEntry<String, Future<Object?> Function()> e
+        in calls.entries) {
+      try {
+        await e.value();
+        out[e.key] = 'ok';
+      } on Object catch (error) {
+        out[e.key] = '$error';
+      }
+    }
+    return out;
+  }
+
+  /// 미리보기가 쓴 총평가에서 보유 평가를 뺀 값 = 화면이 본 계좌 현금.
+  Decimal cashSeenBy(DepositPlan plan) {
+    final PlanInputs i = SqlitePlanSnapshotStore(live)
+        .readSnapshot(plan.planId)!
+        .inputs;
+    Decimal cash = i.sleeveValues.values.fold(
+      Decimal.zero,
+      (Decimal a, Decimal b) => a + b,
+    );
+    for (final Row r in q(
+      'SELECT symbol, quantity FROM positions WHERE quantity <> 0',
+    )) {
+      cash -= i.prices[r['symbol']]! * Decimal.fromInt(r['quantity']! as int);
+    }
+    return cash;
+  }
+
+  /// 증권사 계좌들의 예수금 합.
+  Decimal get brokerCash => Decimal.fromInt(
+    kis.accounts.fold(0, (int a, _KisAccount b) => a + b.cash),
+  );
 
   Database get live => files.liveIfExists()!;
 
@@ -1288,42 +1313,88 @@ void main() {
     timeout: Timeout.none,
   );
 
-  test('🔴 01-29(금) 낮에 넣은 돈을 주말에 등록해도 02-01 첫 실주문이 나간다(미결 234)', () async {
-    final _Phone p = await launched();
-    await p.payIn(5000000);
-    await p.alarmsUntil(kst(2027, 1, 30, 11, 0));
-    final Row fri = p
-        .q('SELECT * FROM equity_snapshot ORDER BY trade_date')
-        .last;
-    expect((fri['trade_date'], fri['total_equity']), ('2027-01-29', 25e6));
-    final CommandReceipt r = await p.registerDeposit(5000000);
-    expect(r.state, CommandState.executed, reason: r.stateLabel);
-    await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
-    // 하루 손실 한도가 넣은 돈을 «잃은 것»으로 보면 02-01 매수가 전부 거부된다.
-    expect(p.orders(), hasLength(4));
-    expect(
-      p.orders(),
-      everyElement(allOf(startsWith('2027-02-01 '), endsWith(' FILLED'))),
-    );
-    expect(p.holdings(), p.kis.holdings);
-    expect(p.flags(), isEmpty);
-    expect(
-      p
-          .q(
-            "SELECT DISTINCT trade_date FROM cash_flow WHERE note <> 'OPENING_BALANCE'",
-          )
-          .single['trade_date'],
-      '2027-01-29',
-    );
-    // 🔴 지금 이렇다(미결 540) — 화면(S7-4)으로는 실전에서 입금 계획이 서지 않는다: 실계좌 현금 원천이 없다.
-    await expectLater(
-      OperatorWhatIfApi(
-        p.rt,
-        hasBody: (String _) => true,
-      ).simulateDeposit(amountInput: '5000000'),
-      throwsA(isA<HoldingsSourceUnavailable>()),
-    );
-  }, timeout: Timeout.none);
+  test(
+    '🔴 화면으로 미리보고 01-29(금) 낮에 넣은 돈을 주말에 등록해도 02-01 첫 실주문이 나간다(미결 234 · 540)',
+    () async {
+      final _Phone p = await launched();
+      final DepositPlan before = await p.previewDeposit(5000000);
+      p.payIn(before);
+      await p.alarmsUntil(kst(2027, 1, 30, 11, 0));
+      final Row fri = p
+          .q('SELECT * FROM equity_snapshot ORDER BY trade_date')
+          .last;
+      expect((fri['trade_date'], fri['total_equity']), ('2027-01-29', 25e6));
+      // 금요일 평가가 이미 담은 돈이다 — 다시 미리봐도 평가액과 입금액으로 두 번 세지 않는다(돈을 넣기 전 계획과 같은 배분).
+      final DepositPlan plan = await p.previewDeposit(5000000);
+      expect(plan.asOfTradeDate.yyyyMmDd, '2027-01-29');
+      expect(plan.allocations, before.allocations);
+      expect(plan.residualKrwCash, before.residualKrwCash);
+      expect(p.cashSeenBy(plan), Decimal.fromInt(20000000));
+      final CommandReceipt r = await p.registerDeposit(plan);
+      expect(r.state, CommandState.executed, reason: r.stateLabel);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      // 하루 손실 한도가 넣은 돈을 «잃은 것»으로 보면 02-01 매수가 전부 거부된다.
+      expect(p.orders(), hasLength(4));
+      expect(
+        p.orders(),
+        everyElement(allOf(startsWith('2027-02-01 '), endsWith(' FILLED'))),
+      );
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+      expect(
+        p
+            .q(
+              "SELECT DISTINCT trade_date FROM cash_flow WHERE note <> 'OPENING_BALANCE'",
+            )
+            .single['trade_date'],
+        '2027-01-29',
+      );
+    },
+    timeout: Timeout.none,
+  );
+
+  test(
+    '🔴 실전 장부 — 계좌 현금을 쓰는 화면이 모두 서고, 산 돈 · 넣은 돈을 두 번 세지 않는다(미결 540)',
+    () async {
+      final _Phone p = await launched();
+      final Matcher allStand = everyElement('ok');
+      // 첫 주문 전 — 보유 0.
+      expect((await p.cashScreens()).values, allStand);
+      // 02-01 첫 매수 뒤 · 저녁 평가 전 — 마지막 평가는 산 돈이 빠지기 전(01-29)이다.
+      await p.alarmsUntil(kst(2027, 2, 1, 16, 0));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      final DepositPlan plan = await p.previewDeposit(5000000);
+      expect(plan.asOfTradeDate.yyyyMmDd, '2027-01-29');
+      expect(p.brokerCash, Decimal.fromInt(11203730));
+      // 저녁 평가 전에는 원장이 적은 수수료(0.015%)까지 뺀다 — 가짜 증권사는 수수료를 떼지 않는다.
+      final Decimal fee = <Decimal>[
+        for (final Row r in p.q('SELECT commission + tax AS f FROM executions'))
+          Decimal.parse('${r['f']}'),
+      ].fold(Decimal.zero, (Decimal a, Decimal b) => a + b);
+      expect(fee, Decimal.parse('1319.4405'));
+      expect(p.cashSeenBy(plan), p.brokerCash - fee);
+      // 그날 넣고 그날 등록 = 그날 평가가 처음 담는다.
+      p.payIn(plan);
+      expect((await p.cashScreens(plan: plan)).values, allStand);
+      expect(
+        p
+            .q(
+              "SELECT DISTINCT trade_date FROM cash_flow WHERE note <> 'OPENING_BALANCE'",
+            )
+            .single['trade_date'],
+        '2027-02-01',
+      );
+      final DepositPlan next = await p.previewDeposit(5000000);
+      expect(p.cashSeenBy(next), p.brokerCash - fee);
+      // 저녁 평가 뒤 — 현금도 종가도 그날 것이다.
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      final DepositPlan night = await p.previewDeposit(5000000);
+      expect(night.asOfTradeDate.yyyyMmDd, '2027-02-01');
+      expect(p.cashSeenBy(night), p.brokerCash);
+      expect((await p.cashScreens(plan: night)).values, allStand);
+    },
+    timeout: Timeout.none,
+  );
 
   test('🔴 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다(미결 501 ⓐ)', () async {
     final _Phone p = await launched();

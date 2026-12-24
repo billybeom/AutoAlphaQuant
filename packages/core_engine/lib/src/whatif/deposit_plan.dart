@@ -55,7 +55,7 @@ DepositPreviewResult simulateDepositPreview(
   if (pre.stop != null) return pre.stop!;
   return DepositPreviewResult(
     plan: buildDepositPlan(
-      s,
+      s.beforeDeposit(pre.amount!),
       pre.amount!,
       cfg,
       gate: pre.gate,

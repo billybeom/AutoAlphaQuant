@@ -119,8 +119,8 @@ class HoldingsOverviewFacts {
   });
 
   /// 원장 글자로 만든다 — 월말 잡(`computeMonthEndRun`)과 같은 꼴: 종가 = 글자(숫자 아님 · 0 이하 = 빠진다) ·
-  /// [cashTexts] = 계좌 별칭 → 가상 현금(`simOrderableCashOf` · 합 = 현금) · [potCashText] = POT 현금(`potCashOf`) ·
-  /// 예약 = 0(S7 · R49).
+  /// [cashTexts] = 계좌 별칭 → 현금(앱 안 모의 = `simOrderableCashOf` · 🆕 R416 실전 = 계좌 합 한 줄 `CashCloseTrail.cashNow` ·
+  /// 합만 쓴다) · [potCashText] = POT 현금(`potCashOf`) · 예약 = 0(S7 · R49).
   /// 🔴 현금 · POT 글자가 숫자가 아니거나 POT 가 음수 = [ArgumentError](0 으로 지어내지 않는다).
   factory HoldingsOverviewFacts.ledger({
     required List<HoldingPositionFact> positions,
@@ -180,7 +180,7 @@ class HoldingsOverviewFacts {
   /// 잔고 기준 종가일.
   final TradeDate closeDate;
 
-  /// 현금(원 · 모의 = 가상 현금).
+  /// 현금(원 · 모의 = 가상 현금 · 실전 = 마지막 마감 평가 + 그 뒤 원장이 아는 변화).
   final Decimal cashKrw;
 
   /// POT 서브북 현금(원).

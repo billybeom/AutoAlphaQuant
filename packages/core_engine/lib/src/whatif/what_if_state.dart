@@ -14,6 +14,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show AsOfSource, BlockFlag, SleeveId, TradeDate;
 
 import '../calendar/exchange_calendar.dart';
+import '../ops/cash_close_trail.dart' show CashCloseTrail;
 import '../portfolio/month_end_plan.dart';
 
 /// 계좌 매핑 — 별칭만 싣는다(계좌 번호는 엔진 밖으로 내지 않는다 · 01 §5).
@@ -46,6 +47,7 @@ class WhatIfState {
     this.unknownSymbols = const <String>{},
     this.monthEnd,
     this.krCalendar,
+    this.cashCloses,
   });
 
   /// 입력 기준 거래일(그날 종가로 계산한다).
@@ -84,6 +86,37 @@ class WhatIfState {
 
   /// 🆕 E7a3-2 — KR 거래소 달력(다음 정기 회차 판정 · null = 예정 없음).
   final ExchangeCalendar? krCalendar;
+
+  /// 🆕 R416(미결 540) — 마감 평가 자취(실전 · 브로커 모의). null = 앱 안 모의 — 등록하기 전의 돈은 장부에 없다.
+  final CashCloseTrail? cashCloses;
+
+  /// 🆕 R416(미결 540) — 입금 [amount] 을 넣기 전의 상태: 그 돈이 이미 계좌에 들어와 평가의 현금(슬리브 C)에 담겨 있으면 그만큼 뺀다.
+  ///
+  /// 🔴 빼지 않으면 배분이 그 돈을 «현재 평가»와 «입금액»으로 두 번 세어 연금 · 일반 계좌 몫이 틀어진다(돈을 넣고 다음 날 다시 미리볼 때).
+  /// 바뀌는 것은 입금 배분의 입력([sleeveValues])뿐이다 — 리밸런싱 초안([monthEnd])은 계좌에 있는 돈을 그대로 본다.
+  WhatIfState beforeDeposit(Decimal amount) {
+    final Decimal held = cashCloses?.heldOf(amount) ?? Decimal.zero;
+    if (held == Decimal.zero) return this;
+    return WhatIfState(
+      asOfTradeDate: asOfTradeDate,
+      configHash: configHash,
+      activeFlags: activeFlags,
+      recovery: recovery,
+      accounts: accounts,
+      pensionUsedThisYear: pensionUsedThisYear,
+      observedAt: observedAt,
+      source: source,
+      sleeveValues: <SleeveId, Decimal>{
+        for (final MapEntry<SleeveId, Decimal> e in sleeveValues.entries)
+          e.key: e.key == SleeveId.c ? e.value - held : e.value,
+      },
+      prices: prices,
+      unknownSymbols: unknownSymbols,
+      monthEnd: monthEnd,
+      krCalendar: krCalendar,
+      cashCloses: cashCloses,
+    );
+  }
 
   /// [flagId] 플래그가 켜져 있으면 그 플래그.
   BlockFlag? flag(String flagId) {

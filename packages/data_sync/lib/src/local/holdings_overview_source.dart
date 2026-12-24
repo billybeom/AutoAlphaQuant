@@ -4,10 +4,11 @@
 //    월말 잡 `closeTexts` · `potCashText` 꼴).
 // 🔴 보유 = `positions`(KR · 수량 > 0) · 진입 결정 = `entry_decision_id` → 같은 전략 · 종목의 첫 매수 의도(의도 id · 설정 지문) ·
 //    결정을 못 찾으면 엔진이 실패한다(행을 지어내지 않는다).
-// 🔴 현금 = 모의(SIM_INTERNAL)만 — 계좌마다 가상 현금(브로커와 같은 셈 `simOrderableCashOf`)의 합 · 다른 모드 = 원천 없음
-//    (실계좌 현금 = 트랙 C).
+// 🔴 현금 = 앱 안 모의 — 계좌마다 가상 현금(브로커와 같은 셈 `simOrderableCashOf`)의 합 · 🆕 R416(미결 540) 실전 · 브로커 모의 — 마지막 마감
+//    평가의 계좌 현금 + 그 뒤 원장이 아는 변화(`CashCloseTrail.cashNow` · 증권사에 다시 묻지 않는다) · 모르면 던진다(지어내지 않는다).
 // 🔴 기준일 = 보유 종목마다 마지막 원가 종가(`close_unadj`)의 가장 이른 날(보수 — 모든 종목이 같은 날로 평가된다) ·
 //    종가 = 그날 이전 마지막 원가 종가(월말 잡 평가와 같은 열) · 보유 0 = KR 마지막 봉 날 · 봉도 없으면 오늘(한국).
+//    🆕 R416 실전 = 현금의 평가 날이 더 이르면 그날(«잔고 기준» 줄이 현금이 언제 것인지도 말한다).
 // 🔴 B 트랜치 = 기준일까지 달마다 마지막 종가(`close` · 월말 잡과 같은 열) → 월말 계획기 함수 · 다음 판정일 = 다음 정기
 //    리밸런싱 판정일(KR 달력).
 // 🔴 가림 = 서 있는 차단 — `LEDGER_INTEGRITY` = «숨김» · `RECON_MISMATCH` = «?» · 🆕 E11q-q6 `L-3` 실사 세션(그 폰) = «숨김».
@@ -18,6 +19,7 @@
 
 import 'package:core_engine/core_engine.dart'
     show
+        CashCloseTrail,
         ExchangeCalendar,
         HoldingPositionFact,
         HoldingsOverviewFacts,
@@ -44,6 +46,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/seasonal_a_job.dart' show potCashFlowsSinceLiquidation;
+import 'cash_close_source.dart' show cashCloseTrailOf;
 import 'ops_config_source.dart'
     show
         OpsConfigCodes,
@@ -53,7 +56,7 @@ import 'ops_config_source.dart'
         currentP0sOpsConfig;
 import 'sim_ledger_view.dart' show SqliteSimLedgerView;
 
-/// 보유 현황 원천이 없다(모의 밖 · 실계좌 현금 = 트랙 C).
+/// 보유 현황을 셀 원천이 없다 — 실계좌 현금을 모른다(마감 평가도 개시 현금도 없다 · 마지막 평가 뒤에 셀 수 없는 줄이 있다).
 class HoldingsSourceUnavailable implements Exception {
   /// 만든다.
   const HoldingsSourceUnavailable(this.reason);
@@ -101,6 +104,7 @@ class SqliteHoldingsOverviewSource {
     'broker_orders',
     'executions',
     'cash_flow',
+    'equity_snapshot',
     'daily_prices',
     'trading_block',
     'rebalance_event',
@@ -133,10 +137,14 @@ class SqliteHoldingsOverviewSource {
     final P0sOpsConfig? cfg = !empty
         ? _opsConfig()
         : (needCash ? _opsConfigOrNull() : null);
-    final Map<String, String> cashTexts = cfg == null
-        ? const <String, String>{}
-        : _cashTexts(cfg);
-    final TradeDate closeDate = _closeDate(positions, today);
+    final (Map<String, String> cashTexts, TradeDate? cashDay) = cfg == null
+        ? (const <String, String>{}, null)
+        : _cash(cfg);
+    final TradeDate priceDay = _closeDate(positions, today);
+    final TradeDate closeDate =
+        cashDay != null && cashDay.yyyyMmDd.compareTo(priceDay.yyyyMmDd) < 0
+        ? cashDay
+        : priceDay;
     final Set<String> symbols = <String>{
       for (final HoldingPositionFact p in positions) p.symbol,
       for (final (String s, _) in _config.monthEnd.bAssets) s,
@@ -234,27 +242,37 @@ class SqliteHoldingsOverviewSource {
     }
   }
 
-  Map<String, String> _cashTexts(P0sOpsConfig cfg) {
-    switch (_runMode) {
-      case RunMode.simInternal:
-        break;
-      case RunMode.simBroker:
-      case RunMode.live:
-        throw HoldingsSourceUnavailable('현금 원천 없음: ${_runMode.wire}');
+  /// 🆕 R416(미결 540) — 마감 평가 자취(실전 · 브로커 모의) · 앱 안 모의 = null(가상 현금은 원장에서 바로 센다).
+  CashCloseTrail? cashCloses() =>
+      _runMode == RunMode.simInternal ? null : cashCloseTrailOf(_db);
+
+  /// 현금 글자(계좌 별칭 → 원 · 쓰는 쪽은 합만 본다) · 그 현금의 기준일(앱 안 모의 = null — 지금 값이다).
+  (Map<String, String>, TradeDate?) _cash(P0sOpsConfig cfg) {
+    final CashCloseTrail? closes = cashCloses();
+    if (closes != null) {
+      final now = closes.cashNow;
+      if (now == null) {
+        throw HoldingsSourceUnavailable('계좌 현금을 모른다: ${_runMode.wire}');
+      }
+      // 평가의 현금은 계좌 합 한 값이다.
+      return (<String, String>{'': now.krw.toString()}, now.asOf);
     }
     final Map<String, Set<String>> strategiesOf = <String, Set<String>>{};
     cfg.human.accountByStrategy.forEach((String strategy, String alias) {
       (strategiesOf[alias] ??= <String>{}).add(strategy);
     });
-    return <String, String>{
-      for (final MapEntry<String, Set<String>> e in strategiesOf.entries)
-        e.key: SqliteSimLedgerView(
-          _db,
-          account: e.key,
-          strategies: e.value,
-          clock: _clock,
-        ).orderableCashTextNow(),
-    };
+    return (
+      <String, String>{
+        for (final MapEntry<String, Set<String>> e in strategiesOf.entries)
+          e.key: SqliteSimLedgerView(
+            _db,
+            account: e.key,
+            strategies: e.value,
+            clock: _clock,
+          ).orderableCashTextNow(),
+      },
+      null,
+    );
   }
 
   TradeDate _closeDate(List<HoldingPositionFact> positions, TradeDate today) {
