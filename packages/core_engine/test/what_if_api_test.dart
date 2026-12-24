@@ -19,23 +19,27 @@ BlockFlag _flag(String id) => BlockFlag.fromJson(<String, Object?>{
   'clear_instruction': '해결 안내',
 });
 
-WhatIfState _state({List<BlockFlag> flags = const <BlockFlag>[]}) =>
-    WhatIfState(
-      asOfTradeDate: const TradeDate('2026-08-31'),
-      configHash: 'cfg_test',
-      activeFlags: flags,
-      recovery: false,
-      accounts: const WhatIfAccounts(pensionAlias: '연금저축', generalAlias: '일반'),
-      pensionUsedThisYear: Decimal.zero,
-      observedAt: DateTime.utc(2026, 8, 31, 9),
-      source: AsOfSource.localSqlite,
-      sleeveValues: <SleeveId, Decimal>{
-        SleeveId.a: _d('2000000'),
-        SleeveId.b: _d('4000000'),
-        SleeveId.c: _d('4000000'),
-      },
-      prices: <String, Decimal>{'214980': _d('10450')},
-    );
+WhatIfState _state({
+  List<BlockFlag> flags = const <BlockFlag>[],
+  String c = '4000000',
+  CashCloseTrail? closes,
+}) => WhatIfState(
+  asOfTradeDate: const TradeDate('2026-08-31'),
+  configHash: 'cfg_test',
+  activeFlags: flags,
+  recovery: false,
+  accounts: const WhatIfAccounts(pensionAlias: '연금저축', generalAlias: '일반'),
+  pensionUsedThisYear: Decimal.zero,
+  observedAt: DateTime.utc(2026, 8, 31, 9),
+  source: AsOfSource.localSqlite,
+  sleeveValues: <SleeveId, Decimal>{
+    SleeveId.a: _d('2000000'),
+    SleeveId.b: _d('4000000'),
+    SleeveId.c: _d(c),
+  },
+  prices: <String, Decimal>{'214980': _d('10450')},
+  cashCloses: closes,
+);
 
 /// 읽기만 하는 상태 공급자 — 읽은 횟수를 센다 · 상태를 갈아 끼울 수 있다 · 실패를 낼 수 있다.
 class _Source implements WhatIfStateSource {
@@ -89,6 +93,66 @@ void main() {
     store = _Store();
     clock = _Clock(DateTime.utc(2026, 8, 31, 21, 5)); // 한국 2026-09-01 06:05
     api = EngineWhatIfApi(source: source, store: store, clock: clock);
+  });
+
+  group('🆕 R416(미결 540) 이미 계좌에 들어온 입금', () {
+    /// 08-28 1,000만 → 08-31 현금 [won](원장이 아는 변화 0).
+    CashCloseTrail closes(double won) => CashCloseTrail(<CashClose>[
+      const CashClose(
+        tradeDate: TradeDate('2026-08-28'),
+        cashKrw: 10000000,
+        ledger: SelfReportCashFacts(
+          cashFlowSum: 10000000,
+          executions: <SimExecution>[],
+          unattributed: false,
+        ),
+      ),
+      CashClose(
+        tradeDate: const TradeDate('2026-08-31'),
+        cashKrw: won,
+        ledger: const SelfReportCashFacts(
+          cashFlowSum: 0,
+          executions: <SimExecution>[],
+          unattributed: false,
+        ),
+      ),
+    ]);
+
+    test('🔴 평가액과 입금액으로 두 번 세지 않는다 — 넣기 전 계획과 같은 배분 · 저장한 입력도 뺀 값', () async {
+      final DepositPlan before = (await api.simulateDeposit(
+        amountInput: '3000000',
+      )).plan!;
+      // 300만 원이 08-31 평가의 현금(C)에 들어와 있다.
+      source.state = _state(c: '7000000', closes: closes(13000000));
+      final DepositPlan after = (await api.simulateDeposit(
+        amountInput: '3000000',
+      )).plan!;
+      expect(after.allocations, before.allocations);
+      expect(after.orderDrafts, before.orderDrafts);
+      // 순수 함수도 같은 셈이다.
+      expect(
+        simulateDepositPreview(
+          source.state,
+          '3000000',
+          api.config,
+          planId: 'pl_x',
+          computedAt: clock.nowUtc(),
+        ).plan!.allocations,
+        before.allocations,
+      );
+      expect(store.inputs[after.planId]!.sleeveValues, <SleeveId, Decimal>{
+        SleeveId.a: _d('2000000'),
+        SleeveId.b: _d('4000000'),
+        SleeveId.c: _d('4000000'),
+      });
+    });
+
+    test('아직 안 들어온 돈 = 장부 그대로', () async {
+      source.state = _state(closes: closes(10000000));
+      final DepositPlan p = (await api.simulateDeposit(amountInput: '3000000'))
+          .plan!;
+      expect(store.inputs[p.planId]!.sleeveValues[SleeveId.c], _d('4000000'));
+    });
   });
 
   group('planId · 스냅샷(D-13)', () {

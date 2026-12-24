@@ -2,7 +2,8 @@
 //
 // 🔵 잡는 것: ① 등록 전 돈이 든 평가를 찾는다(지난 평가까지) ② 체결 대금은 설명된 현금이다 ③ «0 과 그 금액 가운데 가까운 쪽»(딱 절반 = 안 담음)
 //    ④ 계좌 둘 — 한 날에 다 · 다른 날에 따로 · 하나만 ⑤ 이미 등록한 돈을 다음 입금의 것으로 잡지 않는다(상계) ⑥ 모르는 평가와 그 앞은 보지
-//    않는다 ⑦ 출금 — 적은 날 · 뒤 평가 · 다음 거래일 · 모르면 적은 날.
+//    않는다 ⑦ 출금 — 적은 날 · 뒤 평가 · 다음 거래일 · 모르면 적은 날 ⑧ 🆕 R416 지금 계좌 현금 = 마지막 평가 + 그 뒤 원장 변화 · 모르면 null
+//    ⑨ 🆕 R416 이미 평가에 담긴 입금 몫.
 
 import 'package:core_engine/core_engine.dart';
 import 'package:decimal/decimal.dart';
@@ -58,6 +59,117 @@ void main() {
     expect(t.last, isNull);
     expect(_held(t, <num>[500]), <String?>[null]);
     expect(_out(t, _wed, 500), _wed);
+  });
+
+  group('🆕 R416(미결 540) 지금 계좌 현금', () {
+    SelfReportCashFacts after({
+      num flow = 0,
+      List<SimExecution> fills = const <SimExecution>[],
+      bool unknown = false,
+    }) => SelfReportCashFacts(
+      cashFlowSum: (flow * _man).toDouble(),
+      executions: fills,
+      unattributed: unknown,
+    );
+    const SimExecution buy = SimExecution(
+      side: OrderSide.buy,
+      quantity: 500,
+      price: 10000,
+      commission: 700,
+      tax: 0,
+    );
+    (String, String)? now(CashCloseTrail t) => switch (t.cashNow) {
+      (:final TradeDate asOf, :final Decimal krw) => (
+        asOf.yyyyMmDd,
+        krw.toString(),
+      ),
+      null => null,
+    };
+
+    test('마지막 평가의 현금 + 그 뒤 원장이 아는 변화 · 기준일 = 그 평가 날', () {
+      final List<CashClose> closes = <CashClose>[
+        _c(_mon, 2000, flow: 2000),
+        _c(_tue, 2100),
+      ];
+      expect(now(CashCloseTrail(closes, after: after())), (_tue, '21000000'));
+      expect(
+        now(
+          CashCloseTrail(
+            closes,
+            after: after(flow: 300, fills: const <SimExecution>[buy]),
+          ),
+        ),
+        (_tue, '18999300'),
+      );
+    });
+
+    test('평가 전 = 개시부터의 원장 합 · 기준일 = 개시 날', () {
+      expect(
+        now(
+          CashCloseTrail(
+            const <CashClose>[],
+            opening: const TradeDate(_mon),
+            after: after(flow: 2000),
+          ),
+        ),
+        (_mon, '20000000'),
+      );
+    });
+
+    test('🔴 모르면 null — 평가도 개시도 없음 · 셀 수 없는 줄 · 그 뒤를 안 읽음', () {
+      expect(
+        now(CashCloseTrail(const <CashClose>[], after: after(flow: 2000))),
+        isNull,
+      );
+      final List<CashClose> closes = <CashClose>[_c(_mon, 2000, flow: 2000)];
+      expect(now(CashCloseTrail(closes, after: after(unknown: true))), isNull);
+      expect(now(CashCloseTrail(closes)), isNull);
+      // 모르는 평가라도 그 평가의 현금은 증권사가 말한 값이다.
+      expect(
+        now(
+          CashCloseTrail(<CashClose>[
+            ...closes,
+            _c(_tue, 1900, unknown: true),
+          ], after: after()),
+        ),
+        (_tue, '19000000'),
+      );
+    });
+  });
+
+  group('🆕 R416(미결 540) 이미 평가에 담긴 입금 몫', () {
+    String held(CashCloseTrail t, num man) => t.heldOf(_won(man)).toString();
+
+    test('안 담음 = 0 · 다 담음 = 그 금액 · 잔 차이는 넘기지 않는다', () {
+      expect(held(_trail(<CashClose>[_c(_tue, 2000)]), 500), '0');
+      expect(held(_trail(<CashClose>[_c(_tue, 2500)]), 500), '5000000');
+      expect(held(_trail(<CashClose>[_c(_tue, 2500.1)]), 500), '5000000');
+      expect(held(_trail(<CashClose>[_c(_tue, 2499.9)]), 500), '4999000');
+      // 안 적은 분배금은 입금이 아니다 · 등록해 둔 입금도 아니다.
+      expect(held(_trail(<CashClose>[_c(_tue, 2003)]), 500), '0');
+      expect(held(_trail(<CashClose>[_c(_tue, 2500, flow: 500)]), 500), '0');
+    });
+
+    test('나누어 들어온 돈 — 담긴 만큼만', () {
+      // 290 은 화 · 210 은 아직.
+      expect(held(_trail(<CashClose>[_c(_tue, 2290)]), 500), '2900000');
+      // 290 은 화 · 210 은 수.
+      expect(
+        held(_trail(<CashClose>[_c(_tue, 2290), _c(_wed, 2500)]), 500),
+        '5000000',
+      );
+    });
+
+    test('빠진 돈 · 모르는 평가는 세지 않는다', () {
+      expect(held(_trail(<CashClose>[_c(_tue, 1500)]), 500), '0');
+      expect(
+        held(
+          _trail(<CashClose>[_c(_tue, 2500), _c(_wed, 2500, unknown: true)]),
+          500,
+        ),
+        '0',
+      );
+    });
   });
 
   group('입금', () {

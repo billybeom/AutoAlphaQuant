@@ -10,6 +10,8 @@
 // 🔴 모르면 지어내지 않는다 — 살아 있는 수기 체결 · 원화 아닌 줄이 낀 평가와 그보다 앞은 보지 않는다.
 // 🔴 입금은 상계한 값으로 본다: 돈이 오기 전에 등록하면 등록한 평가는 −, 돈이 온 평가는 +다. 상계하지 않으면 이미 등록한 돈을 다음 입금의
 //    것으로 잘못 잡아 한도가 느슨해진다. 출금은 상계하지 않은 값으로 본다(등록 안 한 입금에 가려지지 않는다).
+// 🆕 R416(미결 540) — 같은 자취가 «지금 계좌 현금»([CashCloseTrail.cashNow])과 «이 입금 가운데 이미 담긴 몫»([CashCloseTrail.heldOf])도
+//    말해 준다(실전 화면 — 보유 · 배분 · 입금 미리보기 · 리밸런싱 초안).
 
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
@@ -38,8 +40,13 @@ class CashClose {
 
 /// 마감 평가들이 말해 주는 «언제 담았나».
 class CashCloseTrail {
-  /// 만든다 — [closes] = 개시 뒤 마감 평가(날짜 순).
-  factory CashCloseTrail(List<CashClose> closes) {
+  /// 만든다 — [closes] = 개시 뒤 마감 평가(날짜 순) · 🆕 R416 [after] = 마지막 평가 뒤 원장이 아는 현금 변화(평가가 없으면 개시부터) ·
+  /// [opening] = 개시 날(없으면 null).
+  factory CashCloseTrail(
+    List<CashClose> closes, {
+    SelfReportCashFacts? after,
+    TradeDate? opening,
+  }) {
     final List<_Gap> gaps = <_Gap>[];
     TradeDate? unknownThrough;
     Decimal before = Decimal.zero;
@@ -69,13 +76,28 @@ class CashCloseTrail {
       }
       if (g.left.sign != 0) open.add(g);
     }
-    return CashCloseTrail._(closes.lastOrNull?.tradeDate, unknownThrough, gaps);
+    final TradeDate? asOf = closes.lastOrNull?.tradeDate ?? opening;
+    final Decimal? moved = after == null ? null : selfReportLedgerCashOf(after);
+    return CashCloseTrail._(
+      closes.lastOrNull?.tradeDate,
+      unknownThrough,
+      gaps,
+      asOf == null || moved == null ? null : (asOf: asOf, krw: before + moved),
+    );
   }
 
-  CashCloseTrail._(this.last, this._unknownThrough, this._gaps);
+  CashCloseTrail._(this.last, this._unknownThrough, this._gaps, this.cashNow);
 
   /// 마지막 마감 평가 날(없으면 null).
   final TradeDate? last;
+
+  /// 🆕 R416(미결 540) — 지금 계좌 현금(합) = 마지막 평가의 계좌 현금 + 그 뒤 원장이 아는 변화(체결 대금 · 비용 · 현금 줄) · `asOf` = 그 평가 날.
+  /// 첫 평가 전 = 개시부터의 원장 합 · 개시 날.
+  ///
+  /// 🔴 평가의 현금만 쓰면 그날 산 돈이 보유와 현금에 두 번 잡힌다(저녁 평가 전까지). 원장에 적지 않은 돈은 다음 평가가 담는다 — 그래서 이 값은
+  ///    늘 [cashNow] 의 `asOf` 와 함께 보인다.
+  /// 🔴 null = 모른다(평가도 개시 현금도 없다 · 그 뒤에 셀 수 없는 줄이 있다) — 지어내지 않는다.
+  final ({TradeDate asOf, Decimal krw})? cashNow;
 
   /// 이 날까지는 모른다(셀 수 없는 줄이 낀 마지막 평가 · 없으면 null).
   final TradeDate? _unknownThrough;
@@ -103,6 +125,26 @@ class CashCloseTrail {
       rest &= ~held;
     }
     return out;
+  }
+
+  /// 🆕 R416(미결 540) — 입금 [amount](원 · > 0) 가운데 이미 평가의 현금에 담겨 있는 몫(0 ~ [amount]).
+  ///
+  /// 가르는 자 = [depositsHeldAt] 와 같다(0 과 그 금액 가운데 가까운 쪽) · 나누어 들어온 돈은 남은 몫으로 다시 찾는다.
+  Decimal heldOf(Decimal amount) {
+    final List<Decimal> came = <Decimal>[
+      for (final _Gap g in _gaps.reversed)
+        if (g.left > Decimal.zero) g.left,
+    ];
+    Decimal rest = amount;
+    while (rest > Decimal.zero) {
+      final int k = came.indexWhere(
+        (Decimal c) => _closest(c, <Decimal>[rest], 1) == 1,
+      );
+      if (k < 0) break;
+      final Decimal c = came.removeAt(k);
+      rest -= c < rest ? c : rest;
+    }
+    return amount - rest;
   }
 
   /// [stated](사람이 적은 날)에 나간 출금 [amount](원 · > 0)의 현금 날짜.

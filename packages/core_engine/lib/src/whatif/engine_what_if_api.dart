@@ -43,18 +43,20 @@ class EngineWhatIfApi implements WhatIfApi {
   Future<DepositPreviewResult> simulateDeposit({
     required String amountInput,
   }) async {
-    final WhatIfState s = await source.load();
-    final DepositPreflight pre = depositPreflight(s, amountInput, config);
+    final WhatIfState now = await source.load();
+    final DepositPreflight pre = depositPreflight(now, amountInput, config);
     if (pre.stop != null) return pre.stop!;
-    final DateTime now = clock.nowUtc().toUtc();
-    final int seq = await store.nextSequence(kstDay(now));
+    // 🆕 R416(미결 540) — 이미 계좌에 들어온 돈이면 넣기 전 상태로 배분한다(저장하는 입력도 그 값).
+    final WhatIfState s = now.beforeDeposit(pre.amount!);
+    final DateTime at = clock.nowUtc().toUtc();
+    final int seq = await store.nextSequence(kstDay(at));
     final DepositPlan plan = buildDepositPlan(
       s,
       pre.amount!,
       config,
       gate: pre.gate,
-      planId: depositPlanId(now, seq),
-      computedAt: now,
+      planId: depositPlanId(at, seq),
+      computedAt: at,
     );
     await store.save(plan, inputs: PlanInputs.of(s));
     return DepositPreviewResult(plan: plan);

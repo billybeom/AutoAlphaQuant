@@ -13,6 +13,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show AsOfSource, BlockFlag;
 
 import '../calendar/exchange_calendar.dart';
+import '../ops/cash_close_trail.dart' show CashCloseTrail;
 import '../ops/holdings_overview.dart'
     show HoldingPositionFact, HoldingsOverviewFacts;
 import '../ops/month_end_inputs.dart' show monthEndStateFromLedger;
@@ -40,6 +41,7 @@ WhatIfState whatIfStateFromLedger({
   required ExchangeCalendar krCalendar,
   String pensionOutsideText = '0',
   Set<String> unknownSymbols = const <String>{},
+  CashCloseTrail? cashCloses,
 }) {
   final Decimal? outside = Decimal.tryParse(pensionOutsideText);
   if (outside == null || outside < Decimal.zero) {
@@ -86,5 +88,6 @@ WhatIfState whatIfStateFromLedger({
     unknownSymbols: unknownSymbols,
     monthEnd: st,
     krCalendar: krCalendar,
+    cashCloses: cashCloses,
   );
 }
