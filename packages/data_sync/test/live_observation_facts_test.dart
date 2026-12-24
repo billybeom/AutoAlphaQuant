@@ -232,4 +232,24 @@ void main() {
     expect(after.observing, isFalse);
     expect(after.vm, isNull);
   });
+
+  test('🔴 풀린 차단 플래그 = 승격을 막지 않는다 · 다시 서면 막는다(미결 500 ⓑ)', () async {
+    commitDryRun();
+    for (final String d in <String>['2027-01-13', '2027-01-14']) {
+      await batch(d);
+      recon('rc-$d', _k(d, 9, 20), matched: true);
+    }
+    clock.at = _k('2027-01-14', 18);
+    flag(FlagIds.resumeIncomplete);
+    expect(judge().block, LiveObservationBlock.tradingBlock);
+
+    live.execute(
+      "UPDATE trading_block SET cleared_at = '2027-01-14T02:00:00Z', cleared_by = 'auto:RESUME'",
+    );
+    expect(judge().block, isNull);
+    expect(judge().promotionAvailable, isTrue);
+
+    live.execute('UPDATE trading_block SET cleared_at = NULL');
+    expect(judge().block, LiveObservationBlock.tradingBlock);
+  });
 }

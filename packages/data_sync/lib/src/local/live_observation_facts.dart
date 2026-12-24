@@ -90,7 +90,8 @@ class SqliteLiveObservationFacts implements LiveObservationFactsSource {
       killSwitchActive: killSwitchActive(readKillSwitchRecord(_db)),
       blockingFlags: <String>[
         for (final Row r in _db.select(
-          'SELECT flag_id FROM trading_block WHERE flag_id <> ? ORDER BY flag_id',
+          'SELECT flag_id FROM trading_block '
+          'WHERE cleared_at IS NULL AND flag_id <> ? ORDER BY flag_id',
           <Object?>[FlagIds.dstWeek],
         ))
           r['flag_id'] as String,

@@ -1,0 +1,1494 @@
+// 실전 첫 달 이어 돌리기(설계 13 §8 R396) — 모의 개시 12-23 → 체험 5항목 → 승인 01-22 → 실전 커밋 01-27 → 관찰 01-28 · 01-29 →
+// 승격(실주문 켜기) → 첫 계획 · 첫 실주문 02-01 → 다음 날 대사 02-02 를 **한 원장에서 날짜를 이어** 돌린다.
+//
+// 재료: 실물 SQLite 원장(임시 폴더) · 앱의 진짜 엔진 · 잡 실행기 · 알람 계획 · 위저드 · 승격 · `KisSessions` · `KisOrderBroker`.
+// 가짜 = 시계 · 시세(날짜로만 정해지는 연습 값) · 원격 리스 · 바깥 감시 · KIS 서버([_Kis] — 계좌 셋 · 바깥 망 0 · 진짜 키 0).
+//
+// 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 501 · 502). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
+//    실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
+// 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 금액만 본다.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' show Random;
+
+import 'package:app_operator_android/app/operator_command_api.dart';
+import 'package:app_operator_android/app/operator_handover.dart';
+import 'package:app_operator_android/app/operator_live_promotion.dart';
+import 'package:app_operator_android/app/operator_pledge.dart'
+    show OperatorSafetyActions;
+import 'package:app_operator_android/app/operator_rule_change.dart'
+    show OperatorRuleChangeGateRepository;
+import 'package:app_operator_android/app/operator_runtime.dart';
+import 'package:app_operator_android/app/operator_settings_actions.dart';
+import 'package:app_operator_android/engine/data_job_runners.dart';
+import 'package:app_operator_android/engine/engine_boot.dart';
+import 'package:app_operator_android/engine/job_runners.dart';
+import 'package:app_operator_android/engine/kis_sessions.dart';
+import 'package:app_operator_android/engine/ledger_files.dart';
+import 'package:app_operator_android/engine/operations_loader.dart';
+import 'package:app_operator_android/engine/operator_engine.dart';
+import 'package:app_operator_android/engine/seed_loader.dart';
+import 'package:app_operator_android/platform/engine_host.dart'
+    show alarmPlanFor;
+import 'package:app_operator_android/platform/human_inputs_loader.dart';
+import 'package:app_operator_android/secret/secret_handoff.dart';
+import 'package:broker_gateway/broker_gateway.dart'
+    show
+        KisCredentials,
+        KisEnvironment,
+        KisKeySet,
+        KisOrderBroker,
+        KisPrice,
+        KisRateGate,
+        KisRestClient,
+        KisTokenStore,
+        storeKisCredentials;
+import 'package:core_engine/core_engine.dart'
+    show
+        BiometricOutcome,
+        DailyQuoteFeed,
+        ExchangeCalendar,
+        LiveObservationConfig,
+        Market,
+        OperationsConfig,
+        PriceAdjust,
+        QuoteBar,
+        QuoteFetch,
+        QuoteKind,
+        SimToAutoCodes,
+        TrustedClock,
+        frozenExchangeCalendar,
+        kReconRecheckDelay,
+        p0sRegimeConfigHash;
+import 'package:core_engine/testing.dart'
+    show FakeLeaseGate, FakeWatchdogRemote, MemorySecretVault;
+import 'package:data_sync/data_sync.dart'
+    show FredClient, OfrClient, P0sHumanDecision, SqliteCredentialRegistry;
+import 'package:decimal/decimal.dart';
+import 'package:domain_contracts/domain_contracts.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' show MockClient;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
+import 'package:trading_runtime/trading_runtime.dart'
+    show JobCalendars, JobRun, JobStatus;
+
+import 'support.dart';
+
+const String _dev = '3f2b8c1e-9a4d-4b6f-8e2a-1c5d7f9b0a3e';
+
+/// 기기 시계 = 서버 시각(시각 확인이 된 폰).
+class _Trusted implements TrustedClock {
+  _Trusted(this.clock);
+  final Clock clock;
+  @override
+  DateTime? trustedNowUtc() => clock.nowUtc();
+}
+
+String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
+DateTime _day(String iso) => DateTime.parse('${iso}T00:00:00Z');
+DateTime _kstOf(DateTime utc) => utc.add(const Duration(hours: 9));
+
+/// [from] ~ [to](둘 다 포함) 날마다.
+Iterable<DateTime> _days(DateTime from, DateTime to) =>
+    Iterable<DateTime>.generate(
+      to.isBefore(from) ? 0 : to.difference(from).inDays + 1,
+      (int i) => from.add(Duration(days: i)),
+    );
+
+/// 시드 끝(금) — 연습 시세의 기준일.
+const String _anchor = '2026-08-14';
+
+/// 연습 시세 — 모의 첫 달 시험(`sim_first_month_test`)과 같은 값 · 가짜 시계가 가리키는 때까지 나온 것만 준다.
+class _Market implements DailyQuoteFeed {
+  _Market(this._clock);
+
+  final Clock _clock;
+
+  final Map<String, ExchangeCalendar> _cal = <String, ExchangeCalendar>{
+    'KR': frozenExchangeCalendar(Market.kr),
+    'US': frozenExchangeCalendar(Market.us),
+  };
+
+  static const Map<String, double> _base = <String, double>{
+    '^GSPC': 7785.76,
+    'SPY': 776.34,
+    'RSP': 222.77,
+    'KQ11': 864.65,
+  };
+  static const Map<String, double> _krBase = <String, double>{
+    '133690': 150000,
+    '411060': 25000,
+    '0085P0': 10000,
+    '214980': 110000,
+    '229200': 15000,
+  };
+
+  double closeOf(String symbol, String day) {
+    final int n = _day(day).difference(_day(_anchor)).inDays;
+    final double wave = ((n * 37) % 11 - 5) / 1000;
+    final double f = (1 + 0.0004 * n) * (1 + wave);
+    final double? kr = _krBase[symbol];
+    if (kr != null) return ((kr * f) / 5).roundToDouble() * 5;
+    final double? b = _base[symbol];
+    if (b == null) throw ArgumentError.value(symbol, 'symbol', '연습 시세 없음');
+    return (b * f * 100).roundToDouble() / 100;
+  }
+
+  DateTime get _kst => _kstOf(_clock.nowUtc());
+
+  @override
+  MarketDataSource get source => MarketDataSource.kis;
+
+  @override
+  Future<QuoteFetch> daily({
+    required Market market,
+    required String symbol,
+    required QuoteKind kind,
+    PriceAdjust adjust = PriceAdjust.raw,
+    required String from,
+    required String to,
+  }) async {
+    final ExchangeCalendar cal = _cal[market.code]!;
+    // 장이 끝난 봉만(KR 15:30 · US 다음 날 06:00 KST).
+    bool closed(DateTime d) => !_kst.isBefore(
+      market == Market.kr
+          ? DateTime.utc(d.year, d.month, d.day, 15, 30)
+          : DateTime.utc(d.year, d.month, d.day + 1, 6),
+    );
+    QuoteBar barOf(String day) {
+      final double c = closeOf(symbol, day);
+      return QuoteBar(
+        date: day,
+        open: c,
+        high: c * 1.01,
+        low: c * 0.99,
+        close: c,
+        volume: 1000000,
+      );
+    }
+
+    final List<QuoteBar> bars = _days(_day(from), _day(to))
+        .where((DateTime d) => cal.isSession(TradeDate(_iso(d))) && closed(d))
+        .map((DateTime d) => barOf(_iso(d)))
+        .toList();
+    return QuoteFetch(
+      bars: bars,
+      pageBodies: <String>['$symbol $from $to ${bars.length}'],
+      attempts: 1,
+    );
+  }
+
+  Future<KisPrice> price(String code) async {
+    final double c = closeOf(code, _iso(_kst));
+    Decimal won(double v) => Decimal.fromInt((v / 5).round() * 5);
+    return KisPrice(
+      price: c,
+      basePrice: won(c),
+      tickSize: Decimal.fromInt(5),
+      upperLimit: won(c * 1.3),
+      lowerLimit: won(c * 0.7),
+      halted: false,
+    );
+  }
+
+  /// FRED CSV · OFR CSV(그 밖의 주소 = 404).
+  late final http.Client net = MockClient(
+    (http.Request r) async => switch (r.url.host) {
+      'fred.stlouisfed.org' => http.Response(
+        _fred(
+          r.url.queryParameters['id']!,
+          _day(r.url.queryParameters['cosd']!),
+        ),
+        200,
+      ),
+      'www.financialresearch.gov' => http.Response(_ofr(), 200),
+      _ => http.Response('', 404),
+    },
+  );
+
+  // 계열마다 (관측하는 날인가 · 발표까지 며칠 · 값) — 발표된 관측만 준다.
+  String _fred(String id, DateTime from) {
+    final (bool Function(DateTime) observed, int lag, double v) = switch (id) {
+      'NFCI' => ((DateTime d) => d.weekday == DateTime.friday, 5, -0.55),
+      'CFNAIMA3' => ((DateTime d) => d.day == 1, 55, -0.05),
+      'SAHMREALTIME' => ((DateTime d) => d.day == 1, 35, 0.0),
+      'T10Y3M' => (_weekday, 1, 0.83),
+      'VIXCLS' => (_weekday, 1, 14.5),
+      'VXVCLS' => (_weekday, 1, 18.5),
+      _ => throw ArgumentError.value(id),
+    };
+    return <String>[
+      'observation_date,$id',
+      ..._days(from, _kst)
+          .where(observed)
+          .where(
+            (DateTime d) =>
+                !_kst.isBefore(d.add(Duration(days: lag, hours: 7))),
+          )
+          .map((DateTime d) => '${_iso(d)},$v'),
+      '',
+    ].join('\n');
+  }
+
+  // 이틀 늦게 나온다.
+  String _ofr() => <String>[
+    'date,OFR FSI,Credit',
+    ..._days(
+      _day('2026-08-01'),
+      _kst.subtract(const Duration(days: 2)),
+    ).where(_weekday).map((DateTime d) => '${_iso(d)},-2.7,-1.1'),
+    '',
+  ].join('\n');
+
+  static bool _weekday(DateTime d) => d.weekday <= DateTime.friday;
+}
+
+/// 가짜 KIS 가 받은 주문 하나.
+class _KisOrder {
+  _KisOrder({
+    required this.at,
+    required this.odno,
+    required this.symbol,
+    required this.buy,
+    required this.qty,
+    required this.price,
+  });
+
+  final DateTime at;
+  final String odno, symbol;
+  final bool buy;
+  final int qty, price;
+  bool filled = false;
+  int done = 0;
+}
+
+/// 가짜 KIS 계좌 하나 — 제 앱키 · 제 번호.
+class _KisAccount {
+  _KisAccount(
+    this.name,
+    this.set,
+    this.appKey,
+    this.cano,
+    this.product,
+    this.cash,
+  );
+
+  /// 원장의 계좌 별칭.
+  final String name;
+  final KisKeySet set;
+  final String appKey, cano, product;
+
+  /// 남은 예수금(D+2 정산).
+  int cash;
+  final Map<String, int> holdings = <String, int>{};
+  final List<_KisOrder> orders = <_KisOrder>[];
+}
+
+/// 가짜 KIS 가 받은 요청 한 줄.
+typedef _Hit = ({
+  DateTime at,
+  String path,
+  String tr,
+  String appKey,
+  String account,
+});
+
+/// 가짜 KIS 실전 서버 — 계좌 셋 · 앱키와 계좌번호가 안 맞으면 거절 · 주문은 [fillAfter] 뒤 지정가에 전량 체결.
+class _Kis {
+  _Kis(this.clock);
+
+  final FakeClock clock;
+
+  /// 실전 시작금 2천만 원 — 비율은 모의(일반 38% · 연금 42% · ISA 20%)와 같다.
+  final List<_KisAccount> accounts = <_KisAccount>[
+    _KisAccount(
+      'general',
+      KisKeySet.live,
+      'PSTESTAPPKEY0000000000001',
+      '87654321',
+      '01',
+      7600000,
+    ),
+    _KisAccount(
+      'pension',
+      KisKeySet.pension,
+      'PSTESTAPPKEY0000000000002',
+      '65432109',
+      '22',
+      8400000,
+    ),
+    _KisAccount(
+      'isa',
+      KisKeySet.isa,
+      'PSTESTAPPKEY0000000000003',
+      '76543210',
+      '01',
+      4000000,
+    ),
+  ];
+
+  /// 주문이 체결되기까지(기본 = 5분 — 주문 직후 대사 뒤).
+  Duration fillAfter = const Duration(minutes: 5);
+
+  /// 이 요청에 장애를 낸다(HTTP 500 빈 본문 · 재시도해도 같다).
+  bool Function(_KisAccount a, String path) down = (_, _) => false;
+
+  /// 이 주문의 응답을 잃는다 — `true` = 접수하고 잃음 · `false` = 접수도 안 됨 · `null` = 평소.
+  bool? Function(_KisAccount a, String symbol) lost = (_, _) => null;
+
+  /// 이 주문이 그날 체결되는 수량(기본 = 전량 · 나머지는 장 마감에 실효).
+  int Function(_KisOrder o) cap = (_KisOrder o) => o.qty;
+
+  final List<_Hit> hits = <_Hit>[];
+  int _odno = 0;
+
+  static const String orderPath = '/uapi/domestic-stock/v1/trading/order-cash';
+  static const String cancelPath =
+      '/uapi/domestic-stock/v1/trading/order-rvsecncl';
+  static const String fillsPath =
+      '/uapi/domestic-stock/v1/trading/inquire-daily-ccld';
+  static const String balancePath =
+      '/uapi/domestic-stock/v1/trading/inquire-balance';
+
+  /// 주문 · 정정취소 요청(돈이 움직이는 것).
+  List<_Hit> get orderHits => hits
+      .where((_Hit h) => h.path == orderPath || h.path == cancelPath)
+      .toList();
+
+  /// 접수된 주문 — «날 계좌 종목 방향 수량 지정가».
+  List<String> get booked => <String>[
+    for (final _KisAccount a in accounts)
+      for (final _KisOrder o in a.orders)
+        '${_iso(_kstOf(o.at))} ${a.name} ${o.symbol} ${o.buy ? 'BUY' : 'SELL'} ${o.qty} ${o.price}',
+  ]..sort();
+
+  /// 받은 (앱키 · 계좌) 짝 — 저마다 제 것만이면 [ownPairs] 와 같다.
+  Set<(String, String)> get keyPairs => hits
+      .where((_Hit h) => h.account.isNotEmpty)
+      .map((_Hit h) => (h.appKey, h.account))
+      .toSet();
+
+  Set<(String, String)> get ownPairs => <(String, String)>{
+    for (final _KisAccount a in accounts) (a.appKey, '${a.cano}-${a.product}'),
+  };
+
+  /// (앱키 · KST 날) → 토큰을 받은 횟수.
+  Map<(String, String), int> get tokensPerDay {
+    final Map<(String, String), int> out = <(String, String), int>{};
+    for (final _Hit h in hits.where((_Hit h) => h.path == '/oauth2/tokenP')) {
+      final (String, String) k = (h.appKey, _iso(_kstOf(h.at)));
+      out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  /// 증권사 보유 — «계좌 종목» → 수량.
+  Map<String, int> get holdings => <String, int>{
+    for (final _KisAccount a in accounts)
+      for (final MapEntry<String, int> h in a.holdings.entries)
+        '${a.name} ${h.key}': h.value,
+  };
+
+  void _settle() {
+    for (final _KisAccount a in accounts) {
+      for (final _KisOrder o in a.orders.where(
+        (_KisOrder o) => !o.filled && !clock.now.isBefore(o.at.add(fillAfter)),
+      )) {
+        o.filled = true;
+        o.done = cap(o);
+        final int n = o.buy ? o.done : -o.done;
+        a.cash -= n * o.price;
+        a.holdings[o.symbol] = (a.holdings[o.symbol] ?? 0) + n;
+      }
+    }
+  }
+
+  static http.Response _json(Object body, [int status = 200]) =>
+      http.Response.bytes(
+        utf8.encode(jsonEncode(body)),
+        status,
+        headers: <String, String>{
+          'content-type': 'application/json; charset=utf-8',
+        },
+      );
+
+  static http.Response _refuse(String code) => _json(<String, Object>{
+    'rt_cd': '1',
+    'msg_cd': code,
+    'msg1': '가짜 KIS 거절',
+  });
+
+  late final http.Client net = MockClient((http.Request r) async {
+    _settle();
+    final Map<String, Object?> body = r.method == 'POST'
+        ? jsonDecode(r.body) as Map<String, Object?>
+        : const <String, Object?>{};
+    String? field(String k) => r.url.queryParameters[k] ?? body[k] as String?;
+    final String appKey = (r.headers['appkey'] ?? body['appkey'])! as String;
+    hits.add((
+      at: clock.now,
+      path: r.url.path,
+      tr: r.headers['tr_id'] ?? '',
+      appKey: appKey,
+      account: field('CANO') == null
+          ? ''
+          : '${field('CANO')}-${field('ACNT_PRDT_CD')}',
+    ));
+    if (r.url.host != 'openapi.koreainvestment.com') return _refuse('HOST');
+    if (r.url.path == '/oauth2/tokenP') {
+      return _json(<String, Object>{
+        'access_token': 'FAKE-$appKey',
+        'token_type': 'Bearer',
+        'expires_in': 86400,
+      });
+    }
+    // 앱키 · 토큰 · 계좌번호가 한 계좌의 것이 아니면 거절한다(실제 서버와 같다).
+    final Iterable<_KisAccount> mine = accounts.where(
+      (_KisAccount a) =>
+          a.appKey == appKey &&
+          a.cano == field('CANO') &&
+          a.product == field('ACNT_PRDT_CD') &&
+          r.headers['authorization'] == 'Bearer FAKE-$appKey',
+    );
+    if (mine.isEmpty) return _refuse('ACCOUNT');
+    final _KisAccount a = mine.single;
+    if (down(a, r.url.path)) return http.Response('', 500);
+    switch ((r.url.path, r.headers['tr_id'])) {
+      case (orderPath, 'TTTC0012U' || 'TTTC0011U'):
+        final String symbol = field('PDNO')!;
+        final _KisOrder order = _KisOrder(
+          at: clock.now,
+          odno: '${++_odno}'.padLeft(10, '0'),
+          symbol: symbol,
+          buy: r.headers['tr_id'] == 'TTTC0012U',
+          qty: int.parse(field('ORD_QTY')!),
+          price: int.parse(field('ORD_UNPR')!),
+        );
+        switch (lost(a, symbol)) {
+          case false:
+            throw TimeoutException('연습 — 접수 전 유실');
+          case true:
+            a.orders.add(order);
+            throw TimeoutException('연습 — 접수 뒤 응답 유실');
+          case null:
+            a.orders.add(order);
+            return _json(<String, Object>{
+              'rt_cd': '0',
+              'output': <String, String>{'ODNO': order.odno},
+            });
+        }
+      case (fillsPath, 'TTTC0081R'):
+        return _json(<String, Object>{
+          'rt_cd': '0',
+          'output1': a.orders
+              .where(
+                (_KisOrder o) =>
+                    _iso(_kstOf(o.at)).replaceAll('-', '') ==
+                    field('INQR_STRT_DT'),
+              )
+              .map(_row)
+              .toList(),
+        });
+      case (balancePath, 'TTTC8434R'):
+        return _json(<String, Object>{
+          'rt_cd': '0',
+          'output1': <Object>[
+            for (final MapEntry<String, int> h in a.holdings.entries)
+              <String, String>{'pdno': h.key, 'hldg_qty': '${h.value}'},
+          ],
+          'output2': <Object>[
+            <String, String>{
+              'prvs_rcdl_excc_amt': '${a.cash}',
+              'dnca_tot_amt': '${a.cash}',
+            },
+          ],
+        });
+      default:
+        return _refuse('TR');
+    }
+  });
+
+  static Map<String, String> _row(_KisOrder o) {
+    final DateTime k = _kstOf(o.at);
+    final int done = o.done;
+    return <String, String>{
+      'ord_dt': _iso(k).replaceAll('-', ''),
+      'ord_gno_brno': '06010',
+      'odno': o.odno,
+      'orgn_odno': '',
+      'sll_buy_dvsn_cd': o.buy ? '02' : '01',
+      'cncl_yn': 'N',
+      'pdno': o.symbol,
+      'ord_qty': '${o.qty}',
+      'ord_unpr': '${o.price}',
+      'ord_tmd': k.toIso8601String().substring(11, 19).replaceAll(':', ''),
+      'tot_ccld_qty': '$done',
+      'tot_ccld_amt': '${done * o.price}',
+      'rmn_qty': '${o.qty - done}',
+      'cncl_cfrm_qty': '0',
+    };
+  }
+}
+
+/// 돌아간 회차 하나.
+typedef _Ran = ({DateTime at, String job, JobRun<Object?> run});
+
+/// 운영 폰 하나 — 원장 · 엔진 · 알람 · 위저드 · 승격을 앱과 같은 부품으로 잇는다.
+class _Phone {
+  _Phone(this.operations, this.human, DateTime start, {Directory? ledger})
+    : clock = FakeClock(start),
+      dir = ledger ?? tempLedgerDir() {
+    files = openFiles(dir, clock);
+    addTearDown(_close);
+    final _Trusted trusted = _Trusted(clock);
+    market = _Market(clock);
+    kis = _Kis(clock);
+    sessions = KisSessions(
+      vault: vault,
+      http: kis.net,
+      clientOf: (
+        http.Client h,
+        KisCredentials c,
+        KisTokenStore tokens,
+        KisRateGate _,
+      ) => _client(h, c, tokens),
+    );
+    rt = OperatorRuntime(
+      files: files,
+      clock: clock,
+      deviceId: _dev,
+      trusted: trusted,
+      humanDecision: human,
+      vault: vault,
+      watchdogRemote: FakeWatchdogRemote(),
+      biometricSign: (_) async => BiometricOutcome.ok,
+      liveObservation: LiveObservationConfig(requiredTradingDays: 2),
+      operations: operations,
+      leaseRemote: (Database _) => lease,
+    );
+    engine = OperatorEngine(
+      openFiles: () => rt.files,
+      calendars: cals,
+      heartbeat: heart,
+      clock: clock,
+      bootInputs: BootInputs(
+        trusted: trusted,
+        deviceId: _dev,
+        liveKeysVerified: registryLiveKeysVerified,
+        leaseRemote: (Database _) => lease,
+      ),
+      operations: operations,
+      runners: (JobContext c) => composeJobRunners(c, parts: _parts()),
+      seed: () => loadSeedAssets(rootBundle),
+    );
+    rt.attachWake(() => _pending = wake());
+  }
+
+  final OperationsConfig operations;
+  final P0sHumanDecision human;
+  final FakeClock clock;
+  final Directory dir;
+  final MemorySecretVault vault = MemorySecretVault();
+  final FakeLeaseGate lease = FakeLeaseGate();
+  late final LedgerFiles files;
+  late final _Market market;
+  late final _Kis kis;
+  late final KisSessions sessions;
+  late final OperatorRuntime rt;
+  late final OperatorEngine engine;
+  final JobCalendars cals = calendars();
+  final RecordingHeartbeat heart = RecordingHeartbeat();
+  final List<_Ran> ran = <_Ran>[];
+  Future<void>? _pending;
+  bool _closed = false;
+
+  void _close() {
+    if (!_closed) {
+      _closed = true;
+      files.close();
+    }
+  }
+
+  KisRestClient _client(http.Client h, KisCredentials c, KisTokenStore t) =>
+      KisRestClient(
+        h,
+        c,
+        environment: c.environment,
+        tokens: t,
+        now: clock.nowUtc,
+        sleep: (_) async {},
+        gate: KisRateGate(Duration.zero, sleep: (_) async {}),
+      );
+
+  /// 잡 부품 — 시세만 연습 값 · 실전 계좌 브로커는 앱과 같은 길(별칭 → 금고 키 세트 → `KisOrderBroker`).
+  JobParts _parts() => JobParts(
+    quoteFeed: (RunMode m) async => market,
+    priceFetch: (RunMode m) async => market.price,
+    fred: FredClient(market.net, sleep: (Duration _) async {}),
+    ofr: OfrClient(market.net, sleep: (Duration _) async {}),
+    regimeConfigHash: p0sRegimeConfigHash(),
+    liveAccountBroker: (String alias) async => KisOrderBroker(
+      await sessions.liveAccountClient(alias),
+      now: clock.nowUtc,
+    ),
+  );
+
+  /// 깨어남 하나(앱의 `OperatorHost` 가 하는 순서 — 엔진 → 화면 되비침).
+  ///
+  /// 재대사 앞 기다림(30초)은 실제로 기다리지 않고 가짜 시계를 그만큼 돌린다.
+  Future<void> wake() => runZoned(
+    () async {
+      final EngineWakeReport r = await engine.wake();
+      rt.onWake(r);
+      for (int i = 0; i < r.runs.length; i++) {
+        ran.add((
+          at: clock.now,
+          job: r.plan!.runNow[i].spec.job,
+          run: r.runs[i],
+        ));
+      }
+    },
+    zoneSpecification: ZoneSpecification(
+      createTimer:
+          (
+            Zone self,
+            ZoneDelegate parent,
+            Zone zone,
+            Duration d,
+            void Function() f,
+          ) {
+            if (d != kReconRecheckDelay) return parent.createTimer(zone, d, f);
+            clock.now = clock.now.add(d);
+            return parent.createTimer(zone, Duration.zero, f);
+          },
+    ),
+  );
+
+  /// 앱이 거는 알람 차례 그대로 [end] 까지 — 알람 5초 뒤에 깨어난다.
+  Future<void> alarmsUntil(DateTime end) async {
+    DateTime next() =>
+        alarmPlanFor(nowUtc: clock.now, calendars: cals).items.first.atUtc;
+    for (DateTime at = next(); !at.isAfter(end); at = next()) {
+      clock.now = at.add(const Duration(seconds: 5));
+      await wake();
+    }
+    clock.now = end;
+  }
+
+  /// 폰이 [back] 까지 꺼져 있다가 켜진다.
+  Future<void> offUntil(DateTime back) async {
+    clock.now = back;
+    await wake();
+  }
+
+  /// 온보딩의 모의 개시 — 화면이 부르는 창구 셋(운영 방식 → 가상 초기금 2천만 원 → 시작).
+  Future<void> open() async {
+    final OperatorSettingsActions acts = OperatorSettingsActions(
+      secrets: SecretHandoff(),
+      vault: MemorySecretVault(),
+      clientOf: (KisCredentials c) => throw UnimplementedError(),
+      clock: clock,
+      sim: files.sim,
+      wake: rt.wakeNow,
+    );
+    await acts.run(
+      SettingsActionId.onboardingOperatingModeSelect,
+      args: <String, String>{'operating_mode': 'AUTO_TRADE'},
+    );
+    final CommandReceipt opened = await OperatorCommandApi(rt)
+        .submitSelfReportBalance(
+          const SelfReportSubmission(
+            purpose: SelfReportPurpose.simOpening,
+            input: SelfReportInput(cashKrwText: '20,000,000'),
+            declaredComplete: true,
+          ),
+        );
+    expect(opened.state, CommandState.executed, reason: opened.stateLabel);
+    await _pending;
+    final ActionResult done = await acts.run(
+      SettingsActionId.onboardingDryRunStart,
+    );
+    expect(done.level, UiLevel.ok, reason: done.headline);
+    await _pending;
+  }
+
+  /// 첫 승인 요청(M5-9).
+  Future<void> requestApproval() async {
+    final RuleChangeGateVm gate = await OperatorRuleChangeGateRepository(rt)
+        .watchGate()
+        .first;
+    final SafetyActionResult r =
+        await OperatorSafetyActions(rt, random: Random(7)).runRuleChangeRequest(
+          RuleChangeRequestSubmission(
+            candidateId: gate.candidates.single.candidateId,
+            reason: '첫 승인',
+            rollbackMethod: '이전 설정으로',
+            rationaleBefore: '모의 개시',
+            expectedOutcome: '실전 기동 조건',
+            ruleCited: '03 §6-4',
+          ),
+        );
+    expect(r.reasonCode, isNull, reason: r.headline);
+  }
+
+  /// 냉각 30일 뒤 승인.
+  Future<void> approve() async {
+    final SafetyActionResult r =
+        await OperatorSafetyActions(
+          rt,
+          random: Random(8),
+        ).runRuleChangeApproval(
+          RuleChangeApprovalSubmission(
+            requestId:
+                files.sim
+                        .select('SELECT request_id FROM rule_change_request')
+                        .single['request_id']!
+                    as String,
+            goldenChanged: false,
+            approver: '본인',
+            thirdPartyNotified: true,
+          ),
+        );
+    expect(r.reasonCode, isNull, reason: r.headline);
+  }
+
+  /// 킬스위치 연습 — 켜고 기록 → 48시간 뒤 7문항으로 푼다.
+  Future<void> killPractice(DateTime resumeAt) async {
+    final OperatorCommandApi api = OperatorCommandApi(rt);
+    final CommandReceipt on = await api.activateKillSwitch();
+    expect(on.state, CommandState.executed, reason: on.stateLabel);
+    await _pending;
+    final CommandReceipt noted = await api.confirmKillChecklist(
+      const KillChecklistSubmission(
+        ruleAction: '연습',
+        reasonKind: KillActivationReason.rule,
+        scenarioId: 'W3',
+        resumeCondition: '연습 끝',
+        scope: KillActivationScope.newEntriesOnly,
+        openOrdersQueried: true,
+        openOrdersCancelled: true,
+        remainingCountZero: true,
+        note: '연습',
+      ),
+    );
+    expect(noted.state, CommandState.executed, reason: noted.stateLabel);
+    await _pending;
+    await alarmsUntil(resumeAt);
+    final OperatorSafetyActions acts = OperatorSafetyActions(
+      rt,
+      random: Random(9),
+    );
+    for (final KillResumeItemSubmission s in const <KillResumeItemSubmission>[
+      KillResumeItemSubmission(itemNo: 1, text: '연습 끝'),
+      KillResumeItemSubmission(
+        itemNo: 2,
+        emotion: '담담',
+        intensity: '2',
+        sleepHours: '7',
+      ),
+      KillResumeItemSubmission(
+        itemNo: 3,
+        scenario: KillResumeScenario.resolved,
+      ),
+      KillResumeItemSubmission(itemNo: 4, condition: KillResumeCondition.met),
+      KillResumeItemSubmission(itemNo: 5, acknowledged: true),
+      KillResumeItemSubmission(itemNo: 6, acknowledged: true),
+      KillResumeItemSubmission(
+        itemNo: 7,
+        rationaleBefore: '연습',
+        expectedOutcome: '연습 끝',
+        ruleCited: 'W3',
+      ),
+    ]) {
+      final SafetyActionResult r = await acts.runKillResumeItem(s);
+      expect(r.reasonCode, isNull, reason: '${s.itemNo} ${r.headline}');
+    }
+    await _pending;
+  }
+
+  /// 실전 키 세 벌을 금고에 넣는다(가짜 값).
+  Future<void> registerLiveKeys() async {
+    for (final _KisAccount a in kis.accounts) {
+      await storeKisCredentials(
+        vault,
+        a.set,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: a.appKey,
+          appSecret: 'TESTSECRETVALUEabcdefghijklmnop${a.cano}',
+          accountNo: a.cano,
+          productCode: a.product,
+        ),
+      );
+    }
+  }
+
+  /// 실전 키 세 벌의 조회 검증 기록(모의 원장 — 커밋이 옮긴다).
+  void recordKeyChecks() {
+    for (final (String kind, String ref) in <(String, String)>[
+      ('KIS_LIVE', 'kis.live'),
+      ('KIS_ISA', 'kis.isa'),
+      ('KIS_PENSION', 'kis.pension'),
+    ]) {
+      SqliteCredentialRegistry(files.sim, clock: clock).recordVerification(
+        alias: ref.replaceAll('.', '_'),
+        kind: kind,
+        keystoreRef: ref,
+        passed: true,
+      );
+    }
+  }
+
+  late final OperatorHandover handover = OperatorHandover(
+    rt,
+    goldenPassed: () => true,
+    clientOf: (KisCredentials c, KisTokenStore t) => _client(kis.net, c, t),
+  );
+
+  /// 위저드 — 모의 기록 보관 → 전환 시작(결과 그대로 돌려준다).
+  Future<ActionResult> startHandover() async {
+    await handover.run(
+      SettingsActionId.handoverSimLedgerFate,
+      const <String, String>{'fate': 'KEEP'},
+    );
+    return handover.run(
+      SettingsActionId.handoverSessionStart,
+      const <String, String>{'path': 'SIM_TO_AUTO'},
+    );
+  }
+
+  /// 위저드 — 확정(실전 커밋).
+  Future<ActionResult> commitHandover() =>
+      handover.run(SettingsActionId.handoverCommit, <String, String>{
+        'handover_session_id':
+            live
+                    .select('SELECT handover_session_id FROM handover_session')
+                    .single['handover_session_id']!
+                as String,
+      });
+
+  /// S05 «실제 주문 켜기».
+  Future<ActionResult> promote() async {
+    final ActionResult r = await OperatorLivePromotion(
+      rt,
+    ).run('AR-${clock.now.microsecondsSinceEpoch}', const <String, String>{});
+    await _pending;
+    return r;
+  }
+
+  Database get live => files.liveIfExists()!;
+
+  List<Row> q(String sql) => live.select(sql).toList();
+
+  int count(String table) =>
+      q('SELECT COUNT(*) AS n FROM $table').single['n']! as int;
+
+  /// 날(KST)마다 돌아간 잡 — `+` 성공 · `-` 휴장이라 본체 0 · `!` 실패.
+  Map<String, String> journal({String from = ''}) {
+    final Map<String, List<String>> out = <String, List<String>>{};
+    for (final _Ran r in ran.where(
+      (_Ran r) => _iso(_kstOf(r.at)).compareTo(from) >= 0,
+    )) {
+      final String day = _iso(_kstOf(r.at));
+      final String mark = switch (r.run.status) {
+        JobStatus.success => '+',
+        JobStatus.holiday => '-',
+        JobStatus.failed => '!',
+      };
+      (out[day.substring(5)] ??= <String>[]).add('${r.job}$mark');
+    }
+    return <String, String>{
+      for (final MapEntry<String, List<String>> e in out.entries)
+        e.key: e.value.join(' '),
+    };
+  }
+
+  /// 원장의 주문 의도 — «날 계좌 전략 종목 방향 수량 상태».
+  List<String> orders() => <String>[
+    for (final Row r in q(
+      'SELECT trade_date, account, strategy_id, symbol, side, quantity, status '
+      'FROM order_intents ORDER BY trade_date, account, strategy_id, symbol',
+    ))
+      r.values.join(' '),
+  ];
+
+  /// 서 있는 거래 멈춤 깃발.
+  List<String> flags() => <String>[
+    for (final Row r in q(
+      'SELECT flag_id FROM trading_block WHERE cleared_at IS NULL ORDER BY flag_id',
+    ))
+      r['flag_id']! as String,
+  ];
+
+  /// 알림함 — «KST 날 코드»([from] 부터 · 실전 원장).
+  List<String> alerts({String from = ''}) => <String>[
+    for (final Row r in q(
+      'SELECT raised_at, code FROM alert_event ORDER BY raised_at',
+    ))
+      '${_iso(_kstOf(DateTime.parse(r['raised_at']! as String)))} ${r['code']}',
+  ].where((String a) => a.compareTo(from) >= 0).toList();
+
+  /// 대사 결론(사람 해제 줄은 뺀다).
+  List<String> recons() => <String>[
+    for (final Row r in q(
+      "SELECT action_taken FROM reconciliation_log WHERE recon_id NOT GLOB 'rc-clear-*' "
+      'ORDER BY run_at, recon_id',
+    ))
+      r['action_taken']! as String,
+  ];
+
+  /// 모드 전이 — «축 집행정책».
+  List<String> modes() => <String>[
+    for (final Row r in q(
+      'SELECT axis, exec_policy FROM mode_transition ORDER BY committed_at',
+    ))
+      r.values.join(' '),
+  ];
+
+  /// 원장 보유 — «계좌 종목» → 수량.
+  Map<String, int> holdings() => <String, int>{
+    for (final Row r in q(
+      'SELECT strategy_id, symbol, quantity FROM positions WHERE quantity <> 0',
+    ))
+      '${r['strategy_id'] == 'P0S_C' ? 'general' : 'pension'} ${r['symbol']}':
+          r['quantity']! as int,
+  };
+
+  /// 지금 원장 폴더를 닫는다(베껴 쓰기 앞).
+  Directory seal() {
+    _close();
+    return dir;
+  }
+}
+
+/// 02-01 에 나가야 하는 주문 넷 — «날 계좌 종목 방향 수량 지정가».
+///
+/// 손셈: 그날 연습 가격 0085P0 10,650 · 411060 26,630 · 133690 159,780(지정가 = +0.5%). 일반 627 × 10,700 + 32 × 26,760 =
+/// 7,565,220 ≤ 7,600,000 · 연금 6 × 160,575 + 10 × 26,760 = 1,231,050(총액 2천만의 7% 안).
+const List<String> _firstBooked = <String>[
+  '2027-02-01 general 0085P0 BUY 627 10700',
+  '2027-02-01 general 411060 BUY 32 26760',
+  '2027-02-01 pension 133690 BUY 6 160575',
+  '2027-02-01 pension 411060 BUY 10 26760',
+];
+
+/// 하루 늦어 02-02 에 그날 가격으로 다시 계산한 주문 넷.
+const List<String> _nextDayBooked = <String>[
+  '2027-02-02 general 0085P0 BUY 624 10750',
+  '2027-02-02 general 411060 BUY 32 26875',
+  '2027-02-02 pension 133690 BUY 6 161280',
+  '2027-02-02 pension 411060 BUY 10 26875',
+];
+
+/// 하루치 잡 — 월말 다음 첫 거래일에만 `monthly_rebalance` 가 더 돈다.
+const String _tradingDay =
+    'daily_reconcile+ us_data+ seasonal_a+ kr_order+ kr_order_close+ '
+    'daily_data+ daily_signal+ equity_snapshot+';
+
+/// 아직 고치지 않은 결함 — [want] = **바른 기대**(지금은 깨져야 한다) · [now] = 지금 동작. 고치면 이 시험이 실패해 풀라고 말한다.
+void knownDefect(
+  String issue, {
+  required void Function() want,
+  required void Function() now,
+}) {
+  bool broken = false;
+  try {
+    want();
+  } on TestFailure {
+    broken = true;
+  }
+  expect(
+    broken,
+    isTrue,
+    reason: '미결 $issue — 고쳐진 듯합니다. knownDefect 를 풀고 보통 확인으로 두세요',
+  );
+  now();
+}
+
+/// 증권사 접수 줄을 원장 의도 줄로 — «날 계좌 전략 종목 방향 수량 상태»(전략은 계좌로 정해진다).
+List<String> _ordersOf(Iterable<String> booked, String status) =>
+    booked.map((String b) {
+      final [
+        String day,
+        String account,
+        String symbol,
+        String side,
+        String qty,
+        _,
+      ] = b.split(
+        ' ',
+      );
+      final String strategy = account == 'general' ? 'P0S_C' : 'P0S_B';
+      return '$day $account $strategy $symbol $side $qty $status';
+    }).toList();
+
+/// 미결 502 의 지금 동작 — 계획 0 · 주문 0 인데 알림은 «재개를 마쳤다»뿐이다.
+void _expectSilentMonth(_Phone p) {
+  expect(p.count('plan_snapshot'), 0);
+  expect(p.kis.orderHits, isEmpty);
+  expect(p.orders(), isEmpty);
+  expect(
+    p.alerts(from: '2027-02-01').map((String a) => a.split(' ').last).toSet(),
+    <String>{
+      AlertCodes.monthlyReportPublished,
+      AlertCodes.resumeCompleted,
+      AlertCodes.resumeDataGap,
+    },
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late OperationsConfig ops;
+  late P0sHumanDecision human;
+  setUpAll(() async {
+    ops = await loadOperationsConfig(rootBundle);
+    human = await loadP0sHumanDecision(rootBundle);
+  });
+  tearDownAll(deleteTempDirs);
+
+  /// [src] 원장을 베껴 [at] 에 새로 켠 폰.
+  Future<_Phone> from(Directory src, DateTime at) async {
+    final Directory copy = tempLedgerDir();
+    for (final File f in src.listSync().whereType<File>()) {
+      f.copySync('${copy.path}/${f.uri.pathSegments.last}');
+    }
+    final _Phone p = _Phone(ops, human, at, ledger: copy);
+    await p.registerLiveKeys();
+    await p.wake();
+    return p;
+  }
+
+  /// 체험을 마치고 승인까지 끝낸 모의 원장(12-23 개시 → 01-26 10:00) — 한 번만 돌리고 시험마다 베껴 쓴다.
+  Directory? trialDir;
+  Future<Directory> trial() async {
+    if (trialDir case final Directory d) return d;
+    final _Phone p = _Phone(ops, human, kst(2026, 12, 23, 12, 46));
+    await p.open();
+    p.clock.now = kst(2026, 12, 23, 13, 0);
+    await p.requestApproval();
+    // 체험 ④ — 12-24 하루 꺼 두었다가 켠다(재개 회차).
+    await p.alarmsUntil(kst(2026, 12, 23, 21, 0));
+    await p.offUntil(kst(2026, 12, 26, 12, 0));
+    // 체험 ⑤ — 킬스위치 연습.
+    await p.alarmsUntil(kst(2026, 12, 29, 16, 0));
+    await p.killPractice(kst(2026, 12, 31, 17, 0));
+    // 냉각 30일 뒤 승인 · 실전 키 확인.
+    await p.alarmsUntil(kst(2027, 1, 22, 13, 5));
+    await p.approve();
+    p.recordKeyChecks();
+    await p.alarmsUntil(kst(2027, 1, 26, 10, 0));
+    return trialDir = p.seal();
+  }
+
+  /// 위저드를 [start] 에 시작한 폰(체험 ④ 의 풀린 재개 행이 남아 있는 원장 그대로).
+  Future<_Phone> wizard(DateTime start) async {
+    final _Phone p = await from(await trial(), kst(2027, 1, 26, 10, 0));
+    await p.alarmsUntil(start);
+    final ActionResult r = await p.startHandover();
+    expect(r.reasonCode, isNull, reason: r.headline);
+    return p;
+  }
+
+  /// 커밋 01-27 17:00 → 관찰 이틀을 마친 원장(01-29 16:00 · 승격 앞) — 한 번만 돌린다.
+  ({_Phone phone, ActionResult commit, ActionResult early})? observedRun;
+  Future<({_Phone phone, ActionResult commit, ActionResult early})>
+  observed() async {
+    if (observedRun case final r?) return r;
+    final _Phone p = await wizard(kst(2027, 1, 26, 10, 30));
+    await p.alarmsUntil(kst(2027, 1, 27, 17, 0));
+    final ActionResult commit = await p.commitHandover();
+    // 하루만 지켜본 뒤에는 켤 수 없다.
+    await p.alarmsUntil(kst(2027, 1, 28, 16, 0));
+    final ActionResult early = await p.promote();
+    await p.alarmsUntil(kst(2027, 1, 29, 16, 0));
+    return observedRun = (phone: p, commit: commit, early: early);
+  }
+
+  /// 관찰을 마친 원장에서 새로 켠 폰(01-29 16:05).
+  Future<_Phone> ready() async =>
+      from((await observed()).phone.seal(), kst(2027, 1, 29, 16, 5));
+
+  /// 실주문을 켠 폰(01-29 16:05 승격).
+  Future<_Phone> launched() async {
+    final _Phone p = await ready();
+    final ActionResult r = await p.promote();
+    expect(r.reasonCode, isNull, reason: r.headline);
+    return p;
+  }
+
+  test('날짜 — 1월 마지막 거래일 01-29(금) · 첫 주문 02-01(월) · 대사 02-02(화)', () {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    expect(
+      kr.nextSession(const TradeDate('2027-01-28')).yyyyMmDd,
+      '2027-01-29',
+    );
+    expect(
+      kr.nextSession(const TradeDate('2027-01-29')).yyyyMmDd,
+      '2027-02-01',
+    );
+    expect(
+      kr.nextSession(const TradeDate('2027-02-01')).yyyyMmDd,
+      '2027-02-02',
+    );
+  });
+
+  test(
+    '🔴 재개를 한 번 겪어 풀린 멈춤 행이 남은 모의 원장도 체험을 다 채우면 실전 전환을 시작한다(미결 500 ⓐ)',
+    () async {
+      final _Phone p = await from(await trial(), kst(2027, 1, 26, 10, 0));
+      // 체험 다섯은 다 찼고, 서 있는 거래 멈춤도 없다 — 풀린 재개 행 하나만 남아 있다.
+      expect(p.handover.source(canAct: true).trial().complete, isTrue);
+      expect(
+        p.files.sim
+            .select('SELECT flag_id, cleared_by FROM trading_block')
+            .map((Row r) => r.values),
+        <Object>[
+          <Object?>['RESUME_INCOMPLETE', 'auto:RESUME'],
+        ],
+      );
+      // 같은 행이 다시 서 있으면 시작하지 못한다.
+      p.files.sim.execute('UPDATE trading_block SET cleared_at = NULL');
+      expect((await p.startHandover()).reasonCode, SimToAutoCodes.safetyBlock);
+      expect(p.files.liveIfExists(), isNull);
+      p.files.sim.execute("UPDATE trading_block SET cleared_at = '2026-12-26'");
+      expect((await p.startHandover()).reasonCode, isNull);
+    },
+    timeout: Timeout.none,
+  );
+
+  test('커밋 01-27 → 관찰 이틀: 잡은 다 돌고 실주문은 0건 · 하루만으로는 켤 수 없다', () async {
+    final (:_Phone phone, :ActionResult commit, :ActionResult early) =
+        await observed();
+    expect(commit.reasonCode, isNull, reason: commit.headline);
+    expect(early.reasonCode, 'LIVE_OBSERVATION_NOT_ENOUGH_DAYS');
+    expect(phone.journal(from: '2027-01-28'), <String, String>{
+      '01-28': _tradingDay,
+      '01-29':
+          'daily_reconcile+ us_data+ seasonal_a+ kr_order+ kr_order_close+',
+    });
+    expect(phone.kis.orderHits, isEmpty);
+    // 계좌 셋을 저마다 제 키로 조회했다.
+    expect(phone.kis.keyPairs, phone.kis.ownPairs);
+
+    final _Phone p = await ready();
+    expect(p.modes(), <String>['RUN_MODE DRY_RUN']);
+    expect(p.orders(), isEmpty);
+    expect(p.flags(), isEmpty);
+    expect(p.recons(), everyElement('MATCHED'));
+    // 실주문을 켜는 것은 S05 승격 하나다.
+    expect((await p.promote()).reasonCode, isNull);
+    expect(p.modes(), <String>['RUN_MODE DRY_RUN', 'EXEC_POLICY EXECUTE']);
+    expect(p.kis.orderHits, isEmpty);
+  }, timeout: Timeout.none);
+
+  test(
+    '🔴 승격 → 02-01 첫 실주문 넷 → 15:45 체결 → 02-02 대사: 계좌마다 제 키 · 두 번 나가지 않는다',
+    () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.count('plan_snapshot'), 1);
+
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'SUBMITTED'));
+      expect(p.flags(), isEmpty);
+      // 그날 앱을 다시 열어도 더 나가지 않는다.
+      await p.wake();
+      await p.alarmsUntil(kst(2027, 2, 1, 14, 0));
+      await p.wake();
+      expect(p.kis.orderHits, hasLength(4));
+
+      await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(
+        p.kis.orderHits.map((_Hit h) => (h.tr, h.account)),
+        unorderedEquals(<(String, String)>[
+          ('TTTC0012U', '87654321-01'),
+          ('TTTC0012U', '87654321-01'),
+          ('TTTC0012U', '65432109-22'),
+          ('TTTC0012U', '65432109-22'),
+        ]),
+      );
+      expect(p.kis.keyPairs, p.kis.ownPairs);
+      // 토큰은 앱키마다 하루에 한 번까지만 받는다.
+      expect(p.kis.tokensPerDay.values, everyElement(1));
+
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.count('executions'), 4);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons(), everyElement('MATCHED'));
+      expect(p.flags(), isEmpty);
+      // 마감 평가의 현금 = 세 계좌 예수금 합(20,000,000 − 7,565,220 − 1,231,050).
+      final Row e = p
+          .q('SELECT * FROM equity_snapshot ORDER BY trade_date')
+          .last;
+      expect(e['trade_date'], '2027-02-02');
+      expect(
+        (e['total_equity']! as double) - (e['positions_value']! as double),
+        11203730,
+      );
+      expect(p.journal(from: '2027-02-01'), <String, String>{
+        '02-01': _tradingDay.replaceFirst('us_data+', 'monthly_rebalance+'),
+        '02-02': _tradingDay,
+      });
+      expect(p.alerts(from: '2027-02-01'), <String>[
+        '2027-02-01 ${AlertCodes.monthlyReportPublished}',
+      ]);
+    },
+    timeout: Timeout.none,
+  );
+
+  test('🔴 결함(미결 501 ⓐ) — 주문이 바로 체결되면 그 자리의 대사가 거래를 멈춘다(사람이 풀어야 한다)', () async {
+    final _Phone p = await launched();
+    p.kis.fillAfter = Duration.zero;
+    await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+    // 주문 넷은 나갔다. 증권사에는 체결이 있고 원장은 15:45 에야 적는다 — 30초 뒤 다시 봐도 같다.
+    expect(p.kis.booked, _firstBooked);
+    knownDefect(
+      '501 ⓐ',
+      want: () => expect(p.flags(), isEmpty),
+      now: () {
+        expect(p.flags(), <String>[FlagIds.reconMismatch]);
+        expect(p.recons().last, 'BLOCKED');
+        expect(p.alerts(), contains('2027-02-01 ${AlertCodes.reconMismatch}'));
+      },
+    );
+    // 체결이 다 적혀 다음 대사가 맞아도 멈춤은 남는다 — 돈은 한 벌만 나갔다.
+    await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+    expect(p.kis.booked, _firstBooked);
+    expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    expect(p.holdings(), p.kis.holdings);
+    expect(p.recons().last, 'MATCHED');
+    knownDefect(
+      '501 ⓐ',
+      want: () => expect(p.flags(), isEmpty),
+      now: () => expect(p.flags(), <String>[FlagIds.reconMismatch]),
+    );
+    // 피하는 길 — 15:45 뒤 M5-5 에서 «체결 반영 지연»으로 푼다.
+    final SafetyActionResult r =
+        await OperatorSafetyActions(p.rt, random: Random(11)).runReconClear(
+          const ReconClearSubmission(
+            originCode: OriginCodes.fillLag,
+            rationaleBefore: '체결 반영 전 대사',
+            expectedOutcome: '다음 대사에서 맞는다',
+            ruleCited: '04 §3-5 ②',
+          ),
+        );
+    expect(r.reasonCode, isNull, reason: r.headline);
+    expect(p.flags(), isEmpty);
+  }, timeout: Timeout.none);
+
+  test(
+    '02-01 09:10 을 넘겨 켜면 그 달 계획은 연습으로 끝난다 — 실주문 0 · 다음 날도 0(R89 AC8 설계대로)',
+    () async {
+      final _Phone p = await ready();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 30));
+      expect(p.orders(), _ordersOf(_firstBooked, 'SKIPPED'));
+      expect((await p.promote()).reasonCode, isNull);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), _ordersOf(_firstBooked, 'SKIPPED'));
+    },
+    timeout: Timeout.none,
+  );
+
+  group('02-01 에 폰이 꺼졌다가 02-02 06:30 에 켜졌다', () {
+    test('🔴 계획 뒤 · 주문 앞(08:30)에 꺼지면 02-02 에 그날 금액으로 한 벌이 나간다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 8, 30));
+      await p.offUntil(kst(2027, 2, 2, 6, 30));
+      await p.alarmsUntil(kst(2027, 2, 2, 14, 0));
+      await p.wake();
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.flags(), isEmpty);
+      // 🔴 결함 — 재개 날은 15:45 회차가 재개 대사부터 하고 체결을 적는다 → 체결이 5분 늦어도 거래가 멈춘다.
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      knownDefect(
+        '501 ⓑ',
+        want: () => expect(p.flags(), isEmpty),
+        now: () => expect(p.flags(), <String>[
+          FlagIds.reconMismatch,
+          FlagIds.resumeIncomplete,
+        ]),
+      );
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+    }, timeout: Timeout.none);
+
+    test('🔴 주문 뒤(09:30)에 꺼지면 02-02 에 어제 체결부터 적고 다시 사지 않는다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 30));
+      await p.offUntil(kst(2027, 2, 2, 6, 30));
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 결함(미결 502 ⓐ) — 하루를 통째로(계획 앞부터) 꺼 두면 그 달 계획이 서지 않아 매수가 0건이다',
+      () async {
+        final _Phone p = await launched();
+        await p.alarmsUntil(kst(2027, 1, 29, 21, 0));
+        await p.offUntil(kst(2027, 2, 2, 6, 30));
+        await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
+        knownDefect(
+          '502 ⓐ',
+          want: () => expect(p.kis.booked, hasLength(4)),
+          now: () => _expectSilentMonth(p),
+        );
+      },
+      timeout: Timeout.none,
+    );
+  });
+
+  group('한 계좌만 KIS 오류', () {
+    bool within(_Phone p, DateTime a, DateTime b) =>
+        !p.clock.now.isBefore(a) && p.clock.now.isBefore(b);
+
+    test('🔴 일반 계좌가 09시대에 통째로 죽으면 그날은 아무 계좌도 내지 않고 02-02 에 한 벌이 나간다', () async {
+      final _Phone p = await launched();
+      p.kis.down = (_KisAccount a, String _) =>
+          a.name == 'general' &&
+          within(p, kst(2027, 2, 1, 9, 0), kst(2027, 2, 1, 10, 0));
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      // 총평가액을 모르면 한도를 볼 수 없다 — 멀쩡한 연금 주문도 막는다.
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.alerts(), contains('2027-02-01 ${AlertCodes.orderRejected}'));
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 일반 계좌의 체결 조회만 죽으면 연금은 그날 · 일반은 다음 날 — 합쳐 한 벌', () async {
+      final _Phone p = await launched();
+      p.kis.down = (_KisAccount a, String path) =>
+          a.name == 'general' &&
+          path == _Kis.fillsPath &&
+          within(p, kst(2027, 2, 1, 9, 0), kst(2027, 2, 1, 10, 0));
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      expect(p.kis.booked, _firstBooked.skip(2));
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, <String>[
+        ..._firstBooked.skip(2),
+        ..._nextDayBooked.take(2),
+      ]);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 결함(미결 502 ⓑ) — 주문이 없는 ISA 라도 02-01 하루 내내 죽어 있으면 그 달 매수가 0건이다',
+      () async {
+        final _Phone p = await launched();
+        p.kis.down = (_KisAccount a, String _) =>
+            a.name == 'isa' &&
+            within(p, kst(2027, 2, 1, 0, 0), kst(2027, 2, 2, 0, 0));
+        await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
+        expect(
+          p.journal(from: '2027-02-01')['02-01'],
+          contains('monthly_rebalance!'),
+        );
+        knownDefect(
+          '502 ⓑ',
+          want: () => expect(p.kis.booked, hasLength(4)),
+          now: () => _expectSilentMonth(p),
+        );
+      },
+      timeout: Timeout.none,
+    );
+  });
+
+  group('주문 응답을 받지 못했다(결과 불명 → 해소)', () {
+    bool? Function(_KisAccount, String) losing(bool booked) =>
+        (_KisAccount a, String symbol) =>
+            a.name == 'general' && symbol == '0085P0' ? booked : null;
+
+    test('🔴 증권사가 접수했으면 그 주문에 잇는다 — 다시 내지 않는다', () async {
+      final _Phone p = await launched();
+      p.kis.lost = losing(true);
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(
+        p.alerts(),
+        contains('2027-02-01 ${AlertCodes.orderOutcomeUnknown}'),
+      );
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('접수되지 않았으면 «안 나감»으로 닫는다 — 그 종목은 그 달에 다시 내지 않는다', () async {
+      final _Phone p = await launched();
+      p.kis.lost = losing(false);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked.skip(1));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), <String>[
+        ..._ordersOf(_firstBooked.take(1), 'REJECTED'),
+        ..._ordersOf(_firstBooked.skip(1), 'FILLED'),
+      ]);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+  });
+
+  test('🔴 일부만 체결되면 남은 수량만 다음 날 나간다(627 = 400 + 227)', () async {
+    final _Phone p = await launched();
+    p.kis.cap = (_KisOrder o) => o.qty == 627 ? 400 : o.qty;
+    await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+    expect(p.kis.booked, <String>[
+      ..._firstBooked,
+      '2027-02-02 general 0085P0 BUY 227 10750',
+    ]);
+    expect(p.holdings()['general 0085P0'], 627);
+    expect(p.holdings(), p.kis.holdings);
+    expect(p.flags(), isEmpty);
+  }, timeout: Timeout.none);
+
+  test(
+    '마지막 날 커밋(01-28 09:05)도 관찰 이틀을 채워 02-01 앞에 켤 수 있다 · 09:10 을 넘기면 커밋을 막는다',
+    () async {
+      final _Phone late = await wizard(kst(2027, 1, 27, 9, 30));
+      await late.alarmsUntil(kst(2027, 1, 28, 9, 31));
+      expect(
+        (await late.commitHandover()).reasonCode,
+        SimToAutoCodes.commitWindow,
+      );
+
+      final _Phone p = await wizard(kst(2027, 1, 27, 9, 0));
+      await p.alarmsUntil(kst(2027, 1, 28, 9, 5));
+      expect((await p.commitHandover()).reasonCode, isNull);
+      await p.alarmsUntil(kst(2027, 1, 29, 16, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect((await p.promote()).reasonCode, isNull);
+    },
+    timeout: Timeout.none,
+  );
+
+  test('🔴 관찰 중 하루 꺼져도 무결일 이틀을 다시 채우면 실주문을 켤 수 있다(미결 500 ⓑ)', () async {
+    final _Phone p = await wizard(kst(2027, 1, 26, 10, 30));
+    await p.alarmsUntil(kst(2027, 1, 27, 17, 0));
+    expect((await p.commitHandover()).reasonCode, isNull);
+    await p.alarmsUntil(kst(2027, 1, 27, 21, 0));
+    await p.offUntil(kst(2027, 1, 29, 6, 30));
+    await p.alarmsUntil(kst(2027, 2, 1, 16, 0));
+    // 서 있는 멈춤은 없고 풀린 재개 행만 남아 있다.
+    expect(p.flags(), isEmpty);
+    expect(p.count('trading_block'), 1);
+    expect((await p.promote()).reasonCode, isNull);
+  }, timeout: Timeout.none);
+}
