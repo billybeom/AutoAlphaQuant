@@ -235,8 +235,9 @@ class _Market implements DailyQuoteFeed {
 
   static bool _weekday(DateTime d) => d.weekday <= DateTime.friday;
 
-  JobParts parts() => JobParts(
-    quoteFeed: (RunMode m) async => this,
+  JobParts parts({bool fillsDown = false}) => JobParts(
+    quoteFeed: (RunMode m) async =>
+        fillsDown ? throw StateError('연습 — 체결 조회 장애') : this,
     priceFetch: (RunMode m) async => price,
     fred: FredClient(net, sleep: (Duration _) async {}),
     ofr: OfrClient(net, sleep: (Duration _) async {}),
@@ -269,7 +270,15 @@ class _Phone {
       clock: clock,
       bootInputs: BootInputs(trusted: trusted, deviceId: _dev),
       operations: operations,
-      runners: (JobContext c) => composeJobRunners(c, parts: market.parts()),
+      runners: (JobContext c) => <String, JobRunner>{
+        ...composeJobRunners(c, parts: market.parts()),
+        // 마감 체결 조회만 죽은 저녁(R404) — 시세 수집은 된다.
+        if (closeDown(clock.now.add(const Duration(hours: 9))))
+          'kr_order_close': composeJobRunners(
+            c,
+            parts: market.parts(fillsDown: true),
+          )['kr_order_close']!,
+      },
       seed: () => loadSeedAssets(rootBundle),
       fgs: (FgsStatus s) async => shown.add((clock.now, s)),
     );
@@ -288,6 +297,9 @@ class _Phone {
   final List<(DateTime, FgsStatus)> shown = <(DateTime, FgsStatus)>[];
   final List<_Ran> ran = <_Ran>[];
   Future<void>? _pending;
+
+  /// 🆕 R404 — 참인 동안(KST) 마감 체결 조회가 던진다.
+  bool Function(DateTime kst) closeDown = (_) => false;
 
   /// 깨어남 하나(앱의 `OperatorHost` 가 하는 순서 — 엔진 → 화면 되비침).
   Future<void> wake() async {
@@ -950,6 +962,60 @@ void main() {
       expect(p.count('executions'), 4);
       expect(planStates(p), <String>['DONE']);
       healthy(p);
+    }, timeout: Timeout.none);
+
+    test('🔴 R404(미결 504) — 폰은 켜져 있는데 그날 저녁 내내 체결을 못 물었다 → 평가를 비우고 다음 날 스스로 돌아온다(주문 한 벌 · 매매 멈춤 0)', () async {
+      final _Phone p = await opened();
+      p.closeDown = (DateTime k) => _iso(k) == '2027-01-04' && k.hour >= 15;
+      await p.alarmsUntil(kst(2027, 1, 5, 6, 30));
+      expect(p.sent(), hasLength(4));
+      expect(p.count('executions'), 0);
+      // 01-04 평가는 없다 — 못 쓴 회차가 실패로 남고 알림은 마감이 낸 P0 한 건.
+      expect(
+        p.q("SELECT 1 FROM equity_snapshot WHERE trade_date = '2027-01-04'"),
+        isEmpty,
+      );
+      expect(
+        p
+            .runsOf('equity_snapshot', '2027-01-04')
+            .map((JobRun<Object?> r) => r.status)
+            .toSet(),
+        <JobStatus>{JobStatus.failed},
+      );
+      expect(
+        p.alerts().where((String a) => a.startsWith('2027-01-04')),
+        <String>[
+          '2027-01-04 ${AlertCodes.orderOutcomeUnknown}',
+          '2027-01-04 MONTHLY_REPORT_PUBLISHED',
+        ],
+      );
+      // 다음 날 — 어제 체결을 적고 · 같은 매수를 다시 내지 않고 · 재개 회차가 스스로 닫히고 · 평가가 이어진다.
+      await p.alarmsUntil(kst(2027, 1, 8, 21, 0));
+      expect(p.orders(), _firstOrders);
+      expect(p.count('executions'), 4);
+      expect(planStates(p), <String>['DONE']);
+      expect(p.count('trading_block WHERE cleared_at IS NULL'), 0);
+      expect(p.count('incidents'), 0);
+      expect(
+        p
+            .q(
+              "SELECT trade_date, breaker_level FROM equity_snapshot WHERE trade_date > '2026-12-30' ORDER BY trade_date",
+            )
+            .map((Row r) => r.values.join(' ')),
+        <String>[
+          '2027-01-05 NORMAL',
+          '2027-01-06 NORMAL',
+          '2027-01-07 NORMAL',
+          '2027-01-08 NORMAL',
+        ],
+      );
+      expect(
+        p.alerts().where((String a) => a.contains('RESUME')),
+        unorderedEquals(<String>[
+          '2027-01-05 ${AlertCodes.resumeCompleted}',
+          '2027-01-05 ${AlertCodes.resumeDataGap}',
+        ]),
+      );
     }, timeout: Timeout.none);
   });
 

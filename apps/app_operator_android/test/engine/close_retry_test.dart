@@ -377,6 +377,206 @@ void main() {
         expect(snapshot()['breaker_level'], 'NORMAL');
       },
     );
+
+    group('🆕 R404(미결 504) — 저녁 평가까지 결과를 모르는 주문', () {
+      /// [day] 20:30 깨어남이 하는 일(마감 다시 묻기 → 평가) — 평가 회차를 돌려준다.
+      Future<JobRun<Object?>> evening(String day) async {
+        clock.now = kst(2027, 1, int.parse(day.substring(8)), 20, 30);
+        late JobRun<Object?> last;
+        for (final String job in wakesNow(day).where(
+          (String j) => j == 'kr_order_close' || j == 'equity_snapshot',
+        )) {
+          last = await run(job, day);
+        }
+        return last;
+      }
+
+      void price(String day) => db.execute(
+        'INSERT INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+        "VALUES (?, 'KR', ?, 10000, 10000, 10000, 10000, 10000, 1)",
+        <Object?>[day, _symbol],
+      );
+
+      List<(Object?, Object?, Object?, Object?)> evaluations() =>
+          <(Object?, Object?, Object?, Object?)>[
+            for (final Row r in db.select(
+              'SELECT trade_date, total_equity, high_water_mark, breaker_level FROM equity_snapshot '
+              "WHERE trade_date > '2026-12-30' ORDER BY trade_date",
+            ))
+              (
+                r['trade_date'],
+                r['total_equity'],
+                r['high_water_mark'],
+                r['breaker_level'],
+              ),
+          ];
+
+      /// 어제(12-30) 저녁 평가를 앱의 잡으로 마친 폰 — 평가 8만 원 · 재개 갭을 셀 기준이 선다.
+      Future<void> eveningBefore() async {
+        clock.now = kst(2026, 12, 30, 20, 30);
+        brokers['general']!.cashKrw = Decimal.zero;
+        brokers['pension']!.cashKrw = Decimal.fromInt(80000);
+        final JobRun<Object?> r = await run('equity_snapshot', '2026-12-30');
+        expect(r.status, JobStatus.success, reason: '${r.error}');
+      }
+
+      /// 01-04 에 산 뒤 증권사 현금이 5만 원으로 줄었다.
+      Future<void> bought() async {
+        await eveningBefore();
+        price('2027-01-04');
+        price('2027-01-05');
+        brokers['pension']!.cashKrw = Decimal.fromInt(50000);
+        clock.now = kst(2027, 1, 4, 15, 45);
+        await run('kr_order_close', '2027-01-04');
+      }
+
+      test(
+        '🔴 산 것을 20:30 까지도 모르면 평가를 쓰지 않는다(거짓 낙폭 −37.5% · 거짓 정지 0)',
+        () async {
+          await bought();
+          final JobRun<Object?> r = await evening('2027-01-04');
+          expect(evaluations(), isEmpty);
+          expect(r.status, JobStatus.failed);
+          expect(count('incidents'), 0);
+          expect(
+            alerts(),
+            isNot(contains(endsWith(AlertCodes.breakerStopped))),
+          );
+          // 그날 안에는 깨어날 때마다 다시 해 본다.
+          clock.now = kst(2027, 1, 4, 21, 0);
+          expect(
+            wakesNow('2027-01-04'),
+            containsAllInOrder(<String>['kr_order_close', 'equity_snapshot']),
+          );
+          // 알림 = 15:45 의 P0 한 건(같은 까닭으로 또 울리지 않는다).
+          expect(
+            alerts().where(
+              (String a) => !a.endsWith('DEFENSIVE_FLOOR_BREACHED'),
+            ),
+            <String>[
+              'live-auto-kr_order_close ${AlertCodes.orderOutcomeUnknown}',
+            ],
+          );
+        },
+      );
+
+      test('🔴 다음 날 조회가 살아나면 스스로 돌아온다 — 체결 한 번 · 매매 멈춤 0 · 평가 8만 원', () async {
+        await bought();
+        await evening('2027-01-04');
+        brokers['pension']!.fillsError = null;
+        for (final (String job, int h, int m) in <(String, int, int)>[
+          ('daily_reconcile', 7, 5),
+          ('kr_order', 9, 10),
+          ('kr_order_close', 15, 45),
+        ]) {
+          clock.now = kst(2027, 1, 5, h, m);
+          final JobRun<Object?> r = await run(job, '2027-01-05');
+          expect(r.status, JobStatus.success, reason: '$job ${r.error}');
+        }
+        final JobRun<Object?> r = await evening('2027-01-05');
+        expect(r.status, JobStatus.success, reason: '${r.error}');
+        expect(statuses(), <String>['FILLED']);
+        expect((held(), count('executions')), (3, 1));
+        expect(evaluations(), <(Object?, Object?, Object?, Object?)>[
+          ('2027-01-05', 80000, 80000, 'NORMAL'),
+        ]);
+        expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+        expect(count('incidents'), 0);
+        expect(brokers['pension']!.submitCount, 0);
+      });
+
+      test('🔴 판 것을 모르는 날 = 최고점을 부풀리지 않는다(다음 날 거짓 낙폭 0)', () async {
+        await eveningBefore();
+        price('2027-01-04');
+        price('2027-01-05');
+        db.execute(
+          'INSERT INTO positions(market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+          "VALUES ('KR', ?, ?, 3, 10000, 'x', 'x')",
+          <Object?>[_symbol, P0sStrategyIds.sleeveB],
+        );
+        db.execute("UPDATE order_intents SET side = 'SELL'");
+        final DailyFillRow buy =
+            brokers['pension']!.fills['2027-01-04']!.single;
+        brokers['pension']!
+          ..holdings.clear()
+          ..cashKrw = Decimal.fromInt(80000)
+          ..fills['2027-01-04'] = <DailyFillRow>[
+            DailyFillRow(
+              orderDate: buy.orderDate,
+              odno: buy.odno,
+              isCancelRow: false,
+              symbol: _symbol,
+              side: OrderSide.sell,
+              orderQty: 3,
+              orderPrice: buy.orderPrice,
+              cumFilledQty: 3,
+              cumFilledAmount: buy.cumFilledAmount,
+              remainingQty: 0,
+            ),
+          ];
+        await evening('2027-01-04');
+        expect(evaluations(), isEmpty);
+        brokers['pension']!.fillsError = null;
+        clock.now = kst(2027, 1, 5, 7, 5);
+        await run('daily_reconcile', '2027-01-05');
+        expect(held(), 0);
+        await evening('2027-01-05');
+        expect(evaluations(), <(Object?, Object?, Object?, Object?)>[
+          ('2027-01-05', 80000, 80000, 'NORMAL'),
+        ]);
+      });
+    });
+
+    group('🆕 R404 — 주문번호는 있는데 증권사에 주문이 없다(UNKNOWN · 스스로 풀리지 않는다)', () {
+      /// 15:45 마감 조회는 됐지만 원주문 행이 없던 날의 20:30.
+      Future<JobRun<Object?>> evening({int cash = 50000}) async {
+        afterBuying();
+        brokers['pension']!
+          ..cashKrw = Decimal.fromInt(cash)
+          ..fillsError = null
+          ..fills.clear();
+        clock.now = kst(2027, 1, 4, 15, 45);
+        await run('kr_order_close', '2027-01-04');
+        expect(statuses(), <String>['UNKNOWN']);
+        clock.now = kst(2027, 1, 4, 20, 30);
+        return run('equity_snapshot', '2027-01-04');
+      }
+
+      test('🔴 증권사 보유가 장부와 같으면 평가를 쓴다 — 모르는 주문 하나가 평가를 영영 막지 않는다', () async {
+        brokers['pension']!.holdings.clear();
+        final JobRun<Object?> r = await evening(cash: 80000);
+        expect(r.status, JobStatus.success, reason: '${r.error}');
+        expect(snapshot()['total_equity'], 80000);
+        expect(snapshot()['breaker_level'], 'NORMAL');
+        // 하루가 비지 않으니 다음 날 재개 회차도 서지 않는다.
+        clock.now = kst(2027, 1, 5, 7, 5);
+        final JobRun<Object?> next = await run('daily_reconcile', '2027-01-05');
+        expect(next.status, JobStatus.success, reason: '${next.error}');
+        expect(count('resume_run'), 0);
+        expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+      });
+
+      test('🔴 증권사 보유가 장부와 다르면 쓰지 않는다', () async {
+        final JobRun<Object?> r = await evening();
+        expect(r.status, JobStatus.failed);
+        expect(
+          db.select(
+            "SELECT 1 FROM equity_snapshot WHERE trade_date = '2027-01-04'",
+          ),
+          isEmpty,
+        );
+        expect(count('incidents'), 0);
+      });
+
+      test('🔴 증권사 보유를 못 읽으면 쓰지 않는다', () async {
+        brokers['pension']!
+          ..holdings.clear()
+          ..balanceError = StateError('잔고 응답 없음(시험)');
+        final JobRun<Object?> r = await evening();
+        expect(r.status, JobStatus.failed);
+        expect(count("equity_snapshot WHERE trade_date = '2027-01-04'"), 0);
+      });
+    });
   });
 
   group('모의 원장 · 가상 체결 — 주문 접수부터 앱의 잡으로', () {
@@ -432,8 +632,8 @@ void main() {
       );
     }
 
-    /// [day] 에 B 전략이 [_symbol] 을 40만 원어치 사는 계획.
-    void plan(String id, String day) => db.execute(
+    /// [day] 에 B 전략이 [symbol] 을 40만 원어치 사는 계획.
+    void plan(String id, String day, {String symbol = _symbol}) => db.execute(
       'INSERT INTO plan_snapshot (plan_id, kind, computed_at, as_of_trade_date, expires_at, '
       "inputs, outputs, config_hash) VALUES (?, 'REBALANCE', ?, '2026-12-30', '2027-01-31', '{}', ?, ?)",
       <Object?>[
@@ -447,7 +647,7 @@ void main() {
               OrderTarget(
                 logicalDecisionId: 'B-$id',
                 strategyId: P0sStrategyIds.sleeveB,
-                symbol: _symbol,
+                symbol: symbol,
                 side: OrderSide.buy,
                 sizing: AmountSizing(Decimal.parse('400000')),
                 instrument: InstrumentKind.etf,
@@ -503,6 +703,78 @@ void main() {
       expect(statuses(), <String>['FILLED', 'REJECTED']);
       expect((held(), count('executions')), (bought, 1));
     });
+
+    test(
+      '🔴 R404 — 저녁까지 모르면 모의도 평가를 쓰지 않는다(현금은 예약만큼 줄고 산 것은 없다) · 다음 날 스스로 돌아온다',
+      () async {
+        final int bought = await failedClose();
+        for (final String day in <String>['2027-01-04', '2027-01-05']) {
+          db.execute(
+            'INSERT INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+            "VALUES (?, 'KR', ?, 10000, 10000, 10000, 10000, 10000, 1)",
+            <Object?>[day, _symbol],
+          );
+        }
+        clock.now = kst(2027, 1, 4, 20, 30);
+        await run('kr_order_close', '2027-01-04');
+        final JobRun<Object?> r = await run('equity_snapshot', '2027-01-04');
+        expect(r.status, JobStatus.failed);
+        expect(count('equity_snapshot'), 0);
+
+        feedBroken = false;
+        clock.now = kst(2027, 1, 5, 15, 45);
+        await run('kr_order_close', '2027-01-05');
+        clock.now = kst(2027, 1, 5, 20, 30);
+        final JobRun<Object?> next = await run('equity_snapshot', '2027-01-05');
+        expect(next.status, JobStatus.success, reason: '${next.error}');
+        final Row row = db.select('SELECT * FROM equity_snapshot').single;
+        expect(row['positions_value'], bought * 10000);
+        expect(row['total_equity'], closeTo(10000000, 1000));
+      },
+    );
+
+    test(
+      'R404 — 모르는 채로 다음 날 아침이 오면 다른 종목 매수도 하루 손실 한도가 막는다(막는 쪽) · 알고 나면 풀린다',
+      () async {
+        openSim();
+        clock.now = kst(2026, 12, 30, 20, 30);
+        final JobRun<Object?> before = await run(
+          'equity_snapshot',
+          '2026-12-30',
+        );
+        expect(before.status, JobStatus.success, reason: '${before.error}');
+        plan('REBAL-1', '2027-01-04');
+        clock.now = kst(2027, 1, 4, 9, 10);
+        await run('kr_order', '2027-01-04');
+        feedBroken = true;
+        clock.now = kst(2027, 1, 4, 20, 30);
+        await run('kr_order_close', '2027-01-04');
+        expect(
+          (await run('equity_snapshot', '2027-01-04')).status,
+          JobStatus.failed,
+        );
+
+        plan('REBAL-2', '2027-01-05', symbol: '411060');
+        clock.now = kst(2027, 1, 5, 9, 10);
+        await run('kr_order', '2027-01-05');
+        expect(statuses(), <String>['SUBMITTED', 'REJECTED']);
+        expect(
+          db
+              .select(
+                "SELECT error_message FROM order_intents WHERE status = 'REJECTED'",
+              )
+              .single['error_message'],
+          startsWith('SAF-403'),
+        );
+
+        feedBroken = false;
+        plan('REBAL-3', '2027-01-06', symbol: '411060');
+        clock.now = kst(2027, 1, 6, 9, 10);
+        await run('kr_order', '2027-01-06');
+        expect(statuses(), <String>['FILLED', 'REJECTED', 'SUBMITTED']);
+        expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+      },
+    );
 
     test('같은 날 저녁에 살아나면 그날 체결을 적는다', () async {
       final int bought = await failedClose();
