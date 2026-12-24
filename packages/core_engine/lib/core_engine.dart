@@ -1398,7 +1398,13 @@ export 'src/orders/missing_order.dart'
         MissingOrderReport,
         resolveMissingOrders;
 export 'src/orders/order_batch.dart'
-    show BatchOutcome, CashFit, CashShortfall, fitBuysToCash, runOrderBatch;
+    show
+        BatchOutcome,
+        CashFit,
+        CashShortfall,
+        fitBuysToCash,
+        nothingToOrder,
+        runOrderBatch;
 export 'src/orders/order_draft.dart'
     show
         AllHeldSizing,

@@ -4,7 +4,7 @@
 // (날짜로만 정해지는 연습 값) · 바깥 망 0.
 //
 // 🔵 한 해 전체는 오래 걸려 평소에는 건너뛴다 — `AAQ_SIM_FULL_YEAR=1` 일 때만 돈다(평소 · CI = 짧은 구간만).
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 513 · 514 · 516). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 513 · 516). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면
 //    그 시험이 실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 건수 · 수량만 본다.
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전, Supabase · healthchecks · 파일 백업, 폰에서 걸리는 시간.
@@ -548,12 +548,12 @@ void main() {
     return p;
   }
 
-  /// 어느 갈래든 지켜야 하는 것 — [unpriced] = 종가가 없어 평가를 못 한 날 · [unplanned] = 계획이 서지 못한 월말.
+  /// 어느 갈래든 지켜야 하는 것 — [unpriced] = 종가가 없어 평가를 못 한 날 · [late] = 계획 날을 놓쳐 늦게 선 월말(→ 집행일 · R409).
   List<String> audit(
     _Phone p, {
     required String openedOn,
     Set<String> unpriced = const <String>{},
-    Set<String> unplanned = const <String>{},
+    Map<String, String> late = const <String, String>{},
   }) {
     final List<String> bad = <String>[];
     final ExchangeCalendar kr = p.cals.kr;
@@ -563,19 +563,21 @@ void main() {
         if (kr.isSession(TradeDate(_iso(d)))) _iso(d),
     ];
 
-    // ① 월말마다 계획 하나 · 집행일 = 다음 세션.
+    // ① 월말마다 계획 하나 · 집행일 = 다음 세션(놓친 달만 [late]).
     final Map<String, Object?> plans = <String, Object?>{
       for (final Row r in p.q(
         "SELECT plan_id, outputs FROM plan_snapshot WHERE plan_id NOT LIKE '%RESUME%'",
       ))
         r['plan_id']! as String: p.outputs(r)['execution_day'],
     };
-    final Map<String, Object?> wanted = <String, Object?>{
-      for (int i = 0; i + 1 < sessions.length; i++)
-        if (sessions[i].substring(0, 7) != sessions[i + 1].substring(0, 7) &&
-            !unplanned.contains(sessions[i]))
-          'REBAL-${sessions[i]}': sessions[i + 1],
-    };
+    final Map<String, Object?> wanted = <String, Object?>{};
+    for (int i = 0; i + 1 < sessions.length; i++) {
+      final String d = sessions[i];
+      final String next = sessions[i + 1];
+      if (d.substring(0, 7) != next.substring(0, 7)) {
+        wanted['REBAL-$d'] = late[d] ?? next;
+      }
+    }
     if (plans.toString() != wanted.toString()) {
       bad.add('① 계획 $plans ≠ $wanted');
     }
@@ -663,6 +665,14 @@ void main() {
     if (!v.ok || v.daysChecked != stamped) {
       bad.add('⑥ 사슬 ok=${v.ok} ${v.daysChecked} ≠ $stamped');
     }
+
+    // ⑦ 월말 계획은 늦어도 셋째 세션에 끝난다(R405 · 미결 514) — 예정으로 남거나 기한을 넘긴 것 0(재개가 넘긴 달은 따로 적힌다).
+    bad.addAll(<String>[
+      for (final Row r in p.q(
+        "SELECT decision_id, state FROM planned_work WHERE kind = 'MONTHLY_PLAN' AND state IN ('PLANNED', 'EXPIRED')",
+      ))
+        '⑦ 끝나지 않은 월말 계획 ${r.values}',
+    ]);
     return bad;
   }
 
@@ -825,35 +835,44 @@ void main() {
     await off.offUntil(kst(2027, 8, 5, 6, 30));
     await off.alarmsUntil(kst(2027, 8, 5, 21, 0));
     expect(off.orders(), bought);
-    knownDefect(
-      '514',
-      want: () => expect(off.resumed(), isEmpty),
-      now: () {
-        expect(off.resumed(), <String>['REBAL-2027-07-30#RESUME-2027-08-05']);
-        expect(off.work(), <String>[
-          'MONTHLY_PLAN REEVALUATED',
-          'MONTHLY_PLAN PLANNED',
-        ]);
-      },
-    );
+    // R405(미결 514) — 0주 대상은 낸 것으로 센다: 주문한 날 끝난 계획을 재개가 다시 계산하지 않는다.
+    expect(off.work(), <String>['MONTHLY_PLAN DONE']);
+    expect(off.resumed(), isEmpty);
 
     // 08-04 · 08-05 종가가 빔 — 이 달에 할 일은 이미 없다.
     blank.market.down = (DateTime k, Market x) => x == Market.kr;
     await blank.alarmsUntil(kst(2027, 8, 5, 21, 0));
     expect(blank.orders(), bought);
-    knownDefect(
-      '514',
-      want: () => expect(
-        blank.alertsByMonth().keys,
-        isNot(contains('2027-08 RESUME_TRADING_HALTED')),
-      ),
-      now: () => expect(
-        blank.count(
-          "trading_block WHERE flag_id = 'RESUME_INCOMPLETE' AND cleared_at IS NULL",
-        ),
-        1,
-      ),
+    expect(
+      blank.alertsByMonth().keys,
+      isNot(contains('2027-08 RESUME_TRADING_HALTED')),
     );
+    expect(
+      blank.count(
+        "trading_block WHERE flag_id = 'RESUME_INCOMPLETE' AND cleared_at IS NULL",
+      ),
+      0,
+    );
+  }, timeout: _long);
+
+  test('계좌 돈이 모자라 못 산 대상이 있는 달 — 다 산 뒤 금이 오르고 하루 꺼짐', () async {
+    // 첫 달은 다 산다 → 둘째 달 C 계좌에는 남은 돈이 거의 없다(R405 · 미결 514).
+    final _Phone p = await opened(kst(2027, 1, 28, 8, 40), cash: '20,000,000');
+    await p.alarmsUntil(kst(2027, 3, 3, 21, 0));
+    // 세 세션(03-02 ~ 03-04)까지는 늦게 들어올 돈을 기다린다(03 §5-4).
+    expect(p.work(), contains('MONTHLY_PLAN PLANNED'));
+    await p.alarmsUntil(kst(2027, 3, 4, 21, 0));
+    final List<String> bought = p.orders("trade_date = '2027-03-02'");
+    expect(bought, isNotEmpty);
+    expect(bought.join('\n'), isNot(contains('P0S_C 411060')));
+    p.market.shape = (String s, String d) =>
+        s == '411060' && d.compareTo('2027-03-04') > 0 ? 1.25 : 1;
+    await p.offUntil(kst(2027, 3, 8, 6, 30));
+    await p.alarmsUntil(kst(2027, 3, 8, 21, 0));
+    expect(p.failures(), isEmpty);
+    expect(p.work(), <String>['MONTHLY_PLAN DONE', 'MONTHLY_PLAN DONE']);
+    expect(p.resumed(), isEmpty);
+    expect(p.orders("trade_date > '2027-03-02'"), isEmpty);
   }, timeout: _long);
 
   // ── 한 해 전체(AAQ_SIM_FULL_YEAR=1) ──
@@ -877,7 +896,7 @@ void main() {
         'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
         "VALUES ('T-PENSION', '2026-12-29', 17500000, 'KRW', 'DEPOSIT', NULL, '2026-12-29T01:00:00.000Z', 'pension')",
       );
-      await pension.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      await pension.alarmsUntil(kst(2027, 2, 3, 21, 0));
       expect(pension.failures(), isEmpty);
       expect(audit(pension, openedOn: '2026-12-29'), isEmpty);
       final List<(num, num)> used = <(num, num)>[
@@ -920,15 +939,8 @@ void main() {
         ),
         isEmpty,
       );
-      knownDefect(
-        '514',
-        // 리밸런싱은 달에 한 번 — 끝난 달의 가운데에 새 주문이 나가지 않는다.
-        want: () => expect(day.orders("trade_date > '2027-02-01'"), isEmpty),
-        now: () => expect(day.orders("trade_date > '2027-02-01'"), <String>[
-          '2027-02-12 general P0S_C 0085P0 BUY 1 FILLED',
-          '2027-02-12 pension P0S_B 411060 SELL 3 FILLED',
-        ]),
-      );
+      // 리밸런싱은 달에 한 번 — 끝난 달의 가운데에 새 주문이 나가지 않는다(R405 · 미결 514).
+      expect(day.orders("trade_date > '2027-02-01'"), isEmpty);
 
       // 갈래 둘 — 2월 마지막 사흘 종가가 비었다가 휴일에 되살아남 · 같은 사흘 폰이 꺼짐.
       // 계획은 03-02 에 서지만 재개가 «신중하게»(세션 3~5)라 그 달 주문은 다음 월말로 넘어간다(R72 J5) — 미결 515.
@@ -1138,20 +1150,23 @@ void main() {
         '2027-10-01 monthly_rebalance 2027-09-30',
         '2027-10-27 seasonal_a 2027-10-27',
       });
-      // 9월 말 계획은 서지 않는다(미결 502 — 다음 월말이 메운다) · 그 밖은 평온한 해와 같다.
+      // 9월 말 계획은 시세가 돌아온 다음 거래일에 선다(R409 · 미결 502 — 거래일 이틀까지) · 그 밖은 평온한 해와 같다.
       expect(
         audit(
           p,
           openedOn: '2027-06-28',
           unpriced: blank,
-          unplanned: const <String>{'2027-09-30'},
+          late: const <String, String>{'2027-09-30': '2027-10-06'},
         ),
         isEmpty,
       );
       expect(p.orders("status <> 'FILLED'"), isEmpty);
       expect(
         p.orders("trade_date BETWEEN '2027-09-02' AND '2027-10-31'"),
-        isEmpty,
+        <String>[
+          '2027-10-06 pension P0S_B 133690 BUY 6 FILLED',
+          '2027-10-06 pension P0S_B 411060 BUY 9 FILLED',
+        ],
       );
       knownDefect(
         '513',
@@ -1163,18 +1178,19 @@ void main() {
         now: () => expect(p.orders("strategy_id = 'P0S_A'"), isEmpty),
       );
       // 미결 515 — 폰은 켜져 있었는데 시세가 빈 날마다 «재개» 알림이 함께 쌓인다.
+      // 그 달에 살 것을 다 샀으므로 «매매 멈춤»은 없다(R405 · 미결 514).
       expect(alerts(p), <String, int>{
         '2027-06 DEFENSIVE_FLOOR_BREACHED': 1,
         '2027-08 DATA_SOURCE_DOWN': 5,
         '2027-08 RESUME_DATA_GAP': 5,
-        '2027-08 RESUME_TRADING_HALTED': 2,
-        '2027-08 RESUME_COMPLETED': 3,
+        '2027-08 RESUME_COMPLETED': 5,
         '2027-09 DATA_SOURCE_DOWN': 2,
         '2027-09 RESUME_DATA_GAP': 1,
-        '2027-09 RESUME_TRADING_HALTED': 1,
+        '2027-09 RESUME_COMPLETED': 1,
         '2027-10 RESUME_COMPLETED': 3,
         '2027-10 RESUME_DATA_GAP': 3,
-        '2027-10 DATA_SOURCE_DOWN': 3,
+        // 평가 둘 · 월말 계획 하나 · 10-05 아침의 늦은 계획 하나(그 앞 종가도 아직 비어 다음 날로 미룸).
+        '2027-10 DATA_SOURCE_DOWN': 4,
       });
     }, timeout: Timeout.none);
 

@@ -193,7 +193,14 @@ KrOrderJobs orderJobsOf(
     nowUtc: c.clock.nowUtc,
     lease: x1.orderLease(lease),
     runLog: c.runLog,
-    plannedWork: SqlitePlannedWorkStore(c.db, carry: ledger, clock: c.clock),
+    plannedWork: SqlitePlannedWorkStore(
+      c.db,
+      carry: ledger,
+      clock: c.clock,
+      kr: c.calendars.kr,
+      brokers: brokers,
+      accountByStrategy: cfg.human.accountByStrategy,
+    ),
     modeFacts: SqliteModeFacts(
       c.db,
       clock: c.clock,
