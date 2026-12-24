@@ -4,7 +4,7 @@
 // (날짜로만 정해지는 연습 값) · 바깥 망 0.
 //
 // 🔵 한 해 전체는 오래 걸려 평소에는 건너뛴다 — `AAQ_SIM_FULL_YEAR=1` 일 때만 돈다(평소 · CI = 짧은 구간만).
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 513 · 514 · 516). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면
+// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 513 · 516). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면
 //    그 시험이 실패하며 풀라고 말한다(기대값을 결함에 맞추지 않는다).
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 건수 · 수량만 본다.
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전, Supabase · healthchecks · 파일 백업, 폰에서 걸리는 시간.
@@ -663,6 +663,14 @@ void main() {
     if (!v.ok || v.daysChecked != stamped) {
       bad.add('⑥ 사슬 ok=${v.ok} ${v.daysChecked} ≠ $stamped');
     }
+
+    // ⑦ 월말 계획은 주문한 날 끝난다(R405 · 미결 514) — 예정으로 남거나 기한을 넘긴 것 0(재개가 넘긴 달은 따로 적힌다).
+    bad.addAll(<String>[
+      for (final Row r in p.q(
+        "SELECT decision_id, state FROM planned_work WHERE kind = 'MONTHLY_PLAN' AND state IN ('PLANNED', 'EXPIRED')",
+      ))
+        '⑦ 끝나지 않은 월말 계획 ${r.values}',
+    ]);
     return bad;
   }
 
@@ -825,35 +833,41 @@ void main() {
     await off.offUntil(kst(2027, 8, 5, 6, 30));
     await off.alarmsUntil(kst(2027, 8, 5, 21, 0));
     expect(off.orders(), bought);
-    knownDefect(
-      '514',
-      want: () => expect(off.resumed(), isEmpty),
-      now: () {
-        expect(off.resumed(), <String>['REBAL-2027-07-30#RESUME-2027-08-05']);
-        expect(off.work(), <String>[
-          'MONTHLY_PLAN REEVALUATED',
-          'MONTHLY_PLAN PLANNED',
-        ]);
-      },
-    );
+    // R405(미결 514) — 0주 대상은 낸 것으로 센다: 주문한 날 끝난 계획을 재개가 다시 계산하지 않는다.
+    expect(off.work(), <String>['MONTHLY_PLAN DONE']);
+    expect(off.resumed(), isEmpty);
 
     // 08-04 · 08-05 종가가 빔 — 이 달에 할 일은 이미 없다.
     blank.market.down = (DateTime k, Market x) => x == Market.kr;
     await blank.alarmsUntil(kst(2027, 8, 5, 21, 0));
     expect(blank.orders(), bought);
-    knownDefect(
-      '514',
-      want: () => expect(
-        blank.alertsByMonth().keys,
-        isNot(contains('2027-08 RESUME_TRADING_HALTED')),
-      ),
-      now: () => expect(
-        blank.count(
-          "trading_block WHERE flag_id = 'RESUME_INCOMPLETE' AND cleared_at IS NULL",
-        ),
-        1,
-      ),
+    expect(
+      blank.alertsByMonth().keys,
+      isNot(contains('2027-08 RESUME_TRADING_HALTED')),
     );
+    expect(
+      blank.count(
+        "trading_block WHERE flag_id = 'RESUME_INCOMPLETE' AND cleared_at IS NULL",
+      ),
+      0,
+    );
+  }, timeout: _long);
+
+  test('계좌 돈이 모자라 못 산 대상이 있는 달 — 다 산 뒤 금이 오르고 하루 꺼짐', () async {
+    // 첫 달은 다 산다 → 둘째 달 C 계좌에는 남은 돈이 거의 없다(R405 · 미결 514).
+    final _Phone p = await opened(kst(2027, 1, 28, 8, 40), cash: '20,000,000');
+    await p.alarmsUntil(kst(2027, 3, 3, 21, 0));
+    final List<String> bought = p.orders("trade_date = '2027-03-02'");
+    expect(bought, isNotEmpty);
+    expect(bought.join('\n'), isNot(contains('P0S_C 411060')));
+    p.market.shape = (String s, String d) =>
+        s == '411060' && d.compareTo('2027-03-03') > 0 ? 1.25 : 1;
+    await p.offUntil(kst(2027, 3, 5, 6, 30));
+    await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+    expect(p.failures(), isEmpty);
+    expect(p.work(), <String>['MONTHLY_PLAN DONE', 'MONTHLY_PLAN DONE']);
+    expect(p.resumed(), isEmpty);
+    expect(p.orders("trade_date > '2027-03-02'"), isEmpty);
   }, timeout: _long);
 
   // ── 한 해 전체(AAQ_SIM_FULL_YEAR=1) ──
@@ -920,15 +934,8 @@ void main() {
         ),
         isEmpty,
       );
-      knownDefect(
-        '514',
-        // 리밸런싱은 달에 한 번 — 끝난 달의 가운데에 새 주문이 나가지 않는다.
-        want: () => expect(day.orders("trade_date > '2027-02-01'"), isEmpty),
-        now: () => expect(day.orders("trade_date > '2027-02-01'"), <String>[
-          '2027-02-12 general P0S_C 0085P0 BUY 1 FILLED',
-          '2027-02-12 pension P0S_B 411060 SELL 3 FILLED',
-        ]),
-      );
+      // 리밸런싱은 달에 한 번 — 끝난 달의 가운데에 새 주문이 나가지 않는다(R405 · 미결 514).
+      expect(day.orders("trade_date > '2027-02-01'"), isEmpty);
 
       // 갈래 둘 — 2월 마지막 사흘 종가가 비었다가 휴일에 되살아남 · 같은 사흘 폰이 꺼짐.
       // 계획은 03-02 에 서지만 재개가 «신중하게»(세션 3~5)라 그 달 주문은 다음 월말로 넘어간다(R72 J5) — 미결 515.

@@ -786,6 +786,25 @@ void main() {
     }
 
     test(
+      '🔴 R405(미결 514) — 남은 대상이 계좌 돈으로 0주면 놓친 마감에서도 = DONE · 재판정 0',
+      () async {
+        await lastSuccess(d0.yyyyMmDd); // 갭 1(어제)
+        plan(gold: true);
+        sent(d1, '1');
+        db.execute(
+          'INSERT INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+          "VALUES ('2026-10-30', 'KR', '411060', 30000, 30000, 30000, 30000, 30000, 1)",
+        );
+        broker.cashKrw = Decimal.fromInt(30000); // 금 한 주 = 30,184.5원
+        await job(
+          accounts: const <String, String>{P0sStrategyIds.sleeveC: 'main'},
+        ).run(_today);
+        expect(planState(), 'DONE');
+        expect(reeval.calls, isEmpty);
+      },
+    );
+
+    test(
       '🔴 492 — 어제 나간 주문의 체결을 재판정보다 먼저 적는다 · 다 나간 계획 = DONE · 재판정 0',
       () async {
         await lastSuccess(d0.yyyyMmDd); // 갭 1(어제)

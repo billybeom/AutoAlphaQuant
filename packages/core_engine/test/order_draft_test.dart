@@ -2,6 +2,7 @@
 // (04 §3-2 v2.38 · 03 §5-3-1 v2.38 · 설계 13 §8 R33 D2 · D9 · D17 · D18 · R34 U3~U7).
 
 import 'package:core_engine/core_engine.dart';
+import 'package:core_engine/testing.dart' show FakeOrderBroker;
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:test/test.dart';
@@ -58,6 +59,17 @@ DraftResult _draft(
   holdings: holdings,
   config: config ?? _cfg,
 );
+
+/// 예수금 조회를 세는 가짜.
+class _CashBroker extends FakeOrderBroker {
+  int asked = 0;
+
+  @override
+  Future<Decimal> orderableCashKrw() {
+    asked++;
+    return super.orderableCashKrw();
+  }
+}
 
 final String _bSma = DecisionIds.sleeveBSma(_td);
 final String _bBand = DecisionIds.band('B', _td);
@@ -241,6 +253,177 @@ void main() {
       expect(r.drafts, isEmpty);
       expect(r.issues.single.code, DraftIssueCode.zeroQuantity);
       expect(r.issues.single.code.code, 'ZERO_QUANTITY');
+    });
+  });
+
+  group('다시 내도 나갈 것이 없나(nothingToOrder · R405 · 미결 514)', () {
+    // 173,315원 → 매수 한 주 = 174,180 × 1.00015 = 174,206.127원 · 매도 한 주 = 172,450원.
+    const (String, String) bHeld = (P0sStrategyIds.sleeveB, '133690');
+    const (String, String) cHeld = (P0sStrategyIds.sleeveC, '411060');
+    late _CashBroker pension, general;
+    setUp(() {
+      pension = _CashBroker();
+      general = _CashBroker();
+    });
+    Future<bool> nothing(
+      List<OrderTarget> targets, {
+      Map<String, String> closes = const <String, String>{
+        '133690': '173315.0',
+        '411060': '173315',
+      },
+      Map<(String, String), int> holdings = const <(String, String), int>{
+        bHeld: 5,
+        cHeld: 5,
+      },
+      DraftConfig? config,
+    }) => nothingToOrder(
+      targets,
+      closeTexts: closes,
+      holdings: holdings,
+      config: config ?? _cfg,
+      brokers: <String, OrderBroker>{'pension': pension, 'general': general},
+    );
+    OrderTarget b(
+      OrderSide side,
+      OrderSizing sizing, {
+      String symbol = '133690',
+      String? logical,
+    }) => _t(
+      logical ?? _bSma,
+      P0sStrategyIds.sleeveB,
+      side,
+      sizing,
+      symbol: symbol,
+    );
+    OrderTarget c(OrderSizing sizing, {OrderSide side = OrderSide.buy}) =>
+        _t('C-1', P0sStrategyIds.sleeveC, side, sizing, symbol: '411060');
+
+    test('🔴 kr_order 의 초안과 같은 답 — 한 주 값 앞뒤 1원(매수 · 매도)', () async {
+      for (final (OrderSide side, String krw, bool zero)
+          in <(OrderSide, String, bool)>[
+            (OrderSide.buy, '174206', true),
+            (OrderSide.buy, '174207', false),
+            (OrderSide.sell, '172449', true),
+            (OrderSide.sell, '172450', false),
+          ]) {
+        final List<OrderTarget> ts = <OrderTarget>[
+          b(side, AmountSizing(_d(krw))),
+        ];
+        expect(await nothing(ts), zero, reason: '${side.wire} $krw');
+        expect(
+          _draft(
+            ts,
+            holdings: const <(String, String), int>{bHeld: 5},
+          ).drafts.isEmpty,
+          zero,
+          reason: '초안 ${side.wire} $krw',
+        );
+      }
+      expect(pension.asked, 1); // 살 것이 남은 한 번만 묻는다(174,207원).
+    });
+
+    test('서로 지워진 0주 = 없음 · 한 주라도 남으면 있음 · 대상 0 = 없음', () async {
+      OrderTarget sell(int n) =>
+          b(OrderSide.sell, ShareSizing(n), logical: _bBand);
+      final OrderTarget buy = b(OrderSide.buy, const ShareSizing(2));
+      expect(await nothing(<OrderTarget>[sell(2), buy]), isTrue);
+      expect(await nothing(<OrderTarget>[sell(3), buy]), isFalse);
+      expect(await nothing(const <OrderTarget>[]), isTrue);
+    });
+
+    test('🔴 계좌 돈으로 한 주도 못 사면 없음 — 한 주 값 앞뒤 1원 · 둘로 나눠 0주씩', () async {
+      final OrderTarget one = b(OrderSide.buy, const ShareSizing(1));
+      pension.cashKrw = _d('174206');
+      expect(await nothing(<OrderTarget>[one]), isTrue);
+      pension.cashKrw = _d('174207');
+      expect(await nothing(<OrderTarget>[one]), isFalse);
+      // 두 종목이 한 주 값을 나눠 가진다(비례 축소) → 둘 다 0주 — kr_order 와 같은 셈.
+      expect(
+        await nothing(<OrderTarget>[
+          one,
+          b(OrderSide.buy, const ShareSizing(1), symbol: '411060'),
+        ]),
+        isTrue,
+      );
+    });
+
+    test('🔴 계좌마다 따로 — 한 계좌라도 살 돈이 있으면 있음', () async {
+      final List<OrderTarget> ts = <OrderTarget>[
+        b(OrderSide.buy, const ShareSizing(1)),
+        c(const ShareSizing(1)),
+      ];
+      pension.cashKrw = Decimal.zero;
+      expect(await nothing(ts), isFalse);
+      general.cashKrw = Decimal.zero;
+      expect(await nothing(ts), isTrue);
+    });
+
+    test('🔴 팔 것이 남았으면 있음 · 돈이 없어도', () async {
+      pension.cashKrw = Decimal.zero;
+      general.cashKrw = Decimal.zero;
+      expect(
+        await nothing(<OrderTarget>[
+          b(OrderSide.buy, const ShareSizing(1)),
+          c(const ShareSizing(1), side: OrderSide.sell),
+        ]),
+        isFalse,
+      );
+    });
+
+    test(
+      '🔴 든 것이 하나도 없는 계좌의 돈 부족 = 첫 돈을 기다린다(있음) · 다른 계좌의 보유는 보지 않는다',
+      () async {
+        general.cashKrw = Decimal.zero;
+        final List<OrderTarget> ts = <OrderTarget>[c(const ShareSizing(1))];
+        expect(await nothing(ts), isTrue);
+        for (final Map<(String, String), int> held
+            in <Map<(String, String), int>>[
+              const <(String, String), int>{},
+              const <(String, String), int>{cHeld: 0},
+              const <(String, String), int>{bHeld: 5},
+            ]) {
+          expect(await nothing(ts, holdings: held), isFalse, reason: '$held');
+        }
+      },
+    );
+
+    test('🔴 모르면 있음 — 종가 · 보유(매도) · 계좌 · 예수금', () async {
+      pension.cashKrw = Decimal.zero;
+      final OrderTarget small = b(OrderSide.buy, AmountSizing(_d('100')));
+      final OrderTarget one = b(OrderSide.buy, const ShareSizing(1));
+      expect(await nothing(<OrderTarget>[small, one]), isTrue);
+      expect(await nothing(<OrderTarget>[small], closes: const {}), isFalse);
+      expect(
+        await nothing(
+          <OrderTarget>[b(OrderSide.sell, AmountSizing(_d('100')))],
+          holdings: const <(String, String), int>{cHeld: 5},
+        ),
+        isFalse,
+      );
+      expect(
+        await nothing(
+          <OrderTarget>[small],
+          config: const DraftConfig(
+            limitOffsetPct: 0.005,
+            buyCostRate: 0.00015,
+            accountByStrategy: <String, String>{},
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        await nothing(
+          <OrderTarget>[one],
+          config: const DraftConfig(
+            limitOffsetPct: 0.005,
+            buyCostRate: 0.00015,
+            accountByStrategy: <String, String>{P0sStrategyIds.sleeveB: 'x'},
+          ),
+        ),
+        isFalse, // 브로커 없는 계좌
+      );
+      pension.cashError = StateError('조회 실패');
+      expect(await nothing(<OrderTarget>[one]), isFalse);
     });
   });
 

@@ -334,6 +334,46 @@ List<OrderTarget> unissuedPlanTargets(
     if (!planTargetIssued(db, x)) x,
 ];
 
+/// 🆕 R405(01 §8 미결 514) — 계획에 더 낼 것이 없나: 대상마다 낸 적이 있거나([planTargetIssued]) **다시 내도 0주**다.
+///
+/// 0주로 끝난 대상(한 주 값이 안 되는 금액 · 계좌 돈이 모자라 0주로 줄어든 매수)은 의도 행을 남기지 못한다(`order_intents.quantity > 0`)
+/// → 행만 보면 살 수 있는 것을 다 산 달도 끝나지 않고, 하루만 꺼져도 재개가 달 가운데에 그 달 계획을 다시 계산한다. 그래서 행이 없는 대상을
+/// 계획이 쓴 종가([asOf] · 재개 child = `valuation_day` — 주문일의 기준가)와 계좌의 지금 예수금([brokers])으로 다시 세어 본다(core
+/// [nothingToOrder]). 살 것이 남지 않았으면 브로커 호출 0.
+/// 🔴 다른 까닭으로 행이 없는 대상(조회 실패로 보류 · 주문 잡이 안 돎 · 종가 · 보유 · 예수금을 모름 · 첫 돈이 아직 안 들어온 계좌)은
+///    지금처럼 미완이다 — 다음 날 `kr_order` 가 다시 낸다.
+Future<bool> planFullyIssued(
+  Database db,
+  String asOf,
+  Map<String, Object?> outputs, {
+  required Map<String, OrderBroker> brokers,
+  required Map<String, String> accountByStrategy,
+}) async {
+  final List<OrderTarget> left = unissuedPlanTargets(db, outputs);
+  if (left.isEmpty) return true;
+  return nothingToOrder(
+    left,
+    closeTexts: ledgerCloseTextsOf(
+      db,
+      outputs['valuation_day'] as String? ?? asOf,
+      <String>{for (final OrderTarget t in left) t.symbol},
+    ),
+    holdings: <(String, String), int>{
+      for (final Row h in db.select(
+        "SELECT strategy_id, symbol, quantity FROM positions WHERE market = 'KR'",
+      ))
+        (h['strategy_id'] as String, h['symbol'] as String):
+            h['quantity'] as int,
+    },
+    config: DraftConfig(
+      limitOffsetPct: kP0sLimitOffsetPct,
+      buyCostRate: kP0sBuyCostRate,
+      accountByStrategy: accountByStrategy,
+    ),
+    brokers: brokers,
+  );
+}
+
 /// `monthly_rebalance`(월말 다음 KR 세션 08:00 · R48).
 class MonthlyRebalanceJob {
   /// 잡을 만든다 — [cash] = 계좌 별칭 → 브로커(D+2) · [pensionAlias] = 연금 계좌 별칭 ·

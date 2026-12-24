@@ -200,6 +200,8 @@ class ResumeJob {
       _db,
       carry: _ledger,
       clock: _clock,
+      brokers: _brokers,
+      accountByStrategy: _accountByStrategy,
     );
     final Set<String> late = <String>{
       ...await _settleInterrupted(today),

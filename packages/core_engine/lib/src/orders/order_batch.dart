@@ -109,6 +109,78 @@ CashFit fitBuysToCash(
   return CashFit(fitted, shortfalls);
 }
 
+// KRX ETF 호가 단위(2천 원 이상) — P0S 계획 종목은 모두 이 구간의 ETF 다.
+final Decimal _etfTick = Decimal.fromInt(5);
+
+/// 🆕 R405(01 §8 미결 514) — [targets] 를 지금 다시 내도 나갈 주문이 하나도 없나.
+///
+/// 0주로 끝난 대상은 의도 행을 남기지 못한다 → 나중에 «왜 안 냈나»를 묻는 쪽(월말 계획의 끝남 판정)이 주문 잡과 같은 셈
+/// ([draftOrders] → [fitBuysToCash])을 다시 해 본다: 한 주 값이 안 되는 금액 · 서로 지워진 매수와 매도 · 계좌 돈으로 한 주도 못 사는 매수.
+/// [closeTexts] = 주문일 앞 세션의 원 종가(종목 → 글자) · [holdings] 키 = (strategy_id, 종목) · [brokers] 키 = 계좌 별칭(살 것이 남았을 때만
+/// 그 계좌 예수금을 묻는다).
+/// 🔴 모르는 것(종가 · 보유 · 계좌 · 예수금)이 있으면 false — «나갈 것이 없다»고 말하지 않는다.
+/// 🔴 든 것이 하나도 없는 계좌의 돈 부족도 false — 첫 돈이 아직 안 들어온 것이라 들어오면 산다.
+Future<bool> nothingToOrder(
+  Iterable<OrderTarget> targets, {
+  required Map<String, String> closeTexts,
+  required Map<(String, String), int> holdings,
+  required DraftConfig config,
+  required Map<String, OrderBroker> brokers,
+}) async {
+  final DraftResult r = draftOrders(
+    targets,
+    executionDate: const TradeDate('1970-01-01'), // 수량에는 쓰이지 않는다.
+    quotes: <String, DraftQuote>{
+      for (final MapEntry<String, String>(:String key, :String value)
+          in closeTexts.entries)
+        key: DraftQuote(
+          previousClose: Decimal.parse(value),
+          tickSize: _etfTick,
+          // 상 · 하한은 지정가(종가 ± 여유)에 걸리지 않게만 둔다.
+          upperLimit: Decimal.parse(value) * Decimal.fromInt(2),
+          lowerLimit: _etfTick,
+        ),
+    },
+    holdings: holdings,
+    config: config,
+  );
+  if (r.issues.any(
+    (DraftIssue i) =>
+        i.code != DraftIssueCode.zeroQuantity &&
+        i.code != DraftIssueCode.nettedOut,
+  )) {
+    return false;
+  }
+  final Map<String, List<OrderIntentDraft>> buys =
+      <String, List<OrderIntentDraft>>{};
+  for (final OrderIntentDraft d in r.drafts) {
+    if (d.side == OrderSide.sell) return false;
+    (buys[d.account] ??= <OrderIntentDraft>[]).add(d);
+  }
+  for (final MapEntry<String, List<OrderIntentDraft>>(
+        key: String account,
+        value: List<OrderIntentDraft> drafts,
+      )
+      in buys.entries) {
+    final bool funded = holdings.entries.any(
+      (MapEntry<(String, String), int> h) =>
+          h.value > 0 && config.accountByStrategy[h.key.$1] == account,
+    );
+    final OrderBroker? broker = brokers[account];
+    if (!funded || broker == null) return false;
+    final Decimal cash;
+    try {
+      cash = await broker.orderableCashKrw();
+    } on Object {
+      return false;
+    }
+    if (fitBuysToCash(drafts, cash, config.buyCostRate).fitted.isNotEmpty) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// 배치 결과.
 class BatchOutcome {
   /// 결과를 만든다.
