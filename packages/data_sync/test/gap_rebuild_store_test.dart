@@ -669,6 +669,32 @@ void main() {
       expect(pension.fillReads, 6);
     });
 
+    test('🆕 375 ⓐ — 화면용 마지막 위반 = 이 복구의 가장 늦은 차단 기록 · 돌리기 전 · 다른 복구 · 다른 대사 = 빈 목록', () async {
+      position('P0S_B', '069500', 10);
+      final String id = start().runId!;
+      expect(lastGapViolationsOf(db, id), isEmpty);
+      db.execute(
+        "INSERT INTO reconciliation_log (recon_id, run_at, matched, discrepancies, action_taken) VALUES ('R-x', "
+        "'2026-11-16T00:00:00.000Z', 0, '[]', 'BLOCKED'), ('R-y', '2026-11-16T00:00:01.000Z', 1, NULL, NULL)",
+      );
+      expect(lastGapViolationsOf(db, id), isEmpty);
+      trusted.at = _now;
+      pension.fills['2026-11-12'] = <DailyFillRow>[_row('2026-11-12', '0001')];
+      pension.holdings['069500'] = 16;
+      await run();
+      final GapViolation v = lastGapViolationsOf(db, id).single;
+      expect(
+        (v.kind, v.symbol, v.ledgerAfter, v.broker),
+        (GapViolationKind.mismatch, '069500', 15, 16),
+      );
+      expect(lastGapViolationsOf(db, 'mig-other'), isEmpty);
+      // 다시 돌려 다르게 어긋나면 = 뒤 기록.
+      trusted.at = _now.add(const Duration(minutes: 5));
+      pension.holdings['069500'] = 20;
+      await run();
+      expect(lastGapViolationsOf(db, id).single.broker, 20);
+    });
+
     test('중간 음수 = QTY 차단(끝 수량이 맞아도)', () async {
       position('P0S_B', '069500', 10);
       start();

@@ -195,6 +195,71 @@ void main() {
       },
     );
 
+    test('🔴 미결 522 — 실주문을 켠 원장을 복원하면 재개 승인 둘이 끝날 때까지 관찰(DRY_RUN)로 돈다 · 원장 모드는 그대로', () async {
+      final Directory dir = tempLedgerDir();
+      final LedgerFiles f = openFiles(dir, clock);
+      addTearDown(f.close);
+      writeSimMode(f.sim, clock, committed: OperatingMode.autoTrade);
+      final Database live = writeLiveMode(dir, clock);
+      addTearDown(live.close);
+      final FakeClock later = FakeClock(kst(2026, 11, 16, 9, 31));
+      final String? denied =
+          SqliteModeStore(live, LedgerFile.live, clock: later).record(
+            axis: ModeAxis.execPolicy,
+            runMode: RunMode.live,
+            execPolicy: ExecPolicy.execute,
+            operatingMode: OperatingMode.autoTrade,
+            handoverSessionValid: true,
+            decisionId: 'D-EXEC',
+          );
+      expect(denied, isNull);
+      final Database db = f.liveIfExists()!;
+      Future<ExecPolicy> policy({String? device = 'dev-1'}) async {
+        final EngineBoot b = await bootEngine(
+          f,
+          clock: later,
+          inputs: BootInputs(
+            approvedOf: (Database _, RunMode m) => 1,
+            deviceId: device,
+          ),
+        );
+        return (b as EngineReady).execPolicy;
+      }
+
+      // 복구가 없는 기기 = 원장 그대로.
+      expect(await policy(), ExecPolicy.execute);
+      restored(db);
+      expect(await policy(), ExecPolicy.dryRun);
+      step(db, 'mig-2', 'GAP_REBUILT', 'DONE', '2026-11-16T02:00:00.000Z');
+      expect(await policy(), ExecPolicy.dryRun);
+      step(
+        db,
+        'mig-2',
+        'CHECKLIST_CONFIRMED',
+        'DONE',
+        '2026-11-23T02:00:00.000Z',
+      );
+      expect(await policy(), ExecPolicy.dryRun);
+      // 기기 id 없음 = X1 밖(지금과 같다).
+      expect(await policy(device: null), ExecPolicy.execute);
+      expect(
+        SqliteModeStore(
+          db,
+          LedgerFile.live,
+          clock: later,
+        ).current()!.execPolicy,
+        ExecPolicy.execute,
+      );
+      step(
+        db,
+        'mig-2',
+        'BIOMETRIC_CONFIRMED',
+        'DONE',
+        '2026-11-23T02:01:00.000Z',
+      );
+      expect(await policy(), ExecPolicy.execute);
+    });
+
     test('모의 파일 = X1 밖(기기 id 가 있어도 준비)', () async {
       final LedgerFiles f = openFiles(tempLedgerDir(), clock);
       addTearDown(f.close);

@@ -35,6 +35,7 @@ import '../local/alert_store.dart' show SqliteAlertSink;
 import '../local/lease_store.dart' show SqliteLeaseGate;
 import '../supabase/supabase_lease.dart' show LeaseRpcFailure, LeaseRpcResult;
 import '../supabase/supabase_x1_emergency.dart' show SupabaseX1Emergency;
+import 'gap_rebuild_store.dart' show lastGapViolationsOf;
 import 'ledger_backup_remote.dart'
     show
         ArchiveRemote,
@@ -255,6 +256,7 @@ class SqliteX1Screens {
     required ExchangeCalendar kr,
     MigrationObservationConfig? observation,
     ResumeLadder? ladder,
+    bool gapRunnable = false,
     bool goldenRunnable = false,
     bool biometricRunnable = false,
     String? lockedLabel,
@@ -333,6 +335,11 @@ class SqliteX1Screens {
             run != null &&
             ladder != null &&
             run.backupGapDays >= ladder.backupGapDays,
+        // 🆕 R407(375 ⓐ) — 실행기 · 이 복구의 마지막 어긋남.
+        gapRunnable: gapRunnable,
+        gapViolations: db == null || run == null || run.gapRebuilt
+            ? const <GapViolation>[]
+            : lastGapViolationsOf(db, run.runId),
         goldenStates: golden,
         gate: gate,
         goldenRunnable: goldenRunnable,

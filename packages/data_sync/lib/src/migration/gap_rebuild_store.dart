@@ -8,7 +8,7 @@
 // 🔴 종목 → 전략 = 그 계좌 전략 가운데 복원 포지션에 그 종목이 있는 전략 하나 · 없으면 의도 이력 하나 · 그 밖 = 대응 없음.
 // 🟡 전략 내부 상태 재계산(브레이커 · DD 기준점 · 램프 · 국면) · 기동 합성 = E16t.
 
-import 'dart:convert' show jsonEncode;
+import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
@@ -25,6 +25,38 @@ const String _market = 'KR';
 
 // 씨앗 행의 «결정 없음»(포지션 `entry_decision_id` NULL 을 재생에 실어 나른다).
 const String _noDecision = '';
+
+/// 차단 기록 JSON 의 종류 글자.
+const String _reconKind = 'X1_GAP_REBUILD';
+
+/// 🆕 R407(01 §8 미결 375 ⓐ) — 복구 [runId] 의 마지막 어긋남(차단 기록 `reconciliation_log` 에서 · 없음 = 빈 목록) — 읽기만 ·
+/// 끝난 뒤(GAP_REBUILT)에는 묻지 않는다(부르는 쪽).
+List<GapViolation> lastGapViolationsOf(Database db, String runId) {
+  for (final Row x in db.select(
+    'SELECT discrepancies FROM reconciliation_log '
+    "WHERE action_taken = 'BLOCKED' AND discrepancies LIKE '%$_reconKind%' ORDER BY run_at DESC, rowid DESC",
+  )) {
+    final Object? d = jsonDecode(x['discrepancies'] as String);
+    if (d is! Map<String, Object?> ||
+        d['kind'] != _reconKind ||
+        d['run_id'] != runId) {
+      continue;
+    }
+    return <GapViolation>[
+      for (final Map<String, Object?> v
+          in (d['violations']! as List<Object?>).cast<Map<String, Object?>>())
+        GapViolation(
+          GapViolationKind.values.firstWhere(
+            (GapViolationKind k) => k.wire == v['kind'],
+          ),
+          v['symbol']! as String,
+          ledgerAfter: v['ledger_after'] as int?,
+          broker: v['broker'] as int?,
+        ),
+    ];
+  }
+  return const <GapViolation>[];
+}
 
 /// 갭 재구성 보고.
 class GapRebuildReport {
@@ -169,7 +201,7 @@ class SqliteGapRebuild {
                 ),
           ],
           discrepanciesJson: jsonEncode(<String, Object?>{
-            'kind': 'X1_GAP_REBUILD',
+            'kind': _reconKind,
             'run_id': r.runId,
             'window': window == null
                 ? null

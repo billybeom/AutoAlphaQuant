@@ -17,6 +17,7 @@ import 'package:domain_contracts/domain_contracts.dart';
 import '../ops/ledger_views.dart' show kstDateText, kstMinuteText;
 import 'backup_manifest.dart' show BackupManifest;
 import 'fencing.dart' show FencingConfig, FencingVerdict, fencingVerdictOf;
+import 'gap_rebuild.dart' show GapViolation, GapViolationKind;
 import 'migration_gate.dart' show MigrationGateState, MigrationGateVerdict;
 import 'migration_plan.dart'
     show
@@ -396,6 +397,24 @@ abstract final class X1ScreenTexts {
   /// 갭 재구성 막힘 줄.
   static const String gapBlockedLine = '멈춘 동안의 체결 내역을 증권사에서 받아 오는 기능이 아직 없습니다';
 
+  /// 🆕 R407(375 ⓐ) — 갭 재구성 차례 머리.
+  static const String gapTurnHeadline = '빈 기간을 다시 계산합니다';
+
+  /// 🆕 R407 — 갭 재구성 차례 줄.
+  static const String gapTurnLine =
+      '멈춘 동안의 체결 내역을 증권사에서 받아 장부에 더합니다. 주문은 내지 않습니다.';
+
+  /// 🆕 R407 — 갭 재구성 어긋남 머리(표본 `x1/recovery_gap_violation` 에서 «(합성)»만 뺀 것).
+  static const String gapViolationHeadline = '공백 동안의 체결이 맞지 않습니다';
+
+  /// 🆕 R407 — 갭 재구성 어긋남 종목 줄.
+  static String gapViolationLine(GapViolation v) => switch (v.kind) {
+    GapViolationKind.oversold => '${v.symbol}: 가진 것보다 많이 판 기록이 있습니다',
+    GapViolationKind.mismatch =>
+      '${v.symbol}: 다시 계산하면 ${v.ledgerAfter ?? 0}주인데 증권사에는 ${v.broker ?? 0}주가 있습니다',
+    GapViolationKind.unmapped => '${v.symbol}: 어느 전략의 종목인지 알 수 없습니다',
+  };
+
   /// 골든 실행기 없음 줄.
   static const String goldenAbsentLine = '이 폰에서 계산 자가 검사를 할 수 없습니다';
 
@@ -508,6 +527,10 @@ abstract final class X1ScreenTexts {
     X1RestoreResultCodes.liveExists => '이 폰에 이미 실전 기록이 있습니다',
     X1OrderSealCodes.inProgress => '빈 기간 다시 계산이 끝나지 않았습니다',
     X1OrderSealCodes.full => recoveryFull,
+    // 🆕 R407(375 ⓐ) — 갭 재구성 어긋남(종목 줄 = 복구 화면).
+    X1GapViolationCodes.holdingMismatch ||
+    X1GapViolationCodes.oversold ||
+    X1GapViolationCodes.unmappedStrategy => gapViolationHeadline,
     X1GateReasonCodes.goldenFailed => goldenFailedHeadline,
     BackupResultCodes.rollback => '이 백업은 쓸 수 없습니다',
     SettingsResultCodes.biometricUnavailable => '생체 인증을 쓸 수 없습니다',
@@ -915,6 +938,8 @@ class X1RecoveryFacts {
     this.run,
     this.journalBroken = false,
     this.recoveryFull = false,
+    this.gapRunnable = false,
+    this.gapViolations = const <GapViolation>[],
     this.goldenStates = const <String>{},
     this.gate,
     this.goldenRunnable = false,
@@ -947,6 +972,12 @@ class X1RecoveryFacts {
 
   /// 백업 갭이 재개 사다리 기준 이상(RECOVERY_FULL).
   final bool recoveryFull;
+
+  /// 🆕 R407(375 ⓐ) — 갭 재구성 실행기(증권사 체결 조회)가 있나.
+  final bool gapRunnable;
+
+  /// 🆕 R407 — 이 복구의 마지막 갭 재구성 어긋남(없음 · 아직 = 빈 목록).
+  final List<GapViolation> gapViolations;
 
   /// 골든 단계 행 상태(`DONE` · `FAILED`).
   final Set<String> goldenStates;
@@ -1097,6 +1128,8 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
     );
   }
   final bool act = f.lockedLabel == null;
+  // 🆕 R407(375 ⓐ) — 지금 차례 = 실행기 있음 ∧ 마지막 어긋남 0.
+  final bool gapTurn = f.gapRunnable && f.gapViolations.isEmpty;
   final MigrationGateVerdict? g = r.gapRebuilt ? f.gate : null;
   final String? gc = g?.code;
   final bool goldenDone = f.goldenStates.contains('DONE');
@@ -1117,9 +1150,23 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
     else
       _recoveryRow(
         RecoveryStep.gapRebuilt,
-        state: X1ScreenTexts.stateBlocked,
-        level: UiLevel.blocked,
-        lines: const <String>[X1ScreenTexts.gapBlockedLine],
+        state: gapTurn ? X1ScreenTexts.stateTurn : X1ScreenTexts.stateBlocked,
+        level: gapTurn ? UiLevel.act : UiLevel.blocked,
+        lines: <String>[
+          if (!f.gapRunnable)
+            X1ScreenTexts.gapBlockedLine
+          else if (gapTurn)
+            X1ScreenTexts.gapTurnLine
+          else
+            for (final GapViolation v in f.gapViolations)
+              X1ScreenTexts.gapViolationLine(v),
+        ],
+        blockCode: f.gapRunnable
+            ? f.gapViolations.firstOrNull?.kind.wire
+            : null,
+        action: act && f.gapRunnable
+            ? _recoveryStep(r.runId, RecoveryStep.gapRebuilt)
+            : null,
       ),
     if (!r.gapRebuilt)
       waiting(RecoveryStep.goldenSelfTest)
@@ -1169,7 +1216,15 @@ X1RecoveryVm x1RecoveryVmOf(X1RecoveryFacts f) {
       waiting(RecoveryStep.biometricConfirmed),
   ];
   final (String headline, UiLevel level, String? code) = !r.gapRebuilt
-      ? (X1ScreenTexts.gapBlocked, UiLevel.blocked, X1OrderSealCodes.inProgress)
+      ? (
+          !f.gapRunnable
+              ? X1ScreenTexts.gapBlocked
+              : gapTurn
+              ? X1ScreenTexts.gapTurnHeadline
+              : X1ScreenTexts.gapViolationHeadline,
+          gapTurn ? UiLevel.act : UiLevel.blocked,
+          X1OrderSealCodes.inProgress,
+        )
       : switch (gc) {
           null when g?.state == MigrationGateState.passed => (
             X1ScreenTexts.passedHeadline,
@@ -1526,6 +1581,10 @@ const Set<String> _retryable = <String>{
   SupabaseTimeResultCodes.server,
   SupabaseTimeResultCodes.badResponse,
   SupabaseTimeResultCodes.unauthorized,
+  // 🆕 R407(375 ⓐ) — 갭 재구성 어긋남(복구 행 0 · 바로잡은 뒤 다시 = 다시 센다).
+  X1GapViolationCodes.holdingMismatch,
+  X1GapViolationCodes.oversold,
+  X1GapViolationCodes.unmappedStrategy,
 };
 
 /// 🆕 D9f2a(R344) — 새 폰 받기 거부 코드 · 🆕 계약 v1.52(01 §60 K494 · 01 §8 미결 376) 값 = 계약 [X1PlanReceiveResultCodes]

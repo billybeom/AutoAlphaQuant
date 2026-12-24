@@ -570,7 +570,7 @@ void main() {
           writerDeviceId: 'dev-old',
         ),
       );
-      X1RecoveryVm read(ResumeLadder? ladder) =>
+      X1RecoveryVm read(ResumeLadder? ladder, {bool gap = false}) =>
           SqliteX1Screens(
             db,
             deviceId: 'dev-new',
@@ -586,6 +586,7 @@ void main() {
               emergencyTradingDays: 5,
             ),
             ladder: ladder,
+            gapRunnable: gap,
           );
       final X1RecoveryVm vm = read(null);
       expect(vm.kindLabel, X1ScreenTexts.emergencyKind);
@@ -593,6 +594,24 @@ void main() {
       expect(vm.reasonCode, X1OrderSealCodes.inProgress);
       expect(vm.steps[1].lines, <String>[X1ScreenTexts.gapBlockedLine]);
       expect(vm.gate, isNull);
+      // 🆕 375 ⓐ — 실행기 있음 = 지금 차례 · 차단 기록이 있으면 = 종목 줄.
+      expect(read(null, gap: true).steps[1].lines, <String>[
+        X1ScreenTexts.gapTurnLine,
+      ]);
+      final String runId =
+          db.select('SELECT run_id FROM migration_run').single['run_id']
+              as String;
+      db.execute(
+        "INSERT INTO reconciliation_log (recon_id, run_at, matched, discrepancies, action_taken) VALUES ('R-g', "
+        "'2026-11-21T00:00:00.000Z', 0, ?, 'BLOCKED')",
+        <Object?>[
+          '{"kind":"X1_GAP_REBUILD","run_id":"$runId","violations":[{"account":"isa","kind":"GAP_OVERSOLD",'
+              '"symbol":"069500","ledger_after":-1,"broker":0}]}',
+        ],
+      );
+      final X1RecoveryVm bad = read(null, gap: true);
+      expect(bad.headline, X1ScreenTexts.gapViolationHeadline);
+      expect(bad.steps[1].blockCode, 'GAP_OVERSOLD');
       final ResumeLadder small = ResumeLadder(
         gapLadderTradingDays: const <int>[1, 3, 5],
         backupGapDays: 3,

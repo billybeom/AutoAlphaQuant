@@ -31,6 +31,7 @@ import 'package:core_engine/core_engine.dart'
 import 'package:data_sync/data_sync.dart'
     show
         CommandOpenReader,
+        GapRebuildReport,
         LedgerStampReader,
         OpsPusher,
         GithubArchiveOnboarding,
@@ -65,6 +66,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show AlarmTrouble, JobCalendars;
 
@@ -127,6 +129,7 @@ class OperatorRuntime {
     this.liveObservation,
     this.operations,
     this.freshRecon,
+    this.gapRebuild,
     this.killBrokers,
     this.readModelPusher,
     this.opsPusher,
@@ -264,6 +267,10 @@ class OperatorRuntime {
   /// 없음 = 플랫폼 밖 → 정정 = «잠시 뒤 다시» · 지어내지 않는다).
   final Future<Set<String>?> Function(OperatorView view, TradeDate tradeDate)?
   freshRecon;
+
+  /// 🆕 R407(01 §8 미결 375 ⓐ) — 새 폰 갭 재구성(복원한 live 원장 → 증권사 체결 · 잔고 조회 · 주문 0 · 못 하면 던진다 · 없음 =
+  /// 플랫폼 밖 · 기기 id 없음 → 화면 = 막힘 문장).
+  final Future<GapRebuildReport> Function(Database live)? gapRebuild;
 
   /// 🆕 R309(01 §8 미결 239) — 킬스위치 미체결 취소의 브로커(계좌 별칭 → 브로커 · 실행 모드마다 · 부를 때마다 새로) — 실계좌(live)만 비어 있지
   /// 않다 · 엔진과 같은 KIS 부품(유량 문 · 토큰 하나) · 없음 = 플랫폼 밖 → 취소 경로 0(엔진이 «그대로 남습니다» 보고).
