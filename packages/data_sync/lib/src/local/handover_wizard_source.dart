@@ -142,7 +142,8 @@ class SqliteHandoverWizardSource {
       killSwitchActive: killSwitchActive(readKillSwitchRecord(_sim)),
       blockingFlags: <String>[
         for (final Row r in _sim.select(
-          'SELECT flag_id FROM trading_block WHERE flag_id <> ? ORDER BY flag_id',
+          'SELECT flag_id FROM trading_block '
+          'WHERE cleared_at IS NULL AND flag_id <> ? ORDER BY flag_id',
           <Object?>[FlagIds.dstWeek],
         ))
           r['flag_id'] as String,
