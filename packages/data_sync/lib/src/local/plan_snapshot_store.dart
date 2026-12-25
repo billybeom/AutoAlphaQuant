@@ -2,7 +2,7 @@
 //
 // 🔴 스냅샷은 원장이 아니라 **엔진 로컬 캐시**다 — day_hash·아카이브 모집단 밖이고 정리하지 않는다(R22 D12).
 //    그래도 같은 원장 파일에 두므로 모의(`ledger_sim.sqlite`)에서 만든 계획은 실계좌 파일에서 보이지 않는다.
-// 🔴 outputs = `DepositPlan.toJson()` 그대로(되살리면 같은 DTO) · inputs = `PlanInputs` JSON v1(R22 D2).
+// 🔴 outputs = `DepositPlan.toJson()` 그대로(되살리면 같은 DTO) · inputs = `PlanInputs` JSON v2(R22 D2 · 🆕 R421 — v1 줄도 읽는다).
 // 🔴 입금 순번은 저장본에서 파생한다 — 그날(`pl_<yyyyMMdd>_NN`) 저장된 최대 순번과 이 연결이 이미 나눠 준
 //    순번 중 큰 값 + 1(R22 D3 · 재시작 뒤 PK 충돌 0). `re_` 키(리밸런싱 미리보기)는 저장하지 않으므로 메모리 순번이다.
 // 🔴 바인딩(`consumed_by_decision_id`)은 등록 처리(E7b2)가 쓴다 — 이 저장소는 만들지도 지우지도 않는다.

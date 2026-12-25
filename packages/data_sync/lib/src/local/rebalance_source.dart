@@ -126,6 +126,7 @@ class SqliteRebalanceSource {
       accounts: WhatIfAccounts(
         pensionAlias: cfg.pensionAlias,
         generalAlias: cfg.human.accountByStrategy[P0sStrategyIds.sleeveC],
+        sleeveAAlias: cfg.human.accountByStrategy[P0sStrategyIds.sleeveA],
       ),
       krCalendar: _kr,
       unknownSymbols: <String>{

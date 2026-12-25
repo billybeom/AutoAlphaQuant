@@ -10,6 +10,8 @@
 // 🔴 매수 초안은 지정가(as-of 종가 · D-8)를 갖고 «매수액 + 수수료 ≤ 그 슬리브 몫»을 지킨다(D-7 · C-38 ⑥).
 //    수수료 = 매수액 × 수수료율 원 미만 버림 · 국내상장 ETF 매수는 거래세 0.
 // 🔴 입금 계획의 `fundingSteps` 는 늘 null 이다(D-15 — 입금은 쓸 돈을 스스로 들고 온다 · 조달은 리밸런싱 미리보기 몫).
+// 🔴 🆕 R421(미결 555) — 계좌: A 몫 = ISA(`WhatIfAccounts.isaAlias` · 따로 없으면 일반) · B 몫 = 연금저축 · C 몫과 원화 대기 = 일반.
+//    등록이 원장에 적는 계좌([depositAccountSplit])와 같은 별칭이다 — 화면이 말한 계좌에 그대로 적힌다.
 // 🔴 계획 id · 계산 시각은 받는다 — 스냅샷 저장·조회·만료 재판정은 E7a2-3 몫이다.
 
 import 'package:decimal/decimal.dart';
@@ -33,6 +35,9 @@ abstract final class DepositPlanTexts {
   static const String quotaExhausted =
       '올해 연금 납입한도를 다 써서 이번 달에는 슬리브 B 몫을 채우지 못합니다.';
   static const String suggestionGeneral = '이번 입금은 일반 계좌로 넣도록 제안합니다.';
+  static const String suggestionIsa = '이번 입금은 ISA로 넣도록 제안합니다.';
+  static const String suggestionIsaAndGeneral =
+      '이번 입금은 ISA와 일반 계좌로 나누어 넣도록 제안합니다.';
   static const String pending = '직전 주문 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.';
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
@@ -108,6 +113,10 @@ DepositPlan buildDepositPlan(
   final Decimal bGap =
       cfg.targetWeights[SleeveId.b]! * post - s.sleeveValues[SleeveId.b]!;
   final bool quotaBlocksB = quota <= Decimal.zero && bGap > Decimal.zero;
+  final String? isa = s.accounts.isaAlias;
+  final Decimal isaShare = isa == null
+      ? Decimal.zero
+      : share[SleeveId.a] ?? Decimal.zero;
 
   final List<SleeveAllocation> allocations = <SleeveAllocation>[
     for (final SleeveId sl in <SleeveId>[SleeveId.a, SleeveId.b, SleeveId.c])
@@ -117,9 +126,11 @@ DepositPlan buildDepositPlan(
           label: cfg.sleeveLabels[sl] ?? sl.wire,
           amount: share[sl]!,
           amountText: wonText(share[sl]!),
-          accountAlias: sl == SleeveId.b
-              ? s.accounts.pensionAlias
-              : s.accounts.generalAlias,
+          accountAlias: switch (sl) {
+            SleeveId.b => s.accounts.pensionAlias,
+            SleeveId.a => isa ?? s.accounts.generalAlias,
+            _ => s.accounts.generalAlias,
+          },
           routingReasonText: switch (sl) {
             SleeveId.b => DepositPlanTexts.routingB,
             SleeveId.a => DepositPlanTexts.routingA,
@@ -189,7 +200,18 @@ DepositPlan buildDepositPlan(
     depositAmountText: wonText(amount),
     allocations: allocations,
     pensionLimitConsumed: consumed,
-    pensionLimit: _pensionLimit(s, consumed, cfg, quotaBlocksB: quotaBlocksB),
+    pensionLimit: _pensionLimit(
+      s,
+      consumed,
+      cfg,
+      suggestionText: !quotaBlocksB
+          ? null
+          : isaShare <= Decimal.zero
+          ? DepositPlanTexts.suggestionGeneral
+          : isaShare < amount
+          ? DepositPlanTexts.suggestionIsaAndGeneral
+          : DepositPlanTexts.suggestionIsa,
+    ),
     residualKrwCash: residual,
     residualKrwCashText: residual > Decimal.zero
         ? '${wonText(residual)}은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).'
@@ -221,12 +243,12 @@ DepositPlan buildDepositPlan(
 Decimal _commission(Decimal price, int qty, WhatIfConfig cfg) =>
     (price * Decimal.fromInt(qty) * cfg.commissionRate).floor();
 
-/// 연금 한도 카드 세 줄(+ 한도 소진이면 제안 한 줄) — 픽스처 꼴.
+/// 연금 한도 카드 세 줄(+ 한도 소진이면 제안 한 줄 [suggestionText] — 🆕 R421 돈이 실제로 가는 계좌) — 픽스처 꼴.
 PensionLimitVm _pensionLimit(
   WhatIfState s,
   Decimal consumed,
   WhatIfConfig cfg, {
-  required bool quotaBlocksB,
+  required String? suggestionText,
 }) {
   final bool annualFull = consumed >= cfg.pensionAnnualLimit;
   final bool bandFull = consumed >= cfg.taxCreditBand;
@@ -241,6 +263,6 @@ PensionLimitVm _pensionLimit(
         : '세액공제 대상 구간 $band 가운데 ${wonText(consumed)}을 채웠습니다.',
     deadlineText:
         '올해 납입 마감(12월 31일)까지 ${daysToYearEnd(s.asOfTradeDate)}일 남았습니다.',
-    suggestionText: quotaBlocksB ? DepositPlanTexts.suggestionGeneral : null,
+    suggestionText: suggestionText,
   );
 }

@@ -264,6 +264,7 @@ void main() {
         expect(s.monthEnd!.totalEquity, Decimal.parse('11000000'));
         expect(s.accounts.pensionAlias, 'pension');
         expect(s.accounts.generalAlias, 'general');
+        expect(s.accounts.isaAlias, 'isa');
         expect(s.configHash, _cfg.configHash);
         expect(s.activeFlags, flags);
         expect(s.recovery, isFalse);
