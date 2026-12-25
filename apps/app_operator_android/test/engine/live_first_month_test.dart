@@ -31,9 +31,11 @@ import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operations_loader.dart';
 import 'package:app_operator_android/engine/operator_engine.dart';
 import 'package:app_operator_android/engine/seed_loader.dart';
+import 'package:app_operator_android/platform/android_ops.dart' show AlarmItem;
 import 'package:app_operator_android/platform/engine_host.dart'
     show alarmPlanFor;
 import 'package:app_operator_android/platform/human_inputs_loader.dart';
+import 'package:app_operator_android/platform/wake_retry.dart';
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:broker_gateway/broker_gateway.dart'
     show
@@ -70,6 +72,8 @@ import 'package:core_engine/testing.dart'
     show FakeLeaseGate, FakeWatchdogRemote, MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
+        CommandConsumeReport,
+        CommandConsumeStop,
         FredClient,
         OfrClient,
         P0sHumanDecision,
@@ -593,6 +597,9 @@ class _Phone {
       operations: operations,
       runners: (JobContext c) => composeJobRunners(c, parts: _parts()),
       seed: () => loadSeedAssets(rootBundle),
+      commands: (_) async => commandsDown(clock.now)
+          ? const CommandConsumeReport(stop: CommandConsumeStop.pullFailed)
+          : const CommandConsumeReport(),
     );
     rt.attachWake(() => _pending = wake());
   }
@@ -603,6 +610,9 @@ class _Phone {
   final Directory dir;
   final MemorySecretVault vault = MemorySecretVault();
   final FakeLeaseGate lease = FakeLeaseGate();
+
+  /// 그때 서버의 명령함을 읽지 못하나(리스는 쥐고 있다 — 주문 잡이 막힌다).
+  bool Function(DateTime now) commandsDown = (_) => false;
   late final LedgerFiles files;
   late final _Market market;
   late final _Kis kis;
@@ -610,6 +620,7 @@ class _Phone {
   late final OperatorRuntime rt;
   late final OperatorEngine engine;
   final JobCalendars cals = calendars();
+  late final WakeRetry retry = WakeRetry(cals);
   final RecordingHeartbeat heart = RecordingHeartbeat();
   final List<_Ran> ran = <_Ran>[];
   Future<void>? _pending;
@@ -651,7 +662,9 @@ class _Phone {
   /// 재대사 앞 기다림(30초)은 실제로 기다리지 않고 가짜 시계를 그만큼 돌린다.
   Future<void> wake() => runZoned(
     () async {
+      retry.onWake(null);
       final EngineWakeReport r = await engine.wake();
+      retry.onWake(r);
       rt.onWake(r);
       for (int i = 0; i < r.runs.length; i++) {
         ran.add((
@@ -677,10 +690,12 @@ class _Phone {
     ),
   );
 
-  /// 앱이 거는 알람 차례 그대로 [end] 까지 — 알람 5초 뒤에 깨어난다.
+  /// 앱이 거는 알람 차례 그대로 [end] 까지 — 알람 5초 뒤에 깨어난다(실패한 주문 회차를 다시 하는 알람 포함).
   Future<void> alarmsUntil(DateTime end) async {
-    DateTime next() =>
-        alarmPlanFor(nowUtc: clock.now, calendars: cals).items.first.atUtc;
+    DateTime next() => <DateTime>[
+      alarmPlanFor(nowUtc: clock.now, calendars: cals).items.first.atUtc,
+      for (final AlarmItem i in retry.alarms(clock.now)) i.atUtc,
+    ].reduce((DateTime a, DateTime b) => b.isBefore(a) ? b : a);
     for (DateTime at = next(); !at.isAfter(end); at = next()) {
       clock.now = at.add(const Duration(seconds: 5));
       await wake();
@@ -1671,4 +1686,99 @@ void main() {
     expect(p.count('trading_block'), 1);
     expect((await p.promote()).reasonCode, isNull);
   }, timeout: Timeout.none);
+
+  group('🔴 09:10 주문 회차가 실패하면 그날 안에 다시 한다(미결 576)', () {
+    /// [day] 의 [from] ~ [to](KST 시 · 분) 사이에만 명령함을 읽지 못한다.
+    bool Function(DateTime) downOn(
+      (int, int) day,
+      (int, int) from,
+      (int, int) to,
+    ) {
+      final DateTime a = kst(2027, day.$1, day.$2, from.$1, from.$2);
+      final DateTime b = kst(2027, day.$1, day.$2, to.$1, to.$2);
+      return (DateTime t) => !t.isBefore(a) && t.isBefore(b);
+    }
+
+    test('첫 주문날 한 번 실패 → 09:30 에 넷이 다 나간다 · 다음 날까지 한 벌', () async {
+      final _Phone p = await launched();
+      p.commandsDown = downOn((2, 1), (9, 10), (9, 12));
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 29));
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'SUBMITTED'));
+
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons(), everyElement('MATCHED'));
+      expect(p.flags(), isEmpty);
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        _tradingDay
+            .replaceFirst('us_data+', 'monthly_rebalance+')
+            .replaceFirst('kr_order+', 'kr_order! kr_order+'),
+      );
+    }, timeout: Timeout.none);
+
+    test('09:30 도 실패 → 10:30 에 나간다', () async {
+      final _Phone p = await launched();
+      p.commandsDown = downOn((2, 1), (9, 10), (9, 45));
+      await p.alarmsUntil(kst(2027, 2, 1, 10, 29));
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    }, timeout: Timeout.none);
+
+    test('종일 실패 = 두 번만 더 해 보고 그친다 → 다음 날 그날 금액으로 나간다', () async {
+      final _Phone p = await launched();
+      p.commandsDown = downOn((2, 1), (9, 10), (18, 0));
+      await p.alarmsUntil(kst(2027, 2, 1, 15, 0));
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        endsWith(' kr_order! kr_order! kr_order!'),
+      );
+      expect(p.orders(), isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+    }, timeout: Timeout.none);
+
+    test('🔴 다 내고 나서 «실패»로 남은 회차(실행 기록을 못 적음) — 다시 돌아도 두 번 내지 않는다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      p.live.execute(
+        'CREATE TRIGGER no_success BEFORE INSERT ON job_run '
+        "WHEN NEW.status <> 'FAILED' "
+        "BEGIN SELECT RAISE(ABORT, 'disk'); END",
+      );
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      expect(p.ran.last.run.status, JobStatus.failed);
+      expect(p.kis.booked, _firstBooked);
+      p.live.execute('DROP TRIGGER no_success');
+
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+      expect(p.ran.last.job, 'kr_order');
+      expect(p.ran.last.run.status, JobStatus.success);
+      expect(p.kis.orderHits, hasLength(4));
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('지켜보는 마지막 날 한 번 실패 → 그날도 센다(승격이 막히지 않는다)', () async {
+      final _Phone p = await wizard(kst(2027, 1, 26, 10, 30));
+      await p.alarmsUntil(kst(2027, 1, 27, 17, 0));
+      expect((await p.commitHandover()).reasonCode, isNull);
+      p.commandsDown = downOn((1, 29), (9, 10), (9, 12));
+      await p.alarmsUntil(kst(2027, 1, 29, 21, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect((await p.promote()).reasonCode, isNull);
+    }, timeout: Timeout.none);
+  });
 }

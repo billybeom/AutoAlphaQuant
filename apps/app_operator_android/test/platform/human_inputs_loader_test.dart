@@ -1,6 +1,7 @@
 // 사람 값 읽기 — 앱 자산 묶음에서(설계 13 §8 R154 · R153 발주자 결정).
 
 import 'package:app_operator_android/platform/human_inputs_loader.dart';
+import 'package:core_engine/core_engine.dart' show P0sOpsConfig;
 import 'package:data_sync/data_sync.dart' show P0sHumanDecision;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,12 @@ void main() {
       'P0S_POT': 'isa',
     });
     expect(d.labelOf('isa'), 'ISA');
+  });
+
+  test('🔴 운영 폰이 승인을 기다리는 설정 지문 — 바뀌면 30일 냉각이 처음부터 다시 돈다(SAF-405)', () async {
+    // 뜻한 변경(SPEC 판 · 한도 · 종목 · 비중 · 사람 값)이면 새 값으로 고치고 설계 13 §8 에 적는다.
+    final P0sHumanDecision d = await loadP0sHumanDecision(rootBundle);
+    expect(P0sOpsConfig.of(d.inputs).configHash, '1a559972f5d8c230');
   });
 
   test('자산 키 · 없음 = 던짐 · 꼴 틀림 = FormatException', () async {

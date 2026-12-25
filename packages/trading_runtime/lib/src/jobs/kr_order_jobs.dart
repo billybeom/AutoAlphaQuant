@@ -169,6 +169,7 @@ class _DayEndUnconfirmed implements Exception {
 
 /// 🆕 R417(01 §8 미결 537) — 앞서 낸 주문의 체결을 아직 모른다: 이 상태로 배치를 이어 가면 방금 산 돈이 하루 손실로 보여 남은 주문이 모두
 /// 거부된다(거부 = 그 달 계획에서 빠진다) → 내지 않고 회차를 실패로 끝낸다(발주 상한 전 다음 깨어남이 다시 돈다).
+/// 🆕 R430(미결 584) — 조회는 됐는데 아직 체결 전인 매수가 있을 때도 같다([KrOrderJobs._buysStillOpen]).
 class _EarlierOrdersUnread implements Exception {
   const _EarlierOrdersUnread();
 
@@ -408,6 +409,23 @@ class KrOrderJobs {
     return false;
   }
 
+  /// 🆕 R430(01 §8 미결 584) — [drafts] 가 살 계좌에 오늘 낸 매수가 아직 다 체결되지 않은 채 있나(실전만). 그 돈은 체결돼야 예수금에서
+  /// 빠지므로(D+2 예수금 — 설계 13 §8 R41 실측) 이어 내면 남은 매수가 계좌 돈에 맞게 줄지 않는다.
+  /// 🔴 모의는 보지 않는다 — 가상 예수금은 기다리는 매수를 이미 빼고, 가상 체결은 15:40 뒤에만 난다(미루면 그날 끝까지 못 낸다).
+  Future<bool> _buysStillOpen(
+    Iterable<OrderIntentDraft> drafts,
+    TradeDate today,
+  ) async {
+    if (config.runMode != RunMode.live) return false;
+    final Set<String> buying = <String>{
+      for (final OrderIntentDraft d in drafts)
+        if (d.side == OrderSide.buy) d.account,
+    };
+    return (await ledger.openIntents(today)).any(
+      (OpenIntent i) => i.side == OrderSide.buy && buying.contains(i.account),
+    );
+  }
+
   /// 오전 배치(09:10 · R42 S4).
   Future<JobRun<KrOrderOpenReport>>
   runOpen() => _run<KrOrderOpenReport>(KrJobs.order, (TradeDate today) async {
@@ -475,7 +493,8 @@ class KrOrderJobs {
     );
     if (draft.drafts.isNotEmpty &&
         (earlier.unavailableAccounts.isNotEmpty ||
-            await _boughtUnseen(today))) {
+            await _boughtUnseen(today) ||
+            await _buysStillOpen(draft.drafts, today))) {
       await alerts.emit(checkOf(KrJobs.order), <String>{
         AlertCodes.staleOrdersHeld,
         if (unsure) AlertCodes.orderOutcomeUnknown,

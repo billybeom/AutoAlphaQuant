@@ -9,3 +9,4 @@ export 'bootstrap.dart';
 export 'engine_host.dart';
 export 'host_restart.dart';
 export 'operator_channels.dart';
+export 'wake_retry.dart';
