@@ -1343,10 +1343,12 @@ export 'src/orders/carry_over.dart'
         CarryPlan,
         ExpiredIntent,
         SplitProgress,
+        carryOverOn,
         kCarrySessionLimit,
         logicalIdOf,
         planCarryOver,
-        seasonalShareToday;
+        seasonalShareToday,
+        sharesDecision;
 // 🆕 E11f3 — 대상 출처 묶음(월말 + 계절 A · 설계 13 §8 R49 Q5).
 export 'src/orders/composite_target_source.dart' show CompositeTargetSource;
 export 'src/orders/execute_intent.dart'
@@ -1477,6 +1479,7 @@ export 'src/orders/unknown_resolution.dart'
     show
         UnknownAmbiguous,
         UnknownIntent,
+        UnknownKept,
         UnknownLedger,
         UnknownLinked,
         UnknownMissStep,
@@ -1484,6 +1487,7 @@ export 'src/orders/unknown_resolution.dart'
         UnknownNotFound,
         UnknownResolution,
         UnknownResolutionReport,
+        kSubmitInterruptedMessage,
         kUnknownMissGap,
         kUnknownMissPrefix,
         kUnknownNotFoundPrefix,
@@ -1493,6 +1497,8 @@ export 'src/orders/unknown_resolution.dart'
         unknownMissAt,
         unknownMissStep,
         withUnknownMiss;
+export 'src/orders/unsent_check.dart'
+    show UnsentOrderCheck, UnsentOrderLedger, UnsentVerdict;
 export 'src/portfolio/allocation.dart'
     show AllocationTargets, kAllocationProfiles, resolveAllocation;
 export 'src/portfolio/core_band.dart'

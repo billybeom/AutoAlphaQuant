@@ -64,6 +64,8 @@ void main() {
         'MAINTENANCE_WINDOW_OVERDUE',
         'MANUAL_FILL_REJECTED',
         'ORDER_REJECTED',
+        // 🆕 R417(계약 v1.62 · 01 §70) — 계획한 주문이 끝내 나가지 못함(03 §5-4 «버리고 P1»).
+        'PLANNED_ORDERS_MISSED',
         'READ_MODEL_PUSH_REJECTED',
         'READ_MODEL_PUSH_SECRET_BLOCKED',
         'REBALANCE_D1',
@@ -152,6 +154,7 @@ void main() {
     expect(alertHasLadder('RESUME_COMPLETED'), isFalse);
     expect(alertHasLadder('ADVICE_EXIT_URGENT'), isFalse);
     expect(alertHasLadder('ORDER_REJECTED'), isFalse);
+    expect(alertHasLadder('PLANNED_ORDERS_MISSED'), isFalse);
     expect(alertHasLadder('ADVICE_EXPIRED'), isFalse);
     expect(alertHasLadder('MONTHLY_REPORT_REVIEW_PENDING'), isFalse);
   });

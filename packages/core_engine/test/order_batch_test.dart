@@ -81,12 +81,73 @@ void main() {
       expect(f.fitted.first.idempotencyKey, buys.first.idempotencyKey);
     });
 
+    test('🔴 R417 내림으로 남은 돈은 한 주씩 더 담는다 — 많이 깎인 것부터 · 원래 수량 · 예수금을 넘지 않는다(미결 535 ⓒ)', () {
+      List<(String, int)> fit(
+        List<OrderIntentDraft> d,
+        String cash,
+      ) => <(String, int)>[
+        for (final OrderIntentDraft x in fitBuysToCash(d, _d(cash), 0).fitted)
+          (x.symbol, x.quantity),
+      ];
+      // 비율 0.5 → 둘 다 0주 · 비싼 A 는 못 사고 B 한 주는 살 수 있다.
+      expect(
+        fit(<OrderIntentDraft>[
+          draftOf(symbol: 'A', quantity: 1, price: '30000', logical: 'L-A'),
+          draftOf(symbol: 'B', quantity: 1, price: '10000', logical: 'L-B'),
+        ], '20000'),
+        <(String, int)>[('B', 1)],
+      );
+      // 12000 ÷ 20000 = 0.6 → A 6 · B 2(버린 소수 0 · 0.4) · 남은 1000 = B 는 못 사고 A 한 주.
+      expect(fit(buys, '12000'), <(String, int)>[('A', 7), ('B', 2)]);
+      // 버린 소수가 큰 B 가 먼저 — 14000 → A 7(0) · B 2(0.8) · 남은 2000 = A 두 주.
+      expect(fit(buys, '14000'), <(String, int)>[('A', 9), ('B', 2)]);
+      expect(fit(buys, '14500'), <(String, int)>[('A', 7), ('B', 3)]);
+      // 원래 수량을 넘지 않는다 — 남은 돈이 있어도 A 는 10주까지.
+      expect(
+        fit(<OrderIntentDraft>[
+          draftOf(symbol: 'A', quantity: 2, price: '1000', logical: 'L-A'),
+          draftOf(symbol: 'B', quantity: 1, price: '9000', logical: 'L-B'),
+        ], '8000'),
+        <(String, int)>[('A', 2)],
+      );
+    });
+
+    test('🔴 어떤 예수금에서도 필요액 합 ≤ 예수금 · 수량 ≤ 원래 수량 · 더 살 수 있는 한 주가 남지 않는다', () {
+      for (int cash = 0; cash <= 20000; cash += 137) {
+        final CashFit f = fitBuysToCash(buys, Decimal.fromInt(cash), 0.00015);
+        final Map<String, int> got = <String, int>{
+          for (final OrderIntentDraft d in f.fitted) d.symbol: d.quantity,
+        };
+        const double factor = 1.00015;
+        double left = cash.toDouble();
+        for (final OrderIntentDraft d in buys) {
+          final int q = got[d.symbol] ?? 0;
+          expect(q, lessThanOrEqualTo(d.quantity));
+          left -= q * d.sizingPrice.toDouble() * factor;
+        }
+        expect(left, greaterThanOrEqualTo(-1e-6), reason: '$cash');
+        for (final OrderIntentDraft d in buys) {
+          if ((got[d.symbol] ?? 0) < d.quantity) {
+            expect(
+              d.sizingPrice.toDouble() * factor,
+              greaterThan(left - 1e-6),
+              reason: '$cash ${d.symbol}',
+            );
+          }
+        }
+        expect(f.shortfalls.map((CashShortfall s) => s.draft.symbol), <String>[
+          for (final OrderIntentDraft d in buys)
+            if ((got[d.symbol] ?? 0) < d.quantity) d.symbol,
+        ]);
+      }
+    });
+
     test('비용률이 필요액에 들어간다', () {
       expect(fitBuysToCash(buys, _d('20000'), 0.01).shortfalls, isNotEmpty);
     });
 
     test('0주가 된 매수는 내지 않고 부족분으로만 보고 · 예수금 0 이하 = 전부 0', () {
-      CashFit f = fitBuysToCash(buys, _d('1500'), 0);
+      CashFit f = fitBuysToCash(buys, _d('999'), 0);
       expect(f.fitted.map((OrderIntentDraft d) => d.symbol), <String>[]);
       expect(f.shortfalls.map((CashShortfall s) => s.fittedQuantity), <int>[
         0,

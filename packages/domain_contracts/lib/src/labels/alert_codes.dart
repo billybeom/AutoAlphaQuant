@@ -1,4 +1,4 @@
-// 알림 코드 47종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60 · 🆕 v1.53 뷰어 명령 소비 2 — 01 §61) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 48종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60 · 🆕 v1.53 뷰어 명령 소비 2 — 01 §61 · 🆕 v1.62 빠진 주문 1 — 01 §70) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -219,6 +219,14 @@ abstract final class AlertCodes {
   static const String viewerCommandHandlerFailed =
       'VIEWER_COMMAND_HANDLER_FAILED';
 
+  // ── 🆕 v1.62 빠진 주문 1 (01 §70 · 01 §8 미결 515 ⓐ · 535 · 536 · 13 §8 R417 · 04 §5-1c 등재 = 이 판) ──────────
+  // 🔵 낸 곳 = 잡 앞 가드(`ResumeJob` · 출처 재개 묶음 이름) 하나. 뜻 하나 = «계획한 주문 일부가 끝내 나가지 못했고 앱이 다시 내지 않는다»:
+  //    ⓐ 이월 상한(첫 세션 포함 3세션) 동안 다 못 산 · 못 판 몫을 버림 ⓑ 증권사에 닿지 않은 주문을 닫음(부르기 전에 끊김 · «접수 안 됨»으로 확인)
+  //    ⓒ 오래 쉰 뒤 재개가 그달 월말 계획을 다음 정기 회차로 넘김. 셋 다 할 일이 같다(없음 — 다음 월말 계획이 차이를 맞춘다) → 코드 하나.
+  // 🔴 경보 피로 — 낸 곳 · 코드 · 한국 날 하나 · ⓐ 는 버림이 정해진 뒤 한 번(날마다 다시 0). 🔴 종목 · 수량 · 금액 0(본문 = 고정 글자).
+  /// 잠정 P1 · 계획한 주문 일부가 나가지 못해 이번 계획에서 빠졌다(위 셋) — 목적지 = `journalTimeline`(어느 주문인지 보기).
+  static const String plannedOrdersMissed = 'PLANNED_ORDERS_MISSED';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -318,7 +326,10 @@ abstract final class AlertCodes {
     viewerCommandHandlerFailed,
   };
 
-  /// 전량 47종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3 · 🆕 v1.53 +2).
+  /// 🆕 v1.62 빠진 주문 1종(01 §70 · 미결 515 ⓐ · 535 · 536 — 낸 곳 · 코드 · 한국 날 하나).
+  static const Set<String> missedOrders = <String>{plannedOrdersMissed};
+
+  /// 전량 48종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3 · 🆕 v1.53 +2 · 🆕 v1.62 +1).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -334,5 +345,6 @@ abstract final class AlertCodes {
     ...monthlyReport,
     ...backupUpload,
     ...viewerCommand,
+    ...missedOrders,
   };
 }

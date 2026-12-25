@@ -584,6 +584,47 @@ void main() {
       expect(await src().targetsFor(const TradeDate('2025-10-29')), isEmpty);
     });
 
+    test('🔴 R417 — 그날 다른 대상과 합쳐 낸 몫(`A+B@그날`)도 뺀다(같은 날 다시 돌면 두 번 낸다) · 다른 날 · 다른 종목은 아니다', () async {
+      void combined(String id, String day, String symbol, String decision) =>
+          db.execute(
+            'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+            "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, 'x', "
+            "?, 'KR', 'main', 'P0S_A', ?, ?, 'SELL', 'LIMIT', 5, 'SUBMITTED', 'c', 'x', 'LIVE')",
+            <Object?>[id, 'k$id', day, '$decision@$day', symbol],
+          );
+      Future<List<String>> ids() async => <String>[
+        for (final OrderTarget t in await src().targetsFor(
+          const TradeDate('2025-10-29'),
+        ))
+          t.logicalDecisionId,
+      ];
+      _position(db, 'P0S_POT', '133690', 4);
+      await enter();
+      const String leg = 'RISK-P0S_A-S-2025-10-24+SEAS-A-IN-2025-10-31';
+      combined('1', '2025-10-28', _a, leg);
+      combined('2', '2025-10-29', '000000', leg);
+      combined(
+        '3',
+        '2025-10-29',
+        _a,
+        'RISK-P0S_A-S-2025-10-24+XSEAS-A-IN-2025-10-31',
+      );
+      expect(await ids(), <String>[
+        'POT-LIQ-2025-10-31',
+        'SEAS-A-IN-2025-10-31',
+      ]);
+      // 순매매로 방향이 바뀌었어도(A 매수 몫 < 축소 매도) 그 몫은 이미 쓰였다.
+      combined('4', '2025-10-29', _a, leg);
+      expect(await ids(), <String>['POT-LIQ-2025-10-31']);
+      combined(
+        '5',
+        '2025-10-29',
+        '133690',
+        'POT-LIQ-2025-10-31+POT-SMA-2025-10-31',
+      );
+      expect(await ids(), isEmpty);
+    });
+
     test('POT 현금 = 청산 판정 날부터 SEAS-A-OUT 매도 + POT 매도 − POT 매수 · POT-LIQ · 청산 전 체결 제외', () async {
       await enter();
       int n = 0;
