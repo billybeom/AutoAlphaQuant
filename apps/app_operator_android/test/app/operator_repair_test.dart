@@ -5,6 +5,7 @@
 //    재대사를 못 하면 «잠시 뒤 다시»(다시 시도 · 코드 0) · 다른 정정 중 = «잠시 뒤 다시» · 저널 id = `JIV-<명령 id>`.
 // 🔴 엔진 판정의 갈래 전부는 data_sync · core 시험이 지킨다 — 여기는 조립(어느 원장 · 어느 세션 · 어떤 id · 어떤 결과)만.
 
+import 'dart:io';
 import 'dart:math';
 
 import 'package:app_operator_android/app/operator_pledge.dart';
@@ -26,6 +27,7 @@ import 'package:data_sync/data_sync.dart' show insertInterventionStep;
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
 
 import '../engine/support.dart';
 
@@ -35,6 +37,14 @@ class _Trusted implements TrustedClock {
   @override
   DateTime? trustedNowUtc() => at;
 }
+
+/// 서약 한 판을 적는다(첫 문장만 가른다).
+void writePledge(Database db, {required int version, required String first}) =>
+    db.execute(
+      'INSERT INTO pledge (pledge_id, version, sentence_1, sentence_2, sentence_3, written_at, decision_id) '
+      "VALUES (?, ?, ?, '둘째', '셋째', '2026-08-01T00:00:00.000Z', ?)",
+      <Object?>['PL-$version', version, first, 'D-PL-$version'],
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -437,5 +447,59 @@ void main() {
       (UiLevel.watch, null, true, RepairResultTexts.busy),
     );
     expect(await a.watch(busy.actionRunId).single, busy);
+  });
+
+  test('🔴 R418 — 실전 화면 = 2단계 서약 문장도 실전 장부에서(모의 장부의 옛 서약이 아니다)', () async {
+    final Database live = writeLiveMode(Directory(files.directory), clock);
+    writePledge(files.sim, version: 1, first: '모의 때 쓴 문장');
+    writePledge(live, version: 1, first: '모의 때 쓴 문장');
+    writePledge(live, version: 2, first: '실전에서 고친 문장');
+    live
+      ..execute(
+        'INSERT INTO ledger_diff (diff_id, pair, axis, authored_date, delta, delta_label, severity, origin_code, '
+        "status, detected_at, applicable) VALUES ('ld-a', 'CANON_BROKER', 'QUANTITY', '2027-01-13', "
+        '\'{"kind":"QTY","account":"pension","key":"133690","ledger":5,"broker":3,"candidates":["MANUAL_ORDER"]}\', '
+        "'133690 보유 5주 · 증권사 3주', 'BLOCKING', NULL, 'OPEN', '2027-01-13T22:05:00.000Z', 1)",
+      )
+      ..execute(
+        'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) '
+        "VALUES ('i-1', 'k-1', '2027-01-13T00:10:00.000Z', '2027-01-13', 'KR', 'pension', ?, 'D1', '133690', 'BUY', "
+        "'LIMIT', 5, 20000, 'FILLED', 'cfg', '2027-01-13T00:10:00.000Z', 'LIVE')",
+        <Object?>[P0sStrategyIds.sleeveB],
+      )
+      ..execute(
+        'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+        "VALUES ('o-1', 'i-1', '2027-01-13T00:10:00.000Z', 'FILLED')",
+      )
+      ..execute(
+        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
+        "VALUES ('ex-1', 'o-1', '2027-01-13T00:11:00.000Z', 5, 20000, 0, 0)",
+      );
+    insertInterventionStep(
+      live,
+      sessionId: 'x5:ld-a:1',
+      stage: 1,
+      atUtc: trusted.at!.subtract(const Duration(minutes: 5)),
+      outcome: InterventionOutcome.passed,
+    );
+    final OperatorRuntime r = rt(view: false)
+      ..view.value = OperatorView(
+        db: live,
+        flags: const FeatureFlags(
+          satelliteEnabled: false,
+          webViewerEnabled: false,
+          calendarEnabled: false,
+          runMode: RunMode.live,
+          operatingMode: OperatingMode.autoTrade,
+          configHash: '',
+        ),
+      );
+    final RepairWizardVm vm = await OperatorRepairWizardRepository(
+      r,
+      hasBody: (String _) => true,
+    ).watchRepair(targetId: 'ld-a').first;
+    expect(vm.stages[1].lines.first, '실전에서 고친 문장');
+    live.close();
   });
 }
