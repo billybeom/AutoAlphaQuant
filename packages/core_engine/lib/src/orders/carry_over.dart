@@ -1,14 +1,18 @@
 // 이월 — 일 마감 실효 수량을 다음 세션 대상으로(계절 밖 D6) · 계절 분할 진행(D8). 03 §5-3-1 v2.38 · §5-4 v2.38 ·
-// 04 §3-1 ③ ④ v2.38 · 설계 13 §8 R33 D6 · D8 · R39 T2~T4.
+// 04 §3-1 ③ ④ v2.38 · 설계 13 §8 R33 D6 · D8 · R39 T2~T4 · R417.
 //
 // 🔴 계절 밖(B · C · POT · 입금)은 첫 세션 포함 **총 3세션**까지 — 그래도 남으면 버리고 P1 · 다음 월말 판정이 흡수한다.
 //    지정가는 매일 다시 매긴다(초안기가 그날 시세로).
 // 🔴 계절 분할(`SEAS-A-IN` · `SEAS-A-OUT`)은 이월하지 않는다 — 다음 분할 날의 몫이 «앞날 계획 합 · 체결 합»으로 정해지고
 //    마지막 날 «목표 − 누적 체결»이 남은 것을 모은다(`splitDay`).
+// 🔴 🆕 R417(01 §8 미결 535 ⓑ) 상한은 «낸 날 수»가 아니라 **첫 집행일부터 센 세션**이다 — 가운데 하루를 놓쳐도 셋째 세션에는 다시 내고,
+//    넷째 세션으로 늘어나지는 않는다. 그래서 앞 세션 하나가 아니라 상한 안의 실효를 모두 본다([carryOverOn]).
+// 🔴 두 번 사지 않는다 — 뒷날 같은 몫을 이미 다시 냈거나(상태 무관) 새 월말 계획이 섰으면([ExpiredIntent.superseded]) 다시 내지 않는다.
 // 🔴 이월 의도도 NR-1 1~9 를 처음부터 탄다 — 결정 id = `{논리 id}@{다음 집행일}`(날마다 새 키).
 
 import 'package:domain_contracts/domain_contracts.dart';
 
+import '../calendar/exchange_calendar.dart';
 import '../risk/limits.dart';
 import 'order_draft.dart';
 import 'split_execution.dart';
@@ -26,7 +30,8 @@ class ExpiredIntent {
     required this.symbol,
     required this.side,
     required this.expiredQty,
-    required this.sessionsUsed,
+    required this.firstSession,
+    this.superseded = false,
   });
 
   /// 의도 id.
@@ -44,8 +49,12 @@ class ExpiredIntent {
   /// 실효 수량(주문 − 누적 체결 − 취소 확인).
   final int expiredQty;
 
-  /// 그 (논리 id · 전략 · 종목)에 의도를 낸 서로 다른 집행일 수(이번 날 포함).
-  final int sessionsUsed;
+  /// 🆕 R417 같은 결정([sharesDecision]) · 전략 · 종목의 첫 집행일(= 이월 상한의 기준).
+  final TradeDate firstSession;
+
+  /// 🆕 R417 이 실효를 갈음한 것이 있나 — 뒷날 같은 결정([sharesDecision]) · 전략 · 종목의 의도(상태 무관) · 뒷날 집행하는 새 월말 계획.
+  /// 🔴 참이면 다시 내지 않는다(그쪽이 남은 몫을 맡는다 — 또 내면 두 번 산다).
+  final bool superseded;
 
   /// 계절 분할 결정인가(이월하지 않는다 — 순매매 결합 id 의 한 조각이라도 계절이면 계절이다).
   bool get isSeasonal => logicalDecisionId
@@ -68,6 +77,14 @@ String logicalIdOf(String decisionId) {
   return decisionId.substring(0, at);
 }
 
+/// 🆕 R417 두 논리 id 가 같은 결정에서 나왔나 — 순매매 결합 id(`A+B`)는 한 조각이라도 겹치면 같다.
+///
+/// 🔴 결합 id 는 날마다 짝이 달라질 수 있다(어제 `A` · 오늘 `A+B`) — 글자가 같은지만 보면 어제 몫을 이미 다시 냈는데 모른다.
+bool sharesDecision(String logicalA, String logicalB) {
+  final Set<String> parts = logicalA.split('+').toSet();
+  return logicalB.split('+').any(parts.contains);
+}
+
 /// 이월 계획 결과.
 class CarryPlan {
   /// 결과를 만든다.
@@ -80,26 +97,29 @@ class CarryPlan {
   /// 다음 세션 대상(초안기 입력).
   final List<OrderTarget> targets;
 
-  /// 세션 상한을 다 써 버린 것(P1 · 다음 월말이 흡수).
+  /// 세션 상한이 지나 버린 것(P1 · 다음 월말이 흡수).
   final List<ExpiredIntent> dropped;
 
   /// 계절 분할 — 이월하지 않고 분할 규칙이 맡는다.
   final List<ExpiredIntent> seasonal;
 }
 
-/// 실효 → 다음 세션 대상(R39 T3 · 순수). [instruments] 에 없는 종목은 개별주(fail-closed).
+/// 실효 → 오늘 대상(R39 T3 · 순수). [instruments] 에 없는 종목은 개별주(fail-closed).
+///
+/// [oldestFirst] = 아직 상한 안인 가장 이른 첫 집행일(오늘이 상한째 세션인 것) — 그 앞에 시작한 것은 버린다.
 CarryPlan planCarryOver(
   Iterable<ExpiredIntent> expired, {
+  required TradeDate oldestFirst,
   Map<String, InstrumentKind> instruments = const <String, InstrumentKind>{},
 }) {
   final List<OrderTarget> targets = <OrderTarget>[];
   final List<ExpiredIntent> dropped = <ExpiredIntent>[];
   final List<ExpiredIntent> seasonal = <ExpiredIntent>[];
   for (final ExpiredIntent e in expired) {
-    if (e.expiredQty < 1) continue;
+    if (e.expiredQty < 1 || e.superseded) continue;
     if (e.isSeasonal) {
       seasonal.add(e);
-    } else if (e.sessionsUsed >= kCarrySessionLimit) {
+    } else if (e.firstSession.yyyyMmDd.compareTo(oldestFirst.yyyyMmDd) < 0) {
       dropped.add(e);
     } else {
       targets.add(
@@ -117,6 +137,23 @@ CarryPlan planCarryOver(
   return CarryPlan(targets: targets, dropped: dropped, seasonal: seasonal);
 }
 
+/// 🆕 R417 오늘([today])의 이월 — 상한 안의 앞 세션마다 실효를 모아 판정한다(하루를 놓쳐도 셋째 세션에 다시 낸다).
+///
+/// 🔵 같은 몫이 두 날에 실효됐으면 앞날 것은 [ExpiredIntent.superseded] 라 뒷날 것만 남는다.
+Future<CarryPlan> carryOverOn(
+  CarryLedger ledger, {
+  required TradeDate today,
+  required ExchangeCalendar kr,
+  Map<String, InstrumentKind> instruments = const <String, InstrumentKind>{},
+}) async => planCarryOver(
+  <ExpiredIntent>[
+    for (int back = kCarrySessionLimit - 1; back >= 1; back--)
+      ...await ledger.expiredIntents(kr.nthSessionBefore(today, back)),
+  ],
+  oldestFirst: kr.nthSessionBefore(today, kCarrySessionLimit - 1),
+  instruments: instruments,
+);
+
 /// 계절 분할의 앞날 진행(R39 T4) — 그 논리 id 의 앞 집행일 의도 수량 합 · 체결 합.
 class SplitProgress {
   /// 진행을 만든다.
@@ -131,7 +168,7 @@ class SplitProgress {
 
 /// 이월 원장 포트(R39 T2 · T4) — 구현 = data_sync `SqliteOrderLedger`.
 abstract interface class CarryLedger {
-  /// 그 집행일의 EXPIRED 의도(실효 수량 · 사용 세션 포함).
+  /// 그 집행일의 EXPIRED 의도(실효 수량 · 첫 집행일 · 갈음 여부 포함 — 🆕 R417).
   Future<List<ExpiredIntent>> expiredIntents(TradeDate tradeDate);
 
   /// [logicalDecisionId] 의 [before] 앞 집행일 진행.

@@ -13,6 +13,8 @@
 //    ([ResumeJob._planMissed] · 거래일 2일까지). 끝내 세우지 못하면 «제때 실행되지 않았다»(P1)를 말한다.
 // 🆕 R410(미결 518) — 지난 날 결과를 모르는 주문도 여기서 끝낸다: 접수 도중 멈춘 의도([ResumeJob._settleInterrupted]) · 번호는
 //    있는데 조회에 없던 주문([ResumeJob._recheckMissing]). 끝내지 않으면 R6 전제(UNKNOWN 0 · 잔류 0)가 영영 안 차 전 주문이 멈춘다.
+// 🆕 R417(미결 535 ⓐ · 536 · 539 · 515 ⓐ) — 조회에 없는 «번호 없는 주문»을 닫는 곳은 여기 하나다([ResumeJob._closeUnsent] · 지난 날
+//    주문을 다 적은 뒤 증권사 보유와 견준다) · 계획한 주문이 끝내 나가지 못했으면 한 번 말한다([ResumeJob._ordersMissed]).
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -37,6 +39,9 @@ import 'monthly_rebalance_job.dart'
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
+
+// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도의 사유(R410 · 🆕 R417 [ResumeJob._ordersMissed] 가 이 글로 찾는다).
+const String _kNeverSubmitted = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
 
 /// 재개 회차 보고.
 class ResumeJobReport implements DailyJobReport {
@@ -216,9 +221,16 @@ class ResumeJob {
       ...await _settleInterrupted(today),
       ...await _closePastDays(planned, today),
       ...await _recheckMissing(planned, today),
+      ...await _closeUnsent(planned, today),
     };
     final ResumeJobReport r = await _round(planned, today);
-    return r.withAlerts(<String>{...late, ...await _planMissed(today)});
+    final Set<String> missedPlan = await _planMissed(today);
+    // 🔴 맨 끝에 — 재개가 오늘 금액으로 다시 세운 계획이 남은 몫을 맡았으면 빠진 것이 아니다.
+    return r.withAlerts(<String>{
+      ...late,
+      ...missedPlan,
+      ...await _ordersMissed(today),
+    });
   }
 
   // 🆕 R410(01 §8 미결 518 · 13 §8 R410) — 지난 날 접수 도중 앱이 멈춰 남은 의도를 끝낸다.
@@ -233,10 +245,10 @@ class ResumeJob {
       today,
     )) {
       if (s == IntentStatus.submitting) {
-        await _ledger.markUnknown(id, 'SUBMIT_INTERRUPTED: 접수 도중 앱이 멈췄다');
+        await _ledger.markUnknown(id, kSubmitInterruptedMessage);
         alerts.add(AlertCodes.orderOutcomeUnknown);
       } else if (!_advisory) {
-        await _ledger.markSkipped(id, 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다');
+        await _ledger.markSkipped(id, _kNeverSubmitted);
       }
     }
     try {
@@ -256,6 +268,114 @@ class ResumeJob {
     }
     return alerts;
   }
+
+  // 🆕 R417(01 §8 미결 539 · 04 §3-3) — 지난 날 주문번호 없는 UNKNOWN 이 같은 날 두 번 조회에 없으면, 보유까지 견줘 닫는다(조건 = core
+  // `UnsentOrderCheck` · 번호 있는 주문과 같다). 닫지 못한 것(보유가 «샀다»고 말함)은 그대로 두고 P0 — 그동안 평가 · 같은 종목 주문은 멈춘다.
+  // 🔴 [_closePastDays] · [_recheckMissing] 뒤다 — 지난 날 체결을 다 적기 전에 견주면 장부 보유가 모자라 보인다.
+  Future<Set<String>> _closeUnsent(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async {
+    final DateTime now = _clock.nowUtc();
+    if (!(await _ledger.unknownIntents()).any(
+      (UnknownIntent i) =>
+          i.tradeDate.yyyyMmDd.compareTo(today.yyyyMmDd) < 0 &&
+          unknownMissStep(i.errorMessage, now) == UnknownMissStep.second,
+    )) {
+      return const <String>{};
+    }
+    final UnknownResolutionReport r = await resolveUnknownOrders(
+      ledger: _ledger,
+      brokers: _brokers,
+      nowUtc: now,
+      unsent: UnsentOrderCheck(
+        ledger: _ledger,
+        balances: _brokers,
+        accountByStrategy: _accountByStrategy,
+      ),
+    );
+    return <String>{
+      if (r.kept.isNotEmpty || r.ambiguous.isNotEmpty)
+        AlertCodes.orderOutcomeUnknown,
+      if (r.unavailable.isNotEmpty) AlertCodes.dataSourceDown,
+      // 그 사이 행이 돌아와 연결됐으면 체결까지 지금 적는다(대사보다 먼저).
+      if (r.resolutions.any((UnknownResolution x) => x is UnknownLinked))
+        ...await _closePastDays(planned, today),
+    };
+  }
+
+  // 🆕 R417(01 §8 미결 535 ⓐ · 536 · 03 §5-4) — 계획한 주문이 끝내 나가지 못했으면 말한다(P1 한 번): 이월 상한(3세션)까지 못 산 · 못 판
+  // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문. 낼 알림을 돌려준다.
+  //
+  // 🔴 새 월말 계획(재개 child 포함)이 서면 말하지 않는다 — 남은 차이를 그 계획이 셌다. 규칙이 알아서 다시 내는 것([_retriedByRule])도 같다.
+  // 🔴 한 번 = 빠진 것이 정해진 뒤(버림 = 상한 다음 세션 0시 KST · 그 의도를 마감한 때 가운데 늦은 쪽)에 재개 묶음이 이 코드를 낸 적이 없을 때.
+  //    원장에서 다시 세므로 알리기 전에 앱이 죽어도 다음 회차가 말한다.
+  Future<Set<String>> _ordersMissed(TradeDate today) async {
+    if (_advisory) return const <String>{};
+    final List<DateTime> since = <DateTime>[
+      for (final Row r in _db.select(
+        'SELECT decision_id, trade_date, status, order_type, updated_at FROM order_intents '
+        "WHERE (status = 'SKIPPED' AND error_message = ?) "
+        "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?)",
+        <Object?>[
+          _kNeverSubmitted,
+          kUnknownNotFoundPrefix.length,
+          kUnknownNotFoundPrefix,
+        ],
+      ))
+        if (!_retriedByRule(r) &&
+            !_ledger.replannedAfter(TradeDate(r['trade_date'] as String)))
+          DateTime.parse(r['updated_at'] as String),
+    ];
+    final TradeDate oldest = _kr.nthSessionBefore(
+      today,
+      kCarrySessionLimit - 1,
+    );
+    for (final TradeDate d in _ledger.expiredDaysBefore(today)) {
+      for (final ExpiredIntent e in planCarryOver(
+        await _ledger.expiredIntents(d),
+        oldestFirst: oldest,
+      ).dropped) {
+        final DateTime dropped = DateTime.parse(
+          '${_kr.nthSessionAfter(e.firstSession, kCarrySessionLimit).yyyyMmDd}T00:00:00Z',
+        ).subtract(const Duration(hours: 9));
+        final DateTime closed = DateTime.parse(
+          _db.select(
+                'SELECT updated_at FROM order_intents WHERE intent_id = ?',
+                <Object?>[e.intentId],
+              ).single['updated_at']
+              as String,
+        );
+        since.add(closed.isAfter(dropped) ? closed : dropped);
+      }
+    }
+    if (since.isEmpty) return const <String>{};
+    final DateTime? said = _db
+        .select(
+          'SELECT raised_at FROM alert_event WHERE code = ? AND source = ?',
+          <Object?>[AlertCodes.plannedOrdersMissed, kResumeAlertSource],
+        )
+        .map((Row r) => DateTime.parse(r['raised_at'] as String))
+        .fold<DateTime?>(
+          null,
+          (DateTime? a, DateTime b) => a == null || b.isAfter(a) ? b : a,
+        );
+    return since.any((DateTime t) => said == null || said.isBefore(t))
+        ? const <String>{AlertCodes.plannedOrdersMissed}
+        : const <String>{};
+  }
+
+  // 나가지 못했어도 규칙이 다시 내는 주문인가(결합 id = 조각 모두) — 계절 분할의 마지막 날 앞 몫(마지막 날이 «목표 − 누적 체결»을 시장가로
+  // 모두 낸다 · 03 §5-3-1) · 거부된 위험 축소 매도(`planTargetIssued` 가 거부를 «냄»으로 보지 않아 다음 세션에 다시 낸다 · R259 G-1).
+  static bool _retriedByRule(Row r) =>
+      logicalIdOf(r['decision_id'] as String)
+          .split('+')
+          .every(
+            (String p) => p.startsWith('SEAS-A-')
+                ? r['order_type'] != OrderTypes.market
+                : r['status'] == 'REJECTED' &&
+                      p.startsWith('RISK-${P0sStrategyIds.sleeveA}-'),
+          );
 
   // 🆕 R410 — 지난 날 «주문번호는 있는데 조회에 없던» 주문을 그 날짜로 다시 묻고 끝낸다(닫는 조건 = core `resolveMissingOrders`).
   Future<Set<String>> _recheckMissing(
@@ -579,10 +699,14 @@ class ResumeJob {
       haltReason: halt,
       flagReleased: released,
       reevaluationFailures: failures,
-      alerts: resumeBundleAlerts(
-        flagReleased: released,
-        unrecoverableGaps: _unrecoverableOf(id),
-      ),
+      alerts: <String>{
+        ...resumeBundleAlerts(
+          flagReleased: released,
+          unrecoverableGaps: _unrecoverableOf(id),
+        ),
+        // 🆕 R417(미결 515 ⓐ) — 오래 쉬어 그달 월말 계획을 다음 정기 회차로 넘겼다 = 그달 주문은 나가지 않는다.
+        if (store.deferredMonthlyPlan(id)) AlertCodes.plannedOrdersMissed,
+      },
     );
   }
 
@@ -629,7 +753,10 @@ class ResumeJob {
     if (step case ResumeItemDecided(:final ResumeItemJudgement judgement)
         when judgement.nextState == PlannedWorkState.superseded) {
       _apply(planned, item, judgement, today, why: '막힘');
-      return ResumeJobReport.idle;
+      // 🆕 R417(미결 515 ⓐ) — 그달 주문은 나가지 않는다(계획이 끝나므로 한 번만 온다).
+      return ResumeJobReport.idle.withAlerts(const <String>{
+        AlertCodes.plannedOrdersMissed,
+      });
     }
     if (step is! ResumeItemNeedsReevaluation ||
         _expiredOn(_kr.nthSessionBefore(today, 1)) ||
