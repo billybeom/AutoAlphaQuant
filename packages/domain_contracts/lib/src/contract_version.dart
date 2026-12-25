@@ -466,7 +466,12 @@
 //    🆕 tool/gen_v161_x1_keys_link_fixtures.py.
 //    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL · 뷰어 · 새 의존 · 수치 0 · 문(`kX1PlanOpenThrough` · `kX1EmergencyRestoreOpen`)은
 //    닫힌 그대로.
-const String contractVersion = '1.61.0';
+// 🆕 '1.62.0'(빠진 주문 알림 · 01 §70 · 13 §8 R417 · 발주자 위임 2026-11-14 — 권고대로 · K552~) — 미결 535 ⓐ · 536 · 515 ⓐ 한 창(계약 +
+//    core 등급 · 글자 + data_sync 발행 한 PR): `AlertCodes` +1 `PLANNED_ORDERS_MISSED`(잠정 P1 · 목적지 = 일지 · 48종) · 글자 둘을 실제와
+//    맞춤 — `STALE_ORDERS_HELD`(까닭이 «지난 주문» 하나가 아니다 · 미결 537 · 538) · `RESUME_COMPLETED`(«주문은 … 나갑니다» → 남아
+//    있으면) · 🆕 C-94 · 픽스처 426 → 426(신설 0 · 개정 2 = 그 두 글자 · 나머지 버전 줄만) — 🆕 tool/gen_v162_missed_orders_fixtures.py.
+//    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
+const String contractVersion = '1.62.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

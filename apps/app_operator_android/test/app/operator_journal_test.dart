@@ -5,6 +5,7 @@
 // 🆕 E11q-q4b — J-5 미해소 보드(등록 · 배지 링크가 선다 · UNKNOWN 이 풀리면 카드가 빠진다).
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:app_operator_android/app/operator_command_api.dart';
@@ -51,6 +52,14 @@ const DateRange _all = DateRange(
   from: TradeDate('2026-01-02'),
   to: TradeDate('2026-08-31'),
 );
+
+/// 서약 한 판을 적는다(첫 문장만 가른다).
+void writePledge(Database db, {required int version, required String first}) =>
+    db.execute(
+      'INSERT INTO pledge (pledge_id, version, sentence_1, sentence_2, sentence_3, written_at, decision_id) '
+      "VALUES (?, ?, ?, '둘째', '셋째', '2026-08-01T00:00:00.000Z', ?)",
+      <Object?>['PL-$version', version, first, 'D-PL-$version'],
+    );
 
 void main() {
   tearDownAll(deleteTempDirs);
@@ -605,5 +614,19 @@ void main() {
         emitsError(isA<StateError>()),
       );
     });
+  });
+
+  test('🔴 R418 — 실전 화면 = 서약도 실전 장부에서(모의 장부의 옛 서약이 아니다)', () async {
+    final Database live = writeLiveMode(Directory(files.directory), clock);
+    writePledge(files.sim, version: 1, first: '모의 때 쓴 문장');
+    writePledge(live, version: 1, first: '모의 때 쓴 문장');
+    writePledge(live, version: 2, first: '실전에서 고친 문장');
+    final OperatorRuntime r = OperatorRuntime(files: files, clock: clock)
+      ..view.value = _viewOf(live);
+    final JournalDraftFormSpec spec = await repo(r).draftFormSpec(
+      issueJournalDraftKey(purpose: 'DISCRETION', random: Random(8)),
+    );
+    expect(spec.pledgeLines.first, '실전에서 고친 문장');
+    live.close();
   });
 }

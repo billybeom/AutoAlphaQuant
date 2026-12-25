@@ -2,7 +2,9 @@
 //
 // 🔴 글자 = 엔진(표본 `m9/account_mapping*` 꼴) — 화면은 세지도 · 가리지도 · 고르지도 않는다.
 // 🔴 계좌 = 지금 엔진에 있는 것만 — 모의 계좌(모의 키 세트 · 금고) 한 행은 늘 싣는다(1행 이상 · K29) ·
-//    실전 계좌 별칭 = 지금 운영 설정(모의 개시 판)의 전략 → 계좌 별칭에서 — 번호 · 키 = 실전 키 세트 전이라 «등록 전».
+//    실전 계좌 별칭 = 지금 운영 설정(개시 판)의 전략 → 계좌 별칭에서 · 🆕 R423(미결 551) 번호 · 확인 = 그 별칭의 실전 키 세트
+//    (`kP0sLiveKeyKindOfAlias`)의 저장 여부와 마지막 조회 검증 기록(S02 와 같은 판정 `LiveCredentialFacts.status`) —
+//    저장 없음 · 세트를 모르는 별칭 = «등록 전» · 기록 없음 = «기록 없음»(확인됨으로 지어내지 않는다).
 // 🔴 번호 = 엔진 마스킹(`maskAccount` · 뒤 4 · SAF-906) · 원번호는 VM 에 싣지 않는다.
 // 🔴 슬리브 칸 = A · B · C(POT = A 행의 한 줄 · 4번째 칸 아님 · K20) · 운영 설정이 없으면(사람 값 P0-① 전) = «미지정».
 // 🔴 선택 · 전체 검증 버튼 = operator 동작 구현 전 + 실전 키 전 → 없음(누르면 실패하는 버튼을 만들지 않는다) · 잠김 = 생체 가드 전 → 없음.
@@ -20,9 +22,12 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate,
         UiLevel;
 
+import '../onboarding/credential_list.dart'
+    show LiveCredentialFacts, LiveCredentialStatus;
 import '../orders/order_draft.dart' show P0sStrategyIds;
 import '../security/secret_mask.dart' show maskAccount;
 import 'ledger_views.dart' show kstDateText;
+import 'live_keys.dart' show kP0sLiveKeyKindOfAlias;
 
 /// 계좌 화면 신선도(표본 93600초 = 26시간).
 const Duration kAccountMappingStaleAfter = Duration(hours: 26);
@@ -52,11 +57,24 @@ class PaperAccountFacts {
   final DateTime? verifiedAtUtc;
 }
 
+/// 🆕 R423 — 실전 계좌 사실(그 계좌의 실전 키 세트 · 금고의 계좌 번호).
+class LiveAccountFacts {
+  /// 사실을 만든다.
+  const LiveAccountFacts({required this.key, this.accountNo});
+
+  /// 실전 키 세트(저장 여부 · 마지막 조회 검증 = 실전 서버 잔고 조회).
+  final LiveCredentialFacts key;
+
+  /// 계좌 번호 8자리(저장 안 됨 = null · 🔴 VM 에는 가려서만 싣는다).
+  final String? accountNo;
+}
+
 /// 계좌 화면 사실.
 class AccountMappingFacts {
   /// 사실을 만든다.
   const AccountMappingFacts({
     required this.paper,
+    this.live = const <LiveAccountFacts>[],
     this.accountByStrategy,
     this.decidedByStrategy,
     this.accountLabels = const <String, String>{},
@@ -64,6 +82,9 @@ class AccountMappingFacts {
 
   /// 모의 계좌.
   final PaperAccountFacts paper;
+
+  /// 🆕 R423 — 실전 키 세트마다 하나(없는 세트 = «등록 전»).
+  final List<LiveAccountFacts> live;
 
   /// 지금 운영 설정(모의 개시 판)의 전략 → 계좌 별칭(없음 = 운영 설정 없음).
   final Map<String, String>? accountByStrategy;
@@ -107,6 +128,33 @@ AccountRow _paperRow(PaperAccountFacts p) {
   );
 }
 
+/// 🆕 R423 — 실전 계좌 한 행([a] 없음 = 그 별칭의 키 세트를 모른다 · 등록 전).
+AccountRow _liveRow(String label, LiveAccountFacts? a) {
+  final String? no = a?.accountNo;
+  final DateTime? at = a?.key.record?.lastVerifiedAtUtc;
+  final (String check, UiLevel level) = switch (a?.key.status) {
+    LiveCredentialStatus.rejected => (
+      at == null ? '실전 서버 잔고 확인 실패' : '실전 서버 잔고 확인 실패 ${_kstShort(at)}',
+      UiLevel.act,
+    ),
+    LiveCredentialStatus.verified when at != null => (
+      '실전 서버 잔고 확인 ${_kstShort(at)}',
+      UiLevel.ok,
+    ),
+    LiveCredentialStatus.verified ||
+    LiveCredentialStatus.unverified => ('실전 서버 잔고 확인 기록 없음', UiLevel.watch),
+    LiveCredentialStatus.notRegistered ||
+    null => ('실전 키 등록 전: 잔고를 확인할 수 없습니다', UiLevel.watch),
+  };
+  return AccountRow(
+    label: label,
+    kindLabel: label,
+    maskedNumberText: no == null ? '등록 전' : maskAccount(no),
+    checkText: check,
+    level: level,
+  );
+}
+
 const List<(String, String)> _sleeves = <(String, String)>[
   (P0sStrategyIds.sleeveA, '슬리브 A'),
   (P0sStrategyIds.sleeveB, '슬리브 B'),
@@ -122,6 +170,14 @@ AccountMappingVm accountMappingVmOf(
   final bool pending =
       f.accountByStrategy == null && f.decidedByStrategy != null;
   String labelOf(String alias) => f.accountLabels[alias] ?? alias;
+  LiveAccountFacts? liveOf(String alias) {
+    final String? kind = kP0sLiveKeyKindOfAlias[alias.trim()];
+    for (final LiveAccountFacts a in f.live) {
+      if (a.key.kind == kind) return a;
+    }
+    return null;
+  }
+
   final List<String> aliases = <String>[
     if (map != null)
       for (final (String id, String _) in _sleeves)
@@ -131,13 +187,7 @@ AccountMappingVm accountMappingVmOf(
   ];
   final List<AccountRow> accounts = <AccountRow>[
     for (final String alias in <String>{...aliases})
-      AccountRow(
-        label: labelOf(alias),
-        kindLabel: labelOf(alias),
-        maskedNumberText: '등록 전',
-        checkText: '실전 키 등록 전: 잔고를 확인할 수 없습니다',
-        level: UiLevel.watch,
-      ),
+      _liveRow(labelOf(alias), liveOf(alias)),
     _paperRow(f.paper),
   ];
   final List<SleeveMappingRow> mappings = <SleeveMappingRow>[

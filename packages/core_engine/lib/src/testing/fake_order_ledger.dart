@@ -252,6 +252,13 @@ class FakeOrderLedger implements OrderPathLedger {
       final String no = r.brokerOrderNo!;
       final String logical = logicalIdOf(r.row.decisionId);
       final int filled = recordedFills[no]?.quantity ?? 0;
+      final List<String> days = <String>[
+        for (final FakeIntentRecord o in records.values)
+          if (o.row.strategyId == r.row.strategyId &&
+              o.row.symbol == r.row.symbol &&
+              sharesDecision(logical, logicalIdOf(o.row.decisionId)))
+            o.row.tradeDate.yyyyMmDd,
+      ]..sort();
       out.add(
         ExpiredIntent(
           intentId: r.row.intentId,
@@ -260,11 +267,9 @@ class FakeOrderLedger implements OrderPathLedger {
           symbol: r.row.symbol,
           side: r.row.side,
           expiredQty: r.row.quantity - filled - (cancelConfirmed[no] ?? 0),
-          sessionsUsed: <TradeDate>{
-            for (final FakeIntentRecord o in records.values)
-              if (_sameLogical(o, logical, r.row.strategyId, r.row.symbol))
-                o.row.tradeDate,
-          }.length,
+          firstSession: TradeDate(days.first),
+          // 🔵 가짜에는 월말 계획 표가 없다 — 뒷날 의도만 본다(계획 갈음은 SQLite 시험이 본다).
+          superseded: days.last.compareTo(tradeDate.yyyyMmDd) > 0,
         ),
       );
     }
@@ -315,6 +320,16 @@ class FakeOrderLedger implements OrderPathLedger {
             createdAtUtc: r.createdAtUtc,
             errorMessage: r.errorMessage,
           ),
+    ];
+  }
+
+  @override
+  Future<List<String>> submittingOn(TradeDate day) async {
+    _enter('submittingOn');
+    return <String>[
+      for (final FakeIntentRecord r in records.values)
+        if (r.row.tradeDate == day && r.status == IntentStatus.submitting)
+          r.row.intentId,
     ];
   }
 

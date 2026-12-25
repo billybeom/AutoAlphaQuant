@@ -8,6 +8,8 @@ import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_view.dart';
 import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
+import 'package:broker_gateway/broker_gateway.dart'
+    show KisCredentials, KisEnvironment, KisKeySet, storeKisCredentials;
 import 'package:core_engine/core_engine.dart'
     show
         DeviceRiskFacts,
@@ -17,14 +19,19 @@ import 'package:core_engine/core_engine.dart'
         LeaseVerdict,
         RemoteCheck,
         RemoteCheckStatus,
+        SecretId,
+        SecretVaultError,
         watchdogCheckName;
 import 'package:core_engine/testing.dart'
     show FakeWatchdogRemote, MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
+        GithubArchiveRemote,
+        GithubArchiveRepoFile,
         HealthchecksError,
         HealthchecksErrorKind,
         ModeAxis,
+        SqliteCredentialRegistry,
         SqliteJobRunLog,
         SqliteModeStore,
         SqliteOnboardingProgressStore,
@@ -37,11 +44,13 @@ import 'package:domain_contracts/domain_contracts.dart'
         ConnectionRow,
         ConnectionTargetCodes,
         ConnectionsVm,
+        CredentialKindCodes,
         DeviceAccessVm,
         DeviceRiskItem,
         DeviceRiskVm,
         EngineWakeText,
         ExecPolicy,
+        FeatureFlags,
         LedgerFile,
         StepState,
         OperatingMode,
@@ -545,6 +554,150 @@ void main() {
       expect(got.length, n);
     },
   );
+
+  // ── 🆕 R423(미결 551) — 실전의 증권사 줄 · 원격 사본 · 기록 저장소 ──────────────────
+
+  test('🔴 R423(미결 551 ⓑ) — 실전 = 실전 키 세 벌의 기록(모의 키 기록을 보지 않는다) · 화면 원장의 기록이 바뀌면 다시 낸다', () async {
+    final MemorySecretVault vault = MemorySecretVault();
+    final OperatorRuntime r = OperatorRuntime(
+      files: files,
+      clock: clock,
+      vault: vault,
+      watchdogRemote: remote,
+    );
+    SqliteOnboardingProgressStore(
+      files.sim,
+      clock: clock,
+    ).record('o_02', StepState.verified);
+    final Database live = writeLiveMode(tempLedgerDir(), clock);
+    addTearDown(live.close);
+    r.view.value = OperatorView(
+      db: live,
+      flags: const FeatureFlags(
+        satelliteEnabled: false,
+        webViewerEnabled: false,
+        calendarEnabled: false,
+        runMode: RunMode.live,
+        operatingMode: OperatingMode.autoTrade,
+        configHash: 'cfg_test',
+      ),
+    );
+    for (final (KisKeySet set, String no, String product)
+        in <(KisKeySet, String, String)>[
+          (KisKeySet.live, '60000011', '01'),
+          (KisKeySet.isa, '60000022', '01'),
+          (KisKeySet.pension, '60000033', '22'),
+        ]) {
+      await storeKisCredentials(
+        vault,
+        set,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: 'PSTESTAPPKEY0000000000001',
+          appSecret: 'TESTSECRETVALUEabcdefghijklmnop9876',
+          accountNo: no,
+          productCode: product,
+        ),
+      );
+    }
+    void check(String kind, String ref) =>
+        SqliteCredentialRegistry(live, clock: clock).recordVerification(
+          alias: ref.replaceAll('.', '_'),
+          kind: kind,
+          keystoreRef: ref,
+          passed: true,
+        );
+    check(CredentialKindCodes.kisLive, 'kis.live');
+    check(CredentialKindCodes.kisIsa, 'kis.isa');
+    final List<ConnectionsVm> got = <ConnectionsVm>[];
+    final StreamSubscription<ConnectionsVm> sub = OperatorOpsStatusRepository(r)
+        .watchConnections()
+        .listen(got.add);
+    addTearDown(sub.cancel);
+    await until(() => got.isNotEmpty);
+    (String, String, String, UiLevel) kis() {
+      final ConnectionRow c = conn(got.last, ConnectionTargetCodes.brokerKis);
+      return (c.label, c.statusLabel, c.lastOkText, c.level);
+    }
+
+    expect(kis(), ('증권사 연결(실전)', '검증 기록 없음', '실전 키 3벌 중 2벌 통과', UiLevel.watch));
+    clock.now = clock.now.add(const Duration(minutes: 5));
+    check(CredentialKindCodes.kisPension, 'kis.pension');
+    await until(() => got.length > 1);
+    expect(kis(), ('증권사 연결(실전)', '정상', '12-22 09:30 검증 통과', UiLevel.ok));
+  });
+
+  test('🔴 R423(미결 551 ⓒ) — 원격 사본 · 기록 저장소 = 온보딩 확인 기록(o_07 · o_08) + 이 폰의 금고 · 저장소 이름 · 바깥 요청 0', () async {
+    final MemorySecretVault vault = MemorySecretVault();
+    final GithubArchiveRepoFile repo = GithubArchiveRepoFile(
+      '${tempLedgerDir().path}/repo.json',
+    );
+    final OperatorRuntime r = OperatorRuntime(
+      files: files,
+      clock: clock,
+      vault: vault,
+      watchdogRemote: remote,
+      githubArchiveRepo: repo,
+    );
+    final OperatorOpsStatusRepository ops = OperatorOpsStatusRepository(r);
+    Future<List<(String, String?)>> both() async {
+      final ConnectionsVm vm = await ops.connections();
+      return <(String, String?)>[
+        for (final String t in <String>[
+          ConnectionTargetCodes.supabase,
+          ConnectionTargetCodes.githubArchive,
+        ])
+          (conn(vm, t).statusLabel, conn(vm, t).lastOkText),
+      ];
+    }
+
+    expect(await both(), <(String, String?)>[
+      ('연결 안 됨', '연결한 적 없음'),
+      ('연결 안 됨', '연결한 적 없음'),
+    ]);
+    final SqliteOnboardingProgressStore progress =
+        SqliteOnboardingProgressStore(files.sim, clock: clock);
+    progress
+      ..record('o_07', StepState.verified)
+      ..record(
+        'o_08',
+        StepState.verified,
+        verifiedUntil: DateTime.utc(2027, 3, 1, 3),
+      );
+    // 기록만 있고 이 폰에 저장된 값이 없다(새 폰) — «연결됨»이라 하지 않는다.
+    expect(await both(), <(String, String?)>[
+      ('연결 안 됨', '12-22 09:30 확인 통과'),
+      ('연결 안 됨', '12-22 09:30 확인 통과'),
+    ]);
+    for (final String id in <String>[
+      'supabase.project_url',
+      'supabase.publishable_key',
+      'supabase.refresh_token',
+    ]) {
+      expect((await both()).first.$1, '연결 안 됨', reason: '$id 앞 = 셋이 다 있어야');
+      await vault.write(SecretId(id), 'TEST-$id');
+    }
+    await vault.write(GithubArchiveRemote.tokenId, 'TEST-TOKEN');
+    expect((await both()).last.$1, '연결 안 됨', reason: '저장소 이름이 아직 없다');
+    await repo.write('owner/records');
+    expect(await both(), <(String, String?)>[
+      ('연결됨', '12-22 09:30 확인 통과'),
+      ('연결됨', '12-22 09:30 확인 통과'),
+    ]);
+    expect(
+      conn(
+        await ops.connections(),
+        ConnectionTargetCodes.githubArchive,
+      ).detailLine,
+      '접근 토큰 만료 2027-03-01',
+    );
+    // 토큰 만료일이 지나면 «연결됨»이 아니다.
+    clock.now = DateTime.utc(2027, 3, 1, 3);
+    expect((await both()).last.$1, '토큰 만료');
+    // 금고를 못 열면 «연결 안 됨»으로 지어내지 않는다(R262).
+    vault.failReadsOf.add('supabase.refresh_token');
+    await expectLater(ops.connections(), throwsA(isA<SecretVaultError>()));
+  });
 
   // ── 🆕 R146 — S06 기기 · 접근 ──────────────────────────────────────────
 

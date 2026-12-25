@@ -3,7 +3,7 @@
 //
 // 정의: 「운영 앱 명령 소비(엔진 깨어남 · 명령만 당기는 주기 R362)의 보고 그 순간 알림 = `AlertCodes.viewerCommand` 둘
 //        (받지 못함 = 리스를 쥐었는데 명령 표를 구조적으로 못 읽음 / 처리 못 함 = 받은 명령 처리기가 던짐 — 할 일이 달라 둘)」.
-//   ① 판 · 표본(1.53.0 이상 · 416 이상 · 버전 줄만) ② 알림 둘(묶음 · 전량 47 · 사전 `alert_code` 하나 · 다른 묶음과 겹침 0)
+//   ① 판 · 표본(1.53.0 이상 · 416 이상 · 버전 줄만) ② 알림 둘(묶음 · 전량 47 이상 · 사전 `alert_code` 하나 · 다른 묶음과 겹침 0)
 //   ③ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core 등급 · 글자 + 운영 앱 발행 한 PR — 뷰어 · read_model_client · `ui_*` · DTO · 창구 · 라우트 0줄.
 
@@ -39,7 +39,7 @@ void main() {
       }
     });
 
-    test('C-85 ② 명령 소비 알림 둘 — 묶음 `viewerCommand` · 전량 47 · 사전 `alert_code` 하나 · 다른 묶음과 겹치지 않음', () {
+    test('C-85 ② 명령 소비 알림 둘 — 묶음 `viewerCommand` · 전량 47 이상 · 사전 `alert_code` 하나 · 다른 묶음과 겹치지 않음', () {
       expect(
         AlertCodes.viewerCommandPullBlocked,
         'VIEWER_COMMAND_PULL_BLOCKED',
@@ -52,7 +52,8 @@ void main() {
         AlertCodes.viewerCommandPullBlocked,
         AlertCodes.viewerCommandHandlerFailed,
       });
-      expect(AlertCodes.values, hasLength(47));
+      // 🔵 v1.62(01 §70) — 전량 수 고정 = 최신 창 시험(C-94 ②)만.
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(47));
       expect(AlertCodes.values, containsAll(AlertCodes.viewerCommand));
       for (final String c in AlertCodes.viewerCommand) {
         // 알림 사전 하나에만 — 명령 거부(`CommandContextRejectCodes`) · 결과 줄 축과 글자가 다르다(C-82 ②).
@@ -69,7 +70,6 @@ void main() {
         isEmpty,
       );
       final String src = _lib('labels/alert_codes.dart');
-      expect(src, contains('47종'));
       expect(src, contains('01 §61'));
       expect(src, contains('낸 곳 · 코드 · 한국 날 하나'));
     });

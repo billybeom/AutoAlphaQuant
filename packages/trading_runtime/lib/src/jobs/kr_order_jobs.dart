@@ -167,6 +167,15 @@ class _DayEndUnconfirmed implements Exception {
       '마감 체결 조회 실패 — 계좌 $accounts곳 · 주문은 열린 채로 두고 다음 회차가 다시 묻는다';
 }
 
+/// 🆕 R417(01 §8 미결 537) — 앞서 낸 주문의 체결을 아직 모른다: 이 상태로 배치를 이어 가면 방금 산 돈이 하루 손실로 보여 남은 주문이 모두
+/// 거부된다(거부 = 그 달 계획에서 빠진다) → 내지 않고 회차를 실패로 끝낸다(발주 상한 전 다음 깨어남이 다시 돈다).
+class _EarlierOrdersUnread implements Exception {
+  const _EarlierOrdersUnread();
+
+  @override
+  String toString() => '앞서 낸 주문의 체결을 확인하지 못함 — 남은 주문을 미루고 다음 회차가 다시 낸다';
+}
+
 /// 🆕 R397 — 2.5단계(04 §3-1 ④)만 넓힌 원장: 지난 날 결과를 아직 모르는 주문이 있는 (시장 · 종목 · 전략)도 «미해소»로 답한다.
 /// 나머지는 그대로 넘긴다(쓰기 포함).
 class _UnsettledPastDays implements OrderLedger {
@@ -382,6 +391,23 @@ class KrOrderJobs {
         (i.market, i.symbol, i.strategyId),
   };
 
+  /// 🆕 R417 — 오늘 냈는데 결과를 모르는 주문이 실제로는 체결됐을 수 있나(증권사 보유가 장부와 다르다 · 잔고를 못 읽었다).
+  Future<bool> _boughtUnseen(TradeDate today) async {
+    final UnsentOrderCheck check = UnsentOrderCheck(
+      ledger: ledger,
+      balances: brokers,
+      accountByStrategy: config.draft.accountByStrategy,
+    );
+    for (final UnknownIntent i in await ledger.unknownIntents()) {
+      if (i.tradeDate == today &&
+          await check.verdict(i.account, i.symbol, i.side) !=
+              UnsentVerdict.unsent) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// 오전 배치(09:10 · R42 S4).
   Future<JobRun<KrOrderOpenReport>>
   runOpen() => _run<KrOrderOpenReport>(KrJobs.order, (TradeDate today) async {
@@ -397,13 +423,34 @@ class KrOrderJobs {
         note: why,
       );
     }
+    // 🆕 R417(미결 537) — 배치 도중 앱이 죽어 같은 날 다시 도는 회차: 앞서 낸 주문부터 확인하고 적는다(결과 모름 → 연결 → 체결).
+    // 안 적으면 돈은 줄었는데 보유가 없어 하루 손실 한도에 걸린다. 오늘 낸 것이 없으면(평소) 브로커 호출 0.
+    for (final String id in await ledger.submittingOn(today)) {
+      await ledger.markUnknown(id, kSubmitInterruptedMessage);
+    }
     final UnknownResolutionReport unknowns = await resolveUnknownOrders(
       ledger: ledger,
       brokers: brokers,
       nowUtc: now,
     );
-    final CarryPlan carry = planCarryOver(
-      await ledger.expiredIntents(kr.nthSessionBefore(today, 1)),
+    final FillSyncReport earlier = await runFillSync(
+      ledger: ledger,
+      brokers: brokers,
+      tradeDate: today,
+      nowUtc: now,
+      dayEnd: false,
+      costs: config.fillCosts,
+    );
+    // 🔴 오늘 낸 주문의 결과를 아직 모르면 이 회차가 말한다 — 앞 회차는 알리기 전에 끊겼고, 내일 재개에게는 «접수 도중»이 아니라 그냥 UNKNOWN 이다.
+    final bool unsure =
+        unknowns.ambiguous.isNotEmpty ||
+        (await ledger.unknownIntents()).any(
+          (UnknownIntent i) => i.tradeDate == today,
+        );
+    final CarryPlan carry = await carryOverOn(
+      ledger,
+      today: today,
+      kr: kr,
       instruments: config.instruments,
     );
     final List<OrderTarget> all = <OrderTarget>[
@@ -426,6 +473,15 @@ class KrOrderJobs {
       holdings: holdings,
       config: config.draft,
     );
+    if (draft.drafts.isNotEmpty &&
+        (earlier.unavailableAccounts.isNotEmpty ||
+            await _boughtUnseen(today))) {
+      await alerts.emit(checkOf(KrJobs.order), <String>{
+        AlertCodes.staleOrdersHeld,
+        if (unsure) AlertCodes.orderOutcomeUnknown,
+      });
+      throw const _EarlierOrdersUnread();
+    }
     final BatchOutcome batch = await runOrderBatch(
       draft.drafts,
       brokers: brokers,
@@ -453,8 +509,10 @@ class KrOrderJobs {
       ),
       alerts: <String>{
         ...batch.alertCodes,
+        // 🆕 R417(미결 538 · 04 §3-1 ③-5 «배치를 막고 P1») — 계좌를 못 읽었거나 지난 날 주문이 보여 통째로 보류한 계좌가 있다.
+        if (batch.held.isNotEmpty) AlertCodes.staleOrdersHeld,
         ...recon.alertCodes,
-        if (unknowns.ambiguous.isNotEmpty) AlertCodes.orderOutcomeUnknown,
+        if (unsure) AlertCodes.orderOutcomeUnknown,
       },
       note:
           '초안 ${draft.drafts.length} · 이월 ${carry.targets.length} · 버림 ${carry.dropped.length} · 대사 ${recon.action.code}'

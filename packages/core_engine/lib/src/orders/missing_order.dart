@@ -17,6 +17,7 @@ import 'fills.dart';
 import 'order_ports.dart';
 import 'reconcile.dart';
 import 'unknown_resolution.dart';
+import 'unsent_check.dart';
 
 /// 주문번호가 있는 UNKNOWN 의도 하나.
 class MissingOrder {
@@ -32,12 +33,9 @@ class MissingOrder {
 
 /// 끝내는 데 쓰는 원장 포트 — 구현 = data_sync `SqliteOrderLedger`.
 abstract interface class MissingOrderLedger
-    implements FillLedger, UnknownLedger, ReconLedger {
+    implements FillLedger, UnknownLedger, ReconLedger, UnsentOrderLedger {
   /// 집행일이 [before] 앞이고 브로커 주문이 있는 UNKNOWN 의도(집행일 · 예약 차례).
   Future<List<MissingOrder>> missingOrders(TradeDate before);
-
-  /// 그 계좌 · 종목에 [side] 의 **반대** 방향이고 결과를 아직 모르는 주문이 있나(SUBMITTING · SUBMITTED · PARTIAL · UNKNOWN · 날 무관).
-  Future<bool> oppositeUnsettled(String account, String symbol, OrderSide side);
 
   /// 닫기 — 브로커 주문이 있는 UNKNOWN → REJECTED(`UNKNOWN_NOT_FOUND: …`).
   Future<void> rejectMissing(String intentId, String message);
@@ -89,7 +87,11 @@ Future<MissingOrderReport> resolveMissingOrders({
   final Set<String> unavailable = <String>{};
   final Map<(String, TradeDate), List<DailyFillRow>?> rowsOf =
       <(String, TradeDate), List<DailyFillRow>?>{};
-  final Map<String, Map<String, int>?> heldAt = <String, Map<String, int>?>{};
+  final UnsentOrderCheck unsent = UnsentOrderCheck(
+    ledger: ledger,
+    balances: balances,
+    accountByStrategy: accountByStrategy,
+  );
 
   Future<List<DailyFillRow>?> rowsFor(OpenIntent it) async {
     final (String, TradeDate) key = (it.account, it.tradeDate);
@@ -98,15 +100,6 @@ Future<MissingOrderReport> resolveMissingOrders({
       return rowsOf[key] = await brokers[it.account]!.dailyFills(it.tradeDate);
     } on Object {
       return rowsOf[key] = null;
-    }
-  }
-
-  Future<Map<String, int>?> brokerHoldings(String account) async {
-    if (heldAt.containsKey(account)) return heldAt[account];
-    try {
-      return heldAt[account] = (await balances[account]!.balance()).holdings;
-    } on Object {
-      return heldAt[account] = null;
     }
   }
 
@@ -157,25 +150,13 @@ Future<MissingOrderReport> resolveMissingOrders({
       case UnknownMissStep.second:
         break;
     }
-    if ((recorded?.quantity ?? 0) > 0 ||
-        await ledger.oppositeUnsettled(it.account, it.symbol, it.side)) {
-      kept.add(it);
-      continue;
-    }
-    final Map<String, int>? atBroker = await brokerHoldings(it.account);
-    if (atBroker == null) {
-      unavailable.add(it.account);
-      continue;
-    }
-    int inLedger = 0;
-    for (final LedgerHolding h in await ledger.krHoldings()) {
-      if (h.symbol == it.symbol &&
-          accountByStrategy[h.strategyId] == it.account) {
-        inLedger += h.quantity;
-      }
-    }
-    if (inLedger != (atBroker[it.symbol] ?? 0)) {
-      kept.add(it);
+    final UnsentVerdict v = (recorded?.quantity ?? 0) > 0
+        ? UnsentVerdict.contradicted
+        : await unsent.verdict(it.account, it.symbol, it.side);
+    if (v != UnsentVerdict.unsent) {
+      v == UnsentVerdict.unreadable
+          ? unavailable.add(it.account)
+          : kept.add(it);
       continue;
     }
     await ledger.rejectMissing(

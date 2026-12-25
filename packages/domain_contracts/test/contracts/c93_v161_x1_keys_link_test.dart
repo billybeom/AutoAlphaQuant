@@ -38,10 +38,11 @@ const List<String> _recoveries = <String>[
 
 void main() {
   group('C-93 계약 v1.61 (01 §69)', () {
-    test('C-93 ① 판 · 표본 — 1.61.0 · 426(신설 1) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.61.0');
-      expect(FixturePaths.all, hasLength(426));
-      expect(allFixtureFilesOnDisk(), hasLength(426));
+    // 🔵 v1.62(01 §70) — 판 글자 · 수 고정 = 최신 창 시험(C-94 ①)만.
+    test('C-93 ① 판 · 표본 — 1.61.0 이상 · 426 이상(신설 1) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.61.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(426));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       expect(FixturePaths.all, contains(FixturePaths.x1RecoveryKeysMissing));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =

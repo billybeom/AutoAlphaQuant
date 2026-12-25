@@ -1071,10 +1071,10 @@ class _Phone {
 
 /// 02-01 에 나가야 하는 주문 넷 — «날 계좌 종목 방향 수량 지정가».
 ///
-/// 손셈: 그날 연습 가격 0085P0 10,650 · 411060 26,630 · 133690 159,780(지정가 = +0.5%). 일반 627 × 10,700 + 32 × 26,760 =
-/// 7,565,220 ≤ 7,600,000 · 연금 6 × 160,575 + 10 × 26,760 = 1,231,050(총액 2천만의 7% 안).
+/// 손셈: 그날 연습 가격 0085P0 10,650 · 411060 26,630 · 133690 159,780(지정가 = +0.5%). 일반 629 × 10,700 + 32 × 26,760 =
+/// 7,586,620 ≤ 7,600,000(비례로 줄이면 627 · 32 → 남은 돈으로 채권 두 주 더 · R417) · 연금 6 × 160,575 + 10 × 26,760 = 1,231,050(총액 2천만의 7% 안).
 const List<String> _firstBooked = <String>[
-  '2027-02-01 general 0085P0 BUY 627 10700',
+  '2027-02-01 general 0085P0 BUY 629 10700',
   '2027-02-01 general 411060 BUY 32 26760',
   '2027-02-01 pension 133690 BUY 6 160575',
   '2027-02-01 pension 411060 BUY 10 26760',
@@ -1082,7 +1082,7 @@ const List<String> _firstBooked = <String>[
 
 /// 하루 늦어 02-02 에 그날 가격으로 다시 계산한 주문 넷.
 const List<String> _nextDayBooked = <String>[
-  '2027-02-02 general 0085P0 BUY 624 10750',
+  '2027-02-02 general 0085P0 BUY 626 10750',
   '2027-02-02 general 411060 BUY 32 26875',
   '2027-02-02 pension 133690 BUY 6 161280',
   '2027-02-02 pension 411060 BUY 10 26875',
@@ -1293,14 +1293,14 @@ void main() {
       expect(p.holdings(), p.kis.holdings);
       expect(p.recons(), everyElement('MATCHED'));
       expect(p.flags(), isEmpty);
-      // 마감 평가의 현금 = 세 계좌 예수금 합(20,000,000 − 7,565,220 − 1,231,050).
+      // 마감 평가의 현금 = 세 계좌 예수금 합(20,000,000 − 7,586,620 − 1,231,050).
       final Row e = p
           .q('SELECT * FROM equity_snapshot ORDER BY trade_date')
           .last;
       expect(e['trade_date'], '2027-02-02');
       expect(
         (e['total_equity']! as double) - (e['positions_value']! as double),
-        11203730,
+        11182330,
       );
       expect(p.journal(from: '2027-02-01'), <String, String>{
         '02-01': _tradingDay.replaceFirst('us_data+', 'monthly_rebalance+'),
@@ -1365,13 +1365,13 @@ void main() {
       expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
       final DepositPlan plan = await p.previewDeposit(5000000);
       expect(plan.asOfTradeDate.yyyyMmDd, '2027-01-29');
-      expect(p.brokerCash, Decimal.fromInt(11203730));
+      expect(p.brokerCash, Decimal.fromInt(11182330));
       // 저녁 평가 전에는 원장이 적은 수수료(0.015%)까지 뺀다 — 가짜 증권사는 수수료를 떼지 않는다.
       final Decimal fee = <Decimal>[
         for (final Row r in p.q('SELECT commission + tax AS f FROM executions'))
           Decimal.parse('${r['f']}'),
       ].fold(Decimal.zero, (Decimal a, Decimal b) => a + b);
-      expect(fee, Decimal.parse('1319.4405'));
+      expect(fee, Decimal.parse('1322.6505'));
       expect(p.cashSeenBy(plan), p.brokerCash - fee);
       // 그날 넣고 그날 등록 = 그날 평가가 처음 담는다.
       p.payIn(plan);
@@ -1625,15 +1625,16 @@ void main() {
     }, timeout: Timeout.none);
   });
 
-  test('🔴 일부만 체결되면 남은 수량만 다음 날 나간다(627 = 400 + 227)', () async {
+  test('🔴 일부만 체결되면 남은 수량만 · 남은 돈 안에서 다음 날 나간다(629 → 400 + 228)', () async {
     final _Phone p = await launched();
-    p.kis.cap = (_KisOrder o) => o.qty == 627 ? 400 : o.qty;
+    p.kis.cap = (_KisOrder o) => o.qty == 629 ? 400 : o.qty;
     await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
     expect(p.kis.booked, <String>[
       ..._firstBooked,
-      '2027-02-02 general 0085P0 BUY 227 10750',
+      // 남은 229주 — 값이 올라(10,700 → 10,750) 남은 2,463,680원으로는 228주까지다.
+      '2027-02-02 general 0085P0 BUY 228 10750',
     ]);
-    expect(p.holdings()['general 0085P0'], 627);
+    expect(p.holdings()['general 0085P0'], 628);
     expect(p.holdings(), p.kis.holdings);
     expect(p.flags(), isEmpty);
   }, timeout: Timeout.none);

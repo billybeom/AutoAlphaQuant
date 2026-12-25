@@ -48,6 +48,7 @@ SettingsHomeVm _vm({
   bool contributionGiven = true,
   bool config = true,
   RuleChangeGateVm? ruleChange,
+  bool? observing,
   bool Function(String) hasBody = _onlyS02,
 }) => settingsHomeVmOf(
   SettingsHomeFacts(
@@ -57,6 +58,7 @@ SettingsHomeVm _vm({
     contribution: contributionGiven ? (contribution ?? _contribution) : null,
     opsConfigReady: config,
     ruleChange: ruleChange,
+    observing: observing,
     hasBody: hasBody,
   ),
   nowUtc: _now,
@@ -121,7 +123,11 @@ void main() {
 
   test('🔴 상태 칩 — 실전 = 골든벡터 셀프테스트 원천 없음 → «판정 보류» WATCH(«통과»를 지어내지 않는다)', () {
     expect(
-      settingsStatusChipOf(RunMode.live, OperatingMode.autoTrade),
+      settingsStatusChipOf(
+        RunMode.live,
+        OperatingMode.autoTrade,
+        observing: false,
+      ),
       const EngineStatusChip(
         label: '실전 · 자동 주문 중 · 계산 검사 판정 보류',
         level: UiLevel.watch,
@@ -132,6 +138,53 @@ void main() {
       '실전 · 투자 안내 · 계산 검사 판정 보류',
     );
   });
+
+  test('🔴 R423(미결 552) — 실전 관찰 중 = 칩 · 운용 관리 카드 «실전 · 관찰 중»(표본 `operations_live_observe` 와 같은 앞머리)', () {
+    final String fixture =
+        (_row('operations_live_observe')['status_chip']!
+                as Map<String, Object?>)['label']!
+            as String;
+    for (final OperatingMode op in OperatingMode.values) {
+      final EngineStatusChip chip = settingsStatusChipOf(
+        RunMode.live,
+        op,
+        observing: true,
+        promotionLabel: '정상 거래일 1/2',
+      );
+      expect(chip.label, '실전 · 관찰 중 · 계산 검사 판정 보류', reason: op.name);
+      expect(fixture, startsWith('실전 · 관찰 중 · '));
+      expect((chip.level, chip.promotionLabel), (UiLevel.watch, '정상 거래일 1/2'));
+      expect(
+        settingsOperationsLabelOf(RunMode.live, op, observing: true),
+        '실전 · 관찰 중',
+      );
+    }
+    final SettingsHomeVm vm = _vm(run: RunMode.live, observing: true);
+    expect(vm.statusChip.label, '실전 · 관찰 중 · 계산 검사 판정 보류');
+    expect(_card(vm, SettingsCardCodes.operations).statusLabel, '실전 · 관찰 중');
+  });
+
+  test(
+    '🔴 R423 — 관찰인지 모름 = 운영 방식만 «자동 매매»(«자동 주문 중»으로 지어내지 않는다) · 모의 = 관찰이 없다',
+    () {
+      expect(
+        settingsStatusChipOf(RunMode.live, OperatingMode.autoTrade).label,
+        '실전 · 자동 매매 · 계산 검사 판정 보류',
+      );
+      expect(
+        settingsOperationsLabelOf(RunMode.live, OperatingMode.autoTrade),
+        '실전 · 자동 매매',
+      );
+      expect(
+        settingsStatusChipOf(
+          RunMode.simInternal,
+          OperatingMode.autoTrade,
+          observing: true,
+        ),
+        settingsStatusChipOf(RunMode.simInternal, OperatingMode.autoTrade),
+      );
+    },
+  );
 
   test(
     '🔴 S02 만 등록 = 운영(키 · 운용 · 월 납입) + 규칙(전략) · 링크 = 키만 · 일반 묶음 = 빈 묶음이라 뺀다',
@@ -590,7 +643,11 @@ void main() {
       '모의 · 투자 안내',
     );
     expect(
-      settingsOperationsLabelOf(RunMode.live, OperatingMode.autoTrade),
+      settingsOperationsLabelOf(
+        RunMode.live,
+        OperatingMode.autoTrade,
+        observing: false,
+      ),
       '실전 · 자동 주문 중',
     );
     expect(
