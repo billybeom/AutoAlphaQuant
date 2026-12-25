@@ -1873,6 +1873,70 @@ void main() {
       expect(await session('2026-08-05'), isEmpty);
     });
 
+    group('🆕 R424(미결 529) — 브로커를 부르기 전에 멈춘 A 축소 매도는 다음 세션에 다시 낸다', () {
+      Future<List<String>> secondDay(String status, String? error) async {
+        await planWith(<OrderTarget>[
+          sleeveACapTrim(
+            symbol: '0085P0',
+            heldShares: 7,
+            capA: 0.5,
+            judgmentDate: _me,
+          )!,
+          target(
+            'C-REBAL-2026-07-31',
+            P0sStrategyIds.sleeveC,
+            '0085P1',
+            OrderSide.buy,
+            const ShareSizing(3),
+          ),
+        ]);
+        expect(
+          await session('2026-08-03', status: status, error: error),
+          hasLength(2),
+        );
+        return <String>[
+          for (final OrderIntentDraft x in await session('2026-08-04'))
+            x.decisionId,
+        ];
+      }
+
+      for (final String error in <String>[
+        kNeverSubmittedMessage,
+        'KILL_SWITCH',
+        kLeaseInvalidCode,
+      ]) {
+        test('🔴 SKIPPED «$error» = 다시(축소 하나만 · 다른 대상은 지금처럼 «냄»)', () async {
+          expect(await secondDay('SKIPPED', error), <String>[
+            'RISK-P0S_A-0085P0-2026-07-31@2026-08-04',
+          ]);
+        });
+      }
+
+      for (final (String status, String? error) in <(String, String?)>[
+        ('SKIPPED', 'DRY_RUN'),
+        ('SKIPPED', 'SAF-104: 축소 후 0주(SAF-402)'),
+        ('SKIPPED', null),
+        ('RESERVED', null),
+        ('SUBMITTING', null),
+        ('UNKNOWN', 'SUBMIT_INTERRUPTED: 접수 도중에 앱이 멈췄다'),
+        ('SUBMITTED', null),
+        ('EXPIRED', null),
+        ('FILLED', null),
+      ]) {
+        test('🔴 $status «$error» = 다시 내지 않는다(두 번 팔지 않는다)', () async {
+          expect(await secondDay(status, error), isEmpty);
+        });
+      }
+
+      test('다시 낸 것이 나갔으면 거기서 끝난다(셋째 날 0)', () async {
+        expect(
+          await secondDay('SKIPPED', kNeverSubmittedMessage),
+          hasLength(1),
+        );
+        expect(await session('2026-08-05'), isEmpty);
+      });
+    });
+
     group('🆕 R384(미결 488) — 막혀서 한 건도 못 나간 계획은 끝난 것이 아니다', () {
       Future<void> twoBuys() => planWith(<OrderTarget>[
         target(

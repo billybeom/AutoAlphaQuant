@@ -7,6 +7,8 @@ import 'package:app_operator_android/engine/account_types.dart';
 import 'package:app_operator_android/engine/data_job_runners.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
+import 'package:app_operator_android/engine/ledger_job_runners.dart'
+    show judgeMissedSeasonalA;
 import 'package:app_operator_android/engine/order_job_runners.dart';
 import 'package:broker_gateway/broker_gateway.dart' show KisPrice;
 import 'package:core_engine/core_engine.dart'
@@ -42,6 +44,7 @@ import 'package:data_sync/data_sync.dart'
         OfrClient,
         OpsConfigCodes,
         OpsConfigUnavailable,
+        SeasonalAJob,
         SeedFile,
         SqliteAlertSink,
         SqliteConfigVersionStore,
@@ -418,6 +421,75 @@ void main() {
       files.sim.select("SELECT 1 FROM alert_event WHERE source = 'RESUME'"),
       isEmpty,
     );
+  });
+
+  group('🔴 R424(미결 513) — 놓친 계절 판정을 주문 잡의 재개가 다시 본다', () {
+    /// 판정 전날까지 돌던 원장(계절 판정만 놓침).
+    Future<void> missed() async {
+      openSim();
+      await log.record(
+        JobRunEntry(
+          rid: 'rid-snap-1026',
+          checkName: 'sim-auto-equity_snapshot',
+          sessionDay: const TradeDate('2027-10-26'),
+          startedAtUtc: DateTime.utc(2027, 10, 26, 11, 30),
+          finishedAtUtc: DateTime.utc(2027, 10, 26, 11, 31),
+          status: JobRunStatus.success,
+        ),
+      );
+    }
+
+    List<String> said() => <String>[
+      for (final Row r in files.sim.select(
+        "SELECT source, code, level FROM alert_event WHERE source LIKE '%seasonal_a' ORDER BY code",
+      ))
+        r.values.join(' '),
+    ];
+
+    test('시세가 아직 없으면 = 시세 알림(계절 판정의 이름) · 그 회차의 주문은 막지 않는다', () async {
+      await missed();
+      clock.now = kst(2027, 10, 27, 9, 15);
+      final JobRun<Object?> r = await run('kr_order', '2027-10-27');
+      expect(r.status, JobStatus.success, reason: '${r.error}');
+      expect(said(), <String>['sim-auto-seasonal_a DATA_SOURCE_DOWN P1']);
+    });
+
+    test('다른 까닭의 실패 = «제때 실행되지 않았다» · 던지지 않는다(그 회차의 주문을 막지 않는다)', () async {
+      await missed();
+      clock.now = kst(2027, 10, 27, 9, 15);
+      await judgeMissedSeasonalA(
+        ctx(),
+        SeasonalAJob(
+          files.sim,
+          mode: RunMode.simInternal,
+          kr: cals.kr,
+          clock: clock,
+          cash: <String, FakeOrderBroker>{'general': FakeOrderBroker()},
+          holdings: () async => throw StateError('보유 조회 실패(시험)'),
+          aSymbol: cfg.aSymbol,
+          configHash: cfg.configHash,
+        ),
+        const TradeDate('2027-10-27'),
+        ordering: true,
+      );
+      expect(said(), <String>['sim-auto-seasonal_a WATCHDOG_LATE P1']);
+    });
+
+    test('판정 날 아침의 대사(07:05) · 15:45 마감은 보지 않는다', () async {
+      await missed();
+      clock.now = kst(2027, 10, 27, 7, 10);
+      await run('daily_reconcile', '2027-10-27');
+      clock.now = kst(2027, 10, 27, 15, 50);
+      await run('kr_order_close', '2027-10-27');
+      expect(said(), isEmpty);
+    });
+
+    test('다음 날 아침의 대사(07:05)가 본다', () async {
+      await missed();
+      clock.now = kst(2027, 10, 28, 7, 10);
+      await run('daily_reconcile', '2027-10-28');
+      expect(said(), <String>['sim-auto-seasonal_a DATA_SOURCE_DOWN P1']);
+    });
   });
 
   test('kr_order_close = 마감 확인 성공', () async {

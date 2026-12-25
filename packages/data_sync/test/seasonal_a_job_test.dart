@@ -79,6 +79,29 @@ class _Progress implements CarryLedger {
   }
 }
 
+/// 부른 차례를 적고 [onKr] 로 원장을 채우는 가짜.
+class _Refill implements PlanDataRefill {
+  _Refill([this.onKr]);
+
+  final void Function()? onKr;
+  final List<String> calls = <String>[];
+
+  @override
+  Future<void> kr() async {
+    calls.add('kr');
+    onKr?.call();
+  }
+
+  @override
+  Future<void> us() async => calls.add('us');
+}
+
+/// 현금을 못 읽는 브로커.
+class _NoCash extends FakeOrderBroker {
+  @override
+  Future<Decimal> orderableCashKrw() async => throw StateError('응답 없음');
+}
+
 void main() {
   late Directory dir;
   late Database db;
@@ -95,17 +118,20 @@ void main() {
   SeasonalAJob job({
     List<LedgerHolding> held = const <LedgerHolding>[],
     String cash = '10000000',
+    PlanDataRefill? refill,
+    OrderBroker? broker,
   }) => SeasonalAJob(
     db,
     mode: RunMode.live,
     kr: _kr,
     clock: _Clock(),
     cash: <String, OrderBroker>{
-      'main': FakeOrderBroker(cashKrw: Decimal.parse(cash)),
+      'main': broker ?? FakeOrderBroker(cashKrw: Decimal.parse(cash)),
     },
     holdings: () async => held,
     aSymbol: _a,
     configHash: 'cfg_seas',
+    refill: refill,
   );
 
   test('판정 날 = 마지막 3 KR 세션의 첫날만 · 그 밖 = 할 일 없음(성공 · 쓰지 않음)', () async {
@@ -516,6 +542,463 @@ void main() {
       ),
     );
     expect(_count(db, 'rebalance_event'), 0);
+  });
+
+  group('🆕 R424(미결 513 · 519 ⓑ) — 계절 판정을 놓치거나 틀리게 하지 않는다', () {
+    const TradeDate d1 = TradeDate('2025-10-29');
+    const TradeDate d2 = TradeDate('2025-10-30');
+    const TradeDate d3 = TradeDate('2025-10-31');
+    const TradeDate x1 = TradeDate('2026-04-28');
+    const TradeDate x2 = TradeDate('2026-04-29');
+    const TradeDate x3 = TradeDate('2026-04-30');
+    const String said = 'live-auto-seasonal_a';
+    const String entryWork = 'PW-SEAS-A-IN-2025-10-31';
+    const List<LedgerHolding> held = <LedgerHolding>[
+      LedgerHolding('P0S_A', _a, 100),
+    ];
+
+    /// 초기 진입이 끝난 원장(목표 = 평가의 20%).
+    void ramped() => db.execute(
+      'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+      "VALUES ('REBAL-2025-09-30', 'REBALANCE', 'x', '2025-09-30', '2025-11-03', '{}', ?, 'c')",
+      <Object?>[
+        jsonEncode(<String, Object?>{
+          'month_index': 6,
+          'targets': <Object?>[],
+          'execution_day': '2025-10-01',
+        }),
+      ],
+    );
+
+    Future<void> ran(String jobName, TradeDate day) =>
+        SqliteJobRunLog(db).record(
+          JobRunEntry(
+            rid: 'rid-$jobName-${day.yyyyMmDd}',
+            checkName: 'live-auto-$jobName',
+            sessionDay: day,
+            startedAtUtc: DateTime.utc(2025, 10),
+            finishedAtUtc: DateTime.utc(2025, 10),
+            status: JobRunStatus.success,
+          ),
+        );
+
+    /// 진입 창 앞날 저녁까지 돌던 원장(오름세 · 창 안 종가 모두 있음).
+    Future<void> autumn({bool up = true}) async {
+      ramped();
+      _kq(db, '2025-10-30', up: up);
+      _price(db, _a, '2025-10-29', 10000);
+      _price(db, _a, '2025-10-30', 10000);
+      await ran('equity_snapshot', const TradeDate('2025-10-28'));
+    }
+
+    /// 청산 창 앞날 저녁까지 돌던 원장(A 100주).
+    Future<void> spring({int shares = 100}) async {
+      _position(db, 'P0S_A', _a, shares);
+      for (final String d in <String>[
+        '2026-04-27',
+        '2026-04-28',
+        '2026-04-29',
+      ]) {
+        _price(db, _a, d, 12000);
+      }
+      await ran('equity_snapshot', const TradeDate('2026-04-27'));
+    }
+
+    Future<SeasonalAReport> missed(
+      TradeDate today, {
+      bool ordering = true,
+      List<LedgerHolding> holding = const <LedgerHolding>[],
+      PlanDataRefill? refill,
+      OrderBroker? broker,
+    }) => job(
+      held: holding,
+      refill: refill,
+      broker: broker,
+    ).runMissed(today, ordering: ordering, saidBy: said);
+
+    Future<List<(String, OrderSide, int?, bool)>> targets(
+      TradeDate day,
+    ) async => <(String, OrderSide, int?, bool)>[
+      for (final OrderTarget t in await SeasonalTargetSource(
+        db,
+        ledger: SqliteOrderLedger(
+          db,
+          mode: RunMode.live,
+          clock: _Clock(),
+          kr: _kr,
+        ),
+      ).targetsFor(day))
+        (
+          t.logicalDecisionId,
+          t.side,
+          t.sizing is ShareSizing ? (t.sizing as ShareSizing).shares : null,
+          t.marketOrder,
+        ),
+    ];
+
+    Map<String, Object?> trigger() => jsonDecode(
+      db
+              .select('SELECT trigger_snapshot FROM rebalance_event')
+              .single['trigger_snapshot']
+          as String,
+    ) as Map<String, Object?>;
+
+    (Object?, Object?) work() {
+      final Row w = db.select('SELECT * FROM planned_work').single;
+      return (w['work_id'], w['state']);
+    }
+
+    void choose(String state, String verdict) => db.execute(
+      'UPDATE planned_work SET state = ?, verdict_code = ?',
+      <Object?>[state, verdict],
+    );
+
+    void intent(
+      String id,
+      TradeDate day,
+      String status, {
+      String decision = 'C-REBAL-2025-09-30',
+      String symbol = '0085P0',
+      String side = 'BUY',
+      bool sent = true,
+    }) {
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES '
+        "(?, ?, 'x', ?, 'KR', 'main', 'P0S_C', ?, ?, ?, 'LIMIT', 5, ?, 'c', 'x', 'LIVE')",
+        <Object?>[
+          'i$id',
+          'k$id',
+          day.yyyyMmDd,
+          '$decision@${day.yyyyMmDd}',
+          symbol,
+          side,
+          status,
+        ],
+      );
+      if (sent) {
+        db.execute(
+          "INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status) VALUES (?, ?, 'x', ?)",
+          <Object?>['b$id', 'i$id', status],
+        );
+      }
+    }
+
+    test('🔴 판정 앞에 빈 종가를 먼저 받는다(R381 과 같은 부품 · KR 만)', () async {
+      ramped();
+      _kq(db, '2025-10-28', up: true);
+      db.execute("DELETE FROM daily_prices WHERE symbol = '$_a'");
+      final _Refill r = _Refill(() => _price(db, _a, '2025-10-28', 10000));
+      final SeasonalAReport s = await job(refill: r).run(d1);
+      expect((s.outcome, s.targetShares), (SeasonalAOutcome.enter, 200));
+      expect(r.calls, <String>['kr']);
+      // 이미 판정했거나 볼 것이 없는 날에는 받지 않는다.
+      await job(refill: r).run(d1);
+      await job(refill: r).run(d2);
+      await job(refill: r).run(const TradeDate('2026-06-26'));
+      expect(r.calls, <String>['kr']);
+    });
+
+    test('받아도 비어 있으면 «시세가 비었다» · 현금을 못 읽은 것은 다른 까닭 — 아무것도 안 씀', () async {
+      ramped();
+      _kq(db, '2025-10-28', up: true);
+      await expectLater(
+        job(
+          held: const <LedgerHolding>[LedgerHolding('P0S_B', '133690', 1)],
+          refill: _Refill(),
+        ).run(d1),
+        throwsA(isA<SeasonalADataGapError>()),
+      );
+      await expectLater(
+        job(broker: _NoCash()).run(d1),
+        throwsA(
+          allOf(isA<SeasonalAError>(), isNot(isA<SeasonalADataGapError>())),
+        ),
+      );
+      expect(_count(db, 'rebalance_event'), 0);
+    });
+
+    test(
+      '🔴 519 ⓑ — 체결을 확인하지 못한 지난 주문이 있으면 판정하지 않는다(월말 계획과 같은 문) · 오늘 것은 아니다',
+      () async {
+        ramped();
+        _kq(db, '2025-10-28', up: true);
+        intent('1', const TradeDate('2025-10-28'), 'SUBMITTED');
+        await expectLater(
+          job().run(d1),
+          throwsA(
+            isA<SeasonalAError>().having(
+              (SeasonalAError e) => e.reason,
+              'r',
+              contains('2025-10-28'),
+            ),
+          ),
+        );
+        expect(_count(db, 'rebalance_event'), 0);
+        db.execute("UPDATE order_intents SET status = 'FILLED'");
+        intent('2', d1, 'SUBMITTED');
+        expect((await job().run(d1)).created, isTrue);
+      },
+    );
+
+    test(
+      '🔴 청산을 놓쳤다 = 남은 이틀로 판다(자동 · 둘째 날 절반 · 마지막 날 나머지 전부 시장가) · «놓쳤다»를 말한다',
+      () async {
+        await spring();
+        final SeasonalAReport r = await missed(x2, holding: held);
+        expect(
+          (r.outcome, r.created, r.targetShares),
+          (SeasonalAOutcome.exit, true, 100),
+        );
+        expect(r.alerts, <String>{AlertCodes.watchdogLate});
+        expect(work(), ('PW-SEAS-A-OUT-2026-04-30', 'PLANNED'));
+        expect(trigger()['late'], isTrue);
+        expect(trigger()['execution_days'], <String>[
+          '2026-04-28',
+          '2026-04-29',
+          '2026-04-30',
+        ]);
+        expect(await targets(x2), <Object>[
+          ('SEAS-A-OUT-2026-04-30', OrderSide.sell, 50, false),
+        ]);
+        expect(await targets(x3), <Object>[
+          ('SEAS-A-OUT-2026-04-30', OrderSide.sell, 100, true),
+        ]);
+      },
+    );
+
+    test('마지막 날 주문 때 알아채도 청산은 판다(전부 시장가)', () async {
+      await spring();
+      expect((await missed(x3, holding: held)).created, isTrue);
+      expect(await targets(x3), <Object>[
+        ('SEAS-A-OUT-2026-04-30', OrderSide.sell, 100, true),
+      ]);
+    });
+
+    test(
+      '🔴 진입을 놓쳤다 = 사람이 고를 때까지 사지도 팔지도 않는다(A · POT) · 고르면 남은 날로 산다',
+      () async {
+        _position(db, 'P0S_POT', '133690', 4);
+        await autumn();
+        final SeasonalAReport r = await missed(d2);
+        expect(
+          (r.outcome, r.created, r.targetShares),
+          (SeasonalAOutcome.enter, true, 200),
+        );
+        expect(r.alerts, <String>{AlertCodes.watchdogLate});
+        expect(work(), (entryWork, 'BLOCKED'));
+        expect(
+          db
+              .select(
+                'SELECT from_state, to_state FROM planned_work_transition ORDER BY transition_id',
+              )
+              .map((Row t) => (t['from_state'], t['to_state'])),
+          <Object>[(null, 'PLANNED'), ('PLANNED', 'BLOCKED')],
+        );
+        expect(await targets(d2), isEmpty);
+        choose('REEVALUATED', 'SUPERSEDED'); // 건너뛰기
+        expect(await targets(d3), isEmpty);
+        choose('REEVALUATED', 'EXECUTED_AS_REEVALUATED'); // 그대로
+        expect(await targets(d3), <Object>[
+          ('POT-LIQ-2025-10-31', OrderSide.sell, null, false),
+          ('SEAS-A-IN-2025-10-31', OrderSide.buy, 200, true),
+        ]);
+      },
+    );
+
+    test('🔴 늦은 진입의 POT 청산은 그 창에서 한 번만 낸다(남은 것은 이월이 맡는다)', () async {
+      _position(db, 'P0S_POT', '133690', 4);
+      await autumn();
+      await missed(d2);
+      choose('REEVALUATED', 'EXECUTED_AS_REEVALUATED');
+      expect((await targets(d2)).first.$1, 'POT-LIQ-2025-10-31');
+      intent(
+        '1',
+        d2,
+        'EXPIRED',
+        decision: 'POT-LIQ-2025-10-31',
+        symbol: '133690',
+        side: 'SELL',
+      );
+      expect(
+        (await targets(d3)).map(((String, OrderSide, int?, bool) t) => t.$1),
+        <String>['SEAS-A-IN-2025-10-31'],
+      );
+    });
+
+    test('🔴 제때 판정한 진입은 전과 같다 — POT 청산은 첫날에만 · 고르지 않아도 첫날에 나간다', () async {
+      _position(db, 'P0S_POT', '133690', 4);
+      ramped();
+      _kq(db, '2025-10-28', up: true);
+      final SeasonalAReport r = await job().run(d1);
+      expect(r.alerts, isEmpty);
+      expect(trigger().containsKey('late'), isFalse);
+      expect((await targets(d1)).first.$1, 'POT-LIQ-2025-10-31');
+      expect((await targets(d2)).first.$1, 'SEAS-A-IN-2025-10-31');
+      choose('BLOCKED', 'BLOCKED');
+      expect((await targets(d1)).single.$1, 'POT-LIQ-2025-10-31');
+    });
+
+    test('마지막 날 주문 때 알아챈 진입 = 골라도 낼 회차가 없다 → 카드를 만들지 않고 말만 한다', () async {
+      await autumn();
+      final SeasonalAReport r = await missed(d3);
+      expect(r.created, isFalse);
+      expect(r.alerts, <String>{AlertCodes.watchdogLate});
+      expect(_count(db, 'rebalance_event'), 0);
+      // 그날 아침(주문 전)에 알아챘으면 고를 시간이 있다.
+      expect((await missed(d3, ordering: false)).created, isTrue);
+      expect(work(), (entryWork, 'BLOCKED'));
+    });
+
+    test('판정 날 당일 = 08:00 잡이 먼저 · 주문 때까지 판정이 없으면 그때 한다', () async {
+      await autumn();
+      expect((await missed(d1, ordering: false)).created, isFalse);
+      expect(_count(db, 'rebalance_event'), 0);
+      expect((await missed(d1)).created, isTrue);
+      expect(work(), (entryWork, 'BLOCKED'));
+    });
+
+    test('놓친 날에 점수가 낮으면 미룬 것으로 적는다 → 11월에 다시 본다', () async {
+      await autumn(up: false);
+      final SeasonalAReport r = await missed(d3);
+      expect((r.outcome, r.created), (SeasonalAOutcome.defer, true));
+      expect(_count(db, 'planned_work'), 0);
+      expect(job().deferCountBefore(const TradeDate('2025-11-26')), 1);
+    });
+
+    test('🔴 10월에 미룬 진입의 11월 판정을 놓쳤다 = 그때도 사람이 고른다', () async {
+      await autumn(up: false);
+      await job().run(d1);
+      _kq(db, '2025-11-26', up: true);
+      _price(db, _a, '2025-11-26', 10000);
+      final SeasonalAReport r = await missed(const TradeDate('2025-11-27'));
+      expect((r.outcome, r.created), (SeasonalAOutcome.lateEnter, true));
+      expect(r.alerts, <String>{AlertCodes.watchdogLate});
+      expect(work(), ('PW-SEAS-A-IN-2025-11-28', 'BLOCKED'));
+    });
+
+    test('🔴 할 일이 없던 창은 건드리지 않고 말하지도 않는다', () async {
+      Future<void> quiet(
+        TradeDate day, {
+        List<LedgerHolding> holding = const <LedgerHolding>[],
+      }) async {
+        final _Refill r = _Refill();
+        final SeasonalAReport s = await missed(
+          day,
+          holding: holding,
+          refill: r,
+        );
+        expect(s.created, isFalse, reason: day.yyyyMmDd);
+        expect(s.alerts, isEmpty, reason: day.yyyyMmDd);
+        expect(r.calls, isEmpty, reason: day.yyyyMmDd);
+      }
+
+      // 창 뒤에 시작한 원장.
+      ramped();
+      await ran('equity_snapshot', d1);
+      await quiet(d2);
+      await quiet(const TradeDate('2025-11-03'));
+      db.execute('DELETE FROM job_run');
+      await ran('equity_snapshot', const TradeDate('2025-10-28'));
+      // 그날 판정 잡이 끝났다(할 일 없음).
+      await ran('seasonal_a', d1);
+      await quiet(d2);
+      // 4월인데 A 가 없다 · 미룬 것이 없는 11월.
+      await quiet(x2);
+      await quiet(const TradeDate('2025-11-27'));
+      expect(_count(db, 'rebalance_event'), 0);
+    });
+
+    test('제때 판정한 창 = 다시 판정하지 않고 말하지 않는다', () async {
+      await autumn();
+      await job().run(d1);
+      final SeasonalAReport r = await missed(d2);
+      expect(r.created, isFalse);
+      expect(r.alerts, isEmpty);
+      expect(work(), (entryWork, 'PLANNED'));
+    });
+
+    test('🔴 사흘을 모두 놓쳤다 = 판정하지 않고 «놓쳤다»를 한 번만 말한다', () async {
+      final SqliteAlertSink sink = SqliteAlertSink(db, clock: _Clock());
+      await autumn();
+      const TradeDate later = TradeDate('2025-11-03');
+      final SeasonalAReport r = await missed(later);
+      expect(r.created, isFalse);
+      expect(r.alerts, <String>{AlertCodes.watchdogLate});
+      expect(_count(db, 'rebalance_event'), 0);
+      // 다른 잡이 말한 것은 이 창을 말한 것이 아니다.
+      await sink.emit(kResumeAlertSource, r.alerts);
+      expect((await missed(later)).alerts, isNotEmpty);
+      await sink.emit(said, r.alerts);
+      expect((await missed(later)).alerts, isEmpty);
+      expect((await missed(const TradeDate('2025-11-04'))).alerts, isEmpty);
+      // 다음 창은 따로 말한다(4월 · A 를 든 채).
+      await spring();
+      expect(
+        (await missed(const TradeDate('2026-05-04'), holding: held)).alerts,
+        isNotEmpty,
+      );
+    });
+
+    test('늦게 판정하고 알리기 전에 앱이 죽었다 = 다음 회차가 말한다(다시 판정하지 않는다)', () async {
+      await spring();
+      await missed(x2, holding: held);
+      final SeasonalAReport r = await missed(x3, holding: held);
+      expect(r.created, isFalse);
+      expect(r.alerts, <String>{AlertCodes.watchdogLate});
+      expect(_count(db, 'rebalance_event'), 1);
+    });
+
+    test('🔴 늦은 판정도 같은 문 — 열린 지난 주문 · 빈 종가면 던진다(다음 회차가 다시)', () async {
+      await spring();
+      intent('1', x1, 'PARTIAL');
+      await expectLater(
+        missed(x2, holding: held),
+        throwsA(
+          allOf(isA<SeasonalAError>(), isNot(isA<SeasonalADataGapError>())),
+        ),
+      );
+      db.execute("UPDATE order_intents SET status = 'FILLED'");
+      db.execute("DELETE FROM daily_prices WHERE trade_date = '2026-04-28'");
+      final _Refill r = _Refill();
+      await expectLater(
+        missed(x2, holding: held, refill: r),
+        throwsA(isA<SeasonalADataGapError>()),
+      );
+      expect(r.calls, <String>['kr']);
+      expect(_count(db, 'rebalance_event'), 0);
+    });
+
+    test('POT 현금 — 고르지 않은 늦은 진입은 POT 를 판 적이 없다(앞 청산 판정부터 그대로 센다)', () async {
+      _position(db, 'P0S_POT', '133690', 4);
+      await autumn();
+      await missed(d2);
+      for (final (int n, String day) in <(int, String)>[
+        (1, '2025-04-30'),
+        (2, '2025-10-31'),
+      ]) {
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, 'x', ?, 'KR', "
+          "'main', 'P0S_POT', 'POT-SMA-X@x', 'S', 'BUY', 'LIMIT', 1, 'FILLED', 'c', 'x', 'LIVE')",
+          <Object?>['f$n', 'fk$n', day],
+        );
+        db.execute(
+          "INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status) VALUES (?, ?, 'x', 'FILLED')",
+          <Object?>['fb$n', 'f$n'],
+        );
+        db.execute(
+          'INSERT INTO executions(execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
+          'VALUES (?, ?, ?, 1, 1000, 0, 0)',
+          <Object?>['fe$n', 'fb$n', '${day}T01:00:00Z'],
+        );
+      }
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      choose('REEVALUATED', 'SUPERSEDED');
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      choose('REEVALUATED', 'EXECUTED_AS_REEVALUATED');
+      expect(potCashFlowsSinceLiquidation(db), hasLength(1));
+    });
   });
 
   group('SeasonalTargetSource · POT 현금(Q5 · Q6)', () {

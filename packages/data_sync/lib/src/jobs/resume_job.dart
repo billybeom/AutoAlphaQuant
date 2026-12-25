@@ -22,7 +22,8 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../local/job_run_store.dart' show SqliteJobRunLog;
-import '../local/order_ledger.dart' show SqliteOrderLedger;
+import '../local/order_ledger.dart'
+    show SqliteOrderLedger, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
     show PlannedWorkRow, SqlitePlannedWorkStore, plannedWorkIdOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
@@ -39,9 +40,6 @@ import 'monthly_rebalance_job.dart'
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
-
-// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도의 사유(R410 · 🆕 R417 [ResumeJob._ordersMissed] 가 이 글로 찾는다).
-const String _kNeverSubmitted = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
 
 /// 재개 회차 보고.
 class ResumeJobReport implements DailyJobReport {
@@ -158,7 +156,8 @@ class ResumeJobReport implements DailyJobReport {
 class ResumeJob {
   /// 실행기를 만든다 — [runMode] = 이 원장 파일의 실행 모드 · [operatingMode] = 운영 모드(원장에 없다 · 주입) ·
   /// [backupGapDays] = 복원 백업 나이(null = 축 빠짐) · 🆕 R409 [planMissedMonthEnd] = 놓친 월말 계획을 그날 금액으로 세우는 길
-  /// (낼 알림을 돌려준다 · null = 세우지 않는다 — 그날 주문이 이미 지난 15:45 마감 회차).
+  /// (낼 알림을 돌려준다 · null = 세우지 않는다 — 그날 주문이 이미 지난 15:45 마감 회차) · 🆕 R424 [judgeMissedSeasonal] = 놓친 계절 A
+  /// 판정을 다시 보는 길(`SeasonalAJob.runMissed` · 알림까지 스스로 · 🔴 던지지 않는다 · null = 위와 같은 까닭으로 보지 않는다).
   ResumeJob(
     this._db, {
     required this._runMode,
@@ -174,6 +173,7 @@ class ResumeJob {
     required this._ladder,
     this._backupGapDays,
     this._planMissedMonthEnd,
+    this._judgeMissedSeasonal,
     this._recheckDelay = kReconRecheckDelay,
     Future<void> Function(Duration)? sleep,
   }) : _sleep = sleep ?? Future<void>.delayed;
@@ -193,6 +193,7 @@ class ResumeJob {
   final int? _backupGapDays;
   final Future<Set<String>> Function(TradeDate monthEnd, TradeDate today)?
   _planMissedMonthEnd;
+  final Future<void> Function(TradeDate today)? _judgeMissedSeasonal;
   final Duration _recheckDelay;
   final Future<void> Function(Duration) _sleep;
 
@@ -223,6 +224,8 @@ class ResumeJob {
       ...await _recheckMissing(planned, today),
       ...await _closeUnsent(planned, today),
     };
+    // 🆕 R424(01 §8 미결 513) — 재개보다 먼저다: 막아 둔 진입을 이 회차가 사람에게 묻고, 청산은 이 회차가 다시 셈한다.
+    if (!_advisory) await _judgeMissedSeasonal?.call(today);
     final ResumeJobReport r = await _round(planned, today);
     final Set<String> missedPlan = await _planMissed(today);
     // 🔴 맨 끝에 — 재개가 오늘 금액으로 다시 세운 계획이 남은 몫을 맡았으면 빠진 것이 아니다.
@@ -248,7 +251,7 @@ class ResumeJob {
         await _ledger.markUnknown(id, kSubmitInterruptedMessage);
         alerts.add(AlertCodes.orderOutcomeUnknown);
       } else if (!_advisory) {
-        await _ledger.markSkipped(id, _kNeverSubmitted);
+        await _ledger.markSkipped(id, kNeverSubmittedMessage);
       }
     }
     try {
@@ -261,7 +264,9 @@ class ResumeJob {
           nowUtc: _clock.nowUtc(),
         );
         if (r.ambiguous.isNotEmpty) alerts.add(AlertCodes.orderOutcomeUnknown);
-        if (r.unavailable.isNotEmpty) alerts.add(AlertCodes.dataSourceDown);
+        if (r.unavailable.isNotEmpty) {
+          alerts.add(AlertCodes.orderOutcomeUnknown);
+        }
       }
     } on Object {
       // R4 와 같다 — 남은 UNKNOWN 은 R6 전제로 다시 센다.
@@ -295,9 +300,10 @@ class ResumeJob {
       ),
     );
     return <String>{
-      if (r.kept.isNotEmpty || r.ambiguous.isNotEmpty)
+      if (r.kept.isNotEmpty ||
+          r.ambiguous.isNotEmpty ||
+          r.unavailable.isNotEmpty)
         AlertCodes.orderOutcomeUnknown,
-      if (r.unavailable.isNotEmpty) AlertCodes.dataSourceDown,
       // 그 사이 행이 돌아와 연결됐으면 체결까지 지금 적는다(대사보다 먼저).
       if (r.resolutions.any((UnknownResolution x) => x is UnknownLinked))
         ...await _closePastDays(planned, today),
@@ -318,7 +324,7 @@ class ResumeJob {
         "WHERE (status = 'SKIPPED' AND error_message = ?) "
         "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?)",
         <Object?>[
-          _kNeverSubmitted,
+          kNeverSubmittedMessage,
           kUnknownNotFoundPrefix.length,
           kUnknownNotFoundPrefix,
         ],
@@ -366,15 +372,15 @@ class ResumeJob {
   }
 
   // 나가지 못했어도 규칙이 다시 내는 주문인가(결합 id = 조각 모두) — 계절 분할의 마지막 날 앞 몫(마지막 날이 «목표 − 누적 체결»을 시장가로
-  // 모두 낸다 · 03 §5-3-1) · 거부된 위험 축소 매도(`planTargetIssued` 가 거부를 «냄»으로 보지 않아 다음 세션에 다시 낸다 · R259 G-1).
+  // 모두 낸다 · 03 §5-3-1) · 위험 축소 매도(거부 R259 G-1 · 🆕 R424 접수 전에 멈춤 — `planTargetIssued` 가 «냄»으로 보지 않아 다음 세션에
+  // 다시 낸다).
   static bool _retriedByRule(Row r) =>
       logicalIdOf(r['decision_id'] as String)
           .split('+')
           .every(
             (String p) => p.startsWith('SEAS-A-')
                 ? r['order_type'] != OrderTypes.market
-                : r['status'] == 'REJECTED' &&
-                      p.startsWith('RISK-${P0sStrategyIds.sleeveA}-'),
+                : p.startsWith('RISK-${P0sStrategyIds.sleeveA}-'),
           );
 
   // 🆕 R410 — 지난 날 «주문번호는 있는데 조회에 없던» 주문을 그 날짜로 다시 묻고 끝낸다(닫는 조건 = core `resolveMissingOrders`).
@@ -397,8 +403,8 @@ class ResumeJob {
       await planned.settle(d);
     }
     return <String>{
-      if (r.kept.isNotEmpty) AlertCodes.orderOutcomeUnknown,
-      if (r.unavailableAccounts.isNotEmpty) AlertCodes.dataSourceDown,
+      if (r.kept.isNotEmpty || r.unavailableAccounts.isNotEmpty)
+        AlertCodes.orderOutcomeUnknown,
     };
   }
 
@@ -466,6 +472,7 @@ class ResumeJob {
   // 정리 · 날짜 차례 · 마칠 것이 없으면 브로커 호출 0). 낼 알림을 돌려준다.
   //
   // 🔴 대사 · 재판정보다 먼저다 — 어제 산 것이 보유에 없으면 같은 매수를 다시 계산한다(이중 매수).
+  // 🆕 R424(미결 505) — 조회 실패를 말하는 코드 = `ORDER_OUTCOME_UNKNOWN`(15:45 마감과 같다 — 못 받은 것은 시세가 아니라 주문 결과다).
   // 🔴 조회 실패 = 열린 채로 두고 다음 회차가 다시(뒷날도 미룬다 — 날짜 차례). 그동안 월말 계획 · 재판정은 `MonthlyRebalanceJob` 이
   //    거부한다. UNKNOWN 으로 보내지 않는다 — 못 물은 것은 «조회에 없는 주문»이 아니다(미결 494).
   // 🔴 적는 시각 = 지금 — 지난 날로 꾸미면 이미 굳은 그날 원장 해시와 어긋난다.
@@ -486,7 +493,7 @@ class ResumeJob {
       );
       if (r.unresolved.isNotEmpty) alerts.add(AlertCodes.orderOutcomeUnknown);
       if (r.unavailableAccounts.isNotEmpty) {
-        alerts.add(AlertCodes.dataSourceDown);
+        alerts.add(AlertCodes.orderOutcomeUnknown);
         break;
       }
       // 🆕 R405 — 못 물은 계좌가 있으면 계획은 정리하지 않는다(체결 · 보유를 모른다 · 15:45 마감과 같은 규칙 R397).
@@ -510,7 +517,9 @@ class ResumeJob {
             .lastSuccessSession('equity_snapshot'),
         today: today,
       );
-      if ((gap ?? 0) == 0 && !store.flagActive()) {
+      if ((gap ?? 0) == 0 &&
+          !store.flagActive() &&
+          !await _seasonalWaiting(planned, today)) {
         return _replanBlocked(planned, today);
       }
       final ResumeMode mode = resumeModeOf(
@@ -709,6 +718,27 @@ class ResumeJob {
       },
     );
   }
+
+  // 🆕 R424(01 §8 미결 513) — 쉬지 않은 날에도 회차를 열 까닭: 막아 둔 계절 진입을 아직 사람에게 묻지 않았거나(카드 = `resume_item`)
+  // 고르지 않은 채 기한이 지났다(닫아야 카드 · 남은 일이 사라진다).
+  // 🔴 전제가 안 되면 열지 않는다 — 열면 `RESUME_INCOMPLETE` 가 남아 상관없는 주문까지 멈춘다(다음 회차가 다시 본다).
+  Future<bool> _seasonalWaiting(
+    SqlitePlannedWorkStore planned,
+    TradeDate today,
+  ) async =>
+      !_advisory &&
+      planned
+          .rows(state: PlannedWorkState.blocked)
+          .any(
+            (PlannedWorkRow w) =>
+                (_itemOf(w)?.seasonalEntry ?? false) &&
+                (plannedWorkPastDue(dueBy: w.dueBy, today: today) ||
+                    _db.select(
+                      'SELECT 1 FROM resume_item WHERE work_id = ? LIMIT 1',
+                      <Object?>[w.workId],
+                    ).isEmpty),
+          ) &&
+      (await _preconditions()).failureCode == null;
 
   // 🆕 R384(01 §8 미결 488 · 13 §8 R384) — 막혀서 한 건도 못 나간 월말 계획(`blockedPlanDay`)을 막힘이 풀린 날 다시 계산한다.
   //

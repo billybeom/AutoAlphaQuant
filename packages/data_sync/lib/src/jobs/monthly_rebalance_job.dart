@@ -32,7 +32,7 @@ import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
 import '../local/order_ledger.dart'
-    show SqliteOrderLedger, kBrokerRejectedPrefix;
+    show SqliteOrderLedger, kBrokerRejectedPrefix, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
     show monthlyPlanOneLine, plannedWorkIdOf, registerPlannedWork;
 import '../local/position_replay_sql.dart'
@@ -255,7 +255,8 @@ String _decisionComponentSql(String col) =>
 /// 🆕 R259(리뷰 3차 G-1) — 거부(REJECTED)된 의도를 «냄»으로 보지 않는 계획 대상: 계층 B 의 A 축소 매도
 /// (`RISK-P0S_A-…` · 재개 child `…#R{T}` 포함). 거부(리스 무효 · 킬스위치 · UNKNOWN 미해소 · 원장 확인 불가 · 브로커 거절)면
 /// 다음 세션에 같은 논리 id 의 새 키(`@{그날}`)로 다시 낸다 — 축소는 다음 달 계획이 대신 메우지 못한다(R247 한 번 · 03 §1-5 «진입 즉시»).
-/// 🔵 건너뜀(SKIPPED · dryRun · 수량 0)은 «냄» 그대로(dryRun 날마다 같은 행이 쌓이지 않게) · 다른 대상은 지금처럼 거부도 «냄»
+/// 🆕 R424(01 §8 미결 529) — 브로커를 부르기 전에 멈춘 건너뜀(SKIPPED · 접수 전에 앱이 멈춤 · 직전 킬스위치 · 리스 무효)도 거부와 같다.
+/// 🔵 그 밖의 건너뜀(dryRun · 수량 0)은 «냄» 그대로(dryRun 날마다 같은 행이 쌓이지 않게) · 다른 대상은 지금처럼 거부도 «냄»
 /// (다음 월말 계획이 흡수 — 리뷰 3차 G-1 범위).
 bool _retriesRejectedPlanTarget(OrderTarget t) =>
     t.strategyId == P0sStrategyIds.sleeveA &&
@@ -266,12 +267,26 @@ bool _retriesRejectedPlanTarget(OrderTarget t) =>
 /// 🆕 R259(리뷰 3차 G-U1) — 🔴 같은 (계좌 · 종목)의 대상 둘 이상은 순매매로 의도 하나(`A+B@일`)가 된다 → 논리 id 를 결합 id 의
 /// **조각**과 비교한다(접두만 보면 둘 다 «안 냄» → 계획 만료까지 매 세션 같은 주문 재발주). 결합 의도의 방향은 순방향이라
 /// 대상 방향과 다를 수 있다 → 결합 의도면 방향을 보지 않는다(그 대상은 상계로 이미 쓰였다) · 단일 id = 방향까지 같아야 한다.
-/// 🆕 R259(G-1) — [_retriesRejectedPlanTarget] 대상은 거부 의도를 세지 않는다.
-bool planTargetIssued(Database db, OrderTarget t) => db.select(
-  'SELECT 1 FROM order_intents WHERE $_planTargetIntentSql'
-  "${_retriesRejectedPlanTarget(t) ? " AND status <> 'REJECTED'" : ''} LIMIT 1",
-  <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
-).isNotEmpty;
+/// 🆕 R259(G-1) · R424 — [_retriesRejectedPlanTarget] 대상은 나가지 않은 것이 확실한 의도(거부 · 브로커를 부르기 전 건너뜀)를 세지 않는다.
+/// 🔴 결과를 모르는 것(UNKNOWN · SUBMITTING)은 늘 «냄»이다(두 번 팔지 않는다).
+bool planTargetIssued(Database db, OrderTarget t) {
+  final bool retries = _retriesRejectedPlanTarget(t);
+  return db
+      .select(
+        'SELECT status, error_message FROM order_intents WHERE $_planTargetIntentSql',
+        <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
+      )
+      .any(
+        (Row r) =>
+            !retries ||
+            !(r['status'] == 'REJECTED' ||
+                r['status'] == 'SKIPPED' &&
+                    _skippedBeforeBroker(r['error_message'] as String?)),
+      );
+}
+
+bool _skippedBeforeBroker(String? message) =>
+    message == kNeverSubmittedMessage || isTemporaryOrderBlock(message);
 
 // 대상의 의도 행 조건([planTargetIssued] 설명) — 인자 = 논리 id · 종목 · 방향.
 final String _planTargetIntentSql =
