@@ -1099,8 +1099,17 @@ void main() {
       );
       expect(
         b.map((String o) => '${o.split(' ')[0]} ${o.split(' ')[4]}').toSet(),
-        <String>{'2027-07-01 SELL', '2027-08-02 SELL', '2027-09-01 BUY'},
+        <String>{
+          '2027-07-01 SELL',
+          '2027-08-02 SELL',
+          '2027-09-01 BUY',
+          '2027-10-01 BUY',
+        },
       );
+      // 10월 = 연금 계좌 돈이 모자라 목표만큼은 못 사지만 금 한 주 살 돈은 남았다(R417 · 미결 535 ⓒ — 전에는 0주).
+      expect(b.where((String o) => o.startsWith('2027-10')).toList(), <String>[
+        '2027-10-01 pension P0S_B 411060 BUY 1 FILLED',
+      ]);
       expect(p.seasonal(), <String>['2027-10-27 enter']);
       knownDefect(
         '516',
