@@ -11,6 +11,9 @@ Decimal _d(String s) => Decimal.parse(s);
 const TradeDate _d1 = TradeDate('2026-11-02');
 const TradeDate _d2 = TradeDate('2026-11-03');
 const TradeDate _d3 = TradeDate('2026-11-04');
+const TradeDate _d4 = TradeDate('2026-11-05');
+
+final ExchangeCalendar _kr = frozenExchangeCalendar(Market.kr);
 
 const FillCostRates _rates = FillCostRates(
   commissionRate: 0.00015,
@@ -25,16 +28,18 @@ DateTime _kst(TradeDate day, int h, int m, [int s = 0]) =>
 ExpiredIntent _e({
   String logical = 'B-SMA-2026-10-30',
   int qty = 4,
-  int sessions = 1,
+  TradeDate first = _d1,
+  bool superseded = false,
   String symbol = '133690',
 }) => ExpiredIntent(
-  intentId: 'oi-$logical-$sessions',
+  intentId: 'oi-$logical-${first.yyyyMmDd}',
   logicalDecisionId: logical,
   strategyId: P0sStrategyIds.sleeveB,
   symbol: symbol,
   side: OrderSide.buy,
   expiredQty: qty,
-  sessionsUsed: sessions,
+  firstSession: first,
+  superseded: superseded,
 );
 
 UnknownIntent _u({
@@ -105,13 +110,14 @@ Future<FillSyncReport> _dayEnd(
 
 void main() {
   group('이월 계획(planCarryOver · R39 T3 · D6)', () {
-    test('사용 세션 1 · 2 = 다음 세션 대상(실효 수량 · 같은 논리 id) · 3 = 버림(P1)', () {
+    test('첫 집행일이 상한 안(3세션) = 오늘 대상(실효 수량 · 같은 논리 id) · 그 앞 = 버림(P1)', () {
       final CarryPlan plan = planCarryOver(
         <ExpiredIntent>[
-          _e(),
-          _e(logical: 'C-REB-2026-10-30', qty: 2, sessions: 2),
-          _e(logical: 'POT-SMA-2026-10-30', qty: 1, sessions: 3),
+          _e(first: _d3),
+          _e(logical: 'C-REB-2026-10-30', qty: 2, first: _d2),
+          _e(logical: 'POT-SMA-2026-10-30', qty: 1, first: _d1),
         ],
+        oldestFirst: _d2,
         instruments: const <String, InstrumentKind>{
           '133690': InstrumentKind.etf,
         },
@@ -155,7 +161,7 @@ void main() {
       final CarryPlan plan = planCarryOver(<ExpiredIntent>[
         _e(qty: 0),
         _e(symbol: '005930', qty: 1),
-      ]);
+      ], oldestFirst: _d1);
       expect(plan.targets.single.symbol, '005930');
       expect(plan.targets.single.instrument, InstrumentKind.stock);
       expect(plan.dropped, isEmpty);
@@ -166,10 +172,10 @@ void main() {
       () {
         final CarryPlan plan = planCarryOver(<ExpiredIntent>[
           _e(logical: 'SEAS-A-IN-2026-11-30'),
-          _e(logical: 'SEAS-A-OUT-2026-04-30', sessions: 3),
+          _e(logical: 'SEAS-A-OUT-2026-04-30'),
           _e(logical: 'B-SMA-2026-10-30+SEAS-A-IN-2026-11-30'),
-          _e(logical: 'B-SEAS-A-IN-x'),
-        ]);
+          _e(logical: 'B-SEAS-A-IN-x', first: _d2),
+        ], oldestFirst: _d2);
         expect(
           plan.seasonal.map((ExpiredIntent e) => e.logicalDecisionId),
           <String>[
@@ -183,6 +189,16 @@ void main() {
       },
     );
 
+    test('🔴 이미 다시 냈거나 새 계획이 갈음한 것은 다시 내지도 · 버렸다고 말하지도 않는다', () {
+      final CarryPlan plan = planCarryOver(<ExpiredIntent>[
+        _e(superseded: true),
+        _e(logical: 'C-REB-2026-10-30', first: _d3, superseded: true),
+      ], oldestFirst: _d2);
+      expect(plan.targets, isEmpty);
+      expect(plan.dropped, isEmpty);
+      expect(plan.seasonal, isEmpty);
+    });
+
     test('논리 id = decision_id 의 `@` 앞 · 꼴이 틀리면 ArgumentError', () {
       expect(logicalIdOf('B-SMA-2026-10-30@2026-11-02'), 'B-SMA-2026-10-30');
       expect(logicalIdOf('A+B@2026-11-02'), 'A+B');
@@ -190,6 +206,87 @@ void main() {
       expect(() => logicalIdOf('@2026-11-02'), throwsArgumentError);
     });
   });
+
+  group(
+    '🆕 R417 오늘의 이월(carryOverOn · 01 §8 미결 535 ⓑ) — 상한 세션 안의 실효를 모두 본다',
+    () {
+      const String logical = 'B-SMA-2026-10-30';
+
+      /// [day] 에 [qty] 를 내고 [filled] 만 체결된 채 마감.
+      Future<void> session(
+        FakeOrderLedger ledger,
+        TradeDate day, {
+        required int qty,
+        required int filled,
+        String id = logical,
+      }) async {
+        ledger.clock = () => _kst(day, 9, 10);
+        final FakeOrderBroker broker = FakeOrderBroker(orderDate: day);
+        await executeIntent(
+          draftOf(logical: id, quantity: qty, executionDate: day),
+          portfolioOk(),
+          ctxOf(ledger, broker),
+        );
+        broker.fills[day.yyyyMmDd] = <DailyFillRow>[
+          _r(qty: qty, date: day, cum: filled),
+        ];
+        await _dayEnd(ledger, broker, day);
+      }
+
+      Future<CarryPlan> on(FakeOrderLedger ledger, TradeDate today) =>
+          carryOverOn(ledger, today: today, kr: _kr);
+
+      List<int> shares(CarryPlan p) => <int>[
+        for (final OrderTarget t in p.targets) (t.sizing as ShareSizing).shares,
+      ];
+
+      test('🔴 다음 날 하루를 놓쳐도 셋째 세션에 남은 몫을 다시 낸다 · 넷째 세션 = 버림', () async {
+        final FakeOrderLedger ledger = ledgerOf();
+        await session(ledger, _d1, qty: 10, filled: 6);
+        expect(shares(await on(ledger, _d2)), <int>[4]);
+        // _d2 를 통째로 놓쳤다(의도 행 0).
+        final CarryPlan third = await on(ledger, _d3);
+        expect(shares(third), <int>[4]);
+        expect(third.targets.single.logicalDecisionId, logical);
+        await session(ledger, _d3, qty: 4, filled: 1);
+        // 첫 집행일(_d1)부터 세므로 하루를 놓쳤어도 넷째 세션으로 늘어나지 않는다.
+        final CarryPlan fourth = await on(ledger, _d4);
+        expect(fourth.targets, isEmpty);
+        expect(fourth.dropped.single.expiredQty, 3);
+      });
+
+      test('🔴 이중 매수 0 — 이미 다시 낸 몫은 어느 상태든 앞날의 실효를 또 내지 않는다', () async {
+        final FakeOrderLedger ledger = ledgerOf();
+        await session(ledger, _d1, qty: 10, filled: 6);
+        await session(ledger, _d2, qty: 4, filled: 4);
+        expect(shares(await on(ledger, _d3)), isEmpty);
+        for (final IntentStatus s in <IntentStatus>[
+          IntentStatus.unknown,
+          IntentStatus.rejected,
+          IntentStatus.skipped,
+          IntentStatus.submitted,
+          IntentStatus.cancelled,
+        ]) {
+          ledger.records.values.last.status = s;
+          final CarryPlan p = await on(ledger, _d3);
+          expect(p.targets, isEmpty, reason: s.code);
+          expect(p.dropped, isEmpty, reason: s.code);
+        }
+        // 어제 다시 낸 것이 또 실효됐으면 어제 것만(앞날 것과 겹쳐 세지 않는다).
+        final FakeOrderLedger again = ledgerOf();
+        await session(again, _d1, qty: 10, filled: 6);
+        await session(again, _d2, qty: 4, filled: 1);
+        expect(shares(await on(again, _d3)), <int>[3]);
+      });
+
+      test('다른 논리 id 의 뒷날 의도는 갈음이 아니다', () async {
+        final FakeOrderLedger ledger = ledgerOf();
+        await session(ledger, _d1, qty: 10, filled: 6);
+        await session(ledger, _d2, qty: 5, filled: 5, id: 'B-SMA-2026-10-3');
+        expect(shares(await on(ledger, _d3)), <int>[4]);
+      });
+    },
+  );
 
   group('계절 분할 진행(seasonalShareToday · R39 T4 · D8 · GV-30 e4)', () {
     test(
@@ -233,6 +330,7 @@ void main() {
           await _dayEnd(ledger, broker, day);
           final CarryPlan plan = planCarryOver(
             await ledger.expiredIntents(day),
+            oldestFirst: _d1,
           );
           expect(plan.targets, isEmpty);
           expect(plan.seasonal.single.expiredQty, s.quantity - fills[i]);
@@ -498,7 +596,7 @@ void main() {
     });
 
     test('0행 — 첫 놓침 = 표시 · 같은 KST 날 3분 뒤 = NOT_FOUND · 3분 전 = 그대로', () {
-      final DateTime t0 = _kst(_d1, 9, 20);
+      final DateTime t0 = _kst(_d2, 9, 20);
       final UnknownResolution first = _res(
         _u(),
         const <DailyFillRow>[],
@@ -523,6 +621,19 @@ void main() {
         isA<UnknownNotFound>(),
       );
       expect(kUnknownMissGap, const Duration(minutes: 3));
+    });
+
+    test('🔴 R417 집행일 안에는 몇 번을 놓쳐도 NOT_FOUND 가 아니다 — 아직 살아 있는 주문일 수 있다', () {
+      final String marked = withUnknownMiss(null, _kst(_d1, 9, 20));
+      for (final (int h, int m) in <(int, int)>[(9, 40), (15, 45), (23, 59)]) {
+        final UnknownResolution r = _res(
+          _u(msg: marked),
+          const <DailyFillRow>[],
+          now: _kst(_d1, h, m),
+        );
+        expect((r as UnknownMissed).first, isFalse, reason: '$h:$m');
+        expect(r.at, _kst(_d1, 9, 20));
+      }
     });
 
     test('다른 KST 날의 놓침은 세지 않는다 — UTC 날이 같아도 · 4분이 지났어도', () {
@@ -575,8 +686,14 @@ void main() {
     Future<UnknownResolutionReport> resolve(
       FakeOrderLedger ledger,
       Map<String, OrderBroker> brokers,
-      DateTime now,
-    ) => resolveUnknownOrders(ledger: ledger, brokers: brokers, nowUtc: now);
+      DateTime now, {
+      UnsentOrderCheck? unsent,
+    }) => resolveUnknownOrders(
+      ledger: ledger,
+      brokers: brokers,
+      nowUtc: now,
+      unsent: unsent,
+    );
 
     test(
       '1행 = 연결(SUBMITTED · 주문번호) → 2.5단계가 풀린다 → 다음 체결 동기화가 체결을 쓴다',
@@ -619,17 +736,58 @@ void main() {
       },
     );
 
-    test('0행 — 첫 놓침 표시 → 2분 뒤 그대로 → 3분 뒤 REJECTED(UNKNOWN_NOT_FOUND · orders_today 에 남는다)', () async {
+    /// 잔고 대조(그 회차에 한 번 읽는다 → 회차마다 새로 만든다).
+    UnsentOrderCheck checkOf(
+      FakeOrderLedger ledger,
+      Map<String, BrokerBalanceSource> balances,
+    ) => UnsentOrderCheck(
+      ledger: ledger,
+      balances: balances,
+      accountByStrategy: const <String, String>{
+        P0sStrategyIds.sleeveB: 'pension',
+        P0sStrategyIds.sleeveC: 'pension',
+        P0sStrategyIds.pot: 'isa',
+      },
+    );
+
+    /// 집행일 다음 날 07:05(첫 놓침) → 09:10(두 번째) — 두 번째 결과.
+    Future<UnknownResolutionReport> nextDay(
+      FakeOrderLedger ledger,
+      FakeOrderBroker broker,
+    ) async {
+      UnknownResolutionReport r = await resolve(
+        ledger,
+        <String, OrderBroker>{'pension': broker},
+        _kst(_d2, 7, 5),
+        unsent: checkOf(ledger, <String, BrokerBalanceSource>{
+          'pension': broker,
+        }),
+      );
+      expect((r.resolutions.single as UnknownMissed).first, isTrue);
+      r = await resolve(
+        ledger,
+        <String, OrderBroker>{'pension': broker},
+        _kst(_d2, 9, 10),
+        unsent: checkOf(ledger, <String, BrokerBalanceSource>{
+          'pension': broker,
+        }),
+      );
+      return r;
+    }
+
+    test('0행 — 다음 날 첫 놓침 표시 → 2분 뒤 그대로 → 3분 뒤 REJECTED(UNKNOWN_NOT_FOUND · orders_today 에 남는다)', () async {
       final (FakeOrderLedger ledger, FakeOrderBroker broker) =
           await unknownOne();
       final Map<String, OrderBroker> brokers = <String, OrderBroker>{
         'pension': broker,
       };
+      UnsentOrderCheck check() =>
+          checkOf(ledger, <String, BrokerBalanceSource>{'pension': broker});
       final FakeIntentRecord rec = ledger.records.values.single;
       final String original = rec.errorMessage!;
-      final DateTime t0 = _kst(_d1, 9, 20);
+      final DateTime t0 = _kst(_d2, 9, 20);
 
-      await resolve(ledger, brokers, t0);
+      await resolve(ledger, brokers, t0, unsent: check());
       expect(rec.status, IntentStatus.unknown);
       expect(rec.errorMessage, withUnknownMiss(original, t0));
 
@@ -637,6 +795,7 @@ void main() {
         ledger,
         brokers,
         t0.add(const Duration(minutes: 2)),
+        unsent: check(),
       );
       expect((early.resolutions.single as UnknownMissed).first, isFalse);
       expect(rec.errorMessage, withUnknownMiss(original, t0));
@@ -649,6 +808,7 @@ void main() {
         ledger,
         brokers,
         t0.add(const Duration(minutes: 3)),
+        unsent: check(),
       );
       expect(late.resolutions.single, isA<UnknownNotFound>());
       expect(rec.status, IntentStatus.rejected);
@@ -663,6 +823,120 @@ void main() {
         isFalse,
       );
       expect(broker.submitCount, 1);
+    });
+
+    test('전부터 가진 종목 = 그 계좌 전략들의 장부 합과 같으면 닫는다', () async {
+      final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+          await unknownOne();
+      ledger.positions[(P0sStrategyIds.sleeveB, '133690')] = 3;
+      ledger.positions[(P0sStrategyIds.sleeveC, '133690')] = 4;
+      ledger.positions[(P0sStrategyIds.pot, '133690')] = 9;
+      broker.holdings['133690'] = 7;
+      expect(
+        (await nextDay(ledger, broker)).resolutions.single,
+        isA<UnknownNotFound>(),
+      );
+    });
+
+    group('🔴 R417 닫지 않는다(01 §8 미결 539)', () {
+      test('집행일 당일 = 몇 번을 놓쳐도 UNKNOWN(보유가 같아 보여도)', () async {
+        final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+            await unknownOne();
+        for (final (int h, int m) in <(int, int)>[(9, 20), (9, 40), (15, 45)]) {
+          final UnknownResolutionReport r = await resolve(
+            ledger,
+            <String, OrderBroker>{'pension': broker},
+            _kst(_d1, h, m),
+            unsent: checkOf(ledger, <String, BrokerBalanceSource>{
+              'pension': broker,
+            }),
+          );
+          expect(r.resolutions.single, isA<UnknownMissed>());
+        }
+        expect(ledger.records.values.single.status, IntentStatus.unknown);
+      });
+
+      test('증권사 보유가 장부보다 많다(실제로 산 것) = 그대로 두고 알린다 · 같은 종목 새 매수 0', () async {
+        final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+            await unknownOne();
+        broker.holdings['133690'] = 5;
+        final UnknownResolutionReport r = await nextDay(ledger, broker);
+        expect(r.kept.single.intent.symbol, '133690');
+        expect(r.unavailable, isEmpty);
+        expect(ledger.records.values.single.status, IntentStatus.unknown);
+        final ExecutionOutcome again = await executeIntent(
+          draftOf(logical: 'B-SMA-2026-11-30', executionDate: _d2),
+          portfolioOk(),
+          ctxOf(ledger, broker),
+        );
+        expect(again.message, startsWith('UNKNOWN_UNRESOLVED'));
+        // 조회가 돌아오면 그대로 연결된다.
+        broker.fills['2026-11-02'] = <DailyFillRow>[_r(cum: 5)];
+        final UnknownResolutionReport back = await resolve(
+          ledger,
+          <String, OrderBroker>{'pension': broker},
+          _kst(_d2, 15, 45),
+        );
+        expect(back.resolutions.single, isA<UnknownLinked>());
+      });
+
+      test('같은 계좌 · 종목에 반대 방향의 결과 모를 주문 = 그대로 · 그쪽이 끝나면 닫힌다', () async {
+        final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+            await unknownOne();
+        await executeIntent(
+          draftOf(
+            side: OrderSide.sell,
+            strategyId: P0sStrategyIds.sleeveC,
+            logical: 'C-REBAL-2026-10-30',
+            executionDate: _d2,
+          ),
+          portfolioOk(),
+          ctxOf(ledger, broker),
+        );
+        expect((await nextDay(ledger, broker)).kept, hasLength(1));
+        ledger.records.values.last.status = IntentStatus.expired;
+        final UnknownResolutionReport after = await resolve(
+          ledger,
+          <String, OrderBroker>{'pension': broker},
+          _kst(_d2, 15, 45),
+          unsent: checkOf(ledger, <String, BrokerBalanceSource>{
+            'pension': broker,
+          }),
+        );
+        expect(after.resolutions.single, isA<UnknownNotFound>());
+      });
+
+      test('잔고를 못 읽음 · 잔고 원천이 없음 = 모른다(unavailable) · 다음에 다시', () async {
+        final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+            await unknownOne();
+        broker.balanceError = StateError('잔고 응답 없음');
+        final UnknownResolutionReport r = await nextDay(ledger, broker);
+        expect(r.unavailable, <(String, TradeDate)>[('pension', _d1)]);
+        expect(r.kept, isEmpty);
+        broker.balanceError = null;
+        final UnknownResolutionReport none = await resolve(
+          ledger,
+          <String, OrderBroker>{'pension': broker},
+          _kst(_d2, 9, 20),
+          unsent: checkOf(ledger, const <String, BrokerBalanceSource>{}),
+        );
+        expect(none.unavailable, <(String, TradeDate)>[('pension', _d1)]);
+        expect(ledger.records.values.single.status, IntentStatus.unknown);
+      });
+
+      test('확인할 길을 안 넣으면(주문 배치 · 마감) 두 번째 놓침도 그대로다', () async {
+        final (FakeOrderLedger ledger, FakeOrderBroker broker) =
+            await unknownOne();
+        for (final (int h, int m) in <(int, int)>[(7, 5), (9, 10)]) {
+          final UnknownResolutionReport r = await resolve(
+            ledger,
+            <String, OrderBroker>{'pension': broker},
+            _kst(_d2, h, m),
+          );
+          expect(r.resolutions.single, isA<UnknownMissed>());
+        }
+        expect(ledger.records.values.single.status, IntentStatus.unknown);
+      });
     });
 
     test('2행 이상 = 그대로 + ambiguous(P0) · 원장에 쓰지 않는다', () async {
@@ -829,8 +1103,10 @@ void main() {
         expect(r.expired.single.expiredQty, qty - fills[i]);
         filledTotal += fills[i];
 
-        final CarryPlan carry = planCarryOver(
-          await ledger.expiredIntents(day),
+        final CarryPlan carry = await carryOverOn(
+          ledger,
+          today: _kr.nextSession(day),
+          kr: _kr,
           instruments: const <String, InstrumentKind>{
             '133690': InstrumentKind.etf,
           },
@@ -838,7 +1114,7 @@ void main() {
         if (i == days.length - 1) {
           expect(carry.targets, isEmpty);
           expect(carry.dropped.single.expiredQty, 1);
-          expect(carry.dropped.single.sessionsUsed, kCarrySessionLimit);
+          expect(carry.dropped.single.firstSession, _d1);
           break;
         }
         expect(carry.targets.single.logicalDecisionId, logical);

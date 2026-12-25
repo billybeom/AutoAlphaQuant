@@ -972,7 +972,7 @@ void main() {
             ).single['status']
             as String;
 
-    test('실효 = 주문 − 누적 체결 − 취소 확인 · 사용 세션 = 서로 다른 집행일 수(막힌 날 포함 · `@` 앞만 같은 id 는 아니다)', () async {
+    test('실효 = 주문 − 누적 체결 − 취소 확인 · 첫 집행일 = 같은 결정의 가장 이른 날(막힌 날 포함 · 앞머리만 같은 id 는 아니다)', () async {
       await rejectedBefore7(_draft(exec: const TradeDate('2026-10-30')));
       await submitted(
         _draft(
@@ -984,7 +984,10 @@ void main() {
       final ExpiredIntent e = (await ledger.expiredIntents(_exec)).single;
       expect(e.logicalDecisionId, 'B-SMA-2026-10-30');
       expect(e.expiredQty, 2);
-      expect(e.sessionsUsed, 2);
+      expect(
+        (e.firstSession, e.superseded),
+        (const TradeDate('2026-10-30'), false),
+      );
       expect(
         (e.strategyId, e.symbol, e.side),
         (P0sStrategyIds.sleeveB, '133690', OrderSide.buy),
@@ -994,9 +997,74 @@ void main() {
         isEmpty,
       );
       expect(
-        planCarryOver(<ExpiredIntent>[e]).targets.single.sizing,
+        planCarryOver(<ExpiredIntent>[
+          e,
+        ], oldestFirst: const TradeDate('2026-10-30')).targets.single.sizing,
         isA<ShareSizing>(),
       );
+    });
+
+    group('🆕 R417(미결 535 ⓑ) — 이 실효를 갈음한 것이 있나', () {
+      Future<ExpiredIntent> expired() async {
+        await submitted(_draft(), fill: row(cum: 2, remaining: 3));
+        return (await ledger.expiredIntents(_exec)).single;
+      }
+
+      const TradeDate next = TradeDate('2026-11-03');
+
+      test(
+        '뒷날 같은 결정의 의도가 있으면(막혔어도) 갈음 · 🔴 순매매로 묶인 id 도 한 조각이 같으면 갈음',
+        () async {
+          expect((await expired()).superseded, isFalse);
+          await rejectedBefore7(
+            _draft(logical: 'B-SMA-2026-10-30+DEP-1', exec: next),
+          );
+          final ExpiredIntent e = (await ledger.expiredIntents(_exec)).single;
+          expect((e.firstSession, e.superseded), (_exec, true));
+        },
+      );
+
+      test('다른 종목 · 다른 전략 · 다른 결정은 갈음이 아니다', () async {
+        await expired();
+        await rejectedBefore7(_draft(symbol: '069500', exec: next));
+        await rejectedBefore7(
+          _draft(strategy: P0sStrategyIds.sleeveC, exec: next),
+        );
+        await rejectedBefore7(_draft(logical: 'B-SMA-2026-10-3', exec: next));
+        expect((await ledger.expiredIntents(_exec)).single.superseded, isFalse);
+      });
+
+      test(
+        '🔴 뒷날 집행하는 새 월말 계획(재개 child 포함)이 섰으면 갈음 — 그 계획이 남은 차이를 셌다',
+        () async {
+          void plan(String id, String day) => db.execute(
+            'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+            "VALUES (?, 'REBALANCE', 'x', '2026-10-30', '2026-11-30', '{}', ?, 'c')",
+            <Object?>[id, '{"targets":[],"execution_day":"$day"}'],
+          );
+          plan('REBAL-2026-10-30', '2026-11-02'); // 이 실효를 낳은 계획.
+          expect((await expired()).superseded, isFalse);
+          expect(ledger.replannedAfter(_exec), isFalse);
+          expect(ledger.expiredDaysBefore(next), <TradeDate>[_exec]);
+          expect(ledger.expiredDaysBefore(_exec), isEmpty);
+          plan('REBAL-2026-10-30#RESUME-2026-11-03', '2026-11-03');
+          expect(
+            (await ledger.expiredIntents(_exec)).single.superseded,
+            isTrue,
+          );
+          expect(ledger.replannedAfter(_exec), isTrue);
+          expect(ledger.expiredDaysBefore(next), isEmpty);
+        },
+      );
+    });
+
+    test('🆕 R417 접수 도중 멈춘 의도 = 그날 SUBMITTING 만', () async {
+      await submitted(_draft());
+      final String id = intentIdFor(_draft().idempotencyKey);
+      expect(await ledger.submittingOn(_exec), isEmpty);
+      db.execute("UPDATE order_intents SET status = 'SUBMITTING'");
+      expect(await ledger.submittingOn(_exec), <String>[id]);
+      expect(await ledger.submittingOn(const TradeDate('2026-11-03')), isEmpty);
     });
 
     test('🔴 `LIKE` 함정 — `_` 가 든 논리 id 는 그 id 만 센다(세션 · 분할 진행)', () async {
@@ -1007,7 +1075,7 @@ void main() {
       await submitted(_draft(logical: 'DEP-pl_1'), fill: row());
       final ExpiredIntent e = (await ledger.expiredIntents(_exec)).single;
       expect(e.logicalDecisionId, 'DEP-pl_1');
-      expect(e.sessionsUsed, 1);
+      expect(e.firstSession, _exec);
       final SplitProgress p = await ledger.splitProgress(
         'DEP-pl_1',
         strategyId: P0sStrategyIds.sleeveB,
@@ -1176,7 +1244,7 @@ void main() {
       expect(status(id), 'FILLED');
     });
 
-    test('UNKNOWN 해소 — 놓침 표시 → 3분 뒤 REJECTED(UNKNOWN_NOT_FOUND) · orders_today 에 센다 · 그 밖 전이 = 오류', () async {
+    test('UNKNOWN 해소 — 놓침 표시 → 🆕 R417 집행일 안에는 닫지 않는다 → 다음 날 보유까지 같으면 REJECTED(UNKNOWN_NOT_FOUND) · orders_today 에 센다 · 그 밖 전이 = 오류', () async {
       final FakeOrderBroker broker = FakeOrderBroker(
         script: <FakeSubmitStep>[const FakeUnknown()],
       );
@@ -1206,11 +1274,24 @@ void main() {
       );
       expect(status(id), 'UNKNOWN');
 
-      await resolveUnknownOrders(
+      Future<void> again(DateTime at) => resolveUnknownOrders(
         ledger: ledger,
         brokers: brokers,
-        nowUtc: t1.add(kUnknownMissGap),
+        nowUtc: at,
+        unsent: UnsentOrderCheck(
+          ledger: ledger,
+          balances: <String, FakeOrderBroker>{'pension': broker},
+          accountByStrategy: const <String, String>{
+            P0sStrategyIds.sleeveB: 'pension',
+          },
+        ),
       );
+      await again(t1.add(kUnknownMissGap));
+      expect(status(id), 'UNKNOWN');
+      final DateTime t2 = t1.add(const Duration(days: 1));
+      await again(t2);
+      expect(status(id), 'UNKNOWN');
+      await again(t2.add(kUnknownMissGap));
       expect(status(id), 'REJECTED');
       expect(
         db

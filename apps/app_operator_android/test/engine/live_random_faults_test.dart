@@ -13,8 +13,7 @@
 //    `AAQ_FAULT_SEEDS=1-40`(실전) · `AAQ_FAULT_SIM_SEEDS=1-40`(모의) · `AAQ_FAULT_LIST=파일`(한 줄에 일정 하나 · «모의 »로 시작하면
 //    모의) · 한 일정만 자세히 = `AAQ_FAULT_PLAN='off 2027-02-01T08:30 2027-02-02T06:30; …'`(`|` 로 여럿 · 모의는 `AAQ_FAULT_SIM=1`) ·
 //    실패를 줄이기 = `AAQ_FAULT_SHRINK=1` · 결과 줄 = `AAQ_FAULT_OUT` 파일.
-// 🔴 [knownDefect] = 아직 고치지 않은 결함(설계 01 §8 미결 535 ~ 539). 바른 기대가 지금은 깨지는 것까지 확인한다 → 고치면 그 시험이
-//    실패하며 풀라고 말한다. 판정([_audit])을 결함에 맞춰 늦추지 않는다.
+// 🔵 이름 붙은 재현 일곱 = R413 이 찾고 R417 이 고친 결함(설계 01 §8 미결 535 ~ 539). 판정([_audit])을 결함에 맞춰 늦추지 않는다.
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 건수만 본다.
 
@@ -1457,6 +1456,7 @@ const Set<String> _saysMissed = <String>{
   AlertCodes.reconMismatch,
   AlertCodes.resumeTradingHalted,
   AlertCodes.staleOrdersHeld,
+  AlertCodes.plannedOrdersMissed,
   AlertCodes.brokerAuthFailed,
   AlertCodes.breakerStopped,
   AlertCodes.ledgerIntegrityBroken,
@@ -1842,26 +1842,6 @@ Set<String> _raised(_Run r, String from) => <String>{
       a['code']! as String,
 };
 
-/// 아직 고치지 않은 결함 — [want] = 바른 기대(지금은 깨져야 한다) · [now] = 지금 동작. 고치면 이 시험이 실패해 풀라고 말한다.
-void knownDefect(
-  String issue, {
-  required void Function() want,
-  required void Function() now,
-}) {
-  bool broken = false;
-  try {
-    want();
-  } on TestFailure {
-    broken = true;
-  }
-  expect(
-    broken,
-    isTrue,
-    reason: '미결 $issue — 고쳐진 듯합니다. knownDefect 를 풀고 보통 확인으로 두세요',
-  );
-  now();
-}
-
 /// 평소 도는 씨앗(실전인가 · 번호) — 실전 64 = 조회 실패 여럿 + 주문 줄 빠짐 + 끊김(멈추고 알린다) · 69 = 확정 앞뒤로 끊겨 첫 달이
 /// 연습이 된다(실주문 0) · 모의 33 = 잡 도중 끊김 둘. 거짓 방어 단계와 승격 전 실주문을 잡는 씨앗이다(설계 13 §8 R413 변이 표).
 const List<(bool, int)> _fixedSeeds = <(bool, int)>[
@@ -2122,7 +2102,8 @@ void main() {
     return r;
   }
 
-  test('접수됐는데 적기 전에 끊기면 다시 사지 않고 멈춘 뒤 알린다', () async {
+  // 🆕 R417(미결 537) — 전에는 남은 주문이 모두 하루 손실 한도에 걸리고 저녁 대사가 매매를 멈췄다.
+  test('접수됐는데 적기 전에 끊겨도 다시 사지 않고 · 산 것을 적은 뒤 남은 주문을 낸다', () async {
     final _Run r = await replay(
       'kill 2027-02-01T09:08 2027-02-01T09:20 at=BOOKED symbol=0085P0',
       '2027-02-02T08:00',
@@ -2130,14 +2111,16 @@ void main() {
     expect(r.world.killed, <String>['2027-02-01T09:10']);
     expect(
       _sent(r)['2027-02-01']!.where((String o) => o.contains('0085P0')),
-      <String>['general 0085P0 627'],
+      <String>['general 0085P0 629'],
+    );
+    expect(_sent(r)['2027-02-01'], hasLength(4));
+    expect(
+      r.q('SELECT DISTINCT status FROM order_intents').single['status'],
+      'FILLED',
     );
     expect(
       _raised(r, '2027-02-01T09:00'),
-      containsAll(<String>[
-        AlertCodes.reconMismatch,
-        AlertCodes.orderOutcomeUnknown,
-      ]),
+      isNot(contains(AlertCodes.reconMismatch)),
     );
     expect(_ledgerHeld(r), r.world.kis.holdings);
   }, timeout: _long);
@@ -2155,11 +2138,16 @@ void main() {
       <String, int>{'2027-02-01': 4, '2027-02-02': 4, '2027-02-03': 4},
     );
     expect(r.world.kis.holdings, isEmpty);
-    knownDefect(
-      '535',
-      // SPEC 03 §5-4 «3세션 뒤에도 남으면 버리고 P1».
-      want: () => expect(_raised(r, '2027-02-03T00:00'), isNotEmpty),
-      now: () => expect(_raised(r, '2027-02-03T00:00'), isEmpty),
+    // SPEC 03 §5-4 «3세션 뒤에도 남으면 버리고 P1» — 버린 날(넷째 세션) 한 번.
+    expect(
+      <Object?>[
+        for (final Row a in r.q(
+          'SELECT raised_at FROM alert_event WHERE code = ?',
+          <Object?>[AlertCodes.plannedOrdersMissed],
+        ))
+          _kstDay(DateTime.parse(a['raised_at']! as String)),
+      ],
+      <String>['2027-02-04'],
     );
   }, timeout: _long);
 
@@ -2172,42 +2160,31 @@ void main() {
         'fill 2027-02-01T09:00 2027-02-01T10:00 percent=40; $missed',
         '2027-02-03T12:00',
       );
-      expect(r.world.kis.holdings['general 0085P0'], 250, reason: missed);
-      knownDefect(
-        '535',
-        // SPEC 03 §5-4 «다음 2세션까지 이월(총 3세션)» — 02-03 은 아직 셋째 세션이다.
-        want: () => expect(_sent(r).keys, contains('2027-02-03')),
-        now: () {
-          expect(_sent(r).keys, <String>['2027-02-01']);
-          expect(_raised(r, '2027-02-02T00:00'), isEmpty);
-        },
+      // SPEC 03 §5-4 «다음 2세션까지 이월(총 3세션)» — 02-03 은 아직 셋째 세션이다 · 산 251주에 더해 그날 값으로 살 수 있는 만큼(378 가운데 377).
+      expect(_sent(r).keys, <String>[
+        '2027-02-01',
+        '2027-02-03',
+      ], reason: missed);
+      expect(
+        _sent(r)['2027-02-03'],
+        contains('general 0085P0 377'),
+        reason: missed,
       );
+      expect(r.world.kis.holdings['general 0085P0'], 628, reason: missed);
     }
   }, timeout: _long);
 
-  test('산 적 없는 종목이 돈을 나눠 가져도 남은 한 주를 잃지 않는다(미결 535 ⓒ)', () async {
+  test('내림으로 남은 돈은 한 주씩 더 담는다 · 못 산 한 주를 잃지 않는다(미결 535 ⓒ)', () async {
     final _Run r = await replay(
       'fill 2027-03-02T08:56 2027-03-02T15:50 percent=50 symbol=0085P0',
       '2027-03-03T21:00',
     );
-    // 두 주 가운데 한 주만 샀고, 그 계좌에 한 주 값은 남아 있다.
-    expect(_sent(r)['2027-03-02'], contains('general 0085P0 2'));
-    expect(r.world.kis.holdings['general 0085P0'], 628);
-    final _KisAccount general = r.world.kis.accounts.first;
-    expect(general.cash, greaterThan(_prices(r)['0085P0']! * 1.02));
-    knownDefect(
-      '535',
-      // SPEC 03 §5-4 «예수금 안으로 줄여 낸다 — 모자란 몫은 이월로 간다».
-      want: () => expect(_sent(r)['2027-03-03'], contains('general 0085P0 1')),
-      now: () {
-        expect(_sent(r).keys, <String>['2027-02-01', '2027-03-02']);
-        expect(
-          _raised(r, '2027-03-02T09:00')
-            ..remove(AlertCodes.monthlyReportPublished),
-          isEmpty,
-        );
-      },
-    );
+    // SPEC 03 §5-4 — 비율대로 내림하면 627주고, 남은 돈으로 두 주를 더 산다.
+    expect(_sent(r)['2027-02-01'], contains('general 0085P0 629'));
+    // 한 주짜리 주문이 그날 안 됐으면 다음 날 그 한 주를 산다.
+    expect(_sent(r)['2027-03-02'], contains('general 0085P0 1'));
+    expect(_sent(r)['2027-03-03'], <String>['general 0085P0 1']);
+    expect(r.world.kis.holdings['general 0085P0'], 630);
   }, timeout: _long);
 
   test('증권사에 보내기 직전에 끊긴 주문 — 그달에 빠지면 알려야 한다(미결 536)', () async {
@@ -2218,19 +2195,15 @@ void main() {
     expect(r.world.killed, <String>['2027-02-01T09:10']);
     expect(_sent(r).keys, <String>['2027-02-01']);
     expect(_sent(r)['2027-02-01'], hasLength(3));
-    knownDefect(
-      '536',
-      want: () => expect(
-        <String>[..._raised(r, '2027-02-01T09:00')]
-          ..remove(AlertCodes.monthlyReportPublished),
-        isNotEmpty,
-      ),
-      now: () => expect(
-        r
-            .q("SELECT status FROM order_intents WHERE symbol = '0085P0'")
-            .map((Row i) => i['status']),
-        <String>['SKIPPED'],
-      ),
+    expect(
+      r
+          .q("SELECT status FROM order_intents WHERE symbol = '0085P0'")
+          .map((Row i) => i['status']),
+      <String>['SKIPPED'],
+    );
+    expect(
+      _raised(r, '2027-02-01T09:00'),
+      contains(AlertCodes.plannedOrdersMissed),
     );
   }, timeout: _long);
 
@@ -2246,21 +2219,9 @@ void main() {
       ))
         i['error_message'],
     ];
-    knownDefect(
-      '537',
-      want: () => expect(refused, isEmpty),
-      now: () {
-        expect(refused, hasLength(3));
-        expect(refused, everyElement(startsWith('SAF-403')));
-        expect(_sent(r), <String, List<String>>{
-          '2027-02-01': <String>['general 0085P0 627'],
-        });
-        expect(
-          _raised(r, '2027-02-01T09:00'),
-          contains(AlertCodes.orderRejected),
-        );
-      },
-    );
+    expect(refused, isEmpty);
+    expect(_sent(r).keys, <String>['2027-02-01']);
+    expect(_sent(r)['2027-02-01'], hasLength(4));
   }, timeout: _long);
 
   test('계좌 조회가 안 돼 보류한 날은 보류했다고 알린다(미결 538)', () async {
@@ -2271,16 +2232,10 @@ void main() {
     // 계획한 주문은 다음 날 나간다(이월과 달리 잃지 않는다).
     expect(_sent(r).keys, <String>['2027-02-02']);
     expect(_sent(r)['2027-02-02'], hasLength(4));
-    knownDefect(
-      '538',
-      // SPEC 04 §3-1 ③-5 «배치를 막고 P1 알림».
-      want: () => expect(
-        _raised(r, '2027-02-01T09:00'),
-        contains(AlertCodes.staleOrdersHeld),
-      ),
-      now: () => expect(_raised(r, '2027-02-01T09:00'), <String>{
-        AlertCodes.monthlyReportPublished,
-      }),
+    // SPEC 04 §3-1 ③-5 «배치를 막고 P1 알림».
+    expect(
+      _raised(r, '2027-02-01T09:00'),
+      contains(AlertCodes.staleOrdersHeld),
     );
   }, timeout: _long);
 
@@ -2291,7 +2246,7 @@ void main() {
           'hide 2027-02-01T09:00 2027-02-02T12:00 symbol=0085P0',
       '2027-02-02T21:00',
     );
-    expect(r.world.kis.holdings['general 0085P0'], 627);
+    expect(r.world.kis.holdings['general 0085P0'], 629);
     // 매매는 멈추고 알린다(맞는 쪽).
     expect(_raised(r, '2027-02-02T07:00'), contains(AlertCodes.reconMismatch));
     final List<Object?> states = <Object?>[
@@ -2300,20 +2255,14 @@ void main() {
       ))
         e['breaker_level'],
     ];
-    knownDefect(
-      '539',
-      // SPEC 04 §2 — 시장이 그대로면 방어 단계는 서지 않는다.
-      want: () =>
-          expect(states.toSet().difference(<Object?>{'NORMAL'}), isEmpty),
-      now: () {
-        expect(states, <Object?>['HALTED']);
-        expect(
-          r
-              .q("SELECT status FROM order_intents WHERE symbol = '0085P0'")
-              .map((Row i) => i['status']),
-          <String>['REJECTED'],
-        );
-      },
+    // SPEC 04 §2 — 시장이 그대로면 방어 단계는 서지 않는다.
+    expect(states.toSet().difference(<Object?>{'NORMAL'}), isEmpty);
+    // 결과를 모르는 채로 두거나(조회가 안 돌아옴) 연결돼 체결까지 적힌다 — «접수 안 됨»으로 닫지 않는다.
+    expect(
+      r
+          .q("SELECT status FROM order_intents WHERE symbol = '0085P0'")
+          .map((Row i) => i['status']),
+      isNot(contains('REJECTED')),
     );
   }, timeout: _long);
 

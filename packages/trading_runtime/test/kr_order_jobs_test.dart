@@ -207,7 +207,13 @@ class _Rig {
       config: config ?? _config(),
       targets: targets,
       quotes: quotes,
-      limitStateFor: (OrderIntentDraft d) async => _ok,
+      limitStateFor: (OrderIntentDraft d) async {
+        heldAtLimit[d.symbol] = ledger.positions.values.fold<int>(
+          0,
+          (int a, int b) => a + b,
+        );
+        return _ok;
+      },
       heartbeat: beat,
       alerts: alerts,
       nowUtc: () => clock,
@@ -219,6 +225,9 @@ class _Rig {
       sleep: (Duration d) async => sleeps.add(d),
     );
   }
+
+  /// 🆕 R417 — 종목마다 한도를 볼 때 장부 보유 합(주).
+  final Map<String, int> heldAtLimit = <String, int>{};
 
   final FakePlannedWorkLedger plannedWork = FakePlannedWorkLedger();
 
@@ -1420,6 +1429,202 @@ void main() {
           startsWith('UNKNOWN_UNRESOLVED: '),
         );
       });
+    });
+  });
+
+  group('🆕 R417(미결 537 · 538) — 같은 날 다시 도는 배치는 앞서 낸 주문부터 확인한다', () {
+    IntentStatus of(_Rig rig, String symbol) => rig.ledger.records.values
+        .singleWhere((FakeIntentRecord r) => r.row.symbol == symbol)
+        .status;
+
+    /// 09:10 배치가 첫 주문(10주)만 내고 끊긴 뒤 09:20 에 다시 깨어난다 — 둘째 주문(POT)은 아직 안 나갔다.
+    Future<_Rig> interrupted({FakeSubmitStep? step}) async {
+      final _Rig rig = _Rig();
+      if (step != null) rig.broker.script.add(step);
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.at(_d1, 9, 10);
+      await rig.jobs.runOpen();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+        _target(10),
+        _potTarget(),
+      ];
+      rig.alerts.sent.clear();
+      rig.at(_d1, 9, 20);
+      return rig;
+    }
+
+    void bought(_Rig rig) => rig.broker
+      ..holdings['133690'] = 10
+      ..fills[_d1.yyyyMmDd] = <DailyFillRow>[
+        _row(
+          _d1,
+          qty: 10,
+          cum: 10,
+          price: rig.ledger.records.values.first.row.limitPrice,
+        ),
+      ];
+
+    test('🔴 방금 산 것을 장부에 적은 뒤에 남은 주문을 낸다(하루 손실로 보이지 않는다)', () async {
+      final _Rig rig = await interrupted();
+      bought(rig);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(r.status, JobStatus.success);
+      expect(rig.heldAtLimit[_potSym], 10);
+      expect(rig.ledger.executions, hasLength(1));
+      expect(
+        rig.broker.submitted.map((BrokerOrderRequest q) => q.symbol),
+        <String>['133690', _potSym],
+      );
+    });
+
+    test('🔴 앞서 낸 주문의 체결을 못 읽음 = 남은 주문 0 · 회차 실패 · P1 → 다음 깨어남이 낸다', () async {
+      final _Rig rig = await interrupted();
+      bought(rig);
+      rig.broker.fillsError = StateError('조회 실패');
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(r.status, JobStatus.failed);
+      expect(rig.runLog.entries.last.status, JobRunStatus.failed);
+      expect(rig.broker.submitCount, 1);
+      expect(rig.ledger.records, hasLength(1)); // 거부로 적지 않았다 — 그 달 계획에 남는다.
+      expect(rig.alerts.sent.single.$1, 'live-auto-kr_order');
+      expect(rig.alerts.sent.single.$2, <String>{AlertCodes.staleOrdersHeld});
+      // 🔴 바깥으로 나가는 핑 글자에 계좌 별칭 · 원문 오류를 싣지 않는다.
+      expect(rig.beat.pings.last.$3, isNot(contains('pension')));
+      expect(rig.beat.pings.last.$3, isNot(contains('Bad state')));
+
+      rig.broker.fillsError = null;
+      rig.at(_d1, 9, 40);
+      expect((await rig.jobs.runOpen()).status, JobStatus.success);
+      expect(rig.broker.submitCount, 2);
+      expect(rig.heldAtLimit[_potSym], 10);
+    });
+
+    test('못 읽었어도 새로 낼 것이 없으면 실패가 아니다', () async {
+      final _Rig rig = await interrupted();
+      rig.targets.byDay.clear();
+      rig.broker.fillsError = StateError('조회 실패');
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(r.status, JobStatus.success);
+      expect(rig.alerts.sent, isEmpty);
+    });
+
+    group('접수 도중 끊긴 주문(나갔는지 모른다)', () {
+      Future<_Rig> submitting() async {
+        final _Rig rig = await interrupted(step: const FakeUnknown());
+        rig.ledger.records.values.single.status = IntentStatus.submitting;
+        return rig;
+      }
+
+      test('🔴 실제로 샀고 조회에 있다 = 연결 · 체결을 적고 남은 주문을 낸다 · 다시 사지 않는다', () async {
+        final _Rig rig = await submitting();
+        bought(rig);
+        await rig.jobs.runOpen();
+        expect(of(rig, '133690'), IntentStatus.filled);
+        expect(rig.heldAtLimit[_potSym], 10);
+        expect(rig.broker.submitted.last.symbol, _potSym);
+        expect(rig.ledger.records, hasLength(2));
+      });
+
+      test('🔴 보유는 늘었는데 조회에 없다 = 남은 주문을 미룬다 · P1', () async {
+        final _Rig rig = await submitting();
+        rig.broker.holdings['133690'] = 10;
+        final int sent = rig.broker.submitCount;
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect(r.status, JobStatus.failed);
+        expect(rig.broker.submitCount, sent);
+        expect(rig.alerts.sent.single.$2, <String>{AlertCodes.staleOrdersHeld});
+        expect(of(rig, '133690'), IntentStatus.unknown);
+      });
+
+      test('🔴 잔고를 못 읽음 = 미룬다', () async {
+        final _Rig rig = await submitting();
+        rig.broker.balanceError = StateError('잔고 응답 없음');
+        final int sent = rig.broker.submitCount;
+        expect((await rig.jobs.runOpen()).status, JobStatus.failed);
+        expect(rig.broker.submitCount, sent);
+      });
+
+      test('나가지 않았다(보유 그대로) = 그 종목은 다시 내지 않고 남은 주문만 낸다', () async {
+        final _Rig rig = await submitting();
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect(r.status, JobStatus.success);
+        expect(rig.broker.submitted.last.symbol, _potSym);
+        expect(of(rig, '133690'), IntentStatus.unknown);
+        expect(rig.ledger.records, hasLength(2));
+      });
+    });
+
+    test('🔴 538 — 계좌를 못 읽어 통째로 보류한 날 = P1 `STALE_ORDERS_HELD`', () async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.broker.cashError = StateError('잔고 응답 없음');
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(r.report!.batch!.held, isNotEmpty);
+      expect(rig.broker.submitCount, 0);
+      expect(r.alerts, contains(AlertCodes.staleOrdersHeld));
+    });
+
+    test('보류가 없으면 그 알림도 없다', () async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      rig.at(_d1, 9, 10);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(rig.broker.submitCount, 1);
+      expect(r.alerts, isNot(contains(AlertCodes.staleOrdersHeld)));
+    });
+  });
+
+  group('🆕 R417(미결 535 ⓑ) — 하루를 놓쳐도 셋째 세션까지는 못 산 몫을 다시 낸다', () {
+    const TradeDate d3 = TradeDate('2026-11-06'); // 금
+    const TradeDate d4 = TradeDate('2026-11-09'); // 월
+
+    /// [day] 09:10 배치 → 15:45 마감. [fill] = 그날 체결(주) · 낸 수량을 돌려준다(null = 안 냈다).
+    Future<int?> day(_Rig rig, TradeDate day, {required int fill}) async {
+      final int held = rig.ledger.positions.values.fold<int>(
+        0,
+        (int a, int b) => a + b,
+      );
+      rig.brokers['pension'] = FakeOrderBroker(orderDate: day)
+        ..holdings['133690'] = held;
+      rig.at(day, 9, 10);
+      await rig.jobs.runOpen();
+      final int? qty = rig.broker.submitted.isEmpty
+          ? null
+          : rig.broker.submitted.single.quantity;
+      if (qty != null) {
+        rig.broker.fills[day.yyyyMmDd] = <DailyFillRow>[
+          _row(day, qty: qty, cum: fill),
+        ];
+        rig.at(day, 15, 45);
+        await rig.jobs.runClose();
+      }
+      return qty;
+    }
+
+    Future<_Rig> first() async {
+      final _Rig rig = _Rig();
+      rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+      expect(await day(rig, _d1, fill: 6), 10);
+      return rig;
+    }
+
+    test('🔴 둘째 날 폰이 꺼졌어도 셋째 날 남은 4주를 낸다 · 넷째 날은 없다', () async {
+      final _Rig rig = await first();
+      expect(await day(rig, d3, fill: 1), 4);
+      expect(await day(rig, d4, fill: 0), isNull);
+    });
+
+    test('🔴 둘째 날 이미 다시 냈으면 셋째 날은 그날 못 산 몫만(첫날 몫을 두 번 사지 않는다)', () async {
+      final _Rig rig = await first();
+      expect(await day(rig, _d2, fill: 1), 4);
+      expect(await day(rig, d3, fill: 0), 3);
+      expect(await day(rig, d4, fill: 0), isNull);
+    });
+
+    test('둘째 · 셋째 날을 다 놓치면 넷째 날 다시 내지 않는다(상한이 늘지 않는다)', () async {
+      final _Rig rig = await first();
+      expect(await day(rig, d4, fill: 0), isNull);
     });
   });
 
