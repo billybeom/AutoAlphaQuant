@@ -119,10 +119,13 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
     });
   }
 
-  Widget _field(String key, String label, TextEditingController c) => TextField(
-    key: Key(key),
-    controller: c,
-    decoration: InputDecoration(labelText: label),
+  Widget _field(String key, String label, TextEditingController c) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: TextField(
+      key: Key(key),
+      controller: c,
+      decoration: InputDecoration(labelText: label),
+    ),
   );
 
   List<Widget> _inputs(KillResumeItemRow row) {
