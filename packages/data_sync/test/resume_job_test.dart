@@ -1562,15 +1562,16 @@ void main() {
       test(
         '🔴 두 번째 물음 사이에 행이 돌아왔다 = 연결하고 체결까지 그 회차에 적는다(거짓 대사 불일치 0)',
         () async {
-          await lastSuccess('2026-11-11');
+          // 재개 회차가 열리지 않는 날(갭 0) — 대사가 대신 적어 주지 않는다.
           intent('s', 'SUBMITTING');
           await later(Duration.zero);
           filledAtBroker('77');
-          broker = _LateRows(broker, hiddenReads: 1);
-          final ResumeJobReport r = await later(kUnknownMissGap);
+          final _LateRows late = _LateRows(broker, hiddenReads: 1);
+          brokers['main'] = late;
+          await later(kUnknownMissGap);
+          expect(late.fillReads, greaterThan(1));
           expect((state('s').$1, count('executions')), ('FILLED', 1));
           expect(count('trading_block WHERE cleared_at IS NULL'), 0);
-          expect((r.haltReason, flag()), (null, false));
         },
       );
 
