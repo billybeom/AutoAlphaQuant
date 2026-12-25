@@ -69,8 +69,12 @@ WhatIfState _state({
   bool recovery = false,
   String outside = '100000',
   String? pension = '연금저축',
+  Map<String, String>? cash = const <String, String>{},
+  String? potAlias,
 }) => whatIfStateFromLedger(
   facts: facts ?? _facts(),
+  accountCashTexts: cash,
+  potAlias: potAlias,
   pensionRows: <LedgerCashRow>[
     _cash('연금저축', '3000000', '2026-03-02'),
     _cash('연금저축', '5000000', '2025-12-01'),
@@ -144,6 +148,30 @@ void main() {
     expect(
       s.sleeveValues.values.fold(Decimal.zero, (Decimal a, Decimal b) => a + b),
       s.monthEnd!.totalEquity,
+    );
+  });
+
+  test('🔴 R432(미결 577) 계좌마다의 현금 — POT 현금은 이미 A 몫이라 그 계좌에서 뺀다 · 평가액은 그대로 · 모름 = null', () {
+    const Map<String, String> cash = <String, String>{
+      'ISA': '4000000',
+      '연금저축': '7168950.5',
+      '일반 위탁': '8831049.5',
+    };
+    final WhatIfState s = _state(
+      facts: _facts(pot: '1500000'),
+      cash: cash,
+      potAlias: 'ISA',
+    );
+    expect(s.accountCash, <String, Decimal>{
+      'ISA': _d('2500000'),
+      '연금저축': _d('7168950.5'),
+      '일반 위탁': _d('8831049.5'),
+    });
+    expect(s.sleeveValues, accountingSleeveValuesOf(s.monthEnd!));
+    expect(_state(cash: null).accountCash, isNull);
+    expect(
+      () => _state(cash: const <String, String>{'ISA': '모름'}),
+      throwsArgumentError,
     );
   });
 

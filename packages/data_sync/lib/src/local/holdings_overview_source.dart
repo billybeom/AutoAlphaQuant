@@ -32,6 +32,7 @@ import 'package:core_engine/core_engine.dart'
         monthlyLastCloses,
         nextRegularRebalance,
         potCashOf,
+        selfReportLedgerCashOf,
         sleeveAllocationVmOf;
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -54,6 +55,7 @@ import 'ops_config_source.dart'
         OpsConfigReady,
         OpsConfigUnavailable,
         currentP0sOpsConfig;
+import 'self_report_source.dart' show SqliteSelfReportSource;
 import 'sim_ledger_view.dart' show SqliteSimLedgerView;
 
 /// 보유 현황을 셀 원천이 없다 — 실계좌 현금을 모른다(마감 평가도 개시 현금도 없다 · 마지막 평가 뒤에 셀 수 없는 줄이 있다).
@@ -249,6 +251,30 @@ class SqliteHoldingsOverviewSource {
   CashCloseTrail? cashCloses() =>
       _runMode == RunMode.simInternal ? null : cashCloseTrailOf(_db);
 
+  /// 🆕 R432(미결 577) — 계좌마다의 현금 글자(계좌 별칭 → 원 · 입금을 나눌 때만 쓴다) · null = 모른다.
+  ///
+  /// 앱 안 모의 = 가상 현금 · 실전 · 브로커 모의 = 정기 실사(`L-3`)와 같은 셈(그 계좌 입출금 + 그 계좌 체결). 🔴 마감 평가의 현금은 계좌
+  /// 합 한 값이라 나눌 수 없다 — 장부가 모르는 돈(등록 전 입금)은 어느 계좌 것도 아니다.
+  /// 🔴 어느 계좌 것인지 가를 수 없는 줄(수기 체결 · 별칭 없는 줄)이 하나라도 있으면 null(지어내지 않는다).
+  Map<String, String>? accountCashTexts() {
+    final P0sOpsConfig cfg = _opsConfig();
+    if (_runMode == RunMode.simInternal) return _simCashTexts(cfg);
+    final SqliteSelfReportSource ledger = SqliteSelfReportSource(
+      _db,
+      clock: _clock,
+    );
+    final Map<String, String> out = <String, String>{};
+    for (final String alias in cfg.human.accountByStrategy.values.toSet()) {
+      final cash = selfReportLedgerCashOf(ledger.cashFactsOf(_anyDay, alias));
+      if (cash == null) return null;
+      out[alias] = cash.toString();
+    }
+    return out;
+  }
+
+  /// 날짜로 자르지 않는다 — 주말에 등록한 입금은 다음 거래일 날짜로 적히지만 돈은 이미 그 계좌에 있다.
+  static const TradeDate _anyDay = TradeDate('9999-12-31');
+
   /// 현금 글자(계좌 별칭 → 원 · 쓰는 쪽은 합만 본다) · 그 현금의 기준일(앱 안 모의 = null — 지금 값이다).
   (Map<String, String>, TradeDate?) _cash(P0sOpsConfig cfg) {
     final CashCloseTrail? closes = cashCloses();
@@ -260,22 +286,24 @@ class SqliteHoldingsOverviewSource {
       // 평가의 현금은 계좌 합 한 값이다.
       return (<String, String>{'': now.krw.toString()}, now.asOf);
     }
+    return (_simCashTexts(cfg), null);
+  }
+
+  /// 앱 안 모의 — 계좌마다의 가상 현금(브로커와 같은 셈).
+  Map<String, String> _simCashTexts(P0sOpsConfig cfg) {
     final Map<String, Set<String>> strategiesOf = <String, Set<String>>{};
     cfg.human.accountByStrategy.forEach((String strategy, String alias) {
       (strategiesOf[alias] ??= <String>{}).add(strategy);
     });
-    return (
-      <String, String>{
-        for (final MapEntry<String, Set<String>> e in strategiesOf.entries)
-          e.key: SqliteSimLedgerView(
-            _db,
-            account: e.key,
-            strategies: e.value,
-            clock: _clock,
-          ).orderableCashTextNow(),
-      },
-      null,
-    );
+    return <String, String>{
+      for (final MapEntry<String, Set<String>> e in strategiesOf.entries)
+        e.key: SqliteSimLedgerView(
+          _db,
+          account: e.key,
+          strategies: e.value,
+          clock: _clock,
+        ).orderableCashTextNow(),
+    };
   }
 
   TradeDate _closeDate(List<HoldingPositionFact> positions, TradeDate today) {
