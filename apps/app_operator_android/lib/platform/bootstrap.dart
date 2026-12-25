@@ -120,6 +120,7 @@ import 'engine_host.dart';
 import 'host_restart.dart';
 import 'human_inputs_loader.dart' show loadP0sHumanDecision;
 import 'operator_channels.dart';
+import 'wake_retry.dart';
 
 /// 🆕 미결 275(R299) — 화면이 보는 «원장을 열지 못했다»(없음 = null · 다음 깨어남이 열면 걷는다).
 typedef LedgerRefusal = ValueNotifier<LedgerOpenRefused?>;
@@ -157,7 +158,8 @@ Future<Duration> operatorPullForeground([AssetBundle? bundle]) async {
 /// [platform] = 시험용 채널(넣으면 Android 로 본다) · 🆕 R362 [pullCadence] = 명령 당김 주기(없음 = 실 기기만 [operatorPullCadence] ·
 /// 시험 채널 = 주기 0 · [onWake] 를 넣으면 엔진이 없어 당김 0) · 🆕 R375 [slot] = 실행 묶음의 자리(운영 — 못 열었으면 깨어남이 다시
 /// 연다) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 묶음 없는 조립(시험) · 🆕 R382 [foreground] = 앱이 앞으로 온 신호(없음 =
-/// [operatorForegroundSignal]) — 호스트가 서지 못했을 때만 듣는다: 던진 뒤에도 앞으로 올 때마다 다시 세운다.
+/// [operatorForegroundSignal]) — 호스트가 서지 못했을 때만 듣는다: 던진 뒤에도 앞으로 올 때마다 다시 세운다 ·
+/// 🆕 미결 576 [nowUtc] = 알람을 거는 시계(없음 = 기기 시계 · 시험).
 Future<OperatorEngineHost?> startOperatorPlatform({
   WakeHandler? onWake,
   void Function(String link)? onLink,
@@ -167,6 +169,7 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   AndroidOps? platform,
   CommandPullCadenceOf? pullCadence,
   ForegroundSignal? foreground,
+  DateTime Function()? nowUtc,
 }) async {
   if (platform == null && !Platform.isAndroid) return null;
   final AndroidOps ops = platform ?? AndroidOps();
@@ -180,10 +183,14 @@ Future<OperatorEngineHost?> startOperatorPlatform({
   final OperatorRuntimeSlot? at = _slotOf(slot, runtime);
   // 🆕 R306 — o_11 5분 실측(실행 묶음이 있을 때만) · 알람 = 호스트 목록에 얹고 깨어남마다 먼저 본다.
   OperatorSurvivalProbe? survival;
+  // 🆕 미결 576(R430) — 주문 회차가 실패한 날에만 얹는 «그날 다시» 알람.
+  final WakeRetry retry = WakeRetry(cals);
+  final DateTime Function() now = nowUtc ?? (() => DateTime.now().toUtc());
   host = OperatorEngineHost(
     ops: ops,
     calendars: cals,
     channelNames: kOpsChannelNames,
+    nowUtc: now,
     onWake:
         onWake ??
         hostWakeHandler(
@@ -195,13 +202,14 @@ Future<OperatorEngineHost?> startOperatorPlatform({
           onPull: (CommandPullHandler p) => pull = p,
           retire: () => host.retire(),
           retired: () => host.retired,
+          onReport: retry.onWake,
         ),
     onPull: () async => await pull?.call() ?? false,
     onLink: onLink,
-    extraAlarms: () => switch (survival) {
-      null => const <AlarmItem>[],
-      final OperatorSurvivalProbe p => survivalAlarmItems(p),
-    },
+    extraAlarms: () => <AlarmItem>[
+      ...retry.alarms(now()),
+      if (survival case final OperatorSurvivalProbe p) ...survivalAlarmItems(p),
+    ],
     onAlarmProbe: (WakeEvent e) async =>
         await survival?.onAlarm(tag: e.tag, firedAtUtc: e.firedAtUtc),
     onAlarms: (AlarmTrouble t) => at?.runtime?.alarms.value = t,
@@ -324,7 +332,7 @@ Future<void> tellWakeFailed(FgsPresenter fgs, WakeFailure failure) async {
 /// 🆕 미결 275(R299) — 깨어남 처리기 + 호스트 FGS 표면 넷(엔진 상태 · 원장을 열지 못함 · 띄울 상태 없음 · 🆕 R369 끝까지 가지 못함) —
 /// [fgs] = 호스트의 표면(호스트보다 처리기가 먼저 만들어진다 → 부를 때 읽는다) · 🆕 R362 [onPull] · [retire] = [engineWakeHandler]
 /// 그대로 · 🆕 R369 [retired] = 은퇴를 알았나(없음 = 아니다) — 🔴 은퇴한 기기는 FGS 를 내렸다: 깨어남이 던져도 띄우지 않는다 ·
-/// 🆕 R375 [slot] · [runtime] = [engineWakeHandler] 그대로.
+/// 🆕 R375 [slot] · [runtime] = [engineWakeHandler] 그대로 · 🆕 R430 [onReport] 도 같다.
 WakeHandler hostWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -336,6 +344,7 @@ WakeHandler hostWakeHandler({
   void Function(CommandPullHandler pull)? onPull,
   Future<void> Function()? retire,
   bool Function()? retired,
+  void Function(EngineWakeReport? report)? onReport,
 }) => engineWakeHandler(
   ops: ops,
   calendars: calendars,
@@ -353,6 +362,7 @@ WakeHandler hostWakeHandler({
   trusted: trusted,
   onPull: onPull,
   retire: retire,
+  onReport: onReport,
 );
 
 /// 🆕 R306 — o_11 5분 실측기(읽기 = 플랫폼 자가진단의 두 칸).
@@ -384,6 +394,7 @@ List<AlarmItem> survivalAlarmItems(OperatorSurvivalProbe p) => <AlarmItem>[
 /// 상태(`runtime.onWake`)만 던진 것 = 알리지 않는다(FGS 는 그 앞에서 새로 썼다).
 /// 🆕 미결 294 ⓒ(R375) [slot] = 실행 묶음의 자리 — 아직 열리지 않았으면 깨어남마다 맨 먼저 다시 연다(열리면 그 묶음으로 엔진을 처음
 /// 조립 · 거부 = 엔진의 거부와 같은 알림 · 그 밖 = [wakeFailed]) · [runtime] = 이미 열린 묶음(시험) · 둘 다 없음 = 엔진이 연다(시험).
+/// 🆕 미결 576(R430) [onReport] = 깨어남마다 그 보고(끝까지 가지 못함 = null) — 그날 다시 깨어날지 정한다([WakeRetry]).
 WakeHandler engineWakeHandler({
   required AndroidOps ops,
   required JobCalendars calendars,
@@ -397,6 +408,7 @@ WakeHandler engineWakeHandler({
   AnchoredTrustedClock? trusted,
   void Function(CommandPullHandler pull)? onPull,
   Future<void> Function()? retire,
+  void Function(EngineWakeReport? report)? onReport,
 }) {
   final OperatorRuntimeSlot? at = _slotOf(slot, runtime);
   OperatorEngine? engine;
@@ -438,6 +450,8 @@ WakeHandler engineWakeHandler({
     return r.changed;
   });
   return (WakeEvent event) async {
+    // 🔴 먼저 «모름» — 어디서 던지든 남는다(끝까지 가면 아래에서 보고로 바꾼다).
+    onReport?.call(null);
     final OperatorRuntime? rt;
     final OperatorEngine e;
     try {
@@ -462,6 +476,7 @@ WakeHandler engineWakeHandler({
       booting: b.booting,
       bootId: b.bootId,
     );
+    onReport?.call(r);
     rt?.onWake(r);
   };
 }

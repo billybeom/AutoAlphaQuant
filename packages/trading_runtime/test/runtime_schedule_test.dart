@@ -107,6 +107,68 @@ void main() {
     });
   });
 
+  group('실패한 회차를 그날 다시 하는 시각(미결 576)', () {
+    test('주문 잡만 09:30 · 10:30 — 예정 시각 뒤 · 발주 상한 앞', () {
+      expect(
+        <String, List<Duration>>{
+          for (final JobSpec s in kJobTable)
+            if (s.retryKst.isNotEmpty) s.job: s.retryKst,
+        },
+        <String, List<Duration>>{
+          'kr_order': const <Duration>[
+            Duration(hours: 9, minutes: 30),
+            Duration(hours: 10, minutes: 30),
+          ],
+        },
+      );
+      for (final Duration t in _s('kr_order').retryKst) {
+        expect(t, greaterThan(_s('kr_order').kstTime));
+        expect(t, lessThan(kKrOrderCutoffKst));
+      }
+    });
+
+    test('남은 시각만 — 같은 시각은 지난 것 · 다 지나면 빈 목록 · 시각 없는 잡 = 빈 목록', () {
+      const TradeDate day = TradeDate('2027-02-01');
+      final JobOccurrence o = occurrenceOn(_s('kr_order'), day, _cals);
+      List<DateTime> at(int h, int m) =>
+          retriesAfter(o, _kst('2027-02-01', h, m));
+      expect(at(9, 11), <DateTime>[
+        _kst('2027-02-01', 9, 30),
+        _kst('2027-02-01', 10, 30),
+      ]);
+      expect(at(9, 30), <DateTime>[_kst('2027-02-01', 10, 30)]);
+      expect(at(10, 30), isEmpty);
+      expect(
+        retriesAfter(
+          occurrenceOn(_s('daily_data'), day, _cals),
+          _kst('2027-02-01', 18, 31),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('늦은 끝을 넘긴 시각은 주지 않는다', () {
+      const JobSpec late = JobSpec(
+        job: 'x',
+        cadence: JobCadence.krWeekday,
+        kstTime: Duration(hours: 9),
+        grace: Duration(hours: 1),
+        lateUntilKst: Duration(hours: 10),
+        retryKst: <Duration>[
+          Duration(hours: 9, minutes: 30),
+          Duration(hours: 10),
+        ],
+      );
+      expect(
+        retriesAfter(
+          occurrenceOn(late, const TradeDate('2027-02-01'), _cals),
+          _kst('2027-02-01', 9, 1),
+        ),
+        <DateTime>[_kst('2027-02-01', 9, 30)],
+      );
+    });
+  });
+
   group('다음 발화(R43 B4)', () {
     test('KR 평일 — 수 10:00 뒤 = 목 09:10 · 금 10:00 뒤 = 월 09:10 · 같은 시각은 다음', () {
       JobOccurrence o = nextOccurrence(

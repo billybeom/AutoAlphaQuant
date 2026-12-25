@@ -5,6 +5,8 @@
 // 🔴 `us_data` = XNYS 세션 d 를 (d+1) 07:30 KST 에 받는다(D10) — 미국 마감(EDT 05:00 · EST 06:00 KST) 뒤라 DST 에 깨지지 않는다.
 //    그래서 KST 화~토에 발화하고, 세션일 = KST 날 − 1.
 // 🔴 월말 잡은 그 달 마지막 KR 세션에만 발화한다.
+// 🆕 미결 576(설계 13 §8 R430) — `kr_order` 만 «그날 다시 하는 시각»을 갖는다([JobSpec.retryKst]) — 실패한 회차는 늦은 끝 안의 다음 깨어남에
+//    다시 도는데, 09:10 뒤 발주 상한 15:00 까지 정해진 깨어남이 없었다. 알람은 실패한 날에만 건다(앱 `wake_retry.dart`).
 // 🔵 유예(데드라인 예산)는 잠정값이다 — 폰 실측 뒤 config(02 §4 `operations.watchdog_grace_minutes`)가 덮는다(D11).
 
 import 'package:core_engine/core_engine.dart' show ExchangeCalendar;
@@ -33,6 +35,7 @@ class JobSpec {
     required this.kstTime,
     required this.grace,
     this.lateUntilKst,
+    this.retryKst = const <Duration>[],
   });
 
   /// 잡 이름.
@@ -49,6 +52,9 @@ class JobSpec {
 
   /// 늦게라도 돌릴 수 있는 끝(발화 KST 날의 시각) — null = 다음 회차 앞까지.
   final Duration? lateUntilKst;
+
+  /// 🆕 미결 576 — 회차가 실패한 날에만 다시 깨어나 돌릴 시각(발화 KST 날 · 이른 것부터 · 빈 목록 = 다음 정해진 깨어남까지 기다린다).
+  final List<Duration> retryKst;
 }
 
 /// 잡 표(R43 B2 · B3 · 00_SPEC §6-4 v2.38) — 🟡 유예 = 잠정(04 §5-2 서버 전제값).
@@ -67,6 +73,11 @@ const List<JobSpec> kJobTable = <JobSpec>[
     kstTime: Duration(hours: 9, minutes: 10),
     grace: Duration(minutes: 60),
     lateUntilKst: Duration(hours: 15),
+    // 🔵 두 번만 — 잠깐 끊긴 망은 20분이면 돌아오고, 고쳐야 풀리는 까닭이면 더 해도 실패 핑만 는다.
+    retryKst: <Duration>[
+      Duration(hours: 9, minutes: 30),
+      Duration(hours: 10, minutes: 30),
+    ],
   ),
   JobSpec(
     job: 'kr_order_close',
@@ -288,6 +299,14 @@ JobOccurrence occurrenceOn(JobSpec spec, TradeDate fireDay, JobCalendars cals) {
   }
   return _build(spec, fireDay, cals);
 }
+
+/// 🆕 미결 576 — 실패한 회차 [o] 를 그날 다시 할 시각 가운데 [nowUtc] 뒤에 남은 것(늦은 끝 앞까지 · 없으면 빈 목록).
+List<DateTime> retriesAfter(JobOccurrence o, DateTime nowUtc) => <DateTime>[
+  for (final Duration at in o.spec.retryKst)
+    if (_kstAt(o.fireDay, at) case final DateTime t
+        when t.isAfter(nowUtc) && t.isBefore(o.lateUntilUtc))
+      t,
+];
 
 /// [afterUtc] 뒤(같은 시각 제외) 첫 회차(R43 B4) — 알람 계획의 입력.
 JobOccurrence nextOccurrence(

@@ -13,7 +13,8 @@
 //    `AAQ_FAULT_SEEDS=1-40`(실전) · `AAQ_FAULT_SIM_SEEDS=1-40`(모의) · `AAQ_FAULT_LIST=파일`(한 줄에 일정 하나 · «모의 »로 시작하면
 //    모의) · 한 일정만 자세히 = `AAQ_FAULT_PLAN='off 2027-02-01T08:30 2027-02-02T06:30; …'`(`|` 로 여럿 · 모의는 `AAQ_FAULT_SIM=1`) ·
 //    실패를 줄이기 = `AAQ_FAULT_SHRINK=1` · 결과 줄 = `AAQ_FAULT_OUT` 파일.
-// 🔵 이름 붙은 재현 일곱 = R413 이 찾고 R417 이 고친 결함(설계 01 §8 미결 535 ~ 539). 판정([_audit])을 결함에 맞춰 늦추지 않는다.
+// 🔵 이름 붙은 재현 아홉 = R413 이 찾고 R417 이 고친 결함(설계 01 §8 미결 535 ~ 539) 일곱 + 그날 다시 하기(미결 576 · 584) 둘.
+//    판정([_audit])을 결함에 맞춰 늦추지 않는다.
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 건수만 본다.
 
@@ -39,9 +40,11 @@ import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operations_loader.dart';
 import 'package:app_operator_android/engine/operator_engine.dart';
 import 'package:app_operator_android/engine/seed_loader.dart';
+import 'package:app_operator_android/platform/android_ops.dart' show AlarmItem;
 import 'package:app_operator_android/platform/engine_host.dart'
     show alarmPlanFor;
 import 'package:app_operator_android/platform/human_inputs_loader.dart';
+import 'package:app_operator_android/platform/wake_retry.dart';
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:broker_gateway/broker_gateway.dart'
     show
@@ -915,6 +918,7 @@ class _Phone {
   late final KisSessions sessions;
   late final OperatorRuntime rt;
   late final OperatorEngine engine;
+  late final WakeRetry retry = WakeRetry(world.cals);
   Future<void>? _pending;
   bool _closed = false;
   bool _waking = false;
@@ -1075,8 +1079,10 @@ class _Phone {
     unawaited(
       runZonedGuarded(
         () async {
+          retry.onWake(null);
           final EngineWakeReport r = await engine.wake();
           if (crash != null) return;
+          retry.onWake(r);
           rt.onWake(r);
           for (int i = 0; i < r.runs.length; i++) {
             world.ran.add((
@@ -1129,22 +1135,24 @@ class _Phone {
 
   /// 앱이 거는 알람 차례 그대로 [end] 까지 — 고장 없는 앞부분용.
   Future<void> alarmsUntil(DateTime end) async {
-    for (
-      DateTime at = nextWake(world);
-      !at.isAfter(end);
-      at = nextWake(world)
-    ) {
+    for (DateTime at = nextWake(); !at.isAfter(end); at = nextWake()) {
       world.clock.now = at;
       await wake();
     }
     world.clock.now = end;
   }
 
-  /// 다음 알람에 깨어나는 때(알람 5초 뒤).
-  static DateTime nextWake(_World w) => alarmPlanFor(
-    nowUtc: w.now,
-    calendars: w.cals,
-  ).items.first.atUtc.add(const Duration(seconds: 5));
+  /// 다음 알람에 깨어나는 때(알람 5초 뒤 · 실패한 주문 회차를 다시 하는 알람 포함).
+  DateTime nextWake() =>
+      <DateTime>[
+            alarmPlanFor(
+              nowUtc: world.now,
+              calendars: world.cals,
+            ).items.first.atUtc,
+            for (final AlarmItem i in retry.alarms(world.now)) i.atUtc,
+          ]
+          .reduce((DateTime a, DateTime b) => b.isBefore(a) ? b : a)
+          .add(const Duration(seconds: 5));
 
   /// 폰이 [back] 까지 꺼져 있다가 켜진다.
   Future<void> offUntil(DateTime back) async {
@@ -1423,7 +1431,7 @@ Future<_Run> _drive(
   while (true) {
     opens.removeWhere((DateTime t) => t.isBefore(w.now));
     tries.removeWhere((DateTime t) => t.isBefore(w.now));
-    DateTime at = _Phone.nextWake(w);
+    DateTime at = p.nextWake();
     bool ask = false;
     if (opens.isNotEmpty && opens.first.isBefore(at)) at = opens.removeAt(0);
     if (w.promotedAt == null && tries.isNotEmpty && tries.first.isBefore(at)) {
@@ -2263,6 +2271,61 @@ void main() {
     expect(refused, isEmpty);
     expect(_sent(r).keys, <String>['2027-02-01']);
     expect(_sent(r)['2027-02-01'], hasLength(4));
+  }, timeout: _long);
+
+  test('🔴 첫 주문만 접수되고 끊긴 날 — 조회가 돌아온 10:30 에 남은 셋만 낸다(미결 576)', () async {
+    // 09:12 에 다시 켜졌지만 증권사가 답하지 않아 회차가 실패한다 · 09:30 도 실패 → 10:30 에 산 것을 적고 나머지를 낸다.
+    final _Run r = await replay(
+      'kill 2027-02-01T09:08 2027-02-01T09:12 at=BOOKED symbol=0085P0; '
+          'down 2027-02-01T09:11 2027-02-01T09:40',
+      '2027-02-02T12:00',
+    );
+    expect(r.world.killed, <String>['2027-02-01T09:10']);
+    expect(
+      <String>[
+        for (final _KisOrder o in r.world.kis.orders)
+          '${_text(o.at)} ${o.account} ${o.symbol} ${o.qty}',
+      ],
+      <Matcher>[
+        startsWith('2027-02-01T09:10 general 0085P0 '),
+        startsWith('2027-02-01T10:30 general 411060 '),
+        startsWith('2027-02-01T10:30 pension 133690 '),
+        startsWith('2027-02-01T10:30 pension 411060 '),
+      ],
+    );
+    expect(_ledgerHeld(r), r.world.kis.holdings);
+  }, timeout: _long);
+
+  test('🔴 앞 주문이 체결되기 전에 다시 돌아도 계좌 돈보다 많이 내지 않는다(미결 584)', () async {
+    // 채권은 접수된 뒤 5분(둘째 = 40분) 있다가 체결된다. 그 전의 예수금에는 채권값이 남아 보인다.
+    for (final (String plan, String at) in const <(String, String)>[
+      (
+        'kill 2027-02-01T09:09 2027-02-01T09:11 at=SUBMITTED symbol=0085P0',
+        '2027-02-01T09:30',
+      ),
+      (
+        'kill 2027-02-01T09:08 2027-02-01T09:12 at=BOOKED symbol=0085P0; '
+            'fill 2027-02-01T09:00 2027-02-01T09:15 after=40; '
+            'down 2027-02-01T09:11 2027-02-01T09:25',
+        '2027-02-01T10:30',
+      ),
+    ]) {
+      final _Run r = await replay(plan, '2027-02-02T12:00');
+      expect(
+        <String>[
+          for (final _KisOrder o in r.world.kis.orders)
+            '${_text(o.at)} ${o.account} ${o.symbol} ${o.qty}',
+        ],
+        <String>[
+          '2027-02-01T09:10 general 0085P0 629',
+          '$at general 411060 32',
+          '$at pension 133690 6',
+          '$at pension 411060 10',
+        ],
+        reason: plan,
+      );
+      expect(_ledgerHeld(r), r.world.kis.holdings);
+    }
   }, timeout: _long);
 
   test('계좌 조회가 안 돼 보류한 날은 보류했다고 알린다(미결 538)', () async {

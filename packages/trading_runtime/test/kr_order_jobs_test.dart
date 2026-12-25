@@ -1438,8 +1438,11 @@ void main() {
         .status;
 
     /// 09:10 배치가 첫 주문(10주)만 내고 끊긴 뒤 09:20 에 다시 깨어난다 — 둘째 주문(POT)은 아직 안 나갔다.
-    Future<_Rig> interrupted({FakeSubmitStep? step}) async {
-      final _Rig rig = _Rig();
+    Future<_Rig> interrupted({
+      FakeSubmitStep? step,
+      KrOrderConfig? config,
+    }) async {
+      final _Rig rig = _Rig(config: config);
       if (step != null) rig.broker.script.add(step);
       rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
       rig.at(_d1, 9, 10);
@@ -1497,6 +1500,54 @@ void main() {
       expect((await rig.jobs.runOpen()).status, JobStatus.success);
       expect(rig.broker.submitCount, 2);
       expect(rig.heldAtLimit[_potSym], 10);
+    });
+
+    group('앞서 낸 매수가 아직 체결 전(미결 584) — 그 돈이 예수금에 남아 보인다', () {
+      void waiting(_Rig rig, int cum) => rig.broker.fills[_d1.yyyyMmDd] =
+          <DailyFillRow>[_row(_d1, qty: 10, cum: cum)];
+
+      test('🔴 같은 계좌의 남은 매수를 미룬다 · 회차 실패 · P1 → 체결된 뒤 다음 깨어남이 낸다', () async {
+        for (final int cum in <int>[0, 4]) {
+          final _Rig rig = await interrupted();
+          waiting(rig, cum);
+          final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+          expect(r.status, JobStatus.failed, reason: '$cum주 체결');
+          expect(rig.broker.submitCount, 1);
+          expect(rig.ledger.records, hasLength(1)); // 거부로 적지 않았다.
+          expect(rig.alerts.sent.single.$2, <String>{
+            AlertCodes.staleOrdersHeld,
+          });
+
+          bought(rig);
+          rig.at(_d1, 9, 30);
+          expect((await rig.jobs.runOpen()).status, JobStatus.success);
+          expect(rig.broker.submitCount, 2);
+        }
+      });
+
+      test('그 계좌에 살 것이 없다(매도만 남음) = 미루지 않는다', () async {
+        final _Rig sell = await interrupted();
+        waiting(sell, 0);
+        sell.ledger.positions[(P0sStrategyIds.pot, _potSym)] = 3;
+        sell.broker.holdings[_potSym] = 3;
+        sell.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+          _potTarget(side: OrderSide.sell),
+        ];
+        expect((await sell.jobs.runOpen()).status, JobStatus.success);
+        expect(sell.broker.submitCount, 2);
+      });
+
+      test(
+        '🔴 모의 = 그대로 낸다(가상 체결은 15:40 뒤에만 나고, 가상 예수금은 기다리는 매수를 이미 뺀다)',
+        () async {
+          final _Rig rig = await interrupted(
+            config: _config(run: RunMode.simInternal),
+          );
+          waiting(rig, 0);
+          expect((await rig.jobs.runOpen()).status, JobStatus.success);
+          expect(rig.broker.submitCount, 2);
+        },
+      );
     });
 
     test('못 읽었어도 새로 낼 것이 없으면 실패가 아니다', () async {

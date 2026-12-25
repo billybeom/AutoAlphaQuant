@@ -36,7 +36,7 @@ FGS·정확 알람은 Android 기능이라 Flutter 플러그인이 필요해질 
   - 포트 = `JobHeartbeat`(healthchecks 어댑터 = M1-12) · `AlertSink`(발송 = M5 · E13) · `TargetSource`(월말 계획 · 계절 몫 = 이 판 밖) · `DraftQuoteSource` · 원장 = core `OrderPathLedger` · 브로커 = core `AccountBroker`
   - 시험 전용 dev 의존 `decimal`(lib 는 쓰지 않는다)
 - 🆕 **E11b — 잡 표 · 회차 · 3분법 · FGS 문구**(설계 13 §8 R43 B1~B9 · 00_SPEC §6-4 · 06 M1-11 계산 몫 · M1-15 · M1-16):
-  - `kJobTable`(07:00 대사 · 09:10 주문(늦은 끝 15:00) · 15:45 마감 · 18:30 · 20:00 · 20:30 · 20:45 월말 · us_data 07:30 KST) · 🟡 유예 = 잠정(04 §5-2 서버 전제값 — 폰 실측 뒤 config)
+  - `kJobTable`(07:00 대사 · 09:10 주문(늦은 끝 15:00 · 🆕 R430 실패한 날에만 09:30 · 10:30 다시 = `JobSpec.retryKst` · `retriesAfter`) · 15:45 마감 · 18:30 · 20:00 · 20:30 · 20:45 월말 · us_data 07:30 KST) · 🟡 유예 = 잠정(04 §5-2 서버 전제값 — 폰 실측 뒤 config)
   - 🔴 KR 잡은 **평일마다** 발화(평일 공휴일 = «휴장» 성공 핑) · 월말 잡 = 마지막 KR 세션 · `us_data` = XNYS 세션 d → (d+1) 07:30 KST(DST 무관 · 화~토)
   - `nextOccurrence` · `occurrencesBetween` · `wakeDecisions`(깨어났을 때 — 돌았음 · 지금 · 놓침 · 🆕 R386 달력이 끝나 다음 회차를 못 정한 잡 = `onUnplannable` · 나머지 잡은 그대로 판정) · `judgeOccurrence`(성공 · 지연 · 실패 · 휴장 · 일시정지 · 아직 → `UiLevel` · 🔴 지연 ≠ 실패)
   - `runJob` = 시장별 달력 + 세션일 함수 + 회차 `rid`(start · 끝 같은 값) · `buildFgsNotice`(완성 문자열 1 · 손익 0 · P0 = `ops_p0` · 딥링크) · `shouldRepostFgs`(전이 때만)

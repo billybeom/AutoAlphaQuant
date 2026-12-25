@@ -60,6 +60,7 @@ export 'src/jobs/job_schedule.dart'
         occurrenceOn,
         occurrencesBetween,
         ranOccurrences,
+        retriesAfter,
         wakeDecisions;
 // 🆕 E11p3b-2 — KIS 현재가 → 초안 시세(설계 13 §8 R91).
 export 'src/jobs/kis_draft_quotes.dart' show KisDraftQuotes;
