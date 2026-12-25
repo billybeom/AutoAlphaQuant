@@ -828,6 +828,8 @@ void main() {
   test('계절 A 판정 날 아침(08:00~09:05)에 폰이 꺼져 있던 해', () async {
     // 한 달을 먼저 돈다 — 첫 월말 계획 전에는 계절 A 목표가 0주다(초기 진입 여섯 달).
     final _Phone on = await opened(kst(2027, 9, 28, 8, 40));
+    await on.alarmsUntil(kst(2027, 10, 26, 12, 0));
+    final _Phone blank = on.fork();
     await on.alarmsUntil(kst(2027, 10, 26, 21, 0));
     final _Phone off = on.fork();
     // 제때 켜져 있던 짝 — 10-27 08:00 에 판정한다.
@@ -846,23 +848,39 @@ void main() {
     expect(off.work(), contains('SEASONAL_WINDOW EXPIRED'));
     expect(off.alertsByMonth(), containsPair('2027-10 WATCHDOG_LATE', 1));
 
+    // 폰은 켜져 있었는데 전날 저녁 종가가 비었다가 새벽에 되살아남 — 판정 앞에 받아 제때 판정한다. 그 저녁의 평가가 없어
+    // «하루 쉰 날»이라 재개가 진입을 막고 묻는다(R76 · R77).
+    blank.market.down = (DateTime k, Market x) =>
+        x == Market.kr &&
+        !k.isBefore(DateTime.utc(2027, 10, 26, 16)) &&
+        k.isBefore(DateTime.utc(2027, 10, 27, 1));
+    await blank.alarmsUntil(kst(2027, 10, 27, 9, 0));
+    expect(blank.seasonal(), <String>['2027-10-27 enter']);
+    expect(blank.work().last, 'SEASONAL_WINDOW PLANNED');
+    await blank.alarmsUntil(kst(2027, 10, 27, 9, 30));
+    expect(blank.work().last, 'SEASONAL_WINDOW BLOCKED');
+
     // 저녁에 «그대로 진입»을 고르면 = 남은 이틀로 목표만큼 산다.
-    await chosen.alarmsUntil(kst(2027, 10, 27, 18, 0));
-    final SafetyActionResult picked = await OperatorSafetyActions(chosen.rt)
-        .run(
-          SafetyActionId.seasonalWindowChoice,
-          args: const <String, String>{
-            'work_id': 'PW-SEAS-A-IN-2027-10-29',
-            'choice': 'AS_IS',
-          },
-        );
-    expect(picked.level, UiLevel.ok, reason: picked.headline);
-    await chosen.alarmsUntil(kst(2027, 10, 29, 21, 0));
-    expect(chosen.failures(), isEmpty);
-    expect(perDay(chosen, 'BUY'), <String, int>{
-      '2027-10-28': (sharesWanted(chosen) / 2).ceil(),
-      '2027-10-29': sharesWanted(chosen) ~/ 2,
-    });
+    for (final (_Phone f, List<String> failed) in <(_Phone, List<String>)>[
+      (chosen, const <String>[]),
+      (blank, const <String>['2027-10-26 equity_snapshot 2027-10-26']),
+    ]) {
+      await f.alarmsUntil(kst(2027, 10, 27, 18, 0));
+      final SafetyActionResult picked = await OperatorSafetyActions(f.rt).run(
+        SafetyActionId.seasonalWindowChoice,
+        args: const <String, String>{
+          'work_id': 'PW-SEAS-A-IN-2027-10-29',
+          'choice': 'AS_IS',
+        },
+      );
+      expect(picked.level, UiLevel.ok, reason: picked.headline);
+      await f.alarmsUntil(kst(2027, 10, 29, 21, 0));
+      expect(f.failures(), failed);
+      expect(perDay(f, 'BUY'), <String, int>{
+        '2027-10-28': (sharesWanted(f) / 2).ceil(),
+        '2027-10-29': sharesWanted(f) ~/ 2,
+      });
+    }
   }, timeout: _long);
 
   test(
@@ -1252,13 +1270,10 @@ void main() {
           '2027-10-06 pension P0S_B 411060 BUY 9 FILLED',
         ],
       );
-      // 전날 저녁 종가 하나가 비었어도 판정 앞에 먼저 받는다(시세는 그날 새벽에 되살아났다) → 제때 판정해 사흘로 산다(R424 · 미결 513).
+      // 전날 저녁 종가 하나가 비었어도 판정 앞에 먼저 받아 제때 판정한다(R424 · 미결 513). 다만 그 저녁의 평가가 없어 «하루 쉰 날»이라
+      // 재개가 진입을 막고 사람에게 묻는다(R76 · R77) — 고르지 않은 해라 사지 않고 기한 뒤 닫힌다(고르면 사는 것 = 위 «판정 날 아침» 시험).
       expect(p.seasonal(), <String>['2027-10-27 enter']);
-      expect(perDay(p, 'BUY').keys, <String>[
-        '2027-10-27',
-        '2027-10-28',
-        '2027-10-29',
-      ]);
+      expect(p.work(), contains('SEASONAL_WINDOW EXPIRED'));
       // 미결 515 — 폰은 켜져 있었는데 시세가 빈 날마다 «재개» 알림이 함께 쌓인다.
       // 그 달에 살 것을 다 샀으므로 «매매 멈춤»은 없다(R405 · 미결 514).
       expect(alerts(p), <String, int>{
@@ -1273,6 +1288,8 @@ void main() {
         '2027-10 RESUME_DATA_GAP': 3,
         // 평가 둘 · 월말 계획 하나 · 10-05 아침의 늦은 계획 하나(그 앞 종가도 아직 비어 다음 날로 미룸).
         '2027-10 DATA_SOURCE_DOWN': 4,
+        // 고르지 않은 계절 진입을 기한(10-29) 다음 거래일에 닫은 회차.
+        '2027-11 RESUME_COMPLETED': 1,
       });
     }, timeout: Timeout.none);
 
