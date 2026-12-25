@@ -84,8 +84,9 @@ class OperatorRepairWizardRepository implements RepairWizardRepository {
     trusted: _rt.trusted,
     writable: writable,
     hasBody: hasBody,
+    // 🔴 R418 — 서약도 화면 원장에서(서약 화면이 읽고 쓰는 곳 · R265). 모의 파일 = 실전에서 고친 판을 놓친다.
     pledgeLines: () => SqlitePledgeStore(
-      _rt.files.sim,
+      v.db,
       clock: _rt.clock,
       trusted: _rt.trusted,
     ).pledgeLines(),

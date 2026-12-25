@@ -113,7 +113,8 @@ void main() {
     // 🔵 '1.59.0'(L-4 입출금 · 분배금 기록 · 01 §67) — 제출 DTO +1 · VM +3 · 창구 +1 · 라우트 87 · 픽스처 425(신설 4) · C-91 · 엔진 · 화면 · 운영 앱 한 PR.
     // 🔵 '1.60.0'(화면 · 알림 글자를 쉬운 말로 · 01 §68) — 글자만 · 픽스처 425(한글 글자 값만 개정) · C-92 · 엔진 · 화면 · 운영 앱 한 PR.
     // 🔵 '1.61.0'(X1 새 폰 복구의 «증권사 키» 링크 · 01 §69) — 칸 +1 · 픽스처 426(신설 1 · 개정 8) · C-93 · core · data_sync · 운영 앱 · ui_safety 한 PR.
-    expect(contractVersion, '1.61.0');
+    // 🔵 '1.62.0'(빠진 주문 알림 · 01 §70) — 알림 +1(48) · 글자 2 · 픽스처 426(개정 2) · C-94 · core · data_sync · trading_runtime 한 PR.
+    expect(contractVersion, '1.62.0');
     expect(schemaVersion, 1);
     expect(hashFormatVersion, 1);
     // 🔴 draft 표식이 남아 있으면 화면이 «필드명을 굳혀도 되는가»를 판단할 수 없다.

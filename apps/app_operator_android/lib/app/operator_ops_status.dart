@@ -17,6 +17,9 @@
 // 🆕 E11p3d-5f(R140) — 연결(S07) = 엔진 `connectionsVmOf` · 사실 = 키 검증 기록(S02 와 같은 원천) · healthchecks 목록(감시 보드와
 //    같은 5분 캐시 · 키 없음 = «연결 안 됨» · 그 밖 실패 = «읽지 못했습니다») · 링크 = 셸 레지스트리에 본문이 있을 때만([hasBody]) ·
 //    다시 냄 = 들을 때 · 1분 · sim 진척 표(키 검증) · 화면 상태 변경 · 바뀐 값만.
+//    🆕 R423(미결 551) — 실전 = 실전 키 세 벌(S02 와 같은 사실 · 화면 원장의 `credential_registry` 도 따라간다) · 원격 사본 · 기록 저장소 =
+//    온보딩 확인 기록(sim 진척 o_07 · o_08) + 이 폰의 저장 여부(금고 · 저장소 이름 파일 — 값은 넘기지 않는다 · 바깥 요청 0 ·
+//    금고를 못 열면 그 오류 그대로 · R262).
 // 🆕 E11p3d-2c(R136) — 기기 리스크(H-03) = 플랫폼 측정(`OperatorRuntime.deviceProbe`) → 엔진 `deviceRiskVmOf` ·
 //    들을 때 · [riskTick] 마다 다시 잰다 · 바뀐 값만 · 측정 실패 = 오류 한 번(다음 주기에 다시 잰다) · 측정기 없음(플랫폼 밖) = 원천 없음.
 // 🆕 미결 423(설계 13 §8 R363) — S06 조회 전용 기기 행 = 페어링 처리기가 쥔 마지막 목록(원격 읽기 · 주기 · 캐시 = 처리기 ·
@@ -35,7 +38,11 @@ import 'package:core_engine/core_engine.dart'
         DeviceRiskFacts,
         HealthchecksReach,
         LeaseVerdict,
+        LinkCheckFacts,
+        LiveCredentialFacts,
         RemoteCheck,
+        SecretId,
+        SecretVault,
         WatchdogRemote,
         annualReviewIndexVmOf,
         backupVmOf,
@@ -45,10 +52,15 @@ import 'package:core_engine/core_engine.dart'
         kstDateText;
 import 'package:data_sync/data_sync.dart'
     show
+        GithubArchiveRemote,
         HealthchecksError,
         HealthchecksErrorKind,
         LedgerDiagnosticsSource,
+        OnboardingProgressRecord,
+        SqliteCredentialRegistry,
         SqliteJobRunLog,
+        SqliteOnboardingProgressStore,
+        SupabaseSecretIds,
         ViewerDevice,
         modeStartedAtUtc,
         watchLedgerQuery;
@@ -154,16 +166,62 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
         : (HealthchecksReach.unreadable, const <RemoteCheck>[]);
   }
 
+  /// 🆕 R423(미결 551) — 온보딩 연결 단계 [step] 의 마지막 확인 기록 + 이 폰의 저장 여부.
+  LinkCheckFacts _link(String step, {required bool stored}) {
+    final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+      _rt.files.sim,
+      clock: _rt.clock,
+    );
+    final OnboardingProgressRecord? last = store.lastRecord(step);
+    return LinkCheckFacts(
+      stored: stored,
+      lastState: last?.state,
+      lastAtUtc: last?.updatedAtUtc,
+      lastFailureCode: last?.failureReasonCode,
+      validUntilUtc: store.facts()[step]?.verifiedUntil,
+    );
+  }
+
+  /// 금고에 이 칸들이 모두 있나(값은 버린다 · 금고 없는 조립 = 아니오 · 못 엶 = 던진다).
+  Future<bool> _stored(List<SecretId> ids) async {
+    final SecretVault? vault = _rt.vault;
+    if (vault == null) return false;
+    for (final SecretId id in ids) {
+      if (await vault.read(id) == null) return false;
+    }
+    return true;
+  }
+
   /// 🆕 R140 — 지금 연결 화면(화면 상태 없음 = 모의로 본다 — 키 목록과 같은 축).
   Future<ConnectionsVm> connections() async {
     final DateTime now = _rt.clock.nowUtc();
+    final OperatorSettingsRepository keys = OperatorSettingsRepository(_rt);
+    final RunMode run = _rt.view.value?.flags.runMode ?? RunMode.simInternal;
     final (HealthchecksReach reach, List<RemoteCheck> checks) = await _reach(
       now,
     );
     return connectionsVmOf(
       ConnectionsFacts(
-        runMode: _rt.view.value?.flags.runMode ?? RunMode.simInternal,
-        kis: await OperatorSettingsRepository(_rt).paperFacts(),
+        runMode: run,
+        operatingMode: _rt.view.value?.flags.operatingMode,
+        kis: await keys.paperFacts(),
+        live: run == RunMode.live
+            ? await keys.liveFacts()
+            : const <LiveCredentialFacts>[],
+        supabase: _link(
+          'o_07',
+          stored: await _stored(<SecretId>[
+            SupabaseSecretIds.projectUrl,
+            SupabaseSecretIds.publishableKey,
+            SupabaseSecretIds.refreshToken,
+          ]),
+        ),
+        github: _link(
+          'o_08',
+          stored:
+              await _stored(<SecretId>[GithubArchiveRemote.tokenId]) &&
+              await _rt.githubArchiveRepo?.read() != null,
+        ),
         healthchecks: reach,
         checks: checks,
         hasBody: hasBody,
@@ -308,46 +366,13 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   static Stream<T> _none<T>(String what) =>
       Stream<T>.error(UnsupportedError('$what: 원천 없음(R109)'));
 
-  /// 🆕 R140 — S07 연결.
+  /// 🆕 R140 — S07 연결 · 🆕 R423 화면 원장의 실전 키 조회 검증 기록도 따라간다.
   @override
-  Stream<ConnectionsVm> watchConnections() {
-    late final StreamController<ConnectionsVm> c;
-    StreamSubscription<Object>? progress;
-    Timer? timer;
-    ConnectionsVm? last;
-
-    Future<void> refresh() async {
-      try {
-        final ConnectionsVm v = await connections();
-        if (c.isClosed || v == last) return;
-        last = v;
-        c.add(v);
-      } on Object catch (e, st) {
-        if (!c.isClosed) c.addError(e, st);
-      }
-    }
-
-    void onView() => unawaited(refresh());
-
-    c = StreamController<ConnectionsVm>(
-      onListen: () {
-        // 키 검증 = sim 진척 표 기록 — 표가 바뀔 때마다(값 = 매번 새 표지).
-        progress = watchLedgerQuery<Object>(_rt.files.sim, const <String>{
-          'onboarding_progress',
-        }, Object.new).skip(1).listen((_) => unawaited(refresh()));
-        _rt.view.addListener(onView);
-        timer = Timer.periodic(tick, (_) => unawaited(refresh()));
-        unawaited(refresh());
-      },
-      onCancel: () async {
-        _rt.view.removeListener(onView);
-        timer?.cancel();
-        await progress?.cancel();
-        await c.close();
-      },
-    );
-    return c.stream;
-  }
+  Stream<ConnectionsVm> watchConnections() => _followView(
+    connections,
+    SqliteCredentialRegistry.watchedTables,
+    simTables: const <String>{'onboarding_progress'},
+  );
 
   /// 🆕 R146 — 지금 기기 화면(화면 상태 없음 · 기기 id 없음 = 오류).
   Future<DeviceAccessVm> deviceAccess() async {
@@ -435,14 +460,17 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   }
 
   /// 읽기 하나를 따라간다 — 들을 때 · [tick] · 화면 상태 원장의 [tables](화면 상태가 바뀌면 새 원장으로 옮긴다) ·
-  /// 화면 상태 변경 · 🆕 R201 [also](장부 밖 계기 — 백업 폴더) · 바뀐 값만 · 읽기 실패 = 오류 한 번(다음 계기에 다시 읽는다).
+  /// 화면 상태 변경 · 🆕 R201 [also](장부 밖 계기 — 백업 폴더) · 🆕 R423 [simTables](온보딩 진척 = 늘 sim 파일) · 바뀐 값만 ·
+  /// 읽기 실패 = 오류 한 번(다음 계기에 다시 읽는다).
   Stream<T> _followView<T>(
     Future<T> Function() read,
     Set<String> tables, {
+    Set<String> simTables = const <String>{},
     Listenable? also,
   }) {
     late final StreamController<T> c;
     StreamSubscription<Object>? ledger;
+    StreamSubscription<Object>? sim;
     Timer? timer;
     T? last;
     bool has = false;
@@ -481,6 +509,13 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
 
     c = StreamController<T>(
       onListen: () {
+        if (simTables.isNotEmpty) {
+          sim = watchLedgerQuery<Object>(
+            _rt.files.sim,
+            simTables,
+            Object.new,
+          ).skip(1).listen((_) => unawaited(refresh()));
+        }
         followLedger();
         _rt.view.addListener(onView);
         also?.addListener(onAlso);
@@ -491,6 +526,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
         _rt.view.removeListener(onView);
         also?.removeListener(onAlso);
         timer?.cancel();
+        await sim?.cancel();
         await ledger?.cancel();
         await c.close();
       },

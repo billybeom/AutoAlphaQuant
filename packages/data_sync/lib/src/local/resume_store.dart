@@ -5,6 +5,8 @@
 
 import 'dart:convert';
 
+import 'package:core_engine/core_engine.dart'
+    show ResumeReasonCodes, ResumeWorkKinds;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         Clock,
@@ -186,6 +188,17 @@ class SqliteResumeStore {
     ))
       r['verdict_code'] as String,
   ];
+
+  /// 🆕 R417(01 §8 미결 515 ⓐ) — 이 회차가 월말 계획을 다음 정기 회차로 넘겼나(신중 재개 · 크래시 뒤에도 같은 값).
+  bool deferredMonthlyPlan(String resumeRunId) => _db.select(
+    'SELECT 1 FROM resume_item i JOIN planned_work w ON w.work_id = i.work_id '
+    'WHERE i.resume_run_id = ? AND i.reason_code = ? AND w.kind = ? LIMIT 1',
+    <Object?>[
+      resumeRunId,
+      ResumeReasonCodes.conservativeDefer,
+      ResumeWorkKinds.monthlyPlan,
+    ],
+  ).isNotEmpty;
 
   /// 회차 끝(R75 N9) — 집계 · 머리말 · phase R8 · `finished_at`.
   void finishRun(

@@ -3,6 +3,7 @@
 //
 // 🔴 계좌(= 앱키 = 브로커 한 벌)마다 따로 돈다 — 계좌 사이 이체(연금 납입)는 API 밖이라 그 계좌 예수금만 본다.
 // 🔴 매수 축소 = **비례**(수량 × 예수금 ÷ 필요액 · 비용 포함 · 내림) — 한 종목을 통째로 빼지 않고 목표 비중을 지킨다.
+//    🆕 R417(01 §8 미결 535 ⓒ) 내림으로 남은 돈은 한 주씩 더 담는다 — 살 수 있는데 0주가 되지 않게(원래 수량 · 예수금은 넘지 않는다).
 //    0주가 된 매수는 내지 않고 부족분으로 보고한다(이월 = E10e · 03 §5-4 v2.38 최대 2세션 더).
 // 🔴 한 의도의 결과 불명은 그 의도만 멈춘다 — 배치는 이어 가고, 같은 (시장 · 종목 · 전략)의 다음 의도는 2.5단계가
 //    막는다. 알림 코드는 배치당 한 번(04 §5-3 — 발송은 E11).
@@ -73,6 +74,8 @@ class CashFit {
 /// 매수 초안을 예수금 안으로 비례 축소한다(R35 V8). 매도가 섞이면 [ArgumentError].
 ///
 /// 필요액 = Σ 수량 × 잰 가격 × (1 + 매수 비용률). 필요액 ≤ 예수금이면 그대로다.
+/// 🆕 R417 모자라면 비례 내림 뒤 남은 돈으로 한 주씩 더 담는다 — 내림에서 많이 깎인 것부터(같으면 받은 차례) · 원래 수량까지 ·
+/// 더 살 수 있는 한 주가 없을 때까지.
 CashFit fitBuysToCash(
   List<OrderIntentDraft> buys,
   Decimal cashKrw,
@@ -92,21 +95,51 @@ CashFit fitBuysToCash(
     return CashFit(List<OrderIntentDraft>.of(buys), const <CashShortfall>[]);
   }
 
-  final List<OrderIntentDraft> fitted = <OrderIntentDraft>[];
-  final List<CashShortfall> shortfalls = <CashShortfall>[];
-  for (final OrderIntentDraft d in buys) {
-    // 곱셈 먼저, 나눗셈 나중(규약 ④) — 수량 × 예수금 ÷ 필요액.
-    final int q = cashKrw <= Decimal.zero
-        ? 0
-        : mulDiv(
-            Decimal.fromInt(d.quantity),
-            cashKrw,
-            need,
-          ).floor().toBigInt().toInt();
-    if (q >= 1) fitted.add(d.withQuantity(q));
-    if (q < d.quantity) shortfalls.add(CashShortfall(d, fittedQuantity: q));
+  // 곱셈 먼저, 나눗셈 나중(규약 ④) — 수량 × 예수금 ÷ 필요액.
+  final List<int> qty = <int>[
+    for (final OrderIntentDraft d in buys)
+      cashKrw <= Decimal.zero
+          ? 0
+          : mulDiv(
+              Decimal.fromInt(d.quantity),
+              cashKrw,
+              need,
+            ).floor().toBigInt().toInt(),
+  ];
+  Decimal left = cashKrw;
+  for (final (int i, OrderIntentDraft d) in buys.indexed) {
+    left -= multiply(Decimal.fromInt(qty[i]), unit(d));
   }
-  return CashFit(fitted, shortfalls);
+  // 내림에서 잘린 몫(× 필요액) — 큰 것부터 · 같으면 받은 차례.
+  Decimal cut(int i) =>
+      multiply(Decimal.fromInt(buys[i].quantity), cashKrw) -
+      multiply(Decimal.fromInt(qty[i]), need);
+  final List<Decimal> cuts = List<Decimal>.generate(buys.length, cut);
+  final List<int> order = List<int>.generate(buys.length, (int i) => i)
+    ..sort((int a, int b) {
+      final int c = cuts[b].compareTo(cuts[a]);
+      return c != 0 ? c : a.compareTo(b);
+    });
+  for (bool added = true; added;) {
+    added = false;
+    for (final int i in order) {
+      if (qty[i] < buys[i].quantity && unit(buys[i]) <= left) {
+        qty[i]++;
+        left -= unit(buys[i]);
+        added = true;
+      }
+    }
+  }
+  return CashFit(
+    <OrderIntentDraft>[
+      for (final (int i, OrderIntentDraft d) in buys.indexed)
+        if (qty[i] >= 1) d.withQuantity(qty[i]),
+    ],
+    <CashShortfall>[
+      for (final (int i, OrderIntentDraft d) in buys.indexed)
+        if (qty[i] < d.quantity) CashShortfall(d, fittedQuantity: qty[i]),
+    ],
+  );
 }
 
 // KRX ETF 호가 단위(2천 원 이상) — P0S 계획 종목은 모두 이 구간의 ETF 다.
@@ -203,7 +236,7 @@ class BatchOutcome {
   final List<CashShortfall> shortfalls;
 
   /// 내지 않고 보류한 초안과 사유(`BROKER_UNMAPPED` · `CASH_UNAVAILABLE` · 🆕 `STALE_ORDERS` · `STALE_GUARD_UNAVAILABLE`).
-  /// 🟡 다음 날 가드의 P1 알림 코드는 다음 계약 창(R33 D11) — 그때까지 이 사유로만 낸다.
+  /// 🆕 R417(01 §8 미결 538) 하나라도 있으면 오전 배치 잡(`KrOrderJobs.runOpen`)이 `STALE_ORDERS_HELD`(P1)를 낸다.
   final List<(OrderIntentDraft, String)> held;
 
   /// 이 배치의 알림 코드(코드마다 한 번 · 발송은 E11).

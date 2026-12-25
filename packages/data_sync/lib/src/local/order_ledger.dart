@@ -55,6 +55,7 @@ import 'package:core_engine/core_engine.dart'
         kstDateText,
         ledgerDiffIdOf,
         logicalIdOf,
+        sharesDecision,
         manualOrderIncidentOf,
         parseRecordedCancelJson,
         parseRecordedFillJson,
@@ -701,8 +702,29 @@ final class SqliteOrderLedger implements OrderPathLedger {
     return <Object?>[prefix.length, prefix];
   }
 
+  /// 🆕 R417 [day] 뒤에 집행하는 월말 계획(정규 · 재판정 child)이 있나 — 있으면 [day] 까지 못 낸 몫은 그 계획이 센다.
+  bool replannedAfter(TradeDate day) => _exists(
+    "SELECT 1 FROM plan_snapshot WHERE kind = 'REBALANCE' "
+    r"AND json_extract(outputs, '$.execution_day') > ? LIMIT 1",
+    <Object?>[day.yyyyMmDd],
+  );
+
+  /// 🆕 R417 [before] 앞 집행일 가운데 실효된 주문이 있는 날(차례대로) — 새 월말 계획이 갈음한 날은 뺀다.
+  List<TradeDate> expiredDaysBefore(TradeDate before) => <TradeDate>[
+    for (final Row r in _db.select(
+      "SELECT DISTINCT trade_date FROM order_intents WHERE status = 'EXPIRED' "
+      'AND trade_date < ? ORDER BY trade_date',
+      <Object?>[before.yyyyMmDd],
+    ))
+      if (TradeDate(r['trade_date'] as String) case final TradeDate d
+          when !replannedAfter(d))
+        d,
+  ];
+
   @override
   Future<List<ExpiredIntent>> expiredIntents(TradeDate tradeDate) async {
+    // 🆕 R417(01 §8 미결 535 ⓑ) 뒷날 집행하는 월말 계획(정규 · 재판정 child)이 있으면 그쪽이 남은 차이까지 셌다 → 다시 내면 두 번 산다.
+    final bool replanned = replannedAfter(tradeDate);
     final List<ExpiredIntent> out = <ExpiredIntent>[];
     final Set<String> seen = <String>{};
     for (final Row r in _db.select(
@@ -726,6 +748,16 @@ final class SqliteOrderLedger implements OrderPathLedger {
       final String logical = logicalIdOf(r['decision_id'] as String);
       final String strategyId = r['strategy_id'] as String;
       final String symbol = r['symbol'] as String;
+      // 어느 상태든 센다(막힌 날도 — 보수 · R39 T2) · 🆕 R417 결합 id 는 조각이 겹치면 같은 결정이다.
+      final List<String> days = <String>[
+        for (final Row o in _db.select(
+          'SELECT decision_id, trade_date FROM order_intents '
+          'WHERE strategy_id = ? AND symbol = ? ORDER BY trade_date',
+          <Object?>[strategyId, symbol],
+        ))
+          if (sharesDecision(logical, logicalIdOf(o['decision_id'] as String)))
+            o['trade_date'] as String,
+      ];
       out.add(
         ExpiredIntent(
           intentId: id,
@@ -735,14 +767,8 @@ final class SqliteOrderLedger implements OrderPathLedger {
           side: r['side'] == 'BUY' ? OrderSide.buy : OrderSide.sell,
           expiredQty:
               (r['quantity'] as int) - (r['filled_qty'] as int) - cancelled,
-          // 어느 상태든 센다(막힌 날도 — 보수 · R39 T2).
-          sessionsUsed:
-              _db.select(
-                    'SELECT COUNT(DISTINCT trade_date) AS n FROM order_intents '
-                    'WHERE strategy_id = ? AND symbol = ? AND substr(decision_id, 1, ?) = ?',
-                    <Object?>[strategyId, symbol, ..._logicalArgs(logical)],
-                  ).single['n']
-                  as int,
+          firstSession: TradeDate(days.first),
+          superseded: replanned || days.last.compareTo(tradeDate.yyyyMmDd) > 0,
         ),
       );
     }
@@ -816,6 +842,16 @@ final class SqliteOrderLedger implements OrderPathLedger {
         createdAtUtc: DateTime.parse(r['created_at'] as String).toUtc(),
         errorMessage: r['error_message'] as String?,
       ),
+  ];
+
+  @override
+  Future<List<String>> submittingOn(TradeDate day) async => <String>[
+    for (final Row r in _db.select(
+      "SELECT intent_id FROM order_intents WHERE status = 'SUBMITTING' "
+      'AND trade_date = ? ORDER BY created_at, intent_id',
+      <Object?>[day.yyyyMmDd],
+    ))
+      r['intent_id'] as String,
   ];
 
   @override

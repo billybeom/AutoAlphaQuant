@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 45(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3 · v1.53 뷰어 명령 소비 2) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 48(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3 · v1.53 뷰어 명령 소비 2 · v1.62 빠진 주문 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(47));
+    expect(kAlertTexts, hasLength(48));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -184,6 +184,29 @@ void main() {
       expect(
         '${t.title}${t.body}${t.action}',
         isNot(contains(RegExp(r'\d|VIEWER_|COMMAND|command| — '))),
+      );
+    }
+    // 🆕 R417(미결 515 ⓐ · 535 · 536 · 계약 v1.62 · 01 §70) — 빠진 주문 = 다시 내지 않음 · 다음 월말이 맞춤 · 할 일 없음을 말한다 ·
+    //    증권사 거부(`ORDER_REJECTED`)와 다른 말 · 종목 · 수량 · 코드 · 줄표 0.
+    final AlertText missed = kAlertTexts[AlertCodes.plannedOrdersMissed]!;
+    expect(missed.deepLink, AppRoutes.journalTimeline);
+    expect(missed.body, contains('다시 내지는 않습니다'));
+    expect(missed.body, contains('다음 월말 계획이 맞춥니다'));
+    expect(missed.action, contains('할 일은 없습니다'));
+    expect(missed.body, isNot(contains('거부')));
+    // 🔴 재개 완료는 «주문이 나간다»고 못 박지 않는다(그달 계획을 넘겼거나 할 일이 없을 수 있다).
+    final String resumed = kAlertTexts['RESUME_COMPLETED']!.body;
+    expect(resumed, contains('낼 주문이 남아 있으면'));
+    expect(resumed, isNot(contains('판정했습니다. 주문은')));
+    // 보류 = 계좌를 못 읽은 날도 말이 맞고 · 다시 시도함을 말한다(까닭이 «지난 주문» 하나가 아니다 · 미결 537 · 538).
+    final AlertText held = kAlertTexts[AlertCodes.staleOrdersHeld]!;
+    expect(held.title, contains('미뤘습니다'));
+    expect(held.body, contains('결과를 확인하지 못했거나'));
+    expect(held.body, contains('다시 시도합니다'));
+    for (final AlertText t in <AlertText>[missed, held]) {
+      expect(
+        '${t.title}${t.body}${t.action}',
+        isNot(contains(RegExp(r'\d|PLANNED|STALE| — '))),
       );
     }
   });

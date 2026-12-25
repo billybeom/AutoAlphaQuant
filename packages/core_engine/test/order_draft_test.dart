@@ -331,20 +331,20 @@ void main() {
       expect(await nothing(const <OrderTarget>[]), isTrue);
     });
 
-    test('🔴 계좌 돈으로 한 주도 못 사면 없음 — 한 주 값 앞뒤 1원 · 둘로 나눠 0주씩', () async {
+    test('🔴 계좌 돈으로 한 주도 못 사면 없음 — 한 주 값 앞뒤 1원 · 둘이 나눠 가져도 한 주는 산다', () async {
       final OrderTarget one = b(OrderSide.buy, const ShareSizing(1));
       pension.cashKrw = _d('174206');
       expect(await nothing(<OrderTarget>[one]), isTrue);
       pension.cashKrw = _d('174207');
       expect(await nothing(<OrderTarget>[one]), isFalse);
-      // 두 종목이 한 주 값을 나눠 가진다(비례 축소) → 둘 다 0주 — kr_order 와 같은 셈.
-      expect(
-        await nothing(<OrderTarget>[
-          one,
-          b(OrderSide.buy, const ShareSizing(1), symbol: '411060'),
-        ]),
-        isTrue,
-      );
+      // 두 종목이 한 주 값을 나눠 가진다 — 비례로는 둘 다 0주지만 남은 돈으로 한 주를 산다(🆕 R417 · 미결 535 ⓒ · kr_order 와 같은 셈).
+      final List<OrderTarget> two = <OrderTarget>[
+        one,
+        b(OrderSide.buy, const ShareSizing(1), symbol: '411060'),
+      ];
+      expect(await nothing(two), isFalse);
+      pension.cashKrw = _d('174206');
+      expect(await nothing(two), isTrue);
     });
 
     test('🔴 계좌마다 따로 — 한 계좌라도 살 돈이 있으면 있음', () async {

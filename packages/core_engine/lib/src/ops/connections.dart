@@ -5,7 +5,9 @@
 //    · 알림 채널(텔레그램 · 카카오톡) = 엔진에 바깥 채널이 없다 → 행 부재(받을 채널 «정확히 1 선택»을 지어낼 수 없다).
 //    · 구글 캘린더 = `calendarEnabled == false` 면 행 0(계약 머리 글).
 // 🔴 버튼(연결 테스트 · 지금 동기화) = operator 동작 구현 전 → 빈 목록(누르면 실패하는 버튼을 만들지 않는다).
-// 🔵 Supabase · GitHub = 아직 연결 전(E11k · 아카이브 쓰기 배선 전) → «연결 안 됨» INFO(모의 체험에는 필요 없다 — 경보로 만들지 않는다).
+// 🆕 R423(미결 551) — 증권사 = 모의면 모의 키 · 실전이면 실전 키 세 벌을 한 줄로(대상은 한 화면에 하나 · 나쁜 것이 먼저) ·
+//    Supabase · GitHub = 온보딩의 연결 확인 기록(o_07 · o_08) + 이 폰의 저장 여부 — 말하는 것은 «그때 확인 통과» 까지다(지금 바깥을
+//    부르지 않는다) · 한 번도 연결하지 않음 = 전처럼 «연결 안 됨» INFO(모의 체험에는 필요 없다 — 경보로 만들지 않는다).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -15,13 +17,19 @@ import 'package:domain_contracts/domain_contracts.dart'
         ConnectionRow,
         ConnectionTargetCodes,
         ConnectionsVm,
+        OperatingMode,
         RunMode,
         RunModeIsSim,
         StepState,
         TradeDate,
         UiLevel;
 
-import '../onboarding/credential_list.dart' show PaperCredentialFacts;
+import '../onboarding/credential_list.dart'
+    show
+        LiveCredentialFacts,
+        LiveCredentialStatus,
+        LiveCredentialTexts,
+        PaperCredentialFacts;
 import 'ledger_views.dart' show kstDateText;
 import 'watchdog_ports.dart' show RemoteCheck, RemoteCheckStatus;
 
@@ -67,6 +75,33 @@ enum HealthchecksReach {
   read,
 }
 
+/// 🆕 R423 — 원격 사본 · 기록 저장소 연결의 사실(온보딩 확인 기록 + 이 폰의 저장 여부 · 값 0).
+class LinkCheckFacts {
+  /// 사실을 만든다.
+  const LinkCheckFacts({
+    required this.stored,
+    this.lastState,
+    this.lastAtUtc,
+    this.lastFailureCode,
+    this.validUntilUtc,
+  });
+
+  /// 연결에 쓰는 값이 이 폰에 모두 저장돼 있나.
+  final bool stored;
+
+  /// 마지막 확인 결과(기록 없음 = null).
+  final StepState? lastState;
+
+  /// 마지막 확인 시각.
+  final DateTime? lastAtUtc;
+
+  /// 마지막 거절 코드.
+  final String? lastFailureCode;
+
+  /// 접근 토큰 만료(없음 = null).
+  final DateTime? validUntilUtc;
+}
+
 /// 연결 화면 사실.
 class ConnectionsFacts {
   /// 사실을 만든다.
@@ -76,13 +111,29 @@ class ConnectionsFacts {
     required this.healthchecks,
     required this.hasBody,
     this.checks = const <RemoteCheck>[],
+    this.operatingMode,
+    this.live = const <LiveCredentialFacts>[],
+    this.supabase = const LinkCheckFacts(stored: false),
+    this.github = const LinkCheckFacts(stored: false),
   });
 
   /// 지금 실행 모드.
   final RunMode runMode;
 
-  /// 증권사 키(모의 세트 — 지금 엔진에 있는 유일한 세트).
+  /// 지금 운영 방식(모름 = null).
+  final OperatingMode? operatingMode;
+
+  /// 모의 키(모의 실행의 증권사 줄).
   final PaperCredentialFacts kis;
+
+  /// 🆕 R423 — 실전 키 세트마다 하나(실전의 증권사 줄).
+  final List<LiveCredentialFacts> live;
+
+  /// 🆕 R423 — 원격 사본(Supabase).
+  final LinkCheckFacts supabase;
+
+  /// 🆕 R423 — 기록 저장소(GitHub).
+  final LinkCheckFacts github;
 
   /// healthchecks 에 닿았나.
   final HealthchecksReach healthchecks;
@@ -110,7 +161,7 @@ String connectionAgoText(DateTime atUtc, DateTime nowUtc) {
   return '${d.inDays}일 전';
 }
 
-/// 증권사 연결 행 — 키 검증 기록(S02 와 같은 원천).
+/// 증권사 연결 행(모의) — 키 검증 기록(S02 와 같은 원천).
 ConnectionRow connectionKisRowOf(
   PaperCredentialFacts k, {
   required RunMode runMode,
@@ -161,16 +212,174 @@ ConnectionRow connectionKisRowOf(
   );
 }
 
-ConnectionRow _notSet(String target, String label, String detail) =>
-    ConnectionRow(
-      target: target,
-      label: label,
-      statusCode: ConnectionStatusCodes.notSet,
-      statusLabel: '연결 안 됨',
-      lastOkText: '연결한 적 없음',
-      detailLine: detail,
-      level: UiLevel.info,
+/// 🆕 R423 — 증권사 연결 행(실전) — 실전 키 세트 전부를 한 줄로: 거절 → 미등록 → 기록 없음 → 모두 통과 차례로 나쁜 것을 말한다 ·
+/// 모두 통과의 시각 = 가장 오래된 확인(하나라도 시각을 모르면 «검증 시각 모름»).
+ConnectionRow connectionLiveKisRowOf(
+  List<LiveCredentialFacts> live, {
+  OperatingMode? operatingMode,
+  String? route,
+}) {
+  List<LiveCredentialFacts> of(LiveCredentialStatus s) =>
+      live.where((LiveCredentialFacts f) => f.status == s).toList();
+  String names(List<LiveCredentialFacts> l) => l
+      .map((LiveCredentialFacts f) => LiveCredentialTexts.kindLabel(f.kind))
+      .join(', ');
+  final List<LiveCredentialFacts> rejected = of(LiveCredentialStatus.rejected);
+  final List<LiveCredentialFacts> missing = of(
+    LiveCredentialStatus.notRegistered,
+  );
+  final List<LiveCredentialFacts> unverified = of(
+    LiveCredentialStatus.unverified,
+  );
+  final List<LiveCredentialFacts> verified = of(LiveCredentialStatus.verified);
+  final String passed = '실전 키 ${live.length}벌 중 ${verified.length}벌 통과';
+  ConnectionRow row(
+    String code,
+    String status,
+    String lastOk,
+    UiLevel level,
+    String detail,
+  ) => ConnectionRow(
+    target: ConnectionTargetCodes.brokerKis,
+    label: '증권사 연결(실전)',
+    statusCode: code,
+    statusLabel: status,
+    lastOkText: lastOk,
+    detailLine: detail,
+    level: level,
+    route: route,
+  );
+  if (rejected.isNotEmpty) {
+    return row(
+      ConnectionStatusCodes.failed,
+      '검증 실패',
+      passed,
+      UiLevel.act,
+      rejected
+          .map((LiveCredentialFacts f) {
+            final DateTime? at = f.record?.lastVerifiedAtUtc;
+            final String name = LiveCredentialTexts.kindLabel(f.kind);
+            return at == null
+                ? '$name: 검증 거절'
+                : '$name: ${_kstShort(at)} 검증 거절';
+          })
+          .join(', '),
     );
+  }
+  final bool none = missing.length == live.length;
+  if (none || missing.isNotEmpty) {
+    return row(
+      ConnectionStatusCodes.notSet,
+      none ? '연결 안 됨' : '일부 미등록',
+      none ? '이 폰에 실전 키 없음' : passed,
+      // 투자 안내 = 주문 권한 키가 없어도 된다(S02 «선택»과 같은 축).
+      operatingMode == OperatingMode.advisory ? UiLevel.info : UiLevel.act,
+      none ? '실전 키를 먼저 등록하세요(증권사 키)' : '미등록: ${names(missing)}',
+    );
+  }
+  if (unverified.isNotEmpty) {
+    return row(
+      ConnectionStatusCodes.unverified,
+      '검증 기록 없음',
+      passed,
+      UiLevel.watch,
+      '검증 기록 없음: ${names(unverified)}',
+    );
+  }
+  DateTime? oldest;
+  bool unknownAt = false;
+  for (final LiveCredentialFacts f in verified) {
+    final DateTime? at = f.record?.lastVerifiedAtUtc;
+    if (at == null) {
+      unknownAt = true;
+    } else if (oldest == null || at.isBefore(oldest)) {
+      oldest = at;
+    }
+  }
+  return row(
+    ConnectionStatusCodes.ok,
+    '정상',
+    oldest == null || unknownAt ? '검증 시각 모름' : '${_kstShort(oldest)} 검증 통과',
+    UiLevel.ok,
+    '실전 키 ${live.length}벌 모두 통과. 시각은 가장 오래된 확인입니다',
+  );
+}
+
+/// 🆕 R423 — 원격 사본 · 기록 저장소 행([neverDetail] = 한 번도 연결하지 않았을 때의 한 줄).
+ConnectionRow connectionLinkRowOf(
+  LinkCheckFacts f, {
+  required String target,
+  required String label,
+  required String neverDetail,
+  required DateTime nowUtc,
+}) {
+  final DateTime? at = f.lastAtUtc;
+  final DateTime? until = f.validUntilUtc;
+  final String when = at == null ? '' : '${_kstShort(at)} ';
+  ConnectionRow row(
+    String code,
+    String status,
+    String lastOk,
+    UiLevel level, [
+    String? detail,
+  ]) => ConnectionRow(
+    target: target,
+    label: label,
+    statusCode: code,
+    statusLabel: status,
+    lastOkText: lastOk,
+    detailLine: detail,
+    level: level,
+  );
+  const String never = '확인 통과 기록 없음';
+  switch (f.lastState) {
+    case StepState.failed:
+      return row(
+        ConnectionStatusCodes.failed,
+        '확인 실패',
+        never,
+        UiLevel.act,
+        '$when확인 거절(${f.lastFailureCode ?? '코드 없음'})',
+      );
+    case StepState.verified || StepState.expired:
+      final String ok = at == null ? '확인 시각 모름' : '$when확인 통과';
+      if (!f.stored) {
+        return row(
+          ConnectionStatusCodes.notSet,
+          '연결 안 됨',
+          ok,
+          UiLevel.watch,
+          '이 폰에 저장된 연결 정보가 없습니다',
+        );
+      }
+      final String? detail = until == null
+          ? null
+          : '접근 토큰 만료 ${kstDateText(until)}';
+      final bool expired =
+          f.lastState == StepState.expired ||
+          (until != null && !nowUtc.toUtc().isBefore(until.toUtc()));
+      return expired
+          ? row(ConnectionStatusCodes.failed, '토큰 만료', ok, UiLevel.act, detail)
+          : row(ConnectionStatusCodes.ok, '연결됨', ok, UiLevel.ok, detail);
+    case StepState.inProgress:
+      return row(
+        ConnectionStatusCodes.unverified,
+        '확인 전',
+        never,
+        UiLevel.watch,
+      );
+    case StepState.notStarted || null:
+      return f.stored
+          ? row(ConnectionStatusCodes.unverified, '확인 전', never, UiLevel.watch)
+          : row(
+              ConnectionStatusCodes.notSet,
+              '연결 안 됨',
+              '연결한 적 없음',
+              UiLevel.info,
+              neverDetail,
+            );
+  }
+}
 
 /// 생존 신호 행 — 바깥 체크 목록 요약(목록 = `W-01`).
 ConnectionRow connectionHealthchecksRowOf(
@@ -284,20 +493,31 @@ ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
   final DateTime k = nowUtc.toUtc().add(const Duration(hours: 9));
   return ConnectionsVm(
     rows: <ConnectionRow>[
-      connectionKisRowOf(
-        f.kis,
-        runMode: f.runMode,
-        route: link(AppRoutes.settingsCredentials),
+      if (f.runMode == RunMode.live)
+        connectionLiveKisRowOf(
+          f.live,
+          operatingMode: f.operatingMode,
+          route: link(AppRoutes.settingsCredentials),
+        )
+      else
+        connectionKisRowOf(
+          f.kis,
+          runMode: f.runMode,
+          route: link(AppRoutes.settingsCredentials),
+        ),
+      connectionLinkRowOf(
+        f.supabase,
+        target: ConnectionTargetCodes.supabase,
+        label: '원격 사본(Supabase)',
+        neverDetail: '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)',
+        nowUtc: nowUtc,
       ),
-      _notSet(
-        ConnectionTargetCodes.supabase,
-        '원격 사본(Supabase)',
-        '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)',
-      ),
-      _notSet(
-        ConnectionTargetCodes.githubArchive,
-        '기록 저장소(GitHub)',
-        '기록 저장소 · 접근 토큰 등록 전',
+      connectionLinkRowOf(
+        f.github,
+        target: ConnectionTargetCodes.githubArchive,
+        label: '기록 저장소(GitHub)',
+        neverDetail: '기록 저장소 · 접근 토큰 등록 전',
+        nowUtc: nowUtc,
       ),
       connectionHealthchecksRowOf(
         f.healthchecks,
