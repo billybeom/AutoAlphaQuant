@@ -2014,6 +2014,12 @@ void main() {
     live: live,
     until: long ? end : fixedEnd(live: live),
   );
+  // 폴더를 지우기([deleteTempDirs]) 전에 닫는다 — Windows 는 열린 파일을 못 지운다(`tearDownAll` 은 나중에 적은 것이 먼저 돈다).
+  tearDownAll(() {
+    for (final _Run c in calms.values) {
+      c.phone.close();
+    }
+  });
 
   Future<List<String>> check(
     List<_Fault> faults, {
