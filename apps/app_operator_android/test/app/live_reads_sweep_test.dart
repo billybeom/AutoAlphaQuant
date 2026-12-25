@@ -422,6 +422,14 @@ Future<List<TradeJournalEntry>> _entries(ProviderContainer c) async {
   return out.toList();
 }
 
+/// 일지에 상세 링크가 있는 결정.
+Future<Set<String>> _decisionIds(ProviderContainer c) async =>
+    (await _entries(c))
+        .map((TradeJournalEntry e) => e.detailDeepLink)
+        .nonNulls
+        .map(_id)
+        .toSet();
+
 RunMode _mode(ProviderContainer c) =>
     c.read(operatorRuntimeProvider).view.value!.flags.runMode;
 
@@ -531,10 +539,7 @@ final Map<String, _Read> _reads = <String, _Read>{
         .watchTimelineBadges(mode: _mode(c)),
   ),
   'JournalRepository.watchDecisionDetail': (c) async => _each(
-    <String>{
-      for (final TradeJournalEntry e in await _entries(c))
-        if (e.detailDeepLink != null) _id(e.detailDeepLink!),
-    },
+    await _decisionIds(c),
     (String id) =>
         _one(c.read(journalTimelineRepositoryProvider).watchDecisionDetail(id)),
   ),
@@ -548,10 +553,7 @@ final Map<String, _Read> _reads = <String, _Read>{
   'JournalRepository.watchUnknownBoard': (c) =>
       _one(c.read(journalTimelineRepositoryProvider).watchUnknownBoard()),
   'JournalRepository.watchDecisionJournal': (c) async => _each(
-    <String>{
-      for (final TradeJournalEntry e in await _entries(c))
-        if (e.detailDeepLink != null) _id(e.detailDeepLink!),
-    },
+    await _decisionIds(c),
     (String id) => _one(
       c.read(journalTimelineRepositoryProvider).watchDecisionJournal(id),
     ),
@@ -883,41 +885,49 @@ void main() {
   test('② 창구마다 여섯 때의 결과 = 표 · 🔴 실전에서만 안 서는 것 0', () async {
     final ({Map<String, List<_Got>> live, Map<String, List<_Got>> sim}) w =
         await _swept;
-    final List<String> diff = <String>[];
-    final List<String> liveOnly = <String>[];
-    for (final String m in _reads.keys) {
-      final String live = w.live[m]!.map(_mark).join();
-      final String sim = w.sim[m]!.map(_mark).join();
-      final (String, String, String) want =
-          _exceptions[m] ?? ('○○○○○○', '○○○○○○○', '');
-      if ((live, sim) != (want.$1, want.$2)) {
-        final Object? e = <_Got>[
-          ...w.live[m]!,
-          ...w.sim[m]!,
-        ].map((_Got g) => g.error).nonNulls.firstOrNull;
-        diff.add('$m 실전 $live 모의 $sim ← 표 ${want.$1} ${want.$2} · $e');
-      }
-      // 모의 첫 칸(개시 직후)은 짝이 없다 — 같은 때끼리 맞댄다. 확정 직후 = 새 장부라 개시 직후와 맞댄다.
-      for (int i = 0; i < live.length; i++) {
-        final String peer = i == 0 ? sim[0] : sim[i + 1];
-        if (live[i] == '×' && peer != '×') liveOnly.add('$m ${i + 1}');
-      }
-    }
+    String marks(List<_Got> g) => g.map(_mark).join();
+    (String, String) got(String m) => (marks(w.live[m]!), marks(w.sim[m]!));
+    (String, String) want(String m) => switch (_exceptions[m]) {
+      (final String live, final String sim, _) => (live, sim),
+      null => ('○○○○○○', '○○○○○○○'),
+    };
+    Object? error(String m) => <_Got>[
+      ...w.live[m]!,
+      ...w.sim[m]!,
+    ].map((_Got g) => g.error).nonNulls.firstOrNull;
+    final List<String> diff = _reads.keys
+        .where((String m) => got(m) != want(m))
+        .map((String m) => '$m 실전·모의 ${got(m)} ← 표 ${want(m)} · ${error(m)}')
+        .toList();
+    // 같은 때끼리 맞댄다 — 확정 직후의 짝 = 개시 직후(둘 다 갓 연 장부) · 나머지는 모의의 같은 때(한 칸 뒤).
+    final List<String> liveOnly =
+        <(String, int)>[
+              for (final String m in _reads.keys)
+                for (int i = 0; i < 6; i++) (m, i),
+            ]
+            .where(((String, int) k) {
+              final (String live, String sim) = got(k.$1);
+              return live[k.$2] == '×' && sim[k.$2 == 0 ? 0 : k.$2 + 1] != '×';
+            })
+            .map(((String, int) k) => '${k.$1} ${k.$2 + 1}번째 때')
+            .toList();
     expect(liveOnly, isEmpty, reason: '모의에서는 서는데 실전에서만 안 선다');
     expect(diff, isEmpty, reason: diff.join('\n'));
   }, timeout: _long);
 
   test('③ 실전 장부에 남은 «모의» · «등록 전» 말 = 아는 것뿐', () async {
     final Map<String, List<_Got>> live = (await _swept).live;
-    final Map<String, Set<String>> got = <String, Set<String>>{};
-    for (final MapEntry<String, List<_Got>> e in live.entries) {
-      if (_proseRepos.contains(e.key.split('.').first)) continue;
-      final Set<String> hit = <String>{
-        for (final _Got g in e.value)
-          ..._strings(g.value).where(_leftoverWords.hasMatch),
-      };
-      if (hit.isNotEmpty) got[e.key] = hit;
-    }
+    final Map<String, Set<String>> got =
+        <String, Set<String>>{
+          for (final MapEntry<String, List<_Got>> e in live.entries)
+            e.key: e.value
+                .expand((_Got g) => _strings(g.value))
+                .where(_leftoverWords.hasMatch)
+                .toSet(),
+        }..removeWhere(
+          (String m, Set<String> hit) =>
+              hit.isEmpty || _proseRepos.contains(m.split('.').first),
+        );
     expect(got, <String, Set<String>>{
       for (final MapEntry<String, Map<String, String>> e in _leftovers.entries)
         e.key: e.value.keys.toSet(),
@@ -976,17 +986,15 @@ void main() {
       );
       // 있어야 할 글([must])이나 «다시 시도»가 뜨고 로딩이 끝날 때까지.
       Future<void> settle(Finder must) async {
-        for (int i = 0; i < 80; i++) {
+        int left = 80;
+        do {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 5)),
           );
           await tester.pump(const Duration(milliseconds: 50));
-          if (_loading(tester).isEmpty &&
-              (must.evaluate().isNotEmpty ||
-                  find.text('다시 시도').evaluate().isNotEmpty)) {
-            break;
-          }
-        }
+        } while (--left > 0 &&
+            (_loading(tester).isNotEmpty ||
+                must.evaluate().isEmpty && _retry.evaluate().isEmpty));
       }
 
       Future<void> look(String screen, String must) async {
@@ -994,13 +1002,16 @@ void main() {
         await settle(has);
         final String at = '${s.name} $screen';
         final Object? e = tester.takeException();
-        if (e != null) bad.add('$at: 예외 $e');
         final List<String> spin = _loading(tester);
-        if (spin.isNotEmpty) bad.add('$at: 로딩이 끝나지 않는다 $spin');
-        if (find.text('다시 시도').evaluate().isNotEmpty) retry.add(at);
-        if (has.evaluate().isEmpty && !_retryOnly.contains(at)) {
-          bad.add('$at: «$must» 없음');
-        }
+        final bool opened = has.evaluate().isNotEmpty;
+        bad.addAll(
+          <String?>[
+            e == null ? null : '$at: 예외 $e',
+            spin.isEmpty ? null : '$at: 로딩이 끝나지 않는다 $spin',
+            opened || _retryOnly.contains(at) ? null : '$at: «$must» 없음',
+          ].nonNulls,
+        );
+        retry.addAll(_retry.evaluate().map((_) => at));
       }
 
       // 앱 껍데기가 뜬 뒤에 탭을 누른다.
@@ -1042,9 +1053,13 @@ void main() {
   }, timeout: _long);
 }
 
-List<String> _loading(WidgetTester t) => <String>[
-  for (final Widget w in t.allWidgets)
-    if (w is ProgressIndicator && w.value == null ||
-        '${w.runtimeType}'.endsWith('Skeleton'))
-      '${w.runtimeType} ${w.key ?? ''}',
-];
+final Finder _retry = find.text('다시 시도');
+
+List<String> _loading(WidgetTester t) => t.allWidgets
+    .where(
+      (Widget w) =>
+          w is ProgressIndicator && w.value == null ||
+          '${w.runtimeType}'.endsWith('Skeleton'),
+    )
+    .map((Widget w) => '${w.runtimeType} ${w.key ?? ''}')
+    .toList();
