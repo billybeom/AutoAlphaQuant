@@ -14,11 +14,12 @@
 // 🔴 금액은 스냅샷에서 · 기준일은 등록 시점(D10 — `requested_at` 의 KST 날짜 · 거래일이 아니면 다음 KR 거래일).
 // 🔴 🆕 R414(미결 234) — **현금 줄의 날짜**는 기준일과 다를 수 있다: 실전 · 브로커 모의는 그 돈을 처음 담은 마감 평가 날([CashCloseTrail]) ·
 //    아직 안 담았거나 모르면 다음 평가 날(한도가 엄해지는 쪽). 결정의 기준일은 등록한 날 그대로다.
-// 🔴 계좌는 스냅샷의 계좌 매핑(`PlanInputs`)에서 — B 몫 → 연금 · 나머지(A · C · 원화 대기) → 일반(D6).
+// 🔴 계좌는 스냅샷의 계좌 매핑(`PlanInputs`)에서 — B 몫 → 연금 · 🆕 R421(미결 555) A 몫 → ISA · 나머지(C · 원화 대기) → 일반(D6).
+//    ISA 가 따로 없는 계획(옛 v1 줄 · A 와 C 의 계좌가 같은 대응)은 A 몫도 일반이다 — 그 계획이 화면에 말한 그대로.
 // 🔴 등록은 기록만 한다(D11) — 파킹 매수·안내·`rebalance_event` 는 E10·E18.
 // 🔵 명령 TTL(30분) 만료와 «보류는 TTL 을 쓰지 않는다»는 수송(E11 · M4-3)의 몫이다 — 여기는 받은 명령의 판정만.
 // ✅ 형식(설계 13 §8 R12 DEPOSIT 행 · 발주자 확정 2026-10-22 · 🆕 E10a 부터 `DecisionIds.deposit`): decision_id = `DEP-{plan_id}`(계획 하나에
-//    결정 하나 — 시각·난수 없음 · 다시 돌려도 같은 값) · strategy_id = `P0S` · flow_id = `{decision_id}-PENSION|GENERAL`.
+//    결정 하나 — 시각·난수 없음 · 다시 돌려도 같은 값) · strategy_id = `P0S` · flow_id = `{decision_id}-PENSION|ISA|GENERAL`.
 
 import 'dart:convert';
 
@@ -345,17 +346,27 @@ TradeDate depositTradeDate(
 }
 
 /// 계획의 B 몫(연금 계좌로 가는 돈 · 원).
-Decimal depositPensionShare(DepositPlan plan) => plan.allocations
-    .where((SleeveAllocation a) => a.sleeve == SleeveId.b)
+Decimal depositPensionShare(DepositPlan plan) => _sleeveShare(plan, SleeveId.b);
+
+/// 계획의 [sleeve] 몫(원).
+Decimal _sleeveShare(DepositPlan plan, SleeveId sleeve) => plan.allocations
+    .where((SleeveAllocation a) => a.sleeve == sleeve)
     .fold(Decimal.zero, (Decimal s, SleeveAllocation a) => s + a.amount);
 
-/// 계획의 계좌별 금액 — B 몫 → 연금 별칭 · 나머지(A · C · 원화 대기) → 일반 별칭(스냅샷 매핑 · 0 인 계좌는 뺀다).
+/// 계획의 계좌별 금액 — B 몫 → 연금 별칭 · 🆕 R421 A 몫 → ISA 별칭(스냅샷에 있을 때만) · 나머지(C · 원화 대기) → 일반 별칭
+/// (스냅샷 매핑 · 0 인 계좌는 뺀다).
 List<DepositAccountAmount> depositAccountSplit(DepositPlanSnapshot snapshot) {
   final DepositPlan plan = snapshot.plan;
   final Decimal pension = depositPensionShare(plan);
-  final Decimal general = plan.depositAmount - pension;
-  if (pension < Decimal.zero || general < Decimal.zero) {
-    throw StateError('${plan.planId} — 계좌 몫이 음수다(연금 $pension · 일반 $general)');
+  final String? isaAlias = snapshot.inputs.isaAlias;
+  final Decimal isa = isaAlias == null
+      ? Decimal.zero
+      : _sleeveShare(plan, SleeveId.a);
+  final Decimal general = plan.depositAmount - pension - isa;
+  if (pension < Decimal.zero || isa < Decimal.zero || general < Decimal.zero) {
+    throw StateError(
+      '${plan.planId} — 계좌 몫이 음수다(연금 $pension · ISA $isa · 일반 $general)',
+    );
   }
   return <DepositAccountAmount>[
     if (pension > Decimal.zero)
@@ -363,6 +374,12 @@ List<DepositAccountAmount> depositAccountSplit(DepositPlanSnapshot snapshot) {
         role: DepositAccountRole.pension,
         accountAlias: snapshot.inputs.pensionAlias,
         amount: pension,
+      ),
+    if (isa > Decimal.zero)
+      DepositAccountAmount(
+        role: DepositAccountRole.isa,
+        accountAlias: isaAlias,
+        amount: isa,
       ),
     if (general > Decimal.zero)
       DepositAccountAmount(
@@ -376,11 +393,14 @@ List<DepositAccountAmount> depositAccountSplit(DepositPlanSnapshot snapshot) {
 /// 입금이 가는 계좌의 역할.
 enum DepositAccountRole {
   pension('PENSION'),
+
+  /// 🆕 R421(미결 555) — 슬리브 A(POT 포함)가 서는 계좌.
+  isa('ISA'),
   general('GENERAL');
 
   const DepositAccountRole(this.suffix);
 
-  /// flow_id 꼬리(`{decision_id}-PENSION|GENERAL` · R12).
+  /// flow_id 꼬리(`{decision_id}-PENSION|ISA|GENERAL` · R12). 🔴 이미 적힌 줄의 이름이다 — 있는 꼬리를 바꾸지 않는다.
   final String suffix;
 }
 

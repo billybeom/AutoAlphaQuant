@@ -125,7 +125,11 @@ RebalancePreviewResult previewRebalancePlan(
         SleeveId.b,
         s.accounts.pensionAlias,
       ),
-      MonthEndActionKind.potTrade => (SleeveId.pot, s.accounts.pensionAlias),
+      // 🆕 R421(미결 555) — POT 은 A 와 같은 계좌다(R153 D1) · ISA 가 따로 없으면 옛 자리.
+      MonthEndActionKind.potTrade => (
+        SleeveId.pot,
+        s.accounts.isaAlias ?? s.accounts.pensionAlias,
+      ),
       _ => (SleeveId.c, s.accounts.generalAlias),
     };
     if (account == null) {

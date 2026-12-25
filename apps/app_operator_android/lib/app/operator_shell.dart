@@ -180,10 +180,12 @@ import 'package:ui_settings/ui_settings.dart'
         Diagnostics,
         MonthlyContribution,
         Operations,
+        SettingsDisplayMode,
         SettingsHome,
         StrategyAllocation,
         settingsActionsProvider,
         settingsClockProvider,
+        settingsDisplayModeProvider,
         settingsLinkOpenerProvider,
         settingsOpsStatusRepositoryProvider,
         settingsRepositoryProvider,
@@ -214,6 +216,7 @@ import 'operator_biometric.dart';
 import 'operator_block_board.dart';
 import 'operator_clock.dart' show operatorScreenClockOf;
 import 'operator_command_api.dart';
+import 'operator_display_mode.dart' show OperatorDisplayMode;
 import 'operator_documents.dart';
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_handover.dart';
@@ -1270,7 +1273,22 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
 }, home: _home);
 
 /// 🔴 operator 셸 주입 — 실물 있는 칸.
-List<Override> operatorShellOverrides(OperatorRuntime runtime) => <Override>[
+///
+/// [displayMode] = 화면 모드(없음 = 설정 홈에 칸이 서지 않는다).
+List<Override> operatorShellOverrides(
+  OperatorRuntime runtime, {
+  OperatorDisplayMode? displayMode,
+}) => <Override>[
+  settingsDisplayModeProvider.overrideWithValue(
+    displayMode == null
+        ? null
+        : SettingsDisplayMode(
+            now: displayMode.now,
+            choose: displayMode.choose,
+            light: AaqTheme.light(),
+            dark: AaqTheme.dark(),
+          ),
+  ),
   operatorRuntimeProvider.overrideWithValue(runtime),
   shellPlatformProvider.overrideWithValue(ShellPlatform.androidOperator),
   // 🆕 R371(미결 452) — 시계 칸 넷 = 화면 시계(박자마다 새 객체 — 값이 그대로여도 화면이 신선도를 다시 본다).
