@@ -18,6 +18,7 @@ import '../jobs/monthly_rebalance_job.dart'
     show
         blockedPlanDay,
         planFullyIssued,
+        planTargetInterrupted,
         rebalancePlanIdOfDecision,
         unissuedPlanTargets;
 import '../market/market_store.dart' show inLedgerTransaction;
@@ -83,6 +84,56 @@ void registerPlannedWork(
       createdAtUtc,
     ],
   );
+}
+
+/// 전이 한 번(R74 M3) — 거부 코드(쓰기 0) · null = 옮김(현재값 + 전이 1행).
+/// 🔴 바깥 트랜잭션 안에서만([registerPlannedWork] 와 같다 · 🆕 R424 계절 A 늦은 판정이 등록과 함께 막아 둔다).
+String? movePlannedWork(
+  Database db,
+  String workId,
+  PlannedWorkState to, {
+  required TradeDate today,
+  required String occurredAtUtc,
+  String? verdictCode,
+  String? decisionId,
+  String? resumeRunId,
+}) {
+  if (db.autocommit) {
+    throw StateError('planned_work 전이는 트랜잭션 안에서만');
+  }
+  final ResultSet rs = db.select(
+    'SELECT state, due_by, row_version FROM planned_work WHERE work_id = ?',
+    <Object?>[workId],
+  );
+  if (rs.isEmpty) return PlannedWorkCodes.unknown;
+  final PlannedWorkState from = _state(rs.first['state'] as String);
+  final String? code = plannedWorkTransitionRejectCode(
+    from: from,
+    to: to,
+    dueBy: TradeDate(rs.first['due_by'] as String),
+    today: today,
+  );
+  if (code != null) return code;
+  final int version = (rs.first['row_version'] as int) + 1;
+  db.execute(
+    'UPDATE planned_work SET state = ?, verdict_code = ?, row_version = ? WHERE work_id = ?',
+    <Object?>[to.wire, verdictCode, version, workId],
+  );
+  db.execute(
+    'INSERT INTO planned_work_transition (transition_id, work_id, from_state, to_state, verdict_code, '
+    'resume_run_id, decision_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    <Object?>[
+      plannedWorkTransitionIdOf(workId, version),
+      workId,
+      from.wire,
+      to.wire,
+      verdictCode,
+      resumeRunId,
+      decisionId,
+      occurredAtUtc,
+    ],
+  );
+  return null;
 }
 
 /// `planned_work` 1행.
@@ -193,41 +244,19 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     String? verdictCode,
     String? decisionId,
     String? resumeRunId,
-  }) => inLedgerTransaction(_db, () {
-    final ResultSet rs = _db.select(
-      'SELECT state, due_by, row_version FROM planned_work WHERE work_id = ?',
-      <Object?>[workId],
-    );
-    if (rs.isEmpty) return PlannedWorkCodes.unknown;
-    final PlannedWorkState from = _state(rs.first['state'] as String);
-    final String? code = plannedWorkTransitionRejectCode(
-      from: from,
-      to: to,
-      dueBy: TradeDate(rs.first['due_by'] as String),
+  }) => inLedgerTransaction(
+    _db,
+    () => movePlannedWork(
+      _db,
+      workId,
+      to,
       today: today,
-    );
-    if (code != null) return code;
-    final int version = (rs.first['row_version'] as int) + 1;
-    _db.execute(
-      'UPDATE planned_work SET state = ?, verdict_code = ?, row_version = ? WHERE work_id = ?',
-      <Object?>[to.wire, verdictCode, version, workId],
-    );
-    _db.execute(
-      'INSERT INTO planned_work_transition (transition_id, work_id, from_state, to_state, verdict_code, '
-      'resume_run_id, decision_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>[
-        plannedWorkTransitionIdOf(workId, version),
-        workId,
-        from.wire,
-        to.wire,
-        verdictCode,
-        resumeRunId,
-        decisionId,
-        _clock.nowUtc().toUtc().toIso8601String(),
-      ],
-    );
-    return null;
-  });
+      occurredAtUtc: _clock.nowUtc().toUtc().toIso8601String(),
+      verdictCode: verdictCode,
+      decisionId: decisionId,
+      resumeRunId: resumeRunId,
+    ),
+  );
 
   /// 평시 정리(R74 M4) — PLANNED 행마다 기한 지남 → EXPIRED · 끝남 → DONE. 옮긴 행 수.
   @override
@@ -282,6 +311,8 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     if (today.yyyyMmDd.compareTo(exec) < 0) return false;
     // 🆕 R384(미결 488) — 막혀서 한 건도 못 나갔으면 끝난 것이 아니다(PLANNED 로 남아 `ResumeJob` 이 다시 계산하거나 기한에 EXPIRED).
     if (blockedPlanDay(_db, o) != null) return false;
+    // 🆕 R424(미결 529) — 다음 세션에 다시 낼 축소 매도가 접수 전에 끊겨 있으면 끝난 것이 아니다.
+    if (planTargetInterrupted(_db, o)) return false;
     final ExchangeCalendar? kr = _kr;
     if (kr == null) return unissuedPlanTargets(_db, o).isEmpty;
     return planFullyIssued(

@@ -35,6 +35,7 @@ import 'package:data_sync/data_sync.dart'
         OpsConfigCodes,
         OpsConfigUnavailable,
         PriceBar,
+        SeasonalADataGapError,
         SeasonalAReport,
         SeedFile,
         SqliteAlertSink,
@@ -431,6 +432,18 @@ void main() {
     final SeasonalAReport rep = r.report! as SeasonalAReport;
     expect(rep.created, false);
   });
+
+  test(
+    '🔴 R424(미결 513) — 판정 날 종가가 비면 판정 앞에 받아 본다 · 그래도 없으면 아무것도 쓰지 않고 실패',
+    () async {
+      openSim();
+      clock.now = kst(2027, 10, 27, 8, 5);
+      final JobRun<Object?> r = await run('seasonal_a', '2027-10-27');
+      expect(r.error, isA<SeasonalADataGapError>());
+      expect(feed.calls, greaterThan(0));
+      expect(files.sim.select('SELECT 1 FROM rebalance_event'), isEmpty);
+    },
+  );
 
   test('monthly_rebalance = 세션일 월말로 본체까지 간다(시세 없음 = 본체가 쓰지 않고 멈춤)', () async {
     openSim();

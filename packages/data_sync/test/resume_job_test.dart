@@ -61,6 +61,7 @@ void main() {
     OperatingMode op = OperatingMode.autoTrade,
     Map<String, String> accounts = const <String, String>{},
     Future<Set<String>> Function(TradeDate monthEnd, TradeDate today)? missed,
+    Future<void> Function(TradeDate today)? seasonal,
   }) => ResumeJob(
     db,
     runMode: runMode,
@@ -75,6 +76,7 @@ void main() {
     reevaluator: reeval,
     ladder: ResumeLadder.defaults,
     planMissedMonthEnd: missed,
+    judgeMissedSeasonal: seasonal,
     recheckDelay: Duration.zero,
     sleep: (Duration d) async {},
   );
@@ -402,6 +404,139 @@ void main() {
     );
   }
 
+  group('🆕 R424(미결 513) — 놓친 계절 판정', () {
+    const String entry = 'PW-AAA-SEAS-IN';
+    void blockedEntry({String side = 'BUY'}) {
+      seasonalPlan('AAA-SEAS-IN', side);
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED'",
+      );
+    }
+
+    String workState() =>
+        db.select('SELECT state FROM planned_work').single['state'] as String;
+    List<String> cards() => <String>[
+      for (final ResumeGateRow r in SqliteResumeScreenSource(
+        db,
+        clock: _Clock(),
+        canChoose: true,
+        hasBody: (String _) => true,
+      ).gate().rows)
+        if (r.actions.isNotEmpty) r.workId,
+    ];
+
+    for (final (String what, String last) in <(String, String)>[
+      ('하루 쉰 날', '2026-11-11'),
+      ('쉬지 않은 날', '2026-11-12'),
+    ]) {
+      test(
+        '🔴 놓친 진입을 막아 두면 그 회차에서 고르는 카드가 뜬다($what) · 한 번 물었으면 다시 묻지 않는다',
+        () async {
+          await lastSuccess(last);
+          final List<TradeDate> asked = <TradeDate>[];
+          final ResumeJobReport r = await job(
+            seasonal: (TradeDate today) async {
+              asked.add(today);
+              blockedEntry();
+            },
+          ).run(_today);
+          expect(asked, <TradeDate>[_today]);
+          expect(r.items.single.workId, entry);
+          expect(r.alerts, contains(kResumeCompletedAlertCode));
+          expect(cards(), <String>[entry]);
+          expect((workState(), flag()), ('BLOCKED', false));
+          if (last != '2026-11-12') await lastSuccess('2026-11-12');
+          expect((await job().run(_today)).resumeRunId, isNull);
+          expect(cards(), <String>[entry]);
+        },
+      );
+    }
+
+    test('🔴 고르지 않은 채 기한이 지났다 = 닫는다(카드 · 남은 일이 사라진다) · 한 번만', () async {
+      await lastSuccess('2026-11-11');
+      blockedEntry();
+      await job().run(_today);
+      expect(cards(), <String>[entry]);
+      await lastSuccess('2026-11-12');
+      db.execute("UPDATE planned_work SET due_by = '2026-11-12'");
+      final ResumeJobReport r = await job().run(_today);
+      expect((r.counts!.expired, workState()), (1, 'EXPIRED'));
+      expect(cards(), isEmpty);
+      expect((await job().run(_today)).resumeRunId, isNull);
+    });
+
+    test('🔴 결과를 모르는 주문이 있으면 열지 않는다(이 일로 다른 주문을 멈추지 않는다) · 풀리면 연다', () async {
+      db.close();
+      open(RunMode.live);
+      await lastSuccess('2026-11-12');
+      blockedEntry();
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES ('u1', 'ku1', '2026-11-13T00:10:00.000Z', "
+        "'2026-11-13', 'KR', 'main', ?, 'X@2026-11-13', 'S1', 'BUY', 'LIMIT', 1, 'UNKNOWN', 'c', 'x', 'LIVE')",
+        <Object?>[P0sStrategyIds.deposit],
+      );
+      expect((await job().run(_today)).resumeRunId, isNull);
+      expect(flag(), isFalse);
+      db.execute("UPDATE order_intents SET status = 'FILLED'");
+      expect((await job().run(_today)).resumeRunId, isNotNull);
+      expect(cards(), <String>[entry]);
+    });
+
+    test('청산 · 막히지 않은 진입 · 안내 모드 = 쉬지 않은 날에 회차를 열지 않는다', () async {
+      await lastSuccess('2026-11-12');
+      blockedEntry(side: 'SELL');
+      expect((await job().run(_today)).resumeRunId, isNull);
+      db.execute(
+        "UPDATE rebalance_event SET trigger_snapshot = replace(trigger_snapshot, 'SELL', 'BUY')",
+      );
+      db.execute("UPDATE planned_work SET state = 'PLANNED'");
+      expect((await job().run(_today)).resumeRunId, isNull);
+      db.execute("UPDATE planned_work SET state = 'BLOCKED'");
+      int asked = 0;
+      final ResumeJobReport r = await job(
+        op: OperatingMode.advisory,
+        seasonal: (TradeDate _) async => asked++,
+      ).run(_today);
+      expect((r.resumeRunId, asked), (null, 0));
+      expect((await job().run(_today)).resumeRunId, isNotNull);
+    });
+
+    for (final (String what, String due) in <(String, String)>[
+      ('아직 묻지 않았다', '2026-11-30'),
+      ('기한이 지났다', '2026-11-12'),
+    ]) {
+      test(
+        '🔴 쉬지 않은 날에는 막아 둔 진입만 본다($what) — 순서를 기다리는 월말 계획 · 다른 계절 판정을 다시 셈하지 않고 매매를 멈추지 않는다',
+        () async {
+          await lastSuccess('2026-11-12');
+          blockedEntry();
+          db.execute('UPDATE planned_work SET due_by = ?', <Object?>[due]);
+          monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+          seasonalPlan('BBB-SEAS-IN', 'BUY');
+          final ResumeJobReport r = await job().run(_today);
+          expect(r.items.map((ResumeItem i) => i.workId), <String>[entry]);
+          expect(reeval.calls, isEmpty);
+          expect(
+            <Object?>[
+              for (final Row w in db.select(
+                "SELECT state FROM planned_work WHERE work_id <> '$entry'",
+              ))
+                w['state'],
+            ],
+            <String>['PLANNED', 'PLANNED'],
+          );
+          expect(count("decision_log WHERE kind = 'RESUME'"), 0);
+          expect(count('trading_block'), 0);
+          expect(
+            (run1()['phase'], run1()['finished_at'] != null, run1()['mode']),
+            ('R8', true, 'NORMAL'),
+          );
+        },
+      );
+    }
+  });
+
   test(
     '⑬ 리스 무효여도 회차는 끝까지(보고만) · 계절 진입 = 사람 결정 · 청산 = 방어 재판정 · 우선순위 차례',
     () async {
@@ -577,6 +712,33 @@ void main() {
         expect(reeval.calls, hasLength(1));
       },
     );
+
+    test('🆕 R424 — 막아 둔 계절 진입을 묻는 날에도 막혔던 계획은 그대로 다시 계산한다', () async {
+      await blockedPlan();
+      seasonalPlan('AAA-SEAS-IN', 'BUY');
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED' WHERE work_id = 'PW-AAA-SEAS-IN'",
+      );
+      final ResumeJobReport r = await job().run(d2);
+      expect(r.items.map((ResumeItem i) => i.workId), <String>[
+        'PW-AAA-SEAS-IN',
+      ]);
+      expect(reeval.calls, <(String, TradeDate)>[(work, d2)]);
+      expect(r.alerts, <String>{kResumeCompletedAlertCode});
+    });
+
+    test('🆕 R424 — 그날 막혔던 계획을 다시 계산하지 못했으면 묻는 알림과 함께 그것도 알린다', () async {
+      await blockedPlan();
+      seasonalPlan('AAA-SEAS-IN', 'BUY');
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED' WHERE work_id = 'PW-AAA-SEAS-IN'",
+      );
+      reeval.throwingFor.add(work);
+      expect((await job().run(d2)).alerts, <String>{
+        kResumeCompletedAlertCode,
+        AlertCodes.dataSourceDown,
+      });
+    });
 
     test('막힌 그날 안에는 다시 계산하지 않는다(15:45 마감 회차)', () async {
       await blockedPlan();
@@ -848,6 +1010,14 @@ void main() {
       },
     );
 
+    test('🔴 R424 — 놓친 계절 판정은 지난 날 체결을 다 적은 뒤에 한다(보유를 알고 판정한다)', () async {
+      sent(d1, '1');
+      String? seen;
+      await job(seasonal: (TradeDate _) async => seen = status('1'))
+          .run(_today);
+      expect(seen, 'FILLED');
+    });
+
     test('재개 회차가 없는 날(갭 0)에도 어제 마감을 마저 한다', () async {
       await lastSuccess(d1.yyyyMmDd);
       plan();
@@ -902,7 +1072,8 @@ void main() {
         broker.fillsError = StateError('조회 실패');
         final ResumeJobReport r = await job().run(_today);
         expect(status('1'), 'SUBMITTED');
-        expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+        // 🆕 R424(미결 505) — 못 받은 것은 시세가 아니라 주문 결과다(15:45 마감과 같은 코드).
+        expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
         broker.fillsError = null;
         expect((await job().run(_today)).alerts, isEmpty);
         expect((status('1'), held()), ('FILLED', 3));
@@ -914,7 +1085,7 @@ void main() {
       sent(d1, '2');
       final ResumeJobReport r = await job().run(_today);
       expect((status('1'), status('2')), ('SUBMITTED', 'SUBMITTED'));
-      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+      expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
     });
 
     test('🔴 접수했는데 조회에 없는 주문 = UNKNOWN · P0(15:45 마감과 같다)', () async {
@@ -1361,14 +1532,17 @@ void main() {
       expect(count('trading_block WHERE cleared_at IS NULL'), 0);
     });
 
-    test('잔고를 못 읽음 = 그대로 · P1', () async {
-      intent('m', 'UNKNOWN', no: '1');
-      await later(Duration.zero);
-      broker.balanceError = StateError('잔고 응답 없음');
-      final ResumeJobReport r = await later(kUnknownMissGap);
-      expect(state('m').$1, 'UNKNOWN');
-      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
-    });
+    test(
+      '🆕 R424(미결 505) — 잔고를 못 읽어 결과를 확인하지 못함 = 그대로 · 주문 결과 알림(시세 알림 아님)',
+      () async {
+        intent('m', 'UNKNOWN', no: '1');
+        await later(Duration.zero);
+        broker.balanceError = StateError('잔고 응답 없음');
+        final ResumeJobReport r = await later(kUnknownMissGap);
+        expect(state('m').$1, 'UNKNOWN');
+        expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
+      },
+    );
 
     test('접수하기 전에 멈춘 의도(RESERVED) = 나가지 않음 · 재개가 풀린다', () async {
       await lastSuccess('2026-11-11');
@@ -1441,14 +1615,25 @@ void main() {
     );
 
     group('🆕 R417(미결 539 · 536) — 번호 없는 주문을 닫는 조건 · 끊긴 주문 알림', () {
-      test('🔴 잔고를 못 읽음 = 닫지 않는다 · P1', () async {
+      test('🔴 잔고를 못 읽음 = 닫지 않는다 · 🆕 R424(미결 505) 주문 결과 알림만', () async {
         intent('s', 'SUBMITTING');
         await later(Duration.zero);
         broker.balanceError = StateError('잔고 응답 없음');
         final ResumeJobReport r = await later(kUnknownMissGap);
         expect(state('s').$1, 'UNKNOWN');
-        expect(r.alerts, contains(AlertCodes.dataSourceDown));
+        expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
       });
+
+      test(
+        '🆕 R424(미결 505) 🔴 결과 모르는 주문을 다시 물었는데 체결조회가 안 됨 = 주문 결과 알림만',
+        () async {
+          intent('s', 'UNKNOWN');
+          broker.fillsError = StateError('조회 실패');
+          final ResumeJobReport r = await later(Duration.zero);
+          expect(state('s').$1, 'UNKNOWN');
+          expect(r.alerts, <String>{AlertCodes.orderOutcomeUnknown});
+        },
+      );
 
       test(
         '🔴 같은 회차에서 지난 날 체결을 먼저 적은 뒤 견준다(다른 주문이 산 것을 이 주문 것으로 보지 않는다)',
@@ -1503,45 +1688,43 @@ void main() {
         expect(state('m').$1, 'REJECTED');
       });
 
-      test(
-        '🔴 나가지 못한 주문 — 규칙이 다시 내는 것만 말하지 않는다(계절 마지막 날 앞 몫 · 거부된 위험 축소 매도)',
-        () async {
-          const String risk = 'RISK-P0S_A-S-2026-10-30';
-          const String leg = 'SEAS-A-OUT-2026-10-30';
-          int n = 0;
-          for (final (String decision, String type, String status, bool told)
-              in <(String, String, String, bool)>[
-                (leg, 'LIMIT', 'RESERVED', false),
-                (leg, 'LIMIT', 'SUBMITTING', false),
-                (leg, 'MARKET', 'RESERVED', true),
-                (leg, 'MARKET', 'SUBMITTING', true),
-                (risk, 'LIMIT', 'RESERVED', true),
-                (risk, 'LIMIT', 'SUBMITTING', false),
-                ('A-REBAL-2026-10-30+$risk', 'LIMIT', 'SUBMITTING', true),
-                ('POT-LIQ-2026-10-30', 'LIMIT', 'RESERVED', true),
-              ]) {
-            db.execute('DELETE FROM order_intents');
-            intent(
-              's${++n}',
-              status,
-              decision: decision,
-              type: type,
-              strategy: P0sStrategyIds.sleeveA,
-            );
-            await later(Duration.zero);
-            final ResumeJobReport r = await later(kUnknownMissGap);
-            expect(
-              state('s$n').$1,
-              status == 'RESERVED' ? 'SKIPPED' : 'REJECTED',
-            );
-            expect(
-              r.alerts,
-              told ? <String>{AlertCodes.plannedOrdersMissed} : isEmpty,
-              reason: '$decision · $type · $status',
-            );
-          }
-        },
-      );
+      test('🔴 나가지 못한 주문 — 규칙이 다시 내는 것만 말하지 않는다(계절 마지막 날 앞 몫 · 위험 축소 매도 — 🆕 R424 접수 전에 끊긴 것도)', () async {
+        const String risk = 'RISK-P0S_A-S-2026-10-30';
+        const String leg = 'SEAS-A-OUT-2026-10-30';
+        int n = 0;
+        for (final (String decision, String type, String status, bool told)
+            in <(String, String, String, bool)>[
+              (leg, 'LIMIT', 'RESERVED', false),
+              (leg, 'LIMIT', 'SUBMITTING', false),
+              (leg, 'MARKET', 'RESERVED', true),
+              (leg, 'MARKET', 'SUBMITTING', true),
+              (risk, 'LIMIT', 'RESERVED', false),
+              (risk, 'LIMIT', 'SUBMITTING', false),
+              ('A-REBAL-2026-10-30+$risk', 'LIMIT', 'SUBMITTING', true),
+              ('A-REBAL-2026-10-30+$risk', 'LIMIT', 'RESERVED', true),
+              ('POT-LIQ-2026-10-30', 'LIMIT', 'RESERVED', true),
+            ]) {
+          db.execute('DELETE FROM order_intents');
+          intent(
+            's${++n}',
+            status,
+            decision: decision,
+            type: type,
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          await later(Duration.zero);
+          final ResumeJobReport r = await later(kUnknownMissGap);
+          expect(
+            state('s$n').$1,
+            status == 'RESERVED' ? 'SKIPPED' : 'REJECTED',
+          );
+          expect(
+            r.alerts,
+            told ? <String>{AlertCodes.plannedOrdersMissed} : isEmpty,
+            reason: '$decision · $type · $status',
+          );
+        }
+      });
 
       test(
         '위험 축소 매도(`RISK-P0S_A-…`)는 거부되면 다음 세션에 다시 낸다 = «나가지 못했다»고 말하지 않는다',

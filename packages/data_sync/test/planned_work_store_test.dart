@@ -108,6 +108,16 @@ void main() {
       );
       register(ResumeWorkKinds.monthlyPlan, 'D1', '2026-10-30');
       expect(
+        () => movePlannedWork(
+          db,
+          plannedWorkIdOf('D1'),
+          PlannedWorkState.blocked,
+          today: const TradeDate('2026-10-30'),
+          occurredAtUtc: 't',
+        ),
+        throwsStateError,
+      );
+      expect(
         () => register(ResumeWorkKinds.monthlyPlan, 'D1', '2026-10-31'),
         throwsA(isA<SqliteException>()),
       );
