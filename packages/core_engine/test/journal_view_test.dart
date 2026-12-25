@@ -879,6 +879,12 @@ void main() {
                 status: 'SKIPPED',
                 error: 'SUBMIT_INTERRUPTED: 접수 전에 멈췄다',
               ),
+              _intent(
+                'h',
+                decision: 'H@x',
+                status: 'REJECTED',
+                error: 'BROKER_AUTH_FAILED: TOKEN: 1분 1회',
+              ),
             ],
           ),
         ))
@@ -902,6 +908,8 @@ void main() {
       // 🆕 R410 — «주문 전 검사에 막혔다»가 아니다.
       expect(c('f').label, '증권사 조회에 없는 주문이라 나가지 않은 것으로 닫았습니다');
       expect(c('g').label, '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다');
+      // 🆕 R433(미결 583 ⓐ) — 증권사가 거부한 것이 아니다.
+      expect(c('h').label, '증권사 접속 토큰을 받지 못해 주문을 보내지 않았습니다');
     });
 
     test('모의 원장 — 출처 선택지 = «모의 체결만» · 체결 0 행 출처 = 모의 · 모드 = 행이 말한다', () {

@@ -252,13 +252,24 @@ class FakeOrderLedger implements OrderPathLedger {
       final String no = r.brokerOrderNo!;
       final String logical = logicalIdOf(r.row.decisionId);
       final int filled = recordedFills[no]?.quantity ?? 0;
-      final List<String> days = <String>[
+      final List<FakeIntentRecord> same = <FakeIntentRecord>[
         for (final FakeIntentRecord o in records.values)
           if (o.row.strategyId == r.row.strategyId &&
               o.row.symbol == r.row.symbol &&
               sharesDecision(logical, logicalIdOf(o.row.decisionId)))
-            o.row.tradeDate.yyyyMmDd,
+            o,
+      ];
+      final List<String> days = <String>[
+        for (final FakeIntentRecord o in same) o.row.tradeDate.yyyyMmDd,
       ]..sort();
+      // 🆕 R433 — 실물(`SqliteOrderLedger`)과 같은 규칙.
+      final ({TradeDate? blockedOn, bool reissued}) retried = retriesOf(
+        tradeDate,
+        <(TradeDate, IntentStatus, String?)>[
+          for (final FakeIntentRecord o in same)
+            (o.row.tradeDate, o.status, o.errorMessage),
+        ],
+      );
       out.add(
         ExpiredIntent(
           intentId: r.row.intentId,
@@ -269,7 +280,8 @@ class FakeOrderLedger implements OrderPathLedger {
           expiredQty: r.row.quantity - filled - (cancelConfirmed[no] ?? 0),
           firstSession: TradeDate(days.first),
           // 🔵 가짜에는 월말 계획 표가 없다 — 뒷날 의도만 본다(계획 갈음은 SQLite 시험이 본다).
-          superseded: days.last.compareTo(tradeDate.yyyyMmDd) > 0,
+          superseded: retried.reissued,
+          blockedOn: retried.blockedOn,
         ),
       );
     }
@@ -675,6 +687,17 @@ class FakeOrderLedger implements OrderPathLedger {
       IntentStatus.rejected,
       message,
     ).brokerRejected = true;
+  }
+
+  @override
+  Future<void> markNotSent(String intentId, String message) async {
+    _enter('markNotSent');
+    _move(
+      intentId,
+      <IntentStatus>{IntentStatus.submitting},
+      IntentStatus.rejected,
+      message,
+    );
   }
 
   @override

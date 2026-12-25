@@ -137,13 +137,16 @@ const List<String> _temporaryBlockPrefixes = <String>[
   'SAF-407: ',
   'UNKNOWN_UNRESOLVED: ',
   'RISK_UNAVAILABLE: ',
+  _notSentPrefix,
 ];
+// 🆕 R433(01 §8 미결 583 ⓐ) — 접속 토큰을 못 받아 보내지 못한 주문(브로커 거절이 아니다).
+const String _notSentPrefix = '${AlertCodes.brokerAuthFailed}: ';
 const String _limitViolationSuffix = ': 한도 위반';
 const Set<String> _dayBoundLimits = <String>{'SAF-401', 'SAF-403'};
 
 /// 🆕 R384(01 §8 미결 488) — 브로커에 닿기 전에 막힌 사유([message] = `order_intents.error_message`)가 시간이 지나거나 사람이
 /// 풀면 없어지는 **일시적 막힘**인가: 리스 무효 · 킬스위치(거부 · 직전 건너뜀) · 차단 플래그 · 미해소 UNKNOWN · 확인 불가 ·
-/// 하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실).
+/// 하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실) · 🆕 R433 접속 토큰을 못 받아 보내지 못함.
 ///
 /// 🔴 아니다 = 날이 바뀌어도 같은 거부(금액 · 비중 한도 · 전략 미등록 · 주문유형 · SAF-309 — 다시 내면 날마다 같은 거부가 쌓인다) ·
 /// `BREAKER_STOPPED`(04 §2 «기존 규칙 그대로 재개 불허» — 사람 결정) · 브로커 거절 · 결과 불명 · DRY_RUN · 수량 0.
@@ -156,6 +159,14 @@ bool isTemporaryOrderBlock(String? message) {
       .substring(0, message.length - _limitViolationSuffix.length)
       .split(',')
       .every(_dayBoundLimits.contains);
+}
+
+/// 🆕 R433(01 §8 미결 574) — 리스가 유효한가. 답을 못 받았으면(모름) **한 번만** 더 묻는다 — 연결이 한 번 끊긴 것만으로 그 달 주문이 빠지지
+/// 않게. 🔴 무효는 서버의 답이다(다시 묻지 않는다) · 두 번 다 모름 = 막는다(fail-closed 그대로).
+Future<bool> _leaseValid(LeaseGate gate) async {
+  final LeaseVerdict v = await readLease(gate);
+  return (v == LeaseVerdict.unknown ? await readLease(gate) : v) ==
+      LeaseVerdict.valid;
 }
 
 /// 원장 읽기 실패 — 거부로 바꾼다(fail-closed).
@@ -227,7 +238,7 @@ Future<ExecutionOutcome> executeIntent(
   try {
     trail.add('0');
     // 🆕 E14a — 04 §3-1 NR-1 0(v2.42 ①) · 유효만 통과 · 무효 · 모름 · 포트 예외 = 거부(그 키를 먹는다 = 그날 보류).
-    if (await readLease(ctx.lease) != LeaseVerdict.valid) {
+    if (!await _leaseValid(ctx.lease)) {
       return await reject(kLeaseInvalidCode);
     }
 
@@ -352,6 +363,10 @@ Future<ExecutionOutcome> executeIntent(
   if (!await ledger.insertIntent(reserved)) return prevented();
   trail.add('6.5'); // 포트 계약 — INSERT 가 돌아오면 커밋됐다.
 
+  // 🆕 E14a — 04 §3-1 NR-1 6.9(v2.42 ①) · 리스 직전 재확인 · 무효 · 모름 = 건너뜀(브로커 호출 0 · 안내 · DRY_RUN 도 같다).
+  // 🔴 🆕 R433 — 킬스위치보다 먼저 묻는다: 답을 기다리는 동안(다시 물으면 더 길다) 눌린 킬스위치를 바로 아래가 본다.
+  final bool leased = await _leaseValid(ctx.lease);
+
   // 🔴 04 §3-6 «매 주문 직전» — 1단계 뒤 · 여기 전에 눌렸으면 이 의도는 나가지 않는다(설계 13 §8 R57 B6 ·
   //    안내 · DRY_RUN 도 같다). 다시 읽지 못하면 막는다(fail-closed) · 브로커 호출 0.
   bool killedNow;
@@ -370,8 +385,7 @@ Future<ExecutionOutcome> executeIntent(
       quantity: quantity,
     );
   }
-  // 🆕 E14a — 04 §3-1 NR-1 6.9(v2.42 ①) · 리스 직전 재확인 · 무효 · 모름 = 건너뜀(브로커 호출 0 · 안내 · DRY_RUN 도 같다).
-  if (await readLease(ctx.lease) != LeaseVerdict.valid) {
+  if (!leased) {
     trail.add('6.9');
     await ledger.markSkipped(intentId, kLeaseInvalidCode);
     return ExecutionOutcome(
@@ -439,10 +453,16 @@ Future<ExecutionOutcome> executeIntent(
         quantity: quantity,
         brokerOrderNo: brokerOrderNo,
       );
-    case BrokerRejected(:final String code, :final String message):
-      final String text = '$code: $message';
+    case BrokerRejected(
+      :final String code,
+      :final String message,
+      :final bool notSent,
+    ):
+      final String text = '${notSent ? _notSentPrefix : ''}$code: $message';
       try {
-        await ledger.markBrokerRejected(intentId, text);
+        await (notSent
+            ? ledger.markNotSent(intentId, text)
+            : ledger.markBrokerRejected(intentId, text));
       } on Object catch (e) {
         throw await _unknown(ledger, intentId, '거절 응답 기록 실패($text) — $e');
       }

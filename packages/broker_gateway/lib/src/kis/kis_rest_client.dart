@@ -330,7 +330,7 @@ class KisRestClient {
         t = await token();
       } on KisTokenError catch (e) {
         // 보내기 전이다 — 접수 안 됨이 확실하다.
-        return KisOrderRefused('TOKEN', e.toString(), attempts);
+        return KisOrderRefused('TOKEN', e.toString(), attempts, notSent: true);
       }
       await gate.pass();
       attempts++;
@@ -435,14 +435,21 @@ final class KisOrderAccepted extends KisOrderPost {
 
 /// 분명한 거절 — 접수 안 됨이 확실하다(다시 보내지 않는다).
 final class KisOrderRefused extends KisOrderPost {
-  const KisOrderRefused(this.code, this.message, int attempts)
-    : super(attempts);
+  const KisOrderRefused(
+    this.code,
+    this.message,
+    int attempts, {
+    this.notSent = false,
+  }) : super(attempts);
 
   /// 브로커 코드(`msg_cd`) 또는 `TOKEN` · `HTTP_4xx` 등.
   final String code;
 
   /// 브로커 문구(키 · 토큰 · 계좌번호 없음).
   final String message;
+
+  /// 🆕 R433(01 §8 미결 583 ⓐ) — 브로커가 거절한 것이 아니라 접속 토큰을 못 받아 보내지 못했다.
+  final bool notSent;
 }
 
 /// 결과 불명 — 🔴 나갔는지 모른다(재주문 금지 · NR-2).

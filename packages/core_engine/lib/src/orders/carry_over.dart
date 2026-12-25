@@ -7,14 +7,18 @@
 //    마지막 날 «목표 − 누적 체결»이 남은 것을 모은다(`splitDay`).
 // 🔴 🆕 R417(01 §8 미결 535 ⓑ) 상한은 «낸 날 수»가 아니라 **첫 집행일부터 센 세션**이다 — 가운데 하루를 놓쳐도 셋째 세션에는 다시 내고,
 //    넷째 세션으로 늘어나지는 않는다. 그래서 앞 세션 하나가 아니라 상한 안의 실효를 모두 본다([carryOverOn]).
-// 🔴 두 번 사지 않는다 — 뒷날 같은 몫을 이미 다시 냈거나(상태 무관) 새 월말 계획이 섰으면([ExpiredIntent.superseded]) 다시 내지 않는다.
+// 🔴 두 번 사지 않는다 — 뒷날 같은 몫을 이미 다시 냈거나 새 월말 계획이 섰으면([ExpiredIntent.superseded]) 다시 내지 않는다.
+// 🆕 R433(01 §8 미결 575 ⓑ) — 다시 내려다 브로커에 닿기 전에 «잠깐 막힌» 의도(`isTemporaryOrderBlock`)는 다시 낸 것이 아니다: 상한 안의
+//    다음 세션에 또 낸다(막힌 그날 안에는 아니다 — [ExpiredIntent.blockedOn]). 상한은 그대로 첫 집행일부터 센다.
 // 🔴 이월 의도도 NR-1 1~9 를 처음부터 탄다 — 결정 id = `{논리 id}@{다음 집행일}`(날마다 새 키).
 
 import 'package:domain_contracts/domain_contracts.dart';
 
 import '../calendar/exchange_calendar.dart';
 import '../risk/limits.dart';
+import 'execute_intent.dart' show isTemporaryOrderBlock;
 import 'order_draft.dart';
+import 'order_ports.dart' show IntentStatus;
 import 'split_execution.dart';
 
 /// 계절 밖 이월의 세션 상한(첫 세션 포함 — D6).
@@ -32,6 +36,7 @@ class ExpiredIntent {
     required this.expiredQty,
     required this.firstSession,
     this.superseded = false,
+    this.blockedOn,
   });
 
   /// 의도 id.
@@ -52,9 +57,13 @@ class ExpiredIntent {
   /// 🆕 R417 같은 결정([sharesDecision]) · 전략 · 종목의 첫 집행일(= 이월 상한의 기준).
   final TradeDate firstSession;
 
-  /// 🆕 R417 이 실효를 갈음한 것이 있나 — 뒷날 같은 결정([sharesDecision]) · 전략 · 종목의 의도(상태 무관) · 뒷날 집행하는 새 월말 계획.
+  /// 🆕 R417 이 실효를 갈음한 것이 있나 — 뒷날 같은 결정([sharesDecision]) · 전략 · 종목의 의도 · 뒷날 집행하는 새 월말 계획.
   /// 🔴 참이면 다시 내지 않는다(그쪽이 남은 몫을 맡는다 — 또 내면 두 번 산다).
+  /// 🆕 R433 «잠깐 막힘»으로 끝난 뒷날 의도는 세지 않는다([retriesOf]) — 나갔거나 나갔을 수 있는 것은 모두 센다.
   final bool superseded;
+
+  /// 🆕 R433 이 몫을 다시 내다 «잠깐 막힌» 마지막 날(없으면 null) — 그날 안에는 다시 내지 않는다([carryOverOn]).
+  final TradeDate? blockedOn;
 
   /// 계절 분할 결정인가(이월하지 않는다 — 순매매 결합 id 의 한 조각이라도 계절이면 계절이다).
   bool get isSeasonal => logicalDecisionId
@@ -83,6 +92,32 @@ String logicalIdOf(String decisionId) {
 bool sharesDecision(String logicalA, String logicalB) {
   final Set<String> parts = logicalA.split('+').toSet();
   return logicalB.split('+').any(parts.contains);
+}
+
+/// 🆕 R433(01 §8 미결 575 ⓑ) — [day] 에 실효된 몫을 뒷날 다시 내려 한 의도들([later] = 같은 결정 · 전략 · 종목의 집행일 · 상태 · 사유)을
+/// 본다. 원장 구현들이 같이 쓴다(규칙은 여기 하나).
+///
+/// `reissued` = 하나라도 나갔거나 나갔을 수 있거나 날이 바뀌어도 같은 거부다 → 그쪽이 남은 몫을 맡는다. `blockedOn` = 브로커에 닿기 전에
+/// «잠깐 막힌»([isTemporaryOrderBlock] · 상태 REJECTED · SKIPPED) 마지막 날.
+({bool reissued, TradeDate? blockedOn}) retriesOf(
+  TradeDate day,
+  Iterable<(TradeDate, IntentStatus, String?)> later,
+) {
+  bool reissued = false;
+  TradeDate? blockedOn;
+  for (final (TradeDate d, IntentStatus status, String? message) in later) {
+    if (d.yyyyMmDd.compareTo(day.yyyyMmDd) <= 0) continue;
+    final bool blocked =
+        (status == IntentStatus.rejected || status == IntentStatus.skipped) &&
+        isTemporaryOrderBlock(message);
+    if (!blocked) {
+      reissued = true;
+    } else if (blockedOn == null ||
+        d.yyyyMmDd.compareTo(blockedOn.yyyyMmDd) > 0) {
+      blockedOn = d;
+    }
+  }
+  return (reissued: reissued, blockedOn: blockedOn);
 }
 
 /// 이월 계획 결과.
@@ -140,6 +175,7 @@ CarryPlan planCarryOver(
 /// 🆕 R417 오늘([today])의 이월 — 상한 안의 앞 세션마다 실효를 모아 판정한다(하루를 놓쳐도 셋째 세션에 다시 낸다).
 ///
 /// 🔵 같은 몫이 두 날에 실효됐으면 앞날 것은 [ExpiredIntent.superseded] 라 뒷날 것만 남는다.
+/// 🔴 🆕 R433 — 오늘 다시 내려다 막힌 몫은 오늘 또 내지 않는다(같은 날 두 번째 회차 · 멱등키가 같다).
 Future<CarryPlan> carryOverOn(
   CarryLedger ledger, {
   required TradeDate today,
@@ -148,7 +184,10 @@ Future<CarryPlan> carryOverOn(
 }) async => planCarryOver(
   <ExpiredIntent>[
     for (int back = kCarrySessionLimit - 1; back >= 1; back--)
-      ...await ledger.expiredIntents(kr.nthSessionBefore(today, back)),
+      for (final ExpiredIntent e in await ledger.expiredIntents(
+        kr.nthSessionBefore(today, back),
+      ))
+        if (e.blockedOn != today) e,
   ],
   oldestFirst: kr.nthSessionBefore(today, kCarrySessionLimit - 1),
   instruments: instruments,

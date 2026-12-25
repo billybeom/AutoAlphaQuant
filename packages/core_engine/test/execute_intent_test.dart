@@ -500,6 +500,46 @@ void main() {
       expect(ledger.records.values.single.brokerRejected, isTrue);
     });
 
+    test('🆕 R433(미결 583 ⓐ) 🔴 보내지 못한 주문 = 증권사 거절이 아니다 — 까닭이 따로 남고 · 하루 건수에 세지 않고 · 풀리면 다시 낼 막힘이다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final ExecutionOutcome o = await executeIntent(
+        draftOf(),
+        portfolioOk(),
+        ctxOf(
+          ledger,
+          FakeOrderBroker(
+            script: <FakeSubmitStep>[
+              const FakeReject('TOKEN', '1분 1회', notSent: true),
+            ],
+          ),
+        ),
+      );
+      final FakeIntentRecord r = ledger.records.values.single;
+      expect(o.status, ExecutionStatus.rejected);
+      expect(o.message, 'BROKER_AUTH_FAILED: TOKEN: 1분 1회');
+      expect(o.alertCode, AlertCodes.orderRejected);
+      expect((r.status, r.errorMessage), (IntentStatus.rejected, o.message));
+      expect(r.brokerRejected, isFalse);
+      expect(await ledger.ordersToday(kExec), 0);
+      expect(isTemporaryOrderBlock(o.message), isTrue);
+    });
+
+    test('보내지 못했다는 기록이 실패해도 결과 불명으로 남는다(다시 보내지 않는다)', () async {
+      final FakeOrderLedger ledger = ledgerOf()
+        ..failOn = (String m) => m == 'markNotSent' ? StateError('디스크') : null;
+      final FakeOrderBroker broker = FakeOrderBroker(
+        script: <FakeSubmitStep>[
+          const FakeReject('TOKEN', '1분 1회', notSent: true),
+        ],
+      );
+      await expectLater(
+        executeIntent(draftOf(), portfolioOk(), ctxOf(ledger, broker)),
+        throwsA(isA<OrderOutcomeUnknown>()),
+      );
+      expect(broker.submitCount, 1);
+      expect(ledger.records.values.single.status, IntentStatus.unknown);
+    });
+
     test('🔴 포트의 그 밖 예외도 결과 불명 — UNKNOWN · 제출 1회', () async {
       final FakeOrderLedger ledger = ledgerOf();
       final FakeOrderBroker broker = FakeOrderBroker(

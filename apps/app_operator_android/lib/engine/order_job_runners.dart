@@ -201,6 +201,7 @@ KrOrderJobs orderJobsOf(
       SeasonalTargetSource(c.db, ledger: ledger),
     ]),
     quotes: KisDraftQuotes(price),
+    collectLimitInputs: limits.inputsFor,
     limitStateFor: limits.stateFor,
     heartbeat: c.heartbeat,
     alerts: c.alerts,

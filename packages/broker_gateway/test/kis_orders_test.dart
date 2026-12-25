@@ -396,10 +396,22 @@ void main() {
           .submit(_buyAt('138655'));
       expect(
         res,
+        isA<BrokerRejected>()
+            .having((BrokerRejected b) => b.code, 'code', 'TOKEN')
+            .having((BrokerRejected b) => b.notSent, 'notSent', isTrue),
+      );
+    });
+
+    test('🆕 R433(미결 583 ⓐ) — 증권사가 답한 거절은 «보내지 않음»이 아니다', () async {
+      final _Rig rig = _Rig(
+        (http.Request r, int i) async => http.Response('nope', 403),
+      );
+      expect(
+        await rig.broker.submit(_buyAt('138655')),
         isA<BrokerRejected>().having(
-          (BrokerRejected b) => b.code,
-          'code',
-          'TOKEN',
+          (BrokerRejected b) => b.notSent,
+          'notSent',
+          isFalse,
         ),
       );
     });
