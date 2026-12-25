@@ -1070,19 +1070,22 @@ void main() {
       await tapAndSettle(tester, 's74-calculate');
       expect(find.text(notice), findsNothing, reason: '$path ②');
       await tapAndSettle(tester, 's74-next');
-      expect(line, can ? findsOneWidget : findsNothing, reason: path);
-      if (!can) continue;
-      expect(find.text(notice), findsOneWidget);
-      expect(
-        tester.getBottomLeft(line).dy,
-        lessThanOrEqualTo(
-          tester.getTopLeft(find.byKey(const Key('s74-register'))).dy,
-        ),
-      );
-      await tapAndSettle(tester, 's74-register');
-      expect(commandApi.registrations, hasLength(1));
-      // 등록하고 나면(접수증) 단추와 함께 사라진다.
-      expect(line, findsNothing);
+      if (can) {
+        expect(tester.widget<Text>(line).data, notice, reason: path);
+        expect(
+          tester.getBottomLeft(line).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byKey(const Key('s74-register'))).dy,
+          ),
+        );
+        await tapAndSettle(tester, 's74-register');
+        expect(commandApi.registrations, hasLength(1));
+        // 등록하고 나면(접수증) 단추와 함께 사라진다.
+        expect(line, findsNothing);
+      } else {
+        expect(line, findsNothing, reason: path);
+        expect(commandApi.registrations, isEmpty, reason: path);
+      }
     }
   });
 

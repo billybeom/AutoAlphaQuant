@@ -744,22 +744,26 @@ void main() {
     final RegExp call = RegExp(
       r'(?<!SimLedgerDeleteResult )deleteClosedSimLedger\s*\(',
     );
-    final List<String> callers = <String>[
+    final List<File> sources = <File>[
       for (final String root in <String>[
         'lib',
         '../../packages/data_sync/lib',
         '../../packages/trading_runtime/lib',
         '../../packages/core_engine/lib',
       ])
-        for (final File f in Directory(
-          root,
-        ).listSync(recursive: true).whereType<File>())
-          if (f.path.endsWith('.dart') &&
-              call.hasMatch(
-                f.readAsStringSync().replaceAll(RegExp('//[^\\n]*'), ''),
-              ))
-            f.path,
+        ...Directory(root)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((File f) => f.path.endsWith('.dart')),
     ];
+    expect(sources, isNotEmpty);
+    final Iterable<String> callers = sources
+        .where(
+          (File f) => call.hasMatch(
+            f.readAsStringSync().replaceAll(RegExp('//[^\\n]*'), ''),
+          ),
+        )
+        .map((File f) => f.path);
     expect(callers, isEmpty);
     expect(
       File('../../packages/data_sync/lib/src/local/sim_to_auto_finish.dart')
