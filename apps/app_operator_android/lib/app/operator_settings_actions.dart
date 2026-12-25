@@ -930,7 +930,10 @@ class OperatorSettingsActions implements SettingsActions {
           retryable: true,
         );
       }
-      if (e.status == null) {
+      // 🆕 미결 582 ⓑ(R430) — 서버 장애(5xx)와 증권사가 적은 까닭(오류 코드)이 없는 응답(점검 화면 등)은 키 거절이 아니다: 멀쩡한 키의
+      //    기록을 거절로 바꾸면 주문이 멈춘다.
+      final int? status = e.status;
+      if (status == null || status >= 500 || e.errorCode == null) {
         return _result(id, UiLevel.blocked, _unreachable(set), retryable: true);
       }
       await _rejected(set, draft: draft != null);

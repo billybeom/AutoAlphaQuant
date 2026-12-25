@@ -779,6 +779,45 @@ void main() {
       expect(registry(), <String>['KIS_LIVE:INVALID']);
     });
 
+    group('🔴 토큰 서버의 장애는 키 거절이 아니다(미결 582 ⓑ)', () {
+      final Map<String, http.Response Function()> down =
+          <String, http.Response Function()>{
+            '503 점검 화면': () => http.Response('<html>maintenance</html>', 503),
+            '500 + 오류 코드 꼴': () => _json(<String, String>{
+              'error_code': 'EGW00500',
+              'error_description': 'server error',
+            }, 500),
+            '200 인데 JSON 아님': () =>
+                http.Response('<html>maintenance</html>', 200),
+            '200 인데 토큰 칸이 없음': () => _json(<String, String>{}),
+            '403 인데 JSON 아님': () => http.Response('<html>blocked</html>', 403),
+          };
+      for (final MapEntry<String, http.Response Function()> d in down.entries) {
+        test('${d.key} = 닿지 못함 · 멀쩡한 금고 키의 기록 OK 그대로', () async {
+          expect((await live()).headline, CredentialVerifyText.saved);
+          liveSrc.value = null;
+          token = d.value;
+          final ActionResult r = await live();
+          expect(
+            (r.headline, r.reasonCode, r.retryable),
+            (CredentialVerifyText.unreachableLive, null, true),
+          );
+          expect(registry(), <String>['KIS_LIVE:OK']);
+        });
+      }
+
+      test('증권사가 까닭을 적어 거절한 것(4xx + 오류 코드)만 = 키 거절', () async {
+        expect((await live()).headline, CredentialVerifyText.saved);
+        liveSrc.value = null;
+        token = () => _json(<String, String>{
+          'error_description': '유효하지 않은 AppKey입니다.',
+          'error_code': 'EGW00103',
+        }, 403);
+        expect((await live()).headline, CredentialVerifyText.keyRejected);
+        expect(registry(), <String>['KIS_LIVE:INVALID']);
+      });
+    });
+
     test('금고 키 다시 검증(칸 비움) = 기록 OK · 모의 세트 검증 = 기록 0', () async {
       expect((await live()).headline, CredentialVerifyText.saved);
       liveSrc.value = null;

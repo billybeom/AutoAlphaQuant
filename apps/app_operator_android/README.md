@@ -36,6 +36,7 @@
 |---|---|
 | FGS | `EngineService` · 타입 **`specialUse`**(dataSync 는 Android 15 에서 24h 중 6h 한도 + 부팅 시작 금지) · 🔴 FlutterEngine 을 **소유**(`EngineHost` — 화면은 그 엔진에 붙는다 · Dart isolate 1 = 원장 단일 쓰기) |
 | 정확 알람 | `USE_EXACT_ALARM`(33+) + `SCHEDULE_EXACT_ALARM ≤32` · Dart 가 잡마다 `nextOccurrence` 1개를 통째로 넘김 · `setExactAndAllowWhileIdle` |
+| 그날 다시 | 🆕 R430(미결 576) 09:10 주문 회차가 실패했거나 깨어남이 끝까지 가지 못한 날에만 09:30 · 10:30 알람을 더 건다(`platform/wake_retry.dart` · 시각 = 잡 표 `retryKst`) — 끝나면 다음 재무장이 걷는다 · 무엇을 돌릴지는 깨어난 엔진이 다시 정하고, 같은 주문을 두 번 내지 않는 것은 주문 경로(멱등키 · 앞 주문 잇기)가 맡는다 |
 | 부팅 | `BOOT_COMPLETED` · `MY_PACKAGE_REPLACED` · `TIME_SET` · `TIMEZONE_CHANGED` → FGS → Dart 재무장 |
 | 되살림 | 🆕 R369(미결 294) 시스템이 죽은 서비스를 되살리면(`START_STICKY` · 빈 인텐트) 까닭 `revived` 로 깨어남을 보낸다 — 기억한 옛 알림이 다음 알람까지 남지 않게 · 깨어남이 끝까지 가지 못하면 상단 알림 = «마지막 상태를 새로 쓰지 못했습니다»(P0 · 멈춤 · 풀리지 않은 원장 거부는 덮지 않는다) |
 | 다시 열기 | 🆕 R375(미결 294 ⓒ) 앱이 뜰 때 원장을 열지 못했으면 깨어날 때마다 같은 자리(`app/operator_runtime_slot.dart`)로 다시 연다 — 열리면 그 묶음으로 엔진을 처음 조립하고 화면(빈 화면 → 셸) · push · 신뢰 시각 갱신기 · 5분 실측을 한 번 붙인다(`app/operator_mount.dart`) · 못 열면 같은 글자 그대로 · FGS 가 살아 있으면 앱을 다시 열어도 깨어남이 오지 않으므로 명령 당김 주기(앞으로 올 때 · 앞 2분 · 뒤 10분)도 깨어남 한 번을 잇는다 |
