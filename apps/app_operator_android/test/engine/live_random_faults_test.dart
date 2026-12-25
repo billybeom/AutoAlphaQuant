@@ -1689,26 +1689,28 @@ List<String> _audit(_Run r, _Run calm, [List<String>? notes]) {
   }
 
   // ⑤ 결정마다 — 처음 수량을 다 사지 못했고 같은 달에 다시 계산한 결정도 없으면 말했어야 한다(연습 = 뺀다).
-  for (final Row i in r.q(
-    "SELECT substr(i.decision_id, 1, instr(i.decision_id || '@', '@') - 1) AS id, i.account, i.symbol, i.side, "
-    'MIN(i.trade_date) AS first, MAX(i.trade_date) AS last, MAX(i.quantity) AS most, '
-    'SUM(COALESCE((SELECT SUM(e.quantity) FROM executions e JOIN broker_orders b '
-    'ON b.broker_order_no = e.broker_order_no WHERE b.intent_id = i.intent_id), 0)) AS bought, '
-    '(SELECT COUNT(*) FROM order_intents j WHERE j.account = i.account AND j.symbol = i.symbol '
-    'AND j.trade_date > MAX(i.trade_date) AND substr(j.trade_date, 1, 7) = substr(MIN(i.trade_date), 1, 7)) AS again '
-    "FROM order_intents i WHERE COALESCE(i.error_message, '') <> 'DRY_RUN' GROUP BY 1, 2, 3, 4",
-  )) {
-    final bool explained =
-        (i['bought']! as int) >= (i['most']! as int) ||
-        i['again'] != 0 ||
-        _spentAll(r, i);
-    if (!explained) {
-      missed(
-        '덜 산 결정인데 말이 없다 ${i.values.join(' ')}',
-        _at('${i['first']}T00:00'),
-        _at('${i['last']}T00:00').add(const Duration(days: 7)),
+  final Iterable<Row> short = r
+      .q(
+        "SELECT substr(i.decision_id, 1, instr(i.decision_id || '@', '@') - 1) AS id, i.account, i.symbol, i.side, "
+        'MIN(i.trade_date) AS first, MAX(i.trade_date) AS last, MAX(i.quantity) AS most, '
+        'SUM(COALESCE((SELECT SUM(e.quantity) FROM executions e JOIN broker_orders b '
+        'ON b.broker_order_no = e.broker_order_no WHERE b.intent_id = i.intent_id), 0)) AS bought, '
+        '(SELECT COUNT(*) FROM order_intents j WHERE j.account = i.account AND j.symbol = i.symbol '
+        'AND j.trade_date > MAX(i.trade_date) AND substr(j.trade_date, 1, 7) = substr(MIN(i.trade_date), 1, 7)) AS again '
+        "FROM order_intents i WHERE COALESCE(i.error_message, '') <> 'DRY_RUN' GROUP BY 1, 2, 3, 4",
+      )
+      .where(
+        (Row i) =>
+            (i['bought']! as int) < (i['most']! as int) &&
+            i['again'] == 0 &&
+            !_spentAll(r, i),
       );
-    }
+  for (final Row i in short) {
+    missed(
+      '덜 산 결정인데 말이 없다 ${i.values.join(' ')}',
+      _at('${i['first']}T00:00'),
+      _at('${i['last']}T00:00').add(const Duration(days: 7)),
+    );
   }
 
   // ⑥ 해시 사슬.
