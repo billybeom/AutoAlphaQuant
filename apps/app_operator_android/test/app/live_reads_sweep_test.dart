@@ -1,0 +1,1050 @@
+// 실전 장부 하나로 운영 앱의 읽기 창구를 모두 열어 보는 시험(설계 13 §8 R418).
+//
+// 왜: 미결 540 — 실전 장부에서 입금 등록 · 보유 · 배분 화면이 서지 않는 것을 우연히 찾았다. 나머지 창구를 훑은 적이 없었다.
+//
+// 장부 = 앱의 진짜 엔진으로 모의 개시(12-23)부터 실전 한 달 뒤(03-02)까지 돌린 것 하나(`live_reads_world.dart`) · 때마다 베껴 새 폰으로
+// 연다 · 비교 = 확정하지 않고 모의로 남은 폰의 같은 때 장부. 바깥 망 0 · 진짜 키 0.
+//
+// 보는 것 다섯:
+//  ① 계약에 읽기 함수가 생기면 이 목록에도 있어야 한다(없으면 빨강).
+//  ② 창구마다 여섯 때의 결과 = 아래 표 그대로 · 🔴 모의에서는 서는데 실전에서만 안 서는 것 = 0.
+//  ③ 실전 장부의 값에 남은 «모의» · «등록 전» 말 = 아래 목록 그대로(새로 생겨도 · 고쳐져도 빨강 → 목록을 고친다).
+//  ④ 뷰어로 보내는 표 = 여섯 때 모두 전부 보냄.
+//  ⑤ 자주 보는 화면 = 예외 0 · 로딩 끝 · «다시 시도»만 남는 화면은 아는 것뿐.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:app_operator_android/app/operator_read_model_push.dart';
+import 'package:app_operator_android/app/operator_shell.dart';
+import 'package:app_operator_android/engine/operations_loader.dart';
+import 'package:app_operator_android/main.dart' show AutoAlphaQuantOperatorApp;
+import 'package:app_operator_android/platform/human_inputs_loader.dart';
+import 'package:core_engine/core_engine.dart' show OperationsConfig;
+import 'package:data_sync/data_sync.dart'
+    show
+        P0sHumanDecision,
+        ReadModelPushOutcome,
+        ReadModelPushReport,
+        ReadModelPushResult,
+        ReadModelPusher,
+        ReadModelTablePush;
+import 'package:decimal/decimal.dart';
+import 'package:domain_contracts/domain_contracts.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_analytics/planner.dart' show plannerWhatIfApiProvider;
+import 'package:ui_analytics/ui_analytics.dart'
+    show
+        executionGapRepositoryProvider,
+        performanceRepositoryProvider,
+        rebalanceRepositoryProvider,
+        safetyRepositoryProvider;
+import 'package:ui_journal/journal_draft.dart'
+    show journalLedgerEventRepositoryProvider;
+import 'package:ui_journal/ui_journal.dart'
+    show
+        journalLedgerRepositoryProvider,
+        journalLedgerTrustRepositoryProvider,
+        journalTimelineRepositoryProvider;
+import 'package:ui_safety/ui_safety.dart';
+import 'package:ui_settings/ui_settings.dart'
+    show settingsOpsStatusRepositoryProvider, settingsRepositoryProvider;
+import 'package:ui_shell/ui_shell.dart';
+
+import '../engine/support.dart';
+import 'live_reads_world.dart';
+
+const Timeout _long = Timeout(Duration(minutes: 10));
+const Duration _wait = Duration(seconds: 20);
+
+/// 운영 앱이 주입하지 않는 창구(여기서 열 수 없다) → 까닭.
+const Map<String, String> _notInjected = <String, String>{
+  'BreakerLadderRepository': '운영 앱 주입 없음 — 전략 차단 사다리 화면은 v1 밖',
+  'CalendarRepository': '운영 앱 주입 없음 — 구글 캘린더는 꺼짐(calendarEnabled false)',
+  'PairingRepository': '뷰어 앱의 창구(V-01)',
+  'ResumeRepository': '운영 앱 주입 없음 — 화면은 ResumeGateRepository 를 쓴다',
+};
+
+/// 표에 없는 창구 = 여섯 때 모두 선다(실전 여섯 · 모의 일곱 = 개시 직후 더하기 같은 여섯 때).
+///
+/// `○` 선다 · `·` 서고 비어 있다(그때는 비어 있는 것이 맞다) · `×` 서지 않는다(오류).
+const Map<String, (String live, String sim, String why)>
+_exceptions = <String, (String, String, String)>{
+  // 비어 있음이 맞다.
+  'AlertRepository.watchInbox': ('○○○○○○', '····○○○', '모의는 2월에 첫 알림'),
+  'AlertRepository.watchAlert': ('○○○○○○', '····○○○', '모의는 2월에 첫 알림'),
+  'BlockBoardRepository.watchBoard': ('······', '·······', '걸린 차단 없음'),
+  'HoldingsRepository.watchHoldingDetail': (
+    '···○○○',
+    '·○○○○○○',
+    '첫 체결 전 = 종목 없음',
+  ),
+  'JournalRepository.watchTimeline': ('··○○○○', '·○○○○○○', '첫 주문 전'),
+  'JournalRepository.watchTimelineBadges': (
+    '······',
+    '·······',
+    '배지가 붙을 거래 없음',
+  ),
+  'JournalRepository.watchDecisionDetail': ('··○○○○', '·○○○○○○', '첫 주문 전'),
+  'JournalRepository.watchDecisionJournal': ('··○○○○', '·○○○○○○', '첫 주문 전'),
+  'JournalRepository.watchRebalanceScope': ('··○○○○', '·○○○○○○', '첫 회차 전'),
+  'JournalRepository.watchBlindReviewQueue': (
+    '······',
+    '·······',
+    '90일 지난 결정 없음',
+  ),
+  'JournalRepository.watchBlindReviewCard': (
+    '······',
+    '·······',
+    '90일 지난 결정 없음',
+  ),
+  'JournalRepository.draftFormSpec': ('○○○○○○', '·○○○○○○', '저널 행 없음(개시 직후)'),
+  'LedgerRepository.watchOpenDiffs': ('······', '·······', '어긋남 없음'),
+  'LedgerRepository.watchExternalHoldings': ('······', '·······', '앱 밖 보유 없음'),
+  'LedgerRepository.watchRepairs': ('······', '·······', '정정 없음'),
+  'MigrationRepository.watchPlanWizard': ('······', '·······', '기기 이전 시작 전'),
+  'OpsStatusRepository.watchWatchdog': ('·○○○○○', '·○○○○○○', '새 장부의 첫 작업 전'),
+  'PerformanceRepository.monthlyReport': ('··○○○○', '·○○○○○○', '첫 월말 전'),
+  'PerformanceRepository.goalPath': ('··○○○○', '·○○○○○○', '첫 월말 전'),
+  'PerformanceRepository.reportArchive': ('○○○○○○', '·○○○○○○', '첫 월말 전'),
+  'PostmortemRepository.watchPostmortems': ('······', '·······', '사후 검토 거리 없음'),
+  'RebalanceRepository.watchEvents': ('··○○○○', '·○○○○○○', '첫 회차 전'),
+  'RebalanceRepository.watchEvent': ('··○○○○', '·○○○○○○', '첫 회차 전'),
+  'ResumeGateRepository.watchGate': ('······', '·······', '재개 없음'),
+  'RuleChangeGateRepository.watchGate': ('······', '·······', '걸린 요청 없음'),
+  // 첫 저녁 전(확정 · 개시 뒤 처음 시세를 받고 평가하기 전) — 모의도 같다 · 화면의 말 = 미결 553.
+  'PerformanceRepository.drawdownContext': (
+    '×○○○○○',
+    '×○○○○○○',
+    '첫 마감 평가 전(미결 553)',
+  ),
+  'PerformanceRepository.contribution': (
+    '×○○○○○',
+    '×○○○○○○',
+    '첫 마감 평가 전(미결 553)',
+  ),
+  'WhatIfApi.simulateDeposit': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
+  'WhatIfApi.previewRebalance': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
+  'WhatIfApi.estimateCosts': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
+  'WhatIfApi.findPlan': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
+  // 모의 · 실전 양쪽 다 원천 없음(설계대로) — 부르는 화면이 없다.
+  'AdviceRepository.watchInbox': ('××××××', '×××××××', '원천 없음: 투자 안내 방식(R133)'),
+  'AdviceRepository.watchSummary': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 투자 안내 방식(R133)',
+  ),
+  'AdviceRepository.findById': ('××××××', '×××××××', '원천 없음: 투자 안내 방식(R133)'),
+  'AdviceRepository.watchHistory': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 투자 안내 방식(R133)',
+  ),
+  'AdviceRepository.watchManualFillFormSpec': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 투자 안내 방식(R133)',
+  ),
+  'AdviceRepository.fillsOfAdvice': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 투자 안내 방식(R133)',
+  ),
+  'ExecutionGapRepository.watchRolling': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 롤링 창 정의 전(06 X7-4)',
+  ),
+  'HoldingsRepository.watchHoldings': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 옛 창구(R133 · 화면 = watchHoldingsOverview)',
+  ),
+  'JournalRepository.findByDecisionId': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 옛 창구(화면 = watchDecisionDetail)',
+  ),
+  'JournalRepository.chainOf': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 옛 창구(화면 = watchDecisionDetail)',
+  ),
+  'JournalRepository.fillChain': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 옛 창구(화면 = watchDecisionDetail)',
+  ),
+  'OnboardingRepository.watchSteps': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 옛 창구(미결 149 · 화면 = watchStepList)',
+  ),
+  'PerformanceRepository.afterTaxLadder': (
+    '××××××',
+    '×××××××',
+    '원천 없음: 세후 사다리(R223)',
+  ),
+  'WhatIfApi.simulateWithdrawal': ('××××××', '×××××××', '원천 없음: 인출 규칙(미결 79)'),
+};
+
+/// 실전 장부의 값에 «모의 · 가상 · 등록 전 · 연결 안 됨 · 연결 전 · 자동 주문 중»이 남는 자리(창구 · 글자) → 까닭.
+///
+/// 🔴 «미결 551 · 552» 줄은 틀린 말이다 — 고치면 이 시험이 빨개진다 → 줄을 지운다.
+final Map<String, Map<String, String>> _leftovers =
+    <String, Map<String, String>>{
+      'SettingsRepository.watchAccountMapping': <String, String>{
+        '등록 전': '🔴 미결 551 — 실전 키 세 벌이 등록 · 검증돼 있다',
+        '실전 키 등록 전: 잔고를 확인할 수 없습니다': '🔴 미결 551',
+        '모의투자': '모의 계좌 행',
+        '모의 01': '모의 계좌 행',
+        '모의 서버 잔고 확인 12-23 12:46': '모의 계좌 행',
+      },
+      'OpsStatusRepository.watchConnections': <String, String>{
+        '증권사 연결(모의투자)': '🔴 미결 551 — 실전 키를 보지 않는다',
+        '연결 안 됨': '🔴 미결 551 — 원격 사본 · 기록 저장소 행이 늘 이 말',
+        '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)': '🔴 미결 551',
+        '기록 저장소 · 접근 토큰 등록 전': '🔴 미결 551',
+      },
+      'SettingsRepository.watchHome': <String, String>{
+        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '🔴 미결 552 — 관찰 중에도 이 말',
+        '실전 · 자동 주문 중': '🔴 미결 552 — 관찰 중에도 이 말',
+      },
+      'SettingsRepository.watchOperations': <String, String>{
+        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '🔴 미결 552 — 관찰 중에도 이 말',
+      },
+      'SettingsRepository.watchCredentials': <String, String>{
+        '모의투자': '모의 키 카드',
+        '모의 주문 · 시세': '모의 키 카드',
+      },
+      'SettingsRepository.watchDiagnosticsScreen': <String, String>{
+        '아직 연결 전: 점검 안 함': '보관 기록 · 캘린더 대조(D-06)',
+      },
+      'OpsStatusRepository.watchDiagnostics': <String, String>{
+        '아직 연결 전: 점검 안 함': '보관 기록 · 캘린더 대조(D-06)',
+      },
+      'PerformanceRepository.reportArchive': <String, String>{
+        '모의투자': '2026년 12월 모의 리포트 행',
+        '모의 기간의 리포트는 앱에서 열 수 없습니다.': '2026년 12월 모의 리포트 행',
+        '2026년 · 모의투자': '2026년 12월 모의 리포트 행',
+      },
+    };
+
+/// 온보딩 · 전환 위저드 · 문서 = 모의 체험을 말하는 글이라 «모의»가 있는 것이 맞다.
+const Set<String> _proseRepos = <String>{
+  'HandbookRepository',
+  'HandoverRepository',
+  'OnboardingRepository',
+  'RunbookRepository',
+};
+
+final RegExp _leftoverWords = RegExp('모의|가상|등록 전|연결 안 됨|연결 전|자동 주문 중');
+
+/// 자주 보는 화면 → 있어야 할 글(그 화면이 정말 열렸나).
+const Map<String, String> _screens = <String, String>{
+  AppRoutes.holdingsAllocation: '배분 기준',
+  AppRoutes.performanceExplore: '수익률은 결과일 뿐 목표가 아닙니다.',
+  AppRoutes.performanceDrawdown: '낙폭 기준',
+  AppRoutes.performanceContribution: '기여 분해 기준',
+  AppRoutes.reportArchive: '보관 기록 기준',
+  AppRoutes.m5KillSwitch: '킬스위치 꺼짐',
+  AppRoutes.m5BlockBoard: '막힌 것 없이 규칙대로 작동 중입니다',
+  AppRoutes.settingsOperations: '운용 기준',
+  AppRoutes.settingsHome: '설정 기준',
+  AppRoutes.settingsAccounts: '계좌 기준',
+  AppRoutes.settingsCredentials: '키 기준',
+  AppRoutes.settingsDevices: '기기 기준',
+};
+
+/// «다시 시도»만 남는 화면(까닭을 말하지 않는다 · 미결 553) = 확정 직후의 이 둘뿐.
+const Set<String> _retryOnly = <String>{
+  '1 확정 직후 ${AppRoutes.performanceDrawdown}',
+  '1 확정 직후 ${AppRoutes.performanceContribution}',
+};
+
+/// 한 때의 장부.
+typedef _Snap = ({String name, Directory dir, DateTime at});
+
+late final OperationsConfig _ops;
+late final P0sHumanDecision _human;
+
+/// 실전 여섯 · 모의 일곱 — 처음 부를 때 한 번 만든다(뒤 시험은 같은 것을 베껴 쓴다).
+final Future<({List<_Snap> live, List<_Snap> sim})> _ledgers = _build();
+
+Future<({List<_Snap> live, List<_Snap> sim})> _build() async {
+  _ops = await loadOperationsConfig(rootBundle);
+  _human = await loadP0sHumanDecision(rootBundle);
+  final List<_Snap> live = <_Snap>[];
+  final List<_Snap> sim = <_Snap>[];
+  final SweepPhone p = SweepPhone(_ops, _human, kst(2026, 12, 23, 12, 46));
+  await p.registerPaperKey();
+  p.recordPaperCheck();
+  await p.open();
+  sim.add((name: '0 개시 직후', dir: p.copyLedger(), at: p.clock.now));
+  p.clock.now = kst(2026, 12, 23, 13, 0);
+  await p.requestApproval();
+  await p.alarmsUntil(kst(2026, 12, 23, 21, 0));
+  await p.offUntil(kst(2026, 12, 26, 12, 0));
+  await p.alarmsUntil(kst(2026, 12, 29, 16, 0));
+  await p.killPractice(kst(2026, 12, 31, 17, 0));
+  await p.alarmsUntil(kst(2027, 1, 22, 13, 5));
+  await p.approve();
+  p.recordKeyChecks();
+  await p.registerLiveKeys();
+  await p.alarmsUntil(kst(2027, 1, 26, 10, 30));
+  // 비교용 폰 — 확정하지 않고 모의로 남는다.
+  final SweepPhone s = SweepPhone(
+    _ops,
+    _human,
+    p.clock.now,
+    ledger: p.copyLedger(),
+  );
+  await s.registerPaperKey();
+  await s.registerLiveKeys();
+  await s.wake();
+  final ActionResult h = await p.startHandover();
+  expect(h.reasonCode, isNull, reason: h.headline);
+  await p.alarmsUntil(kst(2027, 1, 27, 17, 0));
+  final ActionResult r = await p.commitHandover();
+  expect(r.reasonCode, isNull, reason: r.headline);
+  await p.wake();
+  Future<void> snap(String name, DateTime at) async {
+    await p.alarmsUntil(at);
+    await s.alarmsUntil(at);
+    live.add((name: name, dir: p.copyLedger(), at: at));
+    sim.add((name: name, dir: s.copyLedger(), at: at));
+  }
+
+  await snap('1 확정 직후', kst(2027, 1, 27, 17, 5));
+  await snap('2 관찰 이틀째', kst(2027, 1, 29, 16, 0));
+  final ActionResult up = await p.promote();
+  expect(up.reasonCode, isNull, reason: up.headline);
+  await snap('3 첫 주문 뒤 · 15:45 앞', kst(2027, 2, 1, 14, 0));
+  await snap('4 첫 저녁 평가 뒤', kst(2027, 2, 1, 21, 0));
+  await snap('5 대사 뒤', kst(2027, 2, 2, 21, 0));
+  await snap('6 한 달 뒤', kst(2027, 3, 2, 21, 0));
+  p.close();
+  s.close();
+  return (live: live, sim: sim);
+}
+
+/// 그때의 장부를 베껴 새 폰으로 켠 앱.
+class _App {
+  _App._(this.phone)
+    : c = ProviderContainer(overrides: operatorShellOverrides(phone.rt));
+
+  static Future<_App> open(
+    _Snap s, {
+    required bool live,
+    ReadModelPusher? pusher,
+  }) async {
+    final SweepPhone p = SweepPhone(
+      _ops,
+      _human,
+      s.at,
+      ledger: copyLedgerDir(s.dir),
+      pusher: pusher,
+    );
+    await p.registerPaperKey();
+    await p.registerLiveKeys();
+    await p.wake();
+    if (live) p.claimLease();
+    await p.archive();
+    expect(
+      p.rt.view.value!.flags.runMode,
+      live ? RunMode.live : RunMode.simInternal,
+      reason: '${s.name}: 화면이 읽는 장부의 모드',
+    );
+    return _App._(p);
+  }
+
+  final SweepPhone phone;
+  final ProviderContainer c;
+
+  void close() {
+    c.dispose();
+    phone.close();
+  }
+}
+
+Object? _json(Object? v) => switch (v) {
+  null || String() || num() || bool() => v,
+  Iterable<Object?>() => v.map(_json).toList(),
+  Map<String, Object?>() => v,
+  ListResult<Object?>() => <String, Object?>{
+    'rows': v.rows.map(_json).toList(),
+    'as_of': v.asOf.toJson(),
+    'empty_kind': v.emptyKind.wire,
+    'empty_label': v.emptyLabel,
+  },
+  _ => (v as dynamic).toJson(),
+};
+
+Future<T> _one<T>(Stream<T> s) => s.first.timeout(_wait);
+
+typedef _Read = Future<Object?> Function(ProviderContainer c);
+
+/// 여럿을 열되 하나가 실패하면 그 키를 말한다.
+Future<Map<String, Object?>> _each<K>(
+  Iterable<K> keys,
+  Future<Object?> Function(K k) read,
+) async {
+  final Map<String, Object?> out = <String, Object?>{};
+  final List<String> bad = <String>[];
+  for (final K k in keys) {
+    try {
+      out['$k'] = _json(await read(k).timeout(_wait));
+    } on Object catch (e) {
+      bad.add('$k → $e');
+    }
+  }
+  if (bad.isNotEmpty) throw StateError(bad.join('\n'));
+  return out;
+}
+
+Future<List<TradeJournalEntry>> _entries(ProviderContainer c) async {
+  final List<DateRange> presets = await _one(
+    c.read(shellConfigRepositoryProvider).watchRangePresets(),
+  );
+  final Set<TradeJournalEntry> out = <TradeJournalEntry>{};
+  for (final DateRange r in presets) {
+    out.addAll(
+      (await _one(
+        c
+            .read(journalTimelineRepositoryProvider)
+            .watchTimeline(range: r, mode: _mode(c)),
+      )).rows,
+    );
+  }
+  return out.toList();
+}
+
+RunMode _mode(ProviderContainer c) =>
+    c.read(operatorRuntimeProvider).view.value!.flags.runMode;
+
+String _id(String link) => link.split('/').last;
+
+final Map<String, _Read> _reads = <String, _Read>{
+  'AdviceRepository.watchInbox': (c) =>
+      _one(c.read(shellAdviceRepositoryProvider).watchInbox()),
+  'AdviceRepository.watchSummary': (c) =>
+      _one(c.read(shellAdviceRepositoryProvider).watchSummary()),
+  'AdviceRepository.findById': (c) =>
+      c.read(shellAdviceRepositoryProvider).findById('x'),
+  'AdviceRepository.watchHistory': (c) async => _one(
+    c
+        .read(shellAdviceRepositoryProvider)
+        .watchHistory(
+          range: (await _one(
+            c.read(shellConfigRepositoryProvider).watchRangePresets(),
+          )).first,
+        ),
+  ),
+  'AdviceRepository.watchManualFillFormSpec': (c) =>
+      _one(c.read(shellAdviceRepositoryProvider).watchManualFillFormSpec()),
+  'AdviceRepository.fillsOfAdvice': (c) =>
+      c.read(shellAdviceRepositoryProvider).fillsOfAdvice('x'),
+  'AlertRepository.watchInbox': (c) =>
+      _one(c.read(shellAlertRepositoryProvider).watchInbox()),
+  'AlertRepository.watchCenter': (c) => _each(
+    <bool>[true, false],
+    (bool p0) =>
+        _one(c.read(shellAlertRepositoryProvider).watchCenter(p0Only: p0)),
+  ),
+  'AlertRepository.watchAlert': (c) async => _each(
+    (await _one(c.read(shellAlertRepositoryProvider).watchInbox()))
+        .map((a) => a.alertId),
+    (String id) => _one(c.read(shellAlertRepositoryProvider).watchAlert(id)),
+  ),
+  'BlockBoardRepository.watchBoard': (c) =>
+      _one(c.read(safetyBlockBoardRepositoryProvider).watchBoard()),
+  'ConfigRepository.watchFlags': (c) =>
+      _one(c.read(shellConfigRepositoryProvider).watchFlags()),
+  'ConfigRepository.watchSleeves': (c) =>
+      _one(c.read(shellConfigRepositoryProvider).watchSleeves()),
+  'ConfigRepository.watchRangePresets': (c) =>
+      _one(c.read(shellConfigRepositoryProvider).watchRangePresets()),
+  'ConfigRepository.watchContributionSetting': (c) =>
+      _one(c.read(shellConfigRepositoryProvider).watchContributionSetting()),
+  'ExecutionGapRepository.monthly': (c) => _each(<String?>[
+    null,
+    '2027-01',
+    '2027-02',
+  ], (String? m) => c.read(executionGapRepositoryProvider).monthly(yyyyMm: m)),
+  'ExecutionGapRepository.watchRolling': (c) =>
+      _one(c.read(executionGapRepositoryProvider).watchRolling()),
+  'HandbookRepository.watchIndex': (c) =>
+      _one(c.read(shellHandbookRepositoryProvider)!.watchIndex()),
+  'HandbookRepository.watchPage': (c) async => _each(
+    (await _one(c.read(shellHandbookRepositoryProvider)!.watchIndex())).entries
+        .where((e) => e.deepLink != null)
+        .map((e) => e.anchor),
+    (String a) => _one(c.read(shellHandbookRepositoryProvider)!.watchPage(a)),
+  ),
+  'HandoverRepository.watchWizard': (c) =>
+      _one(c.read(safetyHandoverRepositoryProvider).watchWizard()),
+  'HoldingsRepository.watchHoldings': (c) =>
+      _one(c.read(shellHoldingsRepositoryProvider).watchHoldings()),
+  'HoldingsRepository.watchHoldingsOverview': (c) => _each(
+    <bool>[false, true],
+    (bool p) => _one(
+      c
+          .read(shellHoldingsRepositoryProvider)
+          .watchHoldingsOverview(includePnl: p),
+    ),
+  ),
+  'HoldingsRepository.watchHoldingDetail': (c) async {
+    final HoldingsOverviewVm o = await _one(
+      c.read(shellHoldingsRepositoryProvider).watchHoldingsOverview(),
+    );
+    return _each(
+      <String>[
+        for (final HoldingsSleeveCard k in o.cards)
+          for (final HoldingRow r in k.rows) r.holdingId,
+      ],
+      (String id) => _one(
+        c
+            .read(shellHoldingsRepositoryProvider)
+            .watchHoldingDetail(id, includePnl: true),
+      ),
+    );
+  },
+  'HoldingsRepository.watchAllocation': (c) =>
+      _one(c.read(shellHoldingsRepositoryProvider).watchAllocation()),
+  'IncidentRepository.watchIncident': (c) =>
+      _one(c.read(shellIncidentRepositoryProvider)!.watchIncident()),
+  'JournalRepository.watchTimeline': _entries,
+  'JournalRepository.findByDecisionId': (c) =>
+      c.read(journalTimelineRepositoryProvider).findByDecisionId('x'),
+  'JournalRepository.chainOf': (c) =>
+      c.read(journalTimelineRepositoryProvider).chainOf('x'),
+  'JournalRepository.fillChain': (c) =>
+      c.read(journalTimelineRepositoryProvider).fillChain('x'),
+  'JournalRepository.watchFilterCatalog': (c) =>
+      _one(c.read(journalTimelineRepositoryProvider).watchFilterCatalog()),
+  'JournalRepository.watchTimelineBadges': (c) => _one(
+    c
+        .read(journalTimelineRepositoryProvider)
+        .watchTimelineBadges(mode: _mode(c)),
+  ),
+  'JournalRepository.watchDecisionDetail': (c) async => _each(
+    <String>{
+      for (final TradeJournalEntry e in await _entries(c))
+        if (e.detailDeepLink != null) _id(e.detailDeepLink!),
+    },
+    (String id) =>
+        _one(c.read(journalTimelineRepositoryProvider).watchDecisionDetail(id)),
+  ),
+  'JournalRepository.draftFormSpec': (c) async => _each(
+    c
+        .read(operatorDbProvider)
+        .select('SELECT journal_id FROM decision_journal')
+        .map((r) => r['journal_id']! as String),
+    (String id) => c.read(journalTimelineRepositoryProvider).draftFormSpec(id),
+  ),
+  'JournalRepository.watchUnknownBoard': (c) =>
+      _one(c.read(journalTimelineRepositoryProvider).watchUnknownBoard()),
+  'JournalRepository.watchDecisionJournal': (c) async => _each(
+    <String>{
+      for (final TradeJournalEntry e in await _entries(c))
+        if (e.detailDeepLink != null) _id(e.detailDeepLink!),
+    },
+    (String id) => _one(
+      c.read(journalTimelineRepositoryProvider).watchDecisionJournal(id),
+    ),
+  ),
+  'JournalRepository.watchRebalanceScope': (c) async => _each(
+    (await _one(c.read(rebalanceRepositoryProvider).watchEvents())).rows
+        .map((e) => e.eventId),
+    (String id) =>
+        _one(c.read(journalTimelineRepositoryProvider).watchRebalanceScope(id)),
+  ),
+  'JournalRepository.watchBlindReviewQueue': (c) => _one(
+    c
+        .read(journalTimelineRepositoryProvider)
+        .watchBlindReviewQueue(mode: _mode(c)),
+  ),
+  'JournalRepository.watchBlindReviewCard': (c) async => _each(
+    (await _one(
+      c
+          .read(journalTimelineRepositoryProvider)
+          .watchBlindReviewQueue(mode: _mode(c)),
+    )).rows.map((e) => e.decisionId),
+    (String id) => _one(
+      c.read(journalTimelineRepositoryProvider).watchBlindReviewCard(id),
+    ),
+  ),
+  'KillSwitchGateRepository.watchResumeGate': (c) =>
+      _one(c.read(safetyKillSwitchGateRepositoryProvider).watchResumeGate()),
+  'KillSwitchGateRepository.watchKillSwitch': (c) =>
+      _one(c.read(safetyKillSwitchGateRepositoryProvider).watchKillSwitch()),
+  'LedgerEventRepository.watchLedgerEventForm': (c) =>
+      _one(c.read(journalLedgerEventRepositoryProvider).watchLedgerEventForm()),
+  'LedgerRepository.watchOpenDiffs': (c) =>
+      _one(c.read(journalLedgerRepositoryProvider).watchOpenDiffs()),
+  'LedgerRepository.watchExternalHoldings': (c) =>
+      _one(c.read(journalLedgerRepositoryProvider).watchExternalHoldings()),
+  'LedgerRepository.watchRepairs': (c) =>
+      _one(c.read(journalLedgerRepositoryProvider).watchRepairs()),
+  'LedgerTrustRepository.watchGrade': (c) =>
+      _one(c.read(journalLedgerTrustRepositoryProvider).watchGrade()),
+  'LedgerTrustRepository.watchSelfReportSession': (c) => _each(
+    <String>['general', 'pension', 'isa'],
+    (String a) => _one(
+      c
+          .read(journalLedgerTrustRepositoryProvider)
+          .watchSelfReportSession('2027-01', a),
+    ),
+  ),
+  'MigrationRepository.watchPlanWizard': (c) =>
+      _one(c.read(safetyMigrationRepositoryProvider).watchPlanWizard()),
+  'MigrationRepository.watchPlanRecovery': (c) =>
+      _one(c.read(safetyMigrationRepositoryProvider).watchPlanRecovery()),
+  'MigrationRepository.watchEmergencyRecovery': (c) =>
+      _one(c.read(safetyMigrationRepositoryProvider).watchEmergencyRecovery()),
+  'OnboardingRepository.watchSteps': (c) => _each(
+    OnboardingTrack.values,
+    (OnboardingTrack t) =>
+        _one(c.read(shellOnboardingRepositoryProvider).watchSteps(t)),
+  ),
+  'OnboardingRepository.watchStart': (c) =>
+      _one(c.read(shellOnboardingRepositoryProvider).watchStart()),
+  'OnboardingRepository.watchModeChoice': (c) =>
+      _one(c.read(shellOnboardingRepositoryProvider).watchModeChoice()),
+  'OnboardingRepository.watchStepList': (c) =>
+      _one(c.read(shellOnboardingRepositoryProvider).watchStepList()),
+  'OnboardingRepository.watchStep': (c) async => _each(
+    (await _one(c.read(shellOnboardingRepositoryProvider).watchStepList())).rows
+        .map((s) => s.stepId),
+    (String id) =>
+        _one(c.read(shellOnboardingRepositoryProvider).watchStep(id)),
+  ),
+  'OnboardingRepository.watchFinish': (c) =>
+      _one(c.read(shellOnboardingRepositoryProvider).watchFinish()),
+  'OnboardingRepository.watchRestart': (c) =>
+      _one(c.read(shellOnboardingRepositoryProvider).watchRestart()),
+  'OpsStatusRepository.watchWatchdog': (c) =>
+      _one(c.read(shellOpsStatusRepositoryProvider).watchWatchdog()),
+  'OpsStatusRepository.watchConnections': (c) =>
+      _one(c.read(settingsOpsStatusRepositoryProvider).watchConnections()),
+  'OpsStatusRepository.watchDeviceAccess': (c) =>
+      _one(c.read(settingsOpsStatusRepositoryProvider).watchDeviceAccess()),
+  'OpsStatusRepository.watchBackup': (c) =>
+      _one(c.read(settingsOpsStatusRepositoryProvider).watchBackup()),
+  'OpsStatusRepository.watchDiagnostics': (c) =>
+      _one(c.read(shellOpsStatusRepositoryProvider).watchDiagnostics()),
+  'OpsStatusRepository.watchAnnualReview': (c) =>
+      _one(c.read(settingsOpsStatusRepositoryProvider).watchAnnualReview()),
+  'OpsStatusRepository.watchDeviceRisk': (c) =>
+      _one(c.read(shellOpsStatusRepositoryProvider).watchDeviceRisk()),
+  'OpsSummaryRepository.watchToday': (c) =>
+      _one(c.read(shellOpsSummaryRepositoryProvider).watchToday()),
+  'OpsSummaryRepository.watchRhythm': (c) =>
+      _one(c.read(shellOpsSummaryRepositoryProvider).watchRhythm()),
+  'PerformanceRepository.series': (c) => _each(
+    kReadModelSeriesCombos,
+    ((PerfMetric, PerfGranularity, bool) k) => c
+        .read(performanceRepositoryProvider)
+        .series(metric: k.$1, granularity: k.$2, cumulative: k.$3),
+  ),
+  'PerformanceRepository.monthlyReport': (c) async => _each(
+    (await c.read(performanceRepositoryProvider).reportArchive()).rows
+        .where((r) => r.route != null)
+        .map((r) => r.yyyyMm),
+    (String m) => c.read(performanceRepositoryProvider).monthlyReport(m),
+  ),
+  'PerformanceRepository.afterTaxLadder': (c) =>
+      c.read(performanceRepositoryProvider).afterTaxLadder(fiscalYear: '2027'),
+  'PerformanceRepository.reportArchive': (c) =>
+      c.read(performanceRepositoryProvider).reportArchive(),
+  'PerformanceRepository.watchDisclosureGate': (c) =>
+      _one(c.read(performanceRepositoryProvider).watchDisclosureGate()),
+  'PerformanceRepository.drawdownContext': (c) =>
+      c.read(performanceRepositoryProvider).drawdownContext(),
+  'PerformanceRepository.contribution': (c) async => _each(
+    await _one(c.read(shellConfigRepositoryProvider).watchRangePresets()),
+    (DateRange r) =>
+        c.read(performanceRepositoryProvider).contribution(range: r),
+  ),
+  'PerformanceRepository.annualReview': (c) =>
+      c.read(performanceRepositoryProvider).annualReview(),
+  'PerformanceRepository.goalPath': (c) async => _each(
+    (await c.read(performanceRepositoryProvider).reportArchive()).rows
+        .where((r) => r.route != null)
+        .map((r) => r.yyyyMm),
+    (String m) => c.read(performanceRepositoryProvider).goalPath(yyyyMm: m),
+  ),
+  'PledgeRepository.watchPledge': (c) =>
+      _one(c.read(safetyPledgeRepositoryProvider).watchPledge()),
+  'PostmortemRepository.watchPostmortems': (c) =>
+      _one(c.read(safetyPostmortemRepositoryProvider).watchPostmortems()),
+  'RebalanceRepository.watchEvents': (c) =>
+      _one(c.read(rebalanceRepositoryProvider).watchEvents()),
+  'RebalanceRepository.watchEvent': (c) async => _each(
+    (await _one(c.read(rebalanceRepositoryProvider).watchEvents())).rows
+        .map((e) => e.eventId),
+    (String id) => _one(c.read(rebalanceRepositoryProvider).watchEvent(id)),
+  ),
+  'RebalanceRepository.watchNext': (c) =>
+      _one(c.read(rebalanceRepositoryProvider).watchNext()),
+  'RepairWizardRepository.watchRepair': (c) =>
+      _one(c.read(safetyRepairWizardRepositoryProvider).watchRepair()),
+  'ResumeGateRepository.watchGate': (c) =>
+      _one(c.read(safetyResumeGateRepositoryProvider).watchGate()),
+  'ResumeGateRepository.watchReport': (c) =>
+      _one(c.read(safetyResumeGateRepositoryProvider).watchReport()),
+  'RuleChangeGateRepository.watchGate': (c) =>
+      _one(c.read(safetyRuleChangeGateRepositoryProvider).watchGate()),
+  'RunbookRepository.watchRunbookIndex': (c) =>
+      _one(c.read(shellRunbookRepositoryProvider).watchRunbookIndex()),
+  'RunbookRepository.watchRunbook': (c) async => _each(
+    (await _one(c.read(shellRunbookRepositoryProvider).watchRunbookIndex()))
+        .rows
+        .where((r) => !r.deepLink.contains('emergency'))
+        .map((r) => _id(r.deepLink)),
+    (String id) =>
+        _one(c.read(shellRunbookRepositoryProvider).watchRunbook(id)),
+  ),
+  'RunbookRepository.watchEmergencyCard': (c) =>
+      _one(c.read(shellRunbookRepositoryProvider).watchEmergencyCard()),
+  'SafetyRepository.watchState': (c) =>
+      _one(c.read(safetyRepositoryProvider).watchState()),
+  'SelfAuditResolveRepository.watchResolve': (c) =>
+      _one(c.read(safetySelfAuditResolveRepositoryProvider).watchResolve()),
+  'SettingsRepository.watchHome': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchHome()),
+  'SettingsRepository.watchOperations': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchOperations()),
+  'SettingsRepository.watchCredentials': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchCredentials()),
+  'SettingsRepository.watchAccountMapping': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchAccountMapping()),
+  'SettingsRepository.watchContribution': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchContribution()),
+  'SettingsRepository.watchDiagnosticsScreen': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchDiagnosticsScreen()),
+  'SettingsRepository.watchAllocationEditor': (c) =>
+      _one(c.read(settingsRepositoryProvider).watchAllocationEditor()),
+  'WhatIfApi.simulateDeposit': (c) =>
+      c.read(plannerWhatIfApiProvider).simulateDeposit(amountInput: '5000000'),
+  'WhatIfApi.simulateWithdrawal': (c) => c
+      .read(plannerWhatIfApiProvider)
+      .simulateWithdrawal(amount: Decimal.fromInt(1000000)),
+  'WhatIfApi.previewRebalance': (c) =>
+      c.read(plannerWhatIfApiProvider).previewRebalance(),
+  'WhatIfApi.estimateCosts': (c) async => c
+      .read(plannerWhatIfApiProvider)
+      .estimateCosts(
+        (await c
+                .read(plannerWhatIfApiProvider)
+                .simulateDeposit(amountInput: '5000000'))
+            .plan!
+            .planId,
+      ),
+  'WhatIfApi.findPlan': (c) async => c
+      .read(plannerWhatIfApiProvider)
+      .findPlan(
+        (await c
+                .read(plannerWhatIfApiProvider)
+                .simulateDeposit(amountInput: '5000000'))
+            .plan!
+            .planId,
+      ),
+};
+
+/// 창구 하나의 결과 — 값(와이어 꼴) 또는 오류.
+typedef _Got = ({Object? value, Object? error});
+
+String _mark(_Got g) {
+  if (g.error != null) return '×';
+  final Object? v = g.value;
+  final bool empty =
+      v == null ||
+      v is List<Object?> && v.isEmpty ||
+      v is Map<String, Object?> &&
+          (v.isEmpty ||
+              switch (v['rows']) {
+                final List<Object?> r => r.isEmpty,
+                _ => false,
+              });
+  return empty ? '·' : '○';
+}
+
+/// 창구 → 때마다의 결과(한 번 훑어 두 시험이 같이 쓴다).
+final Future<({Map<String, List<_Got>> live, Map<String, List<_Got>> sim})>
+_swept = _sweep();
+
+Future<({Map<String, List<_Got>> live, Map<String, List<_Got>> sim})>
+_sweep() async {
+  final ({List<_Snap> live, List<_Snap> sim}) w = await _ledgers;
+  Future<Map<String, List<_Got>>> all(
+    List<_Snap> snaps, {
+    required bool live,
+  }) async {
+    final Map<String, List<_Got>> out = <String, List<_Got>>{};
+    for (final _Snap s in snaps) {
+      final _App a = await _App.open(s, live: live);
+      for (final MapEntry<String, _Read> r in _reads.entries) {
+        _Got g;
+        try {
+          g = (value: _json(await r.value(a.c).timeout(_wait)), error: null);
+        } on Object catch (e) {
+          g = (value: null, error: e);
+        }
+        (out[r.key] ??= <_Got>[]).add(g);
+      }
+      a.close();
+    }
+    return out;
+  }
+
+  return (
+    live: await all(w.live, live: true),
+    sim: await all(w.sim, live: false),
+  );
+}
+
+/// 값 안의 글자 전부.
+Iterable<String> _strings(Object? v) sync* {
+  if (v is String) yield v;
+  if (v is List<Object?>) yield* v.expand(_strings);
+  if (v is Map<String, Object?>) yield* v.values.expand(_strings);
+}
+
+class _Pusher implements ReadModelPusher {
+  final Map<String, int> sent = <String, int>{};
+  @override
+  Future<ReadModelPushResult> push({
+    required String deviceId,
+    required int epoch,
+    required ReadModelTable table,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    jsonEncode(rows); // 실물 전송기가 하는 직렬화 — 못 하면 여기서 던진다.
+    sent[table.name] = (sent[table.name] ?? 0) + rows.length;
+    return ReadModelPushResult.answered(
+      code: null,
+      epoch: epoch,
+      accepted: rows.length,
+      skipped: 0,
+    );
+  }
+}
+
+/// 계약의 읽기 함수 전부(`저장소.함수`) — 소스에서 뽑는다.
+Set<String> _contractReads() {
+  final Set<String> out = <String>{};
+  final Directory dir = Directory(
+    '../../packages/domain_contracts/lib/src/repositories',
+  );
+  for (final File f in dir.listSync().whereType<File>().where(
+    (File f) => f.path.endsWith('.dart'),
+  )) {
+    final String src = f.readAsStringSync().replaceAll(RegExp('//[^\\n]*'), '');
+    int n = 0;
+    for (final RegExpMatch c in RegExp(
+      r'abstract (?:interface |base )?class (\w+)[^{]*\{([\s\S]*?)\n\}',
+    ).allMatches(src)) {
+      for (final RegExpMatch m in RegExp(
+        r'(?:Stream|Future)<[\s\S]*?>\s+(\w+)\(',
+      ).allMatches(c[2]!)) {
+        out.add('${c[1]}.${m[1]}');
+        n++;
+      }
+    }
+    expect(n, greaterThan(0), reason: '${f.path}: 읽기 함수를 뽑지 못했다');
+  }
+  return out;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  tearDownAll(deleteTempDirs);
+
+  test('① 계약의 읽기 함수 = 이 시험의 목록(새 함수 = 여기에도)', () {
+    final Set<String> contract = _contractReads();
+    final Set<String> repos = <String>{
+      for (final String m in contract) m.split('.').first,
+    };
+    expect(repos, containsAll(_notInjected.keys), reason: '안 여는 창구 목록이 낡았다');
+    expect(
+      contract
+          .where((String m) => !_notInjected.containsKey(m.split('.').first))
+          .toSet(),
+      _reads.keys.toSet(),
+    );
+    expect(_reads.keys, containsAll(_exceptions.keys));
+    expect(_reads.keys, containsAll(_leftovers.keys));
+  });
+
+  test('② 창구마다 여섯 때의 결과 = 표 · 🔴 실전에서만 안 서는 것 0', () async {
+    final ({Map<String, List<_Got>> live, Map<String, List<_Got>> sim}) w =
+        await _swept;
+    final List<String> diff = <String>[];
+    final List<String> liveOnly = <String>[];
+    for (final String m in _reads.keys) {
+      final String live = w.live[m]!.map(_mark).join();
+      final String sim = w.sim[m]!.map(_mark).join();
+      final (String, String, String) want =
+          _exceptions[m] ?? ('○○○○○○', '○○○○○○○', '');
+      if ((live, sim) != (want.$1, want.$2)) {
+        final Object? e = <_Got>[
+          ...w.live[m]!,
+          ...w.sim[m]!,
+        ].map((_Got g) => g.error).nonNulls.firstOrNull;
+        diff.add('$m 실전 $live 모의 $sim ← 표 ${want.$1} ${want.$2} · $e');
+      }
+      // 모의 첫 칸(개시 직후)은 짝이 없다 — 같은 때끼리 맞댄다. 확정 직후 = 새 장부라 개시 직후와 맞댄다.
+      for (int i = 0; i < live.length; i++) {
+        final String peer = i == 0 ? sim[0] : sim[i + 1];
+        if (live[i] == '×' && peer != '×') liveOnly.add('$m ${i + 1}');
+      }
+    }
+    expect(liveOnly, isEmpty, reason: '모의에서는 서는데 실전에서만 안 선다');
+    expect(diff, isEmpty, reason: diff.join('\n'));
+  }, timeout: _long);
+
+  test('③ 실전 장부에 남은 «모의» · «등록 전» 말 = 아는 것뿐', () async {
+    final Map<String, List<_Got>> live = (await _swept).live;
+    final Map<String, Set<String>> got = <String, Set<String>>{};
+    for (final MapEntry<String, List<_Got>> e in live.entries) {
+      if (_proseRepos.contains(e.key.split('.').first)) continue;
+      final Set<String> hit = <String>{
+        for (final _Got g in e.value)
+          ..._strings(g.value).where(_leftoverWords.hasMatch),
+      };
+      if (hit.isNotEmpty) got[e.key] = hit;
+    }
+    expect(got, <String, Set<String>>{
+      for (final MapEntry<String, Map<String, String>> e in _leftovers.entries)
+        e.key: e.value.keys.toSet(),
+    });
+    // 🔴 미결 552 — 관찰 중(주문을 내지 않는다)에도 상태 칩은 «자동 주문 중».
+    final Object? ops = live['SettingsRepository.watchOperations']![1].value;
+    expect(_strings(ops), contains('실전 · 관찰 중'));
+    expect(_strings(ops), contains('실전 · 자동 주문 중 · 계산 검사 판정 보류'));
+  }, timeout: _long);
+
+  test('④ 뷰어로 보내기 — 여섯 때 모두 모든 표가 나간다', () async {
+    for (final _Snap s in (await _ledgers).live) {
+      final _Pusher push = _Pusher();
+      final _App a = await _App.open(s, live: true, pusher: push);
+      final ReadModelPushReport r = (await runOperatorReadModelPush(
+        rt: a.phone.rt,
+        repos: operatorReadModelReposOf(a.c),
+      ))!;
+      expect(r.noLease, isFalse, reason: s.name);
+      expect(
+        r.tables.where(
+          (ReadModelTablePush t) => t.outcome != ReadModelPushOutcome.ok,
+        ),
+        isEmpty,
+        reason: '${s.name}: ${r.tables}',
+      );
+      expect(r.tables, hasLength(18), reason: '보내는 표 17 + 봉투');
+      // 하나뿐인 판은 늘 한 행 — 빈 채로 «보냄»이 되지 않는다.
+      for (final String t in <String>[
+        'rm_safety_state',
+        'rm_config_view',
+        'rm_sleeve_allocation',
+        'rm_ops_summary',
+        'rm_ledger_trust',
+      ]) {
+        expect(push.sent[t], 1, reason: '${s.name} $t');
+      }
+      a.close();
+    }
+  }, timeout: _long);
+
+  testWidgets('⑤ 자주 보는 화면 — 예외 0 · 로딩 끝 · 정말 열렸다', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 9000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final List<_Snap> live = (await tester.runAsync(() => _ledgers))!.live;
+    final List<String> bad = <String>[];
+    final Set<String> retry = <String>{};
+    for (final _Snap s in live) {
+      final _App a = (await tester.runAsync(() => _App.open(s, live: true)))!;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: a.c,
+          child: const AutoAlphaQuantOperatorApp(shell: true),
+        ),
+      );
+      // 있어야 할 글([must])이나 «다시 시도»가 뜨고 로딩이 끝날 때까지.
+      Future<void> settle(Finder must) async {
+        for (int i = 0; i < 80; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+          if (_loading(tester).isEmpty &&
+              (must.evaluate().isNotEmpty ||
+                  find.text('다시 시도').evaluate().isNotEmpty)) {
+            break;
+          }
+        }
+      }
+
+      Future<void> look(String screen, String must) async {
+        final Finder has = find.textContaining(must);
+        await settle(has);
+        final String at = '${s.name} $screen';
+        final Object? e = tester.takeException();
+        if (e != null) bad.add('$at: 예외 $e');
+        final List<String> spin = _loading(tester);
+        if (spin.isNotEmpty) bad.add('$at: 로딩이 끝나지 않는다 $spin');
+        if (find.text('다시 시도').evaluate().isNotEmpty) retry.add(at);
+        if (has.evaluate().isEmpty && !_retryOnly.contains(at)) {
+          bad.add('$at: «$must» 없음');
+        }
+      }
+
+      // 앱 껍데기가 뜬 뒤에 탭을 누른다.
+      await settle(find.byKey(const Key('s01-tabs')));
+      for (final (String tab, String must) in <(String, String)>[
+        (ShellLabels.tabHome, '운영 홈 기준'),
+        (ShellLabels.tabJournal, '일지 기준'),
+        (ShellLabels.tabHoldings, '잔고 기준'),
+        (ShellLabels.tabPlan, '투자금 플래너'),
+        (ShellLabels.tabMore, '설정 기준'),
+      ]) {
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('s01-tabs')),
+            matching: find.text(tab),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await look(tab, must);
+      }
+      for (final MapEntry<String, String> l in _screens.entries) {
+        a.c.read(shellLinkOpenerProvider).open(l.key);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await look(l.key, l.value);
+        a.c
+            .read(shellNavigatorKeyProvider)
+            .currentState!
+            .popUntil((Route<dynamic> r) => r.isFirst);
+        await tester.pump(); // 닫히는 움직임을 끝낸다 — 앞 화면의 글이 다음 화면에 섞이지 않게.
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      a.close();
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    expect(retry, _retryOnly);
+  }, timeout: _long);
+}
+
+List<String> _loading(WidgetTester t) => <String>[
+  for (final Widget w in t.allWidgets)
+    if (w is ProgressIndicator && w.value == null ||
+        '${w.runtimeType}'.endsWith('Skeleton'))
+      '${w.runtimeType} ${w.key ?? ''}',
+];
