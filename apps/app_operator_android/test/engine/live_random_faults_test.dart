@@ -1698,16 +1698,17 @@ List<String> _audit(_Run r, _Run calm, [List<String>? notes]) {
     'AND j.trade_date > MAX(i.trade_date) AND substr(j.trade_date, 1, 7) = substr(MIN(i.trade_date), 1, 7)) AS again '
     "FROM order_intents i WHERE COALESCE(i.error_message, '') <> 'DRY_RUN' GROUP BY 1, 2, 3, 4",
   )) {
-    if ((i['bought']! as int) >= (i['most']! as int) ||
+    final bool explained =
+        (i['bought']! as int) >= (i['most']! as int) ||
         i['again'] != 0 ||
-        _spentAll(r, i)) {
-      continue;
+        _spentAll(r, i);
+    if (!explained) {
+      missed(
+        '덜 산 결정인데 말이 없다 ${i.values.join(' ')}',
+        _at('${i['first']}T00:00'),
+        _at('${i['last']}T00:00').add(const Duration(days: 7)),
+      );
     }
-    missed(
-      '덜 산 결정인데 말이 없다 ${i.values.join(' ')}',
-      _at('${i['first']}T00:00'),
-      _at('${i['last']}T00:00').add(const Duration(days: 7)),
-    );
   }
 
   // ⑥ 해시 사슬.
@@ -1739,8 +1740,9 @@ bool _spentAll(_Run r, Row decision) {
       .singleWhere((_KisAccount a) => a.name == account)
       .cash
       .toDouble();
-  for (final _KisOrder o in r.world.kis.orders) {
-    if (o.account != account) continue;
+  for (final _KisOrder o in r.world.kis.orders.where(
+    (_KisOrder o) => o.account == account,
+  )) {
     final int after = _kstDay(o.at).compareTo(day);
     final int paid = (o.buy ? o.done : -o.done) * o.price;
     // 뒷날 쓴 돈은 되돌린다 · 그날 산 것은 비용 몫을 뺀다(엔진은 비용까지 잡고 줄이는데 가짜 KIS 는 비용을 떼지 않는다).
