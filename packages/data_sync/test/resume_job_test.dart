@@ -501,6 +501,40 @@ void main() {
       expect((r.resumeRunId, asked), (null, 0));
       expect((await job().run(_today)).resumeRunId, isNotNull);
     });
+
+    for (final (String what, String due) in <(String, String)>[
+      ('아직 묻지 않았다', '2026-11-30'),
+      ('기한이 지났다', '2026-11-12'),
+    ]) {
+      test(
+        '🔴 쉬지 않은 날에는 막아 둔 진입만 본다($what) — 순서를 기다리는 월말 계획 · 다른 계절 판정을 다시 셈하지 않고 매매를 멈추지 않는다',
+        () async {
+          await lastSuccess('2026-11-12');
+          blockedEntry();
+          db.execute('UPDATE planned_work SET due_by = ?', <Object?>[due]);
+          monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+          seasonalPlan('BBB-SEAS-IN', 'BUY');
+          final ResumeJobReport r = await job().run(_today);
+          expect(r.items.map((ResumeItem i) => i.workId), <String>[entry]);
+          expect(reeval.calls, isEmpty);
+          expect(
+            <Object?>[
+              for (final Row w in db.select(
+                "SELECT state FROM planned_work WHERE work_id <> '$entry'",
+              ))
+                w['state'],
+            ],
+            <String>['PLANNED', 'PLANNED'],
+          );
+          expect(count("decision_log WHERE kind = 'RESUME'"), 0);
+          expect(count('trading_block'), 0);
+          expect(
+            (run1()['phase'], run1()['finished_at'] != null, run1()['mode']),
+            ('R8', true, 'NORMAL'),
+          );
+        },
+      );
+    }
   });
 
   test(
@@ -678,6 +712,33 @@ void main() {
         expect(reeval.calls, hasLength(1));
       },
     );
+
+    test('🆕 R424 — 막아 둔 계절 진입을 묻는 날에도 막혔던 계획은 그대로 다시 계산한다', () async {
+      await blockedPlan();
+      seasonalPlan('AAA-SEAS-IN', 'BUY');
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED' WHERE work_id = 'PW-AAA-SEAS-IN'",
+      );
+      final ResumeJobReport r = await job().run(d2);
+      expect(r.items.map((ResumeItem i) => i.workId), <String>[
+        'PW-AAA-SEAS-IN',
+      ]);
+      expect(reeval.calls, <(String, TradeDate)>[(work, d2)]);
+      expect(r.alerts, <String>{kResumeCompletedAlertCode});
+    });
+
+    test('🆕 R424 — 그날 막혔던 계획을 다시 계산하지 못했으면 묻는 알림과 함께 그것도 알린다', () async {
+      await blockedPlan();
+      seasonalPlan('AAA-SEAS-IN', 'BUY');
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED' WHERE work_id = 'PW-AAA-SEAS-IN'",
+      );
+      reeval.throwingFor.add(work);
+      expect((await job().run(d2)).alerts, <String>{
+        kResumeCompletedAlertCode,
+        AlertCodes.dataSourceDown,
+      });
+    });
 
     test('막힌 그날 안에는 다시 계산하지 않는다(15:45 마감 회차)', () async {
       await blockedPlan();

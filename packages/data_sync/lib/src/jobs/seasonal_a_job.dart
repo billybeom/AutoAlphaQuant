@@ -254,7 +254,8 @@ class SeasonalAJob {
   ///    판정하지 않는다. 할 일이 없던 창(4월에 A 0주 · 미룬 것이 없는 달 · 창이 끝난 뒤 시작한 원장)은 건드리지 않는다.
   /// 🔴 [ordering] = 바로 뒤에 KR 주문을 내는 회차인가 — 판정 날 당일은 그때까지 08:00 잡의 몫이고, 마지막 날에 처음 알아챈 진입은
   ///    골라도 낼 회차가 없어 적지 않고 말만 한다.
-  /// 말하기 = `WATCHDOG_LATE` · 창마다 한 번([saidBy] = 이 알림을 적을 체크 이름) · 실패면 [SeasonalAError](다음 회차가 다시).
+  /// 말하기 = `WATCHDOG_LATE` · 창마다 한 번(판정이 실패했다고 말한 뒤 끝내 놓쳤으면 한 번 더 · [saidBy] = 이 알림을 적을 체크
+  /// 이름) · 실패면 [SeasonalAError](다음 회차가 다시).
   Future<SeasonalAReport> runMissed(
     TradeDate today, {
     required bool ordering,
@@ -265,19 +266,20 @@ class SeasonalAJob {
     final List<TradeDate> days = _latestWindow(_kr, today, _config.splitDays);
     final TradeDate first = days.first;
     if (first == today && !ordering) return none;
-    final Set<String> say = _saidSince(first, saidBy)
+    final bool over = days.last.yyyyMmDd.compareTo(today.yyyyMmDd) < 0;
+    final Map<String, Object?>? judged = _judged(days.last);
+    // 🔴 창 안에서 판정이 실패해 이미 말했어도, 끝내 판정이 없으면 한 번 더 말한다(마지막 날 말한 것 = 그 마지막 말).
+    final Set<String> say =
+        _saidSince(over && judged == null ? days.last : first, saidBy)
         ? const <String>{}
         : const <String>{AlertCodes.watchdogLate};
-    final Map<String, Object?>? judged = _judged(days.last);
     if (judged != null) {
       return judged['late'] == true
           ? _reportOf(days.last, judged).withAlerts(say)
           : none;
     }
     if (!await _wasDue(first)) return none;
-    if (days.last.yyyyMmDd.compareTo(today.yyyyMmDd) < 0) {
-      return none.withAlerts(say);
-    }
+    if (over) return none.withAlerts(say);
     final SeasonalAReport r = await _judge(
       today,
       days.last,
@@ -557,7 +559,8 @@ bool _legAllowed(Database db, String decisionId) {
           w.first['verdict_code'] == VerdictCodes.executedAsReevaluated);
 }
 
-// 🆕 R424 — 이 판정([trigger])이 POT 를 파나. 늦게 한 진입은 사람이 «산다»고 고른 뒤에만 판다(제때 한 판정 = 전과 같다).
+// 🆕 R424 — 이 판정([trigger])이 POT 를 파나. 늦게 한 진입은 사람이 «산다»고 고른 뒤에만 판다(제때 한 판정 = 전과 같다 ·
+// 살 주수가 0 인 진입은 고를 것이 없어 묻지 않는다 = 파는 것만 그대로).
 bool _liquidatesPot(Database db, Map<String, Object?> trigger) =>
     trigger['liquidate_pot'] == true &&
     (trigger['late'] != true ||
@@ -568,6 +571,27 @@ bool _liquidatesPot(Database db, Map<String, Object?> trigger) =>
             TradeDate(trigger['anchor']! as String),
           ),
         ));
+
+// 🆕 R424 — 늦게 한 판정([trigger])의 주문(POT 청산 · A 몫)이 그 창에서 하나라도 나갔나(거부 · 건너뜀 = 나가지 않음).
+// 사람이 골랐어도 마지막 날 주문 뒤였거나 막혔으면 나가지 않는다 → POT 는 그대로 있다.
+bool _wentOut(Database db, Map<String, Object?> trigger) {
+  final TradeDate anchor = TradeDate(trigger['anchor']! as String);
+  final String mine =
+      '${DecisionIds.potLiquidation(anchor)}+'
+      '${seasonalDecisionIdOf(SeasonalAOutcome.values.byName(trigger['outcome']! as String), anchor)}';
+  return db
+      .select(
+        "SELECT decision_id FROM order_intents WHERE trade_date BETWEEN ? AND ? AND status NOT IN ('REJECTED', 'SKIPPED')",
+        <Object?>[
+          (trigger['execution_days']! as List<Object?>).first,
+          anchor.yyyyMmDd,
+        ],
+      )
+      .any(
+        (Row r) =>
+            sharesDecision(mine, logicalIdOf(r['decision_id'] as String)),
+      );
+}
 
 /// 계절 대상 출처(R49 Q5) — 최근 SEASONAL 판정의 집행일에만 · A 몫(분할) · 진입 첫날 POT 청산.
 class SeasonalTargetSource implements TargetSource {
@@ -689,7 +713,7 @@ List<PotCashFlow> potCashFlowsSinceLiquidation(Database db) {
   )) {
     final Map<String, Object?> t =
         jsonDecode(r['trigger_snapshot'] as String) as Map<String, Object?>;
-    if (_liquidatesPot(db, t)) {
+    if (t['liquidate_pot'] == true && (t['late'] != true || _wentOut(db, t))) {
       since = r['trade_date'] as String;
       break;
     }

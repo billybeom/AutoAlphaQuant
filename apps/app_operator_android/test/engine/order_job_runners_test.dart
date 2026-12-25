@@ -482,6 +482,10 @@ void main() {
       clock.now = kst(2027, 10, 27, 15, 50);
       await run('kr_order_close', '2027-10-27');
       expect(said(), isEmpty);
+      // 둘째 날 마감도 같다(그날 주문은 이미 지났다).
+      clock.now = kst(2027, 10, 28, 15, 50);
+      await run('kr_order_close', '2027-10-28');
+      expect(said(), isEmpty);
     });
 
     test('다음 날 아침의 대사(07:05)가 본다', () async {

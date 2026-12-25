@@ -103,15 +103,7 @@ class SqliteResumeStore {
     required int gapTradingDays,
     required ResumeMode mode,
   }) => inLedgerTransaction(_db, () {
-    final String prefix = 'RR-${today.yyyyMmDd}-';
-    final int n =
-        (_db.select(
-              'SELECT COUNT(*) AS n FROM resume_run WHERE substr(resume_run_id, 1, ?) = ?',
-              <Object?>[prefix.length, prefix],
-            ).first['n']!
-            as int) +
-        1;
-    final String id = '$prefix$n';
+    final String id = _nextId(today);
     final String now = _now();
     _db.execute(
       'INSERT INTO resume_run (resume_run_id, started_at, finished_at, gap_trading_days, mode, phase, counts, headline) '
@@ -141,6 +133,48 @@ class SqliteResumeStore {
       <Object?>[FlagIds.resumeIncomplete, now, '재개 회차 $id'],
     );
     return run(id)!;
+  });
+
+  // 회차 id(R75 N2) — `RR-{오늘}-{n}`.
+  String _nextId(TradeDate today) {
+    final String prefix = 'RR-${today.yyyyMmDd}-';
+    final int n =
+        (_db.select(
+              'SELECT COUNT(*) AS n FROM resume_run WHERE substr(resume_run_id, 1, ?) = ?',
+              <Object?>[prefix.length, prefix],
+            ).first['n']!
+            as int) +
+        1;
+    return '$prefix$n';
+  }
+
+  /// 🆕 R424(01 §8 미결 513) — 쉬지 않은 날에 사람에게 묻기만 하는 회차를 열고 닫는다(갭 0 · NORMAL · R8 · 한 트랜잭션) — 회차 id.
+  ///
+  /// [body] = 같은 트랜잭션에서 할 쓰기(항목 · 전이). 🔴 `RESUME_INCOMPLETE` 를 세우지 않는다 — 묻는 일로 다른 주문을 멈추지 않는다 ·
+  /// 중간에 죽으면 아무것도 남지 않아 다음 회차가 처음부터 다시 한다(열린 채 남으면 월말 계획까지 다시 셈한다).
+  String recordRun({
+    required TradeDate today,
+    required ResumeCounts counts,
+    required String headline,
+    required void Function(String resumeRunId) body,
+  }) => inLedgerTransaction(_db, () {
+    final String id = _nextId(today);
+    final String now = _now();
+    _db.execute(
+      'INSERT INTO resume_run (resume_run_id, started_at, finished_at, gap_trading_days, mode, phase, counts, headline) '
+      'VALUES (?, ?, ?, 0, ?, ?, ?, ?)',
+      <Object?>[
+        id,
+        now,
+        now,
+        ResumeMode.normal.wire,
+        ResumePhase.r8.wire,
+        jsonEncode(counts.toJson()),
+        headline,
+      ],
+    );
+    body(id);
+    return id;
   });
 
   /// 단계 커밋(R75 N3) — 그 단계가 끝났다.

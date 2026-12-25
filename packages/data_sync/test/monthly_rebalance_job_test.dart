@@ -1935,6 +1935,50 @@ void main() {
         );
         expect(await session('2026-08-05'), isEmpty);
       });
+
+      test(
+        '🔴 접수 전에 끊긴 채(RESERVED) 그날 마감을 지났다 = 계획을 끝내지 않는다 → 다음 세션에 다시 낸다',
+        () async {
+          final SqlitePlannedWorkStore store = SqlitePlannedWorkStore(
+            db,
+            carry: _NoCarry(),
+            clock: _Clock(),
+          );
+          String state() =>
+              db.select('SELECT state FROM planned_work').single['state']
+                  as String;
+          expect(await secondDay('RESERVED', null), isEmpty);
+          expect(await store.settle(const TradeDate('2026-08-03')), 0);
+          expect(state(), 'PLANNED');
+          // 다음 날 재개가 «나가지 않았다»로 닫는다 → 축소만 다시 낸다.
+          db.execute(
+            "UPDATE order_intents SET status = 'SKIPPED', error_message = ?",
+            <Object?>[kNeverSubmittedMessage],
+          );
+          expect(
+            (await session('2026-08-05'))
+                .map((OrderIntentDraft x) => x.decisionId),
+            <String>['RISK-P0S_A-0085P0-2026-07-31@2026-08-05'],
+          );
+          expect(await store.settle(const TradeDate('2026-08-05')), 1);
+          expect(state(), 'DONE');
+        },
+      );
+
+      test('다시 내지 않는 대상이 접수 전에 끊긴 것 = 전과 같다(계획은 끝난다)', () async {
+        await secondDay('RESERVED', null);
+        db.execute(
+          "UPDATE order_intents SET status = 'FILLED' WHERE decision_id LIKE 'RISK-%'",
+        );
+        expect(
+          await SqlitePlannedWorkStore(
+            db,
+            carry: _NoCarry(),
+            clock: _Clock(),
+          ).settle(const TradeDate('2026-08-03')),
+          1,
+        );
+      });
     });
 
     group('🆕 R384(미결 488) — 막혀서 한 건도 못 나간 계획은 끝난 것이 아니다', () {

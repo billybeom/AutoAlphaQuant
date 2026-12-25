@@ -285,6 +285,21 @@ bool planTargetIssued(Database db, OrderTarget t) {
       );
 }
 
+/// 🆕 R424(01 §8 미결 529) — 다시 낼 대상([_retriesRejectedPlanTarget])의 의도가 아직 접수 전(RESERVED)에 멈춰 있나.
+/// 접수 도중 앱이 죽은 것이다 — 다음 날 재개가 «나가지 않았다»(SKIPPED)로 닫아야 다시 낼 수 있으므로 그날 마감이 계획을 끝내면 안 된다.
+/// 🔴 그날 안에 다시 내지는 않는다([planTargetIssued] 는 RESERVED 를 «냄»으로 본다 — 지금 도는 배치의 의도일 수 있다).
+bool planTargetInterrupted(
+  Database db,
+  Map<String, Object?> outputs,
+) => _targetsOf(outputs)
+    .where(_retriesRejectedPlanTarget)
+    .any(
+      (OrderTarget t) => db.select(
+        "SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND status = 'RESERVED' LIMIT 1",
+        <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
+      ).isNotEmpty,
+    );
+
 bool _skippedBeforeBroker(String? message) =>
     message == kNeverSubmittedMessage || isTemporaryOrderBlock(message);
 

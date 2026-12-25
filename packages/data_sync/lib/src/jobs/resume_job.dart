@@ -25,7 +25,11 @@ import '../local/job_run_store.dart' show SqliteJobRunLog;
 import '../local/order_ledger.dart'
     show SqliteOrderLedger, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
-    show PlannedWorkRow, SqlitePlannedWorkStore, plannedWorkIdOf;
+    show
+        PlannedWorkRow,
+        SqlitePlannedWorkStore,
+        movePlannedWork,
+        plannedWorkIdOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
 import 'daily_jobs.dart' show DailyJobReport;
 import 'monthly_rebalance_job.dart'
@@ -517,10 +521,14 @@ class ResumeJob {
             .lastSuccessSession('equity_snapshot'),
         today: today,
       );
-      if ((gap ?? 0) == 0 &&
-          !store.flagActive() &&
-          !await _seasonalWaiting(planned, today)) {
-        return _replanBlocked(planned, today);
+      if ((gap ?? 0) == 0 && !store.flagActive()) {
+        final ResumeJobReport? asked = await _askSeasonal(
+          store,
+          planned,
+          today,
+        );
+        final ResumeJobReport replanned = await _replanBlocked(planned, today);
+        return asked?.withAlerts(replanned.alerts) ?? replanned;
       }
       final ResumeMode mode = resumeModeOf(
         gapSessions: gap ?? 0,
@@ -719,26 +727,103 @@ class ResumeJob {
     );
   }
 
-  // 🆕 R424(01 §8 미결 513) — 쉬지 않은 날에도 회차를 열 까닭: 막아 둔 계절 진입을 아직 사람에게 묻지 않았거나(카드 = `resume_item`)
-  // 고르지 않은 채 기한이 지났다(닫아야 카드 · 남은 일이 사라진다).
-  // 🔴 전제가 안 되면 열지 않는다 — 열면 `RESUME_INCOMPLETE` 가 남아 상관없는 주문까지 멈춘다(다음 회차가 다시 본다).
-  Future<bool> _seasonalWaiting(
+  // 🆕 R424(01 §8 미결 513) — 쉬지 않은 날: 막아 둔 계절 진입을 아직 사람에게 묻지 않았으면 묻고(카드 = `resume_item`), 고르지 않은 채
+  // 기한이 지났으면 닫는다(카드 · 남은 일이 사라진다) · 할 일이 없으면 null.
+  // 🔴 막아 둔 진입만 본다 — 쉬지 않은 날의 월말 계획 · 제때 한 계절 판정은 제 차례를 기다리는 것이다. 다시 셈하면 이미 나간 몫과 겹친다.
+  // 🔴 전제(대사 · 결과 모르는 주문)가 안 되면 하지 않는다(다음 회차가 다시 본다).
+  Future<ResumeJobReport?> _askSeasonal(
+    SqliteResumeStore store,
     SqlitePlannedWorkStore planned,
     TradeDate today,
-  ) async =>
-      !_advisory &&
-      planned
-          .rows(state: PlannedWorkState.blocked)
-          .any(
-            (PlannedWorkRow w) =>
-                (_itemOf(w)?.seasonalEntry ?? false) &&
-                (plannedWorkPastDue(dueBy: w.dueBy, today: today) ||
-                    _db.select(
-                      'SELECT 1 FROM resume_item WHERE work_id = ? LIMIT 1',
-                      <Object?>[w.workId],
-                    ).isEmpty),
-          ) &&
-      (await _preconditions()).failureCode == null;
+  ) async {
+    if (_advisory) return null;
+    final List<ResumeWorkItem> entries = <ResumeWorkItem>[
+      for (final PlannedWorkRow w in planned.rows(
+        state: PlannedWorkState.blocked,
+      ))
+        if (_itemOf(w) case final ResumeWorkItem i when i.seasonalEntry) i,
+    ];
+    if (!entries.any(
+      (ResumeWorkItem i) =>
+          plannedWorkPastDue(dueBy: i.dueBy, today: today) ||
+          _db.select(
+            'SELECT 1 FROM resume_item WHERE work_id = ? LIMIT 1',
+            <Object?>[i.workId],
+          ).isEmpty,
+    )) {
+      return null;
+    }
+    final ResumePreconditions pre = await _preconditions();
+    if (pre.failureCode != null) return null;
+    final List<(ResumeWorkItem, ResumeItemJudgement)> judged =
+        <(ResumeWorkItem, ResumeItemJudgement)>[
+          for (final ResumeWorkItem i in entries)
+            if (judgeResumeItem(
+                  item: i,
+                  today: today,
+                  mode: ResumeMode.normal,
+                  advisory: false,
+                  preconditions: pre,
+                )
+                case ResumeItemDecided(:final ResumeItemJudgement judgement))
+              (i, judgement),
+        ];
+    final List<ResumeItem> items = <ResumeItem>[
+      for (final (ResumeWorkItem i, ResumeItemJudgement j) in judged)
+        resumeItemOf(item: i, judgement: j, today: today),
+    ];
+    final ResumeCounts counts = resumeCountsOf(
+      verdictCodes: <String>[for (final ResumeItem i in items) i.verdictCode],
+      unrecoverableGaps: 0,
+    );
+    final String headline = resumeHeadline(
+      gapSessions: 0,
+      counts: counts,
+      haltReason: null,
+    );
+    final String id = store.recordRun(
+      today: today,
+      counts: counts,
+      headline: headline,
+      body: (String run) {
+        for (final (int n, (ResumeWorkItem i, ResumeItemJudgement j))
+            in judged.indexed) {
+          if (j.nextState != i.state) {
+            movePlannedWork(
+              _db,
+              i.workId,
+              j.nextState,
+              today: today,
+              occurredAtUtc: _clock.nowUtc().toUtc().toIso8601String(),
+              verdictCode: j.verdictCode,
+              resumeRunId: run,
+            );
+          }
+          store.writeItem(
+            run,
+            seq: n,
+            item: items[n],
+            reasonCode: j.reasonCode,
+          );
+        }
+      },
+    );
+    return ResumeJobReport(
+      resumeRunId: id,
+      continued: false,
+      mode: ResumeMode.normal,
+      gapTradingDays: 0,
+      lease: null,
+      stopReasons: const <String>[],
+      items: items,
+      counts: counts,
+      headline: headline,
+      haltReason: null,
+      flagReleased: true,
+      reevaluationFailures: 0,
+      alerts: resumeBundleAlerts(flagReleased: true, unrecoverableGaps: 0),
+    );
+  }
 
   // 🆕 R384(01 §8 미결 488 · 13 §8 R384) — 막혀서 한 건도 못 나간 월말 계획(`blockedPlanDay`)을 막힘이 풀린 날 다시 계산한다.
   //

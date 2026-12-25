@@ -21,6 +21,15 @@ class _Clock implements Clock {
   DateTime nowUtc() => DateTime.utc(2025, 10, 28, 23);
 }
 
+class _At implements Clock {
+  _At(this._t);
+
+  final DateTime _t;
+
+  @override
+  DateTime nowUtc() => _t;
+}
+
 final ExchangeCalendar _kr = frozenExchangeCalendar(Market.kr);
 const String _a = '229200';
 
@@ -684,6 +693,30 @@ void main() {
       }
     }
 
+    /// POT 체결 둘 — 앞 창 뒤(04-30) · 이 창(10-31).
+    void potFills() {
+      for (final (int n, String day) in <(int, String)>[
+        (1, '2025-04-30'),
+        (2, '2025-10-31'),
+      ]) {
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, 'x', ?, 'KR', "
+          "'main', 'P0S_POT', 'POT-SMA-X@x', 'S', 'BUY', 'LIMIT', 1, 'FILLED', 'c', 'x', 'LIVE')",
+          <Object?>['f$n', 'fk$n', day],
+        );
+        db.execute(
+          "INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status) VALUES (?, ?, 'x', 'FILLED')",
+          <Object?>['fb$n', 'f$n'],
+        );
+        db.execute(
+          'INSERT INTO executions(execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
+          'VALUES (?, ?, ?, 1, 1000, 0, 0)',
+          <Object?>['fe$n', 'fb$n', '${day}T01:00:00Z'],
+        );
+      }
+    }
+
     test('🔴 판정 앞에 빈 종가를 먼저 받는다(R381 과 같은 부품 · KR 만)', () async {
       ramped();
       _kq(db, '2025-10-28', up: true);
@@ -837,6 +870,9 @@ void main() {
       expect((await targets(d2)).first.$1, 'SEAS-A-IN-2025-10-31');
       choose('BLOCKED', 'BLOCKED');
       expect((await targets(d1)).single.$1, 'POT-LIQ-2025-10-31');
+      // POT 현금도 전과 같다 — 주문이 나갔는지와 상관없이 판정 날부터 센다.
+      potFills();
+      expect(potCashFlowsSinceLiquidation(db), hasLength(1));
     });
 
     test('마지막 날 주문 때 알아챈 진입 = 골라도 낼 회차가 없다 → 카드를 만들지 않고 말만 한다', () async {
@@ -876,6 +912,21 @@ void main() {
       expect(r.alerts, <String>{AlertCodes.watchdogLate});
       expect(work(), ('PW-SEAS-A-IN-2025-11-28', 'BLOCKED'));
     });
+
+    test(
+      '🔴 10월에 미룬 진입의 11월 창을 사흘 모두 놓쳤다 = 12월에 그 창을 뒤늦게 판정하지 않는다(말만)',
+      () async {
+        await autumn(up: false);
+        await job().run(d1);
+        _kq(db, '2025-11-28', up: true);
+        _price(db, _a, '2025-11-28', 10000);
+        final SeasonalAReport r = await missed(const TradeDate('2025-12-01'));
+        expect((r.decisionDay, r.created), (false, false));
+        expect(r.alerts, <String>{AlertCodes.watchdogLate});
+        expect(_count(db, 'rebalance_event'), 1);
+        expect(_count(db, 'planned_work'), 0);
+      },
+    );
 
     test('🔴 할 일이 없던 창은 건드리지 않고 말하지도 않는다', () async {
       Future<void> quiet(
@@ -919,7 +970,10 @@ void main() {
     });
 
     test('🔴 사흘을 모두 놓쳤다 = 판정하지 않고 «놓쳤다»를 한 번만 말한다', () async {
-      final SqliteAlertSink sink = SqliteAlertSink(db, clock: _Clock());
+      final SqliteAlertSink sink = SqliteAlertSink(
+        db,
+        clock: _At(DateTime.utc(2025, 11, 3, 0, 10)),
+      );
       await autumn();
       const TradeDate later = TradeDate('2025-11-03');
       final SeasonalAReport r = await missed(later);
@@ -937,6 +991,38 @@ void main() {
       expect(
         (await missed(const TradeDate('2026-05-04'), holding: held)).alerts,
         isNotEmpty,
+      );
+    });
+
+    test(
+      '🔴 창 안에서 판정이 실패해 «놓쳤다»를 말했어도 끝내 놓쳤으면 한 번 더 말한다 · 마지막 날 말했으면 그것이 끝이다',
+      () async {
+        await spring();
+        const TradeDate later = TradeDate('2026-05-04');
+        Future<void> say(DateTime at) => SqliteAlertSink(
+          db,
+          clock: _At(at),
+        ).emit(said, const <String>{AlertCodes.watchdogLate});
+        await say(DateTime.utc(2026, 4, 28, 0, 10));
+        expect((await missed(later, holding: held)).alerts, <String>{
+          AlertCodes.watchdogLate,
+        });
+        await say(DateTime.utc(2026, 4, 30, 0, 10));
+        expect((await missed(later, holding: held)).alerts, isEmpty);
+      },
+    );
+
+    test('창 안에서 실패를 말한 뒤 판정이 됐다 = 더 말하지 않는다(그날도 · 창이 지난 뒤에도)', () async {
+      await spring();
+      await SqliteAlertSink(
+        db,
+        clock: _At(DateTime.utc(2026, 4, 28, 0, 10)),
+      ).emit(said, const <String>{AlertCodes.watchdogLate});
+      final SeasonalAReport r = await missed(x2, holding: held);
+      expect((r.created, r.alerts.length), (true, 0));
+      expect(
+        (await missed(const TradeDate('2026-05-04'), holding: held)).alerts,
+        isEmpty,
       );
     });
 
@@ -973,30 +1059,26 @@ void main() {
       _position(db, 'P0S_POT', '133690', 4);
       await autumn();
       await missed(d2);
-      for (final (int n, String day) in <(int, String)>[
-        (1, '2025-04-30'),
-        (2, '2025-10-31'),
-      ]) {
-        db.execute(
-          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
-          "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, 'x', ?, 'KR', "
-          "'main', 'P0S_POT', 'POT-SMA-X@x', 'S', 'BUY', 'LIMIT', 1, 'FILLED', 'c', 'x', 'LIVE')",
-          <Object?>['f$n', 'fk$n', day],
-        );
-        db.execute(
-          "INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status) VALUES (?, ?, 'x', 'FILLED')",
-          <Object?>['fb$n', 'f$n'],
-        );
-        db.execute(
-          'INSERT INTO executions(execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
-          'VALUES (?, ?, ?, 1, 1000, 0, 0)',
-          <Object?>['fe$n', 'fb$n', '${day}T01:00:00Z'],
-        );
-      }
+      potFills();
       expect(potCashFlowsSinceLiquidation(db), hasLength(2));
       choose('REEVALUATED', 'SUPERSEDED');
       expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      // 🔴 골랐어도 그 창에서 주문이 나가지 않았으면(마지막 날 주문 뒤에 고름 · 막힘) POT 를 판 적이 없다.
       choose('REEVALUATED', 'EXECUTED_AS_REEVALUATED');
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      intent('r1', d3, 'REJECTED', decision: 'POT-LIQ-2025-10-31');
+      intent('r2', d3, 'SKIPPED', decision: 'SEAS-A-IN-2025-10-31');
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      db.execute(
+        "UPDATE order_intents SET status = 'FILLED' WHERE intent_id = 'ir1'",
+      );
+      expect(potCashFlowsSinceLiquidation(db), hasLength(1));
+      // POT 가 비어 A 몫만 나갔다(다른 대상과 합친 의도도 조각으로 본다).
+      db.execute(
+        "UPDATE order_intents SET status = 'REJECTED' WHERE intent_id = 'ir1'",
+      );
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+      intent('r3', d3, 'SUBMITTED', decision: 'C-X+SEAS-A-IN-2025-10-31');
       expect(potCashFlowsSinceLiquidation(db), hasLength(1));
     });
   });

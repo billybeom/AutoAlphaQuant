@@ -18,6 +18,7 @@ import '../jobs/monthly_rebalance_job.dart'
     show
         blockedPlanDay,
         planFullyIssued,
+        planTargetInterrupted,
         rebalancePlanIdOfDecision,
         unissuedPlanTargets;
 import '../market/market_store.dart' show inLedgerTransaction;
@@ -310,6 +311,8 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     if (today.yyyyMmDd.compareTo(exec) < 0) return false;
     // 🆕 R384(미결 488) — 막혀서 한 건도 못 나갔으면 끝난 것이 아니다(PLANNED 로 남아 `ResumeJob` 이 다시 계산하거나 기한에 EXPIRED).
     if (blockedPlanDay(_db, o) != null) return false;
+    // 🆕 R424(미결 529) — 다음 세션에 다시 낼 축소 매도가 접수 전에 끊겨 있으면 끝난 것이 아니다.
+    if (planTargetInterrupted(_db, o)) return false;
     final ExchangeCalendar? kr = _kr;
     if (kr == null) return unissuedPlanTargets(_db, o).isEmpty;
     return planFullyIssued(
