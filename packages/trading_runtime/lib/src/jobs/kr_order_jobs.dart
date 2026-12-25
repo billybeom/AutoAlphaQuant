@@ -441,6 +441,12 @@ class KrOrderJobs {
       dayEnd: false,
       costs: config.fillCosts,
     );
+    // 🔴 오늘 낸 주문의 결과를 아직 모르면 이 회차가 말한다 — 앞 회차는 알리기 전에 끊겼고, 내일 재개에게는 «접수 도중»이 아니라 그냥 UNKNOWN 이다.
+    final bool unsure =
+        unknowns.ambiguous.isNotEmpty ||
+        (await ledger.unknownIntents()).any(
+          (UnknownIntent i) => i.tradeDate == today,
+        );
     final CarryPlan carry = await carryOverOn(
       ledger,
       today: today,
@@ -472,7 +478,7 @@ class KrOrderJobs {
             await _boughtUnseen(today))) {
       await alerts.emit(checkOf(KrJobs.order), <String>{
         AlertCodes.staleOrdersHeld,
-        if (unknowns.ambiguous.isNotEmpty) AlertCodes.orderOutcomeUnknown,
+        if (unsure) AlertCodes.orderOutcomeUnknown,
       });
       throw const _EarlierOrdersUnread();
     }
@@ -506,7 +512,7 @@ class KrOrderJobs {
         // 🆕 R417(미결 538 · 04 §3-1 ③-5 «배치를 막고 P1») — 계좌를 못 읽었거나 지난 날 주문이 보여 통째로 보류한 계좌가 있다.
         if (batch.held.isNotEmpty) AlertCodes.staleOrdersHeld,
         ...recon.alertCodes,
-        if (unknowns.ambiguous.isNotEmpty) AlertCodes.orderOutcomeUnknown,
+        if (unsure) AlertCodes.orderOutcomeUnknown,
       },
       note:
           '초안 ${draft.drafts.length} · 이월 ${carry.targets.length} · 버림 ${carry.dropped.length} · 대사 ${recon.action.code}'

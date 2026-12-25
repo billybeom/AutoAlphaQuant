@@ -391,11 +391,20 @@ class SeasonalTargetSource implements TargetSource {
     <Object?>[decisionId, ResumeReasonCodes.humanReduced],
   ).isNotEmpty;
 
+  // 🆕 R417 — 같은 종목의 다른 대상과 합쳐 낸 결합 id(`A+B@일`)도 조각이 [id] 면 «냄»이다([planTargetIssued] 와 같은 눈 · 합친 의도의
+  // 방향은 순방향이라 보지 않는다). 🔴 글자 그대로만 견주면 같은 날 다시 도는 배치가 같은 몫을 새 키로 또 낸다(두 번 판다).
   bool _issuedToday(String id, String today, String symbol, OrderSide side) =>
-      _db.select(
-        'SELECT 1 FROM order_intents WHERE decision_id = ? AND symbol = ? AND side = ? LIMIT 1',
-        <Object?>['$id@$today', symbol, side.wire],
-      ).isNotEmpty;
+      _db
+          .select(
+            'SELECT decision_id, side FROM order_intents WHERE trade_date = ? AND symbol = ?',
+            <Object?>[today, symbol],
+          )
+          .any((Row r) {
+            final String issued = logicalIdOf(r['decision_id'] as String);
+            return issued == id
+                ? r['side'] == side.wire
+                : issued.contains('+') && sharesDecision(id, issued);
+          });
 
   @override
   Future<List<OrderTarget>> targetsFor(TradeDate today) async {

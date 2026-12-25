@@ -74,6 +74,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         TrustedClock,
         frozenExchangeCalendar,
+        kP0sBuyCostRate,
         kReconRecheckDelay,
         orderTargetFromJson,
         p0sRegimeConfigHash;
@@ -1697,7 +1698,9 @@ List<String> _audit(_Run r, _Run calm, [List<String>? notes]) {
     'AND j.trade_date > MAX(i.trade_date) AND substr(j.trade_date, 1, 7) = substr(MIN(i.trade_date), 1, 7)) AS again '
     "FROM order_intents i WHERE COALESCE(i.error_message, '') <> 'DRY_RUN' GROUP BY 1, 2, 3, 4",
   )) {
-    if ((i['bought']! as int) >= (i['most']! as int) || i['again'] != 0) {
+    if ((i['bought']! as int) >= (i['most']! as int) ||
+        i['again'] != 0 ||
+        _spentAll(r, i)) {
       continue;
     }
     missed(
@@ -1711,6 +1714,40 @@ List<String> _audit(_Run r, _Run calm, [List<String>? notes]) {
   final LedgerIntegrityVerdict v = ledgerChainVerdictOf(r.phone.db);
   if (!v.ok) bad.add('⑥ 해시 사슬 ${v.reason} ${v.firstBadDate}');
   return bad;
+}
+
+/// 덜 산 까닭이 돈뿐인가 — 마지막 날 낸 것은 다 샀고 · 그날이 끝난 뒤 그 계좌에 남은 돈으로 한 주도 못 산다.
+///
+/// 값이 올라 남은 몫을 다 못 사는 것은 첫날 예수금 안으로 줄이는 것과 같다(SPEC 04 §3-4 — 알리지 않는다). 돈이 남았는데
+/// 덜 샀으면 여기 걸리지 않는다.
+bool _spentAll(_Run r, Row decision) {
+  if (!r.live) return false;
+  final String day = decision['last']! as String;
+  final Row tail = r.q(
+    'SELECT status, limit_price FROM order_intents '
+    'WHERE decision_id = ? AND account = ? AND symbol = ? AND side = ?',
+    <Object?>[
+      '${decision['id']}@$day',
+      decision['account'],
+      decision['symbol'],
+      decision['side'],
+    ],
+  ).single;
+  if (tail['status'] != 'FILLED' || decision['side'] != 'BUY') return false;
+  final Object? account = decision['account'];
+  double left = r.world.kis.accounts
+      .singleWhere((_KisAccount a) => a.name == account)
+      .cash
+      .toDouble();
+  for (final _KisOrder o in r.world.kis.orders) {
+    if (o.account != account) continue;
+    final int after = _kstDay(o.at).compareTo(day);
+    final int paid = (o.buy ? o.done : -o.done) * o.price;
+    // 뒷날 쓴 돈은 되돌린다 · 그날 산 것은 비용 몫을 뺀다(엔진은 비용까지 잡고 줄이는데 가짜 KIS 는 비용을 떼지 않는다).
+    if (after > 0) left += paid;
+    if (after == 0 && o.buy) left -= paid * kP0sBuyCostRate;
+  }
+  return left < (tail['limit_price']! as num) * (1 + kP0sBuyCostRate);
 }
 
 bool _same(Map<String, int> a, Map<String, int> b) =>

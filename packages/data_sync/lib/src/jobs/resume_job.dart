@@ -305,19 +305,26 @@ class ResumeJob {
   }
 
   // 🆕 R417(01 §8 미결 535 ⓐ · 536 · 03 §5-4) — 계획한 주문이 끝내 나가지 못했으면 말한다(P1 한 번): 이월 상한(3세션)까지 못 산 · 못 판
-  // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문. 낼 알림을 돌려준다.
+  // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문. 낼 알림을 돌려준다.
   //
-  // 🔴 새 월말 계획(재개 child 포함)이 서면 말하지 않는다 — 남은 차이를 그 계획이 셌다.
+  // 🔴 새 월말 계획(재개 child 포함)이 서면 말하지 않는다 — 남은 차이를 그 계획이 셌다. 규칙이 알아서 다시 내는 것([_retriedByRule])도 같다.
   // 🔴 한 번 = 빠진 것이 정해진 뒤(버림 = 상한 다음 세션 0시 KST · 그 의도를 마감한 때 가운데 늦은 쪽)에 재개 묶음이 이 코드를 낸 적이 없을 때.
   //    원장에서 다시 세므로 알리기 전에 앱이 죽어도 다음 회차가 말한다.
   Future<Set<String>> _ordersMissed(TradeDate today) async {
     if (_advisory) return const <String>{};
     final List<DateTime> since = <DateTime>[
       for (final Row r in _db.select(
-        "SELECT trade_date, updated_at FROM order_intents WHERE status = 'SKIPPED' AND error_message = ?",
-        <Object?>[_kNeverSubmitted],
+        'SELECT decision_id, trade_date, status, order_type, updated_at FROM order_intents '
+        "WHERE (status = 'SKIPPED' AND error_message = ?) "
+        "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?)",
+        <Object?>[
+          _kNeverSubmitted,
+          kUnknownNotFoundPrefix.length,
+          kUnknownNotFoundPrefix,
+        ],
       ))
-        if (!_ledger.replannedAfter(TradeDate(r['trade_date'] as String)))
+        if (!_retriedByRule(r) &&
+            !_ledger.replannedAfter(TradeDate(r['trade_date'] as String)))
           DateTime.parse(r['updated_at'] as String),
     ];
     final TradeDate oldest = _kr.nthSessionBefore(
@@ -357,6 +364,18 @@ class ResumeJob {
         ? const <String>{AlertCodes.plannedOrdersMissed}
         : const <String>{};
   }
+
+  // 나가지 못했어도 규칙이 다시 내는 주문인가(결합 id = 조각 모두) — 계절 분할의 마지막 날 앞 몫(마지막 날이 «목표 − 누적 체결»을 시장가로
+  // 모두 낸다 · 03 §5-3-1) · 거부된 위험 축소 매도(`planTargetIssued` 가 거부를 «냄»으로 보지 않아 다음 세션에 다시 낸다 · R259 G-1).
+  static bool _retriedByRule(Row r) =>
+      logicalIdOf(r['decision_id'] as String)
+          .split('+')
+          .every(
+            (String p) => p.startsWith('SEAS-A-')
+                ? r['order_type'] != OrderTypes.market
+                : r['status'] == 'REJECTED' &&
+                      p.startsWith('RISK-${P0sStrategyIds.sleeveA}-'),
+          );
 
   // 🆕 R410 — 지난 날 «주문번호는 있는데 조회에 없던» 주문을 그 날짜로 다시 묻고 끝낸다(닫는 조건 = core `resolveMissingOrders`).
   Future<Set<String>> _recheckMissing(

@@ -1257,18 +1257,27 @@ void main() {
     });
     tearDown(() => clockAt = null);
 
-    void intent(String id, String status, {TradeDate day = d1, String? no}) {
+    void intent(
+      String id,
+      String status, {
+      TradeDate day = d1,
+      String? no,
+      String decision = 'C-REBAL-2026-10-30',
+      String strategy = P0sStrategyIds.sleeveC,
+      String type = 'LIMIT',
+    }) {
       db.execute(
         'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
         'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) VALUES '
-        "(?, ?, ?, ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', 'LIMIT', 3, 100, ?, 'c', 'x', ?)",
+        "(?, ?, ?, ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', ?, 3, 100, ?, 'c', 'x', ?)",
         <Object?>[
           id,
           'k$id',
           '${day.yyyyMmDd}T00:10:00.000Z',
           day.yyyyMmDd,
-          P0sStrategyIds.sleeveC,
-          'C-REBAL-2026-10-30@${day.yyyyMmDd}',
+          strategy,
+          '$decision@${day.yyyyMmDd}',
+          type,
           status,
           runMode.wire,
         ],
@@ -1472,6 +1481,99 @@ void main() {
         expect((await later(kUnknownMissGap * 2)).alerts, isEmpty);
       });
 
+      test('🔴 결과를 모르다가 «접수 안 됨»으로 닫은 주문도 P1 한 번(번호가 있든 없든)', () async {
+        intent('s', 'SUBMITTING');
+        expect((await later(Duration.zero)).alerts, <String>{
+          AlertCodes.orderOutcomeUnknown,
+        });
+        final ResumeJobReport r = await later(kUnknownMissGap);
+        expect(state('s').$1, 'REJECTED');
+        expect(r.alerts, <String>{AlertCodes.plannedOrdersMissed});
+        await SqliteAlertSink(
+          db,
+          clock: _Clock(),
+        ).emit(kResumeAlertSource, r.alerts);
+        expect((await later(kUnknownMissGap * 2)).alerts, isEmpty);
+
+        intent('m', 'UNKNOWN', no: '1');
+        await later(kUnknownMissGap * 3);
+        expect((await later(kUnknownMissGap * 4)).alerts, <String>{
+          AlertCodes.plannedOrdersMissed,
+        });
+        expect(state('m').$1, 'REJECTED');
+      });
+
+      test(
+        '🔴 나가지 못한 주문 — 규칙이 다시 내는 것만 말하지 않는다(계절 마지막 날 앞 몫 · 거부된 위험 축소 매도)',
+        () async {
+          const String risk = 'RISK-P0S_A-S-2026-10-30';
+          const String leg = 'SEAS-A-OUT-2026-10-30';
+          int n = 0;
+          for (final (String decision, String type, String status, bool told)
+              in <(String, String, String, bool)>[
+                (leg, 'LIMIT', 'RESERVED', false),
+                (leg, 'LIMIT', 'SUBMITTING', false),
+                (leg, 'MARKET', 'RESERVED', true),
+                (leg, 'MARKET', 'SUBMITTING', true),
+                (risk, 'LIMIT', 'RESERVED', true),
+                (risk, 'LIMIT', 'SUBMITTING', false),
+                ('A-REBAL-2026-10-30+$risk', 'LIMIT', 'SUBMITTING', true),
+                ('POT-LIQ-2026-10-30', 'LIMIT', 'RESERVED', true),
+              ]) {
+            db.execute('DELETE FROM order_intents');
+            intent(
+              's${++n}',
+              status,
+              decision: decision,
+              type: type,
+              strategy: P0sStrategyIds.sleeveA,
+            );
+            await later(Duration.zero);
+            final ResumeJobReport r = await later(kUnknownMissGap);
+            expect(
+              state('s$n').$1,
+              status == 'RESERVED' ? 'SKIPPED' : 'REJECTED',
+            );
+            expect(
+              r.alerts,
+              told ? <String>{AlertCodes.plannedOrdersMissed} : isEmpty,
+              reason: '$decision · $type · $status',
+            );
+          }
+        },
+      );
+
+      test(
+        '위험 축소 매도(`RISK-P0S_A-…`)는 거부되면 다음 세션에 다시 낸다 = «나가지 못했다»고 말하지 않는다',
+        () async {
+          intent(
+            's',
+            'SUBMITTING',
+            decision: 'RISK-P0S_A-S-2026-10-30+SEAS-A-OUT-2026-10-30',
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          await later(Duration.zero);
+          final ResumeJobReport r = await later(kUnknownMissGap);
+          expect(state('s').$1, 'REJECTED');
+          expect(r.alerts, isEmpty);
+        },
+      );
+
+      test(
+        '🔴 두 번째 물음 사이에 행이 돌아왔다 = 연결하고 체결까지 그 회차에 적는다(거짓 대사 불일치 0)',
+        () async {
+          await lastSuccess('2026-11-11');
+          intent('s', 'SUBMITTING');
+          await later(Duration.zero);
+          filledAtBroker('77');
+          broker = _LateRows(broker, hiddenReads: 1);
+          final ResumeJobReport r = await later(kUnknownMissGap);
+          expect((state('s').$1, count('executions')), ('FILLED', 1));
+          expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+          expect((r.haltReason, flag()), (null, false));
+        },
+      );
+
       test('다시 세운 월말 계획이 그 몫을 맡으면 말하지 않는다', () async {
         intent('r', 'RESERVED');
         db.execute(
@@ -1595,6 +1697,25 @@ void main() {
       expect(await morning('2026-11-13'), isEmpty);
     });
 
+    test('🔴 그 사이 다른 몫으로 이미 말했어도, 그 뒤에 정해진 버림 · 그 뒤에야 닫힌 주문은 새로 말한다', () async {
+      expired('0', const TradeDate('2026-10-30'), decision: 'DEP-0');
+      expired('1', const TradeDate('2026-11-02'));
+      expect(await morning('2026-11-04'), missed); // DEP-0
+      // 닫힌 때(11-02 15:45)는 앞선 말보다 이르지만 버림은 오늘 정해졌다.
+      expect(await morning('2026-11-05'), missed);
+      expired('3', const TradeDate('2026-11-04'), decision: 'DEP-3');
+      expect(await morning('2026-11-09'), missed);
+      // 버림 날(11-06)은 앞선 말보다 이르지만 주문은 그 뒤에야 닫혔다.
+      expired(
+        '2',
+        const TradeDate('2026-11-03'),
+        decision: 'DEP-2',
+        closed: '2026-11-09T22:05:00.000Z',
+      );
+      expect(await morning('2026-11-10'), missed);
+      expect(await morning('2026-11-11'), isEmpty);
+    });
+
     test('계절 매매는 이월하지 않으므로 여기서 말하지 않는다 · 안내 모드 = 말하지 않는다', () async {
       expired('s', const TradeDate('2026-11-02'), decision: 'SEAS-A-IN-2026');
       expect(await morning('2026-11-13'), isEmpty);
@@ -1619,7 +1740,7 @@ void main() {
       },
     );
 
-    test('515 ⓐ — 넘긴 것이 월말 계획이 아니거나 다시 판정하면 말하지 않는다', () async {
+    test('515 ⓐ — 다시 판정해 살리면 말하지 않는다', () async {
       await lastSuccess('2026-11-11'); // 갭 1 = NORMAL
       monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
       final ResumeJobReport r = await job().run(_today);
@@ -2197,4 +2318,20 @@ void main() {
     intent('e', 'UNKNOWN');
     expect((ledger.unknownCount(), ledger.residualCount()), (2, 2));
   });
+}
+
+/// 체결 조회의 첫 [hiddenReads] 번은 빈 답이고 그 뒤에 행이 나온다.
+class _LateRows extends FakeOrderBroker {
+  _LateRows(FakeOrderBroker of, {required this.hiddenReads})
+    : super(fills: of.fills) {
+    holdings.addAll(of.holdings);
+  }
+
+  final int hiddenReads;
+
+  @override
+  Future<List<DailyFillRow>> dailyFills(TradeDate orderDate) async {
+    final List<DailyFillRow> rows = await super.dailyFills(orderDate);
+    return fillReads <= hiddenReads ? const <DailyFillRow>[] : rows;
+  }
 }

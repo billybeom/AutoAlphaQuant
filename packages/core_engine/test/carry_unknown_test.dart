@@ -205,6 +205,20 @@ void main() {
       expect(() => logicalIdOf('B-SMA-2026-10-30'), throwsArgumentError);
       expect(() => logicalIdOf('@2026-11-02'), throwsArgumentError);
     });
+
+    test(
+      '🔴 R417 같은 결정인가 — 합친 id(`A+B`)는 한 조각만 겹쳐도 같다(어제 A · 오늘 A+B = 이미 다시 냈다)',
+      () {
+        expect(sharesDecision('A', 'A'), isTrue);
+        expect(sharesDecision('A', 'A+B'), isTrue);
+        expect(sharesDecision('A+B', 'B'), isTrue);
+        expect(sharesDecision('A+B', 'B+C'), isTrue);
+        expect(sharesDecision('A', 'B'), isFalse);
+        // 글자의 일부가 겹치는 것은 같은 결정이 아니다.
+        expect(sharesDecision('B-SMA-2026-10-30', 'B-SMA-2026-10'), isFalse);
+        expect(sharesDecision('A+B', 'AB'), isFalse);
+      },
+    );
   });
 
   group(

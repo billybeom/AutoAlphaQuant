@@ -1518,7 +1518,8 @@ void main() {
       test('🔴 실제로 샀고 조회에 있다 = 연결 · 체결을 적고 남은 주문을 낸다 · 다시 사지 않는다', () async {
         final _Rig rig = await submitting();
         bought(rig);
-        await rig.jobs.runOpen();
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect(r.alerts, isNot(contains(AlertCodes.orderOutcomeUnknown)));
         expect(of(rig, '133690'), IntentStatus.filled);
         expect(rig.heldAtLimit[_potSym], 10);
         expect(rig.broker.submitted.last.symbol, _potSym);
@@ -1532,7 +1533,10 @@ void main() {
         final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
         expect(r.status, JobStatus.failed);
         expect(rig.broker.submitCount, sent);
-        expect(rig.alerts.sent.single.$2, <String>{AlertCodes.staleOrdersHeld});
+        expect(rig.alerts.sent.single.$2, <String>{
+          AlertCodes.staleOrdersHeld,
+          AlertCodes.orderOutcomeUnknown,
+        });
         expect(of(rig, '133690'), IntentStatus.unknown);
       });
 
@@ -1548,10 +1552,35 @@ void main() {
         final _Rig rig = await submitting();
         final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
         expect(r.status, JobStatus.success);
+        // 🔴 여기서 «접수 도중»이 «결과 모름»으로 바뀌면 다음 날 재개는 끊긴 줄 모른다 → 지금 말한다.
+        expect(r.alerts, contains(AlertCodes.orderOutcomeUnknown));
         expect(rig.broker.submitted.last.symbol, _potSym);
         expect(of(rig, '133690'), IntentStatus.unknown);
         expect(rig.ledger.records, hasLength(2));
       });
+
+      test('응답을 못 받고 알리기 전에 끊겼다(이미 «결과 모름») = 다시 도는 회차가 말한다', () async {
+        final _Rig rig = await interrupted(step: const FakeUnknown());
+        expect(
+          (await rig.jobs.runOpen()).alerts,
+          contains(AlertCodes.orderOutcomeUnknown),
+        );
+      });
+    });
+
+    test('지난 날의 모르는 주문은 여기서 막지 않는다(아침 대사 · 재개가 맡는다)', () async {
+      final _Rig rig = await interrupted(step: const FakeUnknown());
+      rig.brokers['pension'] = FakeOrderBroker(orderDate: _d2)
+        ..holdings['133690'] = 10;
+      rig.targets.byDay
+        ..clear()
+        ..[_d2.yyyyMmDd] = <OrderTarget>[_potTarget()];
+      rig.at(_d2, 9, 10);
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect(of(rig, '133690'), IntentStatus.unknown);
+      expect(r.status, JobStatus.success);
+      expect(r.alerts, isNot(contains(AlertCodes.orderOutcomeUnknown)));
+      expect(rig.broker.submitted.single.symbol, _potSym);
     });
 
     test('🔴 538 — 계좌를 못 읽어 통째로 보류한 날 = P1 `STALE_ORDERS_HELD`', () async {
