@@ -53,6 +53,7 @@ import 'package:core_engine/core_engine.dart'
         BiometricOutcome,
         DailyQuoteFeed,
         DepositAccountAmount,
+        DepositPlanSnapshot,
         ExchangeCalendar,
         LiveObservationConfig,
         Market,
@@ -996,18 +997,18 @@ class _Phone {
 
   /// [plan] 대로 돈을 넣은 뒤 증권사 계좌마다의 평가액(예수금 + 보유 × 계획이 쓴 종가 + 그 계좌에 넣으라는 돈).
   Map<String, Decimal> accountsAfter(DepositPlan plan) {
-    final PlanInputs i = SqlitePlanSnapshotStore(live)
-        .readSnapshot(plan.planId)!
-        .inputs;
+    final DepositPlanSnapshot saved = SqlitePlanSnapshotStore(live)
+        .readSnapshot(plan.planId)!;
+    final Map<String?, Decimal> paid = <String?, Decimal>{
+      for (final DepositAccountAmount s in depositAccountSplit(saved))
+        s.accountAlias: s.amount,
+    };
     return <String, Decimal>{
       for (final _KisAccount a in kis.accounts)
         a.name: <Decimal>[
+          paid[a.name] ?? Decimal.zero,
           for (final MapEntry<String, int> h in a.holdings.entries)
-            i.prices[h.key]! * Decimal.fromInt(h.value),
-          for (final DepositAccountAmount s in depositAccountSplit(
-            SqlitePlanSnapshotStore(live).readSnapshot(plan.planId)!,
-          ))
-            if (s.accountAlias == a.name) s.amount,
+            saved.inputs.prices[h.key]! * Decimal.fromInt(h.value),
         ].fold(Decimal.fromInt(a.cash), (Decimal x, Decimal y) => x + y),
     };
   }
