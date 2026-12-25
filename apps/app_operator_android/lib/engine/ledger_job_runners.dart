@@ -43,6 +43,7 @@ import 'package:data_sync/data_sync.dart'
         OpsConfigUnavailable,
         PlanDataRefill,
         QuoteCollector,
+        SeasonalADataGapError,
         SeasonalAJob,
         SeasonalAReport,
         SqliteLedgerTrustSource,
@@ -259,24 +260,68 @@ JobRunner equitySnapshotRunner(JobContext c, JobParts p) =>
           return JobBody<EquitySnapshotReport>(r, alerts: r.alerts);
         });
 
-/// `seasonal_a`(KR 평일 08:00 · 판정 날에만) — A 종목 = 설정 값.
+/// `seasonal_a`(KR 평일 08:00 · 판정 날에만).
 JobRunner seasonalARunner(JobContext c, JobParts p) =>
     (JobOccurrence o) =>
         runOccurrence<SeasonalAReport>(c, o, (TradeDate day) async {
           final P0sOpsConfig cfg = opsConfigOf(c);
-          final SeasonalAReport r = await SeasonalAJob(
-            c.db,
-            mode: c.runMode,
-            kr: c.calendars.kr,
-            clock: c.clock,
-            cash: cashBrokersOf(c, p, cfg, 'seasonal_a'),
-            holdings: holdingsOf(c),
-            aSymbol: cfg.aSymbol,
-            configHash: cfg.configHash,
-            config: cfg.seasonalA,
+          final SeasonalAReport r = await seasonalAJobOf(
+            c,
+            p,
+            cfg,
+            cashBrokersOf(c, p, cfg, 'seasonal_a'),
           ).run(day);
           return JobBody<SeasonalAReport>(r, alerts: r.alerts);
         });
+
+/// 계절 판정 본체 — A 종목 = 설정 값 · 🆕 R424(미결 513) 놓친 판정을 알아채는 재개도 같은 본체를 쓴다.
+SeasonalAJob seasonalAJobOf(
+  JobContext c,
+  JobParts p,
+  P0sOpsConfig cfg,
+  Map<String, OrderBroker> cash,
+) => SeasonalAJob(
+  c.db,
+  mode: c.runMode,
+  kr: c.calendars.kr,
+  clock: c.clock,
+  cash: cash,
+  holdings: holdingsOf(c),
+  aSymbol: cfg.aSymbol,
+  configHash: cfg.configHash,
+  config: cfg.seasonalA,
+  refill: planDataRefillOf(c, p, cfg),
+);
+
+/// 🆕 R424(미결 513) — 놓친 계절 판정을 다시 하고 말한다(주문 잡의 재개가 부른다 · [ordering] = 바로 뒤에 KR 주문을 내나).
+///
+/// 🔴 던지지 않는다 — 판정 실패가 그 회차의 다른 주문(이미 세운 계획 · 청산)을 막지 않는다. 대신 말하고 다음 회차가 다시 한다.
+/// 🔴 알림은 계절 판정의 체크 이름으로 남긴다 — «창마다 한 번»을 그 이름으로 센다.
+Future<void> judgeMissedSeasonalA(
+  JobContext c,
+  SeasonalAJob job,
+  TradeDate today, {
+  required bool ordering,
+}) async {
+  final String check = watchdogCheckName(
+    c.runMode,
+    c.operatingMode,
+    'seasonal_a',
+  );
+  Set<String> codes;
+  try {
+    codes = (await job.runMissed(
+      today,
+      ordering: ordering,
+      saidBy: check,
+    )).alerts;
+  } on SeasonalADataGapError {
+    codes = const <String>{AlertCodes.dataSourceDown};
+  } on Object {
+    codes = const <String>{AlertCodes.watchdogLate};
+  }
+  await c.alerts.emit(check, codes);
+}
 
 /// `monthly_rebalance`(월말 다음 KR 세션 08:00 · 세션일 = 월말) — 연금 계좌 = B 전략의 계좌.
 /// 🆕 R381(미결 481 · 482) — 🔴 시세가 비어 계획을 세우지 못하면 회차 실패 + `DATA_SOURCE_DOWN`(P1 · R23 D4 · 하루 한 건).

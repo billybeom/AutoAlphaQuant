@@ -54,7 +54,12 @@ import 'job_runners.dart'
     show JobContext, JobNotAssembled, JobRunner, runOccurrence;
 import 'lease_wiring.dart' show operatorLeaseGate;
 import 'ledger_job_runners.dart'
-    show cashBrokersOf, monthlyRebalanceJobOf, opsConfigOf;
+    show
+        cashBrokersOf,
+        judgeMissedSeasonalA,
+        monthlyRebalanceJobOf,
+        opsConfigOf,
+        seasonalAJobOf;
 import 'x1_wiring.dart' show X1Wiring;
 
 /// 🆕 E11m-a(설계 13 §8 R274 A5) — 이 깨어남에 뷰어 명령을 확인하지 못했다(리스는 쥐었는데 명령 표를 못 읽음 · 소비가 던짐) —
@@ -165,6 +170,15 @@ KrOrderJobs orderJobsOf(
         ? null
         : (TradeDate monthEnd, TradeDate today) async =>
               (await monthly.run(monthEnd, executionDay: today)).alerts,
+    // 🆕 R424(미결 513) — 놓친 계절 판정(청산 = 남은 날로 판다 · 진입 = 고르게 막아 둔다). 15:45 마감 앞에서는 하지 않는다(위와 같은 까닭).
+    judgeMissedSeasonal: job == 'kr_order_close'
+        ? null
+        : (TradeDate today) => judgeMissedSeasonalA(
+            c,
+            seasonalAJobOf(c, p, cfg, brokers),
+            today,
+            ordering: job == 'kr_order',
+          ),
   );
   return KrOrderJobs(
     ledger: ledger,

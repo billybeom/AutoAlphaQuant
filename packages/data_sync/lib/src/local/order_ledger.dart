@@ -84,6 +84,10 @@ import 'kill_switch_store.dart' show readKillSwitchRecord;
 /// 브로커 거절의 `error_message` 접두(R36 W5).
 const String kBrokerRejectedPrefix = 'BROKER: ';
 
+/// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도(SKIPPED)의 `error_message`(R410 · R417 «나가지 못했다»를 이 글로 찾는다 ·
+/// 🆕 R424 `planTargetIssued` 도 본다).
+const String kNeverSubmittedMessage = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
+
 /// 🆕 E11q-c4 — `command_inbox.kind` · `decision_journal.kind`(RECON 해제 · 계약 `SafetyActionId.reconClear` 와 같은 글자 ·
 /// 🆕 미결 220 ⓒ — 계약 `DecisionJournalKinds` 참조 · K294).
 const String kReconClearKind = DecisionJournalKinds.reconClear;
