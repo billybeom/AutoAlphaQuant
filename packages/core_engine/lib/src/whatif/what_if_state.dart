@@ -23,6 +23,7 @@ class WhatIfAccounts {
     required this.pensionAlias,
     required this.generalAlias,
     this.sleeveAAlias,
+    this.labels = const <String, String>{},
   });
 
   /// 슬리브 B 가 서는 연금 계좌 별칭(03 §2-7-1 — 연금저축 · IRP 는 주문 불가). null = 매핑 미완.
@@ -33,6 +34,9 @@ class WhatIfAccounts {
 
   /// 🆕 R421(미결 555) — 슬리브 A 가 서는 계좌 별칭 그대로(운영 설정의 `P0S_A` 대응). null = 모른다.
   final String? sleeveAAlias;
+
+  /// 🆕 R425(미결 557) — 계좌 별칭 → 표시 이름(사람 설정의 `account_labels`). 🔴 화면 글에만 쓴다 — 장부 · 입력 원값은 별칭 그대로다.
+  final Map<String, String> labels;
 
   /// 🆕 R421(미결 555) — 세 번째 계좌 역할 ISA(R153 D1): A 몫(POT 포함)이 가는 계좌. null = 따로 없다 — A 몫도 일반(옛 뜻).
   ///

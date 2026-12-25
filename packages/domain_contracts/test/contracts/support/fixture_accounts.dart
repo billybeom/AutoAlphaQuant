@@ -9,8 +9,9 @@
 /// 연금 계좌 별칭(슬리브 B 가 설 수 있는 계좌 · SPEC v2.23 가드).
 const Set<String> kFixturePensionAccountAliases = <String>{'연금저축', 'IRP'};
 
-/// 픽스처에 쓸 수 있는 계좌 별칭 전부(연금 계좌 + 과세 계좌 `일반`). 표 밖 별칭 = 실패(C-38 ⑦).
+/// 픽스처에 쓸 수 있는 계좌 별칭 전부(연금 계좌 + 🆕 v1.63 `ISA` + 과세 계좌 `일반`). 표 밖 별칭 = 실패(C-38 ⑦).
 const Set<String> kFixtureAccountAliases = <String>{
   ...kFixturePensionAccountAliases,
+  'ISA',
   '일반',
 };

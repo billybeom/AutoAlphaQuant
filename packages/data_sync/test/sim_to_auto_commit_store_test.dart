@@ -763,6 +763,11 @@ void main() {
       expect(rows.first['strategy_id'], 'P0S');
       expect(rows.first['reason_code'], 'SIM_LEDGER_KEEP');
       expect(rows.last['reason_code'], 'SIM_LEDGER_DISCARD');
+      // R425(미결 509) — 까닭 글 = 실제로 되는 일(코드는 그대로).
+      expect(rows.map((Row r) => r['reason']), <String>[
+        '모의 기록 처리: 이 폰에 남겨 둠',
+        '모의 기록 처리: 지우기로 표시(아직 지우지 않음)',
+      ]);
       expect(rows.first['config_hash'], cfg);
       expect(rows.last['config_hash'], cfg);
       expect(rows.first['trade_date'], '2027-01-13');

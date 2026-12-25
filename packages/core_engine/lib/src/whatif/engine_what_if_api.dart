@@ -29,6 +29,7 @@ class EngineWhatIfApi implements WhatIfApi {
     required this.source,
     required this.store,
     required this.clock,
+    this.firstPriceWait,
     WhatIfConfig? config,
   }) : config = config ?? WhatIfConfig.defaults;
 
@@ -37,7 +38,14 @@ class EngineWhatIfApi implements WhatIfApi {
 
   /// 신뢰 시각(M1-13 — 서버 시각).
   final Clock clock;
+
+  /// 🆕 R425(미결 553) — 종가가 한 종목도 없을 때 «아직 받을 때가 안 됐다»는 문장(null = 받을 때가 지났거나 모른다 → 전처럼 실패).
+  final String? Function()? firstPriceWait;
   final WhatIfConfig config;
+
+  /// 🔴 종가가 한 종목이라도 있으면 묻지 않는다 — 일부만 빠진 것은 «첫 시세 전»이 아니라 실패다.
+  String? _firstPriceWait(WhatIfState s) =>
+      s.prices.isEmpty ? firstPriceWait?.call() : null;
 
   @override
   Future<DepositPreviewResult> simulateDeposit({
@@ -46,6 +54,8 @@ class EngineWhatIfApi implements WhatIfApi {
     final WhatIfState now = await source.load();
     final DepositPreflight pre = depositPreflight(now, amountInput, config);
     if (pre.stop != null) return pre.stop!;
+    final String? wait = _firstPriceWait(now);
+    if (wait != null) return DepositPreviewResult(blockedText: wait);
     // 🆕 R416(미결 540) — 이미 계좌에 들어온 돈이면 넣기 전 상태로 배분한다(저장하는 입력도 그 값).
     final WhatIfState s = now.beforeDeposit(pre.amount!);
     final DateTime at = clock.nowUtc().toUtc();
@@ -108,6 +118,8 @@ class EngineWhatIfApi implements WhatIfApi {
       hasPlannedDate: planned != null,
     );
     if (stop != null) return stop;
+    final String? wait = _firstPriceWait(s);
+    if (wait != null) return RebalancePreviewResult(blockedText: wait);
     final String day = planned!.yyyyMmDd.replaceAll('-', '');
     final int seq = await store.nextSequence('re_$day');
     return previewRebalancePlan(

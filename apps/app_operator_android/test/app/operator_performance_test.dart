@@ -530,6 +530,88 @@ void main() {
     );
   });
 
+  group('🔴 R425(미결 553) 첫 평가 전 = 까닭 문장 · 그 밖 = 전처럼 실패', () {
+    void opened(DateTime at) => files.sim.execute(
+      'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
+      "VALUES ('IT-OPEN', '2026-11-18', 1000000, 'KRW', 'DEPOSIT', ?, ?, NULL)",
+      <Object?>[DecisionReasonCodes.simOpeningBalance, at.toIso8601String()],
+    );
+
+    /// (낙폭, 기여) — 문장이면 그 글 · 다른 실패면 «실패».
+    Future<(String, String)> said() async {
+      final OperatorRuntime r = rt();
+      r.view.value = _viewOf(files.sim, OperatingMode.autoTrade);
+      final OperatorPerformanceRepository p = OperatorPerformanceRepository(
+        r,
+        hasBody: _all,
+      );
+      Future<String> of(Future<Object> Function() read) async {
+        try {
+          await read();
+          return '값';
+        } on NotYetAvailable catch (e) {
+          return e.text;
+        } on StateError {
+          return '실패';
+        }
+      }
+
+      return (
+        await of(p.drawdownContext),
+        await of(
+          () => p.contribution(range: contributionDefaultRange(clock.nowUtc())),
+        ),
+      );
+    }
+
+    const String today = '아직 값이 없습니다. 첫 평가(오늘 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+
+    test('개시 날 저녁 전 = «오늘 20:30» · 🔴 그 시각부터 = 실패(문장으로 숨기지 않는다)', () async {
+      opened(kst(2026, 11, 19, 9, 0));
+      expect(await said(), (today, today));
+      clock.now = kst(2026, 11, 19, 20, 29);
+      expect(await said(), (today, today));
+      clock.now = kst(2026, 11, 19, 20, 30);
+      expect(await said(), ('실패', '실패'));
+    });
+
+    test('평가 시각 뒤에 개시 = 다음 거래일 저녁(금요일 밤 → 월요일)', () async {
+      clock.now = kst(2026, 11, 20, 21, 0);
+      opened(clock.now);
+      const String mon =
+          '아직 값이 없습니다. 첫 평가(11월 23일 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+      expect(await said(), (mon, mon));
+      clock.now = kst(2026, 11, 23, 9, 0);
+      expect(await said(), (today, today));
+    });
+
+    test('휴장 전날 밤 개시 = 휴장일을 건너뛴 첫 평가(12-24 밤 → 12-28)', () async {
+      clock.now = kst(2026, 12, 24, 21, 0);
+      opened(clock.now);
+      const String mon =
+          '아직 값이 없습니다. 첫 평가(12월 28일 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+      expect(await said(), (mon, mon));
+      // 휴장일 저녁이 지나도 값이 없는 것이 맞다.
+      clock.now = kst(2026, 12, 25, 21, 0);
+      expect(await said(), (mon, mon));
+    });
+
+    test('🔴 개시 기록 없음 · 무결성 점검 중 = 실패 · 평가가 있으면 값', () async {
+      expect(await said(), ('실패', '실패'), reason: '개시 기록 없음');
+      opened(kst(2026, 11, 19, 9, 0));
+      files.sim.execute(
+        "INSERT INTO trading_block (flag_id, set_at, reason) VALUES ('LEDGER_INTEGRITY', '2026-11-19T00:00:00.000Z', 'x')",
+      );
+      expect(await said(), ('실패', '실패'), reason: '무결성 점검 중');
+      files.sim.execute('DELETE FROM trading_block');
+      files.sim.execute(
+        'INSERT INTO equity_snapshot(trade_date, total_equity, cash_krw, positions_value, high_water_mark, drawdown, mode) '
+        "VALUES ('2026-11-18', 1000000, 1000000, 0, 1000000, 0, 'SIM_INTERNAL')",
+      );
+      expect((await said()).$1, '값');
+    });
+  });
+
   group('🆕 S7-1 월간 리포트(R231)', () {
     // 오늘 = 2026-11-19(한국) · 닫힌 달 = 10월(월말 세션 10-30 · 금).
     void snap(String day) => files.sim.execute(

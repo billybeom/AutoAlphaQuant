@@ -189,7 +189,7 @@ void main() {
       expect(
         RegExp(r'^\s+account_alias\s+TEXT\b', multiLine: true).hasMatch(cash),
         isTrue,
-        reason: '입금은 계좌별 행이다(B 몫 → 연금 · 나머지 → 일반) — 계좌별 현금 대사·연금 납입 누계의 원천.',
+        reason: '입금은 계좌별 행이다(B 몫 → 연금 · A 몫 → ISA · 나머지 → 일반) — 계좌별 현금 대사·연금 납입 누계의 원천.',
       );
     });
   });

@@ -403,7 +403,8 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     ),
                     if (plan.allocations[i].accountAlias != null)
                       Text(
-                        plan.allocations[i].accountAlias!,
+                        plan.allocations[i].accountLabel ??
+                            plan.allocations[i].accountAlias!,
                         key: Key('s74-allocation-$i-account'),
                         style: analyticsQuietStyle(context),
                       ),
@@ -543,7 +544,8 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                           style: analyticsTitleStyle(context),
                         ),
                         Text(
-                          plan.orderDrafts[i].accountAlias,
+                          plan.orderDrafts[i].accountLabel ??
+                              plan.orderDrafts[i].accountAlias,
                           style: analyticsQuietStyle(context),
                         ),
                         Wrap(
@@ -644,6 +646,13 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     key: const Key('s74-register-blocked'),
                   )
                 else if (_receipt == null) ...[
+                  // 🆕 R425(미결 541 ⓐ) — 알림 한 줄. 막지 않는다(R416 LC8).
+                  Text(
+                    AnalyticsLabels.plannerRegisterNotice,
+                    key: const Key('s74-register-notice'),
+                    style: analyticsQuietStyle(context),
+                  ),
+                  const SizedBox(height: 8),
                   if (_notAccepted) ...[
                     Text(
                       AnalyticsLabels.plannerRegisterNotAccepted,

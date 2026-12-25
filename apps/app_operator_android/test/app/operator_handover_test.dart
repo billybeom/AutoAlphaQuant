@@ -732,8 +732,41 @@ void main() {
     for (int i = 0; i < 300 && seen.last.rows[4].actions.isNotEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
-    expect(seen.last.rows[4].step.stateLabel, '모의 기록을 지웁니다');
+    expect(
+      seen.last.rows[4].step.stateLabel,
+      '모의 기록을 지우기로 표시했습니다. 아직은 이 폰에 남아 있습니다',
+    );
     await sub.cancel();
+  });
+
+  // 🔴 R425(미결 509) — S5 의 글(«이 폰에 남는다»)이 맞는 근거. 지우는 길을 조립하면 여기가 빨강 → 그때 글도 함께 고친다.
+  test('🔴 모의 파일을 지우는 함수를 부르는 곳 = 0(S5 글의 근거)', () {
+    final RegExp call = RegExp(
+      r'(?<!SimLedgerDeleteResult )deleteClosedSimLedger\s*\(',
+    );
+    final List<String> callers = <String>[
+      for (final String root in <String>[
+        'lib',
+        '../../packages/data_sync/lib',
+        '../../packages/trading_runtime/lib',
+        '../../packages/core_engine/lib',
+      ])
+        for (final File f in Directory(
+          root,
+        ).listSync(recursive: true).whereType<File>())
+          if (f.path.endsWith('.dart') &&
+              call.hasMatch(
+                f.readAsStringSync().replaceAll(RegExp('//[^\\n]*'), ''),
+              ))
+            f.path,
+    ];
+    expect(callers, isEmpty);
+    expect(
+      File('../../packages/data_sync/lib/src/local/sim_to_auto_finish.dart')
+          .readAsStringSync(),
+      contains('SimLedgerDeleteResult deleteClosedSimLedger('),
+      reason: '함수 이름이 바뀌면 이 시험도 고친다',
+    );
   });
 
   test('설정 동작 인스턴스 — handover 4 = 위저드 판으로 · 결과를 watch 로 다시 준다 · 판 없음 = UnsupportedError', () async {

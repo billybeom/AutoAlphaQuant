@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.62.0",
+    "contract_version": "1.63.0",
     "generated_at": "2026-09-30T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -24,9 +24,9 @@
         "deposit_amount": "100000",
         "deposit_amount_text": "10만원",
         "allocations": [
-          { "sleeve": "A", "label": "A · 국내 지수 ETF", "amount": "20000", "amount_text": "2만원", "account_alias": "연금저축" },
-          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "routing_reason_text": "해외 ETF는 연금저축 계좌에서 삽니다(과세 이연)." },
-          { "sleeve": "C", "label": "C · 방어 자산", "amount": "38000", "amount_text": "3만 8천원", "account_alias": "일반" }
+          { "sleeve": "A", "label": "A · 국내 지수 ETF", "amount": "20000", "amount_text": "2만원", "account_alias": "ISA", "account_label": "ISA" },
+          { "sleeve": "B", "label": "B · 해외 지수·금 ETF", "amount": "42000", "amount_text": "4만 2천원", "account_alias": "연금저축", "account_label": "연금저축", "routing_reason_text": "해외 ETF는 연금저축 계좌에서 삽니다(과세 이연)." },
+          { "sleeve": "C", "label": "C · 방어 자산", "amount": "38000", "amount_text": "3만 8천원", "account_alias": "일반", "account_label": "일반 위탁" }
         ],
         "pension_limit_consumed": "720000",
         "pension_limit": {
@@ -42,7 +42,8 @@
             "symbol": "069500",
             "symbol_label": "069500 KODEX 200",
             "sleeve": "A",
-            "account_alias": "연금저축",
+            "account_alias": "ISA",
+            "account_label": "ISA",
             "side": "BUY",
             "side_label": "매수",
             "quantity": 1,
@@ -58,6 +59,7 @@
             "symbol_label": "133690 TIGER 미국나스닥100",
             "sleeve": "B",
             "account_alias": "연금저축",
+            "account_label": "연금저축",
             "side": "BUY",
             "side_label": "매수",
             "quantity": 2,
@@ -73,6 +75,7 @@
             "symbol_label": "411060 ACE KRX금현물",
             "sleeve": "B",
             "account_alias": "연금저축",
+            "account_label": "연금저축",
             "side": "BUY",
             "side_label": "매수",
             "quantity": 1,
@@ -88,6 +91,7 @@
             "symbol_label": "0085P0 ACE 미국10년국채액티브",
             "sleeve": "C",
             "account_alias": "일반",
+            "account_label": "일반 위탁",
             "side": "SELL",
             "side_label": "매도",
             "quantity": 2,

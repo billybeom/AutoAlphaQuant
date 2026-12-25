@@ -12,6 +12,7 @@
 // 🔴 입금 계획의 `fundingSteps` 는 늘 null 이다(D-15 — 입금은 쓸 돈을 스스로 들고 온다 · 조달은 리밸런싱 미리보기 몫).
 // 🔴 🆕 R421(미결 555) — 계좌: A 몫 = ISA(`WhatIfAccounts.isaAlias` · 따로 없으면 일반) · B 몫 = 연금저축 · C 몫과 원화 대기 = 일반.
 //    등록이 원장에 적는 계좌([depositAccountSplit])와 같은 별칭이다 — 화면이 말한 계좌에 그대로 적힌다.
+//    🆕 R425(미결 557) 화면에 그릴 이름은 `accountLabel`(`WhatIfAccounts.labels`)로 따로 싣는다 — 별칭은 바뀌지 않는다.
 // 🔴 계획 id · 계산 시각은 받는다 — 스냅샷 저장·조회·만료 재판정은 E7a2-3 몫이다.
 
 import 'package:decimal/decimal.dart';
@@ -119,18 +120,19 @@ DepositPlan buildDepositPlan(
       : share[SleeveId.a] ?? Decimal.zero;
 
   final List<SleeveAllocation> allocations = <SleeveAllocation>[
-    for (final SleeveId sl in <SleeveId>[SleeveId.a, SleeveId.b, SleeveId.c])
+    for (final (SleeveId sl, String? account) in <(SleeveId, String?)>[
+      (SleeveId.a, isa ?? s.accounts.generalAlias),
+      (SleeveId.b, s.accounts.pensionAlias),
+      (SleeveId.c, s.accounts.generalAlias),
+    ])
       if ((share[sl] ?? Decimal.zero) > Decimal.zero)
         SleeveAllocation(
           sleeve: sl,
           label: cfg.sleeveLabels[sl] ?? sl.wire,
           amount: share[sl]!,
           amountText: wonText(share[sl]!),
-          accountAlias: switch (sl) {
-            SleeveId.b => s.accounts.pensionAlias,
-            SleeveId.a => isa ?? s.accounts.generalAlias,
-            _ => s.accounts.generalAlias,
-          },
+          accountAlias: account,
+          accountLabel: s.accounts.labels[account],
           routingReasonText: switch (sl) {
             SleeveId.b => DepositPlanTexts.routingB,
             SleeveId.a => DepositPlanTexts.routingA,
@@ -160,6 +162,7 @@ DepositPlan buildDepositPlan(
           symbolLabel: cfg.symbolLabels[cfg.parkingSymbol] ?? cfg.parkingSymbol,
           sleeve: SleeveId.b,
           accountAlias: s.accounts.pensionAlias!,
+          accountLabel: s.accounts.labels[s.accounts.pensionAlias],
           side: OrderSide.buy,
           sideLabel: DepositPlanTexts.sideBuy,
           quantity: qty,

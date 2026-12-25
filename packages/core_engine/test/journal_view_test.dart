@@ -138,6 +138,7 @@ JournalFacts _facts({
   bool integrity = false,
   bool recon = false,
   WhatIfConfig? config,
+  DateTime? now,
 }) => JournalFacts(
   runMode: runMode,
   intents: intents,
@@ -148,7 +149,7 @@ JournalFacts _facts({
   notes: <String, JournalNoteFact>{
     for (final JournalNoteFact n in notes) n.journalId: n,
   },
-  nowUtc: _now,
+  nowUtc: now ?? _now,
   kr: _kr,
   accountLabelOf: (String a) => switch (a) {
     'pension' => '연금저축',
@@ -354,6 +355,8 @@ void main() {
 
       test('partial — 3회 체결 · 잔여 · 체결 행 = 체결 1건씩(시간 순)', () {
         final JournalFacts f = _facts(
+          // 🆕 R425 — 부분 체결 = 그날 마감 확인 전의 모습(지나면 «확인 필요» — J-5 시험).
+          now: _t('2026-08-10T06:44:00Z'),
           intents: <JournalIntentFact>[
             _intent(
               'i_0006',
@@ -1279,6 +1282,145 @@ void main() {
         );
       },
     );
+
+    // 🔴 R425(미결 505) — 마감 조회가 실패하거나 폰이 꺼져 있으면 주문은 원장에 SUBMITTED · PARTIAL 로 열린 채 남는다.
+    // 알림이 이 화면을 가리키므로 «확인할 주문이 없습니다»라고 말하면 안 된다.
+    group('🔴 R425 마감에서 결과를 못 받은 열린 주문', () {
+      const String why = '장이 끝난 뒤에도 체결 결과를 확인하지 못했습니다';
+
+      JournalIntentFact open(
+        String status, {
+        List<JournalOrderFact>? orders,
+        List<JournalFillFact> fills = const <JournalFillFact>[],
+        String trade = '2026-08-31',
+      }) => _intent(
+        'i_open',
+        decision: 'D-open@$trade',
+        status: status,
+        strategy: P0sStrategyIds.sleeveA,
+        symbol: '069500',
+        qty: 70,
+        trade: trade,
+        created: '2026-08-30T23:41:00Z',
+        orders:
+            orders ?? <JournalOrderFact>[_order('B-1', '${trade}T00:10:00Z')],
+        fills: fills,
+      );
+
+      test('SUBMITTED · PARTIAL = 카드 · 배지 · «확인 필요» · 까닭 글(빈 문장 없음)', () {
+        for (final (String status, List<JournalFillFact> fills)
+            in <(String, List<JournalFillFact>)>[
+              ('SUBMITTED', const <JournalFillFact>[]),
+              (
+                'PARTIAL',
+                <JournalFillFact>[
+                  _fill(
+                    'X1',
+                    qty: 30,
+                    price: '30000',
+                    commission: '10',
+                    at: '2026-08-31T01:00:00Z',
+                    order: 'B-1',
+                  ),
+                ],
+              ),
+            ]) {
+          final JournalFacts f = _facts(
+            intents: <JournalIntentFact>[open(status, fills: fills)],
+          );
+          final UnknownBoardVm vm = unknownBoardVmOf(f);
+          expect(vm.emptyLabel, isNull, reason: status);
+          expect(vm.nextBatchNoticeText, UnknownBoardTexts.nextBatch);
+          final UnknownResolutionItem it = vm.items.single;
+          expect(it.elapsedText, '발생 08-31 09:10 · 0영업일 경과');
+          expect(it.effectLine, UnknownBoardTexts.effect);
+          expect(it.steps.first.whyLine, why);
+          expect(
+            it.steps.skip(1).map((UnknownResolutionStep s) => s.whyLine),
+            <String>[
+              UnknownBoardTexts.queryPendingWhy,
+              UnknownBoardTexts.brokerConfirmedWhy,
+              UnknownBoardTexts.resolvedWhy,
+            ],
+          );
+          expect(it.entry.status, JournalStatus.unknown);
+          expect(it.entry.statusLabel, '확인 필요');
+          expect(it.entry.statusTone, ChipTone.caution);
+          expect(it.entry.visibility, FillVisibility.awaitingConfirm);
+          expect(it.entry.reasons.single.label, why);
+          final JournalTimelineBadge badge = journalTimelineBadgesOf(f).first;
+          expect(
+            (badge.badgeCode, badge.label),
+            (JournalBadgeCodes.unknownOpen, '확인 중 1건'),
+          );
+          // J-1 · J-2 · J-5 가 같은 행을 같은 말로 그린다.
+          final DecisionDetailVm d = decisionDetailVmOf(f, 'D-open@2026-08-31');
+          expect(d.entry, it.entry);
+          expect(d.pendingNoticeText, isNotNull);
+          final DecisionChainStep fill = d.steps.firstWhere(
+            (DecisionChainStep s) =>
+                s.stageCode == DecisionChainStageCodes.execution,
+          );
+          expect(fill.stateLabel, '확인 중');
+          expect(fill.detailLines, <String>[
+            why,
+            if (fills.isNotEmpty) '1회에 걸쳐 30주 체결',
+          ]);
+          // 남은 수량이 미체결인지는 아직 모른다.
+          expect(d.remainingText, isNull);
+        }
+      });
+
+      test('경계 — 마감 확인 시각(15:45) 전 = 아직 정상 진행 · 그 시각부터 = 카드', () {
+        int cards(DateTime now) => unknownBoardVmOf(
+          _facts(intents: <JournalIntentFact>[open('SUBMITTED')], now: now),
+        ).items.length;
+        expect(cards(_t('2026-08-31T06:44:59Z')), 0);
+        expect(cards(_t('2026-08-31T06:45:00Z')), 1);
+        expect(kKrCloseCheckKst, const Duration(hours: 15, minutes: 45));
+        // 어제 주문이 열린 채 = 오늘 아침에도 카드.
+        expect(
+          unknownBoardVmOf(
+            _facts(
+              intents: <JournalIntentFact>[
+                open('SUBMITTED', trade: '2026-08-28'),
+              ],
+              now: _t('2026-08-30T23:00:00Z'),
+            ),
+          ).items.length,
+          1,
+        );
+      });
+
+      test('아닌 것 — 증권사에 안 나간 주문 · 끝난 주문 = 카드 0 · 글 그대로', () {
+        for (final JournalIntentFact i in <JournalIntentFact>[
+          open('RESERVED', orders: const <JournalOrderFact>[]),
+          open('SUBMITTING', orders: const <JournalOrderFact>[]),
+          open('SUBMITTED', orders: const <JournalOrderFact>[]),
+          open('FILLED'),
+          open('EXPIRED'),
+          open('CANCELLED'),
+          open('REJECTED'),
+        ]) {
+          final JournalFacts f = _facts(intents: <JournalIntentFact>[i]);
+          expect(unknownBoardVmOf(f).items, isEmpty, reason: i.statusWire);
+          expect(unknownBoardVmOf(f).emptyLabel, UnknownBoardTexts.empty);
+          expect(
+            journalTimelineBadgesOf(f).where(
+              (JournalTimelineBadge b) =>
+                  b.badgeCode == JournalBadgeCodes.unknownOpen,
+            ),
+            isEmpty,
+          );
+        }
+        // 정말 UNKNOWN 인 주문의 글은 그대로다.
+        final UnknownResolutionItem u = unknownBoardVmOf(
+          _facts(intents: <JournalIntentFact>[open('UNKNOWN')]),
+        ).items.single;
+        expect(u.steps.first.whyLine, UnknownBoardTexts.recordedWhy);
+        expect(u.entry.reasons.single.label, '증권사 응답이 확인되지 않았습니다');
+      });
+    });
 
     test('임계 경계 — 세션 수 = 임계 - 1 = 강조 아님 · 임계 = 강조 · 주문 전송 없음 = 의도 기록 시각', () {
       // 2026-08-31 기준 세션 9 = 08-18 거래(뒤 08-19 · 20 · 21 · 24 · 25 · 26 · 27 · 28 · 31).

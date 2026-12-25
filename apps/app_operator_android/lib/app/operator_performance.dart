@@ -23,6 +23,7 @@ import 'package:core_engine/core_engine.dart'
         ReportArchiveFacts,
         annualReviewVmOf,
         executionGapResultOf,
+        kstDateText,
         p0sExposureMap,
         reportArchiveVmOf;
 import 'package:data_sync/data_sync.dart'
@@ -51,6 +52,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         ExecutionGapResult,
         GoalPathVm,
         MonthlyReport,
+        NotYetAvailable,
         OperatingMode,
         PerfGranularity,
         PerfMetric,
@@ -60,6 +62,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         RunMode,
         TradeDate;
 
+import 'operator_first_values.dart' show firstEquityWaitText;
 import 'operator_ops_status.dart' show operatorFirstOperatingYear;
 import 'operator_runtime.dart' show OperatorRuntime;
 import 'operator_view.dart' show OperatorView;
@@ -208,6 +211,18 @@ class OperatorPerformanceRepository implements PerformanceRepository {
         noView: () => StateError('열람 게이트: 화면 상태 없음(온보딩 전)'),
       );
 
+  /// 🔴 🆕 R425(미결 553) — 원장이 멀쩡하고 마감 평가가 하나도 없고 첫 평가 시각이 아직 안 왔을 때만 [NotYetAvailable].
+  /// 그 밖은 원천이 전처럼 던진다.
+  void _throwIfBeforeFirstEquity(OperatorView v) {
+    final SqlitePerformanceSource src = _src(v);
+    final DateTime now = _rt.clock.nowUtc();
+    if (src.integrityHidden() || src.equity(kstDateText(now)).isNotEmpty) {
+      return;
+    }
+    final String? wait = firstEquityWaitText(v.db, _rt.calendars, now);
+    if (wait != null) throw NotYetAvailable(wait);
+  }
+
   /// 🆕 E11q-q5c(R226) — `S7-3` 드로다운 맥락(운용 전체 · KR 달력 = 결측 셈) · 임의 구간 = 원천 없음.
   @override
   Future<DrawdownContextVm> drawdownContext({DateRange? range}) async {
@@ -216,6 +231,7 @@ class OperatorPerformanceRepository implements PerformanceRepository {
     }
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('드로다운: 화면 상태 없음(온보딩 전)');
+    _throwIfBeforeFirstEquity(v);
     return _src(v).drawdownContext(
       isSession: (String d) => _rt.calendars.kr.isSession(TradeDate(d)),
     );
@@ -226,6 +242,7 @@ class OperatorPerformanceRepository implements PerformanceRepository {
   Future<ContributionVm> contribution({required DateRange range}) async {
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('기여: 화면 상태 없음(온보딩 전)');
+    _throwIfBeforeFirstEquity(v);
     return _src(v).contribution(range: range);
   }
 

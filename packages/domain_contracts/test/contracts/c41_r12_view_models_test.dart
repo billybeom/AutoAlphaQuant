@@ -382,7 +382,7 @@ void main() {
               '표 밖 별칭',
               '표 밖',
               (Map<String, Object?> p) {
-                drafts(p)[0]['account_alias'] = 'ISA';
+                drafts(p)[0]['account_alias'] = 'DC';
               },
             ),
           ];

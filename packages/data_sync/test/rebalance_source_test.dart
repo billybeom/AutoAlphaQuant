@@ -88,7 +88,7 @@ void main() {
           clock: clock,
           kr: frozenExchangeCalendar(Market.kr),
           runMode: RunMode.simInternal,
-          accountLabels: const <String, String>{},
+          accountLabels: const <String, String>{'isa': 'ISA'},
           hasBody: (String _) => false,
         ),
         activeFlags: () => flags,
@@ -265,6 +265,8 @@ void main() {
         expect(s.accounts.pensionAlias, 'pension');
         expect(s.accounts.generalAlias, 'general');
         expect(s.accounts.isaAlias, 'isa');
+        // 🆕 R425(미결 557) — 화면이 그릴 이름 = 사람 설정의 표시 이름.
+        expect(s.accounts.labels, <String, String>{'isa': 'ISA'});
         expect(s.configHash, _cfg.configHash);
         expect(s.activeFlags, flags);
         expect(s.recovery, isFalse);

@@ -600,6 +600,9 @@ abstract final class FixturePaths {
   /// 연 합산 납입한도 소진 — B 행 없음 · 주문 초안 빈 목록 + `orders_empty_text` · 경고 1.
   static const String m7M7DepositPlanLimit = 'm7/m7_deposit_plan_limit.json';
 
+  /// 🆕 v1.63(미결 557) — 〃 · 입금이 전부 A(ISA)로 가는 판(제안 글 «ISA로») · C 행 · 잔여 없음.
+  static const String m7DepositPlanLimitIsa = 'm7/deposit_plan_limit_isa.json';
+
   /// 실입금 등록 `CommandReceipt` 5행 — 🔴 **한 명령의 갈래**(행 순서 = 뜻):
   /// 0 `REQUESTED` · 1 `EXECUTED` · 2 `EXPIRED` · 3 `HELD_FOR_INTEGRITY` ·
   /// 4 `REJECTED`(`DEPOSIT_PLAN_EXPIRED`). 🆕 v1.11 — 구 `_4` 에 거부 행을 더해 개명(01 §20).
@@ -1501,6 +1504,7 @@ abstract final class FixturePaths {
     m7M7DepositPlanFunding,
     m7M7DepositPlanInputRejected,
     m7M7DepositPlanLimit,
+    m7DepositPlanLimitIsa,
     m7M7DepositRegisterReceipts5,
     m7M7DisclosureGate,
     m7M7DisclosureGateClosed,

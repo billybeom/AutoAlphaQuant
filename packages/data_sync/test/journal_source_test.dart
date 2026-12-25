@@ -478,7 +478,11 @@ void main() {
       () => on(live, RunMode.live).blindReviewCard('none'),
       throwsA(isA<StateError>()),
     );
-    expect(on(live, RunMode.live).badges().single.label, '리뷰 대기 1건');
+    // 🆕 R425 — 8월 11일 주문이 9월까지 열려 있다 = 결과를 확인하지 못한 주문 1건도 함께 센다.
+    expect(
+      on(live, RunMode.live).badges().map((JournalTimelineBadge b) => b.label),
+      <String>['확인 중 1건', '리뷰 대기 1건'],
+    );
     // K24 — 모의 원장(같은 꼴 사실이 있어도) · SIM 인자 = 해당 없음.
     seedMonthly();
     final ListResult<BlindReviewCard> sim = src().blindReviewQueue();

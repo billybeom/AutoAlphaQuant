@@ -23,6 +23,7 @@ WhatIfState _state({
   List<BlockFlag> flags = const <BlockFlag>[],
   String c = '4000000',
   CashCloseTrail? closes,
+  Map<String, Decimal>? prices,
 }) => WhatIfState(
   asOfTradeDate: const TradeDate('2026-08-31'),
   configHash: 'cfg_test',
@@ -37,7 +38,7 @@ WhatIfState _state({
     SleeveId.b: _d('4000000'),
     SleeveId.c: _d(c),
   },
-  prices: <String, Decimal>{'214980': _d('10450')},
+  prices: prices ?? <String, Decimal>{'214980': _d('10450')},
   cashCloses: closes,
 );
 
@@ -93,6 +94,74 @@ void main() {
     store = _Store();
     clock = _Clock(DateTime.utc(2026, 8, 31, 21, 5)); // 한국 2026-09-01 06:05
     api = EngineWhatIfApi(source: source, store: store, clock: clock);
+  });
+
+  group('🔴 R425(미결 553) 첫 시세 전', () {
+    const String wait = '아직 시세가 없습니다(시험 문장)';
+    int asked = 0;
+    EngineWhatIfApi withWait(String? text) => EngineWhatIfApi(
+      source: source,
+      store: store,
+      clock: clock,
+      firstPriceWait: () {
+        asked++;
+        return text;
+      },
+    );
+    setUp(() => asked = 0);
+
+    test('종가 0 ∧ 문장 있음 = 까닭 카드(입금 · 리밸런싱) · 쓰기 0 · 순번 0', () async {
+      source.state = _state(prices: const <String, Decimal>{});
+      final DepositPreviewResult d = await withWait(wait)
+          .simulateDeposit(amountInput: '3000000');
+      expect(d, const DepositPreviewResult(blockedText: wait));
+      expect(
+        await withWait(wait)
+            .previewRebalance(plannedDate: const TradeDate('2026-09-01')),
+        const RebalancePreviewResult(blockedText: wait),
+      );
+      expect((store.saves, store.sequences), (0, 0));
+    });
+
+    test('🔴 종가 0 ∧ 문장 없음(받을 때가 지남 · 모름) = 전처럼 실패 — «아직»이라고 말하지 않는다', () async {
+      source.state = _state(prices: const <String, Decimal>{});
+      await expectLater(
+        withWait(null).simulateDeposit(amountInput: '3000000'),
+        throwsStateError,
+      );
+      await expectLater(
+        api.simulateDeposit(amountInput: '3000000'),
+        throwsStateError,
+      );
+    });
+
+    test('🔴 읽기 실패 · 입력 거부 · 관문 = 그대로(문장을 묻지도 않는다) · 종가가 있으면 묻지 않는다', () async {
+      expect(
+        (await withWait(wait).simulateDeposit(amountInput: '3000000')).plan,
+        isNotNull,
+      );
+      source.state = _state(prices: const <String, Decimal>{});
+      expect(
+        (await withWait(wait).simulateDeposit(amountInput: ''))
+            .inputRejectedText,
+        isNotNull,
+      );
+      source.state = _state(
+        prices: const <String, Decimal>{},
+        flags: <BlockFlag>[_flag(FlagIds.ledgerIntegrity)],
+      );
+      final DepositPreviewResult blocked = await withWait(wait)
+          .simulateDeposit(amountInput: '3000000');
+      expect(blocked.blockedText, isNot(wait));
+      expect(blocked.blockedText, isNotNull);
+      source.fail = StateError('파일 오류');
+      await expectLater(
+        withWait(wait).simulateDeposit(amountInput: '3000000'),
+        throwsStateError,
+      );
+      await expectLater(withWait(wait).previewRebalance(), throwsStateError);
+      expect(asked, 0);
+    });
   });
 
   group('🆕 R416(미결 540) 이미 계좌에 들어온 입금', () {

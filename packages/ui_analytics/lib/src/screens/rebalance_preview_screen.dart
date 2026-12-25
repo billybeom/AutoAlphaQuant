@@ -203,7 +203,7 @@ class _RebalancePreviewScreenState
                                 style: analyticsTitleStyle(context),
                               ),
                               Text(
-                                d.accountAlias,
+                                d.accountLabel ?? d.accountAlias,
                                 style: analyticsQuietStyle(context),
                               ),
                               Wrap(

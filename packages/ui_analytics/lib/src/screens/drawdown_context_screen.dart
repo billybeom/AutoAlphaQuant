@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_not_yet_view.dart';
 import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
@@ -25,8 +26,10 @@ class DrawdownContextScreen extends ConsumerWidget {
 
     return asyncValue.when(
       loading: _buildSkeletonLoader,
-      error: (err, stack) =>
-          _buildErrorState(context, ref, asyncValue.valueOrNull?.asOf.label),
+      // 🔴 R425(미결 553) — 아직 값이 없음만 문장으로 · 그 밖의 실패는 전처럼 «다시 시도».
+      error: (err, stack) => err is NotYetAvailable
+          ? AnalyticsNotYetView(text: err.text)
+          : _buildErrorState(context, ref, asyncValue.valueOrNull?.asOf.label),
       data: (vm) => _buildContent(context, ref, vm, activeFlags),
     );
   }
