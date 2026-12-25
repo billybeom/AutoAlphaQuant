@@ -193,28 +193,20 @@ _exceptions = <String, (String, String, String)>{
 
 /// 실전 장부의 값에 «모의 · 가상 · 등록 전 · 연결 안 됨 · 연결 전 · 자동 주문 중»이 남는 자리(창구 · 글자) → 까닭.
 ///
-/// 🔴 «미결 551 · 552» 줄은 틀린 말이다 — 고치면 이 시험이 빨개진다 → 줄을 지운다.
+/// 🆕 R423 — «미결 551 · 552» 줄은 고쳐서 지웠다(남은 줄 = 맞는 말).
 final Map<String, Map<String, String>> _leftovers =
     <String, Map<String, String>>{
       'SettingsRepository.watchAccountMapping': <String, String>{
-        '등록 전': '🔴 미결 551 — 실전 키 세 벌이 등록 · 검증돼 있다',
-        '실전 키 등록 전: 잔고를 확인할 수 없습니다': '🔴 미결 551',
         '모의투자': '모의 계좌 행',
         '모의 01': '모의 계좌 행',
         '모의 서버 잔고 확인 12-23 12:46': '모의 계좌 행',
       },
-      'OpsStatusRepository.watchConnections': <String, String>{
-        '증권사 연결(모의투자)': '🔴 미결 551 — 실전 키를 보지 않는다',
-        '연결 안 됨': '🔴 미결 551 — 원격 사본 · 기록 저장소 행이 늘 이 말',
-        '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)': '🔴 미결 551',
-        '기록 저장소 · 접근 토큰 등록 전': '🔴 미결 551',
-      },
       'SettingsRepository.watchHome': <String, String>{
-        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '🔴 미결 552 — 관찰 중에도 이 말',
-        '실전 · 자동 주문 중': '🔴 미결 552 — 관찰 중에도 이 말',
+        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
+        '실전 · 자동 주문 중': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
       },
       'SettingsRepository.watchOperations': <String, String>{
-        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '🔴 미결 552 — 관찰 중에도 이 말',
+        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
       },
       'SettingsRepository.watchCredentials': <String, String>{
         '모의투자': '모의 키 카드',
@@ -282,6 +274,7 @@ Future<({List<_Snap> live, List<_Snap> sim})> _build() async {
   final SweepPhone p = SweepPhone(_ops, _human, kst(2026, 12, 23, 12, 46));
   await p.registerPaperKey();
   p.recordPaperCheck();
+  p.recordOutsideChecks();
   await p.open();
   sim.add((name: '0 개시 직후', dir: p.copyLedger(), at: p.clock.now));
   p.clock.now = kst(2026, 12, 23, 13, 0);
@@ -353,6 +346,7 @@ class _App {
     await p.wake();
     if (live) p.claimLease();
     await p.archive();
+    await p.storeOutside();
     expect(
       p.rt.view.value!.flags.runMode,
       live ? RunMode.live : RunMode.simInternal,
@@ -932,10 +926,52 @@ void main() {
       for (final MapEntry<String, Map<String, String>> e in _leftovers.entries)
         e.key: e.value.keys.toSet(),
     });
-    // 🔴 미결 552 — 관찰 중(주문을 내지 않는다)에도 상태 칩은 «자동 주문 중».
-    final Object? ops = live['SettingsRepository.watchOperations']![1].value;
-    expect(_strings(ops), contains('실전 · 관찰 중'));
-    expect(_strings(ops), contains('실전 · 자동 주문 중 · 계산 검사 판정 보류'));
+    // 🔴 미결 552(R423) — 관찰 중(첫 · 둘째 때 — 주문을 내지 않는다) = 칩 · 모드 칸 · 설정 카드 모두 «관찰 중» · 승격 뒤 = «자동 주문 중».
+    for (final String m in <String>['watchHome', 'watchOperations']) {
+      final List<_Got> g = live['SettingsRepository.$m']!;
+      for (int i = 0; i < g.length; i++) {
+        final Set<String> said = _strings(g[i].value).toSet();
+        expect(
+          (
+            said.contains('실전 · 관찰 중 · 계산 검사 판정 보류'),
+            said.contains('실전 · 관찰 중'),
+            said.any((String s) => s.contains('자동 주문 중')),
+          ),
+          i < 2 ? (true, true, false) : (false, false, true),
+          reason: '$m ${i + 1}번째 때',
+        );
+      }
+    }
+    // 🔴 미결 551(R423) — 여섯 때 모두: 실전 계좌 셋 = 가린 번호 + 확인 시각 · 연결 세 줄 = 정상 · 연결됨 · 연결됨.
+    for (final _Got g in live['SettingsRepository.watchAccountMapping']!) {
+      final AccountMappingVm vm = AccountMappingVm.fromJson(
+        g.value! as Map<String, Object?>,
+      );
+      final List<AccountRow> real = vm.accounts
+          .where((AccountRow a) => a.kindLabel != '모의 01')
+          .toList();
+      expect(real, hasLength(3));
+      for (final AccountRow a in real) {
+        expect(a.maskedNumberText, startsWith('****'));
+        expect(a.checkText, startsWith('실전 서버 잔고 확인 01-22 '));
+      }
+    }
+    for (final _Got g in live['OpsStatusRepository.watchConnections']!) {
+      final ConnectionsVm vm = ConnectionsVm.fromJson(
+        g.value! as Map<String, Object?>,
+      );
+      expect(
+        vm.rows
+            .take(3)
+            .map((ConnectionRow r) => (r.label, r.statusLabel))
+            .toList(),
+        <(String, String)>[
+          ('증권사 연결(실전)', '정상'),
+          ('원격 사본(Supabase)', '연결됨'),
+          ('기록 저장소(GitHub)', '연결됨'),
+        ],
+      );
+    }
   }, timeout: _long);
 
   test('④ 뷰어로 보내기 — 여섯 때 모두 모든 표가 나간다', () async {

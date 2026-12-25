@@ -89,6 +89,7 @@ OperationsFacts _facts({
   String? next = '오늘 18:30 국내 시세 받기',
   bool canSwitch = false,
   bool canPromote = false,
+  bool? dryRun,
 }) => OperationsFacts(
   runMode: run,
   operatingMode: op,
@@ -103,6 +104,7 @@ OperationsFacts _facts({
   trust: _trust,
   canRequestSwitch: canSwitch,
   canPromote: canPromote,
+  dryRun: dryRun,
   nowUtc: _now,
 );
 
@@ -251,6 +253,45 @@ void main() {
         );
       },
     );
+
+    test('🔴 R423(미결 552) — 한 화면의 칩과 모드 칸이 같은 말: 관찰 중 · 실제 주문 · 관찰 판정을 못 해도 모드 행이 말한다', () {
+      (String, String) words(OperationsVm vm) =>
+          (vm.statusChip.label, vm.mode.label);
+      expect(
+        words(
+          operationsVmOf(
+            _facts(run: RunMode.live, observation: _observe(promotable: false)),
+          ),
+        ),
+        ('실전 · 관찰 중 · 계산 검사 판정 보류', '실전 · 관찰 중'),
+      );
+      expect(
+        words(
+          operationsVmOf(
+            _facts(
+              run: RunMode.live,
+              observation: LiveObservationReport.notObserving,
+              dryRun: false,
+            ),
+          ),
+        ),
+        ('실전 · 자동 주문 중 · 계산 검사 판정 보류', '실전 · 자동 주문'),
+      );
+      // 관찰 일수 설정을 못 읽음(판정 없음) — 모드 행이 관찰이면 그 말은 남는다 · 진행 칸은 없다.
+      final OperationsVm noReport = operationsVmOf(
+        _facts(run: RunMode.live, dryRun: true),
+      );
+      expect(words(noReport), ('실전 · 관찰 중 · 계산 검사 판정 보류', '실전 · 관찰 중'));
+      expect(
+        (noReport.mode.level, noReport.mode.observation),
+        (UiLevel.watch, null),
+      );
+      expect(noReport.statusChip.promotionLabel, isNull);
+      // 둘 다 모름 = «자동 주문»이라 하지 않는다 · 정상 색도 아니다.
+      final OperationsVm unknown = operationsVmOf(_facts(run: RunMode.live));
+      expect(words(unknown), ('실전 · 자동 매매 · 계산 검사 판정 보류', '실전 · 자동 매매'));
+      expect(unknown.mode.level, UiLevel.watch);
+    });
 
     test('🔴 hold = 짝 문장(표본 live_hold_keys) · 모드 WATCH · 엔진 줄 = 배치 멈춤 · 모르는 코드 = ArgumentError', () {
       final OperationsVm f = _fixture('live_hold_keys');

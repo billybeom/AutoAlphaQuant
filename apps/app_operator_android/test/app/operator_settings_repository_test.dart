@@ -981,6 +981,86 @@ void main() {
     );
   });
 
+  test('🔴 R423(미결 551 ⓐ) — S03 실전 계좌 = 금고의 그 키 세트 + 화면 원장의 조회 검증 기록 · 기록이 바뀌면 다시 낸다 · 금고를 못 열면 오류', () async {
+    const Map<String, String> byAlias = <String, String>{
+      P0sStrategyIds.sleeveA: 'isa',
+      P0sStrategyIds.sleeveB: 'pension',
+      P0sStrategyIds.sleeveC: 'general',
+      P0sStrategyIds.pot: 'isa',
+    };
+    final Database live = writeLiveMode(tempLedgerDir(), clock);
+    addTearDown(live.close);
+    writeLiveOpening(
+      live,
+      clock,
+      P0sOpsConfig.of(
+        P0sHumanInputs(aSymbol: '999990', accountByStrategy: byAlias),
+      ),
+    );
+    rt.view.value = viewOf(live, run: RunMode.live);
+    void check(String kind, String ref, {bool passed = true}) =>
+        SqliteCredentialRegistry(live, clock: clock).recordVerification(
+          alias: ref.replaceAll('.', '_'),
+          kind: kind,
+          keystoreRef: ref,
+          passed: passed,
+        );
+    for (final (KisKeySet set, String no, String product)
+        in <(KisKeySet, String, String)>[
+          (KisKeySet.live, '60000011', '01'),
+          (KisKeySet.isa, '60000022', '01'),
+          (KisKeySet.pension, '60000033', '22'),
+        ]) {
+      await storeKisCredentials(
+        vault,
+        set,
+        KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: 'PSTESTAPPKEY0000000000001',
+          appSecret: 'TESTSECRETVALUEabcdefghijklmnop9876',
+          accountNo: no,
+          productCode: product,
+        ),
+      );
+    }
+    check(CredentialKindCodes.kisLive, 'kis.live');
+    check(CredentialKindCodes.kisIsa, 'kis.isa');
+    final List<AccountMappingVm> got = <AccountMappingVm>[];
+    final List<Object> errors = <Object>[];
+    final StreamSubscription<AccountMappingVm> sub = OperatorSettingsRepository(
+      rt,
+    ).watchAccountMapping().listen(got.add, onError: errors.add);
+    addTearDown(sub.cancel);
+    await until(() => got.isNotEmpty);
+    List<(String, String, String?, UiLevel)> rows() =>
+        <(String, String, String?, UiLevel)>[
+          for (final AccountRow a in got.last.accounts.take(3))
+            (a.label, a.maskedNumberText, a.checkText, a.level),
+        ];
+    expect(rows(), <(String, String, String?, UiLevel)>[
+      ('isa', '****0022', '실전 서버 잔고 확인 12-01 09:00', UiLevel.ok),
+      ('pension', '****0033', '실전 서버 잔고 확인 기록 없음', UiLevel.watch),
+      ('general', '****0011', '실전 서버 잔고 확인 12-01 09:00', UiLevel.ok),
+    ]);
+    expect('${got.last.toJson()}', isNot(contains('600000')));
+    clock.now = clock.now.add(const Duration(minutes: 5));
+    check(CredentialKindCodes.kisPension, 'kis.pension', passed: false);
+    await until(() => got.length > 1);
+    expect(rows()[1], (
+      'pension',
+      '****0033',
+      '실전 서버 잔고 확인 실패 12-01 09:05',
+      UiLevel.act,
+    ));
+    expect(errors, isEmpty);
+    // 금고를 못 열면 «등록 전»으로 지어내지 않는다(R262).
+    vault.failReadsOf.add('kis.isa.app_key');
+    await expectLater(
+      OperatorSettingsRepository(rt).accountMapping(),
+      throwsA(isA<SecretVaultError>()),
+    );
+  });
+
   test('🔴 S04 — 화면 상태 없음(온보딩 전) = 오류 · 값 0', () async {
     final OperatorSettingsRepository r = OperatorSettingsRepository(rt);
     await expectLater(r.allocationEditor(), throwsA(isA<StateError>()));
