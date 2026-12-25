@@ -4,7 +4,7 @@
 //    `WhatIfState.pensionUsedThisYear`)가 [SqliteDepositLedger.cashRows] 를 그 함수에 넘긴다(둘이 다르면 미리보기와
 //    등록이 서로 다른 한도를 본다).
 // 🔴 앵커 = 계획 ↔ 결정 ↔ 현금 행: `plan_snapshot.consumed_by_decision_id` = `decision_log.decision_id` 이고
-//    현금 행은 `{decision_id}-PENSION|GENERAL`(R12). 등록 안 된 계획은 빈 목록이다.
+//    현금 행은 `{decision_id}-PENSION|ISA|GENERAL`(R12 · 🆕 R421 ISA). 등록 안 된 계획은 빈 목록이다.
 // 🔵 금액(REAL → 원)·열거값 해석은 core_engine 의 `fromColumns` 가 한다 — 이 패키지는 금액 타입을 직접 다루지 않는다
 //    (01 §1-1 허용 목록 = `sqlite3`).
 
