@@ -180,16 +180,14 @@ void main() {
       clock = FakeClock(DateTime.now().toUtc());
       armed = <List<String>>[];
       install((MethodCall c) async {
-        if (c.method == 'arm') {
-          armed.add(<String>[
-            for (final Object? i
-                in (c.arguments as Map<Object?, Object?>)['items']!
-                    as List<Object?>)
-              (i! as Map<Object?, Object?>)['tag']! as String,
-          ]);
-          return true;
-        }
-        return null;
+        if (c.method != 'arm') return null;
+        armed.add(<String>[
+          for (final Object? i
+              in (c.arguments as Map<Object?, Object?>)['items']!
+                  as List<Object?>)
+            (i! as Map<Object?, Object?>)['tag']! as String,
+        ]);
+        return true;
       });
     });
     tearDown(() => install(null));
