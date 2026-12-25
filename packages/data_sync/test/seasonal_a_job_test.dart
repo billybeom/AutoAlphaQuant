@@ -875,6 +875,13 @@ void main() {
       expect(potCashFlowsSinceLiquidation(db), hasLength(1));
     });
 
+    test('POT 현금 — 제때 한 판정이라도 미루기(POT 를 팔지 않는다)면 새로 세지 않는다', () async {
+      await autumn(up: false);
+      expect((await job().run(d1)).outcome, SeasonalAOutcome.defer);
+      potFills();
+      expect(potCashFlowsSinceLiquidation(db), hasLength(2));
+    });
+
     test('마지막 날 주문 때 알아챈 진입 = 골라도 낼 회차가 없다 → 카드를 만들지 않고 말만 한다', () async {
       await autumn();
       final SeasonalAReport r = await missed(d3);
