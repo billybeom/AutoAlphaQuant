@@ -430,6 +430,7 @@ export 'src/onboarding/biometric_sign.dart'
 export 'src/onboarding/credential_list.dart'
     show
         LiveCredentialFacts,
+        LiveCredentialStatus,
         LiveCredentialTexts,
         PaperCredentialFacts,
         credentialListVmOf,
@@ -499,6 +500,7 @@ export 'src/onboarding/survival_probe.dart'
 export 'src/ops/account_mapping.dart'
     show
         AccountMappingFacts,
+        LiveAccountFacts,
         PaperAccountFacts,
         accountMappingVmOf,
         kAccountMappingStaleAfter,
@@ -591,9 +593,12 @@ export 'src/ops/connections.dart'
         ConnectionStatusCodes,
         ConnectionsFacts,
         HealthchecksReach,
+        LinkCheckFacts,
         connectionAgoText,
         connectionHealthchecksRowOf,
         connectionKisRowOf,
+        connectionLinkRowOf,
+        connectionLiveKisRowOf,
         connectionsVmOf,
         kConnectionsStaleAfter;
 // 🆕 E11j — 월 납입 운영값(M3-6 엔진 몫 · 설계 13 §8 R54).

@@ -129,6 +129,7 @@ class SettingsHomeFacts {
     this.contribution,
     this.trustedNowUtc,
     this.promotionLabel,
+    this.observing,
     this.ruleChange,
   });
 
@@ -137,6 +138,9 @@ class SettingsHomeFacts {
 
   /// 🆕 E11q-s05(R252) — 실전 관찰 칩 문구(관찰 중일 때만 · `S05` 와 같은 값 · 없으면 null).
   final String? promotionLabel;
+
+  /// 🆕 R423(미결 552) — 실전 관찰 중인가(실전 장부의 모드 행 · 모의 · 못 읽음 = null).
+  final bool? observing;
 
   /// 🆕 R168 — 신뢰 시각(12월 연간 리뷰 카드 · 모르면 null = 카드 부재).
   final DateTime? trustedNowUtc;
@@ -165,19 +169,27 @@ String _two(int n) => n.toString().padLeft(2, '0');
 /// 🆕 v1.51(01 §59 · K486) 이름 = 계약 `RunModeText`(두 벌 → 한 벌 · 뷰어 «운영 폰 실행 모드» 줄과 같은 글자).
 String _runLabel(RunMode m) => RunModeText.nameOf(m);
 
-String _operatingLabel(RunMode r, OperatingMode m) => switch (m) {
-  OperatingMode.autoTrade => r == RunMode.live ? '자동 주문 중' : '자동 매매',
-  OperatingMode.advisory => '투자 안내',
-};
+/// 🆕 R423(미결 552) 실전 관찰 중에는 주문을 내지 않는다 → «관찰 중»(S05 모드 칸 · 표본 `operations_live_observe` 와 같은 글자) ·
+/// «자동 주문 중» = 관찰이 아닌 것을 알 때만 · 모름([observing] null) = 운영 방식 이름만.
+String _operatingLabel(RunMode r, OperatingMode m, bool? observing) {
+  if (r == RunMode.live && (observing ?? false)) return '관찰 중';
+  return switch (m) {
+    OperatingMode.autoTrade =>
+      r == RunMode.live && observing == false ? '자동 주문 중' : '자동 매매',
+    OperatingMode.advisory => '투자 안내',
+  };
+}
 
 /// 상태 칩 — 실행 모드 × 운영 방식 · 🆕 E11q-s05(R252) [promotionLabel] = 실전 관찰 판정의 칩 문구(관찰 중일 때만 ·
-/// `S01` · `S05` 가 같은 값을 넘긴다 — v1.18 K-o 생산 하나).
+/// `S01` · `S05` 가 같은 값을 넘긴다 — v1.18 K-o 생산 하나) · 🆕 R423 [observing] = 실전 관찰 중인가(모름 = null).
 EngineStatusChip settingsStatusChipOf(
   RunMode run,
   OperatingMode op, {
+  bool? observing,
   String? promotionLabel,
 }) {
-  final String head = '${_runLabel(run)} · ${_operatingLabel(run, op)}';
+  final String head =
+      '${_runLabel(run)} · ${_operatingLabel(run, op, observing)}';
   return run == RunMode.live
       ? EngineStatusChip(
           label: '$head · 계산 검사 판정 보류',
@@ -187,9 +199,13 @@ EngineStatusChip settingsStatusChipOf(
       : EngineStatusChip(label: head, level: UiLevel.info);
 }
 
-/// 운용 관리 카드 한 줄(모의/실전 · 운영 방식).
-String settingsOperationsLabelOf(RunMode run, OperatingMode op) =>
-    '${run == RunMode.live ? '실전' : '모의'} · ${_operatingLabel(run, op)}';
+/// 운용 관리 카드 한 줄(모의/실전 · 운영 방식 · 🆕 R423 실전 관찰).
+String settingsOperationsLabelOf(
+  RunMode run,
+  OperatingMode op, {
+  bool? observing,
+}) =>
+    '${run == RunMode.live ? '실전' : '모의'} · ${_operatingLabel(run, op, observing)}';
 
 int _rank(UiLevel l) => switch (l) {
   UiLevel.info => 0,
@@ -323,6 +339,7 @@ SettingsHomeVm settingsHomeVmOf(
                 statusLabel: settingsOperationsLabelOf(
                   f.runMode,
                   f.operatingMode,
+                  observing: f.observing,
                 ),
                 route: link(AppRoutes.settingsOperations),
               ),
@@ -406,6 +423,7 @@ SettingsHomeVm settingsHomeVmOf(
     statusChip: settingsStatusChipOf(
       f.runMode,
       f.operatingMode,
+      observing: f.observing,
       promotionLabel: f.promotionLabel,
     ),
     annualReviewLink: annualReviewHomeLinkOf(

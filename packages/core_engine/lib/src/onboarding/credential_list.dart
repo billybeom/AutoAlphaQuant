@@ -60,6 +60,21 @@ class PaperCredentialFacts {
   final String? lastFailureCode;
 }
 
+/// 🆕 R423(미결 551) — 실전 키 세트의 지금 상태 — S02 카드 · S03 계좌 줄 · S07 증권사 줄이 이 판정 하나를 쓴다.
+enum LiveCredentialStatus {
+  /// 마지막 조회 검증이 거절됐다.
+  rejected,
+
+  /// 이 폰에 저장돼 있고 마지막 조회 검증이 통과했다.
+  verified,
+
+  /// 이 폰에 저장돼 있으나 통과 · 거절 기록이 없다.
+  unverified,
+
+  /// 이 폰에 저장된 키가 없다(통과 기록만 남아 있어도).
+  notRegistered,
+}
+
 /// 🆕 R196 — 실전 키 세트 사실(값 0).
 class LiveCredentialFacts {
   /// 사실을 만든다 — [kind] = `KIS_LIVE` · `KIS_ISA` · 🆕 R387 `KIS_PENSION`.
@@ -77,6 +92,18 @@ class LiveCredentialFacts {
 
   /// 마지막 조회 검증 기록(`credential_registry` · 없음 = null).
   final CredentialHealthRecord? record;
+
+  /// 🆕 R423 — 지금 상태.
+  LiveCredentialStatus get status {
+    final String? h = record?.health;
+    if (h == CredentialHealthCodes.invalid) {
+      return LiveCredentialStatus.rejected;
+    }
+    if (!stored) return LiveCredentialStatus.notRegistered;
+    return h == CredentialHealthCodes.ok
+        ? LiveCredentialStatus.verified
+        : LiveCredentialStatus.unverified;
+  }
 }
 
 /// 🆕 R196 — 실전 세트 카드 글자(표본 `m9/credentials*` 그대로).
@@ -200,10 +227,10 @@ CredentialCardVm _liveCard(
   required RunMode runMode,
   required OperatingMode? operatingMode,
 }) {
-  final String? h = f.record?.health;
-  final bool failed = h == CredentialHealthCodes.invalid;
-  final bool ok = f.stored && h == CredentialHealthCodes.ok;
-  final bool unknown = f.stored && !failed && !ok;
+  final LiveCredentialStatus status = f.status;
+  final bool failed = status == LiveCredentialStatus.rejected;
+  final bool ok = status == LiveCredentialStatus.verified;
+  final bool unknown = status == LiveCredentialStatus.unverified;
   final bool sim = runMode.isSim;
   final bool advisory = operatingMode == OperatingMode.advisory;
   final (String code, String label) = failed
@@ -225,7 +252,8 @@ CredentialCardVm _liveCard(
       ? UiLevel.info
       : UiLevel.act;
   final DateTime? at = f.record?.lastVerifiedAtUtc;
-  final String? last = at == null || !(failed || h == CredentialHealthCodes.ok)
+  final String? last =
+      at == null || !(failed || f.record?.health == CredentialHealthCodes.ok)
       ? null
       : failed
       ? '마지막 검증 ${_kstShort(at)} · 거절(${OnboardingResultCodes.credentialRejected})'

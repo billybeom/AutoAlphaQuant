@@ -39,11 +39,19 @@ ConnectionsVm _vm({
   HealthchecksReach reach = HealthchecksReach.read,
   List<RemoteCheck>? checks,
   RunMode run = RunMode.simInternal,
+  OperatingMode? op = OperatingMode.autoTrade,
+  List<LiveCredentialFacts> live = const <LiveCredentialFacts>[],
+  LinkCheckFacts supabase = const LinkCheckFacts(stored: false),
+  LinkCheckFacts github = const LinkCheckFacts(stored: false),
   bool Function(String) hasBody = _all,
 }) => connectionsVmOf(
   ConnectionsFacts(
     runMode: run,
+    operatingMode: op,
     kis: kis ?? _kis(),
+    live: live,
+    supabase: supabase,
+    github: github,
     healthchecks: reach,
     checks:
         checks ??
@@ -184,6 +192,257 @@ void main() {
       expect(g.detailLine, '기록 저장소 · 접근 토큰 등록 전');
     },
   );
+
+  group('🔴 R423(미결 551 ⓑ) — 실전의 증권사 줄 = 실전 키 세 벌(모의 키를 보지 않는다)', () {
+    LiveCredentialFacts key(
+      String kind, {
+      bool stored = true,
+      String? health = CredentialHealthCodes.ok,
+      DateTime? at,
+    }) => LiveCredentialFacts(
+      kind: kind,
+      stored: stored,
+      record: health == null
+          ? null
+          : CredentialHealthRecord(
+              kind: kind,
+              health: health,
+              lastVerifiedAtUtc: at ?? DateTime.utc(2026, 11, 30, 23, 46),
+            ),
+    );
+    ConnectionRow of(
+      List<LiveCredentialFacts> live, {
+      OperatingMode op = OperatingMode.autoTrade,
+    }) => _row(
+      _vm(run: RunMode.live, op: op, live: live),
+      ConnectionTargetCodes.brokerKis,
+    );
+    const String a = CredentialKindCodes.kisLive;
+    const String b = CredentialKindCodes.kisIsa;
+    const String c = CredentialKindCodes.kisPension;
+
+    test('셋 다 통과 = 정상 · 시각 = 가장 오래된 확인 · 한 줄(대상은 하나씩) · 모의 줄은 모의에서만', () {
+      final List<LiveCredentialFacts> three = <LiveCredentialFacts>[
+        key(a),
+        key(b, at: DateTime.utc(2026, 11, 29, 23, 40)),
+        key(c),
+      ];
+      final ConnectionRow r = of(three);
+      expect(
+        (r.label, r.statusCode, r.statusLabel, r.lastOkText, r.level, r.route),
+        (
+          '증권사 연결(실전)',
+          'OK',
+          '정상',
+          '11-30 08:40 검증 통과',
+          UiLevel.ok,
+          AppRoutes.settingsCredentials,
+        ),
+      );
+      expect(r.detailLine, '실전 키 3벌 모두 통과. 시각은 가장 오래된 확인입니다');
+      final ConnectionRow sim = _row(
+        _vm(live: three),
+        ConnectionTargetCodes.brokerKis,
+      );
+      expect(
+        (sim.label, sim.lastOkText),
+        ('증권사 연결(모의투자)', '12-01 08:42 검증 통과'),
+      );
+    });
+
+    test('하나라도 거절 = 검증 실패 ACT · 어느 키인지 · 시각', () {
+      final ConnectionRow r = of(<LiveCredentialFacts>[
+        key(a),
+        key(b, health: CredentialHealthCodes.invalid),
+        key(c, stored: false, health: null),
+      ]);
+      expect(
+        (r.statusCode, r.statusLabel, r.lastOkText, r.level, r.detailLine),
+        (
+          'FAILED',
+          '검증 실패',
+          '실전 키 3벌 중 1벌 통과',
+          UiLevel.act,
+          'ISA 중개형: 12-01 08:46 검증 거절',
+        ),
+      );
+    });
+
+    test(
+      '빠진 키 = 미등록 ACT(투자 안내 = INFO) · 통과 기록만 남은 새 폰도 미등록 · 하나도 없음 = 연결 안 됨',
+      () {
+        final List<LiveCredentialFacts> some = <LiveCredentialFacts>[
+          key(a),
+          key(b, stored: false),
+          key(c, stored: false, health: null),
+        ];
+        final ConnectionRow r = of(some);
+        expect(
+          (r.statusCode, r.statusLabel, r.lastOkText, r.level, r.detailLine),
+          (
+            'NOT_SET',
+            '일부 미등록',
+            '실전 키 3벌 중 1벌 통과',
+            UiLevel.act,
+            '미등록: ISA 중개형, 연금저축 22 · 개인연금',
+          ),
+        );
+        expect(of(some, op: OperatingMode.advisory).level, UiLevel.info);
+        final ConnectionRow none = of(<LiveCredentialFacts>[
+          for (final String k in <String>[a, b, c])
+            key(k, stored: false, health: null),
+        ]);
+        expect(
+          (none.statusLabel, none.lastOkText, none.level),
+          ('연결 안 됨', '이 폰에 실전 키 없음', UiLevel.act),
+        );
+        // 사실을 받지 못한 조립도 «정상»이 되지 않는다.
+        expect(of(const <LiveCredentialFacts>[]).statusCode, 'NOT_SET');
+      },
+    );
+
+    test('저장됐지만 기록 없음 = «검증 기록 없음» WATCH · 통과인데 시각 모름 = 시각만 모른다고', () {
+      final ConnectionRow r = of(<LiveCredentialFacts>[
+        key(a),
+        key(b, health: null),
+        key(c, health: CredentialHealthCodes.unknown),
+      ]);
+      expect(
+        (r.statusCode, r.statusLabel, r.lastOkText, r.level, r.detailLine),
+        (
+          'UNVERIFIED',
+          '검증 기록 없음',
+          '실전 키 3벌 중 1벌 통과',
+          UiLevel.watch,
+          '검증 기록 없음: ISA 중개형, 연금저축 22 · 개인연금',
+        ),
+      );
+      expect(
+        of(<LiveCredentialFacts>[
+          key(a),
+          const LiveCredentialFacts(
+            kind: b,
+            stored: true,
+            record: CredentialHealthRecord(
+              kind: b,
+              health: CredentialHealthCodes.ok,
+              lastVerifiedAtUtc: null,
+            ),
+          ),
+        ]).lastOkText,
+        '검증 시각 모름',
+      );
+    });
+  });
+
+  group('🔴 R423(미결 551 ⓒ) — 원격 사본 · 기록 저장소 = 온보딩 확인 기록 + 이 폰의 저장 여부', () {
+    final DateTime at = DateTime.utc(2026, 11, 30, 4, 10); // 11-30 13:10 KST
+    LinkCheckFacts link({
+      bool stored = true,
+      StepState? state = StepState.verified,
+      String? code,
+      DateTime? until,
+    }) => LinkCheckFacts(
+      stored: stored,
+      lastState: state,
+      lastAtUtc: state == null ? null : at,
+      lastFailureCode: code,
+      validUntilUtc: until,
+    );
+    (ConnectionRow, ConnectionRow) both(LinkCheckFacts f) {
+      final ConnectionsVm vm = _vm(supabase: f, github: f);
+      return (
+        _row(vm, ConnectionTargetCodes.supabase),
+        _row(vm, ConnectionTargetCodes.githubArchive),
+      );
+    }
+
+    test('확인 통과 + 저장 = «연결됨» · 확인한 시각(«지금 정상»이라 하지 않는다) · 모의 · 실전 같음', () {
+      final (ConnectionRow s, ConnectionRow g) = both(link());
+      for (final ConnectionRow r in <ConnectionRow>[s, g]) {
+        expect(
+          (r.statusCode, r.statusLabel, r.lastOkText, r.detailLine, r.level),
+          ('OK', '연결됨', '11-30 13:10 확인 통과', null, UiLevel.ok),
+          reason: r.label,
+        );
+      }
+      expect((s.label, g.label), ('원격 사본(Supabase)', '기록 저장소(GitHub)'));
+      expect(
+        _row(
+          _vm(run: RunMode.live, supabase: link()),
+          ConnectionTargetCodes.supabase,
+        ).statusLabel,
+        '연결됨',
+      );
+    });
+
+    test('토큰 만료일 = 상세 한 줄 · 지났으면 «토큰 만료» ACT(연결됨이라 하지 않는다)', () {
+      final ConnectionRow ok = _row(
+        _vm(github: link(until: DateTime.utc(2027, 2, 28, 3))),
+        ConnectionTargetCodes.githubArchive,
+      );
+      expect((ok.statusLabel, ok.detailLine), ('연결됨', '접근 토큰 만료 2027-02-28'));
+      // 만료 순간부터 만료다.
+      final ConnectionRow over = _row(
+        _vm(github: link(until: _now)),
+        ConnectionTargetCodes.githubArchive,
+      );
+      expect(
+        (over.statusCode, over.statusLabel, over.level, over.detailLine),
+        ('FAILED', '토큰 만료', UiLevel.act, '접근 토큰 만료 2026-12-01'),
+      );
+    });
+
+    test('저장됐지만 확인 기록 없음(새 폰) · 진행 중 = «확인 전» WATCH', () {
+      for (final LinkCheckFacts f in <LinkCheckFacts>[
+        link(state: null),
+        link(state: StepState.inProgress),
+        link(stored: false, state: StepState.inProgress),
+      ]) {
+        final (ConnectionRow s, ConnectionRow g) = both(f);
+        for (final ConnectionRow r in <ConnectionRow>[s, g]) {
+          expect(
+            (r.statusCode, r.statusLabel, r.lastOkText, r.level),
+            ('UNVERIFIED', '확인 전', '확인 통과 기록 없음', UiLevel.watch),
+            reason: r.label,
+          );
+        }
+      }
+    });
+
+    test('거절 기록 = «확인 실패» ACT · 시각 · 코드', () {
+      final (ConnectionRow _, ConnectionRow g) = both(
+        link(stored: false, state: StepState.failed, code: 'TOKEN_REJECTED'),
+      );
+      expect(
+        (g.statusCode, g.statusLabel, g.lastOkText, g.level, g.detailLine),
+        (
+          'FAILED',
+          '확인 실패',
+          '확인 통과 기록 없음',
+          UiLevel.act,
+          '11-30 13:10 확인 거절(TOKEN_REJECTED)',
+        ),
+      );
+    });
+
+    test('통과 기록은 있는데 이 폰에 저장된 값이 없음 = «연결 안 됨» WATCH(연결됨이라 하지 않는다)', () {
+      final (ConnectionRow s, ConnectionRow g) = both(link(stored: false));
+      for (final ConnectionRow r in <ConnectionRow>[s, g]) {
+        expect(
+          (r.statusCode, r.statusLabel, r.lastOkText, r.detailLine, r.level),
+          (
+            'NOT_SET',
+            '연결 안 됨',
+            '11-30 13:10 확인 통과',
+            '이 폰에 저장된 연결 정보가 없습니다',
+            UiLevel.watch,
+          ),
+          reason: r.label,
+        );
+      }
+    });
+  });
 
   test('🔴 생존 신호 — 연결 전 INFO · 읽지 못함 WATCH · 체크 0 WATCH(조치가 다르면 다르게 말한다)', () {
     ConnectionRow at(HealthchecksReach r, [List<RemoteCheck>? c]) => _row(

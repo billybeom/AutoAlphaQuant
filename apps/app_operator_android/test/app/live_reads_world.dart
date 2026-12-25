@@ -58,6 +58,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteBar,
         QuoteFetch,
         QuoteKind,
+        SecretId,
         TrustedClock,
         frozenExchangeCalendar,
         kReconRecheckDelay,
@@ -68,6 +69,8 @@ import 'package:data_sync/data_sync.dart'
     show
         DailySignalJob,
         FredClient,
+        GithubArchiveRemote,
+        GithubArchiveRepoFile,
         OfrClient,
         P0sHumanDecision,
         ReadModelPusher,
@@ -511,6 +514,9 @@ class SweepPhone {
       liveObservation: LiveObservationConfig(requiredTradingDays: 2),
       operations: operations,
       leaseRemote: (Database _) => _lease,
+      githubArchiveRepo: GithubArchiveRepoFile(
+        '${tempLedgerDir().path}/repo.json',
+      ),
       readModelPusher: pusher,
       deviceLedger: SupabaseDeviceLedger(
         _kis.net,
@@ -884,6 +890,29 @@ class SweepPhone {
     files.sim,
     clock: clock,
   ).record('o_02', StepState.verified);
+
+  /// 🆕 R423 — 온보딩의 원격 사본 · 기록 저장소 연결 확인 기록(o_07 · o_08 · 토큰 만료 = 이 시험의 끝 뒤).
+  void recordOutsideChecks() =>
+      SqliteOnboardingProgressStore(files.sim, clock: clock)
+        ..record('o_07', StepState.verified)
+        ..record(
+          'o_08',
+          StepState.verified,
+          verifiedUntil: DateTime.utc(2027, 12, 1),
+        );
+
+  /// 🆕 R423 — 이 폰에 저장된 원격 사본 · 기록 저장소 값(가짜 · 🔴 [archive] 뒤에 부른다 — 하루 보관이 바깥으로 나가지 않게).
+  Future<void> storeOutside() async {
+    for (final String id in <String>[
+      'supabase.project_url',
+      'supabase.publishable_key',
+      'supabase.refresh_token',
+    ]) {
+      await vault.write(SecretId(id), 'TEST-$id');
+    }
+    await vault.write(GithubArchiveRemote.tokenId, 'TEST-TOKEN');
+    await rt.githubArchiveRepo!.write('owner/records');
+  }
 
   /// 지금 원장을 새 폴더에 그대로 베낀다(폰은 계속 돈다 · `-wal` 까지).
   Directory copyLedger() => copyLedgerDir(dir);
