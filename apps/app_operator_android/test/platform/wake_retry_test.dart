@@ -210,10 +210,8 @@ void main() {
         platform: AndroidOps(),
         nowUtc: () => far(9, 11),
       ))!;
-      List<String> retries() => <String>[
-        for (final String t in armed.last)
-          if (t.contains('#')) t,
-      ];
+      List<String> retries() =>
+          armed.last.where((String t) => t.contains('#')).toList();
       expect(armed.last, hasLength(kJobTable.length));
 
       // 상태 만들기에서 던진다(시각이 깨진 알림 행).
