@@ -84,6 +84,9 @@ class SqliteHoldingsOverviewSource {
        _config = config ?? WhatIfConfig.defaults,
        _selfReportSessionOpen = selfReportSessionOpen ?? _never;
 
+  /// 계좌 별칭 → 표시 이름(만들 때 받은 것) — 같은 장부를 읽는 입금 · 리밸런싱 미리보기도 이 이름을 쓴다(R425 · 미결 557).
+  Map<String, String> get accountLabels => _labels;
+
   final Database _db;
   final Clock _clock;
   final ExchangeCalendar _kr;

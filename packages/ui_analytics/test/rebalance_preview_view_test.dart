@@ -39,6 +39,46 @@ void main() {
     expect(find.text(AnalyticsLabels.retryButton), findsNothing);
   });
 
+  testWidgets('T76c-01b 계좌 = 표시 이름 · 이름을 모르면 별칭(미결 557)', (
+    WidgetTester tester,
+  ) async {
+    final RebalancePreviewResult base = singleFixture(
+      FixturePaths.m7M7RebalancePreviewDefault,
+      RebalancePreviewResult.fromJson,
+    );
+    final List<OrderDraft> drafts = base.preview!.orderDrafts;
+    expect(drafts, hasLength(2));
+    await pumpRebalancePreview(
+      tester,
+      repo: FakeNextRebalanceRepository(
+        vm: singleFixture(
+          FixturePaths.m7M7NextRebalanceCountdown,
+          NextRebalanceVm.fromJson,
+        ),
+      ),
+      whatIf: FakeRebalancePreviewApi(
+        result: base.copyWith(
+          preview: base.preview!.copyWith(
+            orderDrafts: <OrderDraft>[
+              drafts.first.copyWith(
+                accountAlias: 'pension',
+                accountLabel: '연금저축',
+              ),
+              drafts.last.copyWith(accountAlias: 'isa', accountLabel: null),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('s76c-preview-button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('연금저축'), findsOneWidget);
+    expect(find.text('pension'), findsNothing);
+    expect(find.text('isa'), findsOneWidget);
+  });
+
   for (final ({String name, bool stripped}) d
       in <({String name, bool stripped})>[
         (name: 'default', stripped: false),
@@ -266,7 +306,7 @@ void main() {
         else
           for (final OrderDraft draft in preview.orderDrafts) ...<String?>[
             draft.symbolLabel,
-            draft.accountAlias,
+            draft.accountLabel ?? draft.accountAlias,
             draft.sideLabel,
             draft.quantityText,
             if (draft.limitPriceText != null) draft.limitPriceText,
@@ -1060,7 +1100,7 @@ void main() {
           preview.asOf.label,
           for (final OrderDraft draft in preview.orderDrafts) ...<String>[
             draft.symbolLabel,
-            draft.accountAlias,
+            draft.accountLabel ?? draft.accountAlias,
             draft.sideLabel,
             draft.quantityText,
             if (draft.limitPriceText != null) draft.limitPriceText!,

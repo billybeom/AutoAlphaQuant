@@ -127,6 +127,7 @@ class SqliteRebalanceSource {
         pensionAlias: cfg.pensionAlias,
         generalAlias: cfg.human.accountByStrategy[P0sStrategyIds.sleeveC],
         sleeveAAlias: cfg.human.accountByStrategy[P0sStrategyIds.sleeveA],
+        labels: _holdings.accountLabels,
       ),
       krCalendar: _kr,
       unknownSymbols: <String>{

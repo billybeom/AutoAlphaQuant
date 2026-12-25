@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.62.0",
+    "contract_version": "1.63.0",
     "generated_at": "2026-10-08T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -40,6 +40,7 @@
             "symbol_label": "133690 TIGER 미국나스닥100",
             "sleeve": "B",
             "account_alias": "연금저축",
+            "account_label": "연금저축",
             "side": "SELL",
             "side_label": "매도",
             "quantity": 2,
@@ -54,7 +55,8 @@
             "symbol": "069500",
             "symbol_label": "069500 KODEX 200",
             "sleeve": "A",
-            "account_alias": "연금저축",
+            "account_alias": "ISA",
+            "account_label": "ISA",
             "side": "BUY",
             "side_label": "매수",
             "quantity": 1,

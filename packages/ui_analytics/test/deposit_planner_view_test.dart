@@ -419,7 +419,7 @@ void main() {
           expect(
             find.descendant(
               of: allocFinder,
-              matching: find.text(a.accountAlias!),
+              matching: find.text(a.accountLabel ?? a.accountAlias!),
             ),
             findsOneWidget,
           );
@@ -451,6 +451,52 @@ void main() {
       } else {
         expect(find.byKey(const Key('s74-residual')), findsNothing);
       }
+    }
+  });
+
+  testWidgets('T74-07b 계좌 이름을 모르는 계획(이 칸이 없던 때 저장한 것) = 별칭을 그린다', (
+    tester,
+  ) async {
+    final res = singleFixture(
+      FixturePaths.m7M7DepositPlanDefault,
+      DepositPreviewResult.fromJson,
+    );
+    final plan = res.plan!;
+    expect(
+      plan.allocations.map((a) => a.accountLabel == a.accountAlias),
+      contains(false),
+      reason: '이름과 별칭이 다른 줄이 표본에 있어야 가른다',
+    );
+    final old = res.copyWith(
+      plan: plan.copyWith(
+        allocations: [
+          for (final a in plan.allocations) a.copyWith(accountLabel: null),
+        ],
+        orderDrafts: [
+          for (final d in plan.orderDrafts) d.copyWith(accountLabel: null),
+        ],
+      ),
+    );
+    await pumpPlanner(
+      tester,
+      whatIf: FakeWhatIfApi(answerFn: (_) => Future.value(old)),
+    );
+    await tapAndSettle(tester, 's74-calculate');
+    for (int i = 0; i < plan.allocations.length; i++) {
+      expect(
+        tester.widget<Text>(find.byKey(Key('s74-allocation-$i-account'))).data,
+        plan.allocations[i].accountAlias,
+      );
+    }
+    await tapAndSettle(tester, 's74-next');
+    for (int i = 0; i < plan.orderDrafts.length; i++) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('s74-order-$i')),
+          matching: find.text(plan.orderDrafts[i].accountAlias),
+        ),
+        findsOneWidget,
+      );
     }
   });
 
@@ -731,7 +777,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: orderFinder, matching: find.text(d.accountAlias)),
+          find.descendant(
+            of: orderFinder,
+            matching: find.text(d.accountLabel ?? d.accountAlias),
+          ),
           findsOneWidget,
         );
         expect(
@@ -990,6 +1039,52 @@ void main() {
         expect(find.byKey(const Key('s74-funding')), findsOneWidget);
       } else {
         expect(find.byKey(const Key('s74-funding')), findsNothing);
+      }
+    }
+  });
+
+  // 🔴 R425(미결 541 ⓐ) — 등록 자리의 한 줄. 막는 관문이 아니다(단추는 그대로 눌린다).
+  testWidgets('T74-15b 등록 단추 위 «돈이 들어온 것을 본 뒤에» 한 줄 — 단추가 있을 때만 · 막지 않음', (
+    tester,
+  ) async {
+    const String notice = '증권사 앱에서 돈이 들어온 것을 본 뒤에 등록하세요';
+    final Finder line = find.byKey(const Key('s74-register-notice'));
+    final receipt = listFixture(
+      FixturePaths.m7M7DepositRegisterReceipts5,
+      CommandReceipt.fromJson,
+    ).rows[0];
+    for (final (String path, bool can) in <(String, bool)>[
+      (FixturePaths.m7M7DepositPlanDefault, true),
+      (FixturePaths.m7M7DepositPlanFunding, false),
+      (FixturePaths.m7M7DepositPlanExpired, false),
+    ]) {
+      final res = singleFixture(path, DepositPreviewResult.fromJson);
+      final commandApi = FakePlannerCommandApi(
+        registerFn: (_) => Future.value(receipt),
+      );
+      await pumpPlanner(
+        tester,
+        whatIf: FakeWhatIfApi(answerFn: (_) => Future.value(res)),
+        commandApi: commandApi,
+      );
+      await tapAndSettle(tester, 's74-calculate');
+      expect(find.text(notice), findsNothing, reason: '$path ②');
+      await tapAndSettle(tester, 's74-next');
+      if (can) {
+        expect(tester.widget<Text>(line).data, notice, reason: path);
+        expect(
+          tester.getBottomLeft(line).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byKey(const Key('s74-register'))).dy,
+          ),
+        );
+        await tapAndSettle(tester, 's74-register');
+        expect(commandApi.registrations, hasLength(1));
+        // 등록하고 나면(접수증) 단추와 함께 사라진다.
+        expect(line, findsNothing);
+      } else {
+        expect(line, findsNothing, reason: path);
+        expect(commandApi.registrations, isEmpty, reason: path);
       }
     }
   });

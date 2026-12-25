@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.62.0",
+    "contract_version": "1.63.0",
     "generated_at": "2026-11-17T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -17,7 +17,7 @@
       "action_run_id": "ar_hs_01",
       "id": "HANDOVER_SIM_LEDGER_FATE",
       "level": "OK",
-      "headline": "(합성) 모의 기록을 앱 밖에 파일로 보관하기로 했습니다.",
+      "headline": "(합성) 모의 기록을 이 폰에 남겨 두기로 했습니다.",
       "reason_code": null,
       "handoff_route": null,
       "retryable": false

@@ -180,8 +180,12 @@ abstract class OrderDraft with _$OrderDraft {
     required String symbolLabel,
     required SleeveId sleeve,
 
-    /// 🔴 계좌 전체번호 금지 — 별칭만.
+    /// 🔴 계좌 전체번호 금지 — 별칭만. 표시는 [accountLabel](없으면 이 글자).
     required String accountAlias,
+
+    /// 🆕 v1.63(미결 557) — 계좌 표시 이름(«ISA» · «연금저축» · «일반 위탁») — 엔진 글자(사람 설정의 `account_labels`).
+    /// null = 이름을 모른다(이 칸이 없던 때 저장한 계획 포함) → 화면은 [accountAlias] 를 그린다.
+    String? accountLabel,
 
     /// 🔴 ui 미참조(C-38 ⑩). 표시는 [sideLabel].
     required OrderSide side,
@@ -229,6 +233,9 @@ abstract class SleeveAllocation with _$SleeveAllocation {
     /// 🔴 표시의 정본 — 화면이 금액을 포맷하지 않는다.
     required String amountText,
     String? accountAlias,
+
+    /// 🆕 v1.63(미결 557) — 계좌 표시 이름. null = 이름을 모른다 → 화면은 [accountAlias] 를 그린다([OrderDraft.accountLabel] 과 같은 규칙).
+    String? accountLabel,
 
     /// 🆕 v1.4 — 이 슬리브가 이 계좌로 간 까닭 한 줄 — null = 줄 부재.
     String? routingReasonText,

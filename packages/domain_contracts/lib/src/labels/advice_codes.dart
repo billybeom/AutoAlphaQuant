@@ -214,12 +214,12 @@ abstract final class DecisionReasonCodes {
   /// (`decision_log.kind='MANUAL'` · 전략 `P0S` · `OPENING_BALANCE`·`SIM_OPENING_BALANCE` 와 같은 축).
   static const String livePromotion = 'LIVE_EXECUTE_PROMOTION';
 
-  /// 🆕 v1.22(01 §31 · K57 · core `mode/sim_to_auto_commit.dart:91 · 94`) — 위저드 5단계 모의 기록 보관
+  /// 🆕 v1.22(01 §31 · K57 · core `mode/sim_to_auto_commit.dart:91 · 94`) — 위저드 5단계 «이 폰에 남겨 두기» 고름(🔵 v1.63)
   /// (`decision_log` MANUAL · 모의 파일). 🔴 `LIVE_OPENING` 은 `strategy_state_log.reason` 이라 여기 없다 ·
   /// 실전 개시 결정 = [openingBalance].
   static const String simLedgerKeep = 'SIM_LEDGER_KEEP';
 
-  /// 🆕 v1.22 — 위저드 5단계 모의 기록 지움.
+  /// 🆕 v1.22 — 위저드 5단계 «지우기로 표시해 두기» 고름(🔵 v1.63 표시만 — 파일을 지우는 코드는 아직 없다).
   static const String simLedgerDiscard = 'SIM_LEDGER_DISCARD';
 
   /// 🆕 v1.37(01 §46 · K326 · 01 §8 미결 218 ⓖ · 13 §8 R244 넘김 (라)) — X1 계획 이전 `D-03` 오프라인 긴급정지 카드 확인

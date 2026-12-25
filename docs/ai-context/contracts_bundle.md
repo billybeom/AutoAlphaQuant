@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 147개 · 계약 v1.62.0 · 조립일 2026-12-25(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 148개 · 계약 v1.63.0 · 조립일 2026-12-25(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -53,6 +53,7 @@ export 'src/labels/labels.dart';
 export 'src/ledger_open_refusal_text.dart'; // 🆕 v1.46 영역 E — 장부를 열지 못했을 때의 글자(사전 아님 · 01 §54)
 export 'src/mode_marker_text.dart'; // 🆕 v1.22 영역 E — 표지 글자(사전 아님 · 01 §31 K67)
 export 'src/navigation.dart';
+export 'src/not_yet_available.dart'; // 🆕 v1.63 영역 E — 아직 값이 없음(첫 작업 전 · 사전 아님 · 01 §71)
 export 'src/pairing_qr_payload.dart'; // 🆕 v1.45 — 뷰어 페어링 QR 페이로드 쓰기 · 읽기(01 §53 K392)
 export 'src/primitives.dart';
 export 'src/repositories.dart';
@@ -690,7 +691,14 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    맞춤 — `STALE_ORDERS_HELD`(까닭이 «지난 주문» 하나가 아니다 · 미결 537 · 538) · `RESUME_COMPLETED`(«주문은 … 나갑니다» → 남아
 //    있으면) · 🆕 C-94 · 픽스처 426 → 426(신설 0 · 개정 2 = 그 두 글자 · 나머지 버전 줄만) — 🆕 tool/gen_v162_missed_orders_fixtures.py.
 //    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
-const String contractVersion = '1.62.0';
+// 🆕 '1.63.0'(실제와 다르게 말하던 화면 글 · 01 §71 · 13 §8 R425 · 발주자 위임 2026-11-14 — 권고대로 · K556~) — 미결 505 앞부분 · 509 ·
+//    541 ⓐ · 553 · 557 한 창(계약 + core · data_sync · ui_analytics · 운영 앱 한 PR): 🆕 `NotYetAvailable`(«아직 값이 없다» ≠ «읽지 못했다» —
+//    읽기 창구가 던지고 화면이 글을 그대로 그린다) · 실전 전환 5단계 글을 실제로 되는 일에 맞춤(저장값 `KEEP` · `DISCARD` 불변) ·
+//    입금 계획 · 리밸런싱 초안의 계좌 줄 `accountLabel?`(표시 이름 — 없으면 화면은 별칭 · 미결 557) · DDL 은 주석 한 줄만 ·
+//    🆕 C-95 · 픽스처 426 → 427(신설 1 = `m7/deposit_plan_limit_isa` · 개정 22 = 그 5단계 글 17 + 계획의 계좌 5 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v163_screen_words_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL 실행문 · 뷰어 · 새 의존 · 한도 수치 0 · 모의 파일을 지우거나 내보내는 동작 0.
+const String contractVersion = '1.63.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -992,6 +1000,29 @@ abstract final class ModeMarkerText {
 //    그대로 넘긴다. 라우트 정본 목록은 `AppRoutes.all` 이며 셸(M8)이 전량 등록한다.
 
 export 'navigation/app_links.dart';
+```
+
+---
+
+## `packages/domain_contracts/lib/src/not_yet_available.dart`
+
+```dart
+// 🆕 계약 v1.63(01 §71 · 01 §8 미결 553 · 13 §8 R425) — «아직 값이 없다»와 «읽지 못했다»를 가르는 예외 하나.
+// 🔴 뜻 = 원장은 멀쩡하고 그 값을 처음 만드는 작업의 예정 시각이 아직 오지 않았다. 그 밖의 실패(무결성 점검 중 · 예정 시각이 지났는데도
+//    값이 없음 · 파일 오류)는 이 타입으로 던지지 않는다 — 화면이 진짜 실패를 «아직 없음»으로 숨기지 않게 한다.
+// 🔴 문장 = 던지는 쪽(운영 앱 조립)이 만든다. 화면은 [text] 를 그대로 그린다(타입 이름 · 코드로 문장을 짓지 않는다).
+
+/// 아직 값이 없다(첫 작업 전).
+final class NotYetAvailable implements Exception {
+  /// 만든다 — [text] = 화면에 그대로 그릴 문장(빈 글자 금지).
+  const NotYetAvailable(this.text);
+
+  /// 언제 보이는지까지 말하는 문장.
+  final String text;
+
+  @override
+  String toString() => 'NotYetAvailable($text)';
+}
 ```
 
 ---
@@ -3230,7 +3261,7 @@ part 'settings_actions.g.dart';
 ///      = X4(⏸ R9d · 01 §8 미결 5 · 196) · `settingsGeneralUpdate` = S11 창(⏸ R9e · 미결 197) — args 미정 유지.
 ///    🆕 v1.22(01 §31 · K56) — `M5-11` simToAuto 위저드(🔒 `ui_safety` · 폰 로컬 · 뷰어 경로 0 · M9 `S05` 는 부르지 않는다):
 ///    · `handoverSimLedgerFate` = `{fate ∈ {KEEP, DISCARD}}`(엔진 `SimLedgerFate.wire` · 🔴 **세션 전** — 5단계는 6단계 생체(세션 열림) 앞이라
-///      `handover_session_id` 를 넣지 않는다 · 결과 `reasonCode` ∈ {`SIM_LEDGER_FATE_SIM_CLOSED`, `SIM_TO_AUTO_NOT_SIM_AUTO`,
+///      `handover_session_id` 를 넣지 않는다 · 🔵 v1.63 고름만 저장(파일 그대로) · 결과 `reasonCode` ∈ {`SIM_LEDGER_FATE_SIM_CLOSED`, `SIM_TO_AUTO_NOT_SIM_AUTO`,
 ///      🆕 v1.39 `SIM_LEDGER_FATE_CONFIG_UNAVAILABLE`(01 §48 K346 · 모의 파일 지금 설정 못 읽음 = 쓰기 0)})
 ///    · `handoverSessionStart`  = `{path ∈ {SIM_TO_AUTO}}`(1.22.0 화이트리스트 = 하나 · 생체 1회 = 구현 · 결과 `reasonCode` ∈
 ///      `SimToAutoResultCodes` ∪ `SimToAutoStepIds` ∪ `HandoverSessionResultCodes` ∪ {`BIOMETRIC_UNAVAILABLE`} · 🆕 v1.39 생체 대화상자
@@ -8555,8 +8586,12 @@ abstract class OrderDraft with _$OrderDraft {
     required String symbolLabel,
     required SleeveId sleeve,
 
-    /// 🔴 계좌 전체번호 금지 — 별칭만.
+    /// 🔴 계좌 전체번호 금지 — 별칭만. 표시는 [accountLabel](없으면 이 글자).
     required String accountAlias,
+
+    /// 🆕 v1.63(미결 557) — 계좌 표시 이름(«ISA» · «연금저축» · «일반 위탁») — 엔진 글자(사람 설정의 `account_labels`).
+    /// null = 이름을 모른다(이 칸이 없던 때 저장한 계획 포함) → 화면은 [accountAlias] 를 그린다.
+    String? accountLabel,
 
     /// 🔴 ui 미참조(C-38 ⑩). 표시는 [sideLabel].
     required OrderSide side,
@@ -8604,6 +8639,9 @@ abstract class SleeveAllocation with _$SleeveAllocation {
     /// 🔴 표시의 정본 — 화면이 금액을 포맷하지 않는다.
     required String amountText,
     String? accountAlias,
+
+    /// 🆕 v1.63(미결 557) — 계좌 표시 이름. null = 이름을 모른다 → 화면은 [accountAlias] 를 그린다([OrderDraft.accountLabel] 과 같은 규칙).
+    String? accountLabel,
 
     /// 🆕 v1.4 — 이 슬리브가 이 계좌로 간 까닭 한 줄 — null = 줄 부재.
     String? routingReasonText,
@@ -11343,7 +11381,7 @@ enum SettingsActionId {
   @JsonValue('HANDOVER_SESSION_CANCEL')
   handoverSessionCancel('HANDOVER_SESSION_CANCEL'),
 
-  /// 🆕 v1.22(K56) — 위저드 5단계 모의 기록 보관·지움(`{fate ∈ KEEP|DISCARD}` · 🔴 **세션 전** — `handover_session_id` 0 ·
+  /// 🆕 v1.22(K56) — 위저드 5단계 모의 기록 처리 고름(`{fate ∈ KEEP|DISCARD}` · 🔵 v1.63 고름만 남긴다 — 내보내기 · 지우기 실행 0 · 🔴 **세션 전** — `handover_session_id` 0 ·
   /// ds `sim_ledger_fate_store.dart:51` · 결정 사유 `SIM_LEDGER_KEEP`·`SIM_LEDGER_DISCARD`).
   @JsonValue('HANDOVER_SIM_LEDGER_FATE')
   handoverSimLedgerFate('HANDOVER_SIM_LEDGER_FATE'),
@@ -13751,6 +13789,9 @@ abstract final class FixturePaths {
   /// 연 합산 납입한도 소진 — B 행 없음 · 주문 초안 빈 목록 + `orders_empty_text` · 경고 1.
   static const String m7M7DepositPlanLimit = 'm7/m7_deposit_plan_limit.json';
 
+  /// 🆕 v1.63(미결 557) — 〃 · 입금이 전부 A(ISA)로 가는 판(제안 글 «ISA로») · C 행 · 잔여 없음.
+  static const String m7DepositPlanLimitIsa = 'm7/deposit_plan_limit_isa.json';
+
   /// 실입금 등록 `CommandReceipt` 5행 — 🔴 **한 명령의 갈래**(행 순서 = 뜻):
   /// 0 `REQUESTED` · 1 `EXECUTED` · 2 `EXPIRED` · 3 `HELD_FOR_INTEGRITY` ·
   /// 4 `REJECTED`(`DEPOSIT_PLAN_EXPIRED`). 🆕 v1.11 — 구 `_4` 에 거부 행을 더해 개명(01 §20).
@@ -14652,6 +14693,7 @@ abstract final class FixturePaths {
     m7M7DepositPlanFunding,
     m7M7DepositPlanInputRejected,
     m7M7DepositPlanLimit,
+    m7DepositPlanLimitIsa,
     m7M7DepositRegisterReceipts5,
     m7M7DisclosureGate,
     m7M7DisclosureGateClosed,
@@ -15118,12 +15160,12 @@ abstract final class DecisionReasonCodes {
   /// (`decision_log.kind='MANUAL'` · 전략 `P0S` · `OPENING_BALANCE`·`SIM_OPENING_BALANCE` 와 같은 축).
   static const String livePromotion = 'LIVE_EXECUTE_PROMOTION';
 
-  /// 🆕 v1.22(01 §31 · K57 · core `mode/sim_to_auto_commit.dart:91 · 94`) — 위저드 5단계 모의 기록 보관
+  /// 🆕 v1.22(01 §31 · K57 · core `mode/sim_to_auto_commit.dart:91 · 94`) — 위저드 5단계 «이 폰에 남겨 두기» 고름(🔵 v1.63)
   /// (`decision_log` MANUAL · 모의 파일). 🔴 `LIVE_OPENING` 은 `strategy_state_log.reason` 이라 여기 없다 ·
   /// 실전 개시 결정 = [openingBalance].
   static const String simLedgerKeep = 'SIM_LEDGER_KEEP';
 
-  /// 🆕 v1.22 — 위저드 5단계 모의 기록 지움.
+  /// 🆕 v1.22 — 위저드 5단계 «지우기로 표시해 두기» 고름(🔵 v1.63 표시만 — 파일을 지우는 코드는 아직 없다).
   static const String simLedgerDiscard = 'SIM_LEDGER_DISCARD';
 
   /// 🆕 v1.37(01 §46 · K326 · 01 §8 미결 218 ⓖ · 13 §8 R244 넘김 (라)) — X1 계획 이전 `D-03` 오프라인 긴급정지 카드 확인
@@ -19194,7 +19236,7 @@ abstract final class SimToAutoStepIds {
   /// 4 계좌 연결.
   static const String accounts = 'SIM_TO_AUTO_S4';
 
-  /// 5 모의 기록 보관 · 지움.
+  /// 5 모의 기록 처리 고름(남겨 두기 · 지우기로 표시).
   static const String simLedger = 'SIM_TO_AUTO_S5';
 
   /// 6 생체 확인.

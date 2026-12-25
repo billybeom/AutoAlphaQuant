@@ -45,11 +45,11 @@ import 'sim_to_auto_switch.dart' show kSimToAutoCommitUnknown;
 
 /// M5-11 위저드 글자(표본 제안 문장 · 엔진 사전 밖 몫).
 abstract final class HandoverWizardTexts {
-  /// S5 — 앱 밖 보관본.
-  static const String fateKeep = '앱 밖에 파일로 보관하기';
+  /// S5 — 이 폰에 남긴다.
+  static const String fateKeep = '이 폰에 남겨 두기';
 
-  /// S5 — 지움.
-  static const String fateDiscard = '모의 기록 지우기';
+  /// S5 — 지우기로 표시(🔴 R425 · 지우는 길은 아직 조립되지 않았다).
+  static const String fateDiscard = '지우기로 표시해 두기';
 
   /// S6 — 시작.
   static const String start = '생체 인증하고 전환 시작';
@@ -90,8 +90,9 @@ abstract final class HandoverWizardTexts {
   static String committedAt(DateTime utc) => '확정 ${kstMinuteText(utc)}';
 
   /// S5 고름 결과.
-  static const String fateKept = '모의 기록을 앱 밖에 파일로 보관하기로 했습니다.';
-  static const String fateDiscarded = '모의 기록을 실전 전환 뒤 지우기로 했습니다.';
+  static const String fateKept = '모의 기록을 이 폰에 남겨 두기로 했습니다.';
+  static const String fateDiscarded =
+      '모의 기록을 지우기로 표시했습니다. 앱에 지우는 기능이 아직 없어 이 폰에 남아 있습니다.';
   static const String fateSimClosed = '모의 기록이 이미 마감되어 선택을 저장하지 않았습니다.';
   static const String fateNotSimAuto = '모의투자 자동 매매 중일 때만 실전으로 옮길 수 있습니다.';
 

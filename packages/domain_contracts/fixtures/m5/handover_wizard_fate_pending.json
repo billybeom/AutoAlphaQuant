@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.62.0",
+    "contract_version": "1.63.0",
     "generated_at": "2026-11-20T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -44,12 +44,12 @@
           "actions": []
         },
         {
-          "step": { "step_id": "SIM_TO_AUTO_S5", "order": 5, "title": "모의 기록 처리", "why_line": "모의 기록을 보관할지 지울지 고릅니다. 실전 장부에는 남지 않습니다.", "state": "UNKNOWN", "state_label": "고르기 전", "blocked_reason_code": null },
+          "step": { "step_id": "SIM_TO_AUTO_S5", "order": 5, "title": "모의 기록 처리", "why_line": "모의 기록을 어떻게 할지 골라 둡니다. 지금은 어느 쪽을 골라도 이 폰에 남고, 실전 장부와 섞이지 않습니다.", "state": "UNKNOWN", "state_label": "고르기 전", "blocked_reason_code": null },
           "level": "INFO",
           "link": null,
           "actions": [
-            { "id": "HANDOVER_SIM_LEDGER_FATE", "args": { "fate": "KEEP" }, "label": "(합성) 앱 밖에 파일로 보관하기" },
-            { "id": "HANDOVER_SIM_LEDGER_FATE", "args": { "fate": "DISCARD" }, "label": "(합성) 모의 기록 지우기" }
+            { "id": "HANDOVER_SIM_LEDGER_FATE", "args": { "fate": "KEEP" }, "label": "(합성) 이 폰에 남겨 두기" },
+            { "id": "HANDOVER_SIM_LEDGER_FATE", "args": { "fate": "DISCARD" }, "label": "(합성) 지우기로 표시해 두기" }
           ]
         },
         {

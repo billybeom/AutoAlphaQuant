@@ -49,6 +49,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         WhatIfApi,
         WithdrawalPlan;
 
+import 'operator_first_values.dart' show firstPriceWaitText;
 import 'operator_runtime.dart';
 import 'operator_self_report.dart'
     show OperatorSelfReport, OperatorSelfReportSessions, mergeKicks;
@@ -336,6 +337,9 @@ class OperatorWhatIfApi implements WhatIfApi {
       ),
       store: SqlitePlanSnapshotStore(v.db),
       clock: _rt.clock,
+      // 🆕 R425(미결 553) — 첫 국내 시세 전이면 까닭 문장(받을 시각이 지나면 전처럼 실패).
+      firstPriceWait: () =>
+          firstPriceWaitText(v.db, _rt.calendars, _rt.clock.nowUtc()),
     );
   }
 

@@ -226,4 +226,53 @@ void main() {
       findsNothing,
     );
   });
+
+  // 🔴 R425(미결 553) — 아직 값이 없음 = 문장 하나 · 읽기 실패 = 전처럼 «다시 시도»(문장으로 숨기지 않는다).
+  for (final (Object error, bool notYet) in <(Object, bool)>[
+    (const NotYetAvailable('아직 값이 없습니다(시험 문장)'), true),
+    (StateError('읽기 실패'), false),
+  ]) {
+    testWidgets('🔴 R425 ${notYet ? '아직 값 없음 = 문장' : '읽기 실패 = 다시 시도'}', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            analyticsClockProvider.overrideWithValue(FixedClock(kGoldenNowUtc)),
+            performanceRepositoryProvider.overrideWithValue(_Failing(error)),
+            safetyRepositoryProvider.overrideWithValue(
+              FakeSafetyRepository(safetyRow0),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: DrawdownContextScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('아직 값이 없습니다(시험 문장)'),
+        notYet ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(AnalyticsLabels.retryButton),
+        notYet ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.byIcon(Icons.error_outline),
+        notYet ? findsNothing : findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+class _Failing extends UnimplementedPerformanceRepository {
+  _Failing(this.error);
+
+  final Object error;
+
+  @override
+  Future<DrawdownContextVm> drawdownContext({DateRange? range}) =>
+      Future<DrawdownContextVm>.error(error);
 }

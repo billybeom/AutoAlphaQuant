@@ -83,8 +83,8 @@ class SqliteSimLedgerFateStore {
         'MANUAL',
         P0sStrategyIds.deposit,
         fate == SimLedgerFate.keep
-            ? '모의 기록 처리: 앱 밖 보관본으로 남김'
-            : '모의 기록 처리: 실전 전환 뒤 지움',
+            ? '모의 기록 처리: 이 폰에 남겨 둠'
+            : '모의 기록 처리: 지우기로 표시(아직 지우지 않음)',
         simLedgerFateReasonCode(fate),
         cfg.configHash,
       ],

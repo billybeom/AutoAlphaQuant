@@ -36,11 +36,14 @@ const Duration kHandoverCommitWindow = Duration(hours: 24);
 const Duration kHandoverPlanStaleAfter = Duration(minutes: 5);
 
 /// 모의 기록 처리(5단계).
+///
+/// 🔴 R425(01 §8 미결 509) — 지금은 고름을 적어 두기만 한다: 앱 밖으로 내보내는 코드가 없고, 지우는 함수(`deleteClosedSimLedger`)를
+/// 부르는 곳도 없다. 둘 중 무엇을 골라도 모의 파일은 이 폰에 남으므로 화면 글도 그렇게 말한다. 지우는 길을 조립하면 글을 함께 고친다.
 enum SimLedgerFate {
-  /// 앱 밖 보관본으로 남긴다.
+  /// 이 폰에 남겨 둔다.
   keep('KEEP'),
 
-  /// 지운다.
+  /// 나중에 지우기로 표시한다.
   discard('DISCARD');
 
   const SimLedgerFate(this.wire);
@@ -67,11 +70,11 @@ enum SimToAutoStep {
   /// 4 계좌 연결.
   accounts('SIM_TO_AUTO_S4', '계좌 연결', '네 가지 전략이 모두 실전 계좌에 연결됐는지 확인합니다'),
 
-  /// 5 모의 기록 보관 · 지움.
+  /// 5 모의 기록 처리 고르기.
   simLedger(
     'SIM_TO_AUTO_S5',
     '모의 기록 처리',
-    '모의 기록을 보관할지 지울지 고릅니다. 실전 장부에는 남지 않습니다.',
+    '모의 기록을 어떻게 할지 골라 둡니다. 지금은 어느 쪽을 골라도 이 폰에 남고, 실전 장부와 섞이지 않습니다.',
   ),
 
   /// 6 생체 확인.
@@ -399,12 +402,12 @@ SimToAutoReport judgeSimToAuto(
     SimLedgerFate.keep => const SimToAutoStepResult(
       SimToAutoStep.simLedger,
       GateState.pass,
-      '모의 기록을 앱 밖에 파일로 보관합니다',
+      '모의 기록을 이 폰에 남겨 둡니다',
     ),
     SimLedgerFate.discard => const SimToAutoStepResult(
       SimToAutoStep.simLedger,
       GateState.pass,
-      '모의 기록을 지웁니다',
+      '모의 기록을 지우기로 표시했습니다. 아직은 이 폰에 남아 있습니다',
     ),
     null => const SimToAutoStepResult(
       SimToAutoStep.simLedger,

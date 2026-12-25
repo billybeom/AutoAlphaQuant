@@ -54,6 +54,7 @@ const List<String> _knownWrapperFixtures = <String>[
   FixturePaths.m7M7DepositPlanFunding,
   FixturePaths.m7M7DepositPlanInputRejected,
   FixturePaths.m7M7DepositPlanLimit,
+  FixturePaths.m7DepositPlanLimitIsa,
 ];
 const List<String> _knownCorePlanFixtures = <String>[
   FixturePaths.depositPlan1,
@@ -223,6 +224,7 @@ void main() {
           ..._knownCorePlanFixtures,
           FixturePaths.m7M7DepositPlanDefault,
           FixturePaths.m7M7DepositPlanLimit,
+          FixturePaths.m7DepositPlanLimitIsa,
           FixturePaths.m7M7DepositPlanExpired,
           FixturePaths.m7M7DepositPlanFunding,
         ]),
@@ -725,7 +727,7 @@ void main() {
         _Mutation('⑦ 표 밖 별칭', '표 밖', _accountViolations, core, (
           Map<String, Object?> j,
         ) {
-          _objs(j, 'order_drafts')[3]['account_alias'] = 'ISA';
+          _objs(j, 'order_drafts')[3]['account_alias'] = 'DC';
         }),
         // ⑧
         _Mutation('⑧ 사전 밖 사유 코드', 'MADE_UP', depositReasonCodeViolations, dp, (

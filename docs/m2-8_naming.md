@@ -1146,7 +1146,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BN. 🆕 계약 v1.62 (2026-12-25 · 못 낸 주문 알림) — 이름 9
 
-`contractVersion` = **`1.62.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R417). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §70 · 13 §8 R417 · 01 §8 미결 515 ⓐ · 535 ~ 539).
+`contractVersion` = **`1.62.0`**. 상태 = ✅ 병합 앱 PR [#491](https://github.com/billybeom/AutoAlphaQuant/pull/491) squash `3649ee3f`(R417). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §70 · 13 §8 R417 · 01 §8 미결 515 ⓐ · 535 ~ 539).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1159,3 +1159,21 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BN-7 | 🆕 원장 `replannedAfter` · `expiredDaysBefore` | data_sync `local/order_ledger.dart` · 뒷날 집행하는 월말 계획 · 실효가 있는 지난 날 |
 | BN-8 | 🆕 재개 원장 `deferredMonthlyPlan` | data_sync `local/resume_store.dart` · 이 회차가 그 달 월말 계획을 넘겼나 |
 | BN-9 | 🆕 픽스처 도구 `gen_v162_missed_orders_fixtures.py` | `packages/domain_contracts/tool/` |
+
+## BO. 🆕 계약 v1.63 (2026-12-25 · 실제와 다르게 말하던 화면 글) — 이름 11
+
+`contractVersion` = **`1.63.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R425). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §71 · 13 §8 R425 · 01 §8 미결 505 · 509 · 541 ⓐ · 553 · 557).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BO-1 | 🆕 `NotYetAvailable(text)` | `not_yet_available.dart` · 그 값을 처음 만드는 작업의 시각이 아직 오지 않았다 · 화면은 `text` 를 그대로 그린다 |
+| BO-2 | 🆕 엔진 `JournalIntentFact.asOf` · `closeUnconfirmed` | core `ops/journal_view.dart` · 화면이 볼 상태 · 마감에서 결과를 못 받은 열린 주문인가 |
+| BO-3 | 🆕 엔진 `kKrCloseCheckKst` | core `ops/journal_view.dart` · 15:45(`kr_order_close` 와 같다 — 운영 앱 시험이 묶는다) |
+| BO-4 | 🆕 엔진 `UnknownBoardTexts.closeUnconfirmedWhy` | core `ops/journal_view.dart` · 그 주문의 까닭 글 |
+| BO-5 | 🆕 엔진 `EngineWhatIfApi.firstPriceWait` | core `whatif/engine_what_if_api.dart` · 시세가 하나도 없을 때 «아직»인지 묻는 콜백 |
+| BO-6 | 🆕 화면 `AnalyticsNotYetView` · `AnalyticsLabels.plannerRegisterNotice` | `ui_analytics` · 아직 값이 없는 화면 · 입금 등록 단추 위 한 줄 |
+| BO-7 | 🆕 운영 앱 `firstEquityWaitText` · `firstPriceWaitText` | 운영 앱 `app/operator_first_values.dart` · 첫 평가 · 첫 시세의 예정 시각을 말하는 문장(시각이 지났으면 없음) |
+| BO-8 | 🆕 픽스처 도구 `gen_v163_screen_words_fixtures.py` | `packages/domain_contracts/tool/` |
+| BO-9 | 🆕 `SleeveAllocation.accountLabel?` · `OrderDraft.accountLabel?` | `dto/plan.dart` · 계좌 표시 이름 · null = 모른다 → 화면은 `accountAlias` |
+| BO-10 | 🆕 엔진 `WhatIfAccounts.labels` | core `whatif/what_if_state.dart` · 별칭 → 표시 이름(원천 = data_sync `SqliteHoldingsOverviewSource.accountLabels`) |
+| BO-11 | 🆕 `FixturePaths.m7DepositPlanLimitIsa`(`m7/deposit_plan_limit_isa.json`) | `fixtures/fixture_paths.dart` · 한도 소진 · 입금이 전부 ISA 로 |

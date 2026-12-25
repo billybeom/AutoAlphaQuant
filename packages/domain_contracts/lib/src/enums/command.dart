@@ -176,7 +176,7 @@ enum SettingsActionId {
   @JsonValue('HANDOVER_SESSION_CANCEL')
   handoverSessionCancel('HANDOVER_SESSION_CANCEL'),
 
-  /// 🆕 v1.22(K56) — 위저드 5단계 모의 기록 보관·지움(`{fate ∈ KEEP|DISCARD}` · 🔴 **세션 전** — `handover_session_id` 0 ·
+  /// 🆕 v1.22(K56) — 위저드 5단계 모의 기록 처리 고름(`{fate ∈ KEEP|DISCARD}` · 🔵 v1.63 고름만 남긴다 — 내보내기 · 지우기 실행 0 · 🔴 **세션 전** — `handover_session_id` 0 ·
   /// ds `sim_ledger_fate_store.dart:51` · 결정 사유 `SIM_LEDGER_KEEP`·`SIM_LEDGER_DISCARD`).
   @JsonValue('HANDOVER_SIM_LEDGER_FATE')
   handoverSimLedgerFate('HANDOVER_SIM_LEDGER_FATE'),
