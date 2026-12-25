@@ -5,6 +5,9 @@
 //    ③ A 의 계좌가 연금이면 옛 뜻(일반) — 연금 납입 한도 셈은 B 몫만 본다 ④ 입력 원값 JSON v2 왕복 · v1 = ISA 없음 ⑤ 연금 한도 소진 제안 글이
 //    돈이 가는 계좌를 말한다 ⑥ 리밸런싱 초안의 POT 줄 = ISA ⑦ 현금 줄 셋의 날짜(R414)가 제 계좌에 붙는다.
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core_engine/core_engine.dart';
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
@@ -125,6 +128,91 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('🔴 R425(미결 557) 계좌 이름 = 사람 설정의 표시 이름 · 별칭과 장부는 그대로 · 모르는 이름 = 빈 칸', () {
+    WhatIfAccounts of(Map<String, String> labels) => WhatIfAccounts(
+      pensionAlias: 'pension',
+      generalAlias: 'general',
+      sleeveAAlias: 'isa',
+      labels: labels,
+    );
+    List<String> named(DepositPlan p) => <String>[
+      for (final SleeveAllocation a in p.allocations)
+        '${a.sleeve.wire}|${a.accountAlias}|${a.accountLabel}',
+      for (final OrderDraft o in p.orderDrafts)
+        '주문|${o.accountAlias}|${o.accountLabel}',
+    ];
+
+    final DepositPlanSnapshot s = _snap(
+      _state(
+        accounts: of(const <String, String>{
+          'isa': 'ISA',
+          'pension': '연금저축',
+          'general': '일반 위탁',
+        }),
+      ),
+    );
+    expect(named(s.plan), <String>[
+      'A|isa|ISA',
+      'B|pension|연금저축',
+      'C|general|일반 위탁',
+      '주문|pension|연금저축',
+    ]);
+    expect(_split(s), <String>[
+      'PENSION|pension|420000',
+      'ISA|isa|200000',
+      'GENERAL|general|380000',
+    ], reason: '장부에 적는 계좌는 별칭이다');
+    expect(s.inputs.toJson()['accounts'], <String, Object?>{
+      'pension': 'pension',
+      'general': 'general',
+      'isa': 'isa',
+    }, reason: '입력 원값의 꼴(v2)은 그대로다');
+    expect(DepositPlan.fromJson(s.plan.toJson()), s.plan);
+
+    expect(
+      named(_plan(_state(accounts: of(const <String, String>{'isa': 'ISA'})))),
+      <String>[
+        'A|isa|ISA',
+        'B|pension|null',
+        'C|general|null',
+        '주문|pension|null',
+      ],
+    );
+  });
+
+  test('표본의 한도 소진 글 = 엔진 글(까닭 · 제안 · 초안 없음)', () {
+    DepositPlan of(String path) {
+      final Map<String, Object?> env = jsonDecode(
+        File('../domain_contracts/fixtures/$path').readAsStringSync(),
+      ) as Map<String, Object?>;
+      return DepositPreviewResult.fromJson(
+        (env['rows']! as List<Object?>).single! as Map<String, Object?>,
+      ).plan!;
+    }
+
+    final DepositPlan both = of(FixturePaths.m7M7DepositPlanLimit);
+    final DepositPlan isa = of(FixturePaths.m7DepositPlanLimitIsa);
+    expect(
+      both.allocations.map((SleeveAllocation a) => a.routingReasonText),
+      <String>[DepositPlanTexts.routingA, DepositPlanTexts.routingC],
+    );
+    expect(isa.allocations.single.routingReasonText, DepositPlanTexts.routingA);
+    expect(
+      <String?>[
+        for (final DepositPlan p in <DepositPlan>[both, isa])
+          p.pensionLimit!.suggestionText,
+      ],
+      <String>[
+        DepositPlanTexts.suggestionIsaAndGeneral,
+        DepositPlanTexts.suggestionIsa,
+      ],
+    );
+    for (final DepositPlan p in <DepositPlan>[both, isa]) {
+      expect(p.ordersEmptyText, DepositPlanTexts.ordersEmpty);
+      expect(p.warningLines, <String>[DepositPlanTexts.quotaExhausted]);
+    }
   });
 
   test('🔴 원화 대기(잔여)는 일반 계좌 그대로 — A 부족분만 ISA', () {
@@ -284,7 +372,9 @@ void main() {
       ).preview!;
       final Map<SleeveId, Set<String>> out = <SleeveId, Set<String>>{};
       for (final OrderDraft o in p.orderDrafts) {
-        (out[o.sleeve] ??= <String>{}).add(o.accountAlias);
+        (out[o.sleeve] ??= <String>{}).add(
+          a.labels.isEmpty ? o.accountAlias : '${o.accountLabel}',
+        );
       }
       return out;
     }
@@ -292,6 +382,17 @@ void main() {
     expect(accountsOf(_three)[SleeveId.pot], <String>{'ISA'});
     expect(accountsOf(_three)[SleeveId.b], <String>{'연금저축'});
     expect(accountsOf(_legacy)[SleeveId.pot], <String>{'연금저축'});
+    // 🆕 R425(미결 557) — 초안에도 표시 이름.
+    final Map<SleeveId, Set<String>> named = accountsOf(
+      const WhatIfAccounts(
+        pensionAlias: 'pension',
+        generalAlias: 'general',
+        sleeveAAlias: 'isa',
+        labels: <String, String>{'isa': 'ISA', 'pension': '연금저축'},
+      ),
+    );
+    expect(named[SleeveId.pot], <String>{'ISA'});
+    expect(named[SleeveId.b], <String>{'연금저축'});
   });
 
   test('현금 줄 셋의 날짜(R414) — 계좌마다 다른 날 들어온 돈이 제 계좌 줄에 붙는다', () {

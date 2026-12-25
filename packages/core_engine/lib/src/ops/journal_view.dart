@@ -286,6 +286,9 @@ abstract final class UnknownBoardTexts {
   /// 표본.
   static const String recordedWhy = '체결 여부를 모르는 주문으로 기록했습니다';
 
+  /// 🆕 R425(미결 505) — 마감에서 결과를 못 받은 열린 주문의 까닭(J-5 첫 단계 · 상태 칩 · J-2 체결 단계).
+  static const String closeUnconfirmedWhy = '장이 끝난 뒤에도 체결 결과를 확인하지 못했습니다';
+
   /// 표본.
   static const String queryPending = '조회 대기';
 
@@ -317,6 +320,9 @@ abstract final class UnknownBoardTexts {
 /// 🆕 E11q-q4b — 장기 미해소 강조 임계(발생 뒤 KR 세션 수 · 이 값 이상 = 강조 + M5 안내 링크) — 표본(6 = 아님 · 16 = 강조) 사이 ·
 /// 🟡 표시 강조일 뿐 차단 · 주문과 무관(차단 = NR-1 2.5단계가 늘 한다) — 모의 운영 실측으로 다시 본다.
 const int kUnknownLongSessions = 10;
+
+/// 🆕 R425(미결 505) — 마감 확인 작업의 예정 시각(한국 시각 자정부터 · `kr_order_close` 15:45 와 같다 — 운영 앱 시험이 묶는다).
+const Duration kKrCloseCheckKst = Duration(hours: 15, minutes: 45);
 
 /// J-2 체인 단계 글자(표본 `decision_detail_*`).
 abstract final class JournalStepTexts {
@@ -421,6 +427,7 @@ class JournalIntentFact {
     this.errorMessage,
     this.orders = const <JournalOrderFact>[],
     this.fills = const <JournalFillFact>[],
+    this.closeUnconfirmed = false,
   });
 
   /// 의도 id.
@@ -473,6 +480,43 @@ class JournalIntentFact {
 
   /// 체결(원장 순 — 엔진이 정렬한다).
   final List<JournalFillFact> fills;
+
+  /// 🆕 R425(미결 505) — 마감에서 결과를 못 받아 [asOf] 가 «결과 모름»(`UNKNOWN`)으로 바꿔 읽은 행인가.
+  final bool closeUnconfirmed;
+
+  /// 🔴 🆕 R425(미결 505) — [nowUtc] 에 화면이 볼 상태.
+  ///
+  /// 주문일의 마감 확인 시각([kKrCloseCheckKst])이 지났는데 증권사에 나간 주문이 아직 열려(`SUBMITTED` · `PARTIAL`) 있으면 결과를
+  /// 모르는 주문이다(마감 조회 실패 · 폰 꺼짐) — 원장 상태는 그대로 두고 화면만 `UNKNOWN` 처럼 그린다. 그 밖 = 그대로.
+  JournalIntentFact asOf(DateTime nowUtc) =>
+      (statusWire != 'SUBMITTED' && statusWire != 'PARTIAL') ||
+          orders.isEmpty ||
+          nowUtc.isBefore(
+            DateTime.parse('${tradeDate.yyyyMmDd}T00:00:00Z')
+                .add(kKrCloseCheckKst)
+                .subtract(const Duration(hours: 9)),
+          )
+      ? this
+      : JournalIntentFact(
+          intentId: intentId,
+          decisionId: decisionId,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          tradeDate: tradeDate,
+          modeWire: modeWire,
+          account: account,
+          strategyId: strategyId,
+          symbol: symbol,
+          sideWire: sideWire,
+          quantity: quantity,
+          statusWire: 'UNKNOWN',
+          configHash: configHash,
+          limitPriceText: limitPriceText,
+          errorMessage: errorMessage,
+          orders: orders,
+          fills: fills,
+          closeUnconfirmed: true,
+        );
 }
 
 /// 원장 브로커 주문 한 줄.
@@ -721,7 +765,7 @@ class JournalFacts {
   /// 만든다 — [accountLabelOf] = 계좌 별칭 → 표시 이름 · [hasBody] = 조립 앱 등록 화면.
   JournalFacts({
     required this.runMode,
-    required this.intents,
+    required List<JournalIntentFact> intents,
     required this.decisions,
     required this.events,
     required this.notes,
@@ -735,12 +779,15 @@ class JournalFacts {
     this.blindReviewScores = const <String, BlindReviewScoreFact>{},
     this.corporateActions = const <JournalCorporateActionFact>[],
     this.unattributedFills = false,
-  }) : config = config ?? WhatIfConfig.defaults;
+  }) : intents = <JournalIntentFact>[
+         for (final JournalIntentFact i in intents) i.asOf(nowUtc),
+       ],
+       config = config ?? WhatIfConfig.defaults;
 
   /// 이 원장의 실행 모드.
   final RunMode runMode;
 
-  /// 주문 의도(원장 순).
+  /// 주문 의도(원장 순 · 🆕 R425 [JournalIntentFact.asOf] 로 지금 볼 상태).
   final List<JournalIntentFact> intents;
 
   /// 결정(id → 행).
@@ -1303,7 +1350,7 @@ List<SleeveCatalogEntry> journalSleeveCatalogOf(WhatIfConfig config) =>
       ),
     ];
 
-/// 🆕 E11q-q4b — J-5 미해소 보드: 원장 UNKNOWN 의도 = 카드(오래된 것부터) · 4단계(기록됨 완료 · 조회 대기 진행 중 · 나머지 대기 —
+/// 🆕 E11q-q4b — J-5 미해소 보드: 원장 UNKNOWN 의도 · 🆕 R425 마감에서 결과를 못 받은 열린 주문 = 카드(오래된 것부터) · 4단계(기록됨 완료 · 조회 대기 진행 중 · 나머지 대기 —
 /// 해소되면 의도가 UNKNOWN 을 벗어나 카드가 빠진다) · 경과 = 발생(첫 브로커 주문 전송 · 없으면 의도 기록) 뒤 KR 세션 수 ·
 /// 장기([kUnknownLongSessions] 이상) = 강조 + 차단 보드 링크(등록됐을 때만) · 비면 엔진 빈 문장.
 UnknownBoardVm unknownBoardVmOf(JournalFacts f) {
@@ -1339,16 +1386,18 @@ UnknownResolutionItem _unknownItem(_Book b, JournalIntentFact i, String today) {
     entry: b.entry(i),
     elapsedText: UnknownBoardTexts.elapsed(kstMinuteText(at).substring(5), n),
     effectLine: UnknownBoardTexts.effect,
-    steps: const <UnknownResolutionStep>[
+    steps: <UnknownResolutionStep>[
       UnknownResolutionStep(
         stepId: UnknownResolutionStageCodes.recorded,
         order: 1,
         title: UnknownBoardTexts.recorded,
-        whyLine: UnknownBoardTexts.recordedWhy,
+        whyLine: i.closeUnconfirmed
+            ? UnknownBoardTexts.closeUnconfirmedWhy
+            : UnknownBoardTexts.recordedWhy,
         state: GateState.pass,
         stateLabel: UnknownBoardTexts.done,
       ),
-      UnknownResolutionStep(
+      const UnknownResolutionStep(
         stepId: UnknownResolutionStageCodes.queryPending,
         order: 2,
         title: UnknownBoardTexts.queryPending,
@@ -1356,7 +1405,7 @@ UnknownResolutionItem _unknownItem(_Book b, JournalIntentFact i, String today) {
         state: GateState.unknown,
         stateLabel: UnknownBoardTexts.inProgress,
       ),
-      UnknownResolutionStep(
+      const UnknownResolutionStep(
         stepId: UnknownResolutionStageCodes.brokerConfirmed,
         order: 3,
         title: UnknownBoardTexts.brokerConfirmed,
@@ -1364,7 +1413,7 @@ UnknownResolutionItem _unknownItem(_Book b, JournalIntentFact i, String today) {
         state: GateState.notApplicable,
         stateLabel: UnknownBoardTexts.waiting,
       ),
-      UnknownResolutionStep(
+      const UnknownResolutionStep(
         stepId: UnknownResolutionStageCodes.resolved,
         order: 4,
         title: UnknownBoardTexts.resolved,
@@ -1823,7 +1872,18 @@ class _Book {
                 : ChipTone.neutral),
       occurredAtText: fills.isEmpty ? null : at(fills.last.executedAt),
       detailLines: <String>[
-        if (unknown) JournalStepTexts.noResponse,
+        if (unknown)
+          mine.any(
+                (JournalIntentFact i) =>
+                    i.statusWire == 'UNKNOWN' && !i.closeUnconfirmed,
+              )
+              ? JournalStepTexts.noResponse
+              : UnknownBoardTexts.closeUnconfirmedWhy,
+        // 마감 전에 확인한 체결은 그대로 말한다 — 남은 수량이 «미체결»인지는 모르므로 말하지 않는다.
+        if (unknown &&
+            fills.isNotEmpty &&
+            mine.any((JournalIntentFact i) => i.closeUnconfirmed))
+          JournalStepTexts.filledTimes(fills.length, filled),
         if (!unknown && fills.length == 1 && allFilled)
           JournalStepTexts.allFilled(filled),
         if (!unknown && (fills.length > 1 || (fills.isNotEmpty && !allFilled)))
@@ -2024,9 +2084,11 @@ String _visibilityLabel(FillVisibility v) => switch (v) {
 ReasonChip? _statusChip(JournalIntentFact i) {
   switch (i.statusWire) {
     case 'UNKNOWN':
-      return const ReasonChip(
+      return ReasonChip(
         code: 'BROKER_ERROR',
-        label: '증권사 응답이 확인되지 않았습니다',
+        label: i.closeUnconfirmed
+            ? UnknownBoardTexts.closeUnconfirmedWhy
+            : '증권사 응답이 확인되지 않았습니다',
         tone: ChipTone.caution,
       );
     case 'EXPIRED':

@@ -20,11 +20,13 @@ import 'package:core_engine/core_engine.dart'
         P0sStrategyIds,
         frozenExchangeCalendar,
         issueJournalDraftKey,
+        kKrCloseCheckKst,
         routePatternOf;
 import 'package:data_sync/data_sync.dart' show SqliteJournalSource;
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, Row;
+import 'package:trading_runtime/trading_runtime.dart' show jobSpecOf;
 import 'package:ui_shell/ui_shell.dart' show ShellRouteMatch, matchShellRoute;
 
 import '../engine/support.dart';
@@ -163,7 +165,7 @@ void main() {
 
       await until(() => got.isNotEmpty, 'first');
       // order_intents
-      intent('iB', 'B-SMA-2026-07-31@2026-08-03', status: 'PARTIAL');
+      intent('iB', 'B-SMA-2026-07-31@2026-08-03');
       await until(() => row()?.entryId == 'iB', 'order_intents');
       // broker_orders
       db().execute(
@@ -300,6 +302,26 @@ void main() {
       expect(got.last.emptyLabel, '확인할 주문이 없습니다');
     },
   );
+
+  test('🔴 R425(미결 505) — 마감에서 결과를 못 받은 열린 주문(SUBMITTED) = J-5 카드 · 배지 · 원장은 그대로 · 시각 = 마감 잡 표', () async {
+    intent('iS', 'B-SMA-2026-07-31@2026-08-03', status: 'SUBMITTED');
+    db().execute(
+      'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+      "VALUES ('2026-08-03:0001', 'iS', '2026-08-03T00:20:00.000Z', 'SUBMITTED')",
+    );
+    final OperatorJournalRepository r = repo(rt());
+    final UnknownBoardVm vm = await r.watchUnknownBoard().first;
+    expect(vm.items.single.entry.entryId, 'iS');
+    expect(vm.emptyLabel, isNull);
+    expect((await r.watchTimelineBadges().first).single.label, '확인 중 1건');
+    expect(
+      db()
+          .select("SELECT status FROM order_intents WHERE intent_id = 'iS'")
+          .single['status'],
+      'SUBMITTED',
+    );
+    expect(kKrCloseCheckKst, jobSpecOf('kr_order_close').kstTime);
+  });
 
   test(
     '🔴 재개 child 결정 id(`#`) — 셸 라우터가 링크를 맞추고 그 조각으로 J-2 · J-3R 이 열린다',

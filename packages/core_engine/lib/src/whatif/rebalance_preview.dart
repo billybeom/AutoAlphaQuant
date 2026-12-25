@@ -143,6 +143,7 @@ RebalancePreviewResult previewRebalancePlan(
         symbolLabel: cfg.symbolLabels[sym] ?? sym,
         sleeve: sleeve,
         accountAlias: account,
+        accountLabel: s.accounts.labels[account],
         side: a.isBuy! ? OrderSide.buy : OrderSide.sell,
         sideLabel: a.isBuy! ? '매수' : '매도',
         quantity: qty,

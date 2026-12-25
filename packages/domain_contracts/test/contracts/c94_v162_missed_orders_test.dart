@@ -27,10 +27,11 @@ String _lib(String rel) => File('${libDir.path}/src/$rel').readAsStringSync();
 
 void main() {
   group('C-94 계약 v1.62 (01 §70)', () {
-    test('C-94 ① 판 · 표본 — 1.62.0 · 426(신설 0) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.62.0');
-      expect(FixturePaths.all, hasLength(426));
-      expect(allFixtureFilesOnDisk(), hasLength(426));
+    // 🔵 v1.63(01 §71) — 판 글자 · 수 고정 = 최신 창 시험(C-95 ①)만.
+    test('C-94 ① 판 · 표본 — 1.62.0 이상 · 426 이상(신설 0) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.62.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(426));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

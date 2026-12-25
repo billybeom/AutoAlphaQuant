@@ -36,6 +36,7 @@ export 'src/labels/labels.dart';
 export 'src/ledger_open_refusal_text.dart'; // 🆕 v1.46 영역 E — 장부를 열지 못했을 때의 글자(사전 아님 · 01 §54)
 export 'src/mode_marker_text.dart'; // 🆕 v1.22 영역 E — 표지 글자(사전 아님 · 01 §31 K67)
 export 'src/navigation.dart';
+export 'src/not_yet_available.dart'; // 🆕 v1.63 영역 E — 아직 값이 없음(첫 작업 전 · 사전 아님 · 01 §71)
 export 'src/pairing_qr_payload.dart'; // 🆕 v1.45 — 뷰어 페어링 QR 페이로드 쓰기 · 읽기(01 §53 K392)
 export 'src/primitives.dart';
 export 'src/repositories.dart';

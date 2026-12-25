@@ -115,21 +115,20 @@ _exceptions = <String, (String, String, String)>{
   'RebalanceRepository.watchEvent': ('··○○○○', '·○○○○○○', '첫 회차 전'),
   'ResumeGateRepository.watchGate': ('······', '·······', '재개 없음'),
   'RuleChangeGateRepository.watchGate': ('······', '·······', '걸린 요청 없음'),
-  // 첫 저녁 전(확정 · 개시 뒤 처음 시세를 받고 평가하기 전) — 모의도 같다 · 화면의 말 = 미결 553.
+  // 첫 저녁 전(확정 · 개시 뒤 처음 시세를 받고 평가하기 전) — 모의도 같다.
+  // 🆕 R425(미결 553) — 앞의 둘 = 읽기 실패가 아니라 «아직 값이 없음»(문장 = ⑤ · ⑥) · 뒤의 둘 = 계획이 서지 않아 물을 계획 id 가 없다.
   'PerformanceRepository.drawdownContext': (
     '×○○○○○',
     '×○○○○○○',
-    '첫 마감 평가 전(미결 553)',
+    '첫 마감 평가 전 = NotYetAvailable',
   ),
   'PerformanceRepository.contribution': (
     '×○○○○○',
     '×○○○○○○',
-    '첫 마감 평가 전(미결 553)',
+    '첫 마감 평가 전 = NotYetAvailable',
   ),
-  'WhatIfApi.simulateDeposit': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
-  'WhatIfApi.previewRebalance': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
-  'WhatIfApi.estimateCosts': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
-  'WhatIfApi.findPlan': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전(미결 553)'),
+  'WhatIfApi.estimateCosts': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전 = 계획 없음'),
+  'WhatIfApi.findPlan': ('×○○○○○', '×○○○○○○', '첫 국내 종가 전 = 계획 없음'),
   // 모의 · 실전 양쪽 다 원천 없음(설계대로) — 부르는 화면이 없다.
   'AdviceRepository.watchInbox': ('××××××', '×××××××', '원천 없음: 투자 안내 방식(R133)'),
   'AdviceRepository.watchSummary': (
@@ -251,8 +250,8 @@ const Map<String, String> _screens = <String, String>{
   AppRoutes.settingsDevices: '기기 기준',
 };
 
-/// «다시 시도»만 남는 화면(까닭을 말하지 않는다 · 미결 553) = 확정 직후의 이 둘뿐.
-const Set<String> _retryOnly = <String>{
+/// «아직 값이 없습니다 — 언제 보인다»를 말하는 화면(미결 553 · R425) = 확정 직후의 이 둘뿐 · «다시 시도»가 남는 화면 = 0.
+const Set<String> _notYetScreens = <String>{
   '1 확정 직후 ${AppRoutes.performanceDrawdown}',
   '1 확정 직후 ${AppRoutes.performanceContribution}',
 };
@@ -264,13 +263,17 @@ late final OperationsConfig _ops;
 late final P0sHumanDecision _human;
 
 /// 실전 여섯 · 모의 일곱 — 처음 부를 때 한 번 만든다(뒤 시험은 같은 것을 베껴 쓴다).
-final Future<({List<_Snap> live, List<_Snap> sim})> _ledgers = _build();
+final Future<({List<_Snap> live, List<_Snap> sim, List<_Snap> evening})>
+_ledgers = _build();
 
-Future<({List<_Snap> live, List<_Snap> sim})> _build() async {
+Future<({List<_Snap> live, List<_Snap> sim, List<_Snap> evening})>
+_build() async {
   _ops = await loadOperationsConfig(rootBundle);
   _human = await loadP0sHumanDecision(rootBundle);
   final List<_Snap> live = <_Snap>[];
   final List<_Snap> sim = <_Snap>[];
+  // 🆕 R425 — 확정한 날 저녁 둘(첫 시세 · 첫 평가 바로 뒤) = 앱이 «그때 보인다»고 말한 시각.
+  final List<_Snap> evening = <_Snap>[];
   final SweepPhone p = SweepPhone(_ops, _human, kst(2026, 12, 23, 12, 46));
   await p.registerPaperKey();
   p.recordPaperCheck();
@@ -312,6 +315,13 @@ Future<({List<_Snap> live, List<_Snap> sim})> _build() async {
   }
 
   await snap('1 확정 직후', kst(2027, 1, 27, 17, 5));
+  for (final (String name, DateTime at) in <(String, DateTime)>[
+    ('첫 시세 뒤', kst(2027, 1, 27, 18, 35)),
+    ('첫 평가 뒤', kst(2027, 1, 27, 20, 35)),
+  ]) {
+    await p.alarmsUntil(at);
+    evening.add((name: name, dir: p.copyLedger(), at: at));
+  }
   await snap('2 관찰 이틀째', kst(2027, 1, 29, 16, 0));
   final ActionResult up = await p.promote();
   expect(up.reasonCode, isNull, reason: up.headline);
@@ -321,7 +331,7 @@ Future<({List<_Snap> live, List<_Snap> sim})> _build() async {
   await snap('6 한 달 뒤', kst(2027, 3, 2, 21, 0));
   p.close();
   s.close();
-  return (live: live, sim: sim);
+  return (live: live, sim: sim, evening: evening);
 }
 
 /// 그때의 장부를 베껴 새 폰으로 켠 앱.
@@ -775,7 +785,8 @@ _swept = _sweep();
 
 Future<({Map<String, List<_Got>> live, Map<String, List<_Got>> sim})>
 _sweep() async {
-  final ({List<_Snap> live, List<_Snap> sim}) w = await _ledgers;
+  final ({List<_Snap> live, List<_Snap> sim, List<_Snap> evening}) w =
+      await _ledgers;
   Future<Map<String, List<_Got>>> all(
     List<_Snap> snaps, {
     required bool live,
@@ -907,6 +918,19 @@ void main() {
             .toList();
     expect(liveOnly, isEmpty, reason: '모의에서는 서는데 실전에서만 안 선다');
     expect(diff, isEmpty, reason: diff.join('\n'));
+    // 🆕 R425 — 첫 평가 전의 «×» = 읽기 실패가 아니라 «아직 값이 없음» · 언제 보이는지까지 말한다(실전 · 모의 같음).
+    for (final (String read, List<_Got> got) in <(String, List<_Got>)>[
+      for (final String m in <String>['drawdownContext', 'contribution']) ...[
+        ('$m 실전', w.live['PerformanceRepository.$m']!),
+        ('$m 모의', w.sim['PerformanceRepository.$m']!),
+      ],
+    ]) {
+      expect(
+        '${got.first.error}',
+        contains('NotYetAvailable(아직 값이 없습니다. 첫 평가('),
+        reason: read,
+      );
+    }
   }, timeout: _long);
 
   test('③ 실전 장부에 남은 «모의» · «등록 전» 말 = 아는 것뿐', () async {
@@ -1012,6 +1036,7 @@ void main() {
     final List<_Snap> live = (await tester.runAsync(() => _ledgers))!.live;
     final List<String> bad = <String>[];
     final Set<String> retry = <String>{};
+    final Set<String> notYet = <String>{};
     for (final _Snap s in live) {
       final _App a = (await tester.runAsync(() => _App.open(s, live: true)))!;
       await tester.pumpWidget(
@@ -1030,7 +1055,9 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         } while (--left > 0 &&
             (_loading(tester).isNotEmpty ||
-                must.evaluate().isEmpty && _retry.evaluate().isEmpty));
+                must.evaluate().isEmpty &&
+                    _retry.evaluate().isEmpty &&
+                    _notYet.evaluate().isEmpty));
       }
 
       Future<void> look(String screen, String must) async {
@@ -1044,10 +1071,11 @@ void main() {
           <String?>[
             e == null ? null : '$at: 예외 $e',
             spin.isEmpty ? null : '$at: 로딩이 끝나지 않는다 $spin',
-            opened || _retryOnly.contains(at) ? null : '$at: «$must» 없음',
+            opened || _notYetScreens.contains(at) ? null : '$at: «$must» 없음',
           ].nonNulls,
         );
         retry.addAll(_retry.evaluate().map((_) => at));
+        notYet.addAll(_notYet.evaluate().map((_) => at));
       }
 
       // 앱 껍데기가 뜬 뒤에 탭을 누른다.
@@ -1085,11 +1113,41 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(bad, isEmpty, reason: bad.join('\n'));
-    expect(retry, _retryOnly);
+    expect(retry, isEmpty, reason: '까닭 없이 «다시 시도»만 남은 화면');
+    expect(notYet, _notYetScreens);
+  }, timeout: _long);
+
+  test('⑥ 말한 시각에 정말 보인다 — 첫 시세(18:30) 뒤 입금 미리보기 · 첫 평가(20:30) 뒤 낙폭', () async {
+    final ({List<_Snap> live, List<_Snap> sim, List<_Snap> evening}) w =
+        await _ledgers;
+    Future<(String?, String?, String?)> at(_Snap s) async {
+      final _App a = await _App.open(s, live: true);
+      final WhatIfApi plan = a.c.read(plannerWhatIfApiProvider);
+      final DepositPreviewResult deposit = await plan.simulateDeposit(
+        amountInput: '5000000',
+      );
+      final RebalancePreviewResult preview = await plan.previewRebalance();
+      String? wait;
+      try {
+        await a.c.read(performanceRepositoryProvider).drawdownContext();
+      } on NotYetAvailable catch (e) {
+        wait = e.text;
+      }
+      a.close();
+      return (deposit.blockedText, preview.blockedText, wait);
+    }
+
+    const String price =
+        '아직 시세가 없어 계산할 수 없습니다. 첫 시세(오늘 18:30)를 받은 뒤 다시 계산해 주세요.';
+    const String equity = '아직 값이 없습니다. 첫 평가(오늘 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+    expect(await at(w.live.first), (price, price, equity));
+    expect(await at(w.evening.first), (null, null, equity));
+    expect(await at(w.evening.last), (null, null, null));
   }, timeout: _long);
 }
 
 final Finder _retry = find.text('다시 시도');
+final Finder _notYet = find.textContaining('아직 값이 없습니다. 첫 평가(');
 
 List<String> _loading(WidgetTester t) => t.allWidgets
     .where(

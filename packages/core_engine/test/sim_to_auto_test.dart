@@ -122,7 +122,7 @@ void main() {
         ('SIM_TO_AUTO_S2', GateState.pass, '계산 자가 검사 통과'),
         ('SIM_TO_AUTO_S3', GateState.pass, '실전 키 조회 확인'),
         ('SIM_TO_AUTO_S4', GateState.pass, '전략 4개 모두 계좌 연결'),
-        ('SIM_TO_AUTO_S5', GateState.pass, '모의 기록을 앱 밖에 파일로 보관합니다'),
+        ('SIM_TO_AUTO_S5', GateState.pass, '모의 기록을 이 폰에 남겨 둡니다'),
         ('SIM_TO_AUTO_S6', GateState.pass, '생체 인증 2027-01-12 10:00'),
         (
           'SIM_TO_AUTO_S7',
@@ -182,12 +182,41 @@ void main() {
       expect(r.of(SimToAutoStep.accounts).label, '계좌가 없는 전략: P0S_B · P0S_C');
     });
 
+    // 🔴 R425(미결 509) — 앱에는 모의 파일을 지우는 곳도 · 앱 밖으로 내보내는 곳도 없다(조립 시험 `operator_handover_test` 가 묶는다).
+    // 그래서 두 고름의 글은 «이 폰에 남는다»만 말한다. 저장하는 값(KEEP · DISCARD)은 그대로다.
+    test('🔴 S5 글 = 실제로 되는 일만 — 지웠다 · 앱 밖에 보관한다고 말하지 않는다', () {
+      final List<String> said = <String>[
+        SimToAutoStep.simLedger.whyLine,
+        for (final SimLedgerFate f in SimLedgerFate.values)
+          _judge(_facts(fate: f)).of(SimToAutoStep.simLedger).label,
+        HandoverWizardTexts.fateKept,
+        HandoverWizardTexts.fateDiscarded,
+      ];
+      for (final String t in said) {
+        expect(t, contains('이 폰에'), reason: t);
+        expect(t, isNot(contains('앱 밖')), reason: t);
+        expect(t, isNot(contains('지웁니다')), reason: t);
+      }
+      for (final String b in <String>[
+        HandoverWizardTexts.fateKeep,
+        HandoverWizardTexts.fateDiscard,
+      ]) {
+        expect(b, isNot(contains('앱 밖')), reason: b);
+        expect(b, isNot(contains('파일로')), reason: b);
+      }
+      expect(HandoverWizardTexts.fateDiscard, contains('표시해 두기'));
+      expect(SimLedgerFate.values.map((SimLedgerFate f) => f.wire), <String>[
+        'KEEP',
+        'DISCARD',
+      ]);
+    });
+
     test('S5 · S6 · 첫 미완 단계가 코드', () {
       expect(
         _judge(_facts(fate: SimLedgerFate.discard))
             .of(SimToAutoStep.simLedger)
             .label,
-        '모의 기록을 지웁니다',
+        '모의 기록을 지우기로 표시했습니다. 아직은 이 폰에 남아 있습니다',
       );
       expect(_judge(_facts(fate: null)).code, 'SIM_TO_AUTO_S5');
       final SimToAutoReport s = _judge(_facts(noSession: true));

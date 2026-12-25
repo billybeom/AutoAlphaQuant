@@ -261,4 +261,32 @@ void main() {
       true,
     );
   });
+
+  test(
+    '🔴 R425(미결 553) 첫 국내 시세 전 = 입금 미리보기 · 리밸런싱 초안이 까닭을 말한다 · 받을 시각이 지나면 = 실패',
+    () async {
+      open();
+      db().execute('DELETE FROM daily_prices');
+      final OperatorWhatIfApi w = OperatorWhatIfApi(
+        rt(),
+        hasBody: kOperatorRouteBodies.byPattern.containsKey,
+      );
+      const String wait =
+          '아직 시세가 없어 계산할 수 없습니다. 첫 시세(오늘 18:30)를 받은 뒤 다시 계산해 주세요.';
+      expect(
+        await w.simulateDeposit(amountInput: '300000'),
+        const DepositPreviewResult(blockedText: wait),
+      );
+      expect(
+        await w.previewRebalance(),
+        const RebalancePreviewResult(blockedText: wait),
+      );
+      clock.now = kst(2026, 11, 20, 18, 30);
+      await expectLater(
+        w.simulateDeposit(amountInput: '300000'),
+        throwsStateError,
+      );
+      await expectLater(w.previewRebalance(), throwsStateError);
+    },
+  );
 }

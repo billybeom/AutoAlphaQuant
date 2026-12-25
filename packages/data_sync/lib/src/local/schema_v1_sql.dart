@@ -1,13 +1,13 @@
 // 🔴 생성 파일 — 손으로 고치지 않는다. `python -I tool/make_local_schema.py <02 경로>` 로 다시 만든다.
 //
 // 로컬 원장 스키마 v1 자산(설계 13 §8 R19 E9-10 · R20 Q0·Q2 · E9c).
-// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `54d0809a2c44a678c70414dd1cf23c17d7732fa202d6d7128e340918fa9fb9e0`
+// ① 02 기본 — 설계 저장소 `06_시스템설계/02_데이터모델.md` sha256 `2477d8c7c2c506a8aa96d880fee1b6fa6afacdc29859b80710e8d7b209d761c3`
 //    ```sql 블록 2~9(1번 PRAGMA 블록 제외 — 연결 설정은 `openLedgerDatabase` · §2-7 이후 배치 블록 제외) · 정정 0(02 v2.33 본문이 `executions.broker_order_no` NULL 허용 — R20 Q2)
 // ② 배치 — `packages/domain_contracts/ddl/` LIVE 판 원문(SIM 판은 `ledgerDdlFor`):
 //    batch_a_decision_mode.sql sha256 `8ffb88f7957cc9baf835935f3c253b5c297990a25e99226ce37a91d48d1e5004`
 //    batch_b_plan_command.sql sha256 `f05a26c489df40de92c693b221696fb7fa7ce4c5657659e11bbc38a121009df3`
 //    batch_c_x2_x5_local.sql sha256 `4b1a9869a354d44bf5360d8abfeca36849c11575dbddb61fbc854181604b1dd2`
-//    batch_f_x7_advisory.sql sha256 `e78ed9431fcabf686551e7158a9ce924816ef15df00856b4616a043abd8adc7e`
+//    batch_f_x7_advisory.sql sha256 `338824780965455179a8cd647b58e1d78dd8ed88a12addc4fca1be4d213feded`
 //    batch_g_market_data.sql sha256 `0a7844b0398e722184b61629d80db18e20cbec4f56952e22f27e363a6210b90e`
 // 🔴 배치 사본은 data_sync 시험이 `domain_contracts/ddl` 과 바이트 대조한다.
 
@@ -1397,7 +1397,7 @@ CREATE INDEX IF NOT EXISTS ix_ledger_event_date ON ledger_event(effective_date, 
 -- 🔴 SQLite 의 CHECK 는 ALTER 로 못 바꾸므로 **새 테이블 → 복사 → RENAME**(위 ledger_diff 와 같은 방식).
 -- 🔴 02 기본 표는 그대로 두고 이 배치가 넓힌다(«기존 표 불변» 그대로 — 새 설치에서는 빈 표의 재작성이다).
 -- 🔴 컬럼 = 02 기본 6 + 배치 C `recorded_at` + 🆕 `source_event_id`(ledger_event 에서 투영된 행이면 그 id)
---    + 🆕 v1.11 `account_alias`(계좌 축 · 설계 13 §8 R22 D6 — 입금은 **계좌별 행**: B 몫 → 연금 계좌 · 나머지 → 일반 계좌).
+--    + 🆕 v1.11 `account_alias`(계좌 축 · 설계 13 §8 R22 D6 — 입금은 **계좌별 행**: B 몫 → 연금 계좌 · A 몫 → ISA · 나머지 → 일반 계좌).
 CREATE TABLE IF NOT EXISTS cash_flow__new (
     flow_id         TEXT    NOT NULL PRIMARY KEY,
     trade_date      TEXT    NOT NULL,

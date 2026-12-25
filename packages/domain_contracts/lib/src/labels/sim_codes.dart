@@ -344,7 +344,7 @@ abstract final class SimToAutoStepIds {
   /// 4 계좌 연결.
   static const String accounts = 'SIM_TO_AUTO_S4';
 
-  /// 5 모의 기록 보관 · 지움.
+  /// 5 모의 기록 처리 고름(남겨 두기 · 지우기로 표시).
   static const String simLedger = 'SIM_TO_AUTO_S5';
 
   /// 6 생체 확인.

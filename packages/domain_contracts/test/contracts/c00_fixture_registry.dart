@@ -848,6 +848,7 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
     _depositPreviewResult,
   ),
   FixturePaths.m7M7DepositPlanLimit: FixtureBinding(_depositPreviewResult),
+  FixturePaths.m7DepositPlanLimitIsa: FixtureBinding(_depositPreviewResult),
   // 🆕 v1.4 — 실입금 등록 접수증 4상태(한 명령의 갈래 · 행 순서 = 뜻).
   FixturePaths.m7M7DepositRegisterReceipts5: FixtureBinding(_commandReceipt),
   FixturePaths.m7M7DisclosureGate: FixtureBinding(_disclosureGateVm),
