@@ -89,7 +89,8 @@ JobCalendars calendarsUntil(String end) {
 DateTime kst(int y, int m, int d, int h, int min) =>
     DateTime.utc(y, m, d, h, min).subtract(const Duration(hours: 9));
 
-/// 임시 원장 폴더(시험 끝에 지운다).
+/// 임시 원장 폴더 — 시험 파일이 끝나면 지운다(🆕 R422 — 시험이 [deleteTempDirs] 를 부르지 않아도 `test/flutter_test_config.dart` 가
+/// 끝에서 부른다).
 Directory tempLedgerDir() {
   final Directory d = Directory.systemTemp.createTempSync('aaq_e11p3a_');
   addTearDownDelete(d);
@@ -98,24 +99,52 @@ Directory tempLedgerDir() {
 
 final List<Directory> _toDelete = <Directory>[];
 
+// 🆕 R422 — 이 받침으로 연 원장을 닫는 일([openFiles] · [writeLiveMode]) — Windows 는 열린 파일을 못 지운다. 이미 닫힌 것을 다시
+// 닫는 것은 아무 일도 아니다(sqlite3 `close`).
+final List<void Function()> _toClose = <void Function()>[];
+
 /// 지울 폴더로 적는다.
 void addTearDownDelete(Directory d) => _toDelete.add(d);
 
-/// 적어 둔 폴더를 지운다(`tearDownAll`).
+/// 적어 둔 폴더를 지운다(`tearDownAll`) — 🆕 R422 먼저 이 받침으로 연 원장을 닫고, 그래도 잡혀 있으면 잠깐씩 기다려 다시 해 본다 ·
+/// 🔴 못 지워도 시험을 실패시키지 않는다(목록에 남겨 다음 부름이 다시 해 본다).
 void deleteTempDirs() {
-  for (final Directory d in _toDelete) {
-    try {
-      d.deleteSync(recursive: true);
-    } on FileSystemException {
-      // Windows 가 파일을 아직 잡고 있으면 남긴다(임시 폴더).
-    }
+  for (final void Function() close in _toClose) {
+    close();
   }
-  _toDelete.clear();
+  _toClose.clear();
+  for (final int waitMs in const <int>[0, 50, 100, 200, 400]) {
+    if (_toDelete.isEmpty) return;
+    sleep(Duration(milliseconds: waitMs));
+    _toDelete.removeWhere(_deleted);
+  }
 }
 
-/// 원장 열기(실물) — 시계를 넣는다.
-LedgerFiles openFiles(Directory dir, Clock clock) =>
-    LedgerFiles.open(dir.path, clock: clock);
+bool _deleted(Directory d) {
+  try {
+    if (d.existsSync()) d.deleteSync(recursive: true);
+    return true;
+  } on FileSystemException {
+    return false; // Windows 가 파일을 아직 잡고 있다.
+  }
+}
+
+/// 🆕 R422 — 시험 파일의 맨 끝(`test/flutter_test_config.dart`): 한 번 더 지우고, 그래도 남은 것이 있으면 한 줄로 말한다.
+void deleteTempDirsAtEnd() {
+  deleteTempDirs();
+  if (_toDelete.isEmpty) return;
+  // ignore: avoid_print
+  print(
+    '임시 원장 폴더 ${_toDelete.length}개를 못 지웠다(열린 원장이 남았다): ${_toDelete.first.path}',
+  );
+}
+
+/// 원장 열기(실물) — 시계를 넣는다 · 🆕 R422 시험이 닫지 않으면 [deleteTempDirs] 가 닫는다.
+LedgerFiles openFiles(Directory dir, Clock clock) {
+  final LedgerFiles files = LedgerFiles.open(dir.path, clock: clock);
+  _toClose.add(files.close);
+  return files;
+}
 
 /// sim 파일에 모드 행을 쓴다(온보딩 커밋의 모드 몫만).
 void writeSimMode(Database sim, Clock clock, {OperatingMode? committed}) {
@@ -148,6 +177,7 @@ Database writeLiveMode(Directory dir, Clock clock) {
     RunMode.live,
     clock: () => clock.nowUtc(),
   );
+  _toClose.add(live.close);
   final String? denied = SqliteModeStore(live, LedgerFile.live, clock: clock)
       .record(
         axis: ModeAxis.runMode,
