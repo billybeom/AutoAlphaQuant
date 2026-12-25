@@ -1,4 +1,4 @@
-// E7b1 — 계획 스냅샷 입력 원값 `PlanInputs`(inputs JSON v1 · 설계 13 §8 R22 D2).
+// E7b1 — 계획 스냅샷 입력 원값 `PlanInputs`(inputs JSON v2 · 설계 13 §8 R22 D2 · 🆕 R421 — v1 읽기 · ISA 칸 = `deposit_isa_account_test.dart`).
 
 import 'package:core_engine/core_engine.dart';
 import 'package:decimal/decimal.dart';
@@ -25,9 +25,9 @@ WhatIfState _state() => WhatIfState(
 );
 
 void main() {
-  test('JSON v1 — 판 번호 · 키 정렬 · Decimal 문자열 · 환율 null', () {
+  test('JSON v2 — 판 번호 · 키 정렬 · Decimal 문자열 · 환율 null', () {
     final Map<String, Object?> j = PlanInputs.of(_state()).toJson();
-    expect(j['v'], 1);
+    expect(j['v'], 2);
     expect(j['config_hash'], 'cfg_test');
     expect(j['as_of'], <String, Object?>{
       'trade_date': '2026-08-31',
@@ -41,6 +41,7 @@ void main() {
     expect(j['accounts'], <String, Object?>{
       'pension': '연금저축',
       'general': '일반',
+      'isa': null,
     });
     expect(j.containsKey('fx'), isTrue);
     expect(j['fx'], isNull);
@@ -55,7 +56,7 @@ void main() {
   });
 
   test('모르는 판은 읽지 않는다', () {
-    final Map<String, Object?> j = PlanInputs.of(_state()).toJson()..['v'] = 2;
+    final Map<String, Object?> j = PlanInputs.of(_state()).toJson()..['v'] = 3;
     expect(() => PlanInputs.fromJson(j), throwsA(isA<FormatException>()));
   });
 

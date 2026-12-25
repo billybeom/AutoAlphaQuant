@@ -22,13 +22,26 @@ class WhatIfAccounts {
   const WhatIfAccounts({
     required this.pensionAlias,
     required this.generalAlias,
+    this.sleeveAAlias,
   });
 
   /// 슬리브 B 가 서는 연금 계좌 별칭(03 §2-7-1 — 연금저축 · IRP 는 주문 불가). null = 매핑 미완.
   final String? pensionAlias;
 
-  /// 과세(일반) 계좌 별칭 — 연금 한도가 소진되면 B 몫 밖 금액이 여기로 간다.
+  /// 과세(일반) 계좌 별칭 — C 몫과 원화 대기가 간다(ISA 가 따로 없으면 A 몫도).
   final String? generalAlias;
+
+  /// 🆕 R421(미결 555) — 슬리브 A 가 서는 계좌 별칭 그대로(운영 설정의 `P0S_A` 대응). null = 모른다.
+  final String? sleeveAAlias;
+
+  /// 🆕 R421(미결 555) — 세 번째 계좌 역할 ISA(R153 D1): A 몫(POT 포함)이 가는 계좌. null = 따로 없다 — A 몫도 일반(옛 뜻).
+  ///
+  /// 🔴 까닭: 주문은 계좌마다 그 계좌의 현금 안에서만 산다 — A 몫을 일반에 넣으면 10월 말 A 를 살 때 이 계좌의 현금이 모자란다.
+  /// 🔴 A 의 계좌가 연금이어도 null 이다 — 연금 납입 한도 셈은 B 몫만 보므로, 그리로 보내면 한도를 말없이 넘는다.
+  String? get isaAlias =>
+      sleeveAAlias == generalAlias || sleeveAAlias == pensionAlias
+      ? null
+      : sleeveAAlias;
 }
 
 /// 미리보기가 읽는 상태.
