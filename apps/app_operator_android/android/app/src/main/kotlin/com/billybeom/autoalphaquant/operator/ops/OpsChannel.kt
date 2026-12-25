@@ -20,6 +20,7 @@ package com.billybeom.autoalphaquant.operator.ops
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -200,6 +201,19 @@ internal object OpsChannel {
             "setSecure" -> {
                 secure = call.argument<Boolean>("on") ?: return r.error("bad_args", null, null)
                 activityRef?.get()?.let { applySecure(it) }
+                r.success(null)
+            }
+            // 화면 모드 — 시작 화면(앱이 그려지기 전 창)의 색. 12 아래에는 앱별 모드가 없다 = 아무 일 없음.
+            "setNightMode" -> {
+                val night = when (call.argument<String>("mode")) {
+                    "system" -> UiModeManager.MODE_NIGHT_AUTO
+                    "light" -> UiModeManager.MODE_NIGHT_NO
+                    "dark" -> UiModeManager.MODE_NIGHT_YES
+                    else -> return r.error("bad_args", null, null)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ctx.getSystemService(UiModeManager::class.java)?.setApplicationNightMode(night)
+                }
                 r.success(null)
             }
             "requestPermission" -> {

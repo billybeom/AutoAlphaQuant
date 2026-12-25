@@ -431,9 +431,10 @@ class _Phone {
 ///
 /// 계좌 = 일반 380만(C) · 연금 420만(B) · ISA 200만(A — 계절이 아니라 대기). 첫 달 B = 42% ÷ 6 = 70만(8 : 2).
 /// * B 133690 = 56만 ÷ 158,570 = 3 · B 411060 = 14만 ÷ 26,430 = 5.
-/// * C 0085P0 604.5만 · 411060 80만을 사고 싶지만 일반 계좌는 380만 → 비례로 줄여 317 · 16.
+/// * C 0085P0 604.5만 · 411060 80만을 사고 싶지만 일반 계좌는 380만 → 비례로 줄여 317 · 16, 남은 돈으로
+///   채권 두 주를 더 담아 319 · 16(319 × 10,570 + 16 × 26,430 = 3,794,710 · R417).
 const List<String> _firstOrders = <String>[
-  '2027-01-04 general P0S_C 0085P0 BUY 317 FILLED',
+  '2027-01-04 general P0S_C 0085P0 BUY 319 FILLED',
   '2027-01-04 general P0S_C 411060 BUY 16 FILLED',
   '2027-01-04 pension P0S_B 133690 BUY 3 FILLED',
   '2027-01-04 pension P0S_B 411060 BUY 5 FILLED',
@@ -567,7 +568,7 @@ void main() {
       '2027-01-05',
     ]);
     expect(equity.first['total_equity'], 10000000);
-    expect(equity[2]['positions_value'], 317 * 10520 + 21 * 26300 + 3 * 157785);
+    expect(equity[2]['positions_value'], 319 * 10520 + 21 * 26300 + 3 * 157785);
     expect(equity.map((Row r) => r['breaker_level']), everyElement('NORMAL'));
 
     // ⑥ 안전 플래그 · 재개 회차 · 결측 0 · 상시 알림은 깨어날 때마다 «정상».

@@ -206,6 +206,142 @@ void main() {
     expect(kSleevePendingLine, '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.');
   });
 
+  group('🔴 R423(미결 551 ⓐ) — 실전 계좌 = 그 키 세트의 저장 · 마지막 확인 기록', () {
+    const Map<String, String> byAlias = <String, String>{
+      'P0S_A': 'isa',
+      'P0S_B': 'pension',
+      'P0S_C': 'general',
+      'P0S_POT': 'isa',
+    };
+    LiveAccountFacts live(
+      String kind, {
+      bool stored = true,
+      String? health = CredentialHealthCodes.ok,
+      DateTime? at,
+      String? accountNo = '60000011',
+    }) => LiveAccountFacts(
+      key: LiveCredentialFacts(
+        kind: kind,
+        stored: stored,
+        record: health == null
+            ? null
+            : CredentialHealthRecord(
+                kind: kind,
+                health: health,
+                lastVerifiedAtUtc: at ?? _verified,
+              ),
+      ),
+      accountNo: stored ? accountNo : null,
+    );
+    AccountMappingVm of(List<LiveAccountFacts> facts) => accountMappingVmOf(
+      AccountMappingFacts(
+        paper: const PaperAccountFacts(),
+        accountByStrategy: byAlias,
+        live: facts,
+      ),
+      nowUtc: _now,
+    );
+    AccountRow row(AccountMappingVm vm, String alias) =>
+        vm.accounts.singleWhere((AccountRow a) => a.label == alias);
+
+    test('저장 + 통과 = 가린 번호 · 확인 시각 · OK — 세 계좌가 제 세트를 본다 · 원번호 0', () {
+      final AccountMappingVm vm = of(<LiveAccountFacts>[
+        live(CredentialKindCodes.kisLive, accountNo: '60000011'),
+        live(
+          CredentialKindCodes.kisIsa,
+          accountNo: '60000022',
+          at: DateTime.utc(2026, 11, 30, 23, 50),
+        ),
+        live(CredentialKindCodes.kisPension, accountNo: '60000033'),
+      ]);
+      expect(
+        <(String, String?, UiLevel)>[
+          for (final String a in <String>['general', 'isa', 'pension'])
+            (
+              row(vm, a).maskedNumberText,
+              row(vm, a).checkText,
+              row(vm, a).level,
+            ),
+        ],
+        <(String, String?, UiLevel)>[
+          ('****0011', '실전 서버 잔고 확인 12-01 08:46', UiLevel.ok),
+          ('****0022', '실전 서버 잔고 확인 12-01 08:50', UiLevel.ok),
+          ('****0033', '실전 서버 잔고 확인 12-01 08:46', UiLevel.ok),
+        ],
+      );
+      expect(jsonEncode(vm.toJson()), isNot(contains('600000')));
+    });
+
+    test('저장 + 기록 없음 · 판정 없음 · 시각 모름 = «기록 없음» WATCH(확인됨으로 지어내지 않는다)', () {
+      for (final LiveAccountFacts f in <LiveAccountFacts>[
+        live(CredentialKindCodes.kisIsa, health: null),
+        live(CredentialKindCodes.kisIsa, health: CredentialHealthCodes.unknown),
+        const LiveAccountFacts(
+          key: LiveCredentialFacts(
+            kind: CredentialKindCodes.kisIsa,
+            stored: true,
+            record: CredentialHealthRecord(
+              kind: CredentialKindCodes.kisIsa,
+              health: CredentialHealthCodes.ok,
+              lastVerifiedAtUtc: null,
+            ),
+          ),
+          accountNo: '60000022',
+        ),
+      ]) {
+        final AccountRow r = row(of(<LiveAccountFacts>[f]), 'isa');
+        expect(
+          (r.maskedNumberText.substring(0, 4), r.checkText, r.level),
+          ('****', '실전 서버 잔고 확인 기록 없음', UiLevel.watch),
+        );
+      }
+    });
+
+    test('거절 기록 = «확인 실패» 시각 ACT — 저장된 번호는 가려서 · 저장 없으면 «등록 전»', () {
+      final AccountRow kept = row(
+        of(<LiveAccountFacts>[
+          live(
+            CredentialKindCodes.kisIsa,
+            health: CredentialHealthCodes.invalid,
+          ),
+        ]),
+        'isa',
+      );
+      expect(
+        (kept.maskedNumberText, kept.checkText, kept.level),
+        ('****0011', '실전 서버 잔고 확인 실패 12-01 08:46', UiLevel.act),
+      );
+      final AccountRow none = row(
+        of(<LiveAccountFacts>[
+          live(
+            CredentialKindCodes.kisIsa,
+            stored: false,
+            health: CredentialHealthCodes.invalid,
+          ),
+        ]),
+        'isa',
+      );
+      expect(
+        (none.maskedNumberText, none.checkText, none.level),
+        ('등록 전', '실전 서버 잔고 확인 실패 12-01 08:46', UiLevel.act),
+      );
+    });
+
+    test('저장 없음 = «등록 전» 그대로 — 통과 기록만 남아 있어도(새 폰) · 세트를 모르는 별칭도', () {
+      final AccountMappingVm vm = of(<LiveAccountFacts>[
+        live(CredentialKindCodes.kisIsa, stored: false),
+        live(CredentialKindCodes.kisPension, stored: false, health: null),
+      ]);
+      for (final String a in <String>['isa', 'pension', 'general']) {
+        expect(
+          (row(vm, a).maskedNumberText, row(vm, a).checkText, row(vm, a).level),
+          ('등록 전', '실전 키 등록 전: 잔고를 확인할 수 없습니다', UiLevel.watch),
+          reason: a,
+        );
+      }
+    });
+  });
+
   test('🔴 버튼 · 잠김 = 없음(동작 · 실전 키 · 생체 전) · 기준 = 지금 · 26시간 · KST', () {
     final AccountMappingVm vm = _vm(map: _map);
     expect(vm.verifyAction, isNull);

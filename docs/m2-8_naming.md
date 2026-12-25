@@ -1135,7 +1135,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BM. 🆕 계약 v1.61 (2026-12-24 · X1 새 폰 복구의 «증권사 키» 링크) — 이름 4
 
-`contractVersion` = **`1.61.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R412). 결정 = 발주자 «고쳐 줘»(2026-12-24) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §69 · 13 §8 R412 · 01 §8 미결 531).
+`contractVersion` = **`1.61.0`**. 상태 = ✅ 병합 앱 PR [#486](https://github.com/billybeom/AutoAlphaQuant/pull/486) squash `0db46f0a`(R412). 결정 = 발주자 «고쳐 줘»(2026-12-24) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §69 · 13 §8 R412 · 01 §8 미결 531).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1143,3 +1143,19 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BM-2 | 🆕 `FixturePaths.x1RecoveryKeysMissing`(`x1/recovery_keys_missing.json`) | `fixtures/fixture_paths.dart` · 새 폰에 실전 키가 없음 |
 | BM-3 | 🆕 엔진 `X1RecoveryFacts.gapKeysMissing` · `X1ScreenTexts.keysLink` · `gapKeysHeadline` · `gapKeysLine` · `gapKeysActionLine` | core `migration/x1_screens.dart` · 없는 키 세트(이름만) · 글자 |
 | BM-4 | 🆕 운영 앱 `x1MissingLiveKeys` · `OperatorRuntime.x1KeysMissing` · `kisKeysStored` | 운영 앱 `app/operator_migration.dart` · `app/operator_runtime.dart` · 금고에서 센 것 · 키 저장 신호 |
+
+## BN. 🆕 계약 v1.62 (2026-12-25 · 못 낸 주문 알림) — 이름 9
+
+`contractVersion` = **`1.62.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R417). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §70 · 13 §8 R417 · 01 §8 미결 515 ⓐ · 535 ~ 539).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BN-1 | 🆕 `AlertCodes.plannedOrdersMissed`(`PLANNED_ORDERS_MISSED`) · 묶음 `missedOrders` | `labels/alert_codes.dart` · 계획한 주문 일부가 끝내 나가지 못했고 앱이 다시 내지 않는다 |
+| BN-2 | 🔵 엔진 `ExpiredIntent.firstSession` · `superseded`(옛 `sessionsUsed` 를 갈음) | core `orders/carry_over.dart` · 첫 집행일 · 이 실효를 갈음한 의도나 새 월말 계획이 있나 |
+| BN-3 | 🆕 엔진 `carryOverOn` · `sharesDecision` | core `orders/carry_over.dart` · 오늘의 이월(상한 안의 앞 세션 모두) · 두 논리 id 가 같은 결정인가 |
+| BN-4 | 🆕 엔진 `UnsentOrderCheck` · `UnsentOrderLedger` · `UnsentVerdict` | core `orders/unsent_check.dart` · 조회에 없는 주문이 정말 나가지 않았나 |
+| BN-5 | 🆕 엔진 `UnknownKept` · `kSubmitInterruptedMessage` | core `orders/unknown_resolution.dart` · 두 번 놓쳤지만 닫지 않음 · 접수 도중 멈춤 사유 |
+| BN-6 | 🆕 원장 포트 `UnknownLedger.submittingOn` | core `orders/unknown_resolution.dart` · 그날 접수 도중 멈춘 의도 |
+| BN-7 | 🆕 원장 `replannedAfter` · `expiredDaysBefore` | data_sync `local/order_ledger.dart` · 뒷날 집행하는 월말 계획 · 실효가 있는 지난 날 |
+| BN-8 | 🆕 재개 원장 `deferredMonthlyPlan` | data_sync `local/resume_store.dart` · 이 회차가 그 달 월말 계획을 넘겼나 |
+| BN-9 | 🆕 픽스처 도구 `gen_v162_missed_orders_fixtures.py` | `packages/domain_contracts/tool/` |

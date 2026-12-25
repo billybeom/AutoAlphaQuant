@@ -430,6 +430,7 @@ export 'src/onboarding/biometric_sign.dart'
 export 'src/onboarding/credential_list.dart'
     show
         LiveCredentialFacts,
+        LiveCredentialStatus,
         LiveCredentialTexts,
         PaperCredentialFacts,
         credentialListVmOf,
@@ -499,6 +500,7 @@ export 'src/onboarding/survival_probe.dart'
 export 'src/ops/account_mapping.dart'
     show
         AccountMappingFacts,
+        LiveAccountFacts,
         PaperAccountFacts,
         accountMappingVmOf,
         kAccountMappingStaleAfter,
@@ -591,9 +593,12 @@ export 'src/ops/connections.dart'
         ConnectionStatusCodes,
         ConnectionsFacts,
         HealthchecksReach,
+        LinkCheckFacts,
         connectionAgoText,
         connectionHealthchecksRowOf,
         connectionKisRowOf,
+        connectionLinkRowOf,
+        connectionLiveKisRowOf,
         connectionsVmOf,
         kConnectionsStaleAfter;
 // 🆕 E11j — 월 납입 운영값(M3-6 엔진 몫 · 설계 13 §8 R54).
@@ -1338,10 +1343,12 @@ export 'src/orders/carry_over.dart'
         CarryPlan,
         ExpiredIntent,
         SplitProgress,
+        carryOverOn,
         kCarrySessionLimit,
         logicalIdOf,
         planCarryOver,
-        seasonalShareToday;
+        seasonalShareToday,
+        sharesDecision;
 // 🆕 E11f3 — 대상 출처 묶음(월말 + 계절 A · 설계 13 §8 R49 Q5).
 export 'src/orders/composite_target_source.dart' show CompositeTargetSource;
 export 'src/orders/execute_intent.dart'
@@ -1472,6 +1479,7 @@ export 'src/orders/unknown_resolution.dart'
     show
         UnknownAmbiguous,
         UnknownIntent,
+        UnknownKept,
         UnknownLedger,
         UnknownLinked,
         UnknownMissStep,
@@ -1479,6 +1487,7 @@ export 'src/orders/unknown_resolution.dart'
         UnknownNotFound,
         UnknownResolution,
         UnknownResolutionReport,
+        kSubmitInterruptedMessage,
         kUnknownMissGap,
         kUnknownMissPrefix,
         kUnknownNotFoundPrefix,
@@ -1488,6 +1497,8 @@ export 'src/orders/unknown_resolution.dart'
         unknownMissAt,
         unknownMissStep,
         withUnknownMiss;
+export 'src/orders/unsent_check.dart'
+    show UnsentOrderCheck, UnsentOrderLedger, UnsentVerdict;
 export 'src/portfolio/allocation.dart'
     show AllocationTargets, kAllocationProfiles, resolveAllocation;
 export 'src/portfolio/core_band.dart'

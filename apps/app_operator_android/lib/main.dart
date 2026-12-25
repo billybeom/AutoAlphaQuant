@@ -22,6 +22,7 @@ import 'package:ui_shell/ui_shell.dart';
 
 import 'app/operator_back_signal.dart' show OperatorBackSignal;
 import 'app/operator_clock.dart' show OperatorClockBeat;
+import 'app/operator_display_mode.dart' show OperatorDisplayMode;
 import 'app/operator_mount.dart';
 import 'app/operator_root.dart';
 import 'app/operator_runtime_slot.dart';
@@ -33,7 +34,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 🆕 미결 275(설계 13 §8 R299) — 원장을 열지 못했다는 것(빈 화면 · 셸 뼈대가 까닭을 말한다 · 다음 깨어남이 열면 걷는다).
   final LedgerRefusal refusal = LedgerRefusal(null);
-  final OperatorMount mount = OperatorMount();
+  // 화면 모드는 첫 그림 전에 읽는다 — 켤 때 다른 모드가 비치지 않게(못 읽으면 기기 설정).
+  final OperatorDisplayMode displayMode = await OperatorDisplayMode.open();
+  final OperatorMount mount = OperatorMount(displayMode: displayMode);
   // 🆕 R375(미결 294 ⓒ) — 묶음의 자리 하나: 여기서 못 열면 깨어남이 같은 자리로 다시 연다 · 열리면 화면에 붙인다(한 번).
   final OperatorRuntimeSlot slot = OperatorRuntimeSlot(openOperatorRuntime)
     ..whenOpen(mount.attach);
@@ -45,6 +48,7 @@ Future<void> main() async {
     // 다른 까닭(폴더를 못 얻음 · Android 가 아님) — 빈 화면 · 깨어날 때 다시 연다.
   }
   runApp(OperatorMountView(mount: mount, refusal: refusal));
+  unawaited(displayMode.tellSystem());
   unawaited(
     startOperatorPlatform(slot: slot, refusal: refusal, onLink: mount.onLink),
   );
@@ -73,6 +77,7 @@ class OperatorMountView extends StatelessWidget {
           final Widget app = AutoAlphaQuantOperatorApp(
             shell: mounted != null,
             refusal: refusal,
+            displayMode: mount.displayMode,
           );
           return mounted == null
               ? app
@@ -91,6 +96,7 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
     super.key,
     this.shell = false,
     this.refusal,
+    this.displayMode,
   });
 
   /// 셸을 띄우나.
@@ -99,13 +105,26 @@ class AutoAlphaQuantOperatorApp extends StatelessWidget {
   /// 🆕 미결 275(R299) — 원장을 열지 못했나(없음 = 늘 열렸다고 본다).
   final ValueListenable<LedgerOpenRefused?>? refusal;
 
+  /// 화면 모드(없음 = 기기 설정을 따른다).
+  final OperatorDisplayMode? displayMode;
+
   @override
   Widget build(BuildContext context) {
+    final OperatorDisplayMode? mode = displayMode;
+    if (mode == null) return _app(ThemeMode.system);
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: mode.now,
+      builder: (BuildContext _, ThemeMode now, Widget? _) => _app(now),
+    );
+  }
+
+  Widget _app(ThemeMode mode) {
     return MaterialApp(
       title: 'AutoAlphaQuant',
-      // 공용 테마(ui_shell AaqTheme · 차분한 계기판) — 폰 설정에 따라 밝음 · 어두움. ⚠️ 로케일은 아직.
+      // 공용 테마(ui_shell AaqTheme) — 밝음 · 어두움은 설정의 «화면 모드»를 따른다(기본 = 기기 설정). ⚠️ 로케일은 아직.
       theme: AaqTheme.light(),
       darkTheme: AaqTheme.dark(),
+      themeMode: mode,
       builder: shell ? _band : null,
       // 🆕 E11p4b(R125) — 첫 실행 판정: 온보딩 전 = 온보딩 내비게이터 · 뒤 = 셸.
       home: shell

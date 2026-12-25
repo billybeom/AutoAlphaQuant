@@ -1,8 +1,11 @@
 // UNKNOWN 해소 — 결과 불명 의도를 체결조회 원주문 행에 맞춘다(04 §3-3 v2.38 «KIS 에서의 5단계» · 설계 13 §8 R33 D16 ·
-// R39 T5~T9).
+// R39 T5~T9 · R417).
 //
 // 🔴 KIS 주문 본문에는 클라이언트 주문번호가 없다 — 그래서 (종목 · 방향 · 주문 수량 · 주문 단가 · 주문 시각)으로 맞춘다.
-//    정확히 1행 = 연결 · 2행 이상 = UNKNOWN 유지 + P0 · 0행 = 같은 날 3분 이상 사이를 둔 두 번째 놓침에서 REJECTED.
+//    정확히 1행 = 연결 · 2행 이상 = UNKNOWN 유지 + P0 · 0행 = «놓침» 표시.
+// 🔴 🆕 R417(01 §8 미결 539) 0행만으로 닫지 않는다 — 번호 있는 주문(`resolveMissingOrders` · R410)과 같은 조건이 다 맞을 때만 REJECTED:
+//    집행일이 지남 ∧ 같은 날 3분 이상 사이를 둔 두 번째 놓침 ∧ 반대 방향의 결과 모를 주문 0 ∧ 증권사 보유 = 장부 보유([UnsentOrderCheck]).
+//    그날 안에 닫으면 조회가 늦은 «실제로 산» 주문을 없다고 적어, 저녁 평가가 거짓 손실이 되고 같은 것을 또 살 수 있다.
 // 🔴 이미 다른 의도에 붙은 주문번호(`broker_orders` 에 있는 것)는 후보가 아니다 — 남의 주문을 가져오지 않는다.
 // 🔴 해소는 «조회 함수이지 게이트가 아니다»(04 §3-3 v1.5) — NR-1 2.5단계는 UNKNOWN 이 남아 있는 동안 계속 막는다.
 // 🔵 연결 뒤의 체결 기록은 다음 `runFillSync` 가 쓴다(배선 E11 — 해소 → 체결 동기화 순).
@@ -13,6 +16,7 @@ import 'package:domain_contracts/domain_contracts.dart';
 import '../decimal_rules.dart';
 import 'fills.dart';
 import 'order_ports.dart';
+import 'unsent_check.dart';
 
 /// 해소 대상 UNKNOWN 의도(R39 T5).
 class UnknownIntent {
@@ -139,20 +143,25 @@ final class UnknownAmbiguous extends UnknownResolution {
   final int candidates;
 }
 
-/// 0행 첫 번째(또는 간격 전) — «놓침»만 남긴다.
+/// 0행 — 첫 번째 · 간격 전 · 집행일 안 · 확인할 길 없음(🆕 R417). «놓침»만 남긴다.
 final class UnknownMissed extends UnknownResolution {
   const UnknownMissed(super.intent, this.at, {required this.first});
 
   /// 이번 놓침 시각.
   final DateTime at;
 
-  /// 첫 놓침인가(false = 간격이 안 찼다 — 표시를 고치지 않는다).
+  /// 첫 놓침인가(false = 이미 표시했다 — 고치지 않는다).
   final bool first;
 }
 
-/// 0행 두 번째 — REJECTED(`UNKNOWN_NOT_FOUND`).
+/// 집행일이 지난 뒤 0행 두 번째 — 실행에서는 보유까지 같아야 이 판정이고 REJECTED(`UNKNOWN_NOT_FOUND`)로 닫는다.
 final class UnknownNotFound extends UnknownResolution {
   const UnknownNotFound(super.intent);
+}
+
+/// 🆕 R417 두 번 놓쳤지만 닫을 수 없다(보유가 다르다 · 반대 방향의 결과 모를 주문) — UNKNOWN 유지 + P0(사람이 본다).
+final class UnknownKept extends UnknownResolution {
+  const UnknownKept(super.intent);
 }
 
 int _secondsOfDayKst(DateTime utc) {
@@ -215,6 +224,10 @@ UnknownResolution resolveUnknown(
       unknownMissAt(it.errorMessage)!,
       first: false,
     ),
+    // 집행일 안에는 세기만 한다 — 아직 살아 있는 주문일 수 있다(KR 지정가는 그날 장이 끝나야 죽는다).
+    UnknownMissStep.second
+        when _kstDate(nowUtc).compareTo(it.tradeDate.yyyyMmDd) <= 0 =>
+      UnknownMissed(it, unknownMissAt(it.errorMessage)!, first: false),
     UnknownMissStep.second => UnknownNotFound(it),
   };
 }
@@ -232,12 +245,20 @@ abstract interface class UnknownLedger {
   /// 연결 — `broker_orders` 행 + 의도 UNKNOWN → SUBMITTED(한 트랜잭션).
   Future<void> linkUnknown(String intentId, String brokerOrderNo);
 
+  /// 🆕 R417 [day] 에 접수 도중 멈춘 의도(SUBMITTING · 브로커를 부르는 중에 앱이 죽었다 — 나갔는지 모른다).
+  ///
+  /// 🔴 배치가 도는 중에 부르지 않는다 — 배치 **앞**에서만 «끊긴 것»이다(잡은 한 줄로 하나씩 돈다).
+  Future<List<String>> submittingOn(TradeDate day);
+
   /// 거절 — UNKNOWN → REJECTED(`UNKNOWN_NOT_FOUND: …`).
   Future<void> rejectUnknown(String intentId, String message);
 
   /// «놓침» 표시를 사유에 남긴다(UNKNOWN 그대로).
   Future<void> noteUnknownMiss(String intentId, String message);
 }
+
+/// 접수 도중 앱이 멈춘 의도(SUBMITTING)를 UNKNOWN 으로 돌릴 때의 사유(R410 · 🆕 R417 같은 날 다시 도는 배치도 쓴다).
+const String kSubmitInterruptedMessage = 'SUBMIT_INTERRUPTED: 접수 도중 앱이 멈췄다';
 
 /// UNKNOWN 해소의 거절 사유 접두(orders_today 에 센다 — 7단계를 지났다).
 const String kUnknownNotFoundPrefix = 'UNKNOWN_NOT_FOUND: ';
@@ -253,8 +274,14 @@ class UnknownResolutionReport {
   /// 판정(실행 순서).
   final List<UnknownResolution> resolutions;
 
-  /// 체결조회를 못 한 (계좌 · 집행일).
+  /// 체결조회(또는 닫기 전 잔고 조회)를 못 한 (계좌 · 집행일).
   final List<(String, TradeDate)> unavailable;
+
+  /// 🆕 R417 P0 — 두 번 놓쳤지만 보유가 «나갔다»고 말한다(사람이 본다).
+  List<UnknownKept> get kept => <UnknownKept>[
+    for (final UnknownResolution r in resolutions)
+      if (r is UnknownKept) r,
+  ];
 
   /// P0 — 2행 이상(사람이 본다).
   List<UnknownAmbiguous> get ambiguous => <UnknownAmbiguous>[
@@ -264,12 +291,16 @@ class UnknownResolutionReport {
 }
 
 /// UNKNOWN 해소 실행(R39 T8) — (계좌 · 집행일)마다 체결조회 한 번 → 판정 → 원장.
+///
+/// 🔴 🆕 R417 — [unsent] 가 없으면 **닫지 않는다**(연결 · 놓침 표시만). 닫는 곳은 잡 앞 가드 하나다(`ResumeJob` — 지난 날 주문을 다 적은 뒤라
+///    장부 보유와 증권사 보유를 견줄 수 있다).
 Future<UnknownResolutionReport> resolveUnknownOrders({
   required UnknownLedger ledger,
   required Map<String, OrderBroker> brokers,
   required DateTime nowUtc,
   Duration missGap = kUnknownMissGap,
   Duration timeMargin = kUnknownTimeMargin,
+  UnsentOrderCheck? unsent,
 }) async {
   final List<UnknownIntent> all = await ledger.unknownIntents();
   final Map<(String, String), List<UnknownIntent>> groups =
@@ -301,7 +332,7 @@ Future<UnknownResolutionReport> resolveUnknownOrders({
           .map((DailyFillRow r) => r.brokerOrderNo),
     );
     for (final UnknownIntent it in groups[(account, day)]!) {
-      final UnknownResolution r = resolveUnknown(
+      UnknownResolution r = resolveUnknown(
         it,
         rows: rows,
         linkedOrderNos: linked,
@@ -309,6 +340,25 @@ Future<UnknownResolutionReport> resolveUnknownOrders({
         missGap: missGap,
         timeMargin: timeMargin,
       );
+      if (r is UnknownNotFound) {
+        switch (await unsent?.verdict(it.account, it.symbol, it.side)) {
+          case UnsentVerdict.unsent:
+            break;
+          case UnsentVerdict.contradicted:
+            r = UnknownKept(it);
+          case UnsentVerdict.unreadable:
+            if (!unavailable.contains((account, date))) {
+              unavailable.add((account, date));
+            }
+            continue;
+          case null:
+            r = UnknownMissed(
+              it,
+              unknownMissAt(it.errorMessage)!,
+              first: false,
+            );
+        }
+      }
       switch (r) {
         case UnknownLinked(:final DailyFillRow row):
           await ledger.linkUnknown(it.intentId, row.brokerOrderNo);
@@ -316,7 +366,8 @@ Future<UnknownResolutionReport> resolveUnknownOrders({
         case UnknownNotFound():
           await ledger.rejectUnknown(
             it.intentId,
-            '$kUnknownNotFoundPrefix같은 날 두 번 맞추지 못했다(${it.symbol} ${it.side.wire} ${it.quantity})',
+            '$kUnknownNotFoundPrefix같은 날 두 번 조회에 없고 증권사 보유가 장부와 같다'
+            '(${it.symbol} ${it.side.wire} ${it.quantity})',
           );
         case UnknownMissed(:final DateTime at, :final bool first):
           if (first) {
@@ -325,7 +376,7 @@ Future<UnknownResolutionReport> resolveUnknownOrders({
               withUnknownMiss(it.errorMessage, at),
             );
           }
-        case UnknownAmbiguous():
+        case UnknownAmbiguous() || UnknownKept():
           break;
       }
       out.add(r);

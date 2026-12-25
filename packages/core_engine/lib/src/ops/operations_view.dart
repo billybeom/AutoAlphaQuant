@@ -113,6 +113,7 @@ class OperationsFacts {
     this.holds = const <String>{},
     this.rejected = const <String>[],
     this.observation,
+    this.dryRun,
     this.trial,
     this.rampLevel,
     this.preDstRampLevel,
@@ -135,6 +136,9 @@ class OperationsFacts {
 
   /// 실전 관찰 판정(실전 파일 · 관찰 설정이 있을 때만 · 없으면 null).
   final LiveObservationReport? observation;
+
+  /// 🆕 R423(미결 552) — 실전 장부의 모드 행이 관찰(`DRY_RUN`)인가(관찰 판정 · 관찰 설정과 따로 · 모의 · 못 읽음 = null).
+  final bool? dryRun;
 
   /// 모의 체험 판정(모의일 때만 · 없으면 null).
   final SimTrialReport? trial;
@@ -179,13 +183,21 @@ String? _holdLine(Set<String> holds) {
   ].join(' ');
 }
 
-bool _observing(OperationsFacts f) =>
-    f.runMode == RunMode.live && (f.observation?.observing ?? false);
+/// 실전 관찰 중인가 — 모드 행이 먼저 · 없으면 관찰 판정 · 둘 다 없음 = null(모름).
+bool? _observingOf(OperationsFacts f) =>
+    f.runMode == RunMode.live ? f.dryRun ?? f.observation?.observing : null;
+
+bool _observing(OperationsFacts f) => _observingOf(f) ?? false;
 
 RunModeCard _modeCard(OperationsFacts f, String? hold) {
   final bool observing = _observing(f);
   final LiveObservationReport? obs = f.observation;
   final bool live = f.runMode == RunMode.live;
+  // 🆕 R423 — 관찰인지 모르면 «자동 주문»이라 하지 않는다(칩과 같은 말 · WATCH).
+  final bool unknown =
+      live &&
+      _observingOf(f) == null &&
+      f.operatingMode == OperatingMode.autoTrade;
   final String label = switch (f.runMode) {
     // 🆕 v1.51(01 §59 · K486) 모의 두 이름 = 계약 `RunModeText`(실전 갈래 = 관찰 · 운영 방식에 달려 이 카드 글자).
     RunMode.simInternal => RunModeText.simInternal,
@@ -194,7 +206,7 @@ RunModeCard _modeCard(OperationsFacts f, String? hold) {
       observing
           ? '실전 · 관찰 중'
           : switch (f.operatingMode) {
-              OperatingMode.autoTrade => '실전 · 자동 주문',
+              OperatingMode.autoTrade => unknown ? '실전 · 자동 매매' : '실전 · 자동 주문',
               OperatingMode.advisory => '실전 · 실계좌',
             },
   };
@@ -203,7 +215,7 @@ RunModeCard _modeCard(OperationsFacts f, String? hold) {
     label: label,
     level: !live
         ? UiLevel.info
-        : (hold != null || observing)
+        : (hold != null || observing || unknown)
         ? UiLevel.watch
         : UiLevel.ok,
     holdLabel: hold,
@@ -330,6 +342,7 @@ OperationsVm operationsVmOf(OperationsFacts f) {
     statusChip: settingsStatusChipOf(
       f.runMode,
       f.operatingMode,
+      observing: _observingOf(f),
       promotionLabel: _observing(f) ? f.observation?.promotionLabel : null,
     ),
     mode: _modeCard(f, hold),

@@ -28,44 +28,47 @@ abstract final class AaqTheme {
   // ── 색 ──────────────────────────────────────────────────────────────────────
 
   /// 솔잎 — 주 색의 씨앗.
-  static const Color _pine = Color(0xFF00775F);
+  static const Color _pine = Color(0xFF007253);
 
   static ColorScheme _lightScheme() =>
       ColorScheme.fromSeed(
         seedColor: _pine,
         dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
       ).copyWith(
+        // 솔잎 — 정상 · 주 버튼.
         primary: _pine,
         onPrimary: const Color(0xFFFFFFFF),
-        primaryContainer: const Color(0xFFD5F2E8),
-        onPrimaryContainer: const Color(0xFF003D30),
-        secondary: const Color(0xFF3D4A57),
+        primaryContainer: const Color(0xFFD7F5E7),
+        onPrimaryContainer: const Color(0xFF0B4733),
+        // 황동 — 조치 필요(표식 전용). 둘째 면(container)은 색을 싣지 않는다.
+        secondary: const Color(0xFF906804),
         onSecondary: const Color(0xFFFFFFFF),
-        secondaryContainer: const Color(0xFFE6EAEE),
-        onSecondaryContainer: const Color(0xFF1B252F),
-        // 모의 모드 띠 · 지켜보기 — 솔잎과 또렷이 갈리는 보라.
-        tertiary: const Color(0xFF5B45D6),
+        secondaryContainer: const Color(0xFFE7EAED),
+        onSecondaryContainer: const Color(0xFF1D222A),
+        // 붓꽃 — 지켜보기 · 모의 모드 띠. 솔잎과 색각 이상에서도 갈린다.
+        tertiary: const Color(0xFF5950AE),
         onTertiary: const Color(0xFFFFFFFF),
-        tertiaryContainer: const Color(0xFFEAE6FF),
-        onTertiaryContainer: const Color(0xFF2A1A7A),
-        error: const Color(0xFFD5291C),
+        tertiaryContainer: const Color(0xFFEAEBFD),
+        onTertiaryContainer: const Color(0xFF373170),
+        // 석류 — 막힘 · 정지.
+        error: const Color(0xFFC52B30),
         onError: const Color(0xFFFFFFFF),
-        errorContainer: const Color(0xFFFFE7E3),
-        onErrorContainer: const Color(0xFF7D130A),
-        // 면 — 바탕은 옅은 회색, 카드는 흰색. 둘의 밝기 차이만으로 카드가 선다.
-        surface: const Color(0xFFF2F4F6),
-        onSurface: const Color(0xFF161C23),
-        onSurfaceVariant: const Color(0xFF5C6773),
+        errorContainer: const Color(0xFFFDE7E4),
+        onErrorContainer: const Color(0xFF8D1A1E),
+        // 면 — 바탕 · 카드 · 누르는 면이 밝기만으로 갈린다(차가운 기운이 아주 옅은 회색 — 솔잎이 맑게 보인다).
+        surface: const Color(0xFFF3F4F7),
+        onSurface: const Color(0xFF161A20),
+        onSurfaceVariant: const Color(0xFF5A5F68),
         surfaceContainerLowest: const Color(0xFFFFFFFF),
-        surfaceContainerLow: const Color(0xFFF8F9FA),
-        surfaceContainer: const Color(0xFFEDF0F3),
-        surfaceContainerHigh: const Color(0xFFE9EDF0),
-        surfaceContainerHighest: const Color(0xFFE1E6EA),
-        outline: const Color(0xFF87929D),
-        outlineVariant: const Color(0xFFE1E6EA),
-        inverseSurface: const Color(0xFF262E36),
-        onInverseSurface: const Color(0xFFF3F5F7),
-        inversePrimary: const Color(0xFF6BE3C2),
+        surfaceContainerLow: const Color(0xFFF8F9FB),
+        surfaceContainer: const Color(0xFFEEF0F3),
+        surfaceContainerHigh: const Color(0xFFECEDF1),
+        surfaceContainerHighest: const Color(0xFFE1E4E9),
+        outline: const Color(0xFF868B93),
+        outlineVariant: const Color(0xFFE3E5E9),
+        inverseSurface: const Color(0xFF262A32),
+        onInverseSurface: const Color(0xFFF2F3F7),
+        inversePrimary: const Color(0xFF88E0BC),
       );
 
   static ColorScheme _darkScheme() =>
@@ -74,34 +77,34 @@ abstract final class AaqTheme {
         brightness: Brightness.dark,
         dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
       ).copyWith(
-        primary: const Color(0xFF4FD6B0),
-        onPrimary: const Color(0xFF00382C),
-        primaryContainer: const Color(0xFF0D4A3C),
-        onPrimaryContainer: const Color(0xFFC3F5E5),
-        secondary: const Color(0xFFB9C4CE),
-        onSecondary: const Color(0xFF1B252F),
-        secondaryContainer: const Color(0xFF333C45),
-        onSecondaryContainer: const Color(0xFFE2E8ED),
-        tertiary: const Color(0xFFB6A9FF),
-        onTertiary: const Color(0xFF251570),
-        tertiaryContainer: const Color(0xFF3A2F7D),
-        onTertiaryContainer: const Color(0xFFE9E4FF),
-        error: const Color(0xFFFF8778),
-        onError: const Color(0xFF5C0A03),
-        errorContainer: const Color(0xFF6E1F17),
-        onErrorContainer: const Color(0xFFFFDCD6),
-        surface: const Color(0xFF12161A),
-        onSurface: const Color(0xFFEEF1F4),
-        onSurfaceVariant: const Color(0xFFA3AEB8),
-        surfaceContainerLowest: const Color(0xFF0D1013),
-        surfaceContainerLow: const Color(0xFF1D2329),
-        surfaceContainer: const Color(0xFF262D34),
-        surfaceContainerHigh: const Color(0xFF2B333A),
-        surfaceContainerHighest: const Color(0xFF343D46),
-        outline: const Color(0xFF75818C),
-        outlineVariant: const Color(0xFF303840),
-        inverseSurface: const Color(0xFFEEF1F4),
-        onInverseSurface: const Color(0xFF262E36),
+        primary: const Color(0xFF55D0A3),
+        onPrimary: const Color(0xFF002418),
+        primaryContainer: const Color(0xFF144634),
+        onPrimaryContainer: const Color(0xFFCBF3E1),
+        secondary: const Color(0xFFE7BE68),
+        onSecondary: const Color(0xFF382409),
+        secondaryContainer: const Color(0xFF33373D),
+        onSecondaryContainer: const Color(0xFFE2E5E9),
+        tertiary: const Color(0xFFAAA9F5),
+        onTertiary: const Color(0xFF231D50),
+        tertiaryContainer: const Color(0xFF373565),
+        onTertiaryContainer: const Color(0xFFE3E4FA),
+        error: const Color(0xFFFD6C6B),
+        onError: const Color(0xFF2F0A08),
+        errorContainer: const Color(0xFF5C1718),
+        onErrorContainer: const Color(0xFFFBDFDC),
+        surface: const Color(0xFF121417),
+        onSurface: const Color(0xFFEBEDF0),
+        onSurfaceVariant: const Color(0xFFA5A9B1),
+        surfaceContainerLowest: const Color(0xFF0C0D10),
+        surfaceContainerLow: const Color(0xFF1C1F23),
+        surfaceContainer: const Color(0xFF27292F),
+        surfaceContainerHigh: const Color(0xFF2B2E34),
+        surfaceContainerHighest: const Color(0xFF363940),
+        outline: const Color(0xFF747981),
+        outlineVariant: const Color(0xFF2C2F34),
+        inverseSurface: const Color(0xFFE6E8EC),
+        onInverseSurface: const Color(0xFF1E2228),
         inversePrimary: _pine,
       );
 
@@ -167,6 +170,9 @@ abstract final class AaqTheme {
     final Color fill = light ? cs.surfaceContainerHigh : cs.surfaceContainer;
 
     return base.copyWith(
+      extensions: <ThemeExtension<dynamic>>[
+        if (light) AaqHeroTones.light else AaqHeroTones.dark,
+      ],
       scaffoldBackgroundColor: cs.surface,
       canvasColor: cs.surface,
       dividerColor: cs.outlineVariant,
@@ -284,38 +290,23 @@ abstract final class AaqTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: fill,
+        // 라이트는 반투명 — 흰 카드든 강조된 회색 카드든 늘 뒤보다 한 단계 짙다.
+        fillColor: light ? cs.onSurface.withValues(alpha: 0.07) : fill,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 18,
+          vertical: 14,
         ),
-        border: const OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide.none,
-        ),
-        disabledBorder: const OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide(color: cs.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide(color: cs.error, width: 1.5),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: r16,
-          borderSide: BorderSide(color: cs.error, width: 2),
-        ),
+        border: const _FieldBorder(),
+        enabledBorder: const _FieldBorder(),
+        disabledBorder: const _FieldBorder(),
+        focusedBorder: _FieldBorder(BorderSide(color: cs.primary, width: 2)),
+        errorBorder: _FieldBorder(BorderSide(color: cs.error, width: 1.5)),
+        focusedErrorBorder: _FieldBorder(BorderSide(color: cs.error, width: 2)),
         labelStyle: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+        // 뜬 이름은 0.75 배로 그려진다 — 눈에 보이는 크기 12.75.
         floatingLabelStyle: tt.labelMedium?.copyWith(
           color: cs.onSurfaceVariant,
+          fontSize: 17,
         ),
         hintStyle: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
         helperStyle: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -423,4 +414,147 @@ abstract final class AaqTheme {
       ),
     );
   }
+}
+
+/// 입력칸 테두리 — 채운 면 안에 이름이 들어가고, 고른 칸 · 틀린 칸만 선을 두른다.
+///
+/// 🔵 `OutlineInputBorder` 는 뜬 이름을 위 선에 걸친다 — 선이 없는 채운 칸에서는 면 모서리에 글자가 잘린 듯 보인다.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder([BorderSide side = BorderSide.none])
+    : super(
+        borderSide: side,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+      );
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(BorderSide.lerp(a.borderSide, borderSide, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FieldBorder
+      ? _FieldBorder(BorderSide.lerp(borderSide, b.borderSide, t))
+      : super.lerpTo(b, t);
+
+  // 선에 이름 자리를 비우지 않는다(이름은 칸 안에 있다).
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+}
+
+/// 큰 면 하나의 색 — 바탕 · 그 위 글자 · 그 위 아이콘.
+@immutable
+class AaqHeroTone {
+  /// 만든다.
+  const AaqHeroTone({
+    required this.tone,
+    required this.ink,
+    required this.mark,
+  });
+
+  /// 바탕.
+  final Color tone;
+
+  /// 글자.
+  final Color ink;
+
+  /// 아이콘 — 글자보다 색이 산다.
+  final Color mark;
+
+  static AaqHeroTone _lerp(AaqHeroTone a, AaqHeroTone b, double t) =>
+      AaqHeroTone(
+        tone: Color.lerp(a.tone, b.tone, t)!,
+        ink: Color.lerp(a.ink, b.ink, t)!,
+        mark: Color.lerp(a.mark, b.mark, t)!,
+      );
+}
+
+/// 운영 홈 맨 위 상태 카드의 색(정상 · 지켜보기 · 정지).
+///
+/// 🔵 큰 면은 작은 아이콘 · 글자와 같은 색을 쓰지 않는다 — 어두운 화면에서 밝은 파스텔이 화면을 채우면 눈이 부시고 싸 보인다.
+///    두 모드 모두 «깊은 바탕 + 옅은 글자 + 살아 있는 아이콘» 한 꼴이다.
+@immutable
+class AaqHeroTones extends ThemeExtension<AaqHeroTones> {
+  /// 만든다.
+  const AaqHeroTones({
+    required this.normal,
+    required this.watch,
+    required this.stop,
+  });
+
+  /// 밝은 화면.
+  static const AaqHeroTones light = AaqHeroTones(
+    normal: AaqHeroTone(
+      tone: Color(0xFF064D38),
+      ink: Color(0xFFE8F8F0),
+      mark: Color(0xFF8AE7C1),
+    ),
+    watch: AaqHeroTone(
+      tone: Color(0xFF3E3583),
+      ink: Color(0xFFF2F2FD),
+      mark: Color(0xFFC7C8FE),
+    ),
+    stop: AaqHeroTone(
+      tone: Color(0xFF9B171F),
+      ink: Color(0xFFFDF2F1),
+      mark: Color(0xFFFFC3BE),
+    ),
+  );
+
+  /// 어두운 화면.
+  static const AaqHeroTones dark = AaqHeroTones(
+    normal: AaqHeroTone(
+      tone: Color(0xFF0D412F),
+      ink: Color(0xFFD6F3E6),
+      mark: Color(0xFF73DCB3),
+    ),
+    watch: AaqHeroTone(
+      tone: Color(0xFF353068),
+      ink: Color(0xFFE7E8FA),
+      mark: Color(0xFFB5B5FC),
+    ),
+    stop: AaqHeroTone(
+      tone: Color(0xFF7A1B1D),
+      ink: Color(0xFFFCE5E3),
+      mark: Color(0xFFFFA098),
+    ),
+  );
+
+  /// 정상.
+  final AaqHeroTone normal;
+
+  /// 지켜보기 · 축소.
+  final AaqHeroTone watch;
+
+  /// 중지 · 정지.
+  final AaqHeroTone stop;
+
+  @override
+  AaqHeroTones copyWith({
+    AaqHeroTone? normal,
+    AaqHeroTone? watch,
+    AaqHeroTone? stop,
+  }) => AaqHeroTones(
+    normal: normal ?? this.normal,
+    watch: watch ?? this.watch,
+    stop: stop ?? this.stop,
+  );
+
+  @override
+  AaqHeroTones lerp(AaqHeroTones? other, double t) => other == null
+      ? this
+      : AaqHeroTones(
+          normal: AaqHeroTone._lerp(normal, other.normal, t),
+          watch: AaqHeroTone._lerp(watch, other.watch, t),
+          stop: AaqHeroTone._lerp(stop, other.stop, t),
+        );
 }

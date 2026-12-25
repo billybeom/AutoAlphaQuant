@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_shell/ui_shell.dart'
     show shellFlagsProvider, shellLinkOpenerProvider, shellNavigatorKeyProvider;
 
+import 'operator_display_mode.dart' show OperatorDisplayMode;
 import 'operator_ops_push.dart' show runOperatorOpsPush;
 import 'operator_read_model_push.dart'
     show operatorReadModelReposOf, runOperatorReadModelPush;
@@ -29,6 +30,12 @@ typedef OperatorMounted = ({
 
 /// 실행 묶음을 화면에 붙이는 자리(프로세스에 하나).
 class OperatorMount {
+  /// 만든다 — [displayMode] = 화면 모드(없음 = 기기 설정을 따른다 · 시험).
+  OperatorMount({this.displayMode});
+
+  /// 화면 모드 — 붙기 전 빈 화면도 같은 값을 듣는다.
+  final OperatorDisplayMode? displayMode;
+
   /// 붙은 묶음(아직 = null → 앱 루트 = 빈 화면).
   final ValueNotifier<OperatorMounted?> now = ValueNotifier<OperatorMounted?>(
     null,
@@ -55,7 +62,7 @@ class OperatorMount {
   /// 열린 [runtime] 을 붙인다.
   void attach(OperatorRuntime runtime) {
     final ProviderContainer container = ProviderContainer(
-      overrides: operatorShellOverrides(runtime),
+      overrides: operatorShellOverrides(runtime, displayMode: displayMode),
     );
     runtime
       // 🆕 E11l2c-2(설계 13 §8 R264) — 깨어남 뒤 읽기 모델 push(화면과 같은 창구 · 리스 · 포트 없으면 0).

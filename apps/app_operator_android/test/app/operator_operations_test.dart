@@ -25,18 +25,23 @@ import 'package:core_engine/core_engine.dart'
         kLeaseInvalidCode,
         livePromotionHeadline;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
+import 'package:data_sync/data_sync.dart' show ModeAxis, SqliteModeStore;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         ActionResult,
         AppRoutes,
         BiometricPurpose,
+        ExecPolicy,
         FeatureFlags,
+        LedgerFile,
         OperatingMode,
         OperationsVm,
         RunMode,
         SafetyHoldCodes,
         SettingsActionCall,
         SettingsActionId,
+        SettingsCard,
+        SettingsGroup,
         SettingsHomeVm,
         UiLevel;
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +98,11 @@ void main() {
   );
 
   bool wizardOnly(String r) => r == AppRoutes.m5HandoverWizard;
+
+  String? operationsCard(SettingsHomeVm vm) =>
+      <SettingsCard>[for (final SettingsGroup g in vm.groups) ...g.cards]
+          .singleWhere((SettingsCard c) => c.code == 'SET_OPERATIONS')
+          .statusLabel;
 
   group('S05 읽기(R252)', () {
     test('🔴 화면 상태 없음(온보딩 전) = 오류(지어내지 않는다)', () async {
@@ -167,6 +177,8 @@ void main() {
         );
         final OperationsVm vm = await repo.operations();
         expect((vm.mode.label, vm.mode.level), ('실전 · 관찰 중', UiLevel.watch));
+        // 🆕 R423(미결 552) — 관찰 중에는 주문을 내지 않는다 = 칩도 «관찰 중»(«자동 주문 중» 아님).
+        expect(vm.statusChip.label, '실전 · 관찰 중 · 계산 검사 판정 보류');
         expect(vm.mode.observation?.progressText, '정상 거래일 0/2');
         expect(vm.mode.promotionAction, isNull);
         expect(vm.trial, isNull);
@@ -176,6 +188,7 @@ void main() {
         );
         final SettingsHomeVm home = await repo.home();
         expect(home.statusChip, vm.statusChip);
+        expect(operationsCard(home), '실전 · 관찰 중');
         // 🆕 R301(미결 290) — 관찰 판정을 못 읽음(시차 없는 시각) = S05 는 오류 그대로 · S01 은 승격 줄만 없고 선다(길이 남는다).
         live.execute(
           'INSERT INTO reconciliation_log(recon_id, run_at, matched, action_taken) '
@@ -197,8 +210,59 @@ void main() {
           (none.statusChip.promotionLabel, none.mode.observation),
           (null, null),
         );
+        // 🆕 R423 — 그래도 모드 행이 관찰이면 그 말은 남는다(칩 = 모드 칸).
+        expect(
+          (none.statusChip.label, none.mode.label),
+          ('실전 · 관찰 중 · 계산 검사 판정 보류', '실전 · 관찰 중'),
+        );
       },
     );
+
+    test('🔴 R423(미결 552) — 승격 뒤(모드 행 EXECUTE) = S01 · S05 «자동 주문 중» · 앱을 다시 열지 않아도 바로 바뀐다', () async {
+      final Database live = writeLiveMode(dir, clock);
+      addTearDown(live.close);
+      final OperatorRuntime rt = runtime();
+      rt.view.value = viewOf(live, run: RunMode.live);
+      final OperatorSettingsRepository repo = OperatorSettingsRepository(rt);
+      final List<OperationsVm> got = <OperationsVm>[];
+      final sub = repo.watchOperations().listen(got.add);
+      addTearDown(sub.cancel);
+      final List<SettingsHomeVm> homes = <SettingsHomeVm>[];
+      final homeSub = repo.watchHome().listen(homes.add);
+      addTearDown(homeSub.cancel);
+      final Stopwatch w = Stopwatch()..start();
+      Future<void> until(bool Function() ok) async {
+        while (!ok() && w.elapsed < const Duration(seconds: 10)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }
+
+      await until(() => got.isNotEmpty && homes.isNotEmpty);
+      expect(got.last.statusChip.label, '실전 · 관찰 중 · 계산 검사 판정 보류');
+      expect(homes.last.statusChip.label, '실전 · 관찰 중 · 계산 검사 판정 보류');
+      clock.now = clock.now.add(const Duration(minutes: 1));
+      expect(
+        SqliteModeStore(live, LedgerFile.live, clock: clock).record(
+          axis: ModeAxis.execPolicy,
+          runMode: RunMode.live,
+          execPolicy: ExecPolicy.execute,
+          operatingMode: OperatingMode.autoTrade,
+          handoverSessionValid: true,
+          decisionId: 'D-UP',
+        ),
+        isNull,
+      );
+      await until(() => got.last.mode.label == '실전 · 자동 주문');
+      expect(
+        (got.last.statusChip.label, got.last.mode.label),
+        ('실전 · 자동 주문 중 · 계산 검사 판정 보류', '실전 · 자동 주문'),
+      );
+      await until(() => operationsCard(homes.last) == '실전 · 자동 주문 중');
+      expect(
+        (homes.last.statusChip.label, operationsCard(homes.last)),
+        ('실전 · 자동 주문 중 · 계산 검사 판정 보류', '실전 · 자동 주문 중'),
+      );
+    });
 
     test('🔴 hold · 기동 거부 = 엔진 줄(배치 멈춤 · 🆕 R378 주문만 멈춤 · 거부 코드) · 램프 = ramp_state(DST 하향)', () async {
       writeSimMode(files.sim, clock);

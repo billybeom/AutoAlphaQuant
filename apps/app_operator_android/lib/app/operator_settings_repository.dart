@@ -15,6 +15,8 @@
 // 🔴 🆕 R295(미결 283) — S01 «규칙 변경 게이트» 카드 = `M5-9` 와 같은 원천(`operatorRuleChangeGateSourceOf`) · 읽지 못해도 홈 전체를
 //    막지 않고 길도 남는다 · 다시 낸다 = 게이트 표(요청 · 결정 · 설정 판 · 평가)가 바뀔 때도.
 //    S01 상태 칩 승격 줄 = 같은 관찰 판정(v1.18 K-o). 다시 낸다 = 화면 상태 원장의 잡 · 모드 · 램프 · 대사 표 · 주기 · 화면 상태 변경.
+// 🔴 🆕 R423(미결 551 · 552) — S03 실전 계좌 = S02 와 같은 사실(금고 · 화면 원장의 조회 검증 기록) + 금고의 계좌 번호(엔진이 가린다) ·
+//    S01 · S05 «관찰 중» = 실전 장부의 모드 행(`mode_transition` · 못 읽음 = 모름 → «자동 주문 중»이라 하지 않는다).
 // 🔴 🆕 R301(미결 290) — S01 = 장애 때 런북 · 긴급 카드로 가는 길이기도 하다: 금고를 못 열거나(키 카드 WATCH 한 줄) 관찰 판정을 못 읽어도
 //    (승격 줄 없음) 홈 전체를 막지 않는다 · 🔴 S02 · S03 은 그대로 오류(R262 — «미등록» · «계좌 없음»으로 지어내지 않는다).
 
@@ -28,6 +30,7 @@ import 'package:core_engine/core_engine.dart'
         CredentialHealthRecord,
         DiagnosticsScreenFacts,
         GoldenCardFacts,
+        LiveAccountFacts,
         LiveCredentialFacts,
         LiveObservationConfig,
         LiveObservationReport,
@@ -61,6 +64,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteJobRunLog,
         SqliteLedgerTrustSource,
         SqliteLiveObservationFacts,
+        SqliteModeStore,
         SqliteSimTrialFacts,
         SqliteOnboardingProgressStore,
         SqliteRuleChangeGateSource,
@@ -80,7 +84,9 @@ import 'package:domain_contracts/domain_contracts.dart'
         CredentialListVm,
         DiagnosticsScreenVm,
         DiffStatus,
+        ExecPolicy,
         FlagIds,
+        LedgerFile,
         LedgerTrustBadge,
         MonthlyContributionVm,
         OperationsVm,
@@ -165,29 +171,42 @@ class OperatorSettingsRepository implements SettingsRepository {
 
   /// 🆕 R196(207 ⓑ · K208) — 실전 세트 사실(금고 저장 여부 + 지금 화면 원장의 마지막 조회 검증 기록 · 값 0).
   /// 🆕 R262(H1-5 = H2-01) — 금고를 못 열면 그 오류 그대로(«미등록»으로 지어내지 않는다 — 사람이 멀쩡한 실키를 다시 넣으러 가지 않게).
-  Future<List<LiveCredentialFacts>> liveFacts() async {
+  Future<List<LiveCredentialFacts>> liveFacts() async => <LiveCredentialFacts>[
+    for (final LiveAccountFacts a in await liveAccounts()) a.key,
+  ];
+
+  /// 🆕 R423(미결 551) — 실전 계좌 사실(위 [liveFacts] + 금고의 계좌 번호 — S03 이 가려서 보인다 · 금고를 못 열면 그 오류 그대로).
+  Future<List<LiveAccountFacts>> liveAccounts() async {
     final SecretVault? vault = _rt.vault;
     final Database? db = _rt.view.value?.db;
     final List<CredentialHealthRecord> records = db == null
         ? const <CredentialHealthRecord>[]
         : credentialRecordsOf(db);
-    final List<LiveCredentialFacts> out = <LiveCredentialFacts>[];
+    final List<LiveAccountFacts> out = <LiveAccountFacts>[];
     // 🔵 R387(01 §66) — 카드 차례 = 표본 그대로(실전 → ISA → 연금저축).
     for (final KisKeySet set in <KisKeySet>[
       KisKeySet.live,
       KisKeySet.isa,
       KisKeySet.pension,
     ]) {
-      bool stored = false;
-      if (vault != null) {
-        stored = await readKisCredentials(vault, set) is KisCredentialsStored;
-      }
+      final KisCredentialRead? read = vault == null
+          ? null
+          : await readKisCredentials(vault, set);
       CredentialHealthRecord? last;
       for (final CredentialHealthRecord r in records) {
         if (r.kind == set.wire) last = r;
       }
       out.add(
-        LiveCredentialFacts(kind: set.wire, stored: stored, record: last),
+        LiveAccountFacts(
+          key: LiveCredentialFacts(
+            kind: set.wire,
+            stored: read is KisCredentialsStored,
+            record: last,
+          ),
+          accountNo: read is KisCredentialsStored
+              ? read.credentials.accountNo
+              : null,
+        ),
       );
     }
     return out;
@@ -232,6 +251,7 @@ class OperatorSettingsRepository implements SettingsRepository {
     return accountMappingVmOf(
       AccountMappingFacts(
         paper: await paperAccount(),
+        live: await liveAccounts(),
         accountByStrategy: cfg is OpsConfigReady
             ? cfg.config.human.accountByStrategy
             : null,
@@ -311,6 +331,21 @@ class OperatorSettingsRepository implements SettingsRepository {
     }
   }
 
+  /// 🆕 R423(미결 552) — 실전 장부의 모드 행이 관찰(DRY_RUN)인가(모의 · 행 없음 · 못 읽음 = null — S01 · S05 가 같은 값을 쓴다).
+  bool? _dryRunOf(OperatorView v) {
+    if (v.flags.runMode != RunMode.live) return null;
+    try {
+      final ExecPolicy? policy = SqliteModeStore(
+        v.db,
+        LedgerFile.live,
+        clock: _rt.clock,
+      ).current()?.execPolicy;
+      return policy == null ? null : policy == ExecPolicy.dryRun;
+    } on Object {
+      return null;
+    }
+  }
+
   /// 🆕 R301 — 상태 칩 승격 줄(관찰 판정을 못 읽으면 줄 없음 — S05 가 그 오류를 그대로 보인다).
   String? _promotionOf(OperatorView v) {
     try {
@@ -340,6 +375,7 @@ class OperatorSettingsRepository implements SettingsRepository {
         trustedNowUtc: _rt.trusted.trustedNowUtc(),
         // 🆕 R252 — 상태 칩 승격 줄(S05 와 같은 관찰 판정 · 관찰 중일 때만).
         promotionLabel: _promotionOf(v),
+        observing: _dryRunOf(v),
         // 🆕 R295(미결 283) — «규칙» 묶음의 규칙 변경 게이트 카드(M5-9 로 가는 길).
         ruleChange: _ruleChangeOf(v),
       ),
@@ -347,9 +383,10 @@ class OperatorSettingsRepository implements SettingsRepository {
     );
   }
 
-  /// 🆕 R295 — 설정 홈 다시 읽는 표(월 납입 + 규칙 변경 게이트).
+  /// 🆕 R295 — 설정 홈 다시 읽는 표(월 납입 + 규칙 변경 게이트 · 🆕 R423 모드 행 — 칩이 관찰 → 승격을 바로 따라간다).
   static const Set<String> homeTables = <String>{
     'operating_param_log',
+    'mode_transition',
     ...SqliteRuleChangeGateSource.watchedTables,
   };
 
@@ -467,6 +504,7 @@ class OperatorSettingsRepository implements SettingsRepository {
         holds: v.holds,
         rejected: v.rejected,
         observation: _observation(v),
+        dryRun: _dryRunOf(v),
         trial: live
             ? null
             : judgeSimTrial(
@@ -508,7 +546,12 @@ class OperatorSettingsRepository implements SettingsRepository {
   @override
   Stream<AccountMappingVm> watchAccountMapping() => _follow(
     accountMapping,
-    viewTables: const <String>{'decision_log', 'config_versions'},
+    viewTables: const <String>{
+      'decision_log',
+      'config_versions',
+      // 🆕 R423 — 실전 키 조회 검증 기록.
+      ...SqliteCredentialRegistry.watchedTables,
+    },
   );
 
   /// 🆕 E11q3(R174) — `S13` 월 납입 = 엔진 투영(`monthlyContributionVmOf` · 원천 = 셸 · 플래너와 같은 `contributionSettingOf`) ·
