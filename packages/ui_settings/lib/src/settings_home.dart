@@ -5,11 +5,13 @@
 // 🔴 본문이다 — 부모 높이 안 ListView(padding: EdgeInsets.zero).
 // 🔴 묶음·카드 차례·수 = 받은 그대로(정렬·세기·묶기 0).
 // 🔴 쓰기 0 — 탭 = 받은 링크를 여는 것뿐.
+// 🔵 화면 모드 카드만 예외 — 이 기기의 화면 색이고 엔진 · 원장 설정이 아니다(창구가 없으면 없다 · 첫 «일반» 묶음 아래).
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'common/display_mode_card.dart';
 import 'common/settings_common.dart';
 import 'settings_providers.dart';
 
@@ -50,6 +52,10 @@ class SettingsHome extends ConsumerWidget {
         .add(vm.asOf.staleAfter)
         .isBefore(clock.nowUtc());
     final ColorScheme cs = Theme.of(context).colorScheme;
+    final SettingsDisplayMode? display = ref.watch(settingsDisplayModeProvider);
+    final int general = vm.groups.indexWhere(
+      (SettingsGroup g) => g.tier == SettingTier.general,
+    );
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -110,6 +116,8 @@ class SettingsHome extends ConsumerWidget {
               ),
             ),
           ),
+        if (display != null && general < 0)
+          DisplayModeCard(key: const Key('m9s01-display'), port: display),
         for (final (int g, SettingsGroup group)
             in vm.groups.indexed) ...<Widget>[
           Padding(
@@ -161,6 +169,8 @@ class SettingsHome extends ConsumerWidget {
               ],
             ),
           ),
+          if (display != null && g == general)
+            DisplayModeCard(key: const Key('m9s01-display'), port: display),
         ],
         SettingsAsOfLine(key: const Key('m9s01-asof'), asOf: vm.asOf),
       ],
