@@ -14,6 +14,7 @@ import '../l10n/labels.dart';
 import 'common/shell_common.dart';
 import 'routing/shell_router.dart';
 import 'shell_providers.dart';
+import 'theme/aaq_theme.dart' show AaqHeroTone, AaqHeroTones;
 
 // ── Data providers ─────────────────────────────────────────────────────────────
 
@@ -208,15 +209,14 @@ class _Block1Status extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData th = Theme.of(context);
-    final (IconData icon, Color tone, Color ink) = _breakerLook(
-      th.colorScheme,
-      safety.breakerLevel,
-    );
+    final IconData icon = _breakerIcon(safety.breakerLevel);
+    final AaqHeroTone look = _breakerTone(th, safety.breakerLevel);
+    final Color ink = look.ink;
     // 화면의 기억점 하나 — 앱을 열자마자 «괜찮은가»를 색으로 답한다. 카드 전체가 안전 상태의 색이다.
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
       child: Material(
-        color: tone,
+        color: look.tone,
         borderRadius: const BorderRadius.all(Radius.circular(28)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -233,7 +233,7 @@ class _Block1Status extends ConsumerWidget {
                   child: Icon(
                     icon,
                     size: 172,
-                    color: ink.withValues(alpha: 0.13),
+                    color: look.mark.withValues(alpha: 0.13),
                   ),
                 ),
               ),
@@ -246,8 +246,8 @@ class _Block1Status extends ConsumerWidget {
                       children: <Widget>[
                         ShellIconTile(
                           icon: icon,
-                          background: ink.withValues(alpha: 0.18),
-                          foreground: ink,
+                          background: look.mark.withValues(alpha: 0.18),
+                          foreground: look.mark,
                         ),
                         const Spacer(),
                         Icon(
@@ -1101,28 +1101,40 @@ class _ProcessLine extends StatelessWidget {
 
 // ── Color & icon helpers ────────────────────────────────────────────────────────
 
-/// 단계 → (아이콘, 카드 색, 카드 위 글자 색).
-(IconData, Color, Color) _breakerLook(ColorScheme cs, BreakerLevel l) =>
-    switch (l) {
-      BreakerLevel.normal => (Icons.verified_rounded, cs.primary, cs.onPrimary),
-      BreakerLevel.alert => (
-        Icons.visibility_rounded,
-        cs.tertiary,
-        cs.onTertiary,
-      ),
-      BreakerLevel.reduced => (
-        Icons.trending_down_rounded,
-        cs.tertiary,
-        cs.onTertiary,
-      ),
-      // ⏸ 는 hold 줄 전용 아이콘(HL-03) — 정지는 다른 모양.
-      BreakerLevel.halted => (
-        Icons.do_not_disturb_on_rounded,
-        cs.error,
-        cs.onError,
-      ),
-      BreakerLevel.stopped => (Icons.stop_circle_rounded, cs.error, cs.onError),
-    };
+/// 단계 → 아이콘.
+IconData _breakerIcon(BreakerLevel l) => switch (l) {
+  BreakerLevel.normal => Icons.verified_rounded,
+  BreakerLevel.alert => Icons.visibility_rounded,
+  BreakerLevel.reduced => Icons.trending_down_rounded,
+  // ⏸ 는 hold 줄 전용 아이콘(HL-03) — 정지는 다른 모양.
+  BreakerLevel.halted => Icons.do_not_disturb_on_rounded,
+  BreakerLevel.stopped => Icons.stop_circle_rounded,
+};
+
+/// 단계 → 카드 색 한 벌. 공용 테마가 없으면(골든 · 시험) 색 역할에서 그대로 꺼낸다.
+AaqHeroTone _breakerTone(ThemeData th, BreakerLevel l) {
+  final ColorScheme cs = th.colorScheme;
+  final AaqHeroTones tones =
+      th.extension<AaqHeroTones>() ??
+      AaqHeroTones(
+        normal: AaqHeroTone(
+          tone: cs.primary,
+          ink: cs.onPrimary,
+          mark: cs.onPrimary,
+        ),
+        watch: AaqHeroTone(
+          tone: cs.tertiary,
+          ink: cs.onTertiary,
+          mark: cs.onTertiary,
+        ),
+        stop: AaqHeroTone(tone: cs.error, ink: cs.onError, mark: cs.onError),
+      );
+  return switch (l) {
+    BreakerLevel.normal => tones.normal,
+    BreakerLevel.alert || BreakerLevel.reduced => tones.watch,
+    BreakerLevel.halted || BreakerLevel.stopped => tones.stop,
+  };
+}
 
 Color _levelColor(ColorScheme cs, UiLevel l) => switch (l) {
   UiLevel.ok => cs.surfaceContainerHighest,

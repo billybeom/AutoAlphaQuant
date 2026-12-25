@@ -467,6 +467,10 @@ class AndroidOps {
   Future<void> setSecure(bool on) =>
       _ch.invokeMethod<void>('setSecure', <String, Object?>{'on': on});
 
+  /// 화면 모드를 Android 창에 알린다([mode] = `system` · `light` · `dark` · 12 아래 = 아무 일 없음) — 시작 화면의 색.
+  Future<void> setNightMode(String mode) =>
+      _ch.invokeMethod<void>('setNightMode', <String, Object?>{'mode': mode});
+
   /// 🆕 R107 — 권한 요청(결과 = 사실 · 허용 여부는 [diagnose]).
   Future<PermissionRequestOutcome> requestPermission(OpsPermission p) async =>
       PermissionRequestOutcome.fromWire(

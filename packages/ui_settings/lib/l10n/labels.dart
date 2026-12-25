@@ -12,6 +12,8 @@
 //
 // 아직 비어 있다. 화면을 만들면서 실제로 필요한 상수만 추가한다.
 
+import 'package:flutter/material.dart' show ThemeMode;
+
 /// ui_settings의 정적 UI 라벨 모음. 인스턴스를 만들지 않는다.
 abstract final class SettingsLabels {
   // 예: static const String save = '저장';
@@ -21,4 +23,15 @@ abstract final class SettingsLabels {
   static const String confirm = '확인';
   static const String cancel = '취소';
   static const String contributionInputLabel = '새 월 납입액';
+
+  // 화면 모드(기기 로컬 설정)
+  static const String displayMode = '화면 모드';
+  static const String displayModeUnsaved = '저장되지 않았습니다';
+
+  /// 화면 모드 이름.
+  static String displayModeName(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => '기기 설정',
+    ThemeMode.light => '라이트',
+    ThemeMode.dark => '다크',
+  };
 }
