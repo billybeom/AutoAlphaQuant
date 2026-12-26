@@ -1583,10 +1583,10 @@ void main() {
             await openedRt(show: false);
         await screen(r, h);
         expect((await commit(h, sid)).reasonCode, isNull);
-        expect(
-          reqs.where((http.Request q) => q.url.path == '/oauth2/tokenP'),
-          hasLength(2),
-        );
+        final List<String> tokens = <String>[
+          for (final http.Request q in reqs) q.url.path,
+        ]..removeWhere((String p) => p != '/oauth2/tokenP');
+        expect(tokens, hasLength(2));
         expect(
           <String?>{for (final http.Request q in reqs) q.headers['tr_id']}
             ..remove(null),
