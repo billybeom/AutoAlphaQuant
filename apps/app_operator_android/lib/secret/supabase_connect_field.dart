@@ -19,6 +19,7 @@ import 'package:flutter/services.dart' show Clipboard;
 
 import '../app/secure_screen.dart' show SecureScope, SecureScreen;
 import 'secret_handoff.dart';
+import 'secret_paste_row.dart';
 
 /// 🔴 이 위젯의 글자(조립 앱 몫 — 계약 VM 밖의 플랫폼 칸).
 abstract final class SupabaseFieldLabels {
@@ -181,58 +182,28 @@ class _SupabaseConnectFieldState extends State<SupabaseConnectField>
     SupabasePasteField.key => SupabaseFieldLabels.key,
   };
 
-  Widget _row(BuildContext context, SupabasePasteField f) {
-    final String? note = _notes[f];
-    return Padding(
-      key: Key('m4-supabase-${f.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(_label(f)),
-                    Text(
-                      _shown(f),
-                      key: Key('m4-supabase-${f.name}-shown'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                key: Key('m4-supabase-${f.name}-paste'),
-                onPressed: () => _paste(f),
-                child: const Text(SupabaseFieldLabels.paste),
-              ),
-            ],
-          ),
-          if (note != null)
-            Text(
-              note,
-              key: Key('m4-supabase-${f.name}-note'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
+  Widget _row(SupabasePasteField f) {
+    final String shown = _shown(f);
+    return SecretPasteRow(
+      id: 'm4-supabase-${f.name}',
+      label: _label(f),
+      shown: shown,
+      filled: shown != SupabaseFieldLabels.empty,
+      note: _notes[f],
+      pasteLabel: SupabaseFieldLabels.paste,
+      onPaste: () => _paste(f),
     );
   }
 
   @override
   Widget build(BuildContext context) => SecureScope(
     screen: widget.secure,
-    child: Column(
+    child: SecretPasteGroup(
       key: const Key('m4-supabase-connect'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (final SupabasePasteField f in SupabasePasteField.values)
-          _row(context, f),
-        const Text(SupabaseFieldLabels.guide),
+      rows: <Widget>[
+        for (final SupabasePasteField f in SupabasePasteField.values) _row(f),
       ],
+      guide: SupabaseFieldLabels.guide,
     ),
   );
 }

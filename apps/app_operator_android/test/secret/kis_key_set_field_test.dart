@@ -76,12 +76,14 @@ void main() {
   ) async {
     await pump(tester);
     expect(shown(tester, KisPasteField.appKey), SecretLabels.empty);
+    expect(find.byIcon(Icons.check_circle), findsNothing);
     await paste(tester, KisPasteField.appKey, _key);
     await paste(tester, KisPasteField.appSecret, _secret);
     await paste(tester, KisPasteField.account, '12345678-02');
     expect(shown(tester, KisPasteField.appKey), 'PSTE…0001');
     expect(shown(tester, KisPasteField.appSecret), 'TEST…9876');
     expect(shown(tester, KisPasteField.account), '****5678 · 상품 02');
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
     final List<String> all = texts(tester);
     expect(all, isNotEmpty);
     for (final String t in all) {

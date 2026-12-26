@@ -1147,7 +1147,8 @@ void main() {
 }
 
 final Finder _retry = find.text('다시 시도');
-final Finder _notYet = find.textContaining('아직 값이 없습니다. 첫 평가(');
+// 첫 문장은 제목 · 나머지는 설명으로 나뉘어 그려진다 — 설명 쪽으로 찾는다.
+final Finder _notYet = find.textContaining('첫 평가(');
 
 List<String> _loading(WidgetTester t) => t.allWidgets
     .where(

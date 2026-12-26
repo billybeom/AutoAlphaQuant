@@ -29,7 +29,9 @@ class SafetyBlockBanner extends StatelessWidget {
       }
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final ThemeData th = Theme.of(context);
+    final ColorScheme cs = th.colorScheme;
+    final Color ink = cs.onErrorContainer;
     final displayBlocking = blockingFlags.take(2).toList();
     final remainingCount = blockingFlags.length - displayBlocking.length;
 
@@ -39,29 +41,27 @@ class SafetyBlockBanner extends StatelessWidget {
       children: [
         if (markerFlags.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 4.0,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Wrap(
-              spacing: 6.0,
-              runSpacing: 4.0,
+              spacing: 6,
+              runSpacing: 4,
               children: [
                 for (final flag in markerFlags)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0,
-                      vertical: 4.0,
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: cs.surfaceContainerHighest,
+                      shape: const StadiumBorder(),
                     ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(4.0),
-                    ),
-                    child: Text(
-                      flag.label,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colorScheme.onSurfaceVariant,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      child: Text(
+                        flag.label,
+                        style: th.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -69,94 +69,70 @@ class SafetyBlockBanner extends StatelessWidget {
             ),
           ),
         if (blockingFlags.isNotEmpty)
-          Container(
-            width: double.infinity,
-            color: colorScheme.errorContainer,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final flag in displayBlocking)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.block,
-                          color: colorScheme.onErrorContainer,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                flag.label,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.onErrorContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                flag.clearInstruction,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: colorScheme.onErrorContainer,
-                                ),
-                              ),
-                              if (flag.checkpointLabel != null &&
-                                  flag.checkpointLabel!.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2.0),
-                                  child: Text(
-                                    flag.checkpointLabel!,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: colorScheme.onErrorContainer,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (flag.clearDeepLink != null)
-                          IconButton(
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.chevron_right,
-                              color: colorScheme.onErrorContainer,
-                              size: 20,
-                            ),
-                            onPressed: () =>
-                                onOpenLink?.call(flag.clearDeepLink!),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (remainingCount > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2.0),
-                    child: Text(
+          Card(
+            color: cs.errorContainer,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  for (final flag in displayBlocking) _flagRow(th, ink, flag),
+                  if (remainingCount > 0)
+                    Text(
                       '+$remainingCount',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colorScheme.onErrorContainer,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: th.textTheme.labelLarge?.copyWith(color: ink),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
+          ),
+      ],
+    );
+  }
+
+  Widget _flagRow(ThemeData th, Color ink, BlockFlag flag) {
+    final String? checkpoint = flag.checkpointLabel;
+    final String? link = flag.clearDeepLink;
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.block, color: th.colorScheme.error, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      flag.label,
+                      style: th.textTheme.titleSmall?.copyWith(color: ink),
+                    ),
+                    Text(
+                      flag.clearInstruction,
+                      style: th.textTheme.bodySmall?.copyWith(color: ink),
+                    ),
+                    if (checkpoint != null && checkpoint.isNotEmpty)
+                      Text(
+                        checkpoint,
+                        style: th.textTheme.bodySmall?.copyWith(color: ink),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (link != null)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.chevron_right, color: ink, size: 24),
+            onPressed: () => onOpenLink?.call(link),
           ),
       ],
     );

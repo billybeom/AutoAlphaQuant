@@ -17,6 +17,7 @@ import 'package:flutter/services.dart' show Clipboard;
 
 import '../app/secure_screen.dart' show SecureScope, SecureScreen;
 import 'secret_handoff.dart';
+import 'secret_paste_row.dart';
 
 /// 🔴 이 위젯의 글자(조립 앱 몫 — 계약 VM 밖의 플랫폼 칸).
 abstract final class HealthchecksFieldLabels {
@@ -175,58 +176,29 @@ class _HealthchecksConnectFieldState extends State<HealthchecksConnectField>
     HealthchecksPasteField.pingKey => HealthchecksFieldLabels.pingKey,
   };
 
-  Widget _row(BuildContext context, HealthchecksPasteField f) {
-    final String? note = _notes[f];
-    return Padding(
-      key: Key('m4-healthchecks-${f.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(_label(f)),
-                    Text(
-                      _shown(f),
-                      key: Key('m4-healthchecks-${f.name}-shown'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                key: Key('m4-healthchecks-${f.name}-paste'),
-                onPressed: () => _paste(f),
-                child: const Text(HealthchecksFieldLabels.paste),
-              ),
-            ],
-          ),
-          if (note != null)
-            Text(
-              note,
-              key: Key('m4-healthchecks-${f.name}-note'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
+  Widget _row(HealthchecksPasteField f) {
+    final String shown = _shown(f);
+    return SecretPasteRow(
+      id: 'm4-healthchecks-${f.name}',
+      label: _label(f),
+      shown: shown,
+      filled: shown != HealthchecksFieldLabels.empty,
+      note: _notes[f],
+      pasteLabel: HealthchecksFieldLabels.paste,
+      onPaste: () => _paste(f),
     );
   }
 
   @override
   Widget build(BuildContext context) => SecureScope(
     screen: widget.secure,
-    child: Column(
+    child: SecretPasteGroup(
       key: const Key('m4-healthchecks-connect'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
+      rows: <Widget>[
         for (final HealthchecksPasteField f in HealthchecksPasteField.values)
-          _row(context, f),
-        const Text(HealthchecksFieldLabels.guide),
+          _row(f),
       ],
+      guide: HealthchecksFieldLabels.guide,
     ),
   );
 }

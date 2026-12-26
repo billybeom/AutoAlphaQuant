@@ -15,6 +15,7 @@ import 'package:flutter/services.dart' show Clipboard;
 
 import '../app/secure_screen.dart' show SecureScope, SecureScreen;
 import 'secret_handoff.dart';
+import 'secret_paste_row.dart';
 
 /// 🔴 이 위젯의 글자(조립 앱 몫 — 계약 VM 밖의 플랫폼 칸).
 abstract final class GithubArchiveFieldLabels {
@@ -170,58 +171,29 @@ class _GithubArchiveConnectFieldState extends State<GithubArchiveConnectField>
     GithubArchivePasteField.token => GithubArchiveFieldLabels.token,
   };
 
-  Widget _row(BuildContext context, GithubArchivePasteField f) {
-    final String? note = _notes[f];
-    return Padding(
-      key: Key('m4-github-${f.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(_label(f)),
-                    Text(
-                      _shown(f),
-                      key: Key('m4-github-${f.name}-shown'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                key: Key('m4-github-${f.name}-paste'),
-                onPressed: () => _paste(f),
-                child: const Text(GithubArchiveFieldLabels.paste),
-              ),
-            ],
-          ),
-          if (note != null)
-            Text(
-              note,
-              key: Key('m4-github-${f.name}-note'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
+  Widget _row(GithubArchivePasteField f) {
+    final String shown = _shown(f);
+    return SecretPasteRow(
+      id: 'm4-github-${f.name}',
+      label: _label(f),
+      shown: shown,
+      filled: shown != GithubArchiveFieldLabels.empty,
+      note: _notes[f],
+      pasteLabel: GithubArchiveFieldLabels.paste,
+      onPaste: () => _paste(f),
     );
   }
 
   @override
   Widget build(BuildContext context) => SecureScope(
     screen: widget.secure,
-    child: Column(
+    child: SecretPasteGroup(
       key: const Key('m4-github-connect'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
+      rows: <Widget>[
         for (final GithubArchivePasteField f in GithubArchivePasteField.values)
-          _row(context, f),
-        const Text(GithubArchiveFieldLabels.guide),
+          _row(f),
       ],
+      guide: GithubArchiveFieldLabels.guide,
     ),
   );
 }

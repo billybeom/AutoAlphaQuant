@@ -11,10 +11,10 @@ import 'golden_support.dart';
 
 const double kHeightStep1Default = 844;
 const double kHeightStep2Normal = 844;
-const double kHeightStep3Normal = 1100;
-const double kHeightPensionLimitHit = 844;
-const double kHeightExpired = 1100;
-const double kHeightFunding = 1300;
+const double kHeightStep3Normal = 1240;
+const double kHeightPensionLimitHit = 980;
+const double kHeightExpired = 1240;
+const double kHeightFunding = 1480;
 const double kHeightBlocked = 844;
 
 void main() {

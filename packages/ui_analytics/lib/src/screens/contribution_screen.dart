@@ -4,8 +4,8 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_not_yet_view.dart';
 import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
@@ -29,7 +29,7 @@ class ContributionScreen extends ConsumerWidget {
       // 🔴 R425(미결 553) — 아직 값이 없음만 문장으로 · 그 밖의 실패는 전처럼 «다시 시도».
       error: (err, stack) => err is NotYetAvailable
           ? AnalyticsNotYetView(text: err.text)
-          : _buildErrorState(context, ref, asyncValue.valueOrNull?.asOf.label),
+          : _buildErrorState(ref, asyncValue.valueOrNull?.asOf.label),
       data: (vm) => _buildContent(context, ref, vm, activeFlags),
     );
   }
@@ -54,32 +54,14 @@ class ContributionScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorState(
-    BuildContext context,
-    WidgetRef ref,
-    String? lastAsOfLabel,
-  ) {
+  Widget _buildErrorState(WidgetRef ref, String? lastAsOfLabel) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (lastAsOfLabel != null) ...[
-            Text(lastAsOfLabel, style: analyticsQuietStyle(context)),
-            const SizedBox(height: 8),
-          ],
-          Icon(
-            Icons.error_outline,
-            size: 36,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () {
-              ref.invalidate(contributionProvider(range));
-            },
-            child: const Text(AnalyticsLabels.retryButton),
-          ),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: AnalyticsErrorView(
+          lastAsOfLabel: lastAsOfLabel,
+          onRetry: () => ref.invalidate(contributionProvider(range)),
+        ),
       ),
     );
   }

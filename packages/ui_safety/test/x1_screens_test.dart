@@ -252,6 +252,27 @@ void main() {
       );
     });
 
+    testWidgets('이 단계 진행 = 진한 단추 · 그만두기 = 옅은 단추', (WidgetTester t) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        const X1PlanWizardScreen(),
+        actions: _Actions(),
+      );
+      repo.plan.add(X1PlanWizardVm.fromJson(_row('plan_wizard_demoted')));
+      await _settle(t);
+      Finder act(String wire) => find.byWidgetPredicate(
+        (Widget w) =>
+            w is ButtonStyleButton &&
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.endsWith('-act-$wire'),
+      );
+      expect(t.widget(act('X1_PLAN_STEP')), isA<FilledButton>());
+
+      repo.plan.add(X1PlanWizardVm.fromJson(_row('plan_wizard_blocked')));
+      await _settle(t);
+      expect(t.widget(act('X1_PLAN_ABORT')), isA<OutlinedButton>());
+    });
+
     testWidgets('잠김 = 잠김 글자 · 버튼 0 · 쓰기 주입 없음 = 버튼 0', (WidgetTester t) async {
       final (_Repo repo, _) = await _pump(
         t,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
+import '../widgets/analytics_rows_card.dart';
 import '../widgets/analytics_skeleton.dart';
 import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
@@ -187,64 +188,69 @@ class _RebalancePreviewScreenState
                         preview.orderDraftsTitle,
                         style: analyticsHeadStyle(context),
                       ),
+                      const SizedBox(height: 8),
                       if (preview.ordersEmptyText != null)
                         Text(
                           preview.ordersEmptyText!,
                           key: const Key('s76c-draft-empty'),
                         )
                       else
-                        for (final OrderDraft d in preview.orderDrafts)
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              const SizedBox(height: 8),
-                              Text(
-                                d.symbolLabel,
-                                style: analyticsTitleStyle(context),
-                              ),
-                              Text(
-                                d.accountLabel ?? d.accountAlias,
-                                style: analyticsQuietStyle(context),
-                              ),
-                              Wrap(
-                                spacing: 8,
+                        AnalyticsRowsCard(
+                          rows: <Widget>[
+                            for (final OrderDraft d in preview.orderDrafts)
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    d.sideLabel,
+                                    d.symbolLabel,
                                     style: analyticsTitleStyle(context),
                                   ),
                                   Text(
-                                    d.quantityText,
-                                    style: analyticsTitleStyle(context),
+                                    d.accountLabel ?? d.accountAlias,
+                                    style: analyticsQuietStyle(context),
                                   ),
-                                  if (d.limitPriceText != null)
-                                    Text(
-                                      d.limitPriceText!,
-                                      style: analyticsTitleStyle(context),
-                                    ),
-                                ],
-                              ),
-                              if (d.pendingNoteText != null)
-                                Text(
-                                  d.pendingNoteText!,
-                                  style: analyticsQuietStyle(context),
-                                ),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: <Widget>[
-                                  for (final ReasonChip chip in d.reasons)
-                                    Chip(
-                                      label: Text(chip.label),
-                                      backgroundColor: _toneColor(
-                                        chip.tone,
-                                        colorScheme,
+                                  Wrap(
+                                    spacing: 8,
+                                    children: <Widget>[
+                                      Text(
+                                        d.sideLabel,
+                                        style: analyticsTitleStyle(context),
                                       ),
+                                      Text(
+                                        d.quantityText,
+                                        style: analyticsTitleStyle(context),
+                                      ),
+                                      if (d.limitPriceText != null)
+                                        Text(
+                                          d.limitPriceText!,
+                                          style: analyticsTitleStyle(context),
+                                        ),
+                                    ],
+                                  ),
+                                  if (d.pendingNoteText != null)
+                                    Text(
+                                      d.pendingNoteText!,
+                                      style: analyticsQuietStyle(context),
                                     ),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: <Widget>[
+                                      for (final ReasonChip chip in d.reasons)
+                                        Chip(
+                                          label: Text(chip.label),
+                                          backgroundColor: _toneColor(
+                                            chip.tone,
+                                            colorScheme,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                          ),
+                          ],
+                        ),
+                      const SizedBox(height: 8),
                       Card(
                         margin: const EdgeInsets.symmetric(vertical: 4),
                         child: Padding(
