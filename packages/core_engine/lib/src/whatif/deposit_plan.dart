@@ -37,13 +37,13 @@ abstract final class DepositPlanTexts {
   static const String routingC = '다음 정기 리밸런싱에서 채권·금으로 배분할 때까지 원화 현금으로 대기합니다.';
   static const String quotaExhausted =
       '올해 연금 납입한도를 다 써서 이번 달에는 슬리브 B 몫을 채우지 못합니다.';
-  static const String suggestionGeneral = '이번 입금은 일반 계좌로 넣도록 제안합니다.';
-  static const String suggestionIsa = '이번 입금은 ISA로 넣도록 제안합니다.';
+  static const String suggestionGeneral = '이번 입금액은 일반 계좌에 넣는 것을 제안합니다.';
+  static const String suggestionIsa = '이번 입금액은 ISA에 넣는 것을 제안합니다.';
   static const String suggestionIsaAndGeneral =
-      '이번 입금은 ISA와 일반 계좌로 나누어 넣도록 제안합니다.';
+      '이번 입금액은 ISA와 일반 계좌에 나누어 넣는 것을 제안합니다.';
   static const String pending = '직전 주문 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.';
   static const String idleCashUnknown =
-      '계좌마다 남은 현금을 장부에서 알 수 없어, 연금저축과 ISA에 이미 있는 돈을 세지 않고 나눴습니다. 넣기 전에 계좌별 금액을 확인하세요.';
+      '장부만으로는 계좌마다 남은 현금이 얼마인지 알 수 없어, 연금저축과 ISA에 이미 있는 돈은 계산에 넣지 않고 나눴습니다. 입금하기 전에 계좌별 금액을 확인하세요.';
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
   static const String reasonLink = 'handbook://plan/deposit';

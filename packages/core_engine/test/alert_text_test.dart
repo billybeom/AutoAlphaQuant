@@ -191,17 +191,17 @@ void main() {
     final AlertText missed = kAlertTexts[AlertCodes.plannedOrdersMissed]!;
     expect(missed.deepLink, AppRoutes.journalTimeline);
     expect(missed.body, contains('다시 내지는 않습니다'));
-    expect(missed.body, contains('다음 월말 계획이 맞춥니다'));
+    expect(missed.body, contains('다음 월말 계획에서 맞춥니다'));
     expect(missed.action, contains('할 일은 없습니다'));
     expect(missed.body, isNot(contains('거부')));
     // 🔴 재개 완료는 «주문이 나간다»고 못 박지 않는다(그달 계획을 넘겼거나 할 일이 없을 수 있다).
     final String resumed = kAlertTexts['RESUME_COMPLETED']!.body;
-    expect(resumed, contains('낼 주문이 남아 있으면'));
-    expect(resumed, isNot(contains('판정했습니다. 주문은')));
+    expect(resumed, contains('낼 주문이 있으면'));
+    expect(resumed, isNot(contains('. 주문은')));
     // 보류 = 계좌를 못 읽은 날도 말이 맞고 · 다시 시도함을 말한다(까닭이 «지난 주문» 하나가 아니다 · 미결 537 · 538).
     final AlertText held = kAlertTexts[AlertCodes.staleOrdersHeld]!;
     expect(held.title, contains('미뤘습니다'));
-    expect(held.body, contains('결과를 확인하지 못했거나'));
+    expect(held.body, contains('결과를 증권사에서 확인하지 못했거나'));
     expect(held.body, contains('다시 시도합니다'));
     for (final AlertText t in <AlertText>[missed, held]) {
       expect(

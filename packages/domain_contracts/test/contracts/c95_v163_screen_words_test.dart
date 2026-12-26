@@ -2,7 +2,7 @@
 // (🆕 계약 v1.63 · 발주자 위임 2026-11-14 — 권고대로 · K556~ · 01 §8 미결 505 · 509 · 541 ⓐ · 553 · 557 · 13 §8 R425).
 //
 // 정의: 「화면은 앱이 실제로 하는 일만 말한다 — 지우지 않은 것을 지웠다고, 내보내지 않은 것을 보관했다고, 아직 없는 값을 읽기 실패라고 하지 않는다」.
-//   ① 판 · 표본(1.63.0 · 427 · 신설 1) ② 5단계 표본 글(옛 글 0 · 저장값 그대로) ③ «아직 값이 없음» 예외(글을 그대로 든다)
+//   ① 판 · 표본(1.63.0 이상 · 427 이상 · 신설 1) ② 5단계 표본 글(옛 글 0 · 저장값 그대로) ③ «아직 값이 없음» 예외(글을 그대로 든다)
 //   ④ 계획의 계좌 줄 = 별칭 + 표시 이름(없어도 읽힌다) · A 몫 = ISA · 제안 글 둘 ⑤ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core · data_sync 글 + ui_analytics · 운영 앱 한 PR — 창구 · 라우트 · 코드 사전 · 뷰어 · DDL 실행문 0줄.
 
@@ -30,10 +30,11 @@ Iterable<Map<String, Object?>> _maps(Object? v) sync* {
 
 void main() {
   group('C-95 계약 v1.63 (01 §71)', () {
-    test('C-95 ① 판 · 표본 — 1.63.0 · 427(신설 1) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.63.0');
-      expect(FixturePaths.all, hasLength(427));
-      expect(allFixtureFilesOnDisk(), hasLength(427));
+    // 🔵 v1.64(01 §72) — 판 글자 · 수 고정 = 최신 창 시험(C-96 ①)만.
+    test('C-95 ① 판 · 표본 — 1.63.0 이상 · 427 이상(신설 1) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.63.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(427));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;
@@ -153,8 +154,8 @@ void main() {
         }
         expect(rows, 26);
         expect(suggestions.nonNulls, <String>[
-          '이번 입금은 ISA와 일반 계좌로 나누어 넣도록 제안합니다.',
-          '이번 입금은 ISA로 넣도록 제안합니다.',
+          '이번 입금액은 ISA와 일반 계좌에 나누어 넣는 것을 제안합니다.',
+          '이번 입금액은 ISA에 넣는 것을 제안합니다.',
         ]);
       },
     );

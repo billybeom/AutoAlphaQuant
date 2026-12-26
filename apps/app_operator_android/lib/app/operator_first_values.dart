@@ -18,14 +18,15 @@ import 'package:trading_runtime/trading_runtime.dart'
 /// 첫 마감 평가 전(낙폭 · 기여) — 받을 때가 됐으면 null.
 String? firstEquityWaitText(Database db, JobCalendars cals, DateTime nowUtc) =>
     switch (_firstRunAfterOpening(db, cals, 'equity_snapshot', nowUtc)) {
-      final String at => '아직 값이 없습니다. 첫 평가($at)가 끝난 뒤 이 화면을 다시 열면 보입니다.',
+      final String at =>
+        '아직 값이 없습니다. $at에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.',
       null => null,
     };
 
 /// 첫 국내 시세 전(입금 미리보기 · 리밸런싱 초안) — 받을 때가 됐으면 null.
 String? firstPriceWaitText(Database db, JobCalendars cals, DateTime nowUtc) =>
     switch (_firstRunAfterOpening(db, cals, 'daily_data', nowUtc)) {
-      final String at => '아직 시세가 없어 계산할 수 없습니다. 첫 시세($at)를 받은 뒤 다시 계산해 주세요.',
+      final String at => '아직 시세가 없어 계산할 수 없습니다. $at에 첫 시세를 받으면 다시 계산해 주세요.',
       null => null,
     };
 

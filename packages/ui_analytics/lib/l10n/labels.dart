@@ -46,7 +46,7 @@ abstract final class AnalyticsLabels {
   static const String plannerRegisterButton = '이 계획으로 입금 등록';
 
   /// 🆕 R425(미결 541 ⓐ) — 등록 단추 위 한 줄(막지 않는다 · R416 LC8).
-  static const String plannerRegisterNotice = '증권사 앱에서 돈이 들어온 것을 본 뒤에 등록하세요';
+  static const String plannerRegisterNotice = '증권사 앱에서 입금된 것을 확인한 뒤에 등록하세요';
   static const String plannerRegisterNotAccepted =
       '등록 요청이 접수되지 않았습니다. 계획은 그대로 있습니다.';
 

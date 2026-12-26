@@ -542,7 +542,7 @@ void main() {
       );
       expect(
         conn(got.last, ConnectionTargetCodes.brokerKis).detailLine,
-        '12-22 09:30 검증 거절(CREDENTIAL_REJECTED)',
+        '12-22 09:30 키가 거절됨(CREDENTIAL_REJECTED)',
       );
       final int n = got.length;
       SqliteOnboardingProgressStore(files.sim, clock: clock).record(
@@ -620,7 +620,12 @@ void main() {
       return (c.label, c.statusLabel, c.lastOkText, c.level);
     }
 
-    expect(kis(), ('증권사 연결(실전)', '검증 기록 없음', '실전 키 3벌 중 2벌 통과', UiLevel.watch));
+    expect(kis(), (
+      '증권사 연결(실전)',
+      '검증 기록 없음',
+      '실전 키 3벌 중 2벌 검증 통과',
+      UiLevel.watch,
+    ));
     clock.now = clock.now.add(const Duration(minutes: 5));
     check(CredentialKindCodes.kisPension, 'kis.pension');
     await until(() => got.length > 1);
@@ -666,8 +671,8 @@ void main() {
       );
     // 기록만 있고 이 폰에 저장된 값이 없다(새 폰) — «연결됨»이라 하지 않는다.
     expect(await both(), <(String, String?)>[
-      ('연결 안 됨', '12-22 09:30 확인 통과'),
-      ('연결 안 됨', '12-22 09:30 확인 통과'),
+      ('연결 안 됨', '12-22 09:30 확인됨'),
+      ('연결 안 됨', '12-22 09:30 확인됨'),
     ]);
     for (final String id in <String>[
       'supabase.project_url',
@@ -681,15 +686,15 @@ void main() {
     expect((await both()).last.$1, '연결 안 됨', reason: '저장소 이름이 아직 없다');
     await repo.write('owner/records');
     expect(await both(), <(String, String?)>[
-      ('연결됨', '12-22 09:30 확인 통과'),
-      ('연결됨', '12-22 09:30 확인 통과'),
+      ('연결됨', '12-22 09:30 확인됨'),
+      ('연결됨', '12-22 09:30 확인됨'),
     ]);
     expect(
       conn(
         await ops.connections(),
         ConnectionTargetCodes.githubArchive,
       ).detailLine,
-      '접근 토큰 만료 2027-03-01',
+      '토큰 만료일 2027-03-01',
     );
     // 토큰 만료일이 지나면 «연결됨»이 아니다.
     clock.now = DateTime.utc(2027, 3, 1, 3);
