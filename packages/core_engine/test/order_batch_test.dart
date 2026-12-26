@@ -199,6 +199,7 @@ void main() {
         },
       );
       expect(log, <String>[
+        'cash', // 🆕 R435 매도 앞 예수금 — 팔린 돈이 들어왔는지 견준다.
         'submit S SELL 3',
         'cash',
         'submit A BUY 5',
@@ -265,7 +266,7 @@ void main() {
         },
         ledger: ledger,
       );
-      expect(log, <String>['submit S SELL 5', 'cash']);
+      expect(log, <String>['cash', 'submit S SELL 5', 'cash']);
       expect(o.held.single.$1.symbol, 'A');
       expect(o.held.single.$2, 'CASH_UNAVAILABLE');
       expect(ledger.records, hasLength(1));
