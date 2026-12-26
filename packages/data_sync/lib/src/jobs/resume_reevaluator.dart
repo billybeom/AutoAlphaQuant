@@ -1,15 +1,18 @@
 // 재개 재판정 실물(06 X2-3 · 04 §3-1 v2.42 ③ · 설계 13 §8 R76 Q1 · Q3 · 🔴 발주자 결정 2026-11-13).
 //
 // 🔴 월말 = «M 의 판정 + T 의 금액» — `MonthlyRebalanceJob.replanAsOf` 가 child 계획을 남기고 대상 수를 돌려준다.
-// 🔴 계절 = 남은 주수(목표 − 체결 누계) > 0 이면 할 일 있음 · child 계획 없음(분할 창 안이면 기존 원천이 남은 몫을 낸다).
+// 🔴 계절 = 남은 주수(목표 − 체결 누계) > 0 이면 할 일 있음 · child 계획 없음(분할 창 안이면 기존 원천이 남은 몫을 낸다) ·
+//    🆕 R434(01 §8 미결 581) 청산은 가진 것까지만 센다 — 창이 지난 뒤에도 같은 원천이 남은 몫을 낸다.
 // 🔴 모르는 kind · 원 계획 없음 · 입력 부족 = 예외 — 실행기가 «재판정 실패»로 세고 플래그를 풀지 않는다.
 
 import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart';
-import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
+import 'package:domain_contracts/domain_contracts.dart'
+    show OrderSide, TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/seasonal_exit.dart';
 import 'monthly_rebalance_job.dart'
     show MonthlyRebalanceJob, monthEndOfDecision;
 
@@ -85,6 +88,9 @@ class SqliteResumeReevaluator implements ResumeReevaluator {
     final Map<String, Object?> t = jsonDecode(
       rs.first['trigger_snapshot'] as String,
     ) as Map<String, Object?>;
+    if (t['side'] == OrderSide.sell.wire) {
+      return await unsoldSeasonalExit(_db, _carry, decision, before: today) > 0;
+    }
     final int target = t['target_shares']! as int;
     final SplitProgress p = await _carry.splitProgress(
       decision,

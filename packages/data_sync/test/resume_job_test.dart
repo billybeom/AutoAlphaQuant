@@ -537,6 +537,224 @@ void main() {
     }
   });
 
+  group('🆕 R434(미결 581) — 기한까지 다 팔지 못한 계절 청산을 다음 거래일에 이어 판다', () {
+    const String exit = 'SEAS-A-OUT-2026-11-12';
+    const String work = 'PW-$exit';
+    const TradeDate next = TradeDate('2026-11-16');
+
+    // 어제가 기한인 청산(목표 10주 · [shares] 주 남음).
+    void overdue({int shares = 4}) {
+      seasonalPlan(exit, 'SELL');
+      db.execute(
+        "UPDATE planned_work SET due_by = '2026-11-12' WHERE work_id = ?",
+        <Object?>[work],
+      );
+      db.execute(
+        'INSERT INTO positions(market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+        "VALUES ('KR', 'A1', 'P0S_A', ?, 1, '2026-10-28', 'x')",
+        <Object?>[shares],
+      );
+    }
+
+    void intent(String status, {String? no}) {
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES '
+        "('x1', 'kx1', '2026-11-12T00:10:00.000Z', '2026-11-12', 'KR', 'main', 'P0S_A', ?, 'A1', 'SELL', 'MARKET', 4, ?, "
+        "'c', 'x', ?)",
+        <Object?>['$exit@2026-11-12', status, runMode.wire],
+      );
+      if (no != null) {
+        db.execute(
+          "INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status) VALUES (?, 'x1', 'x', ?)",
+          <Object?>['2026-11-12:$no', status],
+        );
+      }
+    }
+
+    (Object?, Object?) row() {
+      final Row w = db.select(
+        'SELECT * FROM planned_work WHERE work_id = ?',
+        <Object?>[work],
+      ).single;
+      return (w['state'], w['verdict_code']);
+    }
+
+    int children() => count(
+      'decision_log WHERE decision_id = ? AND parent_decision_id = ? AND kind = ?',
+      <Object?>['$work#RESUME-2026-11-13', exit, 'RESUME'],
+    );
+
+    const (Object?, Object?) handed = (
+      'REEVALUATED',
+      'EXECUTED_AS_REEVALUATED',
+    );
+
+    for (final (String what, String last, int gap) in <(String, String, int)>[
+      ('마지막 날 하루 꺼짐', '2026-11-11', 1),
+      ('그날 저녁에는 켜져 있었다', '2026-11-12', 0),
+      ('나흘 꺼짐 — 방어 방향은 신중 재개에서도 자동이다', '2026-11-06', 4),
+    ]) {
+      test('🔴 $what = 만료로 닫지 않고 다음 주문에 넘기고 말한다 · 한 번만', () async {
+        await lastSuccess(last);
+        overdue();
+        final ResumeJobReport r = await job().run(_today);
+        expect((r.gapTradingDays, row()), (gap, handed));
+        expect(r.items.single.workId, work);
+        expect(r.items.single.verdictCode, 'EXECUTED_AS_REEVALUATED');
+        expect(r.counts!.executed, 1);
+        expect(children(), 1);
+        expect(r.alerts, contains(kResumeCompletedAlertCode));
+        expect((r.flagReleased, flag()), (true, false));
+        expect(
+          db
+              .select(
+                "SELECT decision_id FROM planned_work_transition WHERE to_state = 'REEVALUATED'",
+              )
+              .single['decision_id'],
+          '$work#RESUME-2026-11-13',
+        );
+        await lastSuccess('2026-11-12');
+        expect((await job().run(_today)).resumeRunId, isNull);
+        expect(children(), 1);
+      });
+    }
+
+    test('막아 둔 청산(앞 회차가 멈췄다)도 쉬지 않은 날에 넘긴다', () async {
+      await lastSuccess('2026-11-12');
+      overdue();
+      db.execute(
+        "UPDATE planned_work SET state = 'BLOCKED', verdict_code = 'BLOCKED' WHERE work_id = ?",
+        <Object?>[work],
+      );
+      await job().run(_today);
+      expect(row(), handed);
+    });
+
+    test('쉬지 않은 날에 남은 것이 없으면 회차를 열지 않는다(15:45 마감이 닫는다)', () async {
+      await lastSuccess('2026-11-12');
+      overdue(shares: 0);
+      final ResumeJobReport r = await job().run(_today);
+      expect((r.resumeRunId, r.alerts.length), (null, 0));
+      expect(row(), ('PLANNED', null));
+    });
+
+    test('쉬지 않은 날에는 기한이 지난 청산만 넘긴다 — 월말 계획 · 기한 전 청산은 제 차례를 기다린다', () async {
+      await lastSuccess('2026-11-12');
+      monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+      overdue();
+      db.execute(
+        "UPDATE planned_work SET due_by = '2026-11-13' WHERE work_id = ?",
+        <Object?>[work],
+      );
+      expect((await job().run(_today)).resumeRunId, isNull);
+      db.execute(
+        "UPDATE planned_work SET due_by = '2026-11-12' WHERE work_id = ?",
+        <Object?>[work],
+      );
+      final ResumeJobReport r = await job().run(_today);
+      expect(r.items.map((ResumeItem i) => i.workId), <String>[work]);
+      expect(count("planned_work WHERE state = 'PLANNED'"), 1);
+      expect(count('trading_block'), 0);
+    });
+
+    test('안내 모드 = 하지 않는다', () async {
+      await lastSuccess('2026-11-12');
+      overdue();
+      final ResumeJobReport r = await job(op: OperatingMode.advisory)
+          .run(_today);
+      expect((r.resumeRunId, row()), (null, ('PLANNED', null)));
+    });
+
+    test('🔴 결과를 모르는 주문이 있으면 넘기지 않는다 · 풀리면 넘긴다', () async {
+      db.close();
+      open(RunMode.live);
+      await lastSuccess('2026-11-12');
+      overdue();
+      intent('UNKNOWN');
+      expect((await job().run(_today)).resumeRunId, isNull);
+      expect(row(), ('PLANNED', null));
+      db.execute("UPDATE order_intents SET status = 'REJECTED'");
+      await job().run(_today);
+      expect(row(), handed);
+    });
+
+    for (final (String last, bool ran) in <(String, bool)>[
+      ('2026-11-12', false),
+      ('2026-11-11', true),
+    ]) {
+      test(
+        '🔴 어제 매도의 체결을 아직 확인하지 못했으면(${ran ? '하루 꺼짐' : '쉬지 않은 날'}) 미룬다 — 다른 매매는 멈추지 않는다 · 다음 거래일에 이어 판다',
+        () async {
+          db.close();
+          open(RunMode.live);
+          final FakeOrderBroker broker = FakeOrderBroker();
+          broker.holdings['A1'] = 4;
+          brokers['main'] = broker;
+          await lastSuccess(last);
+          overdue();
+          intent('SUBMITTED', no: '7');
+          broker.fillsError = StateError('조회 실패');
+          final ResumeJobReport r = await job(
+            accounts: const <String, String>{'P0S_A': 'main'},
+          ).run(_today);
+          expect((r.resumeRunId != null, row()), (ran, ('PLANNED', null)));
+          expect(r.items, isEmpty);
+          expect(r.reevaluationFailures, 0);
+          expect(r.alerts, contains(AlertCodes.orderOutcomeUnknown));
+          brokers.clear();
+          db.execute("UPDATE order_intents SET status = 'REJECTED'");
+          db.execute("UPDATE broker_orders SET status = 'REJECTED'");
+          await lastSuccess('2026-11-13');
+          await job().run(next);
+          expect(row(), handed);
+        },
+      );
+    }
+
+    test('기한 전 청산은 지금처럼 — 어제 매도의 체결을 몰라도 다시 판정한다(그날 몫 셈이 맡는다)', () async {
+      db.close();
+      open(RunMode.live);
+      final FakeOrderBroker broker = FakeOrderBroker();
+      broker.holdings['A1'] = 4;
+      brokers['main'] = broker;
+      await lastSuccess('2026-11-11');
+      overdue();
+      db.execute(
+        "UPDATE planned_work SET due_by = '2026-11-13' WHERE work_id = ?",
+        <Object?>[work],
+      );
+      intent('SUBMITTED', no: '7');
+      broker.fillsError = StateError('조회 실패');
+      await job(accounts: const <String, String>{'P0S_A': 'main'}).run(_today);
+      expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
+    });
+
+    test('오래 꺼져 관찰하는 회차 = 넘기지 않고 다음 회차가 넘긴다', () async {
+      await lastSuccess('2026-10-30'); // 갭 9
+      overdue();
+      final ResumeJobReport r = await job().run(_today);
+      expect(r.haltReason, ResumeReasonCodes.observing);
+      expect(r.items.single.verdictCode, 'BLOCKED');
+      expect(row().$1, isNot('EXPIRED'));
+      await lastSuccess('2026-11-13');
+      final ResumeJobReport after = await job().run(next);
+      expect((after.flagReleased, row()), (true, handed));
+    });
+
+    test('기한이 지난 진입은 지금처럼 만료다(자동으로 사지 않는다)', () async {
+      await lastSuccess('2026-11-11');
+      seasonalPlan('SEAS-A-IN-2026-11-12', 'BUY');
+      db.execute("UPDATE planned_work SET due_by = '2026-11-12'");
+      await job().run(_today);
+      expect(
+        db.select('SELECT state FROM planned_work').single['state'],
+        'EXPIRED',
+      );
+      expect(reeval.calls, isEmpty);
+    });
+  });
+
   test(
     '⑬ 리스 무효여도 회차는 끝까지(보고만) · 계절 진입 = 사람 결정 · 청산 = 방어 재판정 · 우선순위 차례',
     () async {
@@ -710,6 +928,58 @@ void main() {
         // 같은 날 다시(09:10 · 15:45) = 할 일 없음.
         await job().run(d2);
         expect(reeval.calls, hasLength(1));
+      },
+    );
+
+    test('🆕 R433(미결 583 ⓐ) — 토큰을 못 받아 하나도 못 보낸 계획도 다시 계산한다', () async {
+      await blockedPlan(error: 'BROKER_AUTH_FAILED: TOKEN: 1분 1회');
+      await job().run(d2);
+      expect(reeval.calls, <(String, TradeDate)>[(work, d2)]);
+    });
+
+    test(
+      '🆕 R433(미결 574) — 통째로 막힌 계획은 «빠졌다»고 말하지 않는다 · 하나라도 나갔으면 말한다',
+      () async {
+        await blockedPlan(status: 'SKIPPED', error: 'LEASE_INVALID');
+        db.execute(
+          "UPDATE order_intents SET updated_at = '2026-11-02T00:10:00.000Z'",
+        );
+        expect((await job().run(d1)).alerts, isEmpty);
+        // 합친 주문에 그 계획이 맡지 않는 몫이 섞였으면 그 몫은 빠졌다.
+        void decision(String logical) => db.execute(
+          'UPDATE order_intents SET decision_id = ?',
+          <Object?>['$logical@${d1.yyyyMmDd}'],
+        );
+        decision('C-REBAL-2026-10-30+DEP-1');
+        expect((await job().run(d1)).alerts, <String>{
+          AlertCodes.plannedOrdersMissed,
+        });
+        decision('C-REBAL-2026-10-30');
+        expect((await job().run(d1)).alerts, isEmpty);
+        // 같은 계획의 다른 주문이 나갔다 → 다시 계산하지 않는다 → 이 몫은 정말 빠졌다.
+        final Map<String, Object?> o = jsonDecode(
+          db.select('SELECT outputs FROM plan_snapshot').single['outputs']
+              as String,
+        ) as Map<String, Object?>;
+        (o['targets']! as List<Object?>).add(
+          orderTargetToJson(
+            OrderTarget(
+              logicalDecisionId: 'C-REBAL-2026-10-30',
+              strategyId: P0sStrategyIds.sleeveC,
+              symbol: '411060',
+              side: OrderSide.buy,
+              sizing: const ShareSizing(1),
+            ),
+          ),
+        );
+        db.execute('UPDATE plan_snapshot SET outputs = ?', <Object?>[
+          jsonEncode(o),
+        ]);
+        intent('b2', d1, 'FILLED', symbol: '411060');
+        expect((await job().run(d1)).alerts, <String>{
+          AlertCodes.plannedOrdersMissed,
+        });
+        expect(reeval.calls, isEmpty);
       },
     );
 
@@ -1461,11 +1731,11 @@ void main() {
       );
     }
 
-    void filledAtBroker(String odno) {
+    void filledAtBroker(String odno, {TradeDate day = d1}) {
       broker.holdings['0085P0'] = 3;
-      broker.fills[d1.yyyyMmDd] = <DailyFillRow>[
+      broker.fills[day.yyyyMmDd] = <DailyFillRow>[
         DailyFillRow(
-          orderDate: d1,
+          orderDate: day,
           odno: odno,
           isCancelRow: false,
           symbol: '0085P0',
@@ -1696,8 +1966,11 @@ void main() {
             in <(String, String, String, bool)>[
               (leg, 'LIMIT', 'RESERVED', false),
               (leg, 'LIMIT', 'SUBMITTING', false),
-              (leg, 'MARKET', 'RESERVED', true),
-              (leg, 'MARKET', 'SUBMITTING', true),
+              // 🆕 R434(미결 581) — 청산은 마지막 날 몫도 다음 거래일에 다시 낸다 · 진입의 마지막 날 몫은 다시 내지 않는다.
+              (leg, 'MARKET', 'RESERVED', false),
+              (leg, 'MARKET', 'SUBMITTING', false),
+              ('SEAS-A-IN-2026-10-30', 'MARKET', 'RESERVED', true),
+              ('SEAS-A-IN-2026-10-30', 'MARKET', 'SUBMITTING', true),
               (risk, 'LIMIT', 'RESERVED', false),
               (risk, 'LIMIT', 'SUBMITTING', false),
               ('A-REBAL-2026-10-30+$risk', 'LIMIT', 'SUBMITTING', true),
@@ -1769,6 +2042,18 @@ void main() {
       });
     });
 
+    test(
+      '🆕 R433(미결 582 ⓐ) 🔴 오늘 응답을 잃은 주문이 이미 체결됐으면 재개의 대사도 먼저 잇고 견준다(거짓 불일치 0)',
+      () async {
+        await lastSuccess('2026-11-11'); // 갭 1 = 재개 회차가 열린다(R3 대사).
+        intent('t', 'UNKNOWN', day: _today);
+        filledAtBroker('9', day: _today);
+        await later(const Duration(hours: 6, minutes: 45)); // 15:45
+        expect((state('t').$1, count('executions')), ('FILLED', 1));
+        expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+      },
+    );
+
     test('🔴 오늘 의도는 건드리지 않는다(지금 돌고 있는 배치일 수 있다)', () async {
       intent('r', 'RESERVED', day: _today);
       intent('s', 'SUBMITTING', day: _today);
@@ -1791,18 +2076,20 @@ void main() {
       String id,
       TradeDate day, {
       String decision = 'C-REBAL-2026-10-30',
+      String symbol = '0085P0',
       String? closed,
     }) {
       db.execute(
         'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
         'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) VALUES '
-        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', 'LIMIT', 3, 100, 'EXPIRED', 'c', ?, ?)",
+        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, ?, 'BUY', 'LIMIT', 3, 100, 'EXPIRED', 'c', ?, ?)",
         <Object?>[
           id,
           'k$id',
           day.yyyyMmDd,
           P0sStrategyIds.sleeveC,
           '$decision@${day.yyyyMmDd}',
+          symbol,
           closed ?? '${day.yyyyMmDd}T06:45:00.000Z',
           runMode.wire,
         ],
@@ -1898,6 +2185,109 @@ void main() {
       );
       expect(await morning('2026-11-10'), missed);
       expect(await morning('2026-11-11'), isEmpty);
+    });
+
+    group('🆕 R433(미결 574) — 접수 직전 주문 권한을 확인하지 못해 건너뛴 주문', () {
+      void skipped(
+        String id,
+        TradeDate day, {
+        String decision = 'C-REBAL-2026-10-30',
+        String status = 'SKIPPED',
+        String error = 'LEASE_INVALID',
+        String type = 'LIMIT',
+        String strategy = P0sStrategyIds.sleeveC,
+      }) => db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', ?, 3, 100, ?, ?, 'c', ?, ?)",
+        <Object?>[
+          id,
+          'k$id',
+          day.yyyyMmDd,
+          strategy,
+          '$decision@${day.yyyyMmDd}',
+          type,
+          status,
+          error,
+          '${day.yyyyMmDd}T00:10:00.000Z',
+          runMode.wire,
+        ],
+      );
+
+      test('🔴 그날 한 번 말한다 — 알리기 전에 죽었으면 다시 · 말했으면 조용하다', () async {
+        skipped('a', const TradeDate('2026-11-02'));
+        clockAt = DateTime.utc(2026, 11, 2, 6, 45); // 그날 15:45
+        final Set<String> same = (await job().run(
+          const TradeDate('2026-11-02'),
+        )).alerts;
+        expect(same, missed);
+        expect(await morning('2026-11-03'), missed);
+        expect(await morning('2026-11-03'), isEmpty);
+        expect(await morning('2026-11-04'), isEmpty);
+      });
+
+      test(
+        '킬스위치(사람이 눌렀다) · dryRun · 0단계 거부(이미 «주문 거부»로 말했다)는 말하지 않는다',
+        () async {
+          const TradeDate day = TradeDate('2026-11-02');
+          skipped('a', day, error: 'KILL_SWITCH');
+          skipped('b', day, error: 'DRY_RUN');
+          skipped('c', day, status: 'REJECTED');
+          expect(await morning('2026-11-03'), isEmpty);
+        },
+      );
+
+      test('🔴 이월하던 몫이면 셋째 세션까지는 다시 낸다 — 끝내 못 냈을 때 넷째 세션에 한 번', () async {
+        expired('1', const TradeDate('2026-11-02'));
+        skipped('2', const TradeDate('2026-11-03'));
+        expect(await morning('2026-11-04'), isEmpty);
+        expect(await morning('2026-11-05'), missed);
+        expect(await morning('2026-11-05'), isEmpty);
+      });
+
+      test('🔴 같은 계획의 다른 종목이 이월 중인 것은 이 주문의 이월이 아니다 = 말한다', () async {
+        expired('1', const TradeDate('2026-11-02'), symbol: '411060');
+        skipped('2', const TradeDate('2026-11-03'));
+        expect(await morning('2026-11-04'), missed);
+      });
+
+      test('🔴 합친 주문에 이월이 아닌 몫이 섞였으면 그 몫은 빠졌다 = 말한다', () async {
+        expired('1', const TradeDate('2026-11-02'));
+        skipped(
+          '2',
+          const TradeDate('2026-11-03'),
+          decision: 'C-REBAL-2026-10-30+DEP-1',
+        );
+        expect(await morning('2026-11-04'), missed);
+      });
+
+      test(
+        '규칙이 다시 내는 것(위험 축소 매도 · 계절 마지막 날 앞 몫)은 말하지 않는다 · 계절 마지막 날은 말한다',
+        () async {
+          const TradeDate day = TradeDate('2026-11-02');
+          skipped(
+            'r',
+            day,
+            decision: 'RISK-P0S_A-S-2026-10-30',
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          skipped(
+            's',
+            day,
+            decision: 'SEAS-A-IN-2026-11-04',
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          expect(await morning('2026-11-03'), isEmpty);
+          skipped(
+            'm',
+            day,
+            decision: 'SEAS-A-IN-2026-11-02',
+            strategy: P0sStrategyIds.sleeveA,
+            type: 'MARKET',
+          );
+          expect(await morning('2026-11-03'), missed);
+        },
+      );
     });
 
     test('계절 매매는 이월하지 않으므로 여기서 말하지 않는다 · 안내 모드 = 말하지 않는다', () async {

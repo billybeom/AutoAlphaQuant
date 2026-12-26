@@ -287,8 +287,12 @@ final class KisOrderBroker implements AccountBroker {
       odno: _odno(response),
       orderDate: _kstToday,
     ),
-    KisOrderRefused(:final String code, :final String message) =>
-      BrokerRejected(code: code, message: message),
+    KisOrderRefused(
+      :final String code,
+      :final String message,
+      :final bool notSent,
+    ) =>
+      BrokerRejected(code: code, message: message, notSent: notSent),
     KisOrderUnknown(:final String reason, :final int attempts) =>
       throw OrderOutcomeUnknown('KIS 주문 결과 불명 — $reason(전송 $attempts)'),
   };

@@ -1348,6 +1348,7 @@ export 'src/orders/carry_over.dart'
         kCarrySessionLimit,
         logicalIdOf,
         planCarryOver,
+        retriesOf, // 🆕 R433 — 이월하던 날이 잠깐 막혔나(미결 575 ⓑ)
         seasonalShareToday,
         sharesDecision;
 // 🆕 E11f3 — 대상 출처 묶음(월말 + 계절 A · 설계 13 §8 R49 Q5).
@@ -1448,6 +1449,8 @@ export 'src/orders/order_ports.dart'
         OrderLedger,
         OrderOutcomeUnknown,
         intentIdFor;
+// 🆕 R433 — 대사가 견주기 직전의 장중 동기화(미결 582 ⓐ).
+export 'src/orders/recon_sync.dart' show syncFillsForRecon;
 export 'src/orders/reconcile.dart'
     show
         BrokerBalance,

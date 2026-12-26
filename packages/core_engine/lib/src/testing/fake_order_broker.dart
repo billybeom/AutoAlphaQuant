@@ -29,13 +29,16 @@ final class FakeAccept extends FakeSubmitStep {
 /// 분명한 거절.
 final class FakeReject extends FakeSubmitStep {
   /// 거절 각본.
-  const FakeReject(this.code, this.message);
+  const FakeReject(this.code, this.message, {this.notSent = false});
 
   /// 브로커 코드.
   final String code;
 
   /// 브로커 메시지.
   final String message;
+
+  /// 🆕 R433 보내지 못했다(접속 토큰).
+  final bool notSent;
 }
 
 /// 결과 불명([OrderOutcomeUnknown]).
@@ -124,10 +127,12 @@ class FakeOrderBroker implements AccountBroker {
         odno: odno ?? _nextOdno(),
         orderDate: orderDate,
       ),
-      FakeReject(:final String code, :final String message) => BrokerRejected(
-        code: code,
-        message: message,
-      ),
+      FakeReject(
+        :final String code,
+        :final String message,
+        :final bool notSent,
+      ) =>
+        BrokerRejected(code: code, message: message, notSent: notSent),
       FakeUnknown(:final String message) => throw OrderOutcomeUnknown(message),
       FakeThrow(:final Object error) => Error.throwWithStackTrace(
         error,

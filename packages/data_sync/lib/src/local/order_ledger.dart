@@ -51,10 +51,12 @@ import 'package:core_engine/core_engine.dart'
         averagePriceAfterBuy,
         demoteToDouble,
         diffSeverityFor,
+        isTemporaryOrderBlock,
         kUnknownNotFoundPrefix,
         kstDateText,
         ledgerDiffIdOf,
         logicalIdOf,
+        retriesOf,
         sharesDecision,
         manualOrderIncidentOf,
         parseRecordedCancelJson,
@@ -87,6 +89,10 @@ const String kBrokerRejectedPrefix = 'BROKER: ';
 /// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도(SKIPPED)의 `error_message`(R410 · R417 «나가지 못했다»를 이 글로 찾는다 ·
 /// 🆕 R424 `planTargetIssued` 도 본다).
 const String kNeverSubmittedMessage = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
+
+/// 건너뛴(SKIPPED) 의도의 까닭([message])이 «증권사를 부르기 전에 멈춤»인가 — 연습 실행 · 수량 0 은 아니다.
+bool skippedBeforeBroker(String? message) =>
+    message == kNeverSubmittedMessage || isTemporaryOrderBlock(message);
 
 /// 🆕 E11q-c4 — `command_inbox.kind` · `decision_journal.kind`(RECON 해제 · 계약 `SafetyActionId.reconClear` 와 같은 글자 ·
 /// 🆕 미결 220 ⓒ — 계약 `DecisionJournalKinds` 참조 · K294).
@@ -446,6 +452,15 @@ final class SqliteOrderLedger implements OrderPathLedger {
         message: '$kBrokerRejectedPrefix$message',
       );
 
+  // 🔴 `BROKER: ` 접두를 붙이지 않는다 — 나간 주문으로 세지 않는다([_sentWhere] · `blockedPlanDay`).
+  @override
+  Future<void> markNotSent(String intentId, String message) async => _move(
+    intentId,
+    IntentStatus.submitting,
+    IntentStatus.rejected,
+    message: message,
+  );
+
   @override
   Future<void> markUnknown(String intentId, String message) async => _move(
     intentId,
@@ -752,16 +767,31 @@ final class SqliteOrderLedger implements OrderPathLedger {
       final String logical = logicalIdOf(r['decision_id'] as String);
       final String strategyId = r['strategy_id'] as String;
       final String symbol = r['symbol'] as String;
-      // 어느 상태든 센다(막힌 날도 — 보수 · R39 T2) · 🆕 R417 결합 id 는 조각이 겹치면 같은 결정이다.
-      final List<String> days = <String>[
-        for (final Row o in _db.select(
-          'SELECT decision_id, trade_date FROM order_intents '
-          'WHERE strategy_id = ? AND symbol = ? ORDER BY trade_date',
-          <Object?>[strategyId, symbol],
-        ))
-          if (sharesDecision(logical, logicalIdOf(o['decision_id'] as String)))
-            o['trade_date'] as String,
-      ];
+      // 첫 집행일은 어느 상태든 센다(막힌 날도 — 보수 · R39 T2) · 🆕 R417 결합 id 는 조각이 겹치면 같은 결정이다.
+      final List<(TradeDate, IntentStatus, String?)> same =
+          <(TradeDate, IntentStatus, String?)>[
+            for (final Row o in _db.select(
+              'SELECT decision_id, trade_date, status, error_message FROM order_intents '
+              'WHERE strategy_id = ? AND symbol = ? ORDER BY trade_date',
+              <Object?>[strategyId, symbol],
+            ))
+              if (sharesDecision(
+                logical,
+                logicalIdOf(o['decision_id'] as String),
+              ))
+                (
+                  TradeDate(o['trade_date'] as String),
+                  IntentStatus.values.firstWhere(
+                    (IntentStatus s) => s.code == o['status'],
+                  ),
+                  o['error_message'] as String?,
+                ),
+          ];
+      // 🆕 R433(01 §8 미결 575 ⓑ) — 뒷날 다시 내려다 «잠깐 막힌» 것은 갈음이 아니다.
+      final ({TradeDate? blockedOn, bool reissued}) retried = retriesOf(
+        tradeDate,
+        same,
+      );
       out.add(
         ExpiredIntent(
           intentId: id,
@@ -771,8 +801,9 @@ final class SqliteOrderLedger implements OrderPathLedger {
           side: r['side'] == 'BUY' ? OrderSide.buy : OrderSide.sell,
           expiredQty:
               (r['quantity'] as int) - (r['filled_qty'] as int) - cancelled,
-          firstSession: TradeDate(days.first),
-          superseded: replanned || days.last.compareTo(tradeDate.yyyyMmDd) > 0,
+          firstSession: same.first.$1,
+          superseded: replanned || retried.reissued,
+          blockedOn: retried.blockedOn,
         ),
       );
     }

@@ -15,6 +15,8 @@
 //    있는데 조회에 없던 주문([ResumeJob._recheckMissing]). 끝내지 않으면 R6 전제(UNKNOWN 0 · 잔류 0)가 영영 안 차 전 주문이 멈춘다.
 // 🆕 R417(미결 535 ⓐ · 536 · 539 · 515 ⓐ) — 조회에 없는 «번호 없는 주문»을 닫는 곳은 여기 하나다([ResumeJob._closeUnsent] · 지난 날
 //    주문을 다 적은 뒤 증권사 보유와 견준다) · 계획한 주문이 끝내 나가지 못했으면 한 번 말한다([ResumeJob._ordersMissed]).
+// 🆕 R434(미결 581) — 4월에 다 팔지 못한 계절 A 는 기한이 지나도 닫지 않는다: 재개할 것이 없는 날에도 다시 판정해 다음 주문에 넘기고
+//    말한다([ResumeJob._seasonalRound]). 매수 · 월말 계획은 지금처럼 기한에 닫힌다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -31,12 +33,14 @@ import '../local/planned_work_store.dart'
         movePlannedWork,
         plannedWorkIdOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
+import '../local/seasonal_exit.dart';
 import 'daily_jobs.dart' show DailyJobReport;
 import 'monthly_rebalance_job.dart'
     show
         MonthEndDataGapError,
         SqliteRebalancePlanStore,
         blockedPlanDay,
+        blockedPlanDecisions,
         monthEndOfDecision,
         planDecisionIdOf,
         planExpiredOn,
@@ -315,25 +319,37 @@ class ResumeJob {
   }
 
   // 🆕 R417(01 §8 미결 535 ⓐ · 536 · 03 §5-4) — 계획한 주문이 끝내 나가지 못했으면 말한다(P1 한 번): 이월 상한(3세션)까지 못 산 · 못 판
-  // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문. 낼 알림을 돌려준다.
+  // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문 · 🆕 R433(미결 574) 접수 직전 주문 권한(리스)을
+  // 확인하지 못해 건너뛴 주문. 낼 알림을 돌려준다.
   //
+  // 🔵 R433 — 리스로 건너뛴 것 가운데 앱이 다시 내는 것은 뺀다([_reissuedLater]): 이월하던 몫 · 통째로 막힌 월말 계획.
+  //    0단계 거부는 배치가 «주문 거부»로 이미 말했고, 킬스위치는 사람이 눌렀다.
   // 🔴 새 월말 계획(재개 child 포함)이 서면 말하지 않는다 — 남은 차이를 그 계획이 셌다. 규칙이 알아서 다시 내는 것([_retriedByRule])도 같다.
   // 🔴 한 번 = 빠진 것이 정해진 뒤(버림 = 상한 다음 세션 0시 KST · 그 의도를 마감한 때 가운데 늦은 쪽)에 재개 묶음이 이 코드를 낸 적이 없을 때.
   //    원장에서 다시 세므로 알리기 전에 앱이 죽어도 다음 회차가 말한다.
   Future<Set<String>> _ordersMissed(TradeDate today) async {
     if (_advisory) return const <String>{};
+    final Map<String, Object?>? plan = SqliteRebalancePlanStore(_db)
+        .latest()
+        ?.$3;
+    final Set<String> replanned = plan == null
+        ? const <String>{}
+        : blockedPlanDecisions(_db, plan);
     final List<DateTime> since = <DateTime>[
       for (final Row r in _db.select(
-        'SELECT decision_id, trade_date, status, order_type, updated_at FROM order_intents '
-        "WHERE (status = 'SKIPPED' AND error_message = ?) "
+        'SELECT decision_id, trade_date, strategy_id, symbol, order_type, error_message, updated_at FROM order_intents '
+        "WHERE (status = 'SKIPPED' AND error_message IN (?, ?)) "
         "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?)",
         <Object?>[
           kNeverSubmittedMessage,
+          kLeaseInvalidCode,
           kUnknownNotFoundPrefix.length,
           kUnknownNotFoundPrefix,
         ],
       ))
         if (!_retriedByRule(r) &&
+            !(r['error_message'] == kLeaseInvalidCode &&
+                _reissuedLater(r, replanned)) &&
             !_ledger.replannedAfter(TradeDate(r['trade_date'] as String)))
           DateTime.parse(r['updated_at'] as String),
     ];
@@ -375,17 +391,34 @@ class ResumeJob {
         : const <String>{};
   }
 
+  // 🆕 R433 — [r] 의 몫을 앱이 다시 내나(결합 id = 조각 모두): 통째로 막힌 계획이 맡은 것([replanned]) · 앞날 실효된 몫을 다시 내려던 이월 —
+  // 상한(3세션) 안의 다음 세션이 또 내고, 끝내 못 내면 버림으로 한 번 말한다([_ordersMissed] 의 이월 쪽).
+  bool _reissuedLater(Row r, Set<String> replanned) {
+    // 월말 계획의 논리 id 는 종목이 달라도 같다 → 종목까지 본다.
+    final Set<String> expired = <String>{
+      for (final Row e in _db.select(
+        "SELECT decision_id FROM order_intents WHERE status = 'EXPIRED' "
+        'AND strategy_id = ? AND symbol = ? AND trade_date < ?',
+        <Object?>[r['strategy_id'], r['symbol'], r['trade_date']],
+      ))
+        ...logicalIdOf(e['decision_id'] as String).split('+'),
+    };
+    return logicalIdOf(r['decision_id'] as String)
+        .split('+')
+        .every((String p) => replanned.contains(p) || expired.contains(p));
+  }
+
   // 나가지 못했어도 규칙이 다시 내는 주문인가(결합 id = 조각 모두) — 계절 분할의 마지막 날 앞 몫(마지막 날이 «목표 − 누적 체결»을 시장가로
-  // 모두 낸다 · 03 §5-3-1) · 위험 축소 매도(거부 R259 G-1 · 🆕 R424 접수 전에 멈춤 — `planTargetIssued` 가 «냄»으로 보지 않아 다음 세션에
-  // 다시 낸다).
-  static bool _retriedByRule(Row r) =>
-      logicalIdOf(r['decision_id'] as String)
-          .split('+')
-          .every(
-            (String p) => p.startsWith('SEAS-A-')
-                ? r['order_type'] != OrderTypes.market
-                : p.startsWith('RISK-${P0sStrategyIds.sleeveA}-'),
-          );
+  // 모두 낸다 · 03 §5-3-1) · 🆕 R434 계절 청산은 마지막 날 몫도(다음 거래일에 남은 만큼 다시 낸다) · 위험 축소 매도(거부 R259 G-1 ·
+  // 🆕 R424 접수 전에 멈춤 — `planTargetIssued` 가 «냄»으로 보지 않아 다음 세션에 다시 낸다).
+  static bool _retriedByRule(Row r) => logicalIdOf(r['decision_id'] as String)
+      .split('+')
+      .every(
+        (String p) =>
+            p.startsWith('SEAS-A-OUT-') ||
+            p.startsWith('RISK-${P0sStrategyIds.sleeveA}-') ||
+            (p.startsWith('SEAS-A-') && r['order_type'] != OrderTypes.market),
+      );
 
   // 🆕 R410 — 지난 날 «주문번호는 있는데 조회에 없던» 주문을 그 날짜로 다시 묻고 끝낸다(닫는 조건 = core `resolveMissingOrders`).
   Future<Set<String>> _recheckMissing(
@@ -522,7 +555,7 @@ class ResumeJob {
         today: today,
       );
       if ((gap ?? 0) == 0 && !store.flagActive()) {
-        final ResumeJobReport? asked = await _askSeasonal(
+        final ResumeJobReport? asked = await _seasonalRound(
           store,
           planned,
           today,
@@ -575,12 +608,12 @@ class ResumeJob {
             nowUtc: _clock.nowUtc,
             recheckDelay: _recheckDelay,
             sleep: _sleep,
-            syncFills: () => runFillSync(
+            // 🆕 R433(미결 582 ⓐ) — 오늘 응답을 잃은 주문도 먼저 잇는다(R4 보다 앞 — 대사가 거짓으로 멈추지 않게).
+            syncFills: () => syncFillsForRecon(
               ledger: _ledger,
               brokers: _brokers,
-              tradeDate: today,
-              nowUtc: _clock.nowUtc(),
-              dayEnd: false,
+              today: today,
+              nowUtc: _clock.nowUtc,
               costs: _fillCosts,
             ),
           );
@@ -650,7 +683,10 @@ class ResumeJob {
             j = judgement;
           case ResumeItemNeedsReevaluation():
             // 🔴 R389 — 어제 실효분이 오늘 이월되는 계획은 그대로 둔다(다시 계산하면 두 번 산다).
-            if (_carriesToday(item, today)) continue;
+            // 🆕 R434 — 기한이 지난 청산인데 그 종목의 앞날 주문 결과를 아직 모르면 다음 회차가 본다(다른 매매는 멈추지 않는다).
+            if (_carriesToday(item, today) || _exitUnsettled(item, today)) {
+              continue;
+            }
             try {
               j = reevaluatedJudgement(
                 actionNeeded: await _reevaluator.actionNeeded(item, today),
@@ -729,9 +765,10 @@ class ResumeJob {
 
   // 🆕 R424(01 §8 미결 513) — 쉬지 않은 날: 막아 둔 계절 진입을 아직 사람에게 묻지 않았으면 묻고(카드 = `resume_item`), 고르지 않은 채
   // 기한이 지났으면 닫는다(카드 · 남은 일이 사라진다) · 할 일이 없으면 null.
-  // 🔴 막아 둔 진입만 본다 — 쉬지 않은 날의 월말 계획 · 제때 한 계절 판정은 제 차례를 기다리는 것이다. 다시 셈하면 이미 나간 몫과 겹친다.
+  // 🆕 R434(01 §8 미결 581) — 기한이 지났는데 다 팔지 못한 계절 청산도 여기서 다시 판정해 다음 주문에 넘긴다.
+  // 🔴 이 둘만 본다 — 쉬지 않은 날의 월말 계획 · 제때 한 계절 판정은 제 차례를 기다리는 것이다. 다시 셈하면 이미 나간 몫과 겹친다.
   // 🔴 전제(대사 · 결과 모르는 주문)가 안 되면 하지 않는다(다음 회차가 다시 본다).
-  Future<ResumeJobReport?> _askSeasonal(
+  Future<ResumeJobReport?> _seasonalRound(
     SqliteResumeStore store,
     SqlitePlannedWorkStore planned,
     TradeDate today,
@@ -743,20 +780,40 @@ class ResumeJob {
       ))
         if (_itemOf(w) case final ResumeWorkItem i when i.seasonalEntry) i,
     ];
-    if (!entries.any(
+    final bool asks = entries.any(
       (ResumeWorkItem i) =>
           plannedWorkPastDue(dueBy: i.dueBy, today: today) ||
           _db.select(
             'SELECT 1 FROM resume_item WHERE work_id = ? LIMIT 1',
             <Object?>[i.workId],
           ).isEmpty,
-    )) {
-      return null;
-    }
+    );
+    final List<ResumeWorkItem> exits = <ResumeWorkItem>[
+      for (final PlannedWorkRow w in <PlannedWorkRow>[
+        ...planned.rows(state: PlannedWorkState.planned),
+        ...planned.rows(state: PlannedWorkState.blocked),
+      ])
+        if (_itemOf(w) case final ResumeWorkItem i
+            when i.seasonalExit &&
+                plannedWorkPastDue(dueBy: i.dueBy, today: today) &&
+                !_exitUnsettled(i, today) &&
+                await unsoldSeasonalExit(
+                      _db,
+                      _ledger,
+                      w.decisionId!,
+                      before: today,
+                    ) >
+                    0)
+          i,
+    ];
+    if (!asks && exits.isEmpty) return null;
     final ResumePreconditions pre = await _preconditions();
     if (pre.failureCode != null) return null;
     final List<(ResumeWorkItem, ResumeItemJudgement)> judged =
         <(ResumeWorkItem, ResumeItemJudgement)>[
+          // 남은 주식이 있는 것만 골랐다 = 할 일 있음.
+          for (final ResumeWorkItem i in exits)
+            (i, reevaluatedJudgement(actionNeeded: true)),
           for (final ResumeWorkItem i in entries)
             if (judgeResumeItem(
                   item: i,
@@ -796,9 +853,11 @@ class ResumeJob {
               today: today,
               occurredAtUtc: _clock.nowUtc().toUtc().toIso8601String(),
               verdictCode: j.verdictCode,
+              decisionId: j.delegates ? _childIdOf(i, today) : null,
               resumeRunId: run,
             );
           }
+          if (j.delegates) _writeChild(i, today, '재개 $run');
           store.writeItem(
             run,
             seq: n,
@@ -924,6 +983,15 @@ class ResumeJob {
     final String? decision = _parentOf(item.workId);
     return decision != null &&
         planExpiredOn(_db, decision, _kr.nthSessionBefore(today, 1));
+  }
+
+  // 🆕 R434 — 기한이 지난 계절 청산의 종목에 결과를 모르는 주문이 있나(기한 전 = 지금처럼 그날 몫 셈이 맡는다).
+  bool _exitUnsettled(ResumeWorkItem item, TradeDate today) {
+    final String? decision = _parentOf(item.workId);
+    return item.seasonalExit &&
+        plannedWorkPastDue(dueBy: item.dueBy, today: today) &&
+        decision != null &&
+        seasonalExitUnsettled(_db, decision);
   }
 
   bool _pricedToday(ResumeWorkItem item, TradeDate today) {

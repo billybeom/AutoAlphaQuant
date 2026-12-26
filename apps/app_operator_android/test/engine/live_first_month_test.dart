@@ -55,6 +55,7 @@ import 'package:core_engine/core_engine.dart'
         DepositAccountAmount,
         DepositPlanSnapshot,
         ExchangeCalendar,
+        LeaseVerdict,
         LiveObservationConfig,
         Market,
         OperationsConfig,
@@ -351,6 +352,9 @@ class _Kis {
   /// 이 요청에 장애를 낸다(HTTP 500 빈 본문 · 재시도해도 같다).
   bool Function(_KisAccount a, String path) down = (_, _) => false;
 
+  /// 주문을 받는 순간 토큰이 죽었다고 답하고, 새 토큰도 주지 않는다(주문은 받지 않는다).
+  bool Function() tokenDead = () => false;
+
   /// 이 주문의 응답을 잃는다 — `true` = 접수하고 잃음 · `false` = 접수도 안 됨 · `null` = 평소.
   bool? Function(_KisAccount a, String symbol) lost = (_, _) => null;
 
@@ -454,6 +458,12 @@ class _Kis {
     ));
     if (r.url.host != 'openapi.koreainvestment.com') return _refuse('HOST');
     if (r.url.path == '/oauth2/tokenP') {
+      if (tokenDead()) {
+        return _json(<String, Object>{
+          'error_code': 'EGW00133',
+          'error_description': '가짜 KIS — 1분 1회',
+        }, 403);
+      }
       return _json(<String, Object>{
         'access_token': 'FAKE-$appKey',
         'token_type': 'Bearer',
@@ -471,6 +481,9 @@ class _Kis {
     if (mine.isEmpty) return _refuse('ACCOUNT');
     final _KisAccount a = mine.single;
     if (down(a, r.url.path)) return http.Response('', 500);
+    if (r.url.path == orderPath && tokenDead()) {
+      return _json(<String, Object>{'rt_cd': '1', 'msg_cd': 'EGW00123'}, 401);
+    }
     switch ((r.url.path, r.headers['tr_id'])) {
       case (orderPath, 'TTTC0012U' || 'TTTC0011U'):
         final String symbol = field('PDNO')!;
@@ -1599,15 +1612,40 @@ void main() {
     bool within(_Phone p, DateTime a, DateTime b) =>
         !p.clock.now.isBefore(a) && p.clock.now.isBefore(b);
 
-    test('🔴 일반 계좌가 09시대에 통째로 죽으면 그날은 아무 계좌도 내지 않고 02-02 에 한 벌이 나간다', () async {
+    test(
+      '🔴 🆕 R433 — 일반 계좌가 09시대에 통째로 죽으면 10:30 에 그날 금액 그대로 한 벌이 나간다',
+      () async {
+        final _Phone p = await launched();
+        p.kis.down = (_KisAccount a, String _) =>
+            a.name == 'general' &&
+            within(p, kst(2027, 2, 1, 9, 0), kst(2027, 2, 1, 10, 0));
+        await p.alarmsUntil(kst(2027, 2, 1, 10, 0));
+        // 총평가액을 모르면 한도를 볼 수 없다 — 멀쩡한 연금 주문도 내지 않되, 거부로 적지 않는다(그 달 계획에 남는다).
+        expect(p.kis.orderHits, isEmpty);
+        expect(p.orders(), isEmpty);
+        expect(
+          p.alerts(),
+          contains('2027-02-01 ${AlertCodes.staleOrdersHeld}'),
+        );
+        await p.alarmsUntil(kst(2027, 2, 1, 10, 31));
+        expect(p.kis.booked, _firstBooked);
+        await p.alarmsUntil(kst(2027, 2, 3, 21, 0));
+        expect(p.kis.booked, _firstBooked);
+        expect(p.kis.orderHits, hasLength(4));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+      },
+      timeout: Timeout.none,
+    );
+
+    test('🔴 일반 계좌가 발주 시간 내내 죽으면 그날은 아무 계좌도 내지 않고 02-02 에 한 벌이 나간다', () async {
       final _Phone p = await launched();
       p.kis.down = (_KisAccount a, String _) =>
           a.name == 'general' &&
-          within(p, kst(2027, 2, 1, 9, 0), kst(2027, 2, 1, 10, 0));
+          within(p, kst(2027, 2, 1, 9, 0), kst(2027, 2, 1, 15, 0));
       await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
-      // 총평가액을 모르면 한도를 볼 수 없다 — 멀쩡한 연금 주문도 막는다.
       expect(p.kis.orderHits, isEmpty);
-      expect(p.alerts(), contains('2027-02-01 ${AlertCodes.orderRejected}'));
+      expect(p.orders(), isEmpty);
       await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
       expect(p.kis.booked, _nextDayBooked);
       expect(p.holdings(), p.kis.holdings);
@@ -1739,6 +1777,169 @@ void main() {
     expect(p.count('trading_block'), 1);
     expect((await p.promote()).reasonCode, isNull);
   }, timeout: Timeout.none);
+
+  group('🆕 R433 — 잠깐 끊겨도 그 달 주문이 말없이 빠지지 않고, 두 번 나가지도 않는다', () {
+    bool within(_Phone p, DateTime a, DateTime b) =>
+        !p.clock.now.isBefore(a) && p.clock.now.isBefore(b);
+    Iterable<String> missed(_Phone p) => p
+        .alerts(from: '2027-02-01')
+        .where((String a) => a.endsWith(AlertCodes.plannedOrdersMissed));
+
+    test('🔴 574 — 접수 직전 «주문 권한» 답을 한 번 못 받아도 넷이 다 나간다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid,
+        LeaseVerdict.unknown,
+      ]);
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(missed(p), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 574 — 두 번 다 못 받으면 그 주문은 빠지고, 빠졌다고 그날 한 번 말한다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid,
+        LeaseVerdict.unknown,
+        LeaseVerdict.unknown,
+      ]);
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _firstBooked.skip(1));
+      expect(p.orders(), <String>[
+        ..._ordersOf(_firstBooked.take(1), 'SKIPPED'),
+        ..._ordersOf(_firstBooked.skip(1), 'FILLED'),
+      ]);
+      expect(missed(p), <String>[
+        '2027-02-01 ${AlertCodes.plannedOrdersMissed}',
+      ]);
+    }, timeout: Timeout.none);
+
+    test('🔴 574 — 하나도 못 나간 날은 «빠졌다»가 아니다: 다음 날 그날 금액으로 한 벌이 나간다', () async {
+      final _Phone p = await launched();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      p.lease
+        ..script.add(LeaseVerdict.valid)
+        ..verdict = LeaseVerdict.unknown;
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      p.lease.verdict = LeaseVerdict.valid;
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      expect(p.orders(), <String>[
+        ..._ordersOf(_firstBooked.take(1), 'SKIPPED'),
+        ..._ordersOf(_firstBooked.skip(1), 'REJECTED'),
+      ]);
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.holdings(), p.kis.holdings);
+      expect(missed(p), isEmpty);
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 575 ⓐ — 주문이 없는 ISA 잔고를 한 번 못 읽으면 아무것도 내지 않고 09:30 에 넷이 다 나간다',
+      () async {
+        final _Phone p = await launched();
+        await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+        // 재시도까지 모두 실패하는 한 번(처음 + 다시 셋) — 그 뒤는 멀쩡하다.
+        int left = 4;
+        p.kis.down = (_KisAccount a, String path) =>
+            a.name == 'isa' && path == _Kis.balancePath && left-- > 0;
+        await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+        expect(p.kis.orderHits, isEmpty);
+        expect(p.orders(), isEmpty);
+        expect(
+          p.alerts(),
+          contains('2027-02-01 ${AlertCodes.staleOrdersHeld}'),
+        );
+        await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+        expect(p.kis.booked, _firstBooked);
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        expect(p.kis.booked, _firstBooked);
+        expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+      },
+      timeout: Timeout.none,
+    );
+
+    group('575 ⓑ — 이월하는 날이 막혀도 셋째 세션에 남은 몫이 나간다', () {
+      /// 02-01 에 절반만 체결된 폰(02-02 09:09).
+      Future<_Phone> half() async {
+        final _Phone p = await launched();
+        p.kis.cap = (_KisOrder o) => o.qty ~/ 2;
+        await p.alarmsUntil(kst(2027, 2, 2, 9, 9));
+        p.kis.cap = (_KisOrder o) => o.qty;
+        return p;
+      }
+
+      List<String> on(_Phone p, String day) =>
+          p.kis.booked.where((String b) => b.startsWith(day)).toList();
+
+      void third(_Phone p) {
+        expect(on(p, '2027-02-02'), isEmpty);
+        expect(on(p, '2027-02-03'), hasLength(4));
+        expect(p.kis.orderHits, hasLength(8));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+        expect(missed(p), isEmpty);
+      }
+
+      test('🔴 «주문 권한»을 못 물어 전부 막힌 날', () async {
+        final _Phone p = await half();
+        p.lease.verdict = LeaseVerdict.unknown;
+        await p.alarmsUntil(kst(2027, 2, 2, 9, 11));
+        p.lease.verdict = LeaseVerdict.valid;
+        await p.wake();
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        third(p);
+      }, timeout: Timeout.none);
+
+      test('🔴 다른 계좌(일반)를 아침 내내 못 읽은 날', () async {
+        final _Phone p = await half();
+        p.kis.down = (_KisAccount a, String _) =>
+            a.name == 'general' &&
+            within(p, kst(2027, 2, 2, 9, 0), kst(2027, 2, 2, 14, 0));
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        third(p);
+      }, timeout: Timeout.none);
+    });
+
+    test('🔴 582 ⓐ — 응답을 잃은 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다', () async {
+      final _Phone p = await launched();
+      p.kis
+        ..fillAfter = Duration.zero
+        ..lost = (_KisAccount a, String symbol) =>
+            a.name == 'general' && symbol == '0085P0' ? true : null;
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      expect(p.flags(), isEmpty);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      await p.alarmsUntil(kst(2027, 2, 3, 21, 0));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.holdings(), p.kis.holdings);
+      expect(
+        p.alerts(),
+        isNot(contains('2027-02-01 ${AlertCodes.reconMismatch}')),
+      );
+    }, timeout: Timeout.none);
+
+    test('🔴 583 ⓐ — 토큰이 죽어 보내지 못한 날은 «증권사 거절»이 아니다: 다음 날 한 벌이 나간다', () async {
+      final _Phone p = await launched();
+      p.kis.tokenDead = () =>
+          within(p, kst(2027, 2, 1, 9, 10), kst(2027, 2, 1, 9, 20));
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      expect(p.kis.booked, isEmpty);
+      expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+  });
 
   group('🔴 09:10 주문 회차가 실패하면 그날 안에 다시 한다(미결 576)', () {
     /// [day] 의 [from] ~ [to](KST 시 · 분) 사이에만 명령함을 읽지 못한다.

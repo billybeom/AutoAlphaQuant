@@ -4,7 +4,8 @@
 // 🔴 등록 = 계획을 저장하는 **그 트랜잭션 안**(월말 · 계절 A) — 바깥 트랜잭션 없이 부르면 오류.
 // 🔴 이월 의도(`CARRY_OVER`)는 등록하지 않는다 — 원장 파생(R74 M0).
 // 🔴 전이 = core 상태기계(`plannedWorkTransitionRejectCode`)로 검사 · 현재값 UPDATE + 전이 append 를 한 트랜잭션에.
-// 🔴 평시 정리 = 기한 지남 → EXPIRED · 끝남 → DONE(기한 지난 계획을 DONE 으로 보내지 않는다).
+// 🔴 평시 정리 = 기한 지남 → EXPIRED · 끝남 → DONE(기한 지난 계획을 DONE 으로 보내지 않는다) · 🆕 R434(01 §8 미결 581) 다 팔지 못한
+//    계절 청산은 어느 쪽으로도 닫지 않는다 — 재개가 다시 판정해 다음 주문에 넘긴다.
 
 import 'dart:convert';
 
@@ -22,6 +23,7 @@ import '../jobs/monthly_rebalance_job.dart'
         rebalancePlanIdOfDecision,
         unissuedPlanTargets;
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'seasonal_exit.dart';
 
 /// 등록 행 id(R74 M2).
 String plannedWorkIdOf(String decisionId) => 'PW-$decisionId';
@@ -263,6 +265,8 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
   Future<int> settle(TradeDate today) async {
     int n = 0;
     for (final PlannedWorkRow r in rows(state: PlannedWorkState.planned)) {
+      // 🆕 R434 — 오늘 체결까지 세어 덜 팔린 청산은 그대로 둔다.
+      if (await _unsoldExit(r, today) > 0) continue;
       final PlannedWorkState? to =
           plannedWorkPastDue(dueBy: r.dueBy, today: today)
           ? PlannedWorkState.expired
@@ -282,6 +286,16 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     }
     return n;
   }
+
+  Future<int> _unsoldExit(PlannedWorkRow r, TradeDate today) async =>
+      r.kind == ResumeWorkKinds.seasonalWindow && r.decisionId != null
+      ? unsoldSeasonalExit(
+          _db,
+          _carry,
+          r.decisionId!,
+          before: TradeDate(_dayAfter(today)),
+        )
+      : 0;
 
   Future<bool> _finished(PlannedWorkRow r, TradeDate today) async {
     final String? id = r.decisionId;
@@ -325,7 +339,8 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     );
   }
 
-  // 계절 = 체결 누계 ≥ 목표 ∨ 기준 날(마지막 분할 날) 몫을 냈다(계절은 이월하지 않는다).
+  // 계절 진입 = 체결 누계 ≥ 목표 ∨ 기준 날(마지막 분할 날) 몫을 냈다(계절은 이월하지 않는다) · 🆕 R434 계절 청산 = 더 팔 것이 없다
+  // (덜 팔린 것은 [settle] 이 먼저 거른다).
   Future<bool> _seasonalFinished(
     String decisionId,
     TradeDate anchor,
@@ -341,6 +356,7 @@ class SqlitePlannedWorkStore implements PlannedWorkLedger {
     ) as Map<String, Object?>;
     final String symbol = t['a_symbol']! as String;
     final String side = t['side']! as String;
+    if (side == OrderSide.sell.wire) return true;
     final int target = t['target_shares']! as int;
     final SplitProgress p = await _carry.splitProgress(
       decisionId,

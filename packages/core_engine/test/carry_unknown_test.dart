@@ -293,6 +293,81 @@ void main() {
         expect(shares(await on(again, _d3)), <int>[3]);
       });
 
+      group('🆕 R433(미결 575 ⓑ) — 다시 내던 날이 잠깐 막혔으면 남은 몫은 아직 그대로다', () {
+        /// 첫날 4주를 못 산 원장 + 둘째 날 다시 내려다 [message] 로 끝난 의도.
+        Future<FakeOrderLedger> blockedOnDay2(
+          IntentStatus status,
+          String? message,
+        ) async {
+          final FakeOrderLedger ledger = ledgerOf();
+          await session(ledger, _d1, qty: 10, filled: 6);
+          await session(ledger, _d2, qty: 4, filled: 4);
+          ledger.records.values.last
+            ..status = status
+            ..errorMessage = message;
+          return ledger;
+        }
+
+        const List<(IntentStatus, String)> temporary = <(IntentStatus, String)>[
+          (IntentStatus.rejected, 'LEASE_INVALID'),
+          (IntentStatus.skipped, 'LEASE_INVALID'),
+          (IntentStatus.skipped, 'KILL_SWITCH'),
+          (IntentStatus.rejected, 'RISK_UNAVAILABLE: 입력 누락: total_equity'),
+          (IntentStatus.rejected, 'SAF-407: RECON_MISMATCH'),
+          (IntentStatus.rejected, 'SAF-403: 한도 위반'),
+        ];
+
+        test('🔴 셋째 세션에 남은 4주를 다시 낸다 · 넷째 세션에는 안 낸다(상한이 늘지 않는다)', () async {
+          for (final (IntentStatus s, String m) in temporary) {
+            final FakeOrderLedger ledger = await blockedOnDay2(s, m);
+            expect(shares(await on(ledger, _d3)), <int>[4], reason: m);
+            expect(shares(await on(ledger, _d4)), isEmpty, reason: m);
+            // 버림을 말하는 쪽(재개)이 보는 셈.
+            final CarryPlan seen = planCarryOver(
+              await ledger.expiredIntents(_d1),
+              oldestFirst: _d2,
+            );
+            expect(seen.dropped.single.expiredQty, 4, reason: m);
+          }
+        });
+
+        test('🔴 막힌 그날 안에는 다시 내지 않는다(같은 날 두 번째 회차)', () async {
+          for (final (IntentStatus s, String m) in temporary) {
+            final CarryPlan p = await on(await blockedOnDay2(s, m), _d2);
+            expect(p.targets, isEmpty, reason: m);
+            expect(p.dropped, isEmpty, reason: m);
+          }
+        });
+
+        test('🔴 나갔거나 · 나갔을 수 있거나 · 날이 바뀌어도 같은 거부면 다시 내지 않는다', () async {
+          for (final (IntentStatus s, String? m) in <(IntentStatus, String?)>[
+            (IntentStatus.unknown, 'LEASE_INVALID'),
+            (IntentStatus.submitting, null),
+            (IntentStatus.submitted, null),
+            (IntentStatus.filled, null),
+            (IntentStatus.rejected, '40310000: 잔고 부족'),
+            (IntentStatus.rejected, 'UNKNOWN_NOT_FOUND: 조회에 없다'),
+            (IntentStatus.rejected, 'SAF-402: 한도 위반'),
+            (IntentStatus.skipped, 'DRY_RUN'),
+            (IntentStatus.skipped, null),
+          ]) {
+            final CarryPlan p = await on(await blockedOnDay2(s, m), _d3);
+            expect(p.targets, isEmpty, reason: '${s.code} $m');
+            expect(p.dropped, isEmpty, reason: '${s.code} $m');
+          }
+        });
+
+        test('🔴 막힌 다음 날 다시 냈으면 그 뒤로는 그 주문만 본다(두 번 사지 않는다)', () async {
+          final FakeOrderLedger ledger = await blockedOnDay2(
+            IntentStatus.rejected,
+            'LEASE_INVALID',
+          );
+          await session(ledger, _d3, qty: 4, filled: 3);
+          expect(shares(await on(ledger, _d4)), isEmpty);
+          expect((await on(ledger, _d4)).dropped.single.expiredQty, 1);
+        });
+      });
+
       test('다른 논리 id 의 뒷날 의도는 갈음이 아니다', () async {
         final FakeOrderLedger ledger = ledgerOf();
         await session(ledger, _d1, qty: 10, filled: 6);

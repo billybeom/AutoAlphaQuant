@@ -937,16 +937,20 @@ void main() {
       }
     }
 
-    Future<void> rejectedBefore7(OrderIntentDraft d) async {
+    Future<void> rejectedBefore7(
+      OrderIntentDraft d, {
+      String error = 'SAF-104: 한도',
+      IntentStatus status = IntentStatus.rejected,
+    }) async {
       expect(
         await ledger.insertIntent(
           IntentRow.fromDraft(
             d,
-            status: IntentStatus.rejected,
+            status: status,
             configHash: 'cfg-test',
             execPolicy: ExecPolicy.execute,
             operatingMode: OperatingMode.autoTrade,
-            errorMessage: 'SAF-104: 한도',
+            errorMessage: error,
           ),
         ),
         isTrue,
@@ -1024,6 +1028,51 @@ void main() {
         },
       );
 
+      test('🆕 R433(미결 575 ⓑ) 🔴 뒷날 다시 내려다 잠깐 막힌 것은 갈음이 아니다 · 막힌 날은 따로 적는다 · 첫 집행일 그대로', () async {
+        await expired();
+        await rejectedBefore7(_draft(exec: next), error: 'LEASE_INVALID');
+        ExpiredIntent e = (await ledger.expiredIntents(_exec)).single;
+        expect(
+          (e.expiredQty, e.firstSession, e.superseded, e.blockedOn),
+          (3, _exec, false, next),
+        );
+        // 그다음 날도 막혔으면 막힌 날만 바뀐다.
+        const TradeDate third = TradeDate('2026-11-04');
+        await rejectedBefore7(
+          _draft(exec: third),
+          status: IntentStatus.skipped,
+          error: 'LEASE_INVALID',
+        );
+        e = (await ledger.expiredIntents(_exec)).single;
+        expect((e.superseded, e.blockedOn), (false, third));
+        // 🔴 하나라도 나갔으면(결과를 몰라도) 그쪽이 맡는다 — 막힘이 뒤에 또 있어도 같다.
+        db.execute(
+          "UPDATE order_intents SET status = 'UNKNOWN' WHERE trade_date = ?",
+          <Object?>[next.yyyyMmDd],
+        );
+        expect((await ledger.expiredIntents(_exec)).single.superseded, isTrue);
+      });
+
+      for (final (IntentStatus status, String error)
+          in <(IntentStatus, String)>[
+            (IntentStatus.rejected, '${kBrokerRejectedPrefix}LEASE_INVALID'),
+            (IntentStatus.skipped, kNeverSubmittedMessage),
+            (IntentStatus.rejected, '$kUnknownNotFoundPrefix조회에 없다'),
+          ]) {
+        test('🔴 증권사 거절 · 접수 전 끊김 · 조회에 없어 닫은 것은 지금처럼 갈음이다 — $error', () async {
+          await expired();
+          await rejectedBefore7(
+            _draft(exec: next),
+            status: status,
+            error: error,
+          );
+          expect(
+            (await ledger.expiredIntents(_exec)).single.superseded,
+            isTrue,
+          );
+        });
+      }
+
       test('다른 종목 · 다른 전략 · 다른 결정은 갈음이 아니다', () async {
         await expired();
         await rejectedBefore7(_draft(symbol: '069500', exec: next));
@@ -1065,6 +1114,33 @@ void main() {
       db.execute("UPDATE order_intents SET status = 'SUBMITTING'");
       expect(await ledger.submittingOn(_exec), <String>[id]);
       expect(await ledger.submittingOn(const TradeDate('2026-11-03')), isEmpty);
+    });
+
+    test('🆕 R433(미결 583 ⓐ) 🔴 보내지 못한 주문 = REJECTED 이지만 증권사 거절 표시(`BROKER: `)가 없고 하루 건수에 안 센다', () async {
+      final ExecutionOutcome o = await executeIntent(
+        _draft(),
+        _ok,
+        ctx(
+          FakeOrderBroker(
+            script: <FakeSubmitStep>[
+              const FakeReject('TOKEN', '1분 1회', notSent: true),
+            ],
+          ),
+        ),
+      );
+      final Row r = db
+          .select('SELECT status, error_message FROM order_intents')
+          .single;
+      expect(
+        (r['status'], r['error_message']),
+        ('REJECTED', 'BROKER_AUTH_FAILED: TOKEN: 1분 1회'),
+      );
+      expect(o.message, r['error_message']);
+      expect(await ledger.ordersToday(_exec), 0);
+      await expectLater(
+        ledger.markNotSent(intentIdFor(_draft().idempotencyKey), 'x'),
+        throwsStateError,
+      );
     });
 
     test('🔴 `LIKE` 함정 — `_` 가 든 논리 id 는 그 id 만 센다(세션 · 분할 진행)', () async {
