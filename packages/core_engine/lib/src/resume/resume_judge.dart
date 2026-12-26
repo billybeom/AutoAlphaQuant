@@ -183,6 +183,11 @@ class ResumeWorkItem {
   bool get seasonalEntry =>
       kind == ResumeWorkKinds.seasonalWindow &&
       direction == ResumeDirection.entry;
+
+  /// 🆕 R434(01 §8 미결 581) — 계절 A 청산인가 — 기한이 지나도 닫지 않고 다시 판정한다.
+  bool get seasonalExit =>
+      kind == ResumeWorkKinds.seasonalWindow &&
+      direction == ResumeDirection.defensive;
 }
 
 /// 항목 판정 결과.
@@ -279,7 +284,9 @@ ResumeItemStep judgeResumeItem({
   if (kPlannedWorkTerminal.contains(item.state)) {
     return const ResumeItemUntouched();
   }
-  if (plannedWorkPastDue(dueBy: item.dueBy, today: today)) {
+  final bool past = plannedWorkPastDue(dueBy: item.dueBy, today: today);
+  // 🆕 R434(01 §8 미결 581) — 계절 청산은 기한 뒤에도 닫지 않고 다시 판정한다.
+  if (past && !item.seasonalExit) {
     return const ResumeItemDecided(
       ResumeItemJudgement(
         nextState: PlannedWorkState.expired,
@@ -293,7 +300,12 @@ ResumeItemStep judgeResumeItem({
     advisory: advisory,
     preconditions: preconditions,
   );
-  if (halt != null) return ResumeItemDecided(_blocked(halt));
+  if (halt != null) {
+    // 기한 뒤에는 막아 둠(BLOCKED)으로 옮기지 못한다 → 상태는 그대로 두고 까닭만 말한다(다음 회차가 다시 본다).
+    return ResumeItemDecided(
+      _blocked(halt, state: past ? item.state : PlannedWorkState.blocked),
+    );
+  }
   if (item.seasonalEntry) {
     return ResumeItemDecided(_blocked(ResumeReasonCodes.humanDecision));
   }
@@ -323,8 +335,11 @@ ResumeItemJudgement reevaluatedJudgement({required bool actionNeeded}) =>
         reasonCode: ResumeReasonCodes.reevaluatedEmpty,
       );
 
-ResumeItemJudgement _blocked(String reason) => ResumeItemJudgement(
-  nextState: PlannedWorkState.blocked,
+ResumeItemJudgement _blocked(
+  String reason, {
+  PlannedWorkState state = PlannedWorkState.blocked,
+}) => ResumeItemJudgement(
+  nextState: state,
   verdictCode: VerdictCodes.blocked,
   reasonCode: reason,
 );

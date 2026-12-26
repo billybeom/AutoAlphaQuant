@@ -921,6 +921,71 @@ void main() {
     timeout: _long,
   );
 
+  test('🆕 R434(미결 581) 계절 A 청산의 마지막 날에 꺼짐 = 남은 주식을 다음 주문 때 한 번만 판다', () async {
+    final _Phone p = await opened(kst(2027, 4, 26, 8, 40));
+    p.files.sim.execute(
+      'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+      "VALUES ('KR', ?, 'P0S_A', 30, 10000, '2026-12-28', 'x')",
+      <Object?>[human.inputs.aSymbol],
+    );
+    await p.alarmsUntil(kst(2027, 4, 28, 21, 0));
+    final _Phone oneDay = p.fork();
+    await p.alarmsUntil(kst(2027, 4, 29, 21, 0));
+    const Map<String, int> twoDays = <String, int>{
+      '2027-04-28': 10,
+      '2027-04-29': 10,
+    };
+    for (final (_Phone from, DateTime back, Map<String, int> sold)
+        in <(_Phone, DateTime, Map<String, int>)>[
+          // 하루 통째로 꺼짐 · 다음 거래일(5월 3일 = 대체공휴일 → 4일) 아침에 켜짐.
+          (
+            p,
+            kst(2027, 5, 4, 6, 30),
+            <String, int>{...twoDays, '2027-05-04': 10},
+          ),
+          // 낮에만 꺼짐 — 저녁 평가까지 돌아 «쉬지 않은 날»이다.
+          (
+            p,
+            kst(2027, 4, 30, 18, 0),
+            <String, int>{...twoDays, '2027-05-04': 10},
+          ),
+          // 다음 거래일 주문 시간까지 꺼짐 = 그다음 거래일(5일 = 어린이날).
+          (
+            p,
+            kst(2027, 5, 4, 18, 0),
+            <String, int>{...twoDays, '2027-05-06': 10},
+          ),
+          // 뒤의 이틀을 꺼짐 = 남은 둘을 한꺼번에.
+          (
+            oneDay,
+            kst(2027, 5, 4, 6, 30),
+            <String, int>{'2027-04-28': 10, '2027-05-04': 20},
+          ),
+        ]) {
+      final _Phone off = from.fork();
+      await off.offUntil(back);
+      await off.alarmsUntil(kst(2027, 5, 7, 21, 0));
+      expect(off.failures(), isEmpty, reason: '$back');
+      expect(perDay(off, 'SELL'), sold, reason: '$back');
+      expect(
+        off.count("positions WHERE strategy_id = 'P0S_A' AND quantity > 0"),
+        0,
+      );
+      expect(off.work().first, 'SEASONAL_WINDOW REEVALUATED');
+      expect(off.alertsByMonth(), containsPair('2027-05 WATCHDOG_LATE', 1));
+      expect(
+        off.alertsByMonth().keys.where(
+          (String k) => k.endsWith('RESUME_COMPLETED'),
+        ),
+        hasLength(1),
+      );
+    }
+    // 켜져 있던 짝 = 사흘에 나눠 다 판다.
+    await p.alarmsUntil(kst(2027, 5, 7, 21, 0));
+    expect(perDay(p, 'SELL'), <String, int>{...twoDays, '2027-04-30': 10});
+    expect(p.work().first, 'SEASONAL_WINDOW DONE');
+  }, timeout: _long);
+
   test('한 주도 못 사는 대상이 있는 달 — 다 산 뒤 하루 꺼짐 · 하루 시세가 빔', () async {
     final _Phone off = await opened(kst(2027, 7, 29, 8, 40), cash: '1,000,000');
     await off.alarmsUntil(kst(2027, 8, 3, 21, 0));

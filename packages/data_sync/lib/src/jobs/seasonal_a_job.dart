@@ -17,13 +17,14 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/fill_sign_sql.dart' show signedFillSql;
 import '../local/job_run_store.dart' show SqliteJobRunLog;
-import '../local/order_ledger.dart' show SqliteOrderLedger;
+import '../local/order_ledger.dart' show SqliteOrderLedger, skippedBeforeBroker;
 import '../local/planned_work_store.dart'
     show
         movePlannedWork,
         plannedWorkIdOf,
         registerPlannedWork,
         seasonalPlanOneLine;
+import '../local/seasonal_exit.dart';
 import '../market/market_ids.dart' show MarketSymbols;
 import '../market/market_store.dart';
 import 'daily_jobs.dart';
@@ -254,8 +255,9 @@ class SeasonalAJob {
   ///    판정하지 않는다. 할 일이 없던 창(4월에 A 0주 · 미룬 것이 없는 달 · 창이 끝난 뒤 시작한 원장)은 건드리지 않는다.
   /// 🔴 [ordering] = 바로 뒤에 KR 주문을 내는 회차인가 — 판정 날 당일은 그때까지 08:00 잡의 몫이고, 마지막 날에 처음 알아챈 진입은
   ///    골라도 낼 회차가 없어 적지 않고 말만 한다.
-  /// 말하기 = `WATCHDOG_LATE` · 창마다 한 번(판정이 실패했다고 말한 뒤 끝내 놓쳤으면 한 번 더 · [saidBy] = 이 알림을 적을 체크
-  /// 이름) · 실패면 [SeasonalAError](다음 회차가 다시).
+  /// 말하기 = `WATCHDOG_LATE` · 창마다 한 번(판정이 실패했다고 말한 뒤 끝내 놓쳤으면 한 번 더 · 🆕 R434 판정은 했는데 청산의 마지막
+  /// 날 주문을 못 내 주식이 남았으면 그것도 한 번 — 남은 몫은 재개가 넘긴다 · [saidBy] = 이 알림을 적을 체크 이름) · 실패면
+  /// [SeasonalAError](다음 회차가 다시).
   Future<SeasonalAReport> runMissed(
     TradeDate today, {
     required bool ordering,
@@ -268,14 +270,22 @@ class SeasonalAJob {
     if (first == today && !ordering) return none;
     final bool over = days.last.yyyyMmDd.compareTo(today.yyyyMmDd) < 0;
     final Map<String, Object?>? judged = _judged(days.last);
+    // 🆕 R434(01 §8 미결 581) — 판정한 청산의 마지막 날 몫을 내지 못해 주식이 남았다.
+    final bool unsold =
+        over && judged != null && await _lastDayUnsold(days.last, judged);
     // 🔴 창 안에서 판정이 실패해 이미 말했어도, 끝내 판정이 없으면 한 번 더 말한다(마지막 날 말한 것 = 그 마지막 말).
     final Set<String> say =
-        _saidSince(over && judged == null ? days.last : first, saidBy)
+        _saidSince(
+          over && (judged == null || unsold) ? days.last : first,
+          saidBy,
+        )
         ? const <String>{}
         : const <String>{AlertCodes.watchdogLate};
     if (judged != null) {
       return judged['late'] == true
           ? _reportOf(days.last, judged).withAlerts(say)
+          : unsold
+          ? none.withAlerts(say)
           : none;
     }
     if (!await _wasDue(first)) return none;
@@ -288,6 +298,38 @@ class SeasonalAJob {
     );
     return r.withAlerts(say);
   }
+
+  // 🆕 R434 — 청산 판정([judged])이 마지막 날([anchor])에 주문을 한 건도 내지 못했고 A 가 남아 있나(냈으면 그 결과는 그 주문이 말한다 ·
+  // 🔴 증권사를 부르기 전에 멈춘 것은 아무도 말하지 않는다 → 못 낸 것으로 센다).
+  Future<bool> _lastDayUnsold(
+    TradeDate anchor,
+    Map<String, Object?> judged,
+  ) async {
+    if (judged['side'] != OrderSide.sell.wire || !await _holdsA()) return false;
+    final String id = seasonalDecisionIdOf(
+      SeasonalAOutcome.values.byName(judged['outcome']! as String),
+      anchor,
+    );
+    return !_db
+        .select(
+          'SELECT decision_id, status, error_message FROM order_intents WHERE trade_date = ? AND symbol = ?',
+          <Object?>[anchor.yyyyMmDd, _aSymbol],
+        )
+        .any(
+          (Row r) =>
+              sharesDecision(id, logicalIdOf(r['decision_id'] as String)) &&
+              r['status'] != 'RESERVED' &&
+              !(r['status'] == 'SKIPPED' &&
+                  skippedBeforeBroker(r['error_message'] as String?)),
+        );
+  }
+
+  Future<bool> _holdsA() async => (await _holdings()).any(
+    (LedgerHolding h) =>
+        h.strategyId == P0sStrategyIds.sleeveA &&
+        h.symbol == _aSymbol &&
+        h.quantity > 0,
+  );
 
   // [first] 창의 판정이 있어야 했나 — 창 앞날까지 돌던 원장 · 그날 잡이 끝나지 않음 · 그 달에 볼 것이 있음.
   Future<bool> _wasDue(TradeDate first) async {
@@ -302,13 +344,7 @@ class SeasonalAJob {
     }
     final int month = int.parse(first.yyyyMmDd.substring(5, 7));
     if (month == _config.entryMonth || deferCountBefore(first) > 0) return true;
-    return month == _config.exitMonth &&
-        (await _holdings()).any(
-          (LedgerHolding h) =>
-              h.strategyId == P0sStrategyIds.sleeveA &&
-              h.symbol == _aSymbol &&
-              h.quantity > 0,
-        );
+    return month == _config.exitMonth && await _holdsA();
   }
 
   bool _saidSince(TradeDate first, String source) => _db.select(
@@ -547,17 +583,18 @@ class SeasonalAJob {
 
 // 🆕 E14d2a(R76 Q3) — 🔴 낡은 판정 차단: 그 판정의 `planned_work` 가 PLANNED · (REEVALUATED ∧ 재판정 집행)일 때만
 // A 몫을 낸다(없으면 = 옛 판정 · 지금처럼 · 사람 결정 대기 BLOCKED = 0).
-bool _legAllowed(Database db, String decisionId) {
-  final ResultSet w = db.select(
-    'SELECT state, verdict_code FROM planned_work WHERE work_id = ?',
-    <Object?>[plannedWorkIdOf(decisionId)],
-  );
-  if (w.isEmpty) return true;
-  final Object? state = w.first['state'];
-  return state == 'PLANNED' ||
-      (state == 'REEVALUATED' &&
-          w.first['verdict_code'] == VerdictCodes.executedAsReevaluated);
-}
+bool _legAllowed(Database db, String decisionId) =>
+    _handedOver(db, decisionId) ||
+    db.select(
+      "SELECT 1 FROM planned_work WHERE work_id = ? AND state <> 'PLANNED'",
+      <Object?>[plannedWorkIdOf(decisionId)],
+    ).isEmpty;
+
+// 재개(또는 사람)가 다시 판정해 «낸다»로 넘긴 판정인가.
+bool _handedOver(Database db, String decisionId) => db.select(
+  "SELECT 1 FROM planned_work WHERE work_id = ? AND state = 'REEVALUATED' AND verdict_code = ?",
+  <Object?>[plannedWorkIdOf(decisionId), VerdictCodes.executedAsReevaluated],
+).isNotEmpty;
 
 // 🆕 R424 — 이 판정([trigger])이 POT 를 파나. 늦게 한 진입은 사람이 «산다»고 고른 뒤에만 판다(제때 한 판정 = 전과 같다 ·
 // 살 주수가 0 인 진입은 고를 것이 없어 묻지 않는다 = 파는 것만 그대로).
@@ -593,7 +630,7 @@ bool _wentOut(Database db, Map<String, Object?> trigger) {
       );
 }
 
-/// 계절 대상 출처(R49 Q5) — 최근 SEASONAL 판정의 집행일에만 · A 몫(분할) · 진입 첫날 POT 청산.
+/// 계절 대상 출처(R49 Q5) — 최근 SEASONAL 판정의 집행일에만 · A 몫(분할) · 진입 첫날 POT 청산 · 🆕 R434 다 못 판 청산은 그 뒤에도.
 class SeasonalTargetSource implements TargetSource {
   /// 출처를 만든다.
   SeasonalTargetSource(this._db, {required this._ledger});
@@ -620,6 +657,39 @@ class SeasonalTargetSource implements TargetSource {
             : issued.contains('+') && sharesDecision(id, issued);
       });
 
+  // 🆕 R434(01 §8 미결 581 · 04 §3-1 v2.42 ③) — 청산 창이 지났는데 다 못 팔았다 → 남은 주식을 시장가로 하루 한 번, 다 팔릴 때까지.
+  // 🔴 재개가 넘긴 것만(창 안에서 넘긴 것도 같다 — 몇 주를 낼지는 오늘 다시 센다) · 매수는 남은 주수가 늘 0 이라 이 길이 없다.
+  // 🔴 그 종목에 결과를 모르거나 아직 열린 주문이 있으면 내지 않는다(두 번 판다 · 다음 회차가 다시 본다).
+  Future<List<OrderTarget>> _lateExit(
+    String decisionId,
+    String symbol,
+    TradeDate today,
+  ) async {
+    if (!_handedOver(_db, decisionId) ||
+        _issued(decisionId, today.yyyyMmDd, symbol, OrderSide.sell) ||
+        seasonalExitUnsettled(_db, decisionId)) {
+      return const <OrderTarget>[];
+    }
+    final int left = await unsoldSeasonalExit(
+      _db,
+      _ledger,
+      decisionId,
+      before: today,
+    );
+    return <OrderTarget>[
+      if (left > 0)
+        OrderTarget(
+          logicalDecisionId: decisionId,
+          strategyId: P0sStrategyIds.sleeveA,
+          symbol: symbol,
+          side: OrderSide.sell,
+          sizing: ShareSizing(left),
+          instrument: InstrumentKind.etf,
+          marketOrder: true,
+        ),
+    ];
+  }
+
   @override
   Future<List<OrderTarget>> targetsFor(TradeDate today) async {
     final String t = today.yyyyMmDd;
@@ -629,11 +699,19 @@ class SeasonalTargetSource implements TargetSource {
       for (final Object? d in s['execution_days']! as List<Object?>)
         d! as String,
     ];
-    if (!days.contains(t)) return const <OrderTarget>[];
     final TradeDate anchor = TradeDate(s['anchor']! as String);
     final SeasonalAOutcome outcome = SeasonalAOutcome.values.byName(
       s['outcome']! as String,
     );
+    if (!days.contains(t)) {
+      return t.compareTo(anchor.yyyyMmDd) > 0
+          ? _lateExit(
+              seasonalDecisionIdOf(outcome, anchor),
+              s['a_symbol']! as String,
+              today,
+            )
+          : const <OrderTarget>[];
+    }
     final List<OrderTarget> out = <OrderTarget>[];
     // 🆕 R424 — 늦게 한 판정은 첫날이 지났다 → 낼 수 있게 된 날 한 번(그 창에서 이미 냈으면 = 남은 몫은 이월이 맡는다).
     final bool late = s['late'] == true;

@@ -4,6 +4,7 @@
 //    판 +1 · 전이 행 칸) · 거부(종단 · 기한 뒤 DONE · BLOCKED → DONE · 모르는 행 = 쓰기 0) ③ 상태 걸러 읽기
 //    ④ 계절 정리 = 체결 누계 ≥ 목표 · 기준 날 몫 냄 = DONE · 아니면 그대로 · 진행은 오늘 포함(before = 다음 날) ·
 //    기한 뒤 = EXPIRED · 모르는 kind = 그대로
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
@@ -199,7 +200,7 @@ void main() {
           store.transition('PW-D1', to, today: TradeDate(today));
       expect(tr(PlannedWorkState.done, '2026-10-29'), PlannedWorkCodes.illegal);
       expect(
-        tr(PlannedWorkState.reevaluated, '2026-10-31'),
+        tr(PlannedWorkState.superseded, '2026-10-31'),
         PlannedWorkCodes.pastDue,
       );
       expect(
@@ -294,6 +295,86 @@ void main() {
       expect((w.state, w.verdictCode), (PlannedWorkState.expired, 'EXPIRED'));
       expect(carry.asked, isEmpty);
     });
+  });
+
+  group('🆕 R434(미결 581) — 4월 청산은 다 팔아야 끝난다', () {
+    const String exit = 'SEAS-A-OUT-2027-04-30';
+    const TradeDate last = TradeDate('2027-04-30');
+    const TradeDate after = TradeDate('2027-05-03');
+
+    void held(int q, {String symbol = 'A1'}) => db.execute(
+      'INSERT OR REPLACE INTO positions(market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+      "VALUES ('KR', ?, 'P0S_A', ?, 1, '2026-10-28', 'x')",
+      <Object?>[symbol, q],
+    );
+    void judged(String decision, String outcome, String day, String? side) =>
+        db.execute(
+          'INSERT INTO rebalance_event(event_id, trade_date, mode, kind, decision_id, trigger_snapshot, '
+          "weights_before, weights_after, config_hash, created_at) VALUES (?, ?, 'LIVE', 'SEASONAL', ?, ?, '[]', "
+          "'[]', 'c', 'x')",
+          <Object?>[
+            'REB-$decision',
+            day,
+            decision,
+            jsonEncode(<String, Object?>{
+              'outcome': outcome,
+              'a_symbol': 'A1',
+              'side': side,
+              'target_shares': 90,
+            }),
+          ],
+        );
+    setUp(() {
+      judged(exit, 'exit', '2027-04-28', 'SELL');
+      register(ResumeWorkKinds.seasonalWindow, exit, last.yyyyMmDd);
+      held(30);
+      carry.filled = 60;
+    });
+    (PlannedWorkState, String?) row() {
+      final PlannedWorkRow w = store.rows().single;
+      return (w.state, w.verdictCode);
+    }
+
+    test('🔴 마지막 날 몫을 냈어도 덜 팔렸으면 끝이 아니다 · 기한이 지나도 닫지 않는다', () async {
+      intent('i1', '$exit@${last.yyyyMmDd}', side: 'SELL');
+      expect(await store.settle(last), 0);
+      expect(await store.settle(after), 0);
+      expect(row(), (PlannedWorkState.planned, null));
+    });
+
+    test('다 팔았으면(체결 누계) = DONE · 기한 뒤 처음 보면 EXPIRED', () async {
+      carry.filled = 90;
+      expect(await store.settle(last), 1);
+      // 오늘 체결까지 센다(그날 저녁 정리).
+      expect(carry.asked.last.$4, const TradeDate('2027-05-01'));
+      expect(row(), (PlannedWorkState.done, null));
+    });
+
+    test('그 종목을 들고 있지 않으면 끝이다(직접 팔았거나 다른 매도와 합쳐 나갔다)', () async {
+      held(0);
+      held(5, symbol: 'OTHER');
+      expect(await store.settle(const TradeDate('2027-04-29')), 1);
+      expect(row(), (PlannedWorkState.done, null));
+    });
+
+    test('기한 뒤 남은 것이 없으면 = EXPIRED', () async {
+      held(0);
+      expect(await store.settle(after), 1);
+      expect(row(), (PlannedWorkState.expired, 'EXPIRED'));
+    });
+
+    // 그 뒤의 A 보유는 새 판정의 몫이다 — 새 판정이 청산이어도 같다.
+    for (final (String next, String outcome, String day, String side)
+        in <(String, String, String, String)>[
+          ('SEAS-A-IN-2027-10-29', 'enter', '2027-10-27', 'BUY'),
+          ('SEAS-A-OUT-2028-04-28', 'exit', '2028-04-26', 'SELL'),
+        ]) {
+      test('다음 계절 판정($outcome)이 섰으면 옛 청산은 닫는다', () async {
+        judged(next, outcome, day, side);
+        expect(await store.settle(TradeDate(day)), 1);
+        expect(row(), (PlannedWorkState.expired, 'EXPIRED'));
+      });
+    }
   });
 
   test('모르는 kind · 결정 없는 계절 행 = 그대로', () async {
