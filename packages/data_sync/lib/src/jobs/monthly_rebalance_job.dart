@@ -335,6 +335,15 @@ String? blockedPlanDay(Database db, Map<String, Object?> outputs) {
   return last;
 }
 
+/// 🆕 R433(01 §8 미결 574) — «막혀서 한 건도 못 나간» 계획([blockedPlanDay])이 맡은 논리 id 들(그런 계획이 아니면 빈 묶음).
+/// 그 계획은 재개가 그날 금액으로 다시 계산한다(R384 · 끝내 못 하면 그때 말한다) → 빠진 주문이 아니다.
+Set<String> blockedPlanDecisions(Database db, Map<String, Object?> outputs) =>
+    blockedPlanDay(db, outputs) == null
+    ? const <String>{}
+    : <String>{
+        for (final OrderTarget t in _targetsOf(outputs)) t.logicalDecisionId,
+      };
+
 /// 🆕 R389 — [decisionId] 의 월말 계획에서 [session] 에 실효된 주문이 있나(있으면 다음 세션에 그대로 이월된다 —
 /// 그 계획까지 다시 계산하면 두 번 산다 · child 는 논리 id 가 달라 서로를 모른다).
 bool planExpiredOn(Database db, String decisionId, TradeDate session) {

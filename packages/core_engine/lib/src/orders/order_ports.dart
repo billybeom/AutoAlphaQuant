@@ -118,13 +118,21 @@ final class BrokerAccepted extends BrokerSubmitResult {
 /// 분명한 거절(HTTP 200 + `rt_cd ≠ 0` · 4xx JSON · 500 + `EGW02006` · 유량 · 토큰 재시도 소진 — 04 §3-3 v2.38).
 final class BrokerRejected extends BrokerSubmitResult {
   /// 거절 결과.
-  const BrokerRejected({required this.code, required this.message});
+  const BrokerRejected({
+    required this.code,
+    required this.message,
+    this.notSent = false,
+  });
 
   /// 브로커 코드(예 `40580000`).
   final String code;
 
   /// 브로커 메시지.
   final String message;
+
+  /// 🆕 R433(01 §8 미결 583 ⓐ) — 브로커가 거절한 것이 아니라 **보내지 못했다**(접속 토큰을 못 받음 · 보낸 요청이 모두 «토큰 무효» · 유량 초과로
+  /// 되돌아온 뒤 포함 — 어느 쪽이든 접수 안 됨이 확실하다).
+  final bool notSent;
 }
 
 /// 브로커 포트 — 계좌 하나에 한 벌(R33 D18 · R35 V2).
@@ -306,6 +314,9 @@ abstract interface class OrderLedger {
 
   /// 9단계 거절 — REJECTED(7단계를 지난 거절 — orders_today 에 센다 · R33 D22).
   Future<void> markBrokerRejected(String intentId, String message);
+
+  /// 🆕 R433 — 9단계 «보내지 못함»([BrokerRejected.notSent]) — REJECTED 이지만 브로커 거절이 아니다(orders_today 에 세지 않는다).
+  Future<void> markNotSent(String intentId, String message);
 
   /// 결과 불명 — UNKNOWN.
   Future<void> markUnknown(String intentId, String message);

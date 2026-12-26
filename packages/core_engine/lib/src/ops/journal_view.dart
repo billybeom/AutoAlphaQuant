@@ -2132,6 +2132,8 @@ const Map<String, String> _rejectLabels = <String, String>{
   // 🆕 R410(01 §8 미결 518) — 결과를 모르던 주문을 끝낸 까닭 · 접수 도중 앱이 멈춘 주문.
   'UNKNOWN_NOT_FOUND': '증권사 조회에 없는 주문이라 나가지 않은 것으로 닫았습니다',
   'SUBMIT_INTERRUPTED': '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다',
+  // 🆕 R433(01 §8 미결 583 ⓐ) — 증권사가 거부한 것이 아니라 보내지 못했다.
+  'BROKER_AUTH_FAILED': '증권사 접속 토큰을 받지 못해 주문을 보내지 않았습니다',
   'REJECT_UNKNOWN': '거부 사유가 기록되지 않았습니다',
 };
 

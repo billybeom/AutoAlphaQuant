@@ -272,6 +272,7 @@ void main() {
       ),
       targets: targets,
       quotes: _Quotes(),
+      collectLimitInputs: (TradeDate _) async {},
       limitStateFor: (OrderIntentDraft d) async => _ok,
       heartbeat: beat,
       alerts: alerts,

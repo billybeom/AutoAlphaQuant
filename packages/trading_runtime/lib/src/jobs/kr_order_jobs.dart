@@ -9,6 +9,8 @@
 //    같은 (시장 · 종목 · 전략)을 내지 않는다(이중 매수 · 이중 매도 막음).
 // 🆕 R408(01 §8 미결 501) — 🔴 대사는 오늘 난 체결을 원장에 먼저 적고 견준다(장중 동기화 — 실효는 쓰지 않는다). 전에는 15:45 마감만
 //    적어서, 지정가가 바로 체결되면 09:10 대사가 멀쩡한 날에 거래를 멈췄다.
+// 🆕 R433(01 §8 미결 575 ⓐ) — 🔴 한도에 쓸 계좌 값은 첫 주문 앞에 한 번 모은다: 못 모으면 하나도 내지 않고 회차를 실패로 끝낸다(거부로 적으면
+//    그 달 계획에서 빠진다) → 같은 날 다음 깨어남이 다시 돈다(R430).
 // 🔴 대사 · 순서기의 안전 판정은 core 가 한다 — 잡은 순서와 시각과 보고만 정한다(규칙을 다시 만들지 않는다).
 // 🔵 대상 생성(월말 계획 → 대상 · 계절 분할 몫)은 [TargetSource] 너머다(이 판 밖 · R42 S9).
 
@@ -177,6 +179,15 @@ class _EarlierOrdersUnread implements Exception {
   String toString() => '앞서 낸 주문의 체결을 확인하지 못함 — 남은 주문을 미루고 다음 회차가 다시 낸다';
 }
 
+/// 🆕 R433(01 §8 미결 575 ⓐ) — 한도에 쓸 계좌 값을 못 모았다: 이대로 배치를 돌면 첫 주문이 «확인 불가»로 거부돼 그 달 계획에서 빠진다 →
+/// 아무것도 내지 않고 회차를 실패로 끝낸다. 🔴 글자가 하트비트 메모로 바깥에 나간다 — 계좌 별칭 · 원래 오류를 싣지 않는다.
+class _LimitInputsUnread implements Exception {
+  const _LimitInputsUnread();
+
+  @override
+  String toString() => '한도에 쓸 계좌 값을 확인하지 못함 — 아무것도 내지 않고 다음 회차가 다시 낸다';
+}
+
 /// 🆕 R397 — 2.5단계(04 §3-1 ④)만 넓힌 원장: 지난 날 결과를 아직 모르는 주문이 있는 (시장 · 종목 · 전략)도 «미해소»로 답한다.
 /// 나머지는 그대로 넘긴다(쓰기 포함).
 class _UnsettledPastDays implements OrderLedger {
@@ -235,6 +246,10 @@ class _UnsettledPastDays implements OrderLedger {
       _ledger.markBrokerRejected(intentId, message);
 
   @override
+  Future<void> markNotSent(String intentId, String message) =>
+      _ledger.markNotSent(intentId, message);
+
+  @override
   Future<void> markUnknown(String intentId, String message) =>
       _ledger.markUnknown(intentId, message);
 
@@ -253,6 +268,7 @@ class KrOrderJobs {
     required this.config,
     required this.targets,
     required this.quotes,
+    required this.collectLimitInputs,
     required this.limitStateFor,
     required this.heartbeat,
     required this.alerts,
@@ -283,6 +299,10 @@ class KrOrderJobs {
 
   /// 초안 시세.
   final DraftQuoteSource quotes;
+
+  /// 🆕 R433 — 그날 한도에 쓸 계좌 값(모든 계좌의 잔고 · 시세)을 첫 주문 앞에 모은다 · 하나라도 못 모으면 던진다. [limitStateFor] 는 모은
+  /// 값을 쓴다(다시 묻지 않는다).
+  final Future<void> Function(TradeDate today) collectLimitInputs;
 
   /// 4단계 한도 입력.
   final Future<LimitState> Function(OrderIntentDraft draft) limitStateFor;
@@ -371,12 +391,12 @@ class KrOrderJobs {
     nowUtc: nowUtc,
     recheckDelay: config.recheckDelay,
     sleep: sleep,
-    syncFills: () => runFillSync(
+    // 🆕 R433(미결 582 ⓐ) — 방금 응답을 잃은 주문도 먼저 잇는다.
+    syncFills: () => syncFillsForRecon(
       ledger: ledger,
       brokers: brokers,
-      tradeDate: today,
-      nowUtc: nowUtc(),
-      dayEnd: false,
+      today: today,
+      nowUtc: nowUtc,
       costs: config.fillCosts,
     ),
   );
@@ -491,15 +511,26 @@ class KrOrderJobs {
       holdings: holdings,
       config: config.draft,
     );
-    if (draft.drafts.isNotEmpty &&
-        (earlier.unavailableAccounts.isNotEmpty ||
-            await _boughtUnseen(today) ||
-            await _buysStillOpen(draft.drafts, today))) {
+    // 남은 주문을 미루고 회차를 실패로 끝낸다(거부로 적지 않는다 — 그 달 계획에 남는다).
+    Future<Never> hold(Exception why) async {
       await alerts.emit(checkOf(KrJobs.order), <String>{
         AlertCodes.staleOrdersHeld,
         if (unsure) AlertCodes.orderOutcomeUnknown,
       });
-      throw const _EarlierOrdersUnread();
+      throw why;
+    }
+
+    if (draft.drafts.isNotEmpty) {
+      if (earlier.unavailableAccounts.isNotEmpty ||
+          await _boughtUnseen(today) ||
+          await _buysStillOpen(draft.drafts, today)) {
+        await hold(const _EarlierOrdersUnread());
+      }
+      try {
+        await collectLimitInputs(today);
+      } on Object {
+        await hold(const _LimitInputsUnread());
+      }
     }
     final BatchOutcome batch = await runOrderBatch(
       draft.drafts,

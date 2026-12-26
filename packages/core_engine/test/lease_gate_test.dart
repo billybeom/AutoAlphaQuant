@@ -103,7 +103,7 @@ void main() {
           final FakeOrderBroker broker = FakeOrderBroker();
           final OrderIntentDraft d = draftOf();
           final FakeLeaseGate lease = FakeLeaseGate()
-            ..script.addAll(<LeaseVerdict>[LeaseVerdict.valid, second]);
+            ..script.addAll(<LeaseVerdict>[LeaseVerdict.valid, second, second]);
           final List<String> steps = <String>[];
           final ExecutionOutcome o = await executeIntent(
             d,
@@ -169,12 +169,96 @@ void main() {
             ..script.addAll(<LeaseVerdict>[
               LeaseVerdict.valid,
               LeaseVerdict.unknown,
+              LeaseVerdict.unknown,
             ]),
         ),
       );
       expect(
         (dry.status, dry.message),
         (ExecutionStatus.skipped, 'LEASE_INVALID'),
+      );
+    });
+  });
+
+  group('🆕 R433(미결 574) — 답을 못 받으면(모름) 한 번만 더 묻는다', () {
+    Future<(ExecutionOutcome, FakeLeaseGate, FakeOrderBroker)> run(
+      List<LeaseVerdict> script,
+    ) async {
+      final FakeLeaseGate lease = FakeLeaseGate()..script.addAll(script);
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final ExecutionOutcome o = await executeIntent(
+        draftOf(),
+        portfolioOk(),
+        ctxOf(ledgerOf(), broker, lease: lease),
+      );
+      return (o, lease, broker);
+    }
+
+    test('🔴 접수 직전(6.9)에 한 번 모름 → 다시 물어 유효 = 주문은 한 번 나간다', () async {
+      final (ExecutionOutcome o, FakeLeaseGate lease, FakeOrderBroker broker) =
+          await run(<LeaseVerdict>[LeaseVerdict.valid, LeaseVerdict.unknown]);
+      expect(o.status, ExecutionStatus.submitted);
+      expect((lease.calls, broker.submitCount), (3, 1));
+    });
+
+    test('🔴 0단계에서 한 번 모름 → 다시 물어 유효 = 주문은 한 번 나간다', () async {
+      final (ExecutionOutcome o, FakeLeaseGate lease, FakeOrderBroker broker) =
+          await run(<LeaseVerdict>[LeaseVerdict.unknown]);
+      expect(o.status, ExecutionStatus.submitted);
+      expect((lease.calls, broker.submitCount), (3, 1));
+    });
+
+    test('두 번 다 모름 = 막힌다(세 번은 묻지 않는다)', () async {
+      final (
+        ExecutionOutcome o,
+        FakeLeaseGate lease,
+        FakeOrderBroker broker,
+      ) = await run(<LeaseVerdict>[
+        LeaseVerdict.valid,
+        LeaseVerdict.unknown,
+        LeaseVerdict.unknown,
+      ]);
+      expect((o.status, o.message), (ExecutionStatus.skipped, 'LEASE_INVALID'));
+      expect((lease.calls, broker.submitCount), (3, 0));
+    });
+
+    test('🔴 무효는 서버의 답이다 — 다시 묻지 않는다(0단계 · 6.9) · 모름 뒤 무효도 막힌다', () async {
+      for (final (List<LeaseVerdict> script, int calls)
+          in <(List<LeaseVerdict>, int)>[
+            (<LeaseVerdict>[LeaseVerdict.invalid], 1),
+            (<LeaseVerdict>[LeaseVerdict.valid, LeaseVerdict.invalid], 2),
+            (<LeaseVerdict>[LeaseVerdict.unknown, LeaseVerdict.invalid], 2),
+          ]) {
+        final (
+          ExecutionOutcome o,
+          FakeLeaseGate lease,
+          FakeOrderBroker broker,
+        ) = await run(
+          script,
+        );
+        expect(o.message, 'LEASE_INVALID', reason: '$script');
+        expect((lease.calls, broker.submitCount), (calls, 0));
+      }
+    });
+
+    test('🔴 다시 묻는 사이 킬스위치가 눌리면 나가지 않는다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final OrderIntentDraft d = draftOf();
+      final ExecutionOutcome o = await executeIntent(
+        d,
+        portfolioOk(),
+        ctxOf(
+          ledger,
+          broker,
+          lease: _KillWhileAsking(() => ledger.killSwitch = true),
+        ),
+      );
+      expect((o.status, o.message), (ExecutionStatus.skipped, 'KILL_SWITCH'));
+      expect(broker.submitCount, 0);
+      expect(
+        ledger.records[intentIdFor(d.idempotencyKey)]!.status,
+        IntentStatus.skipped,
       );
     });
   });
@@ -206,4 +290,20 @@ void main() {
       LeaseVerdict.unknown,
     );
   });
+}
+
+/// 접수 직전 첫 물음이 모름이고, 다시 묻는 사이 [press] 가 일어난다.
+class _KillWhileAsking implements LeaseGate {
+  _KillWhileAsking(this.press);
+
+  final void Function() press;
+  int _calls = 0;
+
+  @override
+  Future<LeaseVerdict> check() async {
+    _calls++;
+    if (_calls == 2) return LeaseVerdict.unknown;
+    if (_calls == 3) press();
+    return LeaseVerdict.valid;
+  }
 }

@@ -713,6 +713,58 @@ void main() {
       },
     );
 
+    test('🆕 R433(미결 583 ⓐ) — 토큰을 못 받아 하나도 못 보낸 계획도 다시 계산한다', () async {
+      await blockedPlan(error: 'BROKER_AUTH_FAILED: TOKEN: 1분 1회');
+      await job().run(d2);
+      expect(reeval.calls, <(String, TradeDate)>[(work, d2)]);
+    });
+
+    test(
+      '🆕 R433(미결 574) — 통째로 막힌 계획은 «빠졌다»고 말하지 않는다 · 하나라도 나갔으면 말한다',
+      () async {
+        await blockedPlan(status: 'SKIPPED', error: 'LEASE_INVALID');
+        db.execute(
+          "UPDATE order_intents SET updated_at = '2026-11-02T00:10:00.000Z'",
+        );
+        expect((await job().run(d1)).alerts, isEmpty);
+        // 합친 주문에 그 계획이 맡지 않는 몫이 섞였으면 그 몫은 빠졌다.
+        void decision(String logical) => db.execute(
+          'UPDATE order_intents SET decision_id = ?',
+          <Object?>['$logical@${d1.yyyyMmDd}'],
+        );
+        decision('C-REBAL-2026-10-30+DEP-1');
+        expect((await job().run(d1)).alerts, <String>{
+          AlertCodes.plannedOrdersMissed,
+        });
+        decision('C-REBAL-2026-10-30');
+        expect((await job().run(d1)).alerts, isEmpty);
+        // 같은 계획의 다른 주문이 나갔다 → 다시 계산하지 않는다 → 이 몫은 정말 빠졌다.
+        final Map<String, Object?> o = jsonDecode(
+          db.select('SELECT outputs FROM plan_snapshot').single['outputs']
+              as String,
+        ) as Map<String, Object?>;
+        (o['targets']! as List<Object?>).add(
+          orderTargetToJson(
+            OrderTarget(
+              logicalDecisionId: 'C-REBAL-2026-10-30',
+              strategyId: P0sStrategyIds.sleeveC,
+              symbol: '411060',
+              side: OrderSide.buy,
+              sizing: const ShareSizing(1),
+            ),
+          ),
+        );
+        db.execute('UPDATE plan_snapshot SET outputs = ?', <Object?>[
+          jsonEncode(o),
+        ]);
+        intent('b2', d1, 'FILLED', symbol: '411060');
+        expect((await job().run(d1)).alerts, <String>{
+          AlertCodes.plannedOrdersMissed,
+        });
+        expect(reeval.calls, isEmpty);
+      },
+    );
+
     test('🆕 R424 — 막아 둔 계절 진입을 묻는 날에도 막혔던 계획은 그대로 다시 계산한다', () async {
       await blockedPlan();
       seasonalPlan('AAA-SEAS-IN', 'BUY');
@@ -1461,11 +1513,11 @@ void main() {
       );
     }
 
-    void filledAtBroker(String odno) {
+    void filledAtBroker(String odno, {TradeDate day = d1}) {
       broker.holdings['0085P0'] = 3;
-      broker.fills[d1.yyyyMmDd] = <DailyFillRow>[
+      broker.fills[day.yyyyMmDd] = <DailyFillRow>[
         DailyFillRow(
-          orderDate: d1,
+          orderDate: day,
           odno: odno,
           isCancelRow: false,
           symbol: '0085P0',
@@ -1769,6 +1821,18 @@ void main() {
       });
     });
 
+    test(
+      '🆕 R433(미결 582 ⓐ) 🔴 오늘 응답을 잃은 주문이 이미 체결됐으면 재개의 대사도 먼저 잇고 견준다(거짓 불일치 0)',
+      () async {
+        await lastSuccess('2026-11-11'); // 갭 1 = 재개 회차가 열린다(R3 대사).
+        intent('t', 'UNKNOWN', day: _today);
+        filledAtBroker('9', day: _today);
+        await later(const Duration(hours: 6, minutes: 45)); // 15:45
+        expect((state('t').$1, count('executions')), ('FILLED', 1));
+        expect(count('trading_block WHERE cleared_at IS NULL'), 0);
+      },
+    );
+
     test('🔴 오늘 의도는 건드리지 않는다(지금 돌고 있는 배치일 수 있다)', () async {
       intent('r', 'RESERVED', day: _today);
       intent('s', 'SUBMITTING', day: _today);
@@ -1791,18 +1855,20 @@ void main() {
       String id,
       TradeDate day, {
       String decision = 'C-REBAL-2026-10-30',
+      String symbol = '0085P0',
       String? closed,
     }) {
       db.execute(
         'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
         'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) VALUES '
-        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', 'LIMIT', 3, 100, 'EXPIRED', 'c', ?, ?)",
+        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, ?, 'BUY', 'LIMIT', 3, 100, 'EXPIRED', 'c', ?, ?)",
         <Object?>[
           id,
           'k$id',
           day.yyyyMmDd,
           P0sStrategyIds.sleeveC,
           '$decision@${day.yyyyMmDd}',
+          symbol,
           closed ?? '${day.yyyyMmDd}T06:45:00.000Z',
           runMode.wire,
         ],
@@ -1898,6 +1964,109 @@ void main() {
       );
       expect(await morning('2026-11-10'), missed);
       expect(await morning('2026-11-11'), isEmpty);
+    });
+
+    group('🆕 R433(미결 574) — 접수 직전 주문 권한을 확인하지 못해 건너뛴 주문', () {
+      void skipped(
+        String id,
+        TradeDate day, {
+        String decision = 'C-REBAL-2026-10-30',
+        String status = 'SKIPPED',
+        String error = 'LEASE_INVALID',
+        String type = 'LIMIT',
+        String strategy = P0sStrategyIds.sleeveC,
+      }) => db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', ?, 3, 100, ?, ?, 'c', ?, ?)",
+        <Object?>[
+          id,
+          'k$id',
+          day.yyyyMmDd,
+          strategy,
+          '$decision@${day.yyyyMmDd}',
+          type,
+          status,
+          error,
+          '${day.yyyyMmDd}T00:10:00.000Z',
+          runMode.wire,
+        ],
+      );
+
+      test('🔴 그날 한 번 말한다 — 알리기 전에 죽었으면 다시 · 말했으면 조용하다', () async {
+        skipped('a', const TradeDate('2026-11-02'));
+        clockAt = DateTime.utc(2026, 11, 2, 6, 45); // 그날 15:45
+        final Set<String> same = (await job().run(
+          const TradeDate('2026-11-02'),
+        )).alerts;
+        expect(same, missed);
+        expect(await morning('2026-11-03'), missed);
+        expect(await morning('2026-11-03'), isEmpty);
+        expect(await morning('2026-11-04'), isEmpty);
+      });
+
+      test(
+        '킬스위치(사람이 눌렀다) · dryRun · 0단계 거부(이미 «주문 거부»로 말했다)는 말하지 않는다',
+        () async {
+          const TradeDate day = TradeDate('2026-11-02');
+          skipped('a', day, error: 'KILL_SWITCH');
+          skipped('b', day, error: 'DRY_RUN');
+          skipped('c', day, status: 'REJECTED');
+          expect(await morning('2026-11-03'), isEmpty);
+        },
+      );
+
+      test('🔴 이월하던 몫이면 셋째 세션까지는 다시 낸다 — 끝내 못 냈을 때 넷째 세션에 한 번', () async {
+        expired('1', const TradeDate('2026-11-02'));
+        skipped('2', const TradeDate('2026-11-03'));
+        expect(await morning('2026-11-04'), isEmpty);
+        expect(await morning('2026-11-05'), missed);
+        expect(await morning('2026-11-05'), isEmpty);
+      });
+
+      test('🔴 같은 계획의 다른 종목이 이월 중인 것은 이 주문의 이월이 아니다 = 말한다', () async {
+        expired('1', const TradeDate('2026-11-02'), symbol: '411060');
+        skipped('2', const TradeDate('2026-11-03'));
+        expect(await morning('2026-11-04'), missed);
+      });
+
+      test('🔴 합친 주문에 이월이 아닌 몫이 섞였으면 그 몫은 빠졌다 = 말한다', () async {
+        expired('1', const TradeDate('2026-11-02'));
+        skipped(
+          '2',
+          const TradeDate('2026-11-03'),
+          decision: 'C-REBAL-2026-10-30+DEP-1',
+        );
+        expect(await morning('2026-11-04'), missed);
+      });
+
+      test(
+        '규칙이 다시 내는 것(위험 축소 매도 · 계절 마지막 날 앞 몫)은 말하지 않는다 · 계절 마지막 날은 말한다',
+        () async {
+          const TradeDate day = TradeDate('2026-11-02');
+          skipped(
+            'r',
+            day,
+            decision: 'RISK-P0S_A-S-2026-10-30',
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          skipped(
+            's',
+            day,
+            decision: 'SEAS-A-IN-2026-11-04',
+            strategy: P0sStrategyIds.sleeveA,
+          );
+          expect(await morning('2026-11-03'), isEmpty);
+          skipped(
+            'm',
+            day,
+            decision: 'SEAS-A-IN-2026-11-02',
+            strategy: P0sStrategyIds.sleeveA,
+            type: 'MARKET',
+          );
+          expect(await morning('2026-11-03'), missed);
+        },
+      );
     });
 
     test('계절 매매는 이월하지 않으므로 여기서 말하지 않는다 · 안내 모드 = 말하지 않는다', () async {
