@@ -137,6 +137,8 @@ class SqliteRebalanceSource {
           r['symbol'] as String,
       },
       cashCloses: _holdings.cashCloses(),
+      accountCashTexts: _holdings.accountCashTexts(),
+      potAlias: cfg.human.accountByStrategy[P0sStrategyIds.pot],
     );
   }
 

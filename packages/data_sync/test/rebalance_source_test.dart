@@ -272,8 +272,48 @@ void main() {
         expect(s.recovery, isFalse);
         expect(s.unknownSymbols, <String>{'133690'});
         expect(s.prices['229200'], Decimal.parse('10000'));
+        // 🆕 R432(미결 577) — 계좌마다의 현금(가상 초기금 1,000만 = A 20 · B 42 · C 38).
+        expect(s.accountCash, <String, Decimal>{
+          'isa': Decimal.parse('2000000'),
+          'pension': Decimal.parse('4200000'),
+          'general': Decimal.parse('3800000'),
+        });
       },
     );
+
+    test('🔴 R432 ISA 에 있는 POT 현금은 이미 A 몫이다 — 노는 돈으로 다시 세지 않는다', () async {
+      // 4월 말 A 를 팔아 100만이 ISA 에 들어와 POT 으로 기다린다.
+      db.execute(
+        'INSERT INTO order_intents (intent_id, idempotency_key, created_at, trade_date, market, account, '
+        'strategy_id, decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, '
+        "updated_at, mode) VALUES ('ip', 'kp', ?, '2026-08-28', 'KR', 'isa', ?, 'SEAS-A-OUT-2026-08-28', "
+        "'229200', 'SELL', 'LIMIT', 100, 10000, 'FILLED', 'cfg_t', ?, ?)",
+        <Object?>[
+          _t0.toIso8601String(),
+          P0sStrategyIds.sleeveA,
+          _t0.toIso8601String(),
+          RunMode.simInternal.wire,
+        ],
+      );
+      db.execute(
+        'INSERT INTO broker_orders (broker_order_no, intent_id, submitted_at, status) '
+        "VALUES ('2026-08-28:p', 'ip', ?, 'FILLED')",
+        <Object?>[_t0.toIso8601String()],
+      );
+      db.execute(
+        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, commission, tax) '
+        "VALUES ('xp', '2026-08-28:p', ?, 100, 10000, 0, 0)",
+        <Object?>[_t0.toIso8601String()],
+      );
+      db.execute("DELETE FROM positions WHERE symbol = '229200'");
+      final WhatIfState s = await SqliteWhatIfStateSource(src()).load();
+      expect(s.sleeveValues[SleeveId.a], Decimal.parse('1000000'));
+      expect(s.accountCash!['isa'], Decimal.parse('2000000'));
+      expect(
+        s.beforeDeposit(Decimal.one).sleeveValues[SleeveId.a],
+        Decimal.parse('3000000'),
+      );
+    });
 
     test('🔴 미리보기 = 이 원천으로 엔진 창구가 계산(다음 정기 회차 · 경고 = 정정 플래그)', () async {
       flags = <BlockFlag>[

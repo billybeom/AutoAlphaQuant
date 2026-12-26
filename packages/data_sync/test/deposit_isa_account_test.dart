@@ -2,7 +2,8 @@
 //
 // 🔴 까닭: 주문은 계좌마다 그 계좌의 현금 안에서만 산다. A 몫을 일반 계좌로 안내하면 10월 말 A 를 살 때 ISA 현금이 모자란다(R153 D1 — A · POT = ISA).
 // 🔵 잡는 것: ① 세 계좌 설정 = 안내 · 원장 둘 다 A 몫 → A 전략의 계좌 · 나머지 원화 대기 → C 의 계좌 ② 계좌별 합 = 입금액 · 연금 누계 = B 몫만
-//    ③ 두 계좌 설정(A = C) = 옛 결과 그대로(행 둘 · 꼬리 둘) ④ 옛 판(v1)으로 저장된 계획 = 옛 뜻(A 몫도 일반)대로 등록된다.
+//    ③ 두 계좌 설정(A = C) = 옛 계좌 그대로(행 둘 · 꼬리 둘) ④ 옛 판(v1)으로 저장된 계획 = 옛 뜻(A 몫도 일반)대로 등록된다.
+// 🔵 R432(미결 577)부터 금액은 계좌마다 이미 있는 가상 초기금(1,000만 = ISA 200 · 연금 420 · 일반 380)을 그 계좌의 슬리브로 세어 나온다.
 
 import 'dart:convert';
 import 'dart:io';
@@ -174,28 +175,37 @@ void main() {
   test('🔴 세 계좌 설정 — A 몫 = ISA 로 안내하고 원장에도 ISA 입금으로 적는다', () async {
     open(_three);
     final DepositPlan p = await preview('10000000');
-    expect(shown(p), <String>['A|isa|1600000', 'B|pension|8400000']);
+    // 총 2,000만 → A 400 − 200 · B 840 − 420 · C 760 − 380(만 원).
+    expect(shown(p), <String>[
+      'A|isa|2000000',
+      'B|pension|4200000',
+      'C|general|3800000',
+    ]);
     expect(p.residualKrwCash, Decimal.zero);
 
     final CommandReceipt r = await register(p);
     expect(r.state, CommandState.executed, reason: r.stateLabel);
-    expect(booked(p), <String>['-ISA|isa|1600000', '-PENSION|pension|8400000']);
+    expect(booked(p), <String>[
+      '-GENERAL|general|3800000',
+      '-ISA|isa|2000000',
+      '-PENSION|pension|4200000',
+    ]);
   });
 
   test('🔴 C 몫은 일반 계좌 그대로 · 계좌별 합 = 입금액 · 연금 누계 = B 몫만', () async {
     open(_three);
-    // 총 1,000만 + 3,000만 = 4,000만 → A 800만 · B 1,680만 · C 520만(1,520 − 1,000) · 잔여 0.
+    // 총 1,000만 + 3,000만 = 4,000만 → A 800 − 200 · B 1,680 − 420 · C 1,520 − 380(만 원) · 잔여 0.
     final DepositPlan p = await preview('30000000');
     expect(shown(p), <String>[
-      'A|isa|8000000',
-      'B|pension|16800000',
-      'C|general|5200000',
+      'A|isa|6000000',
+      'B|pension|12600000',
+      'C|general|11400000',
     ]);
     expect((await register(p)).state, CommandState.executed);
     expect(booked(p), <String>[
-      '-GENERAL|general|5200000',
-      '-ISA|isa|8000000',
-      '-PENSION|pension|16800000',
+      '-GENERAL|general|11400000',
+      '-ISA|isa|6000000',
+      '-PENSION|pension|12600000',
     ]);
     final Row sum = db.select(
       'SELECT SUM(amount) AS s, COUNT(DISTINCT trade_date) AS d FROM cash_flow WHERE note = ?',
@@ -213,18 +223,19 @@ void main() {
     );
   });
 
-  test('두 계좌 설정(A = C 의 계좌) — 옛 결과 그대로: 줄 둘 · 꼬리 둘', () async {
+  test('두 계좌 설정(A = C 의 계좌) — 옛 계좌 그대로: 줄 둘 · 꼬리 둘', () async {
     open(_two);
+    // 일반 계좌의 580만은 A 와 C 의 돈이 섞여 있어 가르지 않는다(전부 C) → A 800 − 0 · B 1,680 − 420 · C 1,520 − 580(만 원).
     final DepositPlan p = await preview('30000000');
     expect(shown(p), <String>[
       'A|general|8000000',
-      'B|pension|16800000',
-      'C|general|5200000',
+      'B|pension|12600000',
+      'C|general|9400000',
     ]);
     expect((await register(p)).state, CommandState.executed);
     expect(booked(p), <String>[
-      '-GENERAL|general|13200000',
-      '-PENSION|pension|16800000',
+      '-GENERAL|general|17400000',
+      '-PENSION|pension|12600000',
     ]);
   });
 
@@ -255,12 +266,16 @@ void main() {
       );
       final DepositPlan old = (await SqlitePlanSnapshotStore(db)
           .find(p.planId))!;
-      expect(shown(old), <String>['A|general|1600000', 'B|pension|8400000']);
+      expect(shown(old), <String>[
+        'A|general|2000000',
+        'B|pension|4200000',
+        'C|general|3800000',
+      ]);
 
       expect((await register(old)).state, CommandState.executed);
       expect(booked(old), <String>[
-        '-GENERAL|general|1600000',
-        '-PENSION|pension|8400000',
+        '-GENERAL|general|5800000',
+        '-PENSION|pension|4200000',
       ]);
     },
   );
