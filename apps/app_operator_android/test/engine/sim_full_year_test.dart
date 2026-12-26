@@ -973,12 +973,10 @@ void main() {
       );
       expect(off.work().first, 'SEASONAL_WINDOW REEVALUATED');
       expect(off.alertsByMonth(), containsPair('2027-05 WATCHDOG_LATE', 1));
-      expect(
-        off.alertsByMonth().keys.where(
-          (String k) => k.endsWith('RESUME_COMPLETED'),
-        ),
-        hasLength(1),
+      final Iterable<String> resumed = off.alertsByMonth().keys.where(
+        (String k) => k.endsWith('RESUME_COMPLETED'),
       );
+      expect(resumed, hasLength(1));
     }
     // 켜져 있던 짝 = 사흘에 나눠 다 판다.
     await p.alarmsUntil(kst(2027, 5, 7, 21, 0));
