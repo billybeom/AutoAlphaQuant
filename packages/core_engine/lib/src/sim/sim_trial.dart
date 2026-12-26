@@ -12,7 +12,7 @@ import 'dart:math' as math;
 import 'package:domain_contracts/domain_contracts.dart' show RunMode, TradeDate;
 
 import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
-import '../calendar/next_rebalance.dart' show nextRegularRebalance;
+import '../calendar/next_rebalance.dart' show nextRegularExecutionSession;
 import '../ops/ledger_views.dart' show kstDateText;
 
 /// ① 연속 정상 배치 세션 수(2거래주 · R87 AB3 — 설정 키 = 다음 SPEC 창).
@@ -362,8 +362,8 @@ SimTrialReport judgeSimTrial(
       break;
     }
   }
-  final String nextPlan =
-      nextRegularRebalance(kr, TradeDate(today))?.planned.yyyyMmDd ?? '';
+  // 🆕 R437(01 §8 미결 571) — 홈과 같은 원천: 월말 판정일과 집행일 사이에도 그 집행일을 말한다(한 달 뒤가 아니다).
+  final String nextPlan = nextRegularExecutionSession(kr, f.asOfUtc) ?? '';
   final SimTrialItemResult month = SimTrialItemResult(
     SimTrialItem.monthEndRebalance,
     monthOk ? SimTrialItemState.passed : SimTrialItemState.openWarn,
