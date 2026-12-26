@@ -272,7 +272,7 @@ void main() {
         hasBody: kOperatorRouteBodies.byPattern.containsKey,
       );
       const String wait =
-          '아직 시세가 없어 계산할 수 없습니다. 첫 시세(오늘 18:30)를 받은 뒤 다시 계산해 주세요.';
+          '아직 시세가 없어 계산할 수 없습니다. 오늘 18:30에 첫 시세를 받으면 다시 계산해 주세요.';
       expect(
         await w.simulateDeposit(amountInput: '300000'),
         const DepositPreviewResult(blockedText: wait),
