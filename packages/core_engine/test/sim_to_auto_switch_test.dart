@@ -235,4 +235,58 @@ void main() {
       <String>['sim-auto-kr_order'],
     );
   });
+
+  group('🆕 R437(583 ⓓ) 실전 엔진의 깨어남이 부르는 보정', () {
+    test(
+      '🔴 모의 접두만 — 지금 모드 · 다른 실전 접두 · 모르는 접두는 멈추지 않는다(한 번 묻고 슬러그 순)',
+      () async {
+        final FakeWatchdogRemote r = FakeWatchdogRemote(
+          initial: <RemoteCheck>[
+            _c('sim-auto-kr_order'),
+            _c('sim-auto-engine_alive', RemoteCheckStatus.down),
+            _c('sim-auto-daily_data', RemoteCheckStatus.paused),
+            _c('live-auto-kr_order'),
+            _c('live-advisory-kr_order'),
+            _c('drill-sim-auto-kr_order'),
+            _c('engine_alive'),
+          ],
+        );
+        expect(
+          await pauseLeftoverSimChecks(r, livePrefix: 'live-auto'),
+          isEmpty,
+        );
+        expect(r.calls, <String>[
+          'checks',
+          'pause:sim-auto-engine_alive:modeSwitchCommit',
+          'pause:sim-auto-kr_order:modeSwitchCommit',
+        ]);
+      },
+    );
+
+    test('🔴 멈추지 못한 것 = 돌려준다(나머지는 멈춘다) · 목록을 못 읽음 = 던진다', () async {
+      final FakeWatchdogRemote r = _remote();
+      r.failOn[('pause', 'sim-auto-daily_data')] = Exception('z');
+      expect(await pauseLeftoverSimChecks(r, livePrefix: 'live-auto'), <String>[
+        'sim-auto-daily_data',
+      ]);
+      expect(_s(r, 'sim-auto-kr_order'), RemoteCheckStatus.paused);
+      r.failOn[('checks', '*')] = Exception('y');
+      await expectLater(
+        pauseLeftoverSimChecks(r, livePrefix: 'live-auto'),
+        throwsException,
+      );
+    });
+
+    test('🔴 모의 접두 · 모르는 접두로 부르면 거절(호출 0) — 모의 원장에서는 쓰지 않는다', () async {
+      final FakeWatchdogRemote r = _remote();
+      for (final String p in <String>['sim-auto', 'sim-advisory', 'live-x']) {
+        await expectLater(
+          pauseLeftoverSimChecks(r, livePrefix: p),
+          throwsArgumentError,
+          reason: p,
+        );
+      }
+      expect(r.calls, isEmpty);
+    });
+  });
 }

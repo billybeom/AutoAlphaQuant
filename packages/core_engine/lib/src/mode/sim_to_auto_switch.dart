@@ -5,6 +5,7 @@
 // 🔴 커밋 성공 뒤엔 되돌리지 않는다(실전 원장 = append-only) — 마감 · 옛 멈춤 실패는 «남음»으로 돌려주고 기동 때 다시.
 // 🔴 커밋 콜백이 던지면(결과 모름) 보상하지 않는다 — 실제로 커밋됐다면 새 체크를 다시 멈추는 쪽이 더 위험(무감시).
 // 🔴 로컬 커밋 · 마감은 콜백 — core 는 data_sync 를 보지 않는다(선례 `runOrderBatch`).
+// 🆕 R437(01 §8 미결 583 ⓓ) — «기동 때 다시»를 실제로 부르는 문 = [pauseLeftoverSimChecks](앱 엔진의 깨어남 · 모의 접두만).
 
 import '../ops/watchdog_ports.dart'
     show
@@ -133,6 +134,26 @@ Future<List<String>> repairOldModePauses(
   }
   return failed;
 }
+
+/// 🆕 R437(01 §8 미결 583 ⓓ) — 실전 엔진의 깨어남이 부르는 보정: 체크를 한 번 읽어 아직 안 멈춘 **모의** 체크를 멈춘다 ·
+/// 반환 = 멈추지 못한 슬러그(빈 목록 = 다 멈춤 → 부르는 쪽은 더 묻지 않는다) · 목록을 못 읽으면 던진다.
+///
+/// 🔴 모의 접두(`sim-…`)만 — 지금 모드 [livePrefix] · 다른 실전 접두(기기를 옮긴 뒤 새 폰의 것일 수 있다) · 모르는 접두는 그대로 둔다.
+/// 🔴 [livePrefix] 가 실전 접두가 아니면 [ArgumentError](호출 0) — 모의 운영 중에는 제 감시를 멈추게 된다.
+Future<List<String>> pauseLeftoverSimChecks(
+  WatchdogRemote remote, {
+  required String livePrefix,
+}) async {
+  if (!kWatchdogPrefixes.contains(livePrefix) || _isSimSlug(livePrefix)) {
+    throw ArgumentError.value(livePrefix, 'livePrefix', '실전 접두가 아니다');
+  }
+  return repairOldModePauses(remote, <RemoteCheck>[
+    for (final RemoteCheck c in await remote.checks())
+      if (_isSimSlug(c.slug)) c,
+  ], currentPrefix: livePrefix);
+}
+
+bool _isSimSlug(String slug) => slug.startsWith('sim-');
 
 Future<void> _undoResumes(
   WatchdogRemote remote,

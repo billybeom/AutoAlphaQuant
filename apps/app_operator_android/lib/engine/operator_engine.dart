@@ -15,9 +15,16 @@
 //    내리라고 알린다(`retire` · 판정 = data_sync 이전 저널 · 다시 연 프로세스에서도 첫 깨어남이 다시 내린다).
 // 🆕 미결 294 ⓐ(설계 13 §8 R369) — 원장 거부 밖의 던짐(시드 · 기동 판정 · 회차 계획 · 상태 만들기 · 띄우기)도 던지기 앞에 알린다
 //    (`wakeFailed` · 원장이 열렸나 · 이번 판정이 말한 모드) — FGS 가 앞 문구를 지금 상태처럼 말하지 않게 · 알리기가 실패해도 던짐은 그대로.
+// 🆕 R437(01 §8 미결 583 ⓓ · 13 §8 R106 AK6) — 깨어남의 맨 끝(회차 · 상태 띄우기 뒤)에 확정 때 멈추지 못한 옛 모의 감시를 마저 멈춘다
+//    (실전 원장 · 감시가 있을 때만 · 다 멈춘 것을 한 번 확인하면 이 프로세스에서는 더 묻지 않는다 · 실패 = 다음 깨어남에 다시).
 
 import 'package:core_engine/core_engine.dart'
-    show JobHeartbeat, OperationsConfig, WatchdogRemote;
+    show
+        JobHeartbeat,
+        OperationsConfig,
+        WatchdogRemote,
+        pauseLeftoverSimChecks,
+        watchdogCheckPrefix;
 import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeReport,
@@ -96,6 +103,8 @@ class EngineWakeReport {
     this.commands,
     this.commandsError,
     this.retired = false,
+    this.oldPausesPending,
+    this.oldPausesError,
   });
 
   /// 기동 판정.
@@ -121,6 +130,12 @@ class EngineWakeReport {
 
   /// 🆕 R362(414) — 은퇴(X1 DEMOTED ∧ 8단계 끝)라 플랫폼에 알람 · FGS 내리기를 알렸나.
   final bool retired;
+
+  /// 🆕 R437(583 ⓓ) — 이 깨어남이 멈추지 못하고 남긴 옛 모의 감시(묻지 않았거나 목록을 못 읽음 = null · 빈 목록 = 다 멈춤).
+  final List<String>? oldPausesPending;
+
+  /// 🆕 R437(583 ⓓ) — 옛 모의 감시의 목록을 읽다 던진 것(회차 · 주문은 막지 않는다 · 없음 = null).
+  final Object? oldPausesError;
 
   /// 🆕 E11m-a — 이 깨어남의 주문 잡을 막았나(명령 표를 못 읽음 · 소비가 던짐).
   bool get ordersBlockedByCommands =>
@@ -184,7 +199,7 @@ class OperatorEngine {
   /// 🆕 미결 275(R299) — 띄울 상태가 없을 때(한 번도 시작하지 않은 원장 — 없음 = 걷기 0).
   final Future<void> Function()? _fgsClear;
 
-  /// 🆕 E16t3b(R149 AA1) — 바깥 감시(창 재개 · 없음 = 창 깨어남 건너뜀).
+  /// 🆕 E16t3b(R149 AA1) — 바깥 감시(창 재개 · 🆕 R437 옛 모의 감시 멈춤 · 없음 = 둘 다 건너뜀).
   final WatchdogRemote? _watchdog;
 
   /// 🆕 E16t3b(R149 AA1) — 운영 설정(넘김 시간 · 없음 = 창 깨어남 건너뜀).
@@ -193,6 +208,10 @@ class OperatorEngine {
 
   /// 🆕 R362 — 이 엔진이 기동 판정까지 간 적이 있나(명령만 당기기 = 그 뒤에만 · 원장 열기 · 시드 = 깨어남 몫).
   bool _booted = false;
+
+  /// 🆕 R437(583 ⓓ) — 옛 모의 감시가 다 멈춘 것을 이 엔진(= 앱 프로세스)이 한 번 확인했나 — 그 뒤로는 바깥에 묻지 않는다.
+  /// 🔵 원장에 적지 않는다 — 바깥 상태가 정본이라 앱이 새로 뜰 때 목록을 한 번 읽는 것으로 충분하다(R106 AK6 «원격 상태에서 다시 계산»).
+  bool _oldPausesSettled = false;
 
   static Map<String, JobRunner> _defaultRunners(JobContext c) =>
       composeJobRunners(c);
@@ -335,6 +354,9 @@ class OperatorEngine {
         deviceId: _bootInputs.deviceId,
       ),
     );
+    // 🆕 R437(583 ⓓ) — 🔴 맨 끝: 바깥이 느리거나 끊겨도 이 깨어남의 회차 · 주문 · 상태 띄우기는 이미 끝났다.
+    final ({List<String>? pending, Object? error}) old =
+        await _pauseOldSimChecks(ready);
     return EngineWakeReport(
       boot: boot,
       plan: plan,
@@ -343,7 +365,32 @@ class OperatorEngine {
       windowError: windowError,
       commands: commands,
       commandsError: commandsError,
+      oldPausesPending: old.pending,
+      oldPausesError: old.error,
     );
+  }
+
+  /// 🆕 R437(01 §8 미결 583 ⓓ) — 확정 때 멈추지 못한 옛 모의 감시를 마저 멈춘다(전환 결과가 «다음 시작 때 다시 멈춥니다»라고 한 그 일).
+  /// 🔴 실전 원장에서만 · 던지지 않는다(다음 깨어남에 다시) · 은퇴 등 기동이 거부된 폰은 여기까지 오지 않는다.
+  Future<({List<String>? pending, Object? error})> _pauseOldSimChecks(
+    EngineReady ready,
+  ) async {
+    final WatchdogRemote? watchdog = _watchdog;
+    if (_oldPausesSettled ||
+        watchdog == null ||
+        ready.file != LedgerFile.live) {
+      return (pending: null, error: null);
+    }
+    try {
+      final List<String> left = await pauseLeftoverSimChecks(
+        watchdog,
+        livePrefix: watchdogCheckPrefix(ready.runMode, ready.operatingMode),
+      );
+      _oldPausesSettled = left.isEmpty;
+      return (pending: left, error: null);
+    } on Object catch (e) {
+      return (pending: null, error: e);
+    }
   }
 
   /// 🆕 R362(01 §8 미결 248 ⓐ) — 명령만 당긴다(회차 · 감시 창 · FGS · 시드 0) — 이 엔진이 한 번이라도 기동 판정까지 간 뒤에만 ·
