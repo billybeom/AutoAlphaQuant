@@ -389,6 +389,7 @@ void main() {
     await AndroidOps().ensureChannels(kOpsChannelNames);
     expect(calls.single.arguments, <String, Object?>{
       'names': kOpsChannelNames,
+      'lockedBoot': kLockedBootNotice,
     });
     expect(
       kOpsChannelNames.keys,

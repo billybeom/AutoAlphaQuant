@@ -371,9 +371,12 @@ class AndroidOps {
     await _ch.invokeMethod<void>('ready');
   }
 
-  /// 채널 둘을 만든다 — [names] = 채널 id → 표시 이름.
-  Future<void> ensureChannels(Map<String, String> names) => _ch
-      .invokeMethod<void>('ensureChannels', <String, Object?>{'names': names});
+  /// 채널 둘을 만든다 — [names] = 채널 id → 표시 이름 · 🆕 R438 다시 켜진 폰이 잠겨 있을 때의 문구도 이때 적어 둔다.
+  Future<void> ensureChannels(Map<String, String> names) =>
+      _ch.invokeMethod<void>('ensureChannels', <String, Object?>{
+        'names': names,
+        'lockedBoot': kLockedBootNotice,
+      });
 
   /// FGS 알림을 띄운다 — 🔴 부르는 쪽이 «전이 때만» 부른다(`FgsPresenter`).
   Future<void> postFgs(FgsNotice n) =>

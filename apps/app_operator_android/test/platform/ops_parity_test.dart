@@ -14,6 +14,28 @@ String _read(String p) => File(p).readAsStringSync().replaceAll(_crlf, '\n');
 
 final RegExp _crlf = RegExp(r'\r\n');
 
+/// Kotlin 코드만 — 주석 줄을 빼고 줄 앞뒤 빈칸을 없앤다(주석에 적힌 글자로 통과하지 않게).
+String _code(String src) => src
+    .split('\n')
+    .map((String l) => l.trim())
+    .where(
+      (String l) =>
+          l.isNotEmpty &&
+          !l.startsWith('//') &&
+          !l.startsWith('*') &&
+          !l.startsWith('/*'),
+    )
+    .join('\n');
+
+/// [from] 부터 그 뒤 첫 [to] 앞까지.
+String _between(String src, String from, String to) {
+  final int at = src.indexOf(from);
+  expect(at, greaterThanOrEqualTo(0), reason: from);
+  final int end = src.indexOf(to, at + from.length);
+  expect(end, greaterThan(at), reason: '$from … $to');
+  return src.substring(at, end);
+}
+
 String _ktConst(String src, String name) {
   final RegExpMatch? m = RegExp('const val $name = "([^"]*)"').firstMatch(src);
   expect(m, isNotNull, reason: 'Kotlin 상수 $name');
@@ -151,8 +173,221 @@ void main() {
     final int d = c.indexOf('fun deliverWake(');
     expect(
       c.substring(d, c.indexOf('\n    }', d)),
-      contains('holdWakeLock(ctx)'),
+      contains('WakeHold.begin(ctx)'),
     );
+  });
+
+  group('🔴 R438(리뷰 4차 F3) CPU 붙잡기 — 건네받은 깨어남이 모두 끝날 때 놓는다', () {
+    final String h = _code(_read('$_kt/ops/WakeHold.kt'));
+    final String c = _code(_read('$_kt/ops/OpsChannel.kt'));
+    final String s = _code(_read('$_kt/ops/EngineService.kt'));
+
+    test(
+      '셈 — 받을 때 하나 더하고 붙잡는다 · 끝날 때 하나 빼고 남으면 새로 붙잡고 없으면 놓는다 · 0 아래로 내려가지 않는다',
+      () {
+        expect(
+          _between(h, 'fun begin(', '\n}'),
+          'fun begin(ctx: Context) {\nopen++\nhold(ctx)',
+        );
+        expect(
+          _between(h, 'fun end(', '\n}'),
+          'fun end(ctx: Context) {\n'
+          'if (open > 0) open--\n'
+          'if (open > 0) hold(ctx) else drop(work)',
+        );
+        expect(
+          _between(h, 'fun restart(', '\n}'),
+          'fun restart(waiting: Int) {\nopen = waiting',
+        );
+      },
+    );
+
+    test(
+      '끝 — 붙잡는 자리는 모두 같은 10분 끝을 준다(끝 없는 붙잡기 0) · 부를 때마다 새로 선다(겹쳐 세지 않는 잠금)',
+      () {
+        expect(h, contains('private const val LIMIT_MS = 10 * 60 * 1000L'));
+        expect(
+          RegExp(r'\.acquire\(([^)]*)\)')
+              .allMatches(h)
+              .map((RegExpMatch m) => m.group(1)),
+          <String>['LIMIT_MS', 'LIMIT_MS'],
+        );
+        expect(h, contains('.also { it.setReferenceCounted(false) }'));
+        expect(h, contains('PowerManager.PARTIAL_WAKE_LOCK'));
+        // 잠금은 여기 한 곳에서만 만든다.
+        expect(
+          Directory('$_kt/ops')
+              .listSync()
+              .whereType<File>()
+              .where((File f) => _code(_read(f.path)).contains('newWakeLock'))
+              .map((File f) => f.uri.pathSegments.last),
+          <String>['WakeHold.kt'],
+        );
+      },
+    );
+
+    test('배선 — 건네기 앞에 하나 · idle 하나에 하나 · 엔진이 새로 붙으면 아직 안 건넨 것만 센다', () {
+      final String deliver = _between(c, 'fun deliverWake(', '\n}');
+      expect(
+        deliver.indexOf('WakeHold.begin(ctx)'),
+        inInclusiveRange(0, deliver.indexOf('invokeMethod("onWake"')),
+      );
+      expect(
+        _between(c, '"idle" ->', '\n}'),
+        '"idle" -> {\nWakeHold.end(ctx)\nr.success(null)',
+      );
+      expect(
+        _between(c, 'fun register(', '\nfun '),
+        contains('WakeHold.restart(pendingWakes.size)'),
+      );
+      expect(c, contains('"wakeHeld" to WakeHold.held,'));
+      for (final String once in <String>[
+        'WakeHold.begin(',
+        'WakeHold.end(',
+        'WakeHold.restart(',
+      ]) {
+        expect(once.allMatches(c), hasLength(1), reason: once);
+        expect(s, isNot(contains(once)), reason: once);
+      }
+    });
+
+    test('서비스가 받기까지의 틈 — 시작 앞에서 붙잡고 · 받은 깨어남을 건넨 뒤(또는 시작이 막히면) 놓는다', () {
+      final String wake = _between(s, 'internal fun wake(', 'internal fun d');
+      final int hold = wake.indexOf('WakeHold.starting(ctx)');
+      expect(hold, greaterThan(0));
+      expect(hold, lessThan(wake.indexOf('ctx.startForegroundService(i)')));
+      expect(
+        wake.indexOf('WakeHold.started()'),
+        greaterThan(wake.indexOf('catch (e: IllegalStateException)')),
+      );
+      final String got = _between(s, 'fun onStartCommand(', 'return START_');
+      expect(got.trimRight(), endsWith('WakeHold.started()'));
+      expect(
+        got.indexOf('WakeHold.started()'),
+        greaterThan(got.lastIndexOf('OpsChannel.deliverWake(')),
+      );
+    });
+  });
+
+  group('🔴 R438(리뷰 4차 F4) 다시 켜진 폰이 잠겨 있을 때의 알림', () {
+    final String b = _code(_read('$_kt/ops/LockedBoot.kt'));
+    final String c = _code(_read('$_kt/ops/OpsChannel.kt'));
+    final String m = _read('android/app/src/main/AndroidManifest.xml');
+
+    test('잠금 전에 도는 부품 = 이 수신기 하나 · 내보내지 않음 · 엔진과 다른 프로세스 · 듣는 것 하나', () {
+      expect('directBootAware="true"'.allMatches(m), hasLength(1));
+      expect('android:process='.allMatches(m), hasLength(1));
+      final int at = m.indexOf('android:name=".ops.LockedBootReceiver"');
+      expect(at, greaterThan(0));
+      final String r = m.substring(at, m.indexOf('</receiver>', at));
+      expect(r, contains('android:directBootAware="true"'));
+      expect(r, contains('android:exported="false"'));
+      expect(r, contains('android:process=":locked_boot"'));
+      expect(
+        RegExp('<action android:name="([^"]*)"')
+            .allMatches(r)
+            .map((RegExpMatch x) => x.group(1)),
+        <String>['android.intent.action.LOCKED_BOOT_COMPLETED'],
+      );
+      expect(
+        b,
+        contains(
+          'if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) '
+          'LockedBoot.tell(context)',
+        ),
+      );
+    });
+
+    test('여는 것 = 기기 보호 저장소 한 장 · 엔진 · 원장 · 금고 · 기기 id · 보통 저장소 0', () {
+      expect(
+        b,
+        contains(
+          'ctx.createDeviceProtectedStorageContext()'
+          '.getSharedPreferences(FILE, Context.MODE_PRIVATE)',
+        ),
+      );
+      expect('getSharedPreferences('.allMatches(b), hasLength(1));
+      for (final String no in <String>[
+        'EngineHost',
+        'EngineService',
+        'OpsChannel',
+        'DeviceId',
+        'WakeLog',
+        'AlarmPlanner',
+        'Keystore',
+        'filesDir',
+        'noBackupFilesDir',
+        'getDatabasePath',
+        'startForegroundService',
+        'startService',
+        'startActivity',
+        'moveSharedPreferencesFrom',
+        'OpsNotifications.last',
+        'OpsNotifications.ensure',
+        'createNotificationChannel',
+      ]) {
+        expect(b, isNot(contains(no)), reason: no);
+      }
+    });
+
+    test('말하는 때 — 아직 잠겨 있고 · 표시가 켜져 있고 · 문구와 채널이 있을 때만(넷 다 말하기 앞에서 막는다)', () {
+      final String tell = _between(b, 'fun tell(', '\n}\nfun clear');
+      final int say = tell.indexOf('nm.notify(');
+      expect(say, greaterThan(0));
+      for (final String stop in <String>[
+        'if (ctx.getSystemService(UserManager::class.java).isUserUnlocked) '
+            'return',
+        'if (!p.getBoolean(ON, false)) return',
+        'p.getString(TEXT, null) ?: return',
+        'if (nm.getNotificationChannel(OpsNotifications.P0) == null) '
+            'return',
+      ]) {
+        final int at = tell.indexOf(stop);
+        expect(at, greaterThanOrEqualTo(0), reason: stop);
+        expect(at, lessThan(say), reason: stop);
+      }
+      expect(tell, contains('.setContentText(text)'));
+      // 상시 채널이면 잠금 화면에서 숨는다 → 긴급 채널 · 이 알림만 소리 · 진동 0.
+      expect(tell, contains('Notification.Builder(ctx, OpsNotifications.P0)'));
+      expect(b, isNot(contains('OpsNotifications.STATUS')));
+      expect(
+        tell,
+        contains(
+          '.setGroup(QUIET)\n'
+          '.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)',
+        ),
+      );
+      expect(tell, isNot(contains('setGroupSummary')));
+      expect(b, contains('private const val NOTICE_ID = 2'));
+    });
+
+    test('표시 — 상시 알림을 띄우면 켬 · 온보딩 미완과 은퇴는 끔(앞 조건 없이) · 서비스를 깨우면 걷는다', () {
+      expect(
+        _between(c, '"postFgs" ->', '"clearFgs" ->'),
+        contains('LockedBoot.mark(ctx, true)'),
+      );
+      expect(c, contains('"clearFgs" -> {\nLockedBoot.mark(ctx, false)\n'));
+      expect(c, contains('"stopService" -> {\nLockedBoot.mark(ctx, false)\n'));
+      expect('LockedBoot.mark('.allMatches(c), hasLength(3));
+      expect(
+        _code(_read('$_kt/ops/EngineService.kt')),
+        contains(
+          'internal fun wake(ctx: Context, w: Wake) {\nLockedBoot.clear(ctx)\n',
+        ),
+      );
+    });
+
+    test('문구 — Dart 가 준 고정 글자 그대로 · 숫자(금액 · 계좌) 0', () {
+      expect(
+        c,
+        contains(
+          'call.argument<String>("lockedBoot")'
+          '?.let { LockedBoot.remember(ctx, it) }',
+        ),
+      );
+      expect(kLockedBootNotice, startsWith('잠금을 한 번 풀어 주세요.'));
+      expect(kLockedBootNotice, isNot(matches(RegExp('[0-9]'))));
+    });
   });
 
   test('🔴 미결 237 — appBuild 응답 키 = Dart 가 읽는 키(버전 이름 · 코드 · 마지막 설치 시각)', () {
