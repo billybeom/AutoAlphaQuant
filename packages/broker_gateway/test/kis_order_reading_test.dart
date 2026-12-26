@@ -110,11 +110,14 @@ class _Account {
         environment: KisEnvironment.mock,
         gate: KisRateGate(Duration.zero, sleep: (Duration d) async {}),
       ),
-      now: () => _intraday,
+      now: () => now,
     );
   }
 
   final String acceptedOdno;
+
+  /// 브로커의 시계 — [sync] 가 장중 · 마감 뒤로 옮긴다.
+  DateTime now = _intraday;
   List<List<Map<String, Object?>>> pages;
   late final KisOrderBroker broker;
   final FakeOrderLedger ledger = FakeOrderLedger();
@@ -199,14 +202,17 @@ class _Account {
     return no;
   }
 
-  Future<FillSyncReport> sync({bool dayEnd = true}) => runFillSync(
-    ledger: ledger,
-    brokers: <String, OrderBroker>{'pension': broker},
-    tradeDate: _day,
-    nowUtc: dayEnd ? _afterClose : _intraday,
-    dayEnd: dayEnd,
-    costs: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
-  );
+  Future<FillSyncReport> sync({bool dayEnd = true}) {
+    now = dayEnd ? _afterClose : _intraday;
+    return runFillSync(
+      ledger: ledger,
+      brokers: <String, OrderBroker>{'pension': broker},
+      tradeDate: _day,
+      nowUtc: now,
+      dayEnd: dayEnd,
+      costs: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
+    );
+  }
 
   /// 장부의 주문 상태.
   IntentStatus get status => ledger.records.values.single.status;
@@ -499,6 +505,74 @@ void main() {
       expect(await a.reordered(), 0);
     });
 
+    test('장중에는 추측으로 닫지 않는다 — 취소가 접수만 된 때일 수 있고, 그 뒤 체결되면 산 것으로 적는다', () async {
+      for (final String? cell in <String?>[null, '', 'abc', '-1', '0']) {
+        for (final (int filled, List<Map<String, Object?>> cancels)
+            in <(int, List<Map<String, Object?>>)>[
+              (0, <Map<String, Object?>>[_cancelOf(no)]),
+              (4, <Map<String, Object?>>[_cancelOf(no, qty: 6)]),
+              (0, const <Map<String, Object?>>[]),
+              (4, const <Map<String, Object?>>[]),
+            ]) {
+          final String why = '칸 $cell · 체결 $filled · 취소 행 ${cancels.length}';
+          final _Account a = _Account(
+            rows: <Map<String, Object?>>[
+              ...cancels,
+              _order(no, filled: filled, cell: cell),
+            ],
+          );
+          await a.buy();
+          await a.sync(dayEnd: false);
+          expect(
+            a.status,
+            filled == 0 ? IntentStatus.submitted : IntentStatus.partial,
+            reason: why,
+          );
+          a.pages = <List<Map<String, Object?>>>[
+            <Map<String, Object?>>[
+              ...cancels,
+              _order(no, filled: 10, cell: cell),
+            ],
+          ];
+          await a.sync();
+          expect(a.status, IntentStatus.filled, reason: why);
+          expect(a.held, 10, reason: why);
+        }
+      }
+    });
+
+    test('장중이라도 취소 확인 수량이 적혀 왔으면 바로 취소로 적는다', () async {
+      final _Account a = _Account(
+        rows: <Map<String, Object?>>[
+          _cancelOf(no),
+          _order(no, cell: '10'),
+        ],
+      );
+      await a.buy();
+      await a.sync(dayEnd: false);
+      expect(a.status, IntentStatus.cancelled);
+    });
+
+    test('추측은 일 마감 확인 시각(15:40)부터다 — 지난 날의 주문을 늦게 마감해도 같다', () async {
+      final _Account a = _Account(
+        rows: <Map<String, Object?>>[
+          _cancelOf(no),
+          _order(no, cell: ''),
+        ],
+      );
+      for (final (DateTime at, int cancelled) in <(DateTime, int)>[
+        (DateTime.utc(2026, 11, 1, 23), 0), // 08:00 KST
+        (DateTime.utc(2026, 11, 2, 6, 39, 59), 0),
+        (DateTime.utc(2026, 11, 2, 6, 40), 10),
+        (DateTime.utc(2026, 11, 2, 22), 10), // 다음 날 07:00 KST
+        (DateTime.utc(2026, 11, 9, 1), 10),
+      ]) {
+        a.now = at;
+        final DailyFillRow row = (await a.broker.dailyFills(_day)).last;
+        expect(row.cancelConfirmedQty, cancelled, reason: '$at');
+      }
+    });
+
     test('나눠서 취소한 주문 — 취소된 몫만 빼고 다시 낸다', () async {
       for (final (String name, List<Map<String, Object?>> cancels, int again)
           in <(String, List<Map<String, Object?>>, int)>[
@@ -539,7 +613,7 @@ void main() {
     test('취소 행 자신의 취소 확인 수량은 셈하지 않는다', () {
       final KisFillRow row = parseKisFillRows(<Map<String, Object?>>[
         <String, Object?>{..._cancelOf(no), 'cncl_cfrm_qty': ''},
-      ]).single;
+      ], dayOver: true).single;
       expect(row.row.isCancelRow, isTrue);
       expect(row.row.cancelConfirmedQty, 0);
     });
@@ -632,8 +706,11 @@ void main() {
         final List<Map<String, Object?>> raw = _rowsOf(name);
         expect(raw, isNotEmpty);
         final _Account a = _Account(rows: raw);
-        final List<KisFillRow> rows = await a.broker.fillRows(_day);
-        expect(rows.map(now), raw.map(before));
+        for (final DateTime at in <DateTime>[_intraday, _afterClose]) {
+          a.now = at;
+          final List<KisFillRow> rows = await a.broker.fillRows(_day);
+          expect(rows.map(now), raw.map(before), reason: '$at');
+        }
       });
     }
   });
