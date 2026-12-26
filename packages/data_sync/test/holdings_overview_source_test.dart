@@ -425,6 +425,11 @@ void main() {
       accountLabels: _labels,
       hasBody: (String _) => false,
     );
+    Map<String, Decimal>? amounts(SqliteHoldingsOverviewSource s) =>
+        s.accountCashTexts()?.map(
+          (String alias, String won) =>
+              MapEntry<String, Decimal>(alias, Decimal.parse(won)),
+        );
     (String, Decimal) now() {
       final HoldingsOverviewFacts f = liveSrc().facts(needCash: true);
       return (f.closeDate.yyyyMmDd, f.cashKrw);
@@ -437,6 +442,7 @@ void main() {
       String kind = 'DEPOSIT',
       String currency = 'KRW',
       String? note,
+      String account = 'general',
     }) => live.execute(
       'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -448,7 +454,7 @@ void main() {
         kind,
         note,
         _t0.toIso8601String(),
-        'general',
+        account,
       ],
     );
     void close(String day, double won) => live.execute(
@@ -561,6 +567,39 @@ void main() {
       expect(now(), ('2026-08-28', Decimal.fromInt(19990000)));
       cash('usd', '2026-08-31', 100, currency: 'USD');
       expect(now, unknown, reason: '원화 아닌 줄');
+    });
+
+    test(
+      '🔴 R432(미결 577) 계좌마다의 현금 = 그 계좌 입출금 + 그 계좌 체결 — 적지 않은 돈은 어느 계좌 것도 아니다',
+      () {
+        cash('o1', '2026-08-26', 8400000, account: 'pension');
+        cash('o2', '2026-08-26', 11600000);
+        fill('a', '2026-08-27', 'BUY', 10, 100000);
+        // 300만 원은 아직 등록하지 않은 입금이다(어느 계좌 돈인지 장부가 모른다).
+        close('2026-08-27', 21999990);
+        expect(now(), ('2026-08-27', Decimal.fromInt(21999990)));
+        expect(amounts(liveSrc()), <String, Decimal>{
+          'pension': Decimal.fromInt(7399990),
+          'general': Decimal.fromInt(11600000),
+        });
+        // 주말에 등록해 다음 거래일 날짜로 적힌 돈도 이미 그 계좌 몫이다.
+        cash('next', '2026-09-01', 500000, account: 'pension');
+        expect(amounts(liveSrc())!['pension'], Decimal.fromInt(7899990));
+      },
+    );
+
+    test('🔴 R432 계좌를 모르는 줄이 하나라도 있으면 계좌마다의 현금을 말하지 않는다', () {
+      opened();
+      close('2026-08-27', 20000000);
+      expect(amounts(liveSrc()), isNotNull);
+      live.execute(
+        'INSERT INTO executions (execution_id, broker_order_no, executed_at, quantity, price, fill_origin, '
+        'fill_kind, trade_date, symbol, side, account_alias, strategy_id, market, decision_id) VALUES '
+        "('m', NULL, ?, 1, 10000, 'MANUAL', 'ORIGINAL', '2026-08-27', '133690', 'BUY', 'pension', 'P0S_B', "
+        "'KR', 'dm')",
+        <Object?>[_t0.toIso8601String()],
+      );
+      expect(amounts(liveSrc()), isNull);
     });
 
     test('마감 평가가 쓰이면 화면이 다시 읽는다', () {

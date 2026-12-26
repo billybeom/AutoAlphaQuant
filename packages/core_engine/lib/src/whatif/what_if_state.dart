@@ -65,6 +65,7 @@ class WhatIfState {
     this.monthEnd,
     this.krCalendar,
     this.cashCloses,
+    this.accountCash = const <String, Decimal>{},
   });
 
   /// 입력 기준 거래일(그날 종가로 계산한다).
@@ -107,13 +108,23 @@ class WhatIfState {
   /// 🆕 R416(미결 540) — 마감 평가 자취(실전 · 브로커 모의). null = 앱 안 모의 — 등록하기 전의 돈은 장부에 없다.
   final CashCloseTrail? cashCloses;
 
-  /// 🆕 R416(미결 540) — 입금 [amount] 을 넣기 전의 상태: 그 돈이 이미 계좌에 들어와 평가의 현금(슬리브 C)에 담겨 있으면 그만큼 뺀다.
+  /// 🆕 R432(미결 577) — 계좌 별칭 → 장부가 아는 그 계좌의 현금(원 · POT 현금은 이미 A 몫이라 뺀 값). 빈 맵 = 옮길 것이 없다 ·
+  /// null = 모른다(어느 계좌 것인지 가를 수 없는 줄이 장부에 있다 — 배분은 옛 뜻대로 하고 계획이 그렇게 말한다).
+  final Map<String, Decimal>? accountCash;
+
+  /// 입금 [amount] 을 나눌 때 보는 상태 — 바뀌는 것은 입금 배분의 입력([sleeveValues])뿐이고 합은 [amount] 몫 말고는 그대로다.
+  /// 리밸런싱 초안([monthEnd])은 계좌에 있는 돈을 그대로 본다(노는 돈 = C · 미결 506).
   ///
-  /// 🔴 빼지 않으면 배분이 그 돈을 «현재 평가»와 «입금액»으로 두 번 세어 연금 · 일반 계좌 몫이 틀어진다(돈을 넣고 다음 날 다시 미리볼 때).
-  /// 바뀌는 것은 입금 배분의 입력([sleeveValues])뿐이다 — 리밸런싱 초안([monthEnd])은 계좌에 있는 돈을 그대로 본다.
+  /// 🆕 R416(미결 540) — 그 돈이 이미 계좌에 들어와 평가의 현금(슬리브 C)에 담겨 있으면 그만큼 뺀다. 🔴 빼지 않으면 배분이 그 돈을
+  /// «현재 평가»와 «입금액»으로 두 번 세어 연금 · 일반 계좌 몫이 틀어진다(돈을 넣고 다음 날 다시 미리볼 때).
+  /// 🆕 R432(미결 577 · R431 OD1) — 연금 계좌에서 노는 돈은 B, ISA 에서 노는 돈은 A 로 옮겨 센다. 🔴 주문은 계좌마다 그 계좌의 현금
+  /// 안에서만 사므로 그 돈은 이미 그 슬리브 몫이다 — C 로 두면 B 가 늘 모자라 보여 입금이 거의 전부 연금저축으로 간다.
   WhatIfState beforeDeposit(Decimal amount) {
     final Decimal held = cashCloses?.heldOf(amount) ?? Decimal.zero;
-    if (held == Decimal.zero) return this;
+    final (Decimal toB, Decimal toA) = _idleCash(held);
+    if (held == Decimal.zero && toB == Decimal.zero && toA == Decimal.zero) {
+      return this;
+    }
     return WhatIfState(
       asOfTradeDate: asOfTradeDate,
       configHash: configHash,
@@ -125,14 +136,42 @@ class WhatIfState {
       source: source,
       sleeveValues: <SleeveId, Decimal>{
         for (final MapEntry<SleeveId, Decimal> e in sleeveValues.entries)
-          e.key: e.key == SleeveId.c ? e.value - held : e.value,
+          e.key: switch (e.key) {
+            SleeveId.a => e.value + toA,
+            SleeveId.b => e.value + toB,
+            SleeveId.c => e.value - held - toB - toA,
+            _ => e.value,
+          },
       },
       prices: prices,
       unknownSymbols: unknownSymbols,
       monthEnd: monthEnd,
       krCalendar: krCalendar,
       cashCloses: cashCloses,
+      // 이미 옮겼다 — 다시 불러도 두 번 옮기지 않는다(모름은 모름으로 남는다).
+      accountCash: accountCash == null ? null : const <String, Decimal>{},
     );
+  }
+
+  /// (B 로 셀 연금 계좌의 노는 돈, A 로 셀 ISA 의 노는 돈) — [held] = 아직 등록 안 한 이번 입금(어느 계좌 것도 아니다).
+  ///
+  /// 🔴 실제 원화보다 많이 옮기지 않는다(장부가 모르는 출금) — 연금 먼저, 남은 만큼만 ISA. 계좌 역할이 겹치면 그 몫은 0(누구 돈인지 모른다).
+  (Decimal, Decimal) _idleCash(Decimal held) {
+    final Map<String, Decimal>? cash = accountCash;
+    if (cash == null || cash.isEmpty) return (Decimal.zero, Decimal.zero);
+    Decimal left =
+        (monthEnd?.krwCash ?? sleeveValues[SleeveId.c] ?? Decimal.zero) - held;
+    Decimal take(String? alias) {
+      final Decimal idle = cash[alias] ?? Decimal.zero;
+      final Decimal won = idle < left ? idle : left;
+      if (won <= Decimal.zero) return Decimal.zero;
+      left -= won;
+      return won;
+    }
+
+    final String? pension = accounts.pensionAlias;
+    final Decimal toB = take(pension == accounts.generalAlias ? null : pension);
+    return (toB, take(accounts.isaAlias));
   }
 
   /// [flagId] 플래그가 켜져 있으면 그 플래그.

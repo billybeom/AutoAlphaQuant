@@ -6,6 +6,7 @@
 //    모은 장부를 그대로 쓴다(세 화면 + 미리보기 = 한 장부).
 // 🔴 슬리브 평가액 = 미리보기 비중과 같은 회계 셈([accountingSleeveValuesOf] — A = POT 포함 · C = 원화 현금 · 채권 · 금 ·
 //    재분류 파킹).
+//    🆕 R432(미결 577) 계좌마다의 현금은 따로 싣는다 — 입금을 나눌 때만 쓴다(`WhatIfState.beforeDeposit`).
 // 🔴 기준일 = 장부 기준일(보유 종목 마지막 원가 종가의 가장 이른 날) · 지정가 기준 = 그날 원가 종가.
 
 import 'package:decimal/decimal.dart';
@@ -26,6 +27,7 @@ import 'what_if_state.dart';
 
 /// 원장 사실 → 미리보기 상태 — [facts] = 보유 현황 장부(현금 포함) · [pensionOutsideText] = 시스템 밖 연금 납입 신고(원 · 글자).
 /// 귀속 · 종가 · 현금 실패 = `MonthEndInputError`(Future 에러 = «계산을 못 했다»).
+/// 🆕 R432 [accountCashTexts] = 계좌 별칭 → 그 계좌의 현금(원 · 글자) · null = 모른다 · [potAlias] = POT 이 서는 계좌(그 현금은 이미 A 몫).
 WhatIfState whatIfStateFromLedger({
   required HoldingsOverviewFacts facts,
   required Iterable<LedgerCashRow> pensionRows,
@@ -42,6 +44,8 @@ WhatIfState whatIfStateFromLedger({
   String pensionOutsideText = '0',
   Set<String> unknownSymbols = const <String>{},
   CashCloseTrail? cashCloses,
+  required Map<String, String>? accountCashTexts,
+  required String? potAlias,
 }) {
   final Decimal? outside = Decimal.tryParse(pensionOutsideText);
   if (outside == null || outside < Decimal.zero) {
@@ -89,5 +93,17 @@ WhatIfState whatIfStateFromLedger({
     monthEnd: st,
     krCalendar: krCalendar,
     cashCloses: cashCloses,
+    accountCash: accountCashTexts == null
+        ? null
+        : <String, Decimal>{
+            for (final MapEntry<String, String> e in accountCashTexts.entries)
+              e.key:
+                  _won(e.value) -
+                  (e.key == potAlias ? facts.potCash : Decimal.zero),
+          },
   );
 }
+
+Decimal _won(String text) =>
+    Decimal.tryParse(text) ??
+    (throw ArgumentError.value(text, 'accountCashTexts'));

@@ -13,6 +13,8 @@
 // 🔴 🆕 R421(미결 555) — 계좌: A 몫 = ISA(`WhatIfAccounts.isaAlias` · 따로 없으면 일반) · B 몫 = 연금저축 · C 몫과 원화 대기 = 일반.
 //    등록이 원장에 적는 계좌([depositAccountSplit])와 같은 별칭이다 — 화면이 말한 계좌에 그대로 적힌다.
 //    🆕 R425(미결 557) 화면에 그릴 이름은 `accountLabel`(`WhatIfAccounts.labels`)로 따로 싣는다 — 별칭은 바뀌지 않는다.
+// 🔴 🆕 R432(미결 577) — «현재 평가»의 B 에는 연금저축에서, A 에는 ISA 에서 노는 돈이 들어 있다(`WhatIfState.beforeDeposit` · 입금 배분만).
+//    계좌마다의 현금을 모르면 옛 뜻(노는 돈 = C)대로 나누고 경고 한 줄로 말한다 — 막지 않는다(그 줄이 있는 한 풀 길이 없다).
 // 🔴 계획 id · 계산 시각은 받는다 — 스냅샷 저장·조회·만료 재판정은 E7a2-3 몫이다.
 
 import 'package:decimal/decimal.dart';
@@ -40,6 +42,8 @@ abstract final class DepositPlanTexts {
   static const String suggestionIsaAndGeneral =
       '이번 입금은 ISA와 일반 계좌로 나누어 넣도록 제안합니다.';
   static const String pending = '직전 주문 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.';
+  static const String idleCashUnknown =
+      '계좌마다 남은 현금을 장부에서 알 수 없어, 연금저축과 ISA에 이미 있는 돈을 세지 않고 나눴습니다. 넣기 전에 계좌별 금액을 확인하세요.';
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
   static const String reasonLink = 'handbook://plan/deposit';
@@ -236,6 +240,7 @@ DepositPlan buildDepositPlan(
     previewNotice: DepositPlanTexts.previewNotice,
     warningLines: <String>[
       ...gate.warningLines,
+      if (s.accountCash == null) DepositPlanTexts.idleCashUnknown,
       if (quotaBlocksB) DepositPlanTexts.quotaExhausted,
     ],
     registerBlockedText: gate.registerBlockedText,

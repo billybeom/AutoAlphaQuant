@@ -53,6 +53,7 @@ import 'package:core_engine/core_engine.dart'
         BiometricOutcome,
         DailyQuoteFeed,
         DepositAccountAmount,
+        DepositPlanSnapshot,
         ExchangeCalendar,
         LeaseVerdict,
         LiveObservationConfig,
@@ -1007,6 +1008,24 @@ class _Phone {
     return cash;
   }
 
+  /// [plan] 대로 돈을 넣은 뒤 증권사 계좌마다의 평가액(예수금 + 보유 × 계획이 쓴 종가 + 그 계좌에 넣으라는 돈).
+  Map<String, Decimal> accountsAfter(DepositPlan plan) {
+    final DepositPlanSnapshot saved = SqlitePlanSnapshotStore(live)
+        .readSnapshot(plan.planId)!;
+    final Map<String?, Decimal> paid = <String?, Decimal>{
+      for (final DepositAccountAmount s in depositAccountSplit(saved))
+        s.accountAlias: s.amount,
+    };
+    return <String, Decimal>{
+      for (final _KisAccount a in kis.accounts)
+        a.name: <Decimal>[
+          paid[a.name] ?? Decimal.zero,
+          for (final MapEntry<String, int> h in a.holdings.entries)
+            saved.inputs.prices[h.key]! * Decimal.fromInt(h.value),
+        ].fold(Decimal.fromInt(a.cash), (Decimal x, Decimal y) => x + y),
+    };
+  }
+
   /// 증권사 계좌들의 예수금 합.
   Decimal get brokerCash => Decimal.fromInt(
     kis.accounts.fold(0, (int a, _KisAccount b) => a + b.cash),
@@ -1423,6 +1442,40 @@ void main() {
     },
     timeout: Timeout.none,
   );
+
+  test('🔴 첫 매수 뒤 추가 입금 — 계좌마다 이미 있는 돈까지 세어, 넣고 나면 세 계좌가 목표 비중이 된다(미결 577)', () async {
+    final _Phone p = await launched();
+    await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+    expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    // 계좌 하나 = 슬리브 하나(ISA = A · 연금저축 = B · 일반 = C) — 원장이 적은 수수료 몇백 원까지는 다를 수 있다.
+    void balanced(DepositPlan plan) {
+      final Map<String, Decimal> after = p.accountsAfter(plan);
+      final Decimal total = after.values.reduce(
+        (Decimal a, Decimal b) => a + b,
+      );
+      for (final (String alias, String weight) in <(String, String)>[
+        ('isa', '0.20'),
+        ('pension', '0.42'),
+        ('general', '0.38'),
+      ]) {
+        expect(
+          (after[alias]! - total * Decimal.parse(weight)).abs() <
+              Decimal.fromInt(2000),
+          isTrue,
+          reason: '${plan.depositAmount} $alias: $after',
+        );
+      }
+    }
+
+    for (final int krw in <int>[90000, 5000000, 10000000]) {
+      balanced(await p.previewDeposit(krw));
+    }
+    // 넣고 등록한 돈도 그 계좌 몫으로 센다 — 이어서 넣어도 한 계좌로 몰리지 않는다.
+    final DepositPlan first = await p.previewDeposit(5000000);
+    p.payIn(first);
+    expect((await p.registerDeposit(first)).state, CommandState.executed);
+    balanced(await p.previewDeposit(5000000));
+  }, timeout: Timeout.none);
 
   test('🔴 주문이 바로 체결돼도 그 자리의 대사가 거래를 멈추지 않는다(미결 501 ⓐ)', () async {
     final _Phone p = await launched();
