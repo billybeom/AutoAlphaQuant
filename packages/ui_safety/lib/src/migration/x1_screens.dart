@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/action_button.dart';
 import '../common/level_look.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
@@ -223,12 +224,15 @@ mixin _X1Runner<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                   runSpacing: 4,
                   children: <Widget>[
                     for (final SafetyActionCall a in row.actions)
-                      OutlinedButton(
+                      safetyActionButton(
                         key: Key('$key-act-${a.id.wire}'),
+                        forward:
+                            a.id == SafetyActionId.x1PlanStep ||
+                            a.id == SafetyActionId.x1RecoveryStep,
                         onPressed: pending.contains(key)
                             ? null
                             : () => runCall(key, a),
-                        child: Text(a.label),
+                        label: a.label,
                       ),
                   ],
                 ),

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/action_button.dart';
 import '../common/level_look.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 
@@ -311,10 +312,13 @@ class _StepRow extends StatelessWidget {
                   children: <Widget>[
                     for (final (int j, SettingsActionCall a)
                         in row.actions.indexed)
-                      OutlinedButton(
+                      safetyActionButton(
                         key: Key('m511-act-$index-$j'),
+                        forward:
+                            a.id == SettingsActionId.handoverSessionStart ||
+                            a.id == SettingsActionId.handoverCommit,
                         onPressed: busy ? null : () => onRun(a),
-                        child: Text(a.label),
+                        label: a.label,
                       ),
                   ],
                 ),

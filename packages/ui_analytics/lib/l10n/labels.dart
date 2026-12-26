@@ -2,6 +2,8 @@
 
 abstract final class AnalyticsLabels {
   static const String retryButton = '다시 시도';
+  static const String readFailedTitle = '값을 읽지 못했습니다.';
+  static const String readFailedBody = '잠시 뒤 다시 시도하세요.';
   static const String staleBannerTitle = '오래된 데이터';
   static const String detailButton = '자세히';
   static const String actionViewButton = '조치 보기';
