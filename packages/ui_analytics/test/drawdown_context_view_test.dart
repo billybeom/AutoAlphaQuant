@@ -255,7 +255,11 @@ void main() {
         notYet ? findsOneWidget : findsNothing,
       );
       expect(
-        find.text(AnalyticsLabels.retryButton),
+        find.widgetWithText(FilledButton, AnalyticsLabels.retryButton),
+        notYet ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(AnalyticsLabels.readFailedTitle),
         notYet ? findsNothing : findsOneWidget,
       );
       expect(

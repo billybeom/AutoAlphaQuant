@@ -15,6 +15,7 @@ import 'package:flutter/services.dart' show Clipboard;
 
 import '../app/secure_screen.dart' show SecureScope, SecureScreen;
 import 'secret_handoff.dart';
+import 'secret_paste_row.dart';
 
 /// 🔴 이 위젯의 글자(조립 앱 몫 — 계약 VM 밖의 플랫폼 칸).
 abstract final class SecretLabels {
@@ -211,57 +212,28 @@ class _KisKeySetFieldState extends State<KisKeySetField>
     KisPasteField.account => SecretLabels.account,
   };
 
-  Widget _row(BuildContext context, KisPasteField f) {
-    final String? note = _notes[f];
-    return Padding(
-      key: Key('m4-secret-${f.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(_label(f)),
-                    Text(
-                      _shown(f),
-                      key: Key('m4-secret-${f.name}-shown'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                key: Key('m4-secret-${f.name}-paste'),
-                onPressed: () => _paste(f),
-                child: const Text(SecretLabels.paste),
-              ),
-            ],
-          ),
-          if (note != null)
-            Text(
-              note,
-              key: Key('m4-secret-${f.name}-note'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
+  Widget _row(KisPasteField f) {
+    final String shown = _shown(f);
+    return SecretPasteRow(
+      id: 'm4-secret-${f.name}',
+      label: _label(f),
+      shown: shown,
+      filled: shown != SecretLabels.empty,
+      note: _notes[f],
+      pasteLabel: SecretLabels.paste,
+      onPaste: () => _paste(f),
     );
   }
 
   @override
   Widget build(BuildContext context) => SecureScope(
     screen: widget.secure,
-    child: Column(
+    child: SecretPasteGroup(
       key: Key('m4-secret-${widget.set.wire}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (final KisPasteField f in KisPasteField.values) _row(context, f),
-        const Text(SecretLabels.guide),
+      rows: <Widget>[
+        for (final KisPasteField f in KisPasteField.values) _row(f),
       ],
+      guide: SecretLabels.guide,
     ),
   );
 }

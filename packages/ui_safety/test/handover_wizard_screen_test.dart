@@ -122,7 +122,10 @@ List<String> _cards(WidgetTester t) => <String>[
     (e.widget.key! as ValueKey<String>).value,
 ];
 
-Finder _actButtons() => find.byType(OutlinedButton);
+/// 동작 단추 전부(진한 것 · 옅은 것) — 링크(글자 단추)는 빼고 센다.
+Finder _actButtons() => find.byWidgetPredicate(
+  (Widget w) => w is ButtonStyleButton && w is! TextButton,
+);
 
 /// 픽스처에서 `actions` 가 있는 첫 행의 (행 번호, 동작).
 (int, List<SettingsActionCall>) _firstActionRow(HandoverWizardVm vm) {
@@ -254,7 +257,7 @@ void main() {
     await _show(t, repo, vm);
     expect(find.byKey(const Key('m511-headline')), findsOneWidget);
     expect(find.byType(Card), findsNothing);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(_actButtons(), findsNothing);
     expect(find.byType(TextButton), findsNothing);
   });
 
@@ -356,6 +359,28 @@ void main() {
     expect(actions.runs.single.$1, SettingsActionId.handoverSessionCancel);
   });
 
+  testWidgets('확정만 진하고 취소는 옅다 · 모의 기록 고르기 둘은 같은 무게', (WidgetTester t) async {
+    final (_Repo repo, _) = await _pump(t, actions: _Actions());
+    Future<List<Type>> looks(String path) async {
+      final HandoverWizardVm vm = _vm(path);
+      await _show(t, repo, vm);
+      final (int i, List<SettingsActionCall> calls) = _firstActionRow(vm);
+      return <Type>[
+        for (int j = 0; j < calls.length; j++)
+          t.widget(find.byKey(Key('m511-act-$i-$j'))).runtimeType,
+      ];
+    }
+
+    expect(await looks(FixturePaths.m5HandoverWizardCommitReady), <Type>[
+      FilledButton,
+      OutlinedButton,
+    ]);
+    expect(await looks(FixturePaths.m5HandoverWizardFatePending), <Type>[
+      OutlinedButton,
+      OutlinedButton,
+    ]);
+  });
+
   testWidgets('🔴 도는 동안 모든 버튼 비활성 · 두 번 눌러도 run 1회', (WidgetTester t) async {
     final Completer<void> hold = Completer<void>();
     final _Actions actions = _Actions(hold: hold);
@@ -365,11 +390,14 @@ void main() {
     final (int i, _) = _firstActionRow(vm);
     await t.tap(find.byKey(Key('m511-act-$i-0')));
     await t.pump();
-    final List<OutlinedButton> buttons = t
-        .widgetList<OutlinedButton>(_actButtons())
+    final List<ButtonStyleButton> buttons = t
+        .widgetList<ButtonStyleButton>(_actButtons())
         .toList();
     expect(buttons, hasLength(2));
-    expect(buttons.where((OutlinedButton b) => b.onPressed != null), isEmpty);
+    expect(
+      buttons.where((ButtonStyleButton b) => b.onPressed != null),
+      isEmpty,
+    );
     await t.tap(find.byKey(Key('m511-act-$i-0')), warnIfMissed: false);
     await t.tap(find.byKey(Key('m511-act-$i-1')), warnIfMissed: false);
     await t.pump();
@@ -380,8 +408,8 @@ void main() {
     expect(actions.runs, hasLength(1));
     expect(
       t
-          .widgetList<OutlinedButton>(_actButtons())
-          .where((OutlinedButton b) => b.onPressed == null),
+          .widgetList<ButtonStyleButton>(_actButtons())
+          .where((ButtonStyleButton b) => b.onPressed == null),
       isEmpty,
     );
   });

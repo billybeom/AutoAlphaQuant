@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
+import '../widgets/analytics_error_view.dart';
 import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
 import '../widgets/stale_banner.dart';
@@ -28,7 +29,7 @@ class MonthlyReportScreen extends ConsumerWidget {
     return reportAsync.when(
       loading: _buildSkeletonLoader,
       error: (err, stack) =>
-          _buildErrorState(context, ref, reportAsync.valueOrNull?.asOf.label),
+          _buildErrorState(ref, reportAsync.valueOrNull?.asOf.label),
       data: (report) => _buildContent(context, ref, report, activeFlags),
     );
   }
@@ -53,32 +54,14 @@ class MonthlyReportScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildErrorState(
-    BuildContext context,
-    WidgetRef ref,
-    String? lastAsOfLabel,
-  ) {
+  Widget _buildErrorState(WidgetRef ref, String? lastAsOfLabel) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (lastAsOfLabel != null) ...[
-            Text(lastAsOfLabel, style: analyticsQuietStyle(context)),
-            const SizedBox(height: 8),
-          ],
-          Icon(
-            Icons.error_outline,
-            size: 36,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () {
-              ref.invalidate(monthlyReportProvider(yyyyMm));
-            },
-            child: const Text(AnalyticsLabels.retryButton),
-          ),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: AnalyticsErrorView(
+          lastAsOfLabel: lastAsOfLabel,
+          onRetry: () => ref.invalidate(monthlyReportProvider(yyyyMm)),
+        ),
       ),
     );
   }

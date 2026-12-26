@@ -414,6 +414,7 @@ export 'src/mode/sim_to_auto_switch.dart'
         kSimToAutoCommitUnknown,
         kSimToAutoWatchdogPrepareFailed,
         kSimToAutoWatchdogPrepareFailedHeadline,
+        pauseLeftoverSimChecks,
         pendingOldModePauses,
         repairOldModePauses,
         runSimToAutoSwitch;
