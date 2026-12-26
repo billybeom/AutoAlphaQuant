@@ -23,43 +23,39 @@ class StaleBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final bgColor = colorScheme.tertiaryContainer;
-    final fgColor = colorScheme.onTertiaryContainer;
+    final ThemeData th = Theme.of(context);
+    final Color ink = th.colorScheme.onTertiaryContainer;
+    final String? staleLabel = asOf.staleLabel;
 
-    return Container(
-      width: double.infinity,
-      color: bgColor,
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber_rounded, color: fgColor, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AnalyticsLabels.staleBannerTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: fgColor,
-                  ),
-                ),
-                if (asOf.staleLabel != null && asOf.staleLabel!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
+    return Card(
+      color: th.colorScheme.tertiaryContainer,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.warning_amber_rounded, color: ink, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    asOf.staleLabel!,
-                    style: TextStyle(fontSize: 12, color: fgColor),
+                    AnalyticsLabels.staleBannerTitle,
+                    style: th.textTheme.titleSmall?.copyWith(color: ink),
                   ),
+                  if (staleLabel != null && staleLabel.isNotEmpty)
+                    Text(
+                      staleLabel,
+                      style: th.textTheme.bodySmall?.copyWith(color: ink),
+                    ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_error_view.dart';
+import '../widgets/analytics_rows_card.dart';
 import '../widgets/analytics_skeleton.dart';
 import '../widgets/analytics_text.dart';
 import '../widgets/safety_block_banner.dart';
@@ -382,42 +383,45 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                 style: analyticsHeadStyle(context),
               ),
               const SizedBox(height: 8),
-              for (int i = 0; i < plan.allocations.length; i++) ...[
-                Column(
-                  key: Key('s74-allocation-$i'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 8,
+              AnalyticsRowsCard(
+                rows: [
+                  for (int i = 0; i < plan.allocations.length; i++)
+                    Column(
+                      key: Key('s74-allocation-$i'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          plan.allocations[i].label,
-                          style: analyticsTitleStyle(context),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              plan.allocations[i].label,
+                              style: analyticsTitleStyle(context),
+                            ),
+                            Text(
+                              plan.allocations[i].amountText,
+                              style: analyticsTitleStyle(context),
+                            ),
+                          ],
                         ),
-                        Text(
-                          plan.allocations[i].amountText,
-                          style: analyticsTitleStyle(context),
-                        ),
+                        if (plan.allocations[i].accountAlias != null)
+                          Text(
+                            plan.allocations[i].accountLabel ??
+                                plan.allocations[i].accountAlias!,
+                            key: Key('s74-allocation-$i-account'),
+                            style: analyticsQuietStyle(context),
+                          ),
+                        if (plan.allocations[i].routingReasonText != null)
+                          Text(
+                            plan.allocations[i].routingReasonText!,
+                            key: Key('s74-allocation-$i-reason'),
+                            style: analyticsQuietStyle(context),
+                          ),
                       ],
                     ),
-                    if (plan.allocations[i].accountAlias != null)
-                      Text(
-                        plan.allocations[i].accountLabel ??
-                            plan.allocations[i].accountAlias!,
-                        key: Key('s74-allocation-$i-account'),
-                        style: analyticsQuietStyle(context),
-                      ),
-                    if (plan.allocations[i].routingReasonText != null)
-                      Text(
-                        plan.allocations[i].routingReasonText!,
-                        key: Key('s74-allocation-$i-reason'),
-                        style: analyticsQuietStyle(context),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
+                ],
+              ),
+              const SizedBox(height: 8),
               if (plan.residualKrwCashText != null) ...[
                 Text(plan.residualKrwCashText!, key: const Key('s74-residual')),
                 const SizedBox(height: 8),
@@ -534,63 +538,65 @@ class _DepositPlannerScreenState extends ConsumerState<DepositPlannerScreen> {
                     key: const Key('s74-orders-empty'),
                   )
                 else
-                  for (int i = 0; i < plan.orderDrafts.length; i++) ...[
-                    Column(
-                      key: Key('s74-order-$i'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          plan.orderDrafts[i].symbolLabel,
-                          style: analyticsTitleStyle(context),
-                        ),
-                        Text(
-                          plan.orderDrafts[i].accountLabel ??
-                              plan.orderDrafts[i].accountAlias,
-                          style: analyticsQuietStyle(context),
-                        ),
-                        Wrap(
-                          spacing: 8,
+                  AnalyticsRowsCard(
+                    rows: [
+                      for (int i = 0; i < plan.orderDrafts.length; i++)
+                        Column(
+                          key: Key('s74-order-$i'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              plan.orderDrafts[i].sideLabel,
+                              plan.orderDrafts[i].symbolLabel,
                               style: analyticsTitleStyle(context),
                             ),
                             Text(
-                              plan.orderDrafts[i].quantityText,
-                              style: analyticsTitleStyle(context),
+                              plan.orderDrafts[i].accountLabel ??
+                                  plan.orderDrafts[i].accountAlias,
+                              style: analyticsQuietStyle(context),
                             ),
-                            if (plan.orderDrafts[i].limitPriceText != null)
-                              Text(
-                                plan.orderDrafts[i].limitPriceText!,
-                                key: Key('s74-order-$i-limit'),
-                                style: analyticsTitleStyle(context),
-                              ),
-                          ],
-                        ),
-                        if (plan.orderDrafts[i].pendingNoteText != null)
-                          Text(
-                            plan.orderDrafts[i].pendingNoteText!,
-                            key: Key('s74-order-$i-pending'),
-                            style: analyticsQuietStyle(context),
-                          ),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            for (final chip in plan.orderDrafts[i].reasons)
-                              Chip(
-                                label: Text(chip.label),
-                                backgroundColor: _chipToneColor(
-                                  context,
-                                  chip.tone,
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                Text(
+                                  plan.orderDrafts[i].sideLabel,
+                                  style: analyticsTitleStyle(context),
                                 ),
+                                Text(
+                                  plan.orderDrafts[i].quantityText,
+                                  style: analyticsTitleStyle(context),
+                                ),
+                                if (plan.orderDrafts[i].limitPriceText != null)
+                                  Text(
+                                    plan.orderDrafts[i].limitPriceText!,
+                                    key: Key('s74-order-$i-limit'),
+                                    style: analyticsTitleStyle(context),
+                                  ),
+                              ],
+                            ),
+                            if (plan.orderDrafts[i].pendingNoteText != null)
+                              Text(
+                                plan.orderDrafts[i].pendingNoteText!,
+                                key: Key('s74-order-$i-pending'),
+                                style: analyticsQuietStyle(context),
                               ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final chip in plan.orderDrafts[i].reasons)
+                                  Chip(
+                                    label: Text(chip.label),
+                                    backgroundColor: _chipToneColor(
+                                      context,
+                                      chip.tone,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                    ],
+                  ),
                 const SizedBox(height: 16),
                 Card(
                   key: const Key('s74-costs'),
