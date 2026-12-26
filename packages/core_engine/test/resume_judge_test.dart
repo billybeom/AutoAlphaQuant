@@ -126,7 +126,7 @@ void main() {
       );
     });
 
-    test('🔴 기한 뒤 = EXPIRED 만 · DONE 은 어떤 출발점에서도 거부', () {
+    test('🔴 기한 뒤 = EXPIRED · 재판정됨만(🆕 R434) · DONE 은 어떤 출발점에서도 거부', () {
       expect(
         _tr(
           PlannedWorkState.planned,
@@ -153,7 +153,6 @@ void main() {
       }
       for (final PlannedWorkState to in <PlannedWorkState>[
         PlannedWorkState.done,
-        PlannedWorkState.reevaluated,
         PlannedWorkState.superseded,
         PlannedWorkState.blocked,
       ]) {
@@ -163,14 +162,17 @@ void main() {
           reason: to.wire,
         );
       }
-      expect(
-        _tr(
-          PlannedWorkState.blocked,
-          PlannedWorkState.reevaluated,
-          due: '2026-11-19',
-        ),
-        PlannedWorkCodes.pastDue,
-      );
+      // 🆕 R434(미결 581) — 다시 판정한 결과는 «그대로 내는 것»이 아니다(04 §3-1 v2.42 ③).
+      for (final PlannedWorkState from in <PlannedWorkState>[
+        PlannedWorkState.planned,
+        PlannedWorkState.blocked,
+      ]) {
+        expect(
+          _tr(from, PlannedWorkState.reevaluated, due: '2026-11-19'),
+          isNull,
+          reason: from.wire,
+        );
+      }
     });
   });
 
@@ -206,6 +208,60 @@ void main() {
           ),
         ),
         want,
+      );
+    });
+
+    test('🆕 R434(미결 581) 🔴 계절 청산은 기한 뒤에도 닫지 않고 다시 판정한다 · 멈출 사유가 있으면 그대로 둔다 · 진입은 만료', () {
+      ResumeWorkItem seasonal(ResumeDirection dir, PlannedWorkState state) =>
+          _item(
+            kind: ResumeWorkKinds.seasonalWindow,
+            dir: dir,
+            sell: dir == ResumeDirection.defensive,
+            state: state,
+            due: '2026-11-19',
+          );
+      for (final PlannedWorkState s in <PlannedWorkState>[
+        PlannedWorkState.planned,
+        PlannedWorkState.blocked,
+      ]) {
+        final ResumeWorkItem exit = seasonal(ResumeDirection.defensive, s);
+        expect(exit.seasonalExit, isTrue);
+        for (final ResumeMode m in <ResumeMode>[
+          ResumeMode.normal,
+          ResumeMode.conservative,
+        ]) {
+          expect(
+            _judge(exit, mode: m),
+            isA<ResumeItemNeedsReevaluation>(),
+            reason: '${s.wire} ${m.wire}',
+          );
+        }
+        // 상태는 그대로(기한 뒤에는 막아 둠으로 옮기지 못한다) · 까닭만 말한다.
+        expect(_decided(_judge(exit, mode: ResumeMode.recoveryDry)), (
+          s,
+          VerdictCodes.blocked,
+          ResumeReasonCodes.observing,
+        ));
+        expect(_decided(_judge(exit, pre: _pre(unknown: 1))), (
+          s,
+          VerdictCodes.blocked,
+          ResumeReasonCodes.unknownOrders,
+        ));
+        final ResumeWorkItem entry = seasonal(ResumeDirection.entry, s);
+        expect(entry.seasonalExit, isFalse);
+        expect(_decided(_judge(entry)), (
+          PlannedWorkState.expired,
+          VerdictCodes.expired,
+          ResumeReasonCodes.duePassed,
+        ));
+      }
+      // 계절이 아닌 방어 방향(이월)은 지금처럼 만료다.
+      expect(
+        _item(
+          kind: ResumeWorkKinds.carryOver,
+          dir: ResumeDirection.defensive,
+        ).seasonalExit,
+        isFalse,
       );
     });
 

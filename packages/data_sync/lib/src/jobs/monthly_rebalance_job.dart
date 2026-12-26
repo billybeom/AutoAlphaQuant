@@ -32,7 +32,7 @@ import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
 import '../local/order_ledger.dart'
-    show SqliteOrderLedger, kBrokerRejectedPrefix, kNeverSubmittedMessage;
+    show SqliteOrderLedger, kBrokerRejectedPrefix, skippedBeforeBroker;
 import '../local/planned_work_store.dart'
     show monthlyPlanOneLine, plannedWorkIdOf, registerPlannedWork;
 import '../local/position_replay_sql.dart'
@@ -281,7 +281,7 @@ bool planTargetIssued(Database db, OrderTarget t) {
             !retries ||
             !(r['status'] == 'REJECTED' ||
                 r['status'] == 'SKIPPED' &&
-                    _skippedBeforeBroker(r['error_message'] as String?)),
+                    skippedBeforeBroker(r['error_message'] as String?)),
       );
 }
 
@@ -299,9 +299,6 @@ bool planTargetInterrupted(
         <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
       ).isNotEmpty,
     );
-
-bool _skippedBeforeBroker(String? message) =>
-    message == kNeverSubmittedMessage || isTemporaryOrderBlock(message);
 
 // 대상의 의도 행 조건([planTargetIssued] 설명) — 인자 = 논리 id · 종목 · 방향.
 final String _planTargetIntentSql =

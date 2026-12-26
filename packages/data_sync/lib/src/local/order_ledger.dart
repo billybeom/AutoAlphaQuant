@@ -51,6 +51,7 @@ import 'package:core_engine/core_engine.dart'
         averagePriceAfterBuy,
         demoteToDouble,
         diffSeverityFor,
+        isTemporaryOrderBlock,
         kUnknownNotFoundPrefix,
         kstDateText,
         ledgerDiffIdOf,
@@ -88,6 +89,10 @@ const String kBrokerRejectedPrefix = 'BROKER: ';
 /// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도(SKIPPED)의 `error_message`(R410 · R417 «나가지 못했다»를 이 글로 찾는다 ·
 /// 🆕 R424 `planTargetIssued` 도 본다).
 const String kNeverSubmittedMessage = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
+
+/// 건너뛴(SKIPPED) 의도의 까닭([message])이 «증권사를 부르기 전에 멈춤»인가 — 연습 실행 · 수량 0 은 아니다.
+bool skippedBeforeBroker(String? message) =>
+    message == kNeverSubmittedMessage || isTemporaryOrderBlock(message);
 
 /// 🆕 E11q-c4 — `command_inbox.kind` · `decision_journal.kind`(RECON 해제 · 계약 `SafetyActionId.reconClear` 와 같은 글자 ·
 /// 🆕 미결 220 ⓒ — 계약 `DecisionJournalKinds` 참조 · K294).

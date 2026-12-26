@@ -42,7 +42,7 @@ abstract final class OrderTypes {
   /// 지정가.
   static const String limit = 'LIMIT';
 
-  /// 시장가 — 계절 분할의 마지막 날만(03 §5-3-1 v2.38 · D7).
+  /// 시장가 — 계절 분할의 마지막 날(03 §5-3-1 v2.38 · D7)과 그 뒤에 이어 파는 남은 청산(🆕 R434)만.
   static const String market = 'MARKET';
 }
 
@@ -117,7 +117,7 @@ class OrderTarget {
   /// 상품 구분 — 비면 개별주(04 §1 v2.38 «비면 STOCK» · fail-closed).
   final InstrumentKind instrument;
 
-  /// 시장가로 낼 것인가(계절 분할 마지막 날).
+  /// 시장가로 낼 것인가(계절 분할 마지막 날 · 🆕 R434 그 뒤의 남은 청산).
   final bool marketOrder;
 }
 
