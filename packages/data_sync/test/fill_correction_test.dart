@@ -1022,4 +1022,51 @@ void main() {
       );
     });
   });
+
+  test('🔴 🆕 R453(미결 623 ⓐ) — 가진 종목이 나뉘면 월말 계획이 멈추고, 이 정정이 그것을 푼다', () async {
+    await boughtFive();
+    final SqliteMarketStore market = SqliteMarketStore(db);
+    PriceBar bar(String day, double raw) => PriceBar(
+      tradeDate: day,
+      open: 87250,
+      high: 87250,
+      low: 87250,
+      close: 87250,
+      closeUnadj: raw,
+      volume: 1,
+    );
+    // 11-03 에 1:2 로 나뉘었다(수정 종가는 이미 한 눈금).
+    market.insertBars(
+      'KR',
+      '133690',
+      <PriceBar>[
+        bar('2026-10-30', 174500),
+        bar('2026-11-02', 174500),
+        bar('2026-11-03', 87250),
+        bar('2026-11-04', 87250),
+      ],
+      source: MarketDataSource.kis,
+      fetchedAt: '2026-11-04T10:00:00.000Z',
+    );
+    bool planned() => market
+        .krBars(
+          <String>['133690'],
+          from: '2026-11-03',
+          to: '2026-11-04',
+        )['133690']!
+        .containsKey('2026-11-04');
+    expect(market.krStaleQuantityOn('133690', to: '2026-11-04'), '2026-11-03');
+    expect(planned(), isFalse);
+
+    openDiff('d-1');
+    // 체결 하나(2주)만 고쳐 모두 10주로 맞춘다 — 사람이 하는 그대로.
+    final FillCorrectionResult r = correct(
+      '$_o1#5',
+      to: FillRestatement(quantity: 7, price: 87250, commission: 10, tax: 0),
+    );
+    expect((r.applied, r.rejectCode), (true, null));
+    expect(positions().single['quantity'], 10);
+    expect(market.krStaleQuantityOn('133690', to: '2026-11-04'), isNull);
+    expect(planned(), isTrue);
+  });
 }

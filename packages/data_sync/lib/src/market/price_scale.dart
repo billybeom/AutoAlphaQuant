@@ -5,6 +5,10 @@
 // 🔴 원천이 소급하지 않거나 늦게 하면 겹친 날로는 모른다 → 이웃한 두 행이 하루 가격제한폭을 넘게 뛴 자리를 끊김으로 본다. 이미 있는 판정
 //    (전 세션 대비 60% · `judgeKrPlanDay`)은 판정일 하루만 보고, 1:2 분할(−50%)도 놓친다.
 
+import 'dart:math' show max, min;
+
+import 'package:core_engine/core_engine.dart' show p0sMonthEndConfig;
+
 /// KR 주식 · ETF 의 하루 가격제한폭(KRX ±30%) — 배율 변화 없이는 이웃한 거래일이 이보다 크게 벌어질 수 없다.
 /// ⚠️ 지수를 그대로 따르는 ETF 기준이다(레버리지 2배 = ±60% — 지금 계획 종목에 없다).
 const double kKrDailyPriceLimit = 0.3;
@@ -15,6 +19,26 @@ const int kKrScaleWindowDays = 400;
 /// 겹쳐 견주는 창(달력일) — 마지막 저장일에서 이만큼 앞까지 다시 받아 종가를 견준다(한 쪽 100행 안이라 호출은 늘지 않는다). 원천이
 /// 며칠 늦게 소급하면 마지막 날 하나로는 모른다.
 const int kKrScaleOverlapDays = 14;
+
+/// 🆕 R453(미결 623 ⓐ) — 수정 종가의 **추세**를 읽는 KR 종목(월말 계획기의 B 자산). 눈금이 끊겨서 계획이 틀리는 것은 이 종목들뿐이다 —
+/// 나머지(채권 · 파킹)는 그날의 원 종가만 쓴다.
+final Set<String> kKrTrendSymbols = <String>{
+  for (final (String s, _) in p0sMonthEndConfig().bAssets) s,
+};
+
+/// 🆕 R453(미결 623 ⓑ) — 겹친 날의 (저장된 값 · 새로 받은 값)이 모두 **한** 배율로 이어지면 그 배율(저장된 눈금 ÷ 새 눈금) — 아니면 null.
+///
+/// 두 값 다 원 단위로 반올림된 것이라 1원씩은 어긋나도 같은 배율로 본다. 1 로도 이어지면 1 이다(배율이 바뀐 것이 아니다).
+double? scaleRatioOf(Iterable<(double, double)> pairs) {
+  double lo = 0, hi = double.infinity;
+  for (final (double old, double fresh) in pairs) {
+    if (fresh <= 1) return null;
+    lo = max(lo, (old - 1) / (fresh + 1));
+    hi = min(hi, (old + 1) / (fresh - 1));
+  }
+  if (lo > hi || hi == double.infinity) return null;
+  return lo <= 1 && hi >= 1 ? 1 : (lo + hi) / 2;
+}
 
 /// 눈금이 끊긴 자리.
 class ScaleBreak {
