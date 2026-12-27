@@ -276,12 +276,14 @@ void main() {
         cHeld: 5,
       },
       DraftConfig? config,
+      bool awaitsFirstMoney = true,
     }) => nothingToOrder(
       targets,
       closeTexts: closes,
       holdings: holdings,
       config: config ?? _cfg,
       brokers: <String, OrderBroker>{'pension': pension, 'general': general},
+      awaitsFirstMoney: awaitsFirstMoney,
     );
     OrderTarget b(
       OrderSide side,
@@ -393,6 +395,32 @@ void main() {
         }
       },
     );
+
+    test('🆕 R452 더는 낼 날이 없으면 첫 돈을 기다리지 않는다 — 예수금으로 한 주를 살 수 있나만 본다', () async {
+      final OrderTarget one = b(OrderSide.buy, const ShareSizing(1));
+      for (final (String krw, bool nothingLeft) in <(String, bool)>[
+        ('0', true),
+        ('174206', true),
+        ('174207', false),
+      ]) {
+        pension.cashKrw = _d(krw);
+        expect(
+          await nothing(
+            <OrderTarget>[one],
+            holdings: const <(String, String), int>{},
+            awaitsFirstMoney: false,
+          ),
+          nothingLeft,
+          reason: krw,
+        );
+      }
+      // 모르는 것은 그대로 «있음»이다.
+      pension.cashError = StateError('조회 실패');
+      expect(
+        await nothing(<OrderTarget>[one], awaitsFirstMoney: false),
+        isFalse,
+      );
+    });
 
     test('🔴 모르면 있음 — 종가 · 보유(매도) · 계좌 · 예수금', () async {
       pension.cashKrw = Decimal.zero;

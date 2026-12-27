@@ -178,11 +178,32 @@ class _Market extends FakeOrderBroker {
       .fold(0, (int s, BrokerOrderRequest r) => s + r.quantity);
 }
 
-OrderIntentDraft _sellGold({int quantity = 50, TradeDate day = _d1}) => draftOf(
-  symbol: 'GOLD',
+class _Cancelled implements CancelledSellLedger {
+  _Cancelled(this.rows);
+
+  final List<CancelledSell> rows;
+  final List<(TradeDate, TradeDate)> asked = <(TradeDate, TradeDate)>[];
+
+  @override
+  Future<List<CancelledSell>> cancelledSells({
+    required TradeDate from,
+    required TradeDate before,
+  }) async {
+    asked.add((from, before));
+    return rows;
+  }
+}
+
+OrderIntentDraft _sellGold({
+  String symbol = 'GOLD',
+  int quantity = 50,
+  TradeDate day = _d1,
+  String price = '10000',
+}) => draftOf(
+  symbol: symbol,
   side: OrderSide.sell,
   quantity: quantity,
-  price: '10000',
+  price: price,
   logical: 'C-REBAL-2026-10-30',
   strategyId: P0sStrategyIds.sleeveC,
   executionDate: day,
@@ -210,6 +231,9 @@ Future<BatchOutcome> _run(
   ExecPolicy execPolicy = ExecPolicy.execute,
   OperatingMode mode = OperatingMode.autoTrade,
   double costRate = 0,
+  List<ExpiredIntent> carried = const <ExpiredIntent>[],
+  Map<String, Decimal?> unsentSells = const <String, Decimal?>{},
+  Map<String, Decimal?> cancelledSells = const <String, Decimal?>{},
 }) => runOrderBatch(
   drafts,
   brokers: <String, OrderBroker>{'pension': broker},
@@ -226,6 +250,9 @@ Future<BatchOutcome> _run(
   sellWait: sleeps == null
       ? const SellWait.none()
       : SellWait(sleep: (Duration d) async => sleeps.add(d)),
+  carried: carried,
+  unsentSells: unsentSells,
+  cancelledSells: cancelledSells,
 );
 
 /// 15:45 마감 확인 — 안 팔린 · 못 산 주문을 실효로 닫는다.
@@ -727,6 +754,872 @@ void main() {
       expect(r.orders, <int>[2, 0, 0, 0]);
       expect(r.bought, 2);
       expect(r.dropped, <(String, int)>[('BOND', 48)]);
+    });
+  });
+
+  group('🔴 다시 낸 날 돈이 일부만 있어도 나머지가 말없이 빠지지 않는다(미결 616)', () {
+    /// 첫날 매도가 취소돼(사람이 증권사 앱에서) BOND 48주를 못 산 뒤, 둘째 날부터 [cash] 만큼의 돈 · [price] 값으로 다시 낸다.
+    /// [filled] = 첫날 낸 2주가 체결됐나 · [morning] = 그날 주문 앞 · [until] = 며칠째까지 돌리나(그다음 날의 «버림»을 읽는다).
+    Future<({List<int> bought, List<int> rows, List<(String, int)> dropped})>
+    days({
+      required List<String> cash,
+      List<String> price = const <String>['10000', '10000', '10000'],
+      bool filled = true,
+      void Function(int day, FakeOrderLedger ledger)? morning,
+      int runsPerDay = 1,
+    }) async {
+      final FakeOrderLedger ledger = ledgerOf();
+      ledger.positions[(P0sStrategyIds.sleeveC, 'GOLD')] = 50;
+      final _Market first = _Market(cash: '20000');
+      first.onLook = (int read) {
+        if (read == 3) first.cancelSell('GOLD');
+      };
+      await _run(
+        <OrderIntentDraft>[_sellGold(), _buyBond()],
+        first,
+        ledger: ledger,
+        sleeps: <Duration>[],
+      );
+      if (filled) first.fill('BOND', 2);
+      await _close(ledger, first);
+      final List<int> bought = <int>[first.bought('BOND')];
+      final List<int> rows = <int>[];
+      TradeDate day = _d1;
+      for (final (int i, String won) in cash.indexed) {
+        day = _kr.nextSession(day);
+        morning?.call(i + 2, ledger);
+        final _Market b = _Market(cash: won, day: day);
+        final int before = ledger.records.length;
+        for (int run = 0; run < runsPerDay; run++) {
+          final CarryPlan carry = await carryOverOn(
+            ledger,
+            today: day,
+            kr: _kr,
+          );
+          await _run(
+            <OrderIntentDraft>[
+              if (carry.targets.isNotEmpty)
+                _buyBond(
+                  quantity: carry.targets.fold(
+                    0,
+                    (int s, OrderTarget t) =>
+                        s + (t.sizing as ShareSizing).shares,
+                  ),
+                  day: day,
+                  price: price[i],
+                ),
+            ],
+            b,
+            ledger: ledger,
+            sleeps: <Duration>[],
+            carried: carry.carried,
+            cancelledSells: await cancelledSellsOf(ledger, carry, today: day),
+          );
+        }
+        rows.add(ledger.records.length - before);
+        bought.add(b.bought('BOND'));
+        if (b.bought('BOND') > 0) b.fill('BOND', b.bought('BOND'));
+        await _close(ledger, b);
+      }
+      day = _kr.nextSession(day);
+      return (
+        bought: bought,
+        rows: rows,
+        dropped: <(String, int)>[
+          for (int back = cash.length + 1; back >= 1; back--)
+            for (final ExpiredIntent e in planCarryOver(
+              await ledger.expiredIntents(_kr.nthSessionBefore(day, back)),
+              oldestFirst: _kr.nthSessionBefore(day, kCarrySessionLimit - 1),
+            ).dropped)
+              (e.symbol, e.expiredQty),
+        ],
+      );
+    }
+
+    test(
+      '🔴 둘째 날 2주 값만 있으면 2주를 사고 46주는 또 넘어간다 — 셋째 날 돈이 있으면 그만큼만 산다',
+      () async {
+        final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+        r = await days(cash: <String>['20000', '900000']);
+        expect(r.bought, <int>[2, 2, 46]);
+        expect(r.dropped, isEmpty);
+      },
+    );
+
+    test('🔴 셋째 날까지 못 채우면 산 것 + «버림»(알림이 읽는 자리) = 사려던 50주', () async {
+      for (final (List<String> cash, List<int> bought, int left)
+          in <(List<String>, List<int>, int)>[
+            (<String>['20000', '0'], <int>[2, 2, 0], 46),
+            (<String>['0', '20000'], <int>[2, 0, 2], 46),
+            (<String>['20000', '30000'], <int>[2, 2, 3], 43),
+            (<String>['470000', '0'], <int>[2, 47, 0], 1),
+          ]) {
+        final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+        r = await days(cash: cash);
+        expect(r.bought, bought, reason: '$cash');
+        expect(r.dropped, <(String, int)>[('BOND', left)], reason: '$cash');
+      }
+    });
+
+    test('돈은 다 들어왔는데 값이 올라 모자란 몫은 넘기지도 말하지도 않는다(LF10 그대로)', () async {
+      final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+      r = await days(
+        cash: <String>['480000', '900000'],
+        price: <String>['11000', '11000'],
+      );
+      expect(r.bought, <int>[2, 43, 0]);
+      expect(r.rows, <int>[1, 0]);
+      expect(r.dropped, isEmpty);
+    });
+
+    test('돈도 덜 들어오고 값도 올랐으면 — 덜 들어온 돈으로 샀을 만큼만 또 넘긴다', () async {
+      // 48만 원 가운데 30만 원만 있다 → 27주(29만 7천)를 사고, 덜 들어온 18만 원 + 남은 3천 원 = 16주를 넘긴다.
+      final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+      r = await days(
+        cash: <String>['300000', '900000'],
+        price: <String>['11000', '11000'],
+      );
+      expect(r.bought, <int>[2, 27, 16]);
+      expect(r.dropped, isEmpty);
+    });
+
+    test('돈이 한 주 값도 안 되는 날은 새로 적지 않는다 — 앞날 적은 몫이 그대로 남아 다음 날 낸다', () async {
+      final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+      r = await days(cash: <String>['9999', '900000']);
+      expect(r.bought, <int>[2, 0, 48]);
+      expect(r.rows, <int>[0, 1]);
+    });
+
+    test('첫날 낸 2주도 안 체결됐으면 그 2주까지 — 하나도 빠지지 않는다', () async {
+      final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+      r = await days(cash: <String>['20000', '900000'], filled: false);
+      expect(r.bought, <int>[2, 2, 48]);
+      expect(r.dropped, isEmpty);
+    });
+
+    test('🔴 둘째 날 킬스위치가 눌려 있으면 주문 0 — 풀린 셋째 날 48주만(같은 날 두 번 돌아도)', () async {
+      for (final int runs in <int>[1, 2]) {
+        final ({List<int> bought, List<(String, int)> dropped, List<int> rows})
+        r = await days(
+          cash: <String>['20000', '900000'],
+          morning: (int day, FakeOrderLedger ledger) =>
+              ledger.killSwitch = day == 2,
+          runsPerDay: runs,
+        );
+        expect(r.bought, <int>[2, 0, 48], reason: '$runs');
+        expect(r.dropped, isEmpty, reason: '$runs');
+      }
+    });
+
+    test('🔴 값이 그대로면 돈이 어떻게 들어오든 산 것 + 버린 것 = 50주(한 주도 더 사지 않는다)', () async {
+      for (int second = 0; second <= 520000; second += 65000) {
+        for (int third = 0; third <= 520000; third += 65000) {
+          for (final int runs in <int>[1, 2]) {
+            final ({
+              List<int> bought,
+              List<(String, int)> dropped,
+              List<int> rows,
+            })
+            r = await days(
+              cash: <String>['$second', '$third'],
+              runsPerDay: runs,
+            );
+            final int sum = r.bought.fold(0, (int a, int b) => a + b);
+            final int lost = r.dropped.fold(
+              0,
+              (int a, (String, int) d) => a + d.$2,
+            );
+            expect(sum + lost, 50, reason: '$second · $third · $runs');
+          }
+        }
+      }
+    });
+
+    test('이월 계획의 «다시 내는 몫» = 오늘 대상과 같은 것 · 같은 차례(버린 것 · 계절 · 갈음된 것은 없다)', () {
+      ExpiredIntent of(
+        String id, {
+        TradeDate? first,
+        String logical = 'B-SMA-2026-10-30',
+        bool superseded = false,
+      }) => ExpiredIntent(
+        intentId: id,
+        logicalDecisionId: logical,
+        strategyId: P0sStrategyIds.sleeveB,
+        symbol: id,
+        side: OrderSide.buy,
+        expiredQty: 1,
+        firstSession: first ?? _d2,
+        superseded: superseded,
+      );
+      final CarryPlan plan = planCarryOver(<ExpiredIntent>[
+        of('b'),
+        of('old', first: _d1),
+        of('season', logical: 'SEAS-A-IN-2026-10-30'),
+        of('again', superseded: true),
+        of('a'),
+      ], oldestFirst: _d2);
+      expect(plan.carried.map((ExpiredIntent e) => e.intentId), <String>[
+        'b',
+        'a',
+      ]);
+      expect(plan.targets.map((OrderTarget t) => t.symbol), <String>['b', 'a']);
+    });
+
+    test('실효된 주문만 다시 내는 날(넘긴 몫 없음)은 돈이 모자라도 적지 않는다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final _Market first = _Market(cash: '500000');
+      await _run(<OrderIntentDraft>[_buyBond()], first, ledger: ledger);
+      await _close(ledger, first);
+      final CarryPlan carry = await carryOverOn(ledger, today: _d2, kr: _kr);
+      expect(
+        (carry.carried.single.unfunded, carry.carried.single.expiredQty),
+        (false, 50),
+      );
+      final _Market b = _Market(cash: '20000', day: _d2);
+      await _run(
+        <OrderIntentDraft>[_buyBond(day: _d2)],
+        b,
+        ledger: ledger,
+        carried: carry.carried,
+        cancelledSells: await cancelledSellsOf(ledger, carry, today: _d2),
+      );
+      expect((b.bought('BOND'), ledger.records.length), (2, 2));
+    });
+
+    test('🔴 같은 매도 대금을 두 번 세지 않는다 — 어제 못 산 몫과 오늘 또 안 팔린 매도는 같은 돈이다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final _Market first = _Market(cash: '0');
+      await _run(
+        <OrderIntentDraft>[_sellGold(), _buyBond()],
+        first,
+        ledger: ledger,
+      );
+      await _close(ledger, first);
+      final CarryPlan carry = await carryOverOn(ledger, today: _d2, kr: _kr);
+      expect(
+        carry.carried.map((ExpiredIntent e) => (e.symbol, e.expiredQty)),
+        <(String, int)>[('GOLD', 50), ('BOND', 50)],
+      );
+      final _Market b = _Market(cash: '0', day: _d2);
+      final BatchOutcome o = await _run(
+        <OrderIntentDraft>[
+          _sellGold(day: _d2),
+          _buyBond(day: _d2),
+          _buyBond(day: _d2, symbol: 'NEW', quantity: 100, logical: 'DEP-1'),
+        ],
+        b,
+        ledger: ledger,
+        carried: carry.carried,
+        cancelledSells: await cancelledSellsOf(ledger, carry, today: _d2),
+      );
+      // 안 팔린 50만 원어치까지만 — 어제 몫을 또 더하면 100주가 된다.
+      expect(
+        o.deferred.fold(0, (int s, CashShortfall c) => s + c.missingQuantity),
+        50,
+      );
+    });
+
+    test(
+      '🔴 매도가 다 팔렸으면 돈은 들어온 것이다 — 생각보다 싸게 팔려 모자란 한두 주는 넘기지도 말하지도 않는다',
+      () async {
+        // 첫날 안 팔려 넘긴 50주 → 매도가 [soldLater] = 그날 오후에 팔렸다 · 아니면 둘째 날 다시 내서 팔렸다. 들어온 돈은 48주 값뿐이다.
+        for (final bool soldLater in <bool>[true, false]) {
+          final FakeOrderLedger ledger = ledgerOf();
+          ledger.positions[(P0sStrategyIds.sleeveC, 'GOLD')] = 50;
+          final _Market first = _Market(cash: '0');
+          await _run(
+            <OrderIntentDraft>[_sellGold(), _buyBond()],
+            first,
+            ledger: ledger,
+            sleeps: <Duration>[],
+          );
+          if (soldLater) first.fill('GOLD', 50);
+          await _close(ledger, first);
+          expect(await _carriedBuys(ledger, _d2), <String, int>{'BOND': 50});
+
+          final CarryPlan carry = await carryOverOn(
+            ledger,
+            today: _d2,
+            kr: _kr,
+          );
+          final _Market b = _Market(
+            cash: soldLater ? '485000' : '0',
+            day: _d2,
+            sellFills: soldLater ? 0 : 50,
+          );
+          final BatchOutcome o = await _run(
+            <OrderIntentDraft>[
+              if (!soldLater) _sellGold(day: _d2, price: '9700'),
+              _buyBond(day: _d2),
+            ],
+            b,
+            ledger: ledger,
+            sleeps: <Duration>[],
+            carried: carry.carried,
+            cancelledSells: await cancelledSellsOf(ledger, carry, today: _d2),
+          );
+          expect(b.bought('BOND'), 48, reason: '$soldLater');
+          expect(o.deferred, isEmpty, reason: '$soldLater');
+          b.fill('BOND', 48);
+          await _close(ledger, b);
+          expect(
+            await _carriedBuys(ledger, _kr.nextSession(_d2)),
+            isEmpty,
+            reason: '$soldLater',
+          );
+        }
+      },
+    );
+
+    test(
+      '🔴 취소된 매도의 돈과 오늘 덜 팔린 매도의 돈은 다른 돈이라 더한다 · 취소된 값까지만(그 사이 넣은 돈은 뺀다)',
+      () async {
+        // 첫날: GOLD 50주(50만 원)는 취소 · SILVER 30주(30만 원)는 실효 → BOND 80주를 넘긴다. 둘째 날 SILVER 가 또 안 팔린다.
+        for (final (String cash, int now, int later) in <(String, int, int)>[
+          ('0', 0, 80),
+          ('300000', 30, 50),
+          ('500000', 50, 30), // 취소된 몫을 사람이 채웠다 → SILVER 의 30주만.
+        ]) {
+          final FakeOrderLedger ledger = ledgerOf();
+          ledger.positions[(P0sStrategyIds.sleeveC, 'GOLD')] = 50;
+          ledger.positions[(P0sStrategyIds.sleeveC, 'SILVER')] = 30;
+          final _Market first = _Market(cash: '0');
+          first.onLook = (int read) {
+            if (read == 3) first.cancelSell('GOLD');
+          };
+          await _run(
+            <OrderIntentDraft>[
+              _sellGold(),
+              _sellGold(symbol: 'SILVER', quantity: 30),
+              _buyBond(quantity: 80),
+            ],
+            first,
+            ledger: ledger,
+            sleeps: <Duration>[],
+          );
+          await _close(ledger, first);
+          final CarryPlan carry = await carryOverOn(
+            ledger,
+            today: _d2,
+            kr: _kr,
+          );
+          expect(
+            carry.carried.map((ExpiredIntent e) => (e.symbol, e.expiredQty)),
+            <(String, int)>[('SILVER', 30), ('BOND', 80)],
+          );
+          final _Market b = _Market(cash: cash, day: _d2);
+          final BatchOutcome o = await _run(
+            <OrderIntentDraft>[
+              _sellGold(symbol: 'SILVER', quantity: 30, day: _d2),
+              _buyBond(quantity: 80, day: _d2),
+              // 이 매도들과 상관없는 새 매수 — 돈이 없으면 그냥 모자란 것이다(LF10).
+              _buyBond(
+                quantity: 100,
+                day: _d2,
+                symbol: 'NEW',
+                logical: 'DEP-1',
+              ),
+            ],
+            b,
+            ledger: ledger,
+            carried: carry.carried,
+            cancelledSells: await cancelledSellsOf(ledger, carry, today: _d2),
+          );
+          expect(b.bought('BOND') + b.bought('NEW'), now, reason: cash);
+          expect(
+            o.deferred.fold(
+              0,
+              (int s, CashShortfall c) => s + c.missingQuantity,
+            ),
+            later,
+            reason: cash,
+          );
+        }
+      },
+    );
+
+    test(
+      '영영 안 들어올 돈 = 못 산 몫의 첫날부터 어제까지 취소된 매도의 안 팔린 값(계좌마다 · 시장가가 끼면 모른다)',
+      () async {
+        ExpiredIntent left(TradeDate first, {bool unfunded = true}) =>
+            ExpiredIntent(
+              intentId: 'x',
+              logicalDecisionId: 'B-SMA-2026-10-30',
+              strategyId: P0sStrategyIds.sleeveB,
+              symbol: 'BOND',
+              side: OrderSide.buy,
+              expiredQty: 1,
+              firstSession: first,
+              unfunded: unfunded,
+            );
+        final _Cancelled ledger = _Cancelled(<CancelledSell>[
+          (account: 'pension', unsold: 3, limitPrice: Decimal.fromInt(10000)),
+          (account: 'isa', unsold: 1, limitPrice: null),
+          (account: 'pension', unsold: 2, limitPrice: Decimal.fromInt(500)),
+          (account: 'isa', unsold: 1, limitPrice: Decimal.one),
+        ]);
+        Future<Map<String, Decimal?>> of(List<ExpiredIntent> carried) =>
+            cancelledSellsOf(
+              ledger,
+              CarryPlan(
+                targets: const <OrderTarget>[],
+                dropped: const <ExpiredIntent>[],
+                seasonal: const <ExpiredIntent>[],
+                carried: carried,
+              ),
+              today: _kr.nextSession(_d2),
+            );
+        expect(
+          await of(<ExpiredIntent>[left(_d2), left(_d1), left(_d2)]),
+          <String, Decimal?>{'pension': Decimal.fromInt(31000), 'isa': null},
+        );
+        expect(ledger.asked, <(TradeDate, TradeDate)>[
+          (_d1, _kr.nextSession(_d2)),
+        ]);
+        // 매도에 묶인 몫이 없으면(실효된 주문만) 묻지도 않는다.
+        expect(await of(<ExpiredIntent>[left(_d1, unfunded: false)]), isEmpty);
+        expect(ledger.asked, hasLength(1));
+      },
+    );
+
+    test('취소된 매도의 값보다 많이는 넘기지 않는다', () async {
+      Future<int> later(
+        Map<String, Decimal?> cancelled, {
+        String cash = '20000',
+        double costRate = 0,
+        bool unknown = false,
+      }) async {
+        final BatchOutcome o = await _run(
+          <OrderIntentDraft>[_buyBond()],
+          _Market(
+            cash: cash,
+            script: unknown ? <FakeSubmitStep>[const FakeUnknown()] : null,
+          ),
+          ledger: ledgerOf(),
+          costRate: costRate,
+          carried: <ExpiredIntent>[
+            ExpiredIntent(
+              intentId: 'x',
+              logicalDecisionId: 'B-SMA-2026-10-30',
+              strategyId: P0sStrategyIds.sleeveB,
+              symbol: 'BOND',
+              side: OrderSide.buy,
+              expiredQty: 50,
+              firstSession: _d1,
+              unfunded: true,
+              limitPrice: Decimal.fromInt(10000),
+            ),
+          ],
+          cancelledSells: cancelled,
+        );
+        expect(o.unknowns, hasLength(unknown ? 1 : 0));
+        return o.deferred.fold<int>(
+          0,
+          (int s, CashShortfall c) => s + c.missingQuantity,
+        );
+      }
+
+      expect(await later(<String, Decimal?>{}), 0);
+      expect(await later(<String, Decimal?>{'isa': null}), 0);
+      expect(
+        await later(<String, Decimal?>{'pension': Decimal.fromInt(100000)}),
+        10,
+      );
+      expect(await later(<String, Decimal?>{'pension': null}), 48);
+      // 낸 2주가 나갔는지 몰라도 나머지는 남는다.
+      expect(
+        await later(<String, Decimal?>{'pension': null}, unknown: true),
+        48,
+      );
+      // 그 매도가 들여왔을 돈 = 비용(1%)을 뺀 99,990원 → 한 주 10,100원으로 9주(비용을 빼먹으면 10주).
+      expect(
+        await later(
+          <String, Decimal?>{'pension': Decimal.fromInt(101000)},
+          cash: '20200',
+          costRate: 0.01,
+        ),
+        9,
+      );
+    });
+
+    test('취소된 매수는 «취소된 매도»가 아니다(가짜 원장 = 실물과 같은 규칙)', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      ledger.positions[(P0sStrategyIds.sleeveC, 'GOLD')] = 50;
+      await _run(
+        <OrderIntentDraft>[_sellGold(), _buyBond(quantity: 1)],
+        _Market(cash: '20000'),
+        ledger: ledger,
+      );
+      for (final FakeIntentRecord r in ledger.records.values) {
+        r.status = IntentStatus.cancelled;
+      }
+      expect(
+        await ledger.cancelledSells(from: _d1, before: _d2),
+        <CancelledSell>[
+          (account: 'pension', unsold: 50, limitPrice: Decimal.fromInt(10000)),
+        ],
+      );
+      expect(await ledger.cancelledSells(from: _d2, before: _d2), isEmpty);
+      expect(await ledger.cancelledSells(from: _d1, before: _d1), isEmpty);
+    });
+
+    test(
+      '🔴 오늘 다시 내는 매수의 앞날 몫만 «덜 들어온 돈»이다 — 다른 종목 · 다른 전략 · 매도 · 값 모름은 아니다',
+      () async {
+        Future<int> carriedQty(
+          List<ExpiredIntent> carried, {
+          String cash = '20000',
+          double costRate = 0,
+        }) async {
+          final FakeOrderLedger ledger = ledgerOf();
+          final _Market b = _Market(cash: cash);
+          await _run(
+            <OrderIntentDraft>[_buyBond()],
+            b,
+            ledger: ledger,
+            carried: carried,
+            costRate: costRate,
+            cancelledSells: <String, Decimal?>{'pension': null},
+          );
+          expect(b.bought('BOND'), 2);
+          return (await _carriedBuys(ledger, _d2))['BOND'] ?? 0;
+        }
+
+        ExpiredIntent was({
+          String symbol = 'BOND',
+          String strategyId = P0sStrategyIds.sleeveB,
+          OrderSide side = OrderSide.buy,
+          int quantity = 10,
+          bool unfunded = true,
+          int? price = 10000,
+        }) => ExpiredIntent(
+          intentId: 'x',
+          logicalDecisionId: 'B-SMA-2026-10-30',
+          strategyId: strategyId,
+          symbol: symbol,
+          side: side,
+          expiredQty: quantity,
+          firstSession: _d1,
+          unfunded: unfunded,
+          limitPrice: price == null ? null : Decimal.fromInt(price),
+        );
+
+        // 10주 값 10만 원 가운데 2만 원이 들어왔다 = 8주.
+        expect(await carriedQty(<ExpiredIntent>[was()]), 8);
+        // 비용(1%)까지 센다 — 10주 10만 1천 − 2만 200 = 8주(비용을 빼먹으면 7주).
+        expect(
+          await carriedQty(
+            <ExpiredIntent>[was()],
+            cash: '20200',
+            costRate: 0.01,
+          ),
+          8,
+        );
+        for (final ExpiredIntent e in <ExpiredIntent>[
+          was(symbol: 'OTHER'),
+          was(strategyId: P0sStrategyIds.sleeveC),
+          was(side: OrderSide.sell),
+          was(unfunded: false),
+          was(price: null),
+        ]) {
+          expect(await carriedQty(<ExpiredIntent>[e]), 0, reason: '$e');
+          expect(
+            await carriedQty(<ExpiredIntent>[was(), e]),
+            e.symbol == 'BOND' &&
+                    e.strategyId == P0sStrategyIds.sleeveB &&
+                    e.side == OrderSide.buy &&
+                    e.limitPrice != null
+                ? 10 // 실효된 10주도 이 돈으로 산다 → 매도에 묶인 10주 값까지 모자란다.
+                : 8,
+            reason: '$e',
+          );
+        }
+      },
+    );
+  });
+
+  group('🔴 팔 종목의 시세가 비어 못 낸 매도도 «안 들어온 매도 대금»이다(미결 583 ⓑ)', () {
+    Future<(_Market, FakeOrderLedger)> go(
+      Map<String, Decimal?> unsent, {
+      String cash = '20000',
+      int quantity = 50,
+      String logical = 'B-SMA-2026-10-30',
+      double costRate = 0,
+      ExecPolicy execPolicy = ExecPolicy.execute,
+      OperatingMode mode = OperatingMode.autoTrade,
+    }) async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final _Market b = _Market(cash: cash);
+      await _run(
+        <OrderIntentDraft>[_buyBond(quantity: quantity, logical: logical)],
+        b,
+        ledger: ledger,
+        unsentSells: unsent,
+        costRate: costRate,
+        execPolicy: execPolicy,
+        mode: mode,
+      );
+      return (b, ledger);
+    }
+
+    test('🔴 가진 돈으로 2주를 사고 나머지 48주는 다음 날로 넘어간다', () async {
+      final (_Market b, FakeOrderLedger ledger) = await go(<String, Decimal?>{
+        'pension': Decimal.fromInt(500000),
+      });
+      expect(b.bought('BOND'), 2);
+      expect(await _carriedBuys(ledger, _d2), <String, int>{'BOND': 48});
+    });
+
+    test('넘기는 몫은 그 매도의 값(비용을 뺀)까지다 — 그 밖에 모자란 돈은 그대로(LF10)', () async {
+      for (final (double rate, int later) in <(double, int)>[
+        (0, 50),
+        (0.01, 49),
+      ]) {
+        final (_, FakeOrderLedger ledger) = await go(
+          <String, Decimal?>{'pension': Decimal.fromInt(505000)},
+          cash: '20200',
+          quantity: 200,
+          costRate: rate,
+        );
+        expect(await _carriedBuys(ledger, _d2), <String, int>{
+          'BOND': later,
+        }, reason: '$rate');
+      }
+    });
+
+    test('값을 모르는 매도(주수로 정한 것)면 못 산 몫을 모두 넘긴다', () async {
+      final (_, FakeOrderLedger ledger) = await go(<String, Decimal?>{
+        'pension': null,
+      }, quantity: 200);
+      expect(await _carriedBuys(ledger, _d2), <String, int>{'BOND': 198});
+    });
+
+    test(
+      '🔴 다음 날 그 매도가 팔려 살 수 있는 만큼 샀으면 끝이다 — 주수 내림으로 모자란 몫은 다시 넘기지 않는다',
+      () async {
+        final (_Market first, FakeOrderLedger ledger) = await go(
+          <String, Decimal?>{'pension': Decimal.fromInt(500000)},
+        );
+        ledger.positions[(P0sStrategyIds.sleeveC, 'GOLD')] = 50;
+        first.fill('BOND', 2);
+        await _close(ledger, first);
+        final CarryPlan carry = await carryOverOn(ledger, today: _d2, kr: _kr);
+        // 50만 원어치를 팔려 했지만 한 주가 107,075원이라 4주(428,300원)만 팔린다.
+        final _Market b = _Market(cash: '0', day: _d2, sellFills: 4);
+        final BatchOutcome o = await _run(
+          <OrderIntentDraft>[
+            _sellGold(quantity: 4, day: _d2, price: '107075'),
+            _buyBond(quantity: 48, day: _d2),
+          ],
+          b,
+          ledger: ledger,
+          sleeps: <Duration>[],
+          carried: carry.carried,
+          cancelledSells: await cancelledSellsOf(ledger, carry, today: _d2),
+        );
+        expect((b.bought('BOND'), o.deferred.length), (42, 0));
+      },
+    );
+
+    test(
+      '🔴 막혀서 안 나간 날에는 적지 않는다 — 적으면 통째로 막힌 계획이 «일부 이월»로 보여 나머지를 다시 계산하지 못한다',
+      () async {
+        final FakeOrderLedger ledger = ledgerOf()..killSwitch = true;
+        final _Market b = _Market(cash: '20000');
+        final BatchOutcome o = await _run(
+          <OrderIntentDraft>[_buyBond()],
+          b,
+          ledger: ledger,
+          unsentSells: <String, Decimal?>{'pension': Decimal.fromInt(500000)},
+        );
+        expect((b.submitCount, o.deferred.length), (0, 0));
+        expect(
+          ledger.records.values.map((FakeIntentRecord r) => r.status),
+          <IntentStatus>[IntentStatus.rejected],
+        );
+      },
+    );
+
+    test('한 주도 못 사는 날은 적지 않는다 — 그 달 계획이 날마다 다시 낸다(사흘로 줄지 않는다)', () async {
+      for (final Decimal? unsent in <Decimal?>[Decimal.fromInt(500000), null]) {
+        final (_Market b, FakeOrderLedger ledger) = await go(<String, Decimal?>{
+          'pension': unsent,
+        }, cash: '9999');
+        expect((b.submitCount, ledger.records.length), (0, 0));
+      }
+    });
+
+    test('다른 계좌의 매도 · 넉넉한 돈 · 계절 분할 · 연습 실행 · 안내 모드 = 전과 같다', () async {
+      final Decimal won = Decimal.fromInt(500000);
+      final (_, FakeOrderLedger other) = await go(<String, Decimal?>{
+        'general': won,
+      });
+      expect(other.records, hasLength(1));
+      final (_, FakeOrderLedger rich) = await go(<String, Decimal?>{
+        'pension': null,
+      }, cash: '500000');
+      expect(rich.records, hasLength(1));
+      final (_, FakeOrderLedger season) = await go(<String, Decimal?>{
+        'pension': won,
+      }, logical: 'SEAS-A-IN-2026-10-30');
+      expect(season.records, hasLength(1));
+      final (_, FakeOrderLedger dry) = await go(<String, Decimal?>{
+        'pension': won,
+      }, execPolicy: ExecPolicy.dryRun);
+      expect(dry.records, hasLength(1));
+      final (_, FakeOrderLedger advice) = await go(<String, Decimal?>{
+        'pension': won,
+      }, mode: OperatingMode.advisory);
+      expect(advice.records, hasLength(1));
+    });
+
+    test('오늘 낸 매도가 덜 팔린 것과 시세가 비어 못 낸 매도는 다른 돈이다 = 더한다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      await _run(
+        <OrderIntentDraft>[_sellGold(), _buyBond(quantity: 200)],
+        _Market(cash: '20000'),
+        ledger: ledger,
+        unsentSells: <String, Decimal?>{'pension': Decimal.fromInt(300000)},
+      );
+      expect(await _carriedBuys(ledger, _d2), <String, int>{'BOND': 80});
+    });
+  });
+
+  group('초안기 — 시세가 비어 못 낸 매도의 값(미결 583 ⓑ)', () {
+    final DraftConfig config = DraftConfig(
+      limitOffsetPct: 0.005,
+      buyCostRate: 0,
+      accountByStrategy: const <String, String>{
+        P0sStrategyIds.sleeveB: 'pension',
+        P0sStrategyIds.sleeveC: 'general',
+      },
+    );
+    OrderTarget target(
+      OrderSide side,
+      OrderSizing sizing, {
+      String symbol = 'GOLD',
+      String strategyId = P0sStrategyIds.sleeveC,
+    }) => OrderTarget(
+      logicalDecisionId: 'C-REBAL-2026-10-30',
+      strategyId: strategyId,
+      symbol: symbol,
+      side: side,
+      sizing: sizing,
+    );
+    OrderSizing krw(int won) => AmountSizing(Decimal.fromInt(won));
+    Map<String, Decimal?> unsent(
+      List<OrderTarget> targets, {
+      Map<String, DraftQuote> quotes = const <String, DraftQuote>{},
+      Map<(String, String), int> holdings = const <(String, String), int>{
+        (P0sStrategyIds.sleeveC, 'GOLD'): 50,
+        (P0sStrategyIds.sleeveC, 'ETC'): 5,
+        (P0sStrategyIds.sleeveB, 'KR'): 7,
+      },
+    }) => draftOrders(
+      targets,
+      executionDate: _d1,
+      quotes: quotes,
+      holdings: holdings,
+      config: config,
+    ).unsentSells;
+
+    DraftQuote quote({String lower = '7000'}) => DraftQuote(
+      previousClose: Decimal.fromInt(10000),
+      tickSize: Decimal.fromInt(5),
+      upperLimit: Decimal.fromInt(13000),
+      lowerLimit: Decimal.parse(lower),
+    );
+
+    test('계좌마다 더한다 · 값이 틀린 시세(하한 0)도 같다 · 매수는 세지 않는다', () {
+      expect(
+        unsent(
+          <OrderTarget>[
+            target(OrderSide.sell, krw(300000)),
+            target(OrderSide.sell, krw(40000), symbol: 'ETC'),
+            target(OrderSide.buy, krw(900000), symbol: 'BOND'),
+            target(
+              OrderSide.sell,
+              krw(70000),
+              symbol: 'KR',
+              strategyId: P0sStrategyIds.sleeveB,
+            ),
+          ],
+          quotes: <String, DraftQuote>{'ETC': quote(lower: '0')},
+        ),
+        <String, Decimal?>{
+          'general': Decimal.fromInt(340000),
+          'pension': Decimal.fromInt(70000),
+        },
+      );
+    });
+
+    test('같은 종목의 사고팔기는 지운 뒤의 값 · 순매수면 없다', () {
+      expect(
+        unsent(<OrderTarget>[
+          target(OrderSide.sell, krw(300000)),
+          target(OrderSide.buy, krw(100000)),
+        ]),
+        <String, Decimal?>{'general': Decimal.fromInt(200000)},
+      );
+      expect(
+        unsent(<OrderTarget>[
+          target(OrderSide.sell, krw(300000)),
+          target(OrderSide.buy, krw(300000)),
+        ]),
+        isEmpty,
+      );
+      expect(
+        unsent(<OrderTarget>[target(OrderSide.buy, const ShareSizing(5))]),
+        isEmpty,
+      );
+    });
+
+    test('주수 · 전량으로 정한 매도가 끼면 값을 모른다(null) — 다른 매도와 섞여도', () {
+      for (final OrderSizing sizing in <OrderSizing>[
+        const ShareSizing(5),
+        const AllHeldSizing(),
+      ]) {
+        for (final bool first in <bool>[true, false]) {
+          final List<OrderTarget> targets = <OrderTarget>[
+            target(OrderSide.sell, sizing),
+            target(OrderSide.sell, krw(40000), symbol: 'ETC'),
+          ];
+          expect(
+            unsent(first ? targets : targets.reversed.toList()),
+            <String, Decimal?>{'general': null},
+          );
+        }
+      }
+    });
+
+    test('시세가 있거나 · 가진 것이 없는 매도 · 계좌를 모르는 매도 = 들어올 돈이 없다', () {
+      final List<OrderTarget> sell = <OrderTarget>[
+        target(OrderSide.sell, krw(300000)),
+      ];
+      expect(
+        unsent(sell, quotes: <String, DraftQuote>{'GOLD': quote()}),
+        isEmpty,
+      );
+      expect(unsent(sell, holdings: const <(String, String), int>{}), isEmpty);
+      expect(
+        unsent(
+          sell,
+          holdings: const <(String, String), int>{
+            (P0sStrategyIds.sleeveC, 'GOLD'): 0,
+          },
+        ),
+        isEmpty,
+      );
+      expect(
+        unsent(<OrderTarget>[
+          target(
+            OrderSide.sell,
+            krw(300000),
+            strategyId: P0sStrategyIds.sleeveA,
+          ),
+        ]),
+        isEmpty,
+      );
     });
   });
 

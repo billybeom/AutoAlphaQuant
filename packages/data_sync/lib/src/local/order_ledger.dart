@@ -24,6 +24,7 @@ import 'dart:convert' show jsonEncode;
 
 import 'package:core_engine/core_engine.dart'
     show
+        CancelledSell,
         BlockBundles,
         BreakerLevel,
         DailyFillRow,
@@ -62,6 +63,7 @@ import 'package:core_engine/core_engine.dart'
         manualOrderIncidentOf,
         parseRecordedCancelJson,
         parseRecordedFillJson,
+        promoteRatio,
         reconClearRejectCode,
         recordedFillJson,
         sellUnfilledLeft,
@@ -756,7 +758,7 @@ final class SqliteOrderLedger implements OrderPathLedger {
     final List<ExpiredIntent> out = <ExpiredIntent>[];
     final Set<String> seen = <String>{};
     for (final Row r in _db.select(
-      'SELECT i.intent_id, i.decision_id, i.strategy_id, i.symbol, i.side, i.quantity, i.error_message, '
+      'SELECT i.intent_id, i.decision_id, i.strategy_id, i.symbol, i.side, i.quantity, i.limit_price, i.error_message, '
       'b.broker_order_no, b.filled_qty, b.raw_response FROM '
       '(SELECT * FROM order_intents WHERE trade_date = ? AND $carriedIntentSql) i '
       'LEFT JOIN broker_orders b ON b.intent_id = i.intent_id '
@@ -823,11 +825,37 @@ final class SqliteOrderLedger implements OrderPathLedger {
           firstSession: same.first.$1,
           superseded: replanned || retried.reissued,
           blockedOn: retried.blockedOn,
+          unfunded: no == null,
+          limitPrice: switch (r['limit_price']) {
+            final num v => promoteRatio(v.toDouble()),
+            _ => null,
+          },
         ),
       );
     }
     return out;
   }
+
+  @override
+  Future<List<CancelledSell>> cancelledSells({
+    required TradeDate from,
+    required TradeDate before,
+  }) async => <CancelledSell>[
+    for (final Row r in _db.select(
+      'SELECT i.account, i.limit_price, i.quantity - COALESCE((SELECT SUM(b.filled_qty) FROM broker_orders b '
+      'WHERE b.intent_id = i.intent_id), 0) AS unsold FROM order_intents i '
+      "WHERE i.side = 'SELL' AND i.status = 'CANCELLED' AND i.trade_date >= ? AND i.trade_date < ?",
+      <Object?>[from.yyyyMmDd, before.yyyyMmDd],
+    ))
+      (
+        account: r['account'] as String,
+        unsold: r['unsold'] as int,
+        limitPrice: switch (r['limit_price']) {
+          final num v => promoteRatio(v.toDouble()),
+          _ => null,
+        },
+      ),
+  ];
 
   @override
   Future<SplitProgress> splitProgress(

@@ -7,6 +7,8 @@
 //    0주가 된 매수는 내지 않고 부족분으로 보고한다(🆕 R417 매도와 상관없이 모자란 몫은 이월하지 않는다 — SPEC v2.54 LF10).
 // 🆕 R435(01 §8 미결 578 · v2.55) — 매도가 있는 계좌는 매도 체결을 짧게 확인한 뒤 예수금을 읽는다(sell_wait.dart). 그래도 덜 팔려 못 산
 //    몫은 그 매수를 내기 직전에 원장에 적어 다음 거래일로 넘긴다(carry_over.dart). 매도가 없는 계좌는 전과 글자 그대로 같다.
+// 🆕 R452(01 §8 미결 583 ⓑ · 616) — 매도에 묶인 돈은 둘 더 있다: 시세가 비어 오늘 못 낸 매도(다음 거래일에 다시 낸다) · 앞날
+//    취소된 매도(다시 내지 않는다 — 거기 묶였던 몫을 오늘 다시 낸다). 둘 다 못 산 만큼 다시 적어 넘긴다 — 종전엔 산 만큼만 원장에 남고 나머지가 말없이 빠졌다.
 // 🔴 한 의도의 결과 불명은 그 의도만 멈춘다 — 배치는 이어 가고, 같은 (시장 · 종목 · 전략)의 다음 의도는 2.5단계가
 //    막는다. 알림 코드는 배치당 한 번(04 §5-3 — 발송은 E11).
 // 🔴 예수금을 못 읽은 계좌의 매수는 내지 않는다(주문 0 · 원장 행 0 — 다음 배치가 다시 판정한다).
@@ -21,7 +23,8 @@ import '../ops/lease_gate.dart' show LeaseGate;
 import '../risk/limits.dart';
 import '../safety/saf309.dart'
     show PotAccountGate, Saf309Decision, Saf309Verdict;
-import 'carry_over.dart' show isSeasonalDecision, sellUnfilledRow;
+import 'carry_over.dart'
+    show ExpiredIntent, isSeasonalDecision, sellUnfilledRow;
 import 'execute_intent.dart';
 import 'fill_sync.dart';
 import 'fills.dart' show DailyFillRow;
@@ -162,13 +165,15 @@ final Decimal _etfTick = Decimal.fromInt(5);
 /// [closeTexts] = 오늘 주문 잡이 쓴 전 세션 원 종가(종목 → 글자) · [holdings] 키 = (strategy_id, 종목) · [brokers] 키 = 계좌 별칭(살 것이
 /// 남았을 때만 그 계좌 예수금을 묻는다 · 비우면 돈이 모자란 매수도 «나갈 것»이다).
 /// 🔴 모르는 것(종가 · 보유 · 계좌 · 예수금)이 있으면 false — «나갈 것이 없다»고 말하지 않는다.
-/// 🔴 든 것이 하나도 없는 계좌의 돈 부족도 false — 첫 돈이 아직 안 들어온 것이라 들어오면 산다.
+/// 🔴 든 것이 하나도 없는 계좌의 돈 부족도 false — 첫 돈이 아직 안 들어온 것이라 들어오면 산다. 🆕 R452 [awaitsFirstMoney] = false 면 그런
+/// 계좌도 예수금으로 셈한다(더는 낼 날이 없는 때 — «돈이 모자란 것»일 뿐이다).
 Future<bool> nothingToOrder(
   Iterable<OrderTarget> targets, {
   required Map<String, String> closeTexts,
   required Map<(String, String), int> holdings,
   required DraftConfig config,
   required Map<String, OrderBroker> brokers,
+  bool awaitsFirstMoney = true,
 }) async {
   final DraftResult r = draftOrders(
     targets,
@@ -205,10 +210,12 @@ Future<bool> nothingToOrder(
         value: List<OrderIntentDraft> drafts,
       )
       in buys.entries) {
-    final bool funded = holdings.entries.any(
-      (MapEntry<(String, String), int> h) =>
-          h.value > 0 && config.accountByStrategy[h.key.$1] == account,
-    );
+    final bool funded =
+        !awaitsFirstMoney ||
+        holdings.entries.any(
+          (MapEntry<(String, String), int> h) =>
+              h.value > 0 && config.accountByStrategy[h.key.$1] == account,
+        );
     final OrderBroker? broker = brokers[account];
     if (!funded || broker == null) return false;
     final Decimal cash;
@@ -260,8 +267,49 @@ class BatchOutcome {
   final Set<String> warnings;
 }
 
+// 🆕 R452(미결 616) — 앞날 매도 대금이 안 들어와 넘긴 몫([ExpiredIntent.unfunded])을 [buys] 가 다시 내는데, 그 매도가 취소돼 아직 덜 들어온
+// 만큼. 넘어온 몫(그날 냈다가 실효된 것까지)을 그날 값으로 다 살 돈에서 지금 예수금과 오늘의 매도가 들여올 돈([today])을 뺀다 · 매도에 묶였던
+// 값과 취소된 매도의 값([cancelled] · null = 모른다)을 넘지 않는다.
+// 🔵 매도가 팔렸으면 0 — 생각보다 싸게 팔렸거나 그 뒤 값이 올라 모자란 몫은 «돈이 모자란 것»이다(LF10 — 넘기지도 알리지도 않는다).
+Decimal _stillOwed(
+  List<OrderIntentDraft> buys,
+  List<ExpiredIntent> carried,
+  Decimal cash,
+  double buyCostRate, {
+  required Decimal today,
+  required Decimal? cancelled,
+}) {
+  Decimal need = Decimal.zero;
+  Decimal unfunded = Decimal.zero;
+  for (final ExpiredIntent e in carried) {
+    final Decimal? price = e.limitPrice;
+    if (e.side != OrderSide.buy ||
+        price == null ||
+        !buys.any(
+          (OrderIntentDraft d) =>
+              d.strategyId == e.strategyId && d.symbol == e.symbol,
+        )) {
+      continue;
+    }
+    final Decimal cost = multiply(
+      Decimal.fromInt(e.expiredQty),
+      multiply(price, Decimal.one + promoteRatio(buyCostRate)),
+    );
+    need += cost;
+    if (e.unfunded) unfunded += cost;
+  }
+  final Decimal limit = cancelled == null || unfunded < cancelled
+      ? unfunded
+      : cancelled;
+  final Decimal short = need - cash - today;
+  if (short <= Decimal.zero) return Decimal.zero;
+  return short < limit ? short : limit;
+}
+
 /// `kr_order` 2단계(R33 D10 · R35 V8). [brokers] 키 = 계좌 별칭 · [limitStateFor] = 그 초안의 한도 입력(호출자) ·
-/// 🆕 R435 [sellWait] = 살 것도 있는 계좌의 매도 체결을 얼마나 기다리나(안 넣으면 한 번만 본다 — 덜 팔린 몫을 넘기는 것은 같다).
+/// 🆕 R435 [sellWait] = 살 것도 있는 계좌의 매도 체결을 얼마나 기다리나(안 넣으면 한 번만 본다 — 덜 팔린 몫을 넘기는 것은 같다) ·
+/// 🆕 R452 [carried] = 오늘 다시 내는 앞날 몫들([CarryPlan.carried]) · [unsentSells] = 시세가 비어 오늘 못 낸 매도의 값
+/// ([DraftResult.unsentSells]) · [cancelledSells] = 앞날 취소된 매도의 값([cancelledSellsOf]) — 셋 다 못 산 몫을 다음 거래일로 넘길지 가르는 데만 쓴다(사는 돈은 늘 예수금이다).
 Future<BatchOutcome> runOrderBatch(
   List<OrderIntentDraft> drafts, {
   required Map<String, OrderBroker> brokers,
@@ -276,6 +324,9 @@ Future<BatchOutcome> runOrderBatch(
   required PotAccountGate potGate,
   AdviceSink? advice,
   SellWait sellWait = const SellWait.none(),
+  List<ExpiredIntent> carried = const <ExpiredIntent>[],
+  Map<String, Decimal?> unsentSells = const <String, Decimal?>{},
+  Map<String, Decimal?> cancelledSells = const <String, Decimal?>{},
 }) async {
   final bool real =
       execPolicy == ExecPolicy.execute &&
@@ -410,28 +461,53 @@ Future<BatchOutcome> runOrderBatch(
     }
     final CashFit fit = fitBuysToCash(buys, cash, buyCostRate);
     shortfalls.addAll(fit.shortfalls);
+    final Map<String, OrderIntentDraft> now = <String, OrderIntentDraft>{
+      for (final OrderIntentDraft d in fit.fitted) d.idempotencyKey: d,
+    };
+    final List<OrderIntentDraft> missing = <OrderIntentDraft>[
+      for (final CashShortfall s in fit.shortfalls)
+        s.draft.withQuantity(s.missingQuantity),
+    ];
+    // 🆕 R452 아직 안 들어온 매도 대금 = 오늘 낸 매도의 것 + 시세가 비어 못 낸 매도의 것(값을 모르면 못 산 몫 전부) + 앞날 취소된 매도의 것.
+    Decimal owed = money.owed;
+    if (real) {
+      if (unsentSells.containsKey(account)) {
+        final Decimal? unsent = unsentSells[account];
+        owed += unsent == null
+            ? _costOf(missing, buyCostRate)
+            : multiply(unsent, oneMinus(buyCostRate));
+      }
+      if (cancelledSells.containsKey(account)) {
+        final Decimal? gone = cancelledSells[account];
+        owed += _stillOwed(
+          buys,
+          carried,
+          cash,
+          buyCostRate,
+          today: owed,
+          cancelled: gone == null
+              ? null
+              : multiply(gone, oneMinus(buyCostRate)),
+        );
+      }
+    }
     // 🆕 R435 못 산 몫 가운데 아직 안 들어온 매도 대금으로 샀을 만큼 = 다음 거래일로 넘길 몫(나머지 = 매도와 상관없는 부족 · LF10).
     // 🔴 계절 분할은 넘기지 않는다 — 다음 분할 날이 «목표 − 앞날 계획»으로 스스로 메운다(03 §5-3-1 · 결합 id 도 이월하지 않는다).
     final Map<String, int> later = <String, int>{
-      if (money.owed > Decimal.zero)
+      if (owed > Decimal.zero)
         for (final OrderIntentDraft d in fitBuysToCash(
-          <OrderIntentDraft>[
-            for (final CashShortfall s in fit.shortfalls)
-              s.draft.withQuantity(s.missingQuantity),
-          ],
-          cash - _costOf(fit.fitted, buyCostRate) + money.owed,
+          missing,
+          cash - _costOf(fit.fitted, buyCostRate) + owed,
           buyCostRate,
         ).fitted)
           if (!isSeasonalDecision(d.logicalDecisionId))
             d.idempotencyKey: d.quantity,
     };
-    final Map<String, OrderIntentDraft> now = <String, OrderIntentDraft>{
-      for (final OrderIntentDraft d in fit.fitted) d.idempotencyKey: d,
-    };
     for (final OrderIntentDraft d in buys) {
       final OrderIntentDraft? sending = now[d.idempotencyKey];
-      if (later[d.idempotencyKey] case final int left) {
-        // 🔴 내기 전에 적는다 — 내다가 앱이 죽어도 몫이 남는다.
+      Future<void> defer() async {
+        final int? left = later[d.idempotencyKey];
+        if (left == null) return;
         final int quantity = sending?.quantity ?? 0;
         await ledger.insertIntent(
           sellUnfilledRow(
@@ -450,7 +526,18 @@ Future<BatchOutcome> runOrderBatch(
           ),
         );
       }
-      if (sending != null) await run(sending);
+
+      // 🔴 내기 전에 적는다 — 내다가 앱이 죽어도 몫이 남는다.
+      // 🔴 🆕 R452 오늘 덜 들어온 매도 대금이 없으면(시세가 비었거나 앞날 취소된 매도뿐) 나간 뒤에, 나간 매수의 나머지만 적는다:
+      //    한 주도 못 사는 날에 적으면 «낸 것»이 되어 달 끝까지 다시 내던 몫이 사흘로 준다(행이 없으면 계획 · 앞날 적은 몫이 다시 낸다).
+      //    막힌 날(킬스위치 · 권한 없음)에 적으면 통째로 막힌 계획이 «일부 이월»로 보여 재개가 나머지를 다시 계산하지 못한다(R384).
+      if (money.owed > Decimal.zero) await defer();
+      if (sending == null) continue;
+      final ExecutionOutcome? o = await run(sending);
+      if (money.owed <= Decimal.zero &&
+          (o == null || o.status == ExecutionStatus.submitted)) {
+        await defer();
+      }
     }
   }
   return BatchOutcome(

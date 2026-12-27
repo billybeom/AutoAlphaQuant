@@ -299,10 +299,34 @@ class FakeOrderLedger implements OrderPathLedger {
           // 🔵 가짜에는 월말 계획 표가 없다 — 뒷날 의도만 본다(계획 갈음은 SQLite 시험이 본다).
           superseded: retried.reissued,
           blockedOn: retried.blockedOn,
+          unfunded: unfunded,
+          limitPrice: r.row.limitPrice,
         ),
       );
     }
     return out;
+  }
+
+  @override
+  Future<List<CancelledSell>> cancelledSells({
+    required TradeDate from,
+    required TradeDate before,
+  }) async {
+    _enter('cancelledSells');
+    return <CancelledSell>[
+      for (final FakeIntentRecord r in records.values)
+        if (r.row.side == OrderSide.sell &&
+            r.status == IntentStatus.cancelled &&
+            r.row.tradeDate.yyyyMmDd.compareTo(from.yyyyMmDd) >= 0 &&
+            r.row.tradeDate.yyyyMmDd.compareTo(before.yyyyMmDd) < 0)
+          (
+            account: r.row.account,
+            unsold:
+                r.row.quantity -
+                (recordedFills[r.brokerOrderNo]?.quantity ?? 0),
+            limitPrice: r.row.limitPrice,
+          ),
+    ];
   }
 
   @override
