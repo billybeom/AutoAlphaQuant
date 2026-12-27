@@ -32,13 +32,15 @@ env:
   #    조용히 0건을 보고한다.
   LANG: C.UTF-8
 
+# 🔴 바깥 액션은 커밋 번호로 고정한다(미결 615 · 설계 13 §8 R447) — 이름표(v4 · v2)는 주인이 다른
+#    코드로 옮길 수 있다. 올릴 때는 번호와 뒤의 판 이름을 함께 고친다.
 jobs:
   # ── 1. 경계 규칙 — SDK 불필요, 수 초 ──────────────────────────────────────
   boundaries:
     name: 경계 규칙 (C-3 · C-5)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: check_boundaries.sh
         run: bash tool/check_boundaries.sh
 
@@ -54,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: 수정된 골든 파일 탐지
@@ -102,7 +104,7 @@ jobs:
     name: 분석 · 테스트 (melos)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: 패키지 존재 확인
         id: probe
@@ -117,7 +119,7 @@ jobs:
             echo "패키지 $COUNT 개 발견 — 전 단계를 돈다."
           fi
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         if: steps.probe.outputs.count != '0'
         with:
           channel: stable
@@ -130,7 +132,8 @@ jobs:
       - name: melos 설치
         if: steps.probe.outputs.count != '0'
         run: |
-          dart pub global activate melos
+          # 루트 pubspec.yaml 의 판과 같은 수 — 적지 않으면 그날의 최신 판(예: 8.x)이 깔린다.
+          dart pub global activate melos 6.3.3
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
 
       - name: 버전 기록
@@ -143,6 +146,16 @@ jobs:
       - name: bootstrap
         if: steps.probe.outputs.count != '0'
         run: melos bootstrap
+
+      # 폰에 까는 앱의 의존 판이 저장소에 적힌 것과 같은가(미결 615 · 설계 13 §8 R447).
+      - name: 잠금 파일 확인
+        if: steps.probe.outputs.count != '0'
+        run: |
+          if ! git diff --exit-code -- apps/app_operator_android/pubspec.lock; then
+            echo "❌ 의존을 받은 뒤 apps/app_operator_android/pubspec.lock 이 달라졌다."
+            echo "   의존을 바꾼 PR 이면 그 폴더에서 flutter pub get 을 하고 이 파일도 함께 커밋한다."
+            exit 1
+          fi
 
       # 생성 코드(*.g.dart·*.freezed.dart)는 커밋하지 않으므로 여기서 만든다.
       - name: 코드 생성
