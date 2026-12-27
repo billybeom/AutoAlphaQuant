@@ -76,8 +76,8 @@ void main() {
                 AlertCodes.resumeCompleted,
               )['body_text']!
               as String;
-      expect(resumed, contains('낼 주문이 남아 있으면'));
-      expect(resumed, isNot(contains('판정했습니다. 주문은')));
+      expect(resumed, contains('낼 주문이 있으면'));
+      expect(resumed, isNot(contains('. 주문은')));
     });
 
     test('C-94 ④ 원천 주석 · 판 이력 — 1.62.0 · 01 §70 · 코드 · 생성 도구 · 앞 판 그대로', () {

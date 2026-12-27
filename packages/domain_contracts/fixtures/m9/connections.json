@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.65.0",
+    "contract_version": "1.64.0",
     "generated_at": "2026-11-13T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -36,7 +36,7 @@
           "status_code": "FAILED",
           "status_label": "올리기 실패",
           "last_ok_text": "어제 23:40에 마지막으로 성공",
-          "detail_line": "마지막 커밋 3f2a9c1 · 접근 토큰 만료 2027-02-28",
+          "detail_line": "마지막 커밋 3f2a9c1 · 토큰 만료일 2027-02-28",
           "level": "ACT",
           "actions": [
             { "id": "CONNECTION_TEST", "args": { "target": "GITHUB_ARCHIVE" }, "label": "연결 테스트" },

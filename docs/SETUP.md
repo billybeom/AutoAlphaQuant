@@ -56,7 +56,7 @@ flutter doctor
 패키지가 10여 개라 하나씩 `flutter pub get`을 부르면 서로의 경로 연결이 어긋납니다. melos가 그것을 한 번에 합니다.
 
 ```powershell
-dart pub global activate melos
+dart pub global activate melos 6.3.3
 melos --version
 ```
 
@@ -186,7 +186,7 @@ melos run golden:verify
 | bootstrap | 성공. 단 `apps/app_operator_android`·`apps/app_viewer_web` 두 타깃은 package_config가 만들어지지 않아 각 폴더에서 `flutter pub get` 1회 추가 실행으로 해결(재현되면 §4 절차에 이 줄을 넣을 것) |
 | 검사 5가지 | `melos run analyze` ✅(13 패키지 No issues) · `format` ✅(29 파일) · `check:boundaries` ✅ · `test` ✅(ui_* 자리표시 테스트 5) · `test:contracts` ✅ |
 | Flutter 도구가 손댄 파일 | Flutter 패키지 8곳의 `analysis_options.yaml`에 `analyzer: exclude: [build/**]`가 자동 추가됨(«Upgrading analysis_options.yaml») — 유지 |
-| 산출물 | melos가 만든 `pubspec_overrides.yaml` 11개 → `.gitignore`에 추가. `pubspec.lock`은 기존 규칙대로 미커밋 |
+| 산출물 | melos가 만든 `pubspec_overrides.yaml` 11개 → `.gitignore`에 추가. `pubspec.lock`은 기존 규칙대로 미커밋(🆕 2026-12-27 운영 앱의 것만 커밋한다 — §8-3) |
 | Git Bash에서 실행할 때 | `melos`는 `melos.bat`뿐이라 PATH에 `%LOCALAPPDATA%\Pub\Cache\bin`을 넣고 `melos.bat run …`으로 부른다(중첩 스크립트 `test`·`analyze`가 내부에서 `melos`를 다시 부르므로 PATH가 없으면 «'melos'은(는) 내부 또는 외부 명령…»으로 실패). PowerShell에서는 `melos run …` 그대로 |
 | PowerShell 주의 | `flutter --version 2>&1`처럼 stderr 리디렉션을 붙이면 «Building flutter tool...» 한 줄이 NativeCommandError로 잡혀 exit 1이 난다 — 리디렉션 없이 실행 |
 | 남은 것(발주자) | Android toolchain(Android Studio + `flutter doctor --android-licenses`) — 폰에 올릴 때 필요. 계약·픽스처 테스트는 순수 Dart라 지금 상태로 검증 가능 |
@@ -244,9 +244,14 @@ cd apps/app_operator_android
 ```
 
 ```powershell
+flutter pub get --enforce-lockfile
+```
+
+```powershell
 flutter build apk --release
 ```
 
+- 첫 명령이 `Unable to satisfy … using "pubspec.lock"` 으로 멈추면 저장소에 적힌 의존 판과 지금 받으려는 판이 다른 것입니다. **빌드하지 말고** 최신 main 인지부터 봅니다(미결 615 · 설계 13 §8 R447).
 - `AAQ_RELEASE_SIGNING: …` 으로 멈추면 서명 파일이 없거나 칸이 비었거나 키 파일 이름이 틀린 것입니다. **debug 키로 대신 서명하지 않습니다.**
 - `AAQ_RELEASE_VERSION: …` 으로 멈추면 git 으로 커밋 수를 읽지 못한 것입니다(저장소 밖 · git 없음). 판 번호(versionCode)는 그 커밋까지의 커밋 수이고, 판 이름에 커밋 앞 8자리가 붙습니다(예: `0.1.0+1ddeb0e4`).
 - 🔴 운영 폰에 깔 APK 는 **main 의 커밋**에서 빌드합니다. 작업 가지에서 빌드하면 판 번호가 앞서 나가 그 뒤 main 판이 «더 낮은 판»으로 거부됩니다.

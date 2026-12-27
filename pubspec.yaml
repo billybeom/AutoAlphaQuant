@@ -26,7 +26,8 @@ dev_dependencies:
   #    해석 방식은 melos.yaml 머리 주석 대로 고전 `packages:` 글롭 하나다.
   #    하한을 실측값으로 올려 둔다 — pubspec.lock 을 커밋하지 않으므로
   #    하한이 유일한 재현 장치다(docs/toolchain_notes.md §5 #10).
-  melos: ^6.3.3
+  # 🔴 판 고정(미결 615 · 설계 13 §8 R447) — CI 의 `melos 설치` 와 같은 수. 함께 올린다.
+  melos: 6.3.3
 
 # ⚠️ pub workspace로 전환할 경우(Dart 3.6+):
 #   resolution 을 각 패키지에 `resolution: workspace`로 넣고, 여기에

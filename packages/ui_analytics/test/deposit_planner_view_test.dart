@@ -1047,7 +1047,7 @@ void main() {
   testWidgets('T74-15b 등록 단추 위 «돈이 들어온 것을 본 뒤에» 한 줄 — 단추가 있을 때만 · 막지 않음', (
     tester,
   ) async {
-    const String notice = '증권사 앱에서 돈이 들어온 것을 본 뒤에 등록하세요';
+    const String notice = '증권사 앱에서 입금된 것을 확인한 뒤에 등록하세요';
     final Finder line = find.byKey(const Key('s74-register-notice'));
     final receipt = listFixture(
       FixturePaths.m7M7DepositRegisterReceipts5,

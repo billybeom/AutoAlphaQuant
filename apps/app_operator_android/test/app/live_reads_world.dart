@@ -91,6 +91,7 @@ import 'package:trading_runtime/trading_runtime.dart'
     show JobBody, JobCalendars, JobOccurrence, JobRun;
 
 import '../engine/support.dart';
+import 'handover_screen.dart';
 
 const String _dev = '3f2b8c1e-9a4d-4b6f-8e2a-1c5d7f9b0a3e';
 
@@ -839,15 +840,17 @@ class SweepPhone {
   }
 
   /// 위저드 — 확정(실전 커밋).
-  Future<ActionResult> commitHandover() =>
-      handover.run(SettingsActionId.handoverCommit, <String, String>{
-        'handover_session_id':
-            files
-                    .liveIfExists()!
-                    .select('SELECT handover_session_id FROM handover_session')
-                    .single['handover_session_id']!
-                as String,
-      });
+  Future<ActionResult> commitHandover() async {
+    await openHandoverScreen(rt, handover); // 🆕 R441 — 계좌별 예수금을 본 뒤 누른다.
+    return handover.run(SettingsActionId.handoverCommit, <String, String>{
+      'handover_session_id':
+          files
+                  .liveIfExists()!
+                  .select('SELECT handover_session_id FROM handover_session')
+                  .single['handover_session_id']!
+              as String,
+    });
+  }
 
   /// 운영 권한을 받은 폰으로 만든다(원격이 없어 앱이 적는 행을 그대로 적는다).
   void claimLease() {

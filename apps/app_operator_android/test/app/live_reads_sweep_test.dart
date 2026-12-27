@@ -925,11 +925,7 @@ void main() {
         ('$m 모의', w.sim['PerformanceRepository.$m']!),
       ],
     ]) {
-      expect(
-        '${got.first.error}',
-        contains('NotYetAvailable(아직 값이 없습니다. 첫 평가('),
-        reason: read,
-      );
+      expect('${got.first.error}', contains('계좌 가치를 처음 계산합니다'), reason: read);
     }
   }, timeout: _long);
 
@@ -1138,8 +1134,9 @@ void main() {
     }
 
     const String price =
-        '아직 시세가 없어 계산할 수 없습니다. 첫 시세(오늘 18:30)를 받은 뒤 다시 계산해 주세요.';
-    const String equity = '아직 값이 없습니다. 첫 평가(오늘 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+        '아직 시세가 없어 계산할 수 없습니다. 오늘 18:30에 첫 시세를 받으면 다시 계산해 주세요.';
+    const String equity =
+        '아직 값이 없습니다. 오늘 20:30에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.';
     expect(await at(w.live.first), (price, price, equity));
     expect(await at(w.evening.first), (null, null, equity));
     expect(await at(w.evening.last), (null, null, null));
@@ -1148,7 +1145,7 @@ void main() {
 
 final Finder _retry = find.text('다시 시도');
 // 첫 문장은 제목 · 나머지는 설명으로 나뉘어 그려진다 — 설명 쪽으로 찾는다.
-final Finder _notYet = find.textContaining('첫 평가(');
+final Finder _notYet = find.textContaining('계좌 가치를 처음 계산합니다');
 
 List<String> _loading(WidgetTester t) => t.allWidgets
     .where(

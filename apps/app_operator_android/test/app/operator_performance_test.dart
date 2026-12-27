@@ -564,7 +564,8 @@ void main() {
       );
     }
 
-    const String today = '아직 값이 없습니다. 첫 평가(오늘 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+    const String today =
+        '아직 값이 없습니다. 오늘 20:30에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.';
 
     test('개시 날 저녁 전 = «오늘 20:30» · 🔴 그 시각부터 = 실패(문장으로 숨기지 않는다)', () async {
       opened(kst(2026, 11, 19, 9, 0));
@@ -579,7 +580,7 @@ void main() {
       clock.now = kst(2026, 11, 20, 21, 0);
       opened(clock.now);
       const String mon =
-          '아직 값이 없습니다. 첫 평가(11월 23일 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+          '아직 값이 없습니다. 11월 23일 20:30에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.';
       expect(await said(), (mon, mon));
       clock.now = kst(2026, 11, 23, 9, 0);
       expect(await said(), (today, today));
@@ -589,7 +590,7 @@ void main() {
       clock.now = kst(2026, 12, 24, 21, 0);
       opened(clock.now);
       const String mon =
-          '아직 값이 없습니다. 첫 평가(12월 28일 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+          '아직 값이 없습니다. 12월 28일 20:30에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.';
       expect(await said(), (mon, mon));
       // 휴장일 저녁이 지나도 값이 없는 것이 맞다.
       clock.now = kst(2026, 12, 25, 21, 0);

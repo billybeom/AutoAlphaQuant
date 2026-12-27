@@ -7,7 +7,7 @@
 관례는 gen_v161_x1_keys_link_fixtures.py 를 본떴다(그 스크립트는 그 판 재현용으로 그대로 둔다).
 
 하는 일(01 §73 · 427 → 431 = 신설 4 · 개정 8 · 나머지 버전 줄만)
-  (a) 전 봉투의 "contract_version": "1.63.0" → "1.65.0" 한 줄 치환(다른 글자 불변 · 1.64.0 = 다른 창 01 §72).
+  (a) 전 봉투의 "contract_version": "1.64.0" → "1.65.0" 한 줄 치환(다른 글자 불변).
   (b) 개정 5 — x2/resume_gate_* 의 `locked_label` 줄 뒤에 `release_text` · `release` 두 줄(둘 다 null — 안전 정지가 아니다 · K566).
   (c) 개정 3 — 안전 정지 · 재개 점검 글: x2/resume_report_recovery_full · x2/resume_report_screen_recovery_full 의 머리 꼬리 ·
       m5/block_board_resume_incomplete 의 꼬리표 · 푸는 길(K568). 글자 = core 그대로.
@@ -32,10 +32,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FX = os.path.normpath(os.path.join(HERE, '..', 'fixtures')).replace(os.sep, '/')
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..')).replace(os.sep, '/')
 FX_REL = os.path.relpath(FX, ROOT).replace(os.sep, '/')
-# 계약 1.63.0 · 픽스처 427 의 기준 커밋(origin/main 0f4ecb8f = #505).
-BASE = '0f4ecb8f'
+# 계약 1.64.0 · 픽스처 427 의 기준 커밋(origin/main 5ccba0df = #507).
+BASE = '5ccba0df'
 
-OLD_VER = '"contract_version": "1.63.0"'
+OLD_VER = '"contract_version": "1.64.0"'
 NEW_VER = '"contract_version": "1.65.0"'
 BASE_FILES = 427
 WANT_FILES = 431

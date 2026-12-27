@@ -26,7 +26,7 @@ abstract final class SettingsLabels {
 
   // 화면 모드(기기 로컬 설정)
   static const String displayMode = '화면 모드';
-  static const String displayModeUnsaved = '저장되지 않았습니다';
+  static const String displayModeUnsaved = '저장하지 못했습니다';
 
   /// 화면 모드 이름.
   static String displayModeName(ThemeMode mode) => switch (mode) {

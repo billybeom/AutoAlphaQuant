@@ -122,14 +122,14 @@ void main() {
       ('FAILED', '검증 실패', UiLevel.act),
     );
     expect(failed.lastOkText, '최근 성공 기록 없음');
-    expect(failed.detailLine, '12-01 08:42 검증 거절(CREDENTIAL_REJECTED)');
+    expect(failed.detailLine, '12-01 08:42 키가 거절됨(CREDENTIAL_REJECTED)');
     // 저장 전에 거절돼도 실패(S02 와 같은 축).
     expect(
       connectionKisRowOf(
         _kis(stored: false, state: StepState.failed),
         runMode: RunMode.simInternal,
       ).detailLine,
-      '12-01 08:42 검증 거절(코드 없음)',
+      '12-01 08:42 키가 거절됨(코드 없음)',
     );
     final ConnectionRow unknown = connectionKisRowOf(
       _kis(state: null),
@@ -239,7 +239,10 @@ void main() {
           AppRoutes.settingsCredentials,
         ),
       );
-      expect(r.detailLine, '실전 키 3벌 모두 통과. 시각은 가장 오래된 확인입니다');
+      expect(
+        r.detailLine,
+        '실전 키 3벌이 모두 검증을 통과했습니다. 표시한 시각은 그중 가장 오래된 검증 시각입니다',
+      );
       final ConnectionRow sim = _row(
         _vm(live: three),
         ConnectionTargetCodes.brokerKis,
@@ -261,9 +264,9 @@ void main() {
         (
           'FAILED',
           '검증 실패',
-          '실전 키 3벌 중 1벌 통과',
+          '실전 키 3벌 중 1벌 검증 통과',
           UiLevel.act,
-          'ISA 중개형: 12-01 08:46 검증 거절',
+          'ISA 중개형: 12-01 08:46 키가 거절됨',
         ),
       );
     });
@@ -282,9 +285,9 @@ void main() {
           (
             'NOT_SET',
             '일부 미등록',
-            '실전 키 3벌 중 1벌 통과',
+            '실전 키 3벌 중 1벌 검증 통과',
             UiLevel.act,
-            '미등록: ISA 중개형, 연금저축 22 · 개인연금',
+            '아직 등록하지 않은 키: ISA 중개형, 연금저축 22 · 개인연금',
           ),
         );
         expect(of(some, op: OperatingMode.advisory).level, UiLevel.info);
@@ -312,9 +315,9 @@ void main() {
         (
           'UNVERIFIED',
           '검증 기록 없음',
-          '실전 키 3벌 중 1벌 통과',
+          '실전 키 3벌 중 1벌 검증 통과',
           UiLevel.watch,
-          '검증 기록 없음: ISA 중개형, 연금저축 22 · 개인연금',
+          '검증 기록이 없는 키: ISA 중개형, 연금저축 22 · 개인연금',
         ),
       );
       expect(
@@ -362,7 +365,7 @@ void main() {
       for (final ConnectionRow r in <ConnectionRow>[s, g]) {
         expect(
           (r.statusCode, r.statusLabel, r.lastOkText, r.detailLine, r.level),
-          ('OK', '연결됨', '11-30 13:10 확인 통과', null, UiLevel.ok),
+          ('OK', '연결됨', '11-30 13:10 확인됨', null, UiLevel.ok),
           reason: r.label,
         );
       }
@@ -381,7 +384,7 @@ void main() {
         _vm(github: link(until: DateTime.utc(2027, 2, 28, 3))),
         ConnectionTargetCodes.githubArchive,
       );
-      expect((ok.statusLabel, ok.detailLine), ('연결됨', '접근 토큰 만료 2027-02-28'));
+      expect((ok.statusLabel, ok.detailLine), ('연결됨', '토큰 만료일 2027-02-28'));
       // 만료 순간부터 만료다.
       final ConnectionRow over = _row(
         _vm(github: link(until: _now)),
@@ -389,7 +392,7 @@ void main() {
       );
       expect(
         (over.statusCode, over.statusLabel, over.level, over.detailLine),
-        ('FAILED', '토큰 만료', UiLevel.act, '접근 토큰 만료 2026-12-01'),
+        ('FAILED', '토큰 만료', UiLevel.act, '토큰 만료일 2026-12-01'),
       );
     });
 
@@ -403,7 +406,7 @@ void main() {
         for (final ConnectionRow r in <ConnectionRow>[s, g]) {
           expect(
             (r.statusCode, r.statusLabel, r.lastOkText, r.level),
-            ('UNVERIFIED', '확인 전', '확인 통과 기록 없음', UiLevel.watch),
+            ('UNVERIFIED', '확인 전', '확인에 성공한 기록 없음', UiLevel.watch),
             reason: r.label,
           );
         }
@@ -419,9 +422,9 @@ void main() {
         (
           'FAILED',
           '확인 실패',
-          '확인 통과 기록 없음',
+          '확인에 성공한 기록 없음',
           UiLevel.act,
-          '11-30 13:10 확인 거절(TOKEN_REJECTED)',
+          '11-30 13:10 거절됨(TOKEN_REJECTED)',
         ),
       );
     });
@@ -434,7 +437,7 @@ void main() {
           (
             'NOT_SET',
             '연결 안 됨',
-            '11-30 13:10 확인 통과',
+            '11-30 13:10 확인됨',
             '이 폰에 저장된 연결 정보가 없습니다',
             UiLevel.watch,
           ),

@@ -92,6 +92,7 @@ import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'package:trading_runtime/trading_runtime.dart'
     show JobCalendars, JobRun, JobStatus;
 
+import '../app/handover_screen.dart';
 import 'support.dart';
 
 const String _dev = '3f2b8c1e-9a4d-4b6f-8e2a-1c5d7f9b0a3e';
@@ -920,14 +921,16 @@ class _Phone {
   }
 
   /// 위저드 — 확정(실전 커밋).
-  Future<ActionResult> commitHandover() =>
-      handover.run(SettingsActionId.handoverCommit, <String, String>{
-        'handover_session_id':
-            live
-                    .select('SELECT handover_session_id FROM handover_session')
-                    .single['handover_session_id']!
-                as String,
-      });
+  Future<ActionResult> commitHandover() async {
+    await openHandoverScreen(rt, handover); // 🆕 R441 — 계좌별 예수금을 본 뒤 누른다.
+    return handover.run(SettingsActionId.handoverCommit, <String, String>{
+      'handover_session_id':
+          live
+                  .select('SELECT handover_session_id FROM handover_session')
+                  .single['handover_session_id']!
+              as String,
+    });
+  }
 
   /// S05 «실제 주문 켜기».
   Future<ActionResult> promote() async {

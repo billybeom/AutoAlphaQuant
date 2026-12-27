@@ -158,7 +158,7 @@ void main() {
     });
 
     test(
-      'C-97 ⑥ 원천 주석 · 판 이력 — 1.65.0 · 01 §73 · 표본 · 생성 도구 · 1.64.0 의 자리',
+      'C-97 ⑥ 원천 주석 · 판 이력 — 1.65.0 · 01 §73 · 표본 · 생성 도구 · 앞 판 1.64.0',
       () {
         final String dto = _lib('dto/resume.dart');
         expect(dto, contains('01 §73'));
