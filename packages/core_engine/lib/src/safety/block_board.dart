@@ -72,6 +72,15 @@ abstract final class BlockBoardTexts {
     return '${two(k.month)}-${two(k.day)} ${two(k.hour)}:${two(k.minute)}부터';
   }
 
+  /// 플래그 행의 해제 성격 — 재개 미완만 따로 말한다(안전 정지는 사람이 확인해야 풀려 «자동»이 거짓이 된다 · 01 §73 K568).
+  static String flagClearKind(BlockFlag f) =>
+      f.flagId == FlagIds.resumeIncomplete
+      ? resumeClearKind
+      : clearKind(f.clearRoute);
+
+  /// 재개 미완의 해제 성격.
+  static const String resumeClearKind = '재개 점검에서 풀립니다';
+
   /// 해제 성격(`ClearRoute` 짝 글자).
   static String clearKind(ClearRoute r) => switch (r) {
     ClearRoute.automatic => '자동으로 풀립니다',
@@ -198,7 +207,7 @@ BlockBoardVm blockBoardVmOf({
           rowId: f.flagId,
           label: f.label,
           setAtText: BlockBoardTexts.setAt(f.setAt),
-          clearKindLabel: BlockBoardTexts.clearKind(f.clearRoute),
+          clearKindLabel: BlockBoardTexts.flagClearKind(f),
           clearInstruction: f.clearInstruction,
           level: _flagLevel(f.flagId),
           link: _rowLink(f, hasBody),

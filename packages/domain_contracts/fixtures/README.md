@@ -1349,7 +1349,7 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 신설 3 = 재개 게이트의 안전 정지: `x2/resume_gate_safety_stop`(확인할 수 있음 · 단추 `RESUME_RELEASE`) · `…_confirmed`(확인한 뒤 · 단추 0) · `…_recon`(대사 불일치가 남아 받지 않음 · 단추 0). 머리 · 행 = `x2/resume_report_recovery_full` 과 같은 회차(생성기가 견준다).
 - 신설 1 = `x2/resume_release_results` — 결과 6(남김 1 + 거부 5). 글자 = core `resumeReleaseResultOf`(core 시험이 견준다 · 앞의 «(합성)» 만 다르다).
 - 개정 5 = 나머지 재개 게이트에 `release_text` · `release`(둘 다 null — 안전 정지가 아니다).
-- 개정 3 = 글: 안전 정지 머리의 꼬리(리포트 둘) · 재개 미완의 푸는 길(`m5/block_board_resume_incomplete`).
+- 개정 3 = 글: 안전 정지 머리의 꼬리(리포트 둘) · 재개 미완의 꼬리표 · 푸는 길(`m5/block_board_resume_incomplete`).
 - 생성기 `tool/gen_v165_safety_stop_release_fixtures.py`(BASE `0f4ecb8f` · 멱등).
 
 ## 계약 v1.63 (2026-12-25 · 실제와 다르게 말하던 화면 글 · 01 §71 · ⬜ 앱 PR 아직 안 엶(R425))

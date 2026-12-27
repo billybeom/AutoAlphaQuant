@@ -45,6 +45,17 @@ TradeDate? resumeReleaseDayOf(Database db, String resumeRunId) {
   return rs.isEmpty ? null : TradeDate(rs.first['trade_date'] as String);
 }
 
+/// 사람이 안전 정지를 확인한 가장 늦은 날([through] 까지 · 한국 날짜) — 없으면 null.
+///
+/// 🔴 재개는 이 날의 앞 세션까지 평가한 것으로 센다 — 평가는 20:30 에야 돌아서, 평가만 보면 확인한 그날의 다음 회차가 또 멈춘다.
+TradeDate? resumeConfirmedDayOf(Database db, {required TradeDate through}) {
+  final Object? d = db.select(
+    'SELECT MAX(trade_date) AS d FROM decision_journal WHERE kind = ? AND trade_date <= ?',
+    <Object?>[DecisionJournalKinds.resumeRelease, through.yyyyMmDd],
+  ).single['d'];
+  return d == null ? null : TradeDate(d as String);
+}
+
 /// 안전 정지 확인.
 class SqliteResumeRelease {
   /// 만든다 — [runMode] = 이 원장 파일의 실행 모드.

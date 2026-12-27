@@ -252,6 +252,71 @@ void main() {
       expect(planState(), 'SUPERSEDED');
     });
 
+    test('🔴 확인해서 풀린 그날의 나머지 회차가 다시 멈추지 않는다(그날 평가는 20:30 에야 돈다)', () async {
+      await offFor(14, day0);
+      await go(day0); // 07:00
+      expect(await confirm(day0), isNull);
+      expect((await go(day0)).flagReleased, isTrue); // 09:10
+      for (int i = 0; i < 2; i++) {
+        final ResumeJobReport r = await go(day0); // 09:30 · 15:45
+        expect((r.resumeRunId, flag()), (null, false));
+      }
+      await evening(day0);
+      expect((await go(day1)).resumeRunId, isNull);
+    });
+
+    test('🔴 확인한 날 저녁 평가가 실패했으면 그날도 쉰 날로 센다 · 확인은 남는다 · 빈 날을 적는다', () async {
+      await offFor(14, day0);
+      await go(day0);
+      expect(await confirm(day0), isNull);
+      expect((await go(day0)).flagReleased, isTrue);
+      // 이튿날 = 하루 쉰 것과 같다(다시 멈추지 않는다 · 평가가 빠진 날은 남긴다).
+      final ResumeJobReport next = await go(day1);
+      expect(
+        (next.mode, next.gapTradingDays, next.flagReleased),
+        (ResumeMode.normal, 1, true),
+      );
+      expect(
+        db.select('SELECT MAX(to_date) AS d FROM data_gap').single['d'],
+        day0.yyyyMmDd,
+      );
+      expect((await go(day2)).gapTradingDays, 2);
+    });
+
+    for (final bool ranAfter in <bool>[true, false]) {
+      test(
+        '🔴 확인한 날부터 10거래일을 넘겨 꺼졌으면 다시 묻는다(확인 뒤 회차 ${ranAfter ? '돌았음' : '못 돌았음'})',
+        () async {
+          await offFor(14, day0);
+          await go(day0);
+          expect(await confirm(day0), isNull);
+          if (ranAfter) expect((await go(day0)).flagReleased, isTrue);
+          final ResumeJobReport again = await go(_kr.nthSessionAfter(day0, 11));
+          expect(
+            (again.mode, again.flagReleased),
+            (ResumeMode.recoveryFull, false),
+          );
+          expect(
+            SqliteResumeRelease(
+              db,
+              runMode: runMode,
+              clock: clock,
+            ).rejectCode(),
+            isNull,
+            reason: '옛 확인으로 넘어가지 않는다',
+          );
+        },
+      );
+    }
+
+    test('쉬는 날(토)에 확인했으면 월요일 = 공백 0', () async {
+      await offFor(14, day0);
+      await go(day0);
+      expect(await confirm(const TradeDate('2026-11-14')), isNull);
+      expect((await go(day1)).flagReleased, isTrue);
+      expect(((await go(day1)).resumeRunId, flag()), (null, false));
+    });
+
     test('🔴 확인한 뒤 회차가 돌기 전에 또 오래 꺼졌으면 다시 안전 정지 · 다시 묻는다', () async {
       await offFor(14, day0);
       await go(day0);
@@ -398,6 +463,42 @@ void main() {
       return r;
     }
 
+    // 그 자리에서 앱이 죽는다(쓰기가 실패한다) · 다시 켠다.
+    void dieAt(String when) => db.execute(
+      "CREATE TEMP TRIGGER die $when BEGIN SELECT RAISE(ABORT, 'die'); END",
+    );
+    void revive() => db.execute('DROP TRIGGER die');
+
+    void dataGap(String runId) => db.execute(
+      'INSERT INTO data_gap (gap_id, dataset, from_date, to_date, recoverable, reason_code, detected_at) '
+      "VALUES (?, 'equity_snapshot', '2026-11-09', '2026-11-12', 0, ?, 'x')",
+      <Object?>[
+        ResumeJob.unrecoverableGapIdOf(runId),
+        GapReasonCodes.resumeGap,
+      ],
+    );
+
+    // 그 회차가 월말 계획을 다음 정기 회차로 넘겨 둔 상태.
+    void deferPlan(SqliteResumeStore s, String runId) {
+      s.writeItem(
+        runId,
+        seq: 0,
+        item: const ResumeItem(
+          workId: plan,
+          oneLine: '10월말 정기 리밸런싱',
+          plannedLine: '-',
+          reevaluatedLine: '-',
+          verdictCode: VerdictCodes.superseded,
+          verdictLabel: '-',
+        ),
+        reasonCode: ResumeItemReasonCodes.conservativeDefer,
+      );
+      db.execute(
+        "UPDATE planned_work SET state = 'SUPERSEDED' WHERE work_id = ?",
+        <Object?>[plan],
+      );
+    }
+
     test('🔴 하루 쉰 회차가 끊긴 채 14거래일 꺼졌으면 = 안전 정지(옛 평상으로 잇지 않는다)', () async {
       await offFor(1, day0);
       monthlyPlan();
@@ -446,27 +547,112 @@ void main() {
         4,
         ResumePhase.r4,
       );
-      SqliteResumeStore(db, clock: clock).writeItem(
-        old.resumeRunId,
-        seq: 0,
-        item: const ResumeItem(
-          workId: plan,
-          oneLine: '10월말 정기 리밸런싱',
-          plannedLine: '-',
-          reevaluatedLine: '-',
-          verdictCode: VerdictCodes.superseded,
-          verdictLabel: '-',
-        ),
-        reasonCode: ResumeItemReasonCodes.conservativeDefer,
-      );
-      db.execute(
-        "UPDATE planned_work SET state = 'SUPERSEDED' WHERE work_id = ?",
-        <Object?>[plan],
-      );
+      deferPlan(SqliteResumeStore(db, clock: clock), old.resumeRunId);
       await evening(day0);
       final ResumeJobReport r = await go(day1);
       expect(r.resumeRunId, isNot(old.resumeRunId));
       expect(r.alerts, contains(AlertCodes.plannedOrdersMissed));
+    });
+
+    for (final ResumePhase cutAt in <ResumePhase>[
+      ResumePhase.r6, // 표시를 내리고 단계를 적기 전
+      ResumePhase.r7,
+    ]) {
+      test(
+        '🔴 할 일을 다 마치고 적기 직전(${cutAt.wire})에 끊긴 회차 = 제 말로 닫고 제 알림을 낸다(다시 점검했다고 하지 않는다)',
+        () async {
+          await offFor(4, day0);
+          monthlyPlan();
+          final ResumeRunRow old = crashed(ResumeMode.conservative, 4, cutAt);
+          final SqliteResumeStore s = SqliteResumeStore(db, clock: clock);
+          deferPlan(s, old.resumeRunId);
+          s.clearFlag();
+          await evening(day0);
+          final ResumeJobReport r = await go(day1);
+          expect((r.resumeRunId, flag()), (null, false));
+          expect(
+            r.alerts,
+            containsAll(<String>[
+              AlertCodes.plannedOrdersMissed,
+              kResumeCompletedAlertCode,
+            ]),
+          );
+          final Row o = db.select('SELECT * FROM resume_run').single;
+          expect((o['phase'], o['finished_at'] != null), ('R8', true));
+          expect(o['headline'], startsWith('4거래일 미실행'));
+          // 한 번만 말한다.
+          expect((await go(day1)).alerts, isEmpty);
+        },
+      );
+    }
+
+    test('🔴 새 회차까지 끊겼어도 앞 회차가 못 한 말을 잃지 않는다', () async {
+      await offFor(4, day0);
+      monthlyPlan();
+      final ResumeRunRow old = crashed(
+        ResumeMode.conservative,
+        4,
+        ResumePhase.r5,
+      );
+      deferPlan(SqliteResumeStore(db, clock: clock), old.resumeRunId);
+      dataGap(old.resumeRunId);
+      await evening(day0);
+      for (final String phase in <String>['R1', 'R3', 'R7']) {
+        dieAt("BEFORE UPDATE OF phase ON resume_run WHEN NEW.phase = '$phase'");
+        await expectLater(go(day1), throwsA(isA<SqliteException>()));
+        revive();
+      }
+      final ResumeJobReport r = await go(day1);
+      expect(
+        r.alerts,
+        containsAll(<String>[
+          AlertCodes.plannedOrdersMissed,
+          kResumeDataGapAlertCode,
+        ]),
+      );
+      // 말한 뒤에는 다시 하지 않는다.
+      await evening(day1);
+      expect((await go(day2)).alerts, isEmpty);
+    });
+
+    test('🔴 계획을 넘긴 것과 그 까닭은 함께 적힌다(사이에서 끊겨 알림을 잃지 않는다)', () async {
+      await offFor(4, day0);
+      monthlyPlan();
+      dieAt('BEFORE INSERT ON resume_item');
+      await expectLater(go(day0), throwsA(isA<SqliteException>()));
+      expect(planState(), 'PLANNED');
+      revive();
+      final ResumeJobReport r = await go(day0);
+      expect(planState(), 'SUPERSEDED');
+      expect(r.alerts, contains(AlertCodes.plannedOrdersMissed));
+    });
+
+    test('끊긴 회차가 적어 둔 «되살릴 수 없는 빈 날»도 새 회차가 말한다', () async {
+      await offFor(4, day0);
+      final ResumeRunRow old = crashed(
+        ResumeMode.conservative,
+        4,
+        ResumePhase.r5,
+      );
+      dataGap(old.resumeRunId);
+      await evening(day0);
+      final ResumeJobReport r = await go(day1);
+      expect(r.flagReleased, isTrue);
+      expect(r.alerts, contains(kResumeDataGapAlertCode));
+    });
+
+    test('🔴 그렇게 끊긴 뒤 오래 꺼졌으면 = 그 회차를 닫고 안전 정지', () async {
+      await offFor(4, day0);
+      crashed(ResumeMode.conservative, 4, ResumePhase.r7);
+      SqliteResumeStore(db, clock: clock).clearFlag();
+      await evening(day0);
+      final ResumeJobReport r = await go(_kr.nthSessionAfter(day0, 12));
+      expect((r.mode, flag()), (ResumeMode.recoveryFull, true));
+      final Row o = db
+          .select('SELECT * FROM resume_run ORDER BY started_at')
+          .first;
+      expect(o['finished_at'], isNotNull);
+      expect(o['headline'], startsWith('4거래일 미실행'));
     });
 
     test('같은 날이면 지금처럼 이어 간다', () async {

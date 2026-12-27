@@ -32,9 +32,11 @@ import '../local/planned_work_store.dart'
         SqlitePlannedWorkStore,
         movePlannedWork,
         plannedWorkIdOf;
-import '../local/resume_release.dart' show resumeReleaseDayOf;
+import '../local/resume_release.dart'
+    show resumeConfirmedDayOf, resumeReleaseDayOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
 import '../local/seasonal_exit.dart';
+import '../market/market_store.dart' show inLedgerTransaction;
 import 'daily_jobs.dart' show DailyJobReport;
 import 'monthly_rebalance_job.dart'
     show
@@ -560,12 +562,8 @@ class ResumeJob {
     final SqliteResumeStore store = SqliteResumeStore(_db, clock: _clock);
     ResumeRunRow? r = store.openRun();
     // 🆕 R446(미결 579 · B5) — 날이 바뀐 끊긴 회차는 이어 가지 않는다: 그 모드는 그날 잰 공백이라, 그 뒤 오래 꺼져 있었으면 틀리다.
-    String? cut;
-    if (r != null && r.day != today) {
-      store.interruptRun(r.resumeRunId, headline: resumeInterruptedHeadline);
-      cut = r.resumeRunId;
-      r = null;
-    }
+    final ResumeRunRow? cut = r != null && r.day != today ? r : null;
+    if (cut != null) r = null;
     final bool continued = r != null;
     LeaseVerdict? lease;
     if (r == null) {
@@ -576,19 +574,55 @@ class ResumeJob {
         lastSuccessSession: evaluated,
         today: today,
       );
-      if ((gap ?? 0) == 0 && !store.flagActive()) {
+      // 🔴 사람이 확인한 날이 마지막 평가보다 늦으면 확인한 날을 기준으로 센다 — 표시를 내린 뒤에도 그래야 한다(같은 날 다음 회차가 또 멈춘다).
+      //    확인한 날 자신은 그날 저녁 평가가 성공해야 «쉬지 않은 날»이다 → 그 앞 세션까지 평가한 것과 같이 센다.
+      final TradeDate? confirmed = resumeConfirmedDayOf(_db, through: today);
+      final int? since =
+          confirmed != null &&
+              (evaluated == null ||
+                  confirmed.yyyyMmDd.compareTo(evaluated.yyyyMmDd) > 0)
+          ? resumeGapSessions(
+              calendar: _kr,
+              lastSuccessSession: _kr.nthSessionBefore(confirmed, 1),
+              today: today,
+            )
+          : gap;
+      if ((since ?? 0) == 0 && !store.flagActive()) {
         final ResumeJobReport? asked = await _seasonalRound(
           store,
           planned,
           today,
         );
         final ResumeJobReport replanned = await _replanBlocked(planned, today);
-        return asked?.withAlerts(replanned.alerts) ?? replanned;
+        final ResumeJobReport idle =
+            asked?.withAlerts(replanned.alerts) ?? replanned;
+        if (cut == null) return idle;
+        // 회차를 열 때 세운 표시가 내려가 있다 = 할 일을 다 하고 적기 직전에 끊겼다 → 제 말로 닫고 제 알림을 낸다.
+        final ResumeCounts counts = _countsOf(store, cut.resumeRunId);
+        store.finishRun(
+          cut.resumeRunId,
+          counts: counts,
+          headline: _settledHeadline(cut, counts),
+        );
+        return idle.withAlerts(
+          _bundleOf(store, cut.resumeRunId, flagReleased: true),
+        );
+      }
+      if (cut != null) {
+        final bool settled = !store.flagActive();
+        final ResumeCounts counts = _countsOf(store, cut.resumeRunId);
+        store.interruptRun(
+          cut.resumeRunId,
+          headline: settled
+              ? _settledHeadline(cut, counts)
+              : resumeInterruptedHeadline,
+          counts: settled ? counts : null,
+        );
       }
       final (ResumeMode mode, int days) = _modeOf(
         store,
         today: today,
-        evaluated: evaluated,
+        since: since ?? 0,
         gap: gap ?? 0,
       );
       // R0 — 회차 열기 · 플래그(한 트랜잭션) · 리스는 보고만(발주를 안 한다).
@@ -734,10 +768,18 @@ class ResumeJob {
           );
           continue;
         }
-        _apply(planned, item, j, today, why: '재개 $id', resumeRunId: id);
-        keep(
-          resumeItemOf(item: item, judgement: j, today: today),
-          j.reasonCode,
+        final ResumeItemJudgement decided = j;
+        // 🔴 옮긴 것과 그 까닭은 한 트랜잭션 — 사이에서 끊기면 계획은 끝났는데 «그달 주문이 없다»를 말할 근거가 없다.
+        _apply(
+          item,
+          decided,
+          today,
+          why: '재개 $id',
+          resumeRunId: id,
+          record: () => keep(
+            resumeItemOf(item: item, judgement: decided, today: today),
+            decided.reasonCode,
+          ),
         );
       }
       commit(ResumePhase.r6);
@@ -751,10 +793,7 @@ class ResumeJob {
       commit(ResumePhase.r7);
     }
     // R8 — 집계 · 머리말 · 끝 · 묶음 알림(집계 = 이 회차의 `resume_item` — 크래시 뒤에도 같은 값).
-    final ResumeCounts counts = resumeCountsOf(
-      verdictCodes: store.roundVerdicts(id),
-      unrecoverableGaps: _unrecoverableOf(id),
-    );
+    final ResumeCounts counts = _countsOf(store, id);
     final String headline = resumeHeadline(
       gapSessions: r.gapTradingDays,
       counts: counts,
@@ -775,59 +814,75 @@ class ResumeJob {
       haltReason: halt,
       flagReleased: released,
       reevaluationFailures: failures,
-      alerts: <String>{
-        ...resumeBundleAlerts(
-          flagReleased: released,
-          unrecoverableGaps: _unrecoverableOf(id),
-        ),
-        // 🆕 R417(미결 515 ⓐ) — 오래 쉬어 그달 월말 계획을 다음 정기 회차로 넘겼다 = 그달 주문은 나가지 않는다.
-        // 🆕 R446 — 넘긴 뒤 알리기 전에 끊긴 회차의 몫도 여기서 말한다.
-        if (store.deferredMonthlyPlan(id) ||
-            (cut != null && store.deferredMonthlyPlan(cut)))
-          AlertCodes.plannedOrdersMissed,
-      },
+      alerts: _bundleOf(store, id, flagReleased: released),
     );
   }
+
+  // 회차 끝의 알림 — 바로 앞에 끊긴 회차들이 못 낸 몫까지(그 회차의 «끝났다 · 멈췄다»는 이 회차의 말로 갈음한다).
+  Set<String> _bundleOf(
+    SqliteResumeStore store,
+    String runId, {
+    required bool flagReleased,
+  }) {
+    final List<String> told = <String>[
+      runId,
+      ...store.interruptedBefore(runId),
+    ];
+    return <String>{
+      ...resumeBundleAlerts(
+        flagReleased: flagReleased,
+        unrecoverableGaps: told.fold(
+          0,
+          (int n, String r) => n + _unrecoverableOf(r),
+        ),
+      ),
+      // 🆕 R417(미결 515 ⓐ) — 오래 쉬어 그달 월말 계획을 다음 정기 회차로 넘겼다 = 그달 주문은 나가지 않는다.
+      if (told.any(store.deferredMonthlyPlan)) AlertCodes.plannedOrdersMissed,
+    };
+  }
+
+  // 멈출 까닭 없이 끝난 회차의 머리말.
+  String _settledHeadline(ResumeRunRow run, ResumeCounts counts) =>
+      resumeHeadline(
+        gapSessions: run.gapTradingDays,
+        counts: counts,
+        haltReason: null,
+      );
+
+  // 그 회차의 집계(원천 = `resume_item` · `data_gap` — 크래시 뒤에도 같은 값).
+  ResumeCounts _countsOf(SqliteResumeStore store, String runId) =>
+      resumeCountsOf(
+        verdictCodes: store.roundVerdicts(runId),
+        unrecoverableGaps: _unrecoverableOf(runId),
+      );
 
   // 🆕 R446(01 §8 미결 579 · 13 §8 R431 OD3 · OD4) — 새로 여는 회차의 모드 · 쉰 날 수. 멈춤 표시가 서 있으면 앞 회차를 이어받는다.
   //
   // 🔴 [gap] 만 보면 안 된다 — 멈춘 동안에도 저녁 평가는 돌아서, 하룻밤 지나면 공백이 0 이 되고 안전 정지가 저절로 풀렸다.
-  // 🔴 사람이 확인한 안전 정지 = 공백을 확인한 날부터 다시 센다(확인한 그날도 [gap] 은 아직 오래 쉰 값이다) — 그 뒤 또 오래 꺼지면 다시
-  //    안전 정지이고, 옛 확인은 쓰이지 않는다(회차가 다르다).
+  // 🔴 [since] = 사람이 확인한 날까지 헤아린 공백(위 [_round]) · [gap] = 평가만 본 공백(멈춘 동안 화면이 말하는 쉰 날 수).
+  //    확인한 뒤 또 오래 꺼지면 다시 안전 정지이고, 옛 확인은 쓰이지 않는다(회차가 다르다).
   (ResumeMode, int) _modeOf(
     SqliteResumeStore store, {
     required TradeDate today,
-    required TradeDate? evaluated,
+    required int since,
     required int gap,
   }) {
-    ResumeMode modeOf(int sessions) => resumeModeOf(
-      gapSessions: sessions,
+    final ResumeMode measured = resumeModeOf(
+      gapSessions: since,
       backupGapDays: _backupGapDays,
       ladder: _ladder,
     );
     final ResumeRunRow? held = store.flagActive() ? store.lastRun() : null;
-    if (held == null) return (modeOf(gap), gap);
-    final TradeDate? released = held.mode == ResumeMode.recoveryFull
-        ? resumeReleaseDayOf(_db, held.resumeRunId)
-        : null;
-    int since = gap;
-    if (released != null &&
-        released.yyyyMmDd.compareTo(today.yyyyMmDd) <= 0 &&
-        (evaluated == null ||
-            released.yyyyMmDd.compareTo(evaluated.yyyyMmDd) > 0)) {
-      since = resumeGapSessions(
-        calendar: _kr,
-        lastSuccessSession: released,
-        today: today,
-      )!;
-    }
+    if (held == null) return (measured, since);
     return (
       resumeCarriedModeOf(
-        measured: modeOf(since),
+        measured: measured,
         held: held.mode,
         heldFinished: held.phase == ResumePhase.r8,
         sameDay: held.day == today,
-        released: released != null,
+        released:
+            held.mode == ResumeMode.recoveryFull &&
+            resumeReleaseDayOf(_db, held.resumeRunId) != null,
       ),
       gap > held.gapTradingDays ? gap : held.gapTradingDays,
     );
@@ -996,7 +1051,7 @@ class ResumeJob {
     );
     if (step case ResumeItemDecided(:final ResumeItemJudgement judgement)
         when judgement.nextState == PlannedWorkState.superseded) {
-      _apply(planned, item, judgement, today, why: '막힘');
+      _apply(item, judgement, today, why: '막힘');
       // 🆕 R417(미결 515 ⓐ) — 그달 주문은 나가지 않는다(계획이 끝나므로 한 번만 온다).
       return ResumeJobReport.idle.withAlerts(const <String>{
         AlertCodes.plannedOrdersMissed,
@@ -1014,7 +1069,6 @@ class ResumeJob {
       return ResumeJobReport.blockedPlanNotReplanned;
     }
     _apply(
-      planned,
       item,
       reevaluatedJudgement(actionNeeded: needed),
       today,
@@ -1071,27 +1125,30 @@ class ResumeJob {
     return decision != null && planPricedOn(_db, decision, today);
   }
 
-  // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만).
+  // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만) + [record](그 까닭) = 한 트랜잭션.
   void _apply(
-    SqlitePlannedWorkStore planned,
     ResumeWorkItem item,
     ResumeItemJudgement j,
     TradeDate today, {
     required String why,
     String? resumeRunId,
-  }) {
+    void Function()? record,
+  }) => inLedgerTransaction(_db, () {
     if (j.nextState != item.state) {
-      planned.transition(
+      movePlannedWork(
+        _db,
         item.workId,
         j.nextState,
         today: today,
+        occurredAtUtc: _clock.nowUtc().toUtc().toIso8601String(),
         verdictCode: j.verdictCode,
         decisionId: j.delegates ? _childIdOf(item, today) : null,
         resumeRunId: resumeRunId,
       );
     }
     if (j.delegates) _writeChild(item, today, why);
-  }
+    record?.call();
+  });
 
   // child 전제(R3 · R4 결과 · simInternal = 자동 충족) — 🆕 E11q-b2b: 계절 선택 적용과 한 원천(`SqliteSeasonalChoice`).
   Future<ResumePreconditions> _preconditions() => _seasonal.preconditions();

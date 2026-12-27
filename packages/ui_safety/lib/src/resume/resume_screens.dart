@@ -185,6 +185,15 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 문단이 바뀌었다 = 앞서 누른 결과의 까닭은 지난 일이다(풀린 불일치를 계속 말하지 않는다).
+    ref.listen(_gateProvider, (
+      AsyncValue<ResumeGateVm>? before,
+      AsyncValue<ResumeGateVm> now,
+    ) {
+      if (before?.valueOrNull?.releaseText != now.valueOrNull?.releaseText) {
+        _results.remove(_releaseSlot);
+      }
+    });
     final AsyncValue<ResumeGateVm> data = ref.watch(_gateProvider);
     final ResumeGateVm? vm = data.valueOrNull;
     if (vm == null) {

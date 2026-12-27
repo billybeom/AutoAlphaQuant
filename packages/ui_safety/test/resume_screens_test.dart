@@ -349,6 +349,32 @@ void main() {
       },
     );
 
+    testWidgets('🔴 거부된 뒤 상태가 바뀌면 옛 거부 까닭을 지운다', (WidgetTester t) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        const ResumeGateScreen(),
+        actions: _Actions(),
+      );
+      final ResumeGateVm vm = ResumeGateVm.fromJson(
+        _row('resume_gate_safety_stop'),
+      );
+      repo.gate.add(vm);
+      await _settle(t);
+      await t.tap(find.byKey(const Key('x2g-release')));
+      await _settle(t);
+      expect(find.textContaining('엔진 결과 글자'), findsOneWidget);
+      // 그 사이 어긋난 잔고가 생겨 문단이 바뀌었다가, 해결돼 다시 누를 수 있다.
+      repo.gate.add(
+        vm.copyWith(releaseText: '아직 다시 시작할 수 없습니다', release: null),
+      );
+      await _settle(t);
+      expect(find.textContaining('엔진 결과 글자'), findsNothing);
+      repo.gate.add(vm);
+      await _settle(t);
+      expect(find.textContaining('엔진 결과 글자'), findsNothing);
+      expect(find.byKey(const Key('x2g-release')), findsOneWidget);
+    });
+
     testWidgets('안전 정지 확인 제출 자체 실패 = 정적 문장 · 단추는 다시 누를 수 있다', (
       WidgetTester t,
     ) async {

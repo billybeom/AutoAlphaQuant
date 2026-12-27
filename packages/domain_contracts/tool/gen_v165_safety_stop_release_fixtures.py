@@ -10,7 +10,7 @@
   (a) 전 봉투의 "contract_version": "1.63.0" → "1.65.0" 한 줄 치환(다른 글자 불변 · 1.64.0 = 다른 창 01 §72).
   (b) 개정 5 — x2/resume_gate_* 의 `locked_label` 줄 뒤에 `release_text` · `release` 두 줄(둘 다 null — 안전 정지가 아니다 · K566).
   (c) 개정 3 — 안전 정지 · 재개 점검 글: x2/resume_report_recovery_full · x2/resume_report_screen_recovery_full 의 머리 꼬리 ·
-      m5/block_board_resume_incomplete 의 푸는 길(K568). 글자 = core 그대로.
+      m5/block_board_resume_incomplete 의 꼬리표 · 푸는 길(K568). 글자 = core 그대로.
   (d) 신설 4 — x2/resume_gate_safety_stop(확인할 수 있음 · 단추) · _confirmed(확인한 뒤) · _recon(대사 불일치라 못 함) ·
       x2/resume_release_results(결과 6 = 남김 1 + 거부 5).
 
@@ -48,8 +48,10 @@ REVISED = GATES + REPORTS + [BOARD]
 
 TAIL_OLD = '안전 정지: 매매하지 않습니다.'
 TAIL_NEW = '안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.'
-FLAG_OLD = '재개 점검이 끝나면 자동으로 풀립니다.'
-FLAG_NEW = '재개 점검이 끝나면 자동으로 풀립니다. 안전 정지이면 재개 화면에서 직접 확인해야 합니다.'
+# 재개 미완 행의 푸는 길 두 칸(성격 · 안내) — 나란히 붙어 있어 한 토막으로 바꾼다.
+_FLAG = '"clear_kind_label": "(합성) %s", "clear_instruction": "%s"'
+FLAG_OLD = _FLAG % ('자동으로 풀립니다', '재개 점검이 끝나면 자동으로 풀립니다.')
+FLAG_NEW = _FLAG % ('재개 점검에서 풀립니다', '재개 점검이 끝나면 자동으로 풀립니다. 안전 정지이면 재개 화면에서 직접 확인해야 합니다.')
 
 STOPPED = '오래 쉬었거나 오래된 백업으로 되살려 매매를 멈춰 두었습니다. 날이 바뀌어도 저절로 풀리지 않습니다.'
 AFTER = '다음 점검에서 한 번 더 확인한 뒤 매매를 다시 시작합니다. 밀린 월말 계획은 새로 주문하지 않고 다음 정기 회차로 넘깁니다.'
@@ -201,7 +203,7 @@ def main():
             row = now['rows'][0]
             assert row.pop('release_text', 0) is None and row.pop('release', 0) is None, rel
             assert was == now, rel
-        else:                                                                         # 글자 하나만 바뀌었다
+        else:                                                                         # 그 글자만 바뀌었다
             assert json.dumps(was, ensure_ascii=False).replace(TAIL_OLD, TAIL_NEW).replace(FLAG_OLD, FLAG_NEW) \
                 == json.dumps(now, ensure_ascii=False), rel
     full = json.loads(out[REPORTS[0]])['rows'][0]

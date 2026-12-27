@@ -14498,8 +14498,7 @@ abstract final class FixturePaths {
       'x2/resume_gate_seasonal_pending.json';
 
   /// 🆕 v1.65(01 §73 · K566) — 안전 정지 확인 결과 6(남김 1 + 거부 5).
-  static const String x2ResumeReleaseResults =
-      'x2/resume_release_results.json';
+  static const String x2ResumeReleaseResults = 'x2/resume_release_results.json';
 
   /// 🆕 v1.22 — 재개 리포트 NORMAL(재판정 위임 1 · 대체 1 · 만료 1 · 공백 0).
   static const String x2ResumeReportNormal = 'x2/resume_report_normal.json';
