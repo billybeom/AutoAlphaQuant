@@ -25,8 +25,8 @@ const Duration kLiveCashRetryAfter = Duration(minutes: 1);
 
 /// 확정 때 읽은 금액이 화면에 보인 금액과 달라 확정하지 않았다(결과 문장).
 const String kLiveCashChangedHeadline =
-    '확정하지 않았습니다. 다시 조회한 계좌별 예수금이 화면에 있던 금액과 다릅니다. '
-    '24시간 대기 칸에서 새 금액을 확인한 뒤 다시 확정해 주세요.';
+    '확정하지 않았습니다. 다시 조회한 계좌별 예수금이 화면에 보였던 금액과 다릅니다. '
+    '«24시간 대기» 칸에서 새 금액을 확인한 뒤 다시 확정해 주세요.';
 
 /// 한 번 읽은 계좌별 예수금.
 class LiveCashReading {
@@ -107,15 +107,15 @@ HandoverWizardVm handoverWizardWithLiveCash(
   final String unknown = names((int? v) => v == null);
   final bool allZero = cash.isNotEmpty && cash.values.every((int? v) => v == 0);
   final List<String> lines = reading == null
-      ? const <String>['계좌별 예수금을 읽는 중입니다. 금액이 나온 뒤 확정할 수 있습니다.']
+      ? const <String>['계좌별 예수금을 조회하고 있습니다. 금액이 표시되면 확정할 수 있습니다.']
       : <String>[
           if (reading.replacedAtCommit)
-            '확정하지 않았습니다. 다시 조회한 금액이 화면에 있던 금액과 달라 새 금액으로 바꿨습니다.',
-          '실전을 시작할 계좌별 예수금(D+2)입니다. 넣은 돈과 같은지 확인하세요.',
+            '확정하지 않았습니다. 다시 조회한 금액이 화면에 보였던 금액과 달라, 새로 조회한 금액을 표시했습니다.',
+          '계좌별 예수금(D+2)입니다. 이 금액으로 실전을 시작합니다. 입금한 금액과 같은지 확인하세요.',
           for (final MapEntry<String, int?> e in cash.entries)
             '${labelOf(e.key)}: ${switch (e.value) {
               null => '모름 (조회하지 못했습니다)',
-              0 => '0원 (돈이 보이지 않습니다)',
+              0 => '0원 (입금이 확인되지 않습니다)',
               final int v => _won(v),
             }}',
           if (unknown.isEmpty)
@@ -124,11 +124,11 @@ HandoverWizardVm handoverWizardWithLiveCash(
         ];
   final List<String> notices = <String>[
     if (allZero)
-      '모든 계좌의 예수금이 0원입니다. 이대로는 확정되지 않습니다.'
+      '모든 계좌의 예수금이 0원입니다. 이대로는 확정할 수 없습니다.'
     else if (zero.isNotEmpty)
       '예수금이 0원인 계좌가 있습니다: $zero. 이대로 확정하면 그 계좌는 0원으로 시작합니다. 확정은 되돌릴 수 없습니다.',
     if (unknown.isNotEmpty)
-      '예수금을 조회하지 못한 계좌가 있습니다: $unknown. 모든 계좌가 조회돼야 확정됩니다.',
+      '예수금을 조회하지 못한 계좌가 있습니다: $unknown. 모든 계좌를 조회해야 확정할 수 있습니다.',
   ];
   return vm.copyWith(
     noticeText: notices.isEmpty ? vm.noticeText : notices.join('\n'),
