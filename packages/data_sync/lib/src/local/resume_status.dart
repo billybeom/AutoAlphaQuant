@@ -13,6 +13,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import 'job_run_store.dart' show SqliteJobRunLog;
+import 'resume_store.dart' show kResumeRunLatestFirst;
 
 /// Supabase 미러 묶음(push = 🆕 `OpsMirrorPushJob` · `op_push` · R271).
 class ResumeMirrorPayload {
@@ -75,7 +76,7 @@ class SqliteResumeStatus {
     ).isNotEmpty;
     if (!flag) return false;
     final ResultSet rs = _db.select(
-      'SELECT mode FROM resume_run ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+      'SELECT mode FROM resume_run $kResumeRunLatestFirst LIMIT 1',
     );
     if (rs.isEmpty) return false;
     final Object? mode = rs.first['mode'];

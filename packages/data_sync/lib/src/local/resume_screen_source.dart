@@ -27,6 +27,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'resume_read_model.dart' show SqliteResumeRepository;
 import 'resume_release.dart' show SqliteResumeRelease;
+import 'resume_store.dart' show kResumeRunLatestFirst;
 
 /// X2 재개 화면 원천.
 class SqliteResumeScreenSource {
@@ -86,7 +87,7 @@ class SqliteResumeScreenSource {
   ResumeGateRun? _lastRun() {
     final ResultSet rs = _db.select(
       'SELECT resume_run_id, finished_at, gap_trading_days, mode, headline FROM resume_run '
-      'ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+      '$kResumeRunLatestFirst LIMIT 1',
     );
     if (rs.isEmpty) return null;
     final Row r = rs.first;

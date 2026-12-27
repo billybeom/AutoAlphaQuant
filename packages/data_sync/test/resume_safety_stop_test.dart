@@ -4,6 +4,7 @@
 //    ③ 확인은 그 정지에만 — 다시 오래 쉬면 다시 묻는다 ④ 확인 거부(안전 정지 아님 · 이미 확인 · 대사 불일치 · 결과 모르는 주문 ·
 //    처리 중 주문 = 쓰기 0) ⑤ 확인 = 저널 한 행뿐(차단 표시는 회차가 내린다) ⑥ 관찰은 하루 뒤 보수 ⑦ 끊긴 회차 = 날이 바뀌면 다시 잰다
 //    ⑧ 확인 뒤 · 정지 동안 지나간 월말 계획을 «놓친 계획»으로 세우지 않는다 ⑨ 화면 원천 — 할 일 문단 · 단추
+//    ⑩ 회차의 차례 = 원장에 적힌 차례(폰 시계가 한때 앞서 있었어도 — 미결 625 ⓓ)
 import 'dart:convert';
 import 'dart:io';
 
@@ -702,6 +703,151 @@ void main() {
       }
       await at(on);
       expect(built, <TradeDate>[monthEnd]);
+    });
+  });
+
+  // 🔵 회차의 차례 = 원장에 적힌 차례 — 시작 시각은 폰 시계라, 시계가 앞서 있던 때의 회차가 그 뒤 회차를 가리면 안 된다.
+  group('🔴 폰 시계가 한때 앞서 있었어도 안전 정지는 사람이 푼다(미결 625 ⓓ)', () {
+    TradeDate later(TradeDate from, int n) {
+      TradeDate d = from;
+      for (int i = 0; i < n; i++) {
+        d = _kr.nextSession(d);
+      }
+      return d;
+    }
+
+    final TradeDate ahead = later(day0, 30);
+
+    // 시계가 앞서 있던 때에 끝난 평상 회차 한 줄.
+    void aheadNormalRun() {
+      clock.at = _at(ahead);
+      SqliteResumeStore(db, clock: clock).recordRun(
+        today: ahead,
+        counts: const ResumeCounts(
+          executed: 0,
+          expired: 0,
+          superseded: 0,
+          blocked: 0,
+          unrecoverable: 0,
+        ),
+        headline: 'h',
+        body: (String id) {},
+      );
+    }
+
+    test('미래 시각의 평상 회차가 있어도 이튿날 풀리지 않는다 · 묵은 월말 계획 = 그대로 막힘', () async {
+      aheadNormalRun();
+      await offFor(14, day0);
+      monthlyPlan();
+      expect((await go(day0)).mode, ResumeMode.recoveryFull);
+      await evening(day0);
+      final ResumeJobReport r = await go(day1);
+      expect(
+        (r.mode, r.gapTradingDays, r.flagReleased),
+        (ResumeMode.recoveryFull, 14, false),
+      );
+      expect((flag(), planState()), (true, 'BLOCKED'));
+      expect(reeval.calls, isEmpty);
+    });
+
+    test('미래 시각의 평상 회차가 있어도 확인을 받고, 다음 회차가 보수로 푼다', () async {
+      aheadNormalRun();
+      await offFor(14, day0);
+      await go(day0);
+      expect(await confirm(day0), isNull);
+      expect(journals(), 1);
+      final ResumeJobReport r = await go(day0);
+      expect(
+        (r.mode, r.flagReleased, flag()),
+        (ResumeMode.conservative, true, false),
+      );
+    });
+
+    test('앞선 시계 때문에 멈춘 것을 확인한 적이 있어도, 그 확인이 뒤의 진짜 정지를 풀지 않는다', () async {
+      await offFor(0, day0);
+      expect((await go(ahead)).mode, ResumeMode.recoveryFull);
+      // 시계를 바로잡고 확인했다.
+      expect(await confirm(day0), isNull);
+      expect((await go(day0)).mode, ResumeMode.conservative);
+      expect(flag(), isFalse);
+      await evening(day0);
+      // 이번에는 정말로 14거래일을 쉬었다.
+      final TradeDate back = later(day0, 15);
+      expect((await go(back)).mode, ResumeMode.recoveryFull);
+      await evening(back);
+      final TradeDate next = _kr.nextSession(back);
+      final ResumeJobReport r = await go(next);
+      expect((r.mode, flag()), (ResumeMode.recoveryFull, true));
+      expect(await confirm(next, id: 'RSM-2'), isNull);
+      expect((await go(next)).mode, ResumeMode.conservative);
+      expect(flag(), isFalse);
+    });
+
+    test('재개 화면 · 미리보기 · 재개 리포트도 같은 회차를 본다', () async {
+      aheadNormalRun();
+      await offFor(14, day0);
+      final String id = (await go(day0)).resumeRunId!;
+      final ResumeGateVm g = SqliteResumeScreenSource(
+        db,
+        runMode: runMode,
+        clock: clock,
+        canChoose: true,
+        hasBody: (String r) => false,
+      ).gate();
+      expect(
+        (g.releaseText, g.release?.id),
+        (ResumeScreenTexts.releaseReady, SafetyActionId.resumeRelease),
+        reason: '재개 화면의 할 일',
+      );
+      expect(
+        g.modeLabel,
+        resumeModeLabel(gapSessions: 14, mode: ResumeMode.recoveryFull),
+        reason: '재개 화면의 회차',
+      );
+      expect(
+        SqliteResumeStatus(db, kr: _kr).recoveryActive(),
+        isTrue,
+        reason: '미리보기',
+      );
+      expect(
+        SqliteResumeRepository(db).latest()!.resumeRunId,
+        id,
+        reason: '재개 리포트',
+      );
+    });
+
+    test('열린 회차 = 마지막에 연 것 · 미래 시각에 끊긴 회차가 못 한 말도 다음 회차가 찾는다', () {
+      final SqliteResumeStore store = SqliteResumeStore(db, clock: clock);
+      clock.at = _at(ahead);
+      final String cut = store
+          .startRun(
+            today: ahead,
+            gapTradingDays: 4,
+            mode: ResumeMode.conservative,
+          )
+          .resumeRunId;
+      clock.at = _at(day0);
+      final String now = store
+          .startRun(
+            today: day0,
+            gapTradingDays: 4,
+            mode: ResumeMode.conservative,
+          )
+          .resumeRunId;
+      expect(store.openRun()!.resumeRunId, now);
+      store.interruptRun(cut, headline: 'h');
+      expect(store.interruptedBefore(now), <String>[cut]);
+    });
+
+    test('백업(VACUUM INTO)으로 되살려도 회차의 차례가 남는다', () async {
+      aheadNormalRun();
+      await offFor(14, day0);
+      final String id = (await go(day0)).resumeRunId!;
+      final String path = '${dir.path}/copy.db';
+      db.execute('VACUUM INTO ?', <Object?>[path]);
+      final Database copy = sqlite3.open(path);
+      addTearDown(copy.close);
+      expect(SqliteResumeStore(copy, clock: clock).lastRun()!.resumeRunId, id);
     });
   });
 

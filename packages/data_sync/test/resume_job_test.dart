@@ -2622,6 +2622,38 @@ void main() {
     );
   });
 
+  test(
+    '🔴 625 ⓓ — 계절 선택의 모드 = 원장에 마지막으로 적힌 회차(폰 시계가 앞서 있던 때의 평상 회차가 가리지 않는다)',
+    () async {
+      clockAt = DateTime.utc(2027, 3, 2);
+      SqliteResumeStore(db, clock: _Clock()).recordRun(
+        today: const TradeDate('2027-03-02'),
+        counts: const ResumeCounts(
+          executed: 0,
+          expired: 0,
+          superseded: 0,
+          blocked: 0,
+          unrecoverable: 0,
+        ),
+        headline: 'h',
+        body: (String id) {},
+      );
+      clockAt = null;
+      await lastSuccess('2026-10-23'); // 갭 14 = 안전 정지
+      seasonalPlan('AAA-SEAS-IN', 'BUY');
+      expect((await job().run(_today)).mode, ResumeMode.recoveryFull);
+      expect(
+        await job().applySeasonalChoice(
+          workId: 'PW-AAA-SEAS-IN',
+          choice: SeasonalWindowChoice.reduced,
+          decisionId: 'SEA-1',
+          today: _today,
+        ),
+        ResumeReasonCodes.safetyStop,
+      );
+    },
+  );
+
   test('🆕 E14d2b 실행 기록이 없어도(기준 없음) 플래그만으로 연 회차 = R5 건너뜀 · 끝까지', () async {
     db.execute(
       "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('RESUME_INCOMPLETE', 'x', 'y')",
@@ -2869,22 +2901,12 @@ void main() {
       await lastSuccess('2026-10-30'); // 갭 9 = DRY(플래그 유지)
       await job().run(_today);
       expect(status().recoveryActive(), isTrue);
-      final Object? st = db
-          .select('SELECT started_at FROM resume_run')
-          .first['started_at'];
-      db.execute(
-        'INSERT INTO resume_run (resume_run_id, started_at, finished_at, gap_trading_days, mode, phase, counts, headline) '
-        "VALUES ('RR-2026-11-13-0', ?, ?, 0, 'NORMAL', 'R8', '{}', 'h')",
-        <Object?>[st, st],
-      );
+      // 🔵 625 ⓓ — 최근 = 마지막에 적힌 회차(적힌 시각이 더 일러도 · 시계가 앞서 있다 바로잡힌 폰).
       db.execute(
         'INSERT INTO resume_run (resume_run_id, started_at, finished_at, gap_trading_days, mode, phase, counts, headline) '
         "VALUES ('RR-2026-11-13-9', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0, 'NORMAL', 'R8', '{}', 'h')",
       );
-      expect(
-        status().recoveryActive(),
-        isTrue,
-      ); // 같은 시각 = id 큰 쪽 · 더 이른 회차 = 무시
+      expect(status().recoveryActive(), isFalse);
       db.execute("UPDATE resume_run SET mode = 'RECOVERY_FULL'");
       expect(status().recoveryActive(), isTrue);
       db.execute("UPDATE resume_run SET mode = 'CONSERVATIVE'");
