@@ -921,7 +921,7 @@ void main() {
         (c('i').code, c('i').label, c('i').tone),
         (
           'SELL_UNFILLED',
-          '같은 계좌의 매도가 다 팔리지 않아, 못 산 몫을 다음 거래일로 넘겼습니다',
+          '같은 계좌에서 덜 팔려 못 산 수량을 다음 거래일로 넘겼습니다',
           ChipTone.neutral,
         ),
       );
