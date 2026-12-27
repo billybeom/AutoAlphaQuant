@@ -137,6 +137,7 @@ export 'src/market/http_fetch.dart';
 export 'src/market/macro_collector.dart';
 export 'src/market/market_ids.dart';
 export 'src/market/market_store.dart';
+export 'src/market/price_scale.dart'; // 🆕 R436 — 수정 종가의 눈금(분할 · 병합 · 분배락 · 미결 580)
 export 'src/market/quote_collector.dart';
 export 'src/market/regime_store.dart';
 export 'src/market/seed_bundle.dart';

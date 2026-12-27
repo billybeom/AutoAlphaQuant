@@ -47,6 +47,15 @@ class _Feed implements DailyQuoteFeed {
     }
     return QuoteFetch(
       bars: const <QuoteBar>[
+        // 겹친 날 = 저장된 값 그대로(실제 원천도 준다 · R436 이 견준다).
+        QuoteBar(
+          date: _old,
+          close: 100,
+          open: 100,
+          high: 101,
+          low: 99,
+          volume: 5,
+        ),
         QuoteBar(
           date: _new,
           close: 101,
