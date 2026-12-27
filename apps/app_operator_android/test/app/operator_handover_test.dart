@@ -1510,7 +1510,7 @@ void main() {
         );
         final List<HandoverWizardVm> seen = <HandoverWizardVm>[];
         await openHandoverScreen(r, h, onVm: seen.add);
-        expect(seen.first.rows.last.step.stateLabel, contains('읽는 중'));
+        expect(seen.first.rows.last.step.stateLabel, contains('조회하고 있습니다'));
         expect(
           seen.first.rows.last.actions.map((SettingsActionCall a) => a.id),
           <SettingsActionId>[SettingsActionId.handoverSessionCancel],

@@ -174,7 +174,7 @@ void main() {
       expect(
         vm.rows.last.step.stateLabel,
         '대기가 끝났습니다.\n\n'
-        '실전을 시작할 계좌별 예수금(D+2)입니다. 넣은 돈과 같은지 확인하세요.\n'
+        '계좌별 예수금(D+2)입니다. 이 금액으로 실전을 시작합니다. 입금한 금액과 같은지 확인하세요.\n'
         '일반 위탁: 8,400,000원\n'
         'ISA: 4,000,000원\n'
         '연금저축: 7,600,000원\n'
@@ -193,7 +193,7 @@ void main() {
       );
       expect(
         vm.rows.last.step.stateLabel,
-        contains('\nISA: 0원 (돈이 보이지 않습니다)\n'),
+        contains('\nISA: 0원 (입금이 확인되지 않습니다)\n'),
       );
       expect(vm.rows.last.level, UiLevel.watch);
       expect(
@@ -212,7 +212,10 @@ void main() {
       expect(text, isNot(contains('ISA: 0원')));
       expect(text, isNot(contains('합계')));
       expect(vm.rows.last.level, UiLevel.watch);
-      expect(vm.noticeText, '예수금을 조회하지 못한 계좌가 있습니다: ISA. 모든 계좌가 조회돼야 확정됩니다.');
+      expect(
+        vm.noticeText,
+        '예수금을 조회하지 못한 계좌가 있습니다: ISA. 모든 계좌를 조회해야 확정할 수 있습니다.',
+      );
     });
 
     test('0원과 «모름»이 같이 있으면 둘 다 말한다', () {
@@ -227,7 +230,7 @@ void main() {
       final HandoverWizardVm vm = _with(
         _read(<String, int?>{'general': 0, 'isa': 0, 'pension': 0}),
       );
-      expect(vm.noticeText, '모든 계좌의 예수금이 0원입니다. 이대로는 확정되지 않습니다.');
+      expect(vm.noticeText, '모든 계좌의 예수금이 0원입니다. 이대로는 확정할 수 없습니다.');
       expect(vm.rows.last.level, UiLevel.watch);
     });
 
@@ -235,7 +238,7 @@ void main() {
       final HandoverWizardVm vm = _with(null);
       expect(
         vm.rows.last.step.stateLabel,
-        '대기가 끝났습니다.\n\n계좌별 예수금을 읽는 중입니다. 금액이 나온 뒤 확정할 수 있습니다.',
+        '대기가 끝났습니다.\n\n계좌별 예수금을 조회하고 있습니다. 금액이 표시되면 확정할 수 있습니다.',
       );
       expect(vm.rows.last.actions, <SettingsActionCall>[_cancel]);
       expect(vm.noticeText, isNull);
@@ -249,7 +252,7 @@ void main() {
       expect(
         vm.rows.last.step.stateLabel,
         startsWith(
-          '대기가 끝났습니다.\n\n확정하지 않았습니다. 다시 조회한 금액이 화면에 있던 금액과 달라 새 금액으로 바꿨습니다.\n',
+          '대기가 끝났습니다.\n\n확정하지 않았습니다. 다시 조회한 금액이 화면에 보였던 금액과 달라, 새로 조회한 금액을 표시했습니다.\n',
         ),
       );
       expect(vm.rows.last.actions, <SettingsActionCall>[_commit, _cancel]);
