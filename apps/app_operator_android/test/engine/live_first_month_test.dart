@@ -10,7 +10,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random;
+import 'dart:math' show Random, min, pow;
 
 import 'package:app_operator_android/app/operator_command_api.dart';
 import 'package:app_operator_android/app/operator_handover.dart';
@@ -143,8 +143,15 @@ class _Market implements DailyQuoteFeed {
     '229200': 15000,
   };
 
-  /// 🆕 R435 — 이 날부터 이 종목 값이 몇 배가 되나(한 계좌에 매도와 매수가 겹치는 달을 만든다).
+  /// 🆕 R435 — 이 날부터 **열 거래일에 나눠** 이 종목 값이 몇 배까지 오르나(한 계좌에 매도와 매수가 겹치는 달을 만든다).
+  ///
+  /// 🔴 하루에 다 올리면 안 된다 — 하루 가격제한폭(±30%)을 넘는 뜀은 R436 이 «눈금 끊김»으로 보고 계획을 멈춘다(맞는 일).
   final Map<String, (String, double)> jump = <String, (String, double)>{};
+
+  static int _weekdays(String from, String to) => _days(
+    _day(from),
+    _day(to),
+  ).where((DateTime d) => d.weekday <= DateTime.friday).length;
 
   double closeOf(String symbol, String day) {
     final int n = _day(day).difference(_day(_anchor)).inDays;
@@ -153,7 +160,8 @@ class _Market implements DailyQuoteFeed {
     final double? kr = _krBase[symbol];
     if (kr != null) {
       final double times = switch (jump[symbol]) {
-        (final String from, final double t) when day.compareTo(from) >= 0 => t,
+        (final String from, final double t) when day.compareTo(from) >= 0 =>
+          pow(t, min(1, _weekdays(from, day) / 10)).toDouble(),
         _ => 1,
       };
       return ((kr * f * times) / 5).roundToDouble() * 5;
@@ -1758,7 +1766,7 @@ void main() {
   }, timeout: Timeout.none);
 
   group('🆕 R435(미결 578) — 3월 첫 거래일: 일반 계좌에서 금을 팔아 채권을 산다', () {
-    // 금값이 2월 중순에 네 배가 된 폰(02-26 월말 계획 → 03-02 집행).
+    // 금값이 02-15 부터 열 거래일 동안 네 배로 오른 폰(02-26 월말 계획 → 03-02 집행).
     Future<_Phone> march() async {
       final _Phone p = await launched();
       p.market.jump['411060'] = ('2027-02-15', 4);
