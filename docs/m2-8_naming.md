@@ -1162,7 +1162,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BO. 🆕 계약 v1.63 (2026-12-25 · 실제와 다르게 말하던 화면 글) — 이름 11
 
-`contractVersion` = **`1.63.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R425). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §71 · 13 §8 R425 · 01 §8 미결 505 · 509 · 541 ⓐ · 553 · 557).
+`contractVersion` = **`1.63.0`**. 상태 = ✅ 병합 앱 PR [#496](https://github.com/billybeom/AutoAlphaQuant/pull/496) squash `c4e2fd71`(R425). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §71 · 13 §8 R425 · 01 §8 미결 505 · 509 · 541 ⓐ · 553 · 557).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1177,3 +1177,11 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BO-9 | 🆕 `SleeveAllocation.accountLabel?` · `OrderDraft.accountLabel?` | `dto/plan.dart` · 계좌 표시 이름 · null = 모른다 → 화면은 `accountAlias` |
 | BO-10 | 🆕 엔진 `WhatIfAccounts.labels` | core `whatif/what_if_state.dart` · 별칭 → 표시 이름(원천 = data_sync `SqliteHoldingsOverviewSource.accountLabels`) |
 | BO-11 | 🆕 `FixturePaths.m7DepositPlanLimitIsa`(`m7/deposit_plan_limit_isa.json`) | `fixtures/fixture_paths.dart` · 한도 소진 · 입금이 전부 ISA 로 |
+
+## BP. 🆕 계약 v1.64 (2026-12-27 · 1.60.0 뒤에 더해진 글자를 쉬운 말로) — 이름 1
+
+`contractVersion` = **`1.64.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R445). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §72 · 13 §8 R445). 글자만 고친 판이라 새 타입 · 칸 · 코드는 없다.
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BP-1 | 🆕 픽스처 도구 `gen_v164_new_strings_fixtures.py` | `packages/domain_contracts/tool/` · 한글 글자 값 밖이 그대로인지 기준 커밋과 견준다 |

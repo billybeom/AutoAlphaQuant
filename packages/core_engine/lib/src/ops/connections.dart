@@ -182,7 +182,7 @@ ConnectionRow connectionKisRowOf(
     level = UiLevel.act;
     detail = at == null
         ? null
-        : '${_kstShort(at)} 검증 거절(${k.lastFailureCode ?? '코드 없음'})';
+        : '${_kstShort(at)} 키가 거절됨(${k.lastFailureCode ?? '코드 없음'})';
   } else if (ok) {
     code = ConnectionStatusCodes.ok;
     status = '정상';
@@ -232,7 +232,7 @@ ConnectionRow connectionLiveKisRowOf(
     LiveCredentialStatus.unverified,
   );
   final List<LiveCredentialFacts> verified = of(LiveCredentialStatus.verified);
-  final String passed = '실전 키 ${live.length}벌 중 ${verified.length}벌 통과';
+  final String passed = '실전 키 ${live.length}벌 중 ${verified.length}벌 검증 통과';
   ConnectionRow row(
     String code,
     String status,
@@ -260,8 +260,8 @@ ConnectionRow connectionLiveKisRowOf(
             final DateTime? at = f.record?.lastVerifiedAtUtc;
             final String name = LiveCredentialTexts.kindLabel(f.kind);
             return at == null
-                ? '$name: 검증 거절'
-                : '$name: ${_kstShort(at)} 검증 거절';
+                ? '$name: 키가 거절됨'
+                : '$name: ${_kstShort(at)} 키가 거절됨';
           })
           .join(', '),
     );
@@ -274,7 +274,7 @@ ConnectionRow connectionLiveKisRowOf(
       none ? '이 폰에 실전 키 없음' : passed,
       // 투자 안내 = 주문 권한 키가 없어도 된다(S02 «선택»과 같은 축).
       operatingMode == OperatingMode.advisory ? UiLevel.info : UiLevel.act,
-      none ? '실전 키를 먼저 등록하세요(증권사 키)' : '미등록: ${names(missing)}',
+      none ? '«증권사 키» 화면에서 실전 키를 먼저 등록하세요' : '아직 등록하지 않은 키: ${names(missing)}',
     );
   }
   if (unverified.isNotEmpty) {
@@ -283,7 +283,7 @@ ConnectionRow connectionLiveKisRowOf(
       '검증 기록 없음',
       passed,
       UiLevel.watch,
-      '검증 기록 없음: ${names(unverified)}',
+      '검증 기록이 없는 키: ${names(unverified)}',
     );
   }
   DateTime? oldest;
@@ -301,7 +301,7 @@ ConnectionRow connectionLiveKisRowOf(
     '정상',
     oldest == null || unknownAt ? '검증 시각 모름' : '${_kstShort(oldest)} 검증 통과',
     UiLevel.ok,
-    '실전 키 ${live.length}벌 모두 통과. 시각은 가장 오래된 확인입니다',
+    '실전 키 ${live.length}벌이 모두 검증을 통과했습니다. 표시한 시각은 그중 가장 오래된 검증 시각입니다',
   );
 }
 
@@ -331,7 +331,7 @@ ConnectionRow connectionLinkRowOf(
     detailLine: detail,
     level: level,
   );
-  const String never = '확인 통과 기록 없음';
+  const String never = '확인에 성공한 기록 없음';
   switch (f.lastState) {
     case StepState.failed:
       return row(
@@ -339,10 +339,10 @@ ConnectionRow connectionLinkRowOf(
         '확인 실패',
         never,
         UiLevel.act,
-        '$when확인 거절(${f.lastFailureCode ?? '코드 없음'})',
+        '$when거절됨(${f.lastFailureCode ?? '코드 없음'})',
       );
     case StepState.verified || StepState.expired:
-      final String ok = at == null ? '확인 시각 모름' : '$when확인 통과';
+      final String ok = at == null ? '확인 시각 모름' : '$when확인됨';
       if (!f.stored) {
         return row(
           ConnectionStatusCodes.notSet,
@@ -354,7 +354,7 @@ ConnectionRow connectionLinkRowOf(
       }
       final String? detail = until == null
           ? null
-          : '접근 토큰 만료 ${kstDateText(until)}';
+          : '토큰 만료일 ${kstDateText(until)}';
       final bool expired =
           f.lastState == StepState.expired ||
           (until != null && !nowUtc.toUtc().isBefore(until.toUtc()));

@@ -406,7 +406,7 @@ abstract final class X1ScreenTexts {
       '멈춘 동안의 체결 내역을 증권사에서 받아 장부에 더합니다. 주문은 내지 않습니다.';
 
   /// 🆕 R412(01 §69 K550 · 미결 531) — 증권사 키 화면 링크(표본 `x1/recovery_keys_missing`).
-  static const String keysLink = '증권사 키 넣기 · 확인';
+  static const String keysLink = '증권사 키 넣고 확인하기';
 
   /// 🆕 R412(K551) — 증권사 키 없음 머리.
   static const String gapKeysHeadline = '증권사 키를 먼저 넣어 주세요';
@@ -423,15 +423,14 @@ abstract final class X1ScreenTexts {
   ];
 
   /// 🆕 R412(K551) — 할 일 줄.
-  static const String gapKeysActionLine =
-      '위의 «$keysLink»에서 넣고 확인까지 마치면 여기서 이어집니다.';
+  static const String gapKeysActionLine = '위의 «$keysLink»를 마치면 여기서 이어집니다.';
 
   /// 🆕 R407 — 갭 재구성 어긋남 머리(표본 `x1/recovery_gap_violation` 에서 «(합성)»만 뺀 것).
-  static const String gapViolationHeadline = '공백 동안의 체결이 맞지 않습니다';
+  static const String gapViolationHeadline = '멈춘 동안의 체결 내역이 맞지 않습니다';
 
   /// 🆕 R407 — 갭 재구성 어긋남 종목 줄.
   static String gapViolationLine(GapViolation v) => switch (v.kind) {
-    GapViolationKind.oversold => '${v.symbol}: 가진 것보다 많이 판 기록이 있습니다',
+    GapViolationKind.oversold => '${v.symbol}: 가지고 있던 것보다 많이 판 기록이 있습니다',
     GapViolationKind.mismatch =>
       '${v.symbol}: 다시 계산하면 ${v.ledgerAfter ?? 0}주인데 증권사에는 ${v.broker ?? 0}주가 있습니다',
     GapViolationKind.unmapped => '${v.symbol}: 어느 전략의 종목인지 알 수 없습니다',

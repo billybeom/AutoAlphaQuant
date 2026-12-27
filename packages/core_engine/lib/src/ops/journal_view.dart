@@ -2130,10 +2130,10 @@ const Map<String, String> _rejectLabels = <String, String>{
   'SIM_INVALID_ORDER': '모의 주문의 수량이나 형식이 맞지 않아 접수하지 않았습니다',
   'BROKER_REJECTED': '증권사가 주문을 거부했습니다',
   // 🆕 R410(01 §8 미결 518) — 결과를 모르던 주문을 끝낸 까닭 · 접수 도중 앱이 멈춘 주문.
-  'UNKNOWN_NOT_FOUND': '증권사 조회에 없는 주문이라 나가지 않은 것으로 닫았습니다',
+  'UNKNOWN_NOT_FOUND': '증권사에 조회해도 없는 주문이라 나가지 않은 것으로 처리했습니다',
   'SUBMIT_INTERRUPTED': '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다',
   // 🆕 R433(01 §8 미결 583 ⓐ) — 증권사가 거부한 것이 아니라 보내지 못했다.
-  'BROKER_AUTH_FAILED': '증권사 접속 토큰을 받지 못해 주문을 보내지 않았습니다',
+  'BROKER_AUTH_FAILED': '증권사 접속에 필요한 토큰을 받지 못해 주문을 보내지 못했습니다',
   // 🆕 R435(01 §8 미결 578) — 막힌 것이 아니라 다음 거래일로 넘긴 몫(`sellUnfilledRow`).
   'SELL_UNFILLED': '같은 계좌의 매도가 다 팔리지 않아, 못 산 몫을 다음 거래일로 넘겼습니다',
   'REJECT_UNKNOWN': '거부 사유가 기록되지 않았습니다',

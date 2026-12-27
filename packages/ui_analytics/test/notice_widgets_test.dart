@@ -25,7 +25,8 @@ void main() {
   testWidgets('아직 값 없음 — 첫 문장 = 제목 · 나머지 = 설명 · 이으면 받은 그대로', (
     WidgetTester t,
   ) async {
-    const String text = '아직 값이 없습니다. 첫 평가(오늘 20:30)가 끝난 뒤 이 화면을 다시 열면 보입니다.';
+    const String text =
+        '아직 값이 없습니다. 오늘 20:30에 계좌 가치를 처음 계산합니다. 그 뒤에 이 화면을 다시 열면 볼 수 있습니다.';
     await _pump(t, const AnalyticsNotYetView(text: text));
     expect(_texts(t), hasLength(2));
     expect(_texts(t).join(' '), text);
