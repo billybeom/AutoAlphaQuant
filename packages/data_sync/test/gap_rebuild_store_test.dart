@@ -222,6 +222,24 @@ void main() {
       },
     );
 
+    // 🆕 R446(01 §8 미결 579) — 복구 시각이 고정이라 갭도 영영 그대로다 → 사람이 안전 정지를 확인한 뒤에도 하루마다 다시 멈췄다.
+    test('🔴 복원 뒤에 사람이 안전 정지를 확인했으면 백업 갭 축을 뺀다 · 복원 앞의 옛 확인은 쓰지 않는다', () {
+      void release(String id, DateTime at) => db.execute(
+        'INSERT INTO decision_journal(journal_id, trade_date, strategy_id, signal_value, action_taken, kind, '
+        "created_at) VALUES (?, '2026-11-16', 'P0S_DEPOSIT', '{}', '{}', 'RESUME_RELEASE', ?)",
+        <Object?>[id, at.toIso8601String()],
+      );
+      expect(start(manifest: _manifest(date: '2026-11-01')).rejectCode, isNull);
+      expect(recoveryBackupGapDaysOf(db, 'dev-new'), 15);
+      release('RSM-old', _restoredAt.subtract(const Duration(days: 40)));
+      expect(recoveryBackupGapDaysOf(db, 'dev-new'), 15);
+      release('RSM-new', _restoredAt.add(const Duration(minutes: 1)));
+      expect(recoveryBackupGapDaysOf(db, 'dev-new'), isNull);
+      // 봉인 · 복구 기록 자체는 그대로다.
+      expect(journal().latest()!.backupGapDays, 15);
+      expect(gapRebuildDoneOf(db, 'dev-new'), isFalse);
+    });
+
     test('복구 없음 = 갭 null · 봉인 원천 true(복구 중 아님)', () {
       expect(recoveryBackupGapDaysOf(db, 'dev-new'), isNull);
       expect(gapRebuildDoneOf(db, 'dev-new'), isTrue);

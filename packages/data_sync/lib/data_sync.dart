@@ -115,6 +115,7 @@ export 'src/local/recovery_card_store.dart';
 // 🆕 E16j-a — X5 정정 마법사 원천(설계 13 §8 R227 · 01 §8 미결 217).
 export 'src/local/repair_wizard_source.dart';
 export 'src/local/resume_read_model.dart';
+export 'src/local/resume_release.dart';
 export 'src/local/resume_screen_source.dart';
 export 'src/local/resume_status.dart';
 export 'src/local/resume_store.dart';

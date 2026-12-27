@@ -202,6 +202,18 @@ abstract final class SeasonalChoiceResultCodes {
   };
 }
 
+/// 🆕 v1.65(01 §73 · K566 · 미결 579) — 안전 정지 확인 거부(도메인 `resume_release_result`) · 🔴 대사 · 결과 모르는 주문 · 처리 중 주문 =
+/// 멈춤 사유([ResumeItemReasonCodes]) 글자 그대로(같은 까닭을 두 이름으로 부르지 않는다).
+abstract final class ResumeReleaseResultCodes {
+  /// 지금 안전 정지가 아니다(멈춤 표시 없음 · 앞 회차가 안전 정지가 아님 · 회차가 아직 돌고 있음).
+  static const String notStopped = 'RESUME_RELEASE_NOT_STOPPED';
+
+  /// 이 안전 정지는 이미 확인했다(다음 점검이 푼다).
+  static const String already = 'RESUME_RELEASE_ALREADY';
+
+  static const Set<String> values = <String>{notStopped, already};
+}
+
 /// 🆕 v1.22 — `planned_work` 전이 거부(도메인 `planned_work_reject` · core `PlannedWorkCodes` ·
 /// `resume/planned_work_machine.dart:20` 6 · 계약 이름 = 축을 드러낸다).
 abstract final class PlannedWorkRejectCodes {

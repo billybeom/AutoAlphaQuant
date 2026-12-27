@@ -344,6 +344,120 @@ void main() {
     );
   });
 
+  group('🆕 안전 정지에서 할 일(R446 · 미결 579 · 01 §73)', () {
+    ResumeGateVm stop(
+      ResumeGateVm fx, {
+      required String? reject,
+      bool canChoose = true,
+      String? locked,
+    }) => resumeGateVmOf(
+      run: ResumeGateRun(
+        gapTradingDays: 11,
+        mode: ResumeMode.recoveryFull,
+        finished: true,
+        headline: fx.headline,
+        items: <ResumeGateItem>[
+          for (final ResumeGateRow r in fx.rows)
+            _item(r, _verdictOf(r.reasonCode)),
+        ],
+      ),
+      incomplete: true,
+      canChoose: canChoose,
+      hasBody: _all,
+      nowUtc: fx.asOf.observedAt,
+      lockedLabel: locked,
+      releaseReject: reject,
+    );
+
+    for (final (String f, String? reject) in <(String, String?)>[
+      ('resume_gate_safety_stop', null),
+      ('resume_gate_safety_stop_confirmed', ResumeReleaseResultCodes.already),
+      ('resume_gate_safety_stop_recon', ResumeItemReasonCodes.reconMismatch),
+    ]) {
+      test('$f = 표본(머리 · 행 · 문단 · 단추 그대로)', () {
+        final ResumeGateVm fx = ResumeGateVm.fromJson(_row(f));
+        final ResumeGateVm vm = stop(fx, reject: reject);
+        _sameGate(vm, fx);
+        expect((vm.releaseText, vm.release), (fx.releaseText, fx.release));
+        // 머리말도 엔진 글자 그대로다(표본의 셈으로 다시 지어 견준다).
+        expect(
+          fx.headline,
+          resumeHeadline(
+            gapSessions: 11,
+            counts: const ResumeCounts(
+              executed: 0,
+              expired: 1,
+              superseded: 0,
+              blocked: 2,
+              unrecoverable: 1,
+            ),
+            haltReason: ResumeReasonCodes.safetyStop,
+          ),
+        );
+      });
+    }
+
+    test('결과 모르는 · 처리 중 주문 = 단추 0 + 까닭 · 잠김 · 창구 없음 = 단추 0(누르라고 하지 않는다) · 모르는 코드 = 오류', () {
+      final ResumeGateVm fx = ResumeGateVm.fromJson(
+        _row('resume_gate_safety_stop'),
+      );
+      ResumeGateVm vm = stop(fx, reject: ResumeItemReasonCodes.unknownOrders);
+      expect(
+        (vm.releaseText, vm.release),
+        (ResumeScreenTexts.releaseUnknown, null),
+      );
+      vm = stop(fx, reject: ResumeItemReasonCodes.residualOrders);
+      expect(
+        (vm.releaseText, vm.release),
+        (ResumeScreenTexts.releaseResidual, null),
+      );
+      for (final ResumeGateVm held in <ResumeGateVm>[
+        stop(fx, reject: null, locked: '잠김'),
+        stop(fx, reject: null, canChoose: false),
+      ]) {
+        expect(
+          (held.releaseText, held.release),
+          (ResumeScreenTexts.releaseHeld, null),
+        );
+        expect(held.releaseText, isNot(contains('단추')));
+      }
+      expect(() => stop(fx, reject: 'NOPE'), throwsArgumentError);
+    });
+
+    test('안전 정지가 아니면 문단 · 단추 없음(기본값)', () {
+      final ResumeGateVm fx = ResumeGateVm.fromJson(_row('resume_gate_clear'));
+      final ResumeGateVm vm = _gateOf(fx);
+      expect((vm.releaseText, vm.release), (null, null));
+    });
+
+    test('결과 글자 = 표본 x2/resume_release_results · 거부 사전 전부 짝 · 모르는 코드 = 오류', () {
+      final List<Object?> rows =
+          (jsonDecode(
+                File(
+                  '../domain_contracts/fixtures/x2/resume_release_results.json',
+                ).readAsStringSync(),
+              ) as Map<String, Object?>)['rows']!
+              as List<Object?>;
+      expect(rows, hasLength(6));
+      for (final Object? r in rows) {
+        final SafetyActionResult fx = SafetyActionResult.fromJson(
+          r! as Map<String, dynamic>,
+        );
+        expect(
+          resumeReleaseResultOf(
+            actionRunId: fx.actionRunId,
+            code: fx.reasonCode,
+          ),
+          fx.copyWith(headline: _plain(fx.headline)),
+        );
+      }
+      expect(
+        () => resumeReleaseResultOf(actionRunId: 'r', code: 'NOPE'),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('🆕 계절 3택 결과(R195 · K54)', () {
     test('표본 m5/safety_action_results_e13 의 계절 행 = 글자 · 수준 · 코드 그대로', () {
       final List<Object?> rows =

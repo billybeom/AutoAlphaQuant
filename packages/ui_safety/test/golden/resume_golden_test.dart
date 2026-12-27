@@ -3,7 +3,7 @@
 // 🔴 최초 베이스라인만 이 파일 하나로 찍는다:
 //      flutter test --update-goldens test/golden/resume_golden_test.dart
 // 🔴 렌더 입력 = 계약 픽스처(`x2/resume_report_screen_*` · `x2/resume_gate_*`) — 값을 고치지 않는다.
-// 🔴 프레임이 지키는 것: ① 손익 숫자 0 ② 항목 · 행 = VM 차례 그대로 ③ 계절 3택 = 행이 준 버튼만(확인 대화 0).
+// 🔴 프레임이 지키는 것: ① 손익 숫자 0 ② 항목 · 행 = VM 차례 그대로 ③ 계절 3택 · 안전 정지 확인 = 엔진이 준 버튼만(확인 대화 0).
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:domain_contracts/testing.dart';
@@ -55,6 +55,8 @@ const Map<String, String> _reports = <String, String>{
 const Map<String, String> _gates = <String, String>{
   'x2rg_seasonal': 'resume_gate_seasonal_pending',
   'x2rg_clear': 'resume_gate_clear',
+  // 🆕 R446(01 §73) — 안전 정지(할 일 문단 + 단추).
+  'x2rg_safety_stop': 'resume_gate_safety_stop',
 };
 
 void main() {

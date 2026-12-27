@@ -92,11 +92,12 @@ class SqliteSimTrialFacts implements SimTrialFactsSource {
               as int,
       resumeRuns: <SimTrialResumeRun>[
         for (final Row r in _db.select(
-          'SELECT started_at, finished_at, gap_trading_days FROM resume_run',
+          'SELECT started_at, finished_at, phase, gap_trading_days FROM resume_run',
         ))
           SimTrialResumeRun(
             _at(r['started_at'], 'resume_run'),
-            finished: r['finished_at'] != null,
+            // 🆕 R446 — 날이 바뀌어 닫은 끊긴 회차는 단계가 멈춘 곳 그대로다(끝난 재개가 아니다).
+            finished: r['finished_at'] != null && r['phase'] == 'R8',
             gapTradingDays: r['gap_trading_days'] as int,
           ),
       ],

@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 148개 · 계약 v1.64.0 · 조립일 2026-12-27(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 148개 · 계약 v1.65.0 · 조립일 2026-12-27(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -703,7 +703,14 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    안내 · 일지 까닭 둘 · 뜻 · 수치 · 코드 · 매매 설정 · 원장 그대로 · 🆕 C-96 · 픽스처 427 → 427(신설 0 · 개정 11 = 한글 글자 값만 ·
 //    나머지 버전 줄만) — 🆕 tool/gen_v164_new_strings_fixtures.py(글자 밖은 그대로인지 대조).
 //    🔴 뺀 것 = DTO 칸 · 코드 사전 · 창구 · 라우트 · 동작 id · DDL · 새 의존 · 수치 0.
-const String contractVersion = '1.64.0';
+// 🆕 '1.65.0'(오래 쉰 뒤의 안전 정지를 사람이 확인하는 단추 · 01 §73 · 13 §8 R446 · 발주자 결정 OD3 · OD4(R431) · 세부 = 발주자 위임
+//    2026-11-14 — 권고대로 · K566~) — 미결 579 한 창(계약 + core · data_sync · `ui_safety` · 운영 앱 한 PR): 10거래일 넘게 꺼졌거나 7일 넘은
+//    백업으로 되살려 선 정지가 하룻밤 지나면 저절로 풀렸다 → `SafetyActionId.resumeRelease`(`run{}`) · `ResumeGateVm` += `releaseText?` ·
+//    `release?` · 🆕 사전 `ResumeReleaseResultCodes` 2(도메인 `resume_release_result` · 나머지 셋 = 멈춤 사유 글자) ·
+//    `DecisionJournalKinds.resumeRelease` · 🆕 C-97 · 픽스처 427 → 431(신설 4 = `x2/resume_gate_safety_stop{,_confirmed,_recon}` ·
+//    `x2/resume_release_results` · 개정 8 = 게이트 5 에 두 칸 + 글 3 · 나머지 버전 줄만) — 🆕 tool/gen_v165_safety_stop_release_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 제출 DTO · `SafetyActions` 표면 · DDL · 뷰어 · 새 의존 · 한도 수치(재개 사다리 2 · 5 · 10 · 7일) 0.
+const String contractVersion = '1.65.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -2827,6 +2834,10 @@ part 'safety_actions.g.dart';
 ///    종단 ack 전까지 다시 준다 ③ `DISCLOSURE_VIEW` = 행 자체가 기록이라 원문이 필요 없다(확정 = `EXECUTED` 까지). 하나라도 확인되지
 ///    않으면 `HELD_REVIEW_NOT_REPLAYABLE`(쓰기 0). 🔴 다시 온 원문의 지문이 보관 행과 다르면 처리하지 않는다(① ② 모두 · F7).
 ///    생체 목적 = `BiometricPurpose.heldCommandsConfirm`(맨 끝에 묻는다).
+/// 🆕 v1.65(01 §73 · K566 · 미결 579 · X2 재개 게이트) — `run` 화이트리스트 +1(표면 무변경 · 제출 DTO 0):
+///    · `resumeRelease`    = `{}`(엔진 완성 `ResumeGateVm.release` · 오래 쉰 뒤의 안전 정지를 사람이 확인함 = 저널 `RESUME_RELEASE` 한 행 ·
+///                           🔴 차단 표시를 그 자리에서 내리지 않는다 — 다음 재개 회차가 대사를 다시 하고 보수로 이으며 푼다 · 거부 =
+///                           `ResumeReleaseResultCodes` ∪ `RECON_MISMATCH_REMAINS` · `UNKNOWN_ORDERS_REMAIN` · `RESIDUAL_ORDERS_REMAIN`).
 /// 🔴 `ADVICE_LEDGER_UNVERIFIED` 해제 동작은 없다(해제 = 실사 0오차를 본 엔진이 스스로 · 06 M5-13 · C-70 ③) — 생산 = 01 §8 미결 226.
 abstract interface class SafetyActions {
   /// ⚠️ `SettingsActions.run` 과 같은 최소 보정 — non-nullable 선택 명명 인자에 `const {}` 기본값.
@@ -9486,6 +9497,8 @@ abstract class DataGapRow with _$DataGapRow {
 /// 🆕 v1.22(01 §31 · K64) — X2 재개 게이트 한 화면(`x2ResumeGate` · 창구 = `ResumeGateRepository.watchGate()` · 🔒 `ui_safety`).
 /// 🔴 머리·줄 = 엔진 `resume_text.dart` 문장 그대로 · 화면이 D+n · 모드 · 멈춤 사유를 계산하지 않는다.
 /// 🔴 [lockedLabel] non-null ⇒ 모든 행 `actions` 빈(보기만 · 운영 등급 생체 축소 — 01 §8 미결 169).
+/// 🆕 v1.65(01 §73 K566 · 미결 579) — 안전 정지(오래 쉰 뒤)는 날이 바뀌어도 저절로 풀리지 않는다: [releaseText] = 지금 할 일 한 문단
+///    (안전 정지일 때만) · [release] = 사람이 확인하는 단추(할 수 있을 때만 · 확인한 뒤 · 대사 불일치 · 결과 모르는 주문 = null + 까닭 문장).
 @freezed
 abstract class ResumeGateVm with _$ResumeGateVm {
   const factory ResumeGateVm({
@@ -9500,13 +9513,19 @@ abstract class ResumeGateVm with _$ResumeGateVm {
     /// 재개 리포트 링크(엔진 완성 · 목적지 = `AppRoutes.x2ResumeReport` · null = 버튼 부재).
     LinkAction? reportLink,
     String? lockedLabel,
+
+    /// 🆕 v1.65(01 §73 K566) — 안전 정지에서 지금 할 일(엔진 · null = 안전 정지가 아님).
+    String? releaseText,
+
+    /// 🆕 v1.65(01 §73 K566) — «확인하고 다시 시작» 단추(엔진 완성 `resumeRelease{}` · null = 단추 부재).
+    SafetyActionCall? release,
     required AsOf asOf,
   }) = _ResumeGateVm;
 
   factory ResumeGateVm.fromJson(Map<String, dynamic> json) =>
       _$ResumeGateVmFromJson(json);
 }
-// JSON 키: headline · mode_label · level · rows · report_link · locked_label · as_of
+// JSON 키: headline · mode_label · level · rows · report_link · locked_label · release_text · release · as_of
 
 /// 게이트 한 행 — 계획 한 건이 왜 서 있나(+ 사람이 고를 것).
 @freezed
@@ -11496,6 +11515,7 @@ enum SettingsActionId {
 ///    `seasonalWindowChoice`(엔진이 `SafetyActionCall` 에 완성) · 그 밖 값 = 제출 DTO 경로(`run…` 메서드).
 /// 🆕 v1.26(01 §35 · K178 · K181) — `reconClear` 를 `run` 화이트리스트에서 뺐다(`runReconClear` · 값은 결과 id 로 남는다) ·
 ///    `ruleChangeRequest` 추가(`runRuleChangeRequest` 전용).
+/// 🆕 v1.65(01 §73 · K566) — `resumeRelease` 추가(`run{}` 화이트리스트).
 enum SafetyActionId {
   /// 킬스위치 재개 게이트(M5-2) 문항 제출의 결과 id — 7번 통과 = 해제.
   @JsonValue('KILL_SWITCH_RESUME')
@@ -11593,7 +11613,12 @@ enum SafetyActionId {
   /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0) · 🆕 v1.43(K381~K383) 생체 목적
   /// = `BiometricPurpose.heldCommandsConfirm` · 묶음 전부를 다시 처리할 수 있을 때만.
   @JsonValue('HELD_COMMANDS_CONFIRM')
-  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM'),
+
+  /// 🆕 v1.65(01 §73 · K566 · 미결 579) — X2 재개 게이트 «안전 정지 확인»(`run{}` · 엔진 완성 `ResumeGateVm.release` · 거부 =
+  /// `ResumeReleaseResultCodes` ∪ 멈춤 사유 셋(`ResumeItemReasonCodes`) · 결정 id = 구현이 짓는다 · 저널 kind 와 같은 글자 = 축 다름).
+  @JsonValue('RESUME_RELEASE')
+  resumeRelease('RESUME_RELEASE');
 
   const SafetyActionId(this.wire);
 
@@ -14460,9 +14485,24 @@ abstract final class FixturePaths {
   static const String x2ResumeGateReevaluationFailed =
       'x2/resume_gate_reevaluation_failed.json';
 
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 확인할 수 있음(할 일 문단 + 단추 `resumeRelease`).
+  static const String x2ResumeGateSafetyStop =
+      'x2/resume_gate_safety_stop.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 확인한 뒤(단추 0 · 다음 점검을 기다림).
+  static const String x2ResumeGateSafetyStopConfirmed =
+      'x2/resume_gate_safety_stop_confirmed.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 대사 불일치가 남아 확인을 받지 않음(단추 0 · 까닭).
+  static const String x2ResumeGateSafetyStopRecon =
+      'x2/resume_gate_safety_stop_recon.json';
+
   /// 🆕 v1.22 — 평상 · 계절 진입 사람 결정 1(3택 `seasonalWindowChoice`) + 기한 지남 1.
   static const String x2ResumeGateSeasonalPending =
       'x2/resume_gate_seasonal_pending.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 확인 결과 6(남김 1 + 거부 5).
+  static const String x2ResumeReleaseResults = 'x2/resume_release_results.json';
 
   /// 🆕 v1.22 — 재개 리포트 NORMAL(재판정 위임 1 · 대체 1 · 만료 1 · 공백 0).
   static const String x2ResumeReportNormal = 'x2/resume_report_normal.json';
@@ -14925,7 +14965,11 @@ abstract final class FixturePaths {
     x2ResumeGateConservativeDefer,
     x2ResumeGateLocked,
     x2ResumeGateReevaluationFailed,
+    x2ResumeGateSafetyStop,
+    x2ResumeGateSafetyStopConfirmed,
+    x2ResumeGateSafetyStopRecon,
     x2ResumeGateSeasonalPending,
+    x2ResumeReleaseResults,
     x2ResumeReportNormal,
     x2ResumeReportRecoveryFull,
     x2ResumeReportScreenEmpty,
@@ -16149,7 +16193,11 @@ abstract final class DecisionJournalKinds {
   /// 서약 편집의 사전 저널(M5-8 · J-3 새 행 갈래 · `SafetyActionId.pledgeEdit` · `PledgeSubmission.decisionId` 가 가리킨다).
   static const String pledgeEdit = 'PLEDGE_EDIT';
 
-  /// 전량 8종.
+  /// 🆕 v1.65(01 §73 · K567 · 미결 579) — 오래 쉰 뒤의 안전 정지를 사람이 확인함(X2 · `SafetyActionId.resumeRelease` · 어느 회차인지 =
+  /// `action_taken.resume_run_id`).
+  static const String resumeRelease = 'RESUME_RELEASE';
+
+  /// 전량(개수를 숫자로 적지 않는다 — G-91).
   static const Set<String> values = <String>{
     killSwitchChecklist,
     killSwitchResume,
@@ -16159,6 +16207,7 @@ abstract final class DecisionJournalKinds {
     interventionJournal,
     discretion,
     pledgeEdit,
+    resumeRelease,
   };
 
   /// J-3 새 행 갈래의 목적(K297 ⓑ) — 저널을 먼저 쓰고 동작이 그 id 를 받는 둘.
@@ -16484,6 +16533,8 @@ abstract final class ContractCodes {
     'resume_reason': ResumeItemReasonCodes.values,
     'seasonal_choice_result': SeasonalChoiceResultCodes.values,
     'planned_work_reject': PlannedWorkRejectCodes.values,
+    // 🆕 v1.65(01 §73 · K566) — 안전 정지 확인 거부 2(나머지 셋 = `resume_reason` 한 벌)
+    'resume_release_result': ResumeReleaseResultCodes.values,
     'sim_to_auto_result': SimToAutoResultCodes.values,
     'sim_to_auto_commit_result': SimToAutoCommitResultCodes.values,
     'handover_session_result': HandoverSessionResultCodes.values,
@@ -19716,6 +19767,18 @@ abstract final class SeasonalChoiceResultCodes {
     notPending,
     pastDue,
   };
+}
+
+/// 🆕 v1.65(01 §73 · K566 · 미결 579) — 안전 정지 확인 거부(도메인 `resume_release_result`) · 🔴 대사 · 결과 모르는 주문 · 처리 중 주문 =
+/// 멈춤 사유([ResumeItemReasonCodes]) 글자 그대로(같은 까닭을 두 이름으로 부르지 않는다).
+abstract final class ResumeReleaseResultCodes {
+  /// 지금 안전 정지가 아니다(멈춤 표시 없음 · 앞 회차가 안전 정지가 아님 · 회차가 아직 돌고 있음).
+  static const String notStopped = 'RESUME_RELEASE_NOT_STOPPED';
+
+  /// 이 안전 정지는 이미 확인했다(다음 점검이 푼다).
+  static const String already = 'RESUME_RELEASE_ALREADY';
+
+  static const Set<String> values = <String>{notStopped, already};
 }
 
 /// 🆕 v1.22 — `planned_work` 전이 거부(도메인 `planned_work_reject` · core `PlannedWorkCodes` ·

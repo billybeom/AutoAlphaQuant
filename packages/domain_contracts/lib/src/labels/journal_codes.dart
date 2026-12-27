@@ -170,7 +170,11 @@ abstract final class DecisionJournalKinds {
   /// 서약 편집의 사전 저널(M5-8 · J-3 새 행 갈래 · `SafetyActionId.pledgeEdit` · `PledgeSubmission.decisionId` 가 가리킨다).
   static const String pledgeEdit = 'PLEDGE_EDIT';
 
-  /// 전량 8종.
+  /// 🆕 v1.65(01 §73 · K567 · 미결 579) — 오래 쉰 뒤의 안전 정지를 사람이 확인함(X2 · `SafetyActionId.resumeRelease` · 어느 회차인지 =
+  /// `action_taken.resume_run_id`).
+  static const String resumeRelease = 'RESUME_RELEASE';
+
+  /// 전량(개수를 숫자로 적지 않는다 — G-91).
   static const Set<String> values = <String>{
     killSwitchChecklist,
     killSwitchResume,
@@ -180,6 +184,7 @@ abstract final class DecisionJournalKinds {
     interventionJournal,
     discretion,
     pledgeEdit,
+    resumeRelease,
   };
 
   /// J-3 새 행 갈래의 목적(K297 ⓑ) — 저널을 먼저 쓰고 동작이 그 id 를 받는 둘.

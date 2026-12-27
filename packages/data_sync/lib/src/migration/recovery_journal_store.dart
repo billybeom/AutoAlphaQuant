@@ -12,6 +12,7 @@ import 'dart:convert' show jsonEncode;
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        DecisionJournalKinds,
         DecisionReasonCodes,
         LedgerFile,
         OperatingMode,
@@ -118,8 +119,24 @@ RecoveryRun? latestRecoveryOf(Database db, String deviceId) {
 }
 
 /// 🔴 재개(E14) 의 백업 갭 원천 — 복구 없음 = null(축 빠짐).
-int? recoveryBackupGapDaysOf(Database db, String deviceId) =>
-    latestRecoveryOf(db, deviceId)?.backupGapDays;
+///
+/// 🆕 R446(01 §8 미결 579) — 복원 뒤에 사람이 안전 정지를 확인했으면 = null: 이 값은 복구 시각에 굳어 있어서, 남겨 두면 확인한 뒤에도
+/// 재개 회차가 열릴 때마다 다시 안전 정지가 된다.
+int? recoveryBackupGapDaysOf(Database db, String deviceId) {
+  final RecoveryRun? r = latestRecoveryOf(db, deviceId);
+  if (r == null) return null;
+  final bool confirmed = db
+      .select(
+        'SELECT created_at FROM decision_journal WHERE kind = ?',
+        <Object?>[DecisionJournalKinds.resumeRelease],
+      )
+      .any(
+        (Row j) =>
+            !DateTime.parse(j['created_at'] as String)
+                .isBefore(r.restoredAtUtc),
+      );
+  return confirmed ? null : r.backupGapDays;
+}
 
 /// 🔴 발주 봉인 원천(core `recoveryOrderSealCode` 의 `gapRebuildDone`) — 복구 없음 = true(복구 중이 아니다).
 bool gapRebuildDoneOf(Database db, String deviceId) =>

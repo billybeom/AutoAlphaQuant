@@ -49,7 +49,7 @@ const Map<String, FlagEntry> kFlagDictionary = <String, FlagEntry>{
   FlagIds.resumeIncomplete: FlagEntry(
     '재개 점검이 끝나지 않았습니다',
     ClearRoute.automatic,
-    '재개 점검이 끝나면 자동으로 풀립니다.',
+    '재개 점검이 끝나면 자동으로 풀립니다. 안전 정지이면 재개 화면에서 직접 확인해야 합니다.',
     2,
   ),
   FlagIds.ledgerFix: FlagEntry(

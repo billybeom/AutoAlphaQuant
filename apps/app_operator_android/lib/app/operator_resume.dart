@@ -4,6 +4,7 @@
 //    주기마다 다시 낸다(관측 시각) · 같은 값 = 다시 내지 않음.
 // 🔴 계절 3택 = 🆕 E11q-b2b(R195) 부터 켠다([canChoose] = true — 쓰기 = 안전 동작 `run(seasonalWindowChoice)` → 엔진
 //    `SqliteSeasonalChoice.apply` · 고른 뒤 행 = 사람 결정 사유로 비친다 · 3택 다시 0).
+// 🆕 R446(01 §73) — 안전 정지 확인 단추도 [canChoose] 를 따른다(쓰기 = `run(resumeRelease)` → 엔진 `SqliteResumeRelease.confirm`).
 // 🔴 리포트 링크 = 레지스트리에 본문이 있을 때만.
 
 import 'package:data_sync/data_sync.dart'
@@ -39,6 +40,7 @@ class OperatorResumeGateRepository implements ResumeGateRepository {
 
   SqliteResumeScreenSource _src(OperatorView v) => SqliteResumeScreenSource(
     v.db,
+    runMode: v.flags.runMode,
     clock: _rt.clock,
     canChoose: canChoose,
     hasBody: hasBody,

@@ -272,6 +272,8 @@ abstract final class ContractCodes {
     'resume_reason': ResumeItemReasonCodes.values,
     'seasonal_choice_result': SeasonalChoiceResultCodes.values,
     'planned_work_reject': PlannedWorkRejectCodes.values,
+    // 🆕 v1.65(01 §73 · K566) — 안전 정지 확인 거부 2(나머지 셋 = `resume_reason` 한 벌)
+    'resume_release_result': ResumeReleaseResultCodes.values,
     'sim_to_auto_result': SimToAutoResultCodes.values,
     'sim_to_auto_commit_result': SimToAutoCommitResultCodes.values,
     'handover_session_result': HandoverSessionResultCodes.values,

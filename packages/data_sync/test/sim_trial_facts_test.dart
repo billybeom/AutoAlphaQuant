@@ -169,10 +169,17 @@ void main() {
     DateTime started, {
     DateTime? finished,
     int gap = 1,
+    String phase = 'R8',
   }) => sim.execute(
     'INSERT INTO resume_run (resume_run_id, started_at, finished_at, gap_trading_days, mode, phase, counts, headline) '
-    "VALUES (?, ?, ?, ?, 'NORMAL', 'R8', '{}', NULL)",
-    <Object?>[id, _iso(started), finished == null ? null : _iso(finished), gap],
+    "VALUES (?, ?, ?, ?, 'NORMAL', ?, '{}', NULL)",
+    <Object?>[
+      id,
+      _iso(started),
+      finished == null ? null : _iso(finished),
+      gap,
+      phase,
+    ],
   );
 
   void kill(String id, String kind, DateTime at) => sim.execute(
@@ -263,6 +270,19 @@ void main() {
     expect(x.resumeRuns.single.finished, isFalse);
     expect(x.resumeRuns.single.gapTradingDays, 2);
     expect(x.interventionStartedUtc, <DateTime>[_k('2026-12-29', 9)]);
+  });
+
+  test('🆕 R446 — 끊긴 채 닫힌 재개 회차(단계가 R8 이 아니다)는 «끝난 재개»로 세지 않는다', () {
+    resumeRun(
+      'RR-cut',
+      _k('2026-12-24', 7),
+      finished: _k('2026-12-28', 7),
+      phase: 'R5',
+    );
+    expect(
+      SqliteSimTrialFacts(sim, clock: clock).read().resumeRuns.single.finished,
+      isFalse,
+    );
   });
 
   test('시각에 시차가 없으면 FormatException', () {

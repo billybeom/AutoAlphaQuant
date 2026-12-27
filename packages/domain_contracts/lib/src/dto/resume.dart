@@ -137,6 +137,8 @@ abstract class DataGapRow with _$DataGapRow {
 /// 🆕 v1.22(01 §31 · K64) — X2 재개 게이트 한 화면(`x2ResumeGate` · 창구 = `ResumeGateRepository.watchGate()` · 🔒 `ui_safety`).
 /// 🔴 머리·줄 = 엔진 `resume_text.dart` 문장 그대로 · 화면이 D+n · 모드 · 멈춤 사유를 계산하지 않는다.
 /// 🔴 [lockedLabel] non-null ⇒ 모든 행 `actions` 빈(보기만 · 운영 등급 생체 축소 — 01 §8 미결 169).
+/// 🆕 v1.65(01 §73 K566 · 미결 579) — 안전 정지(오래 쉰 뒤)는 날이 바뀌어도 저절로 풀리지 않는다: [releaseText] = 지금 할 일 한 문단
+///    (안전 정지일 때만) · [release] = 사람이 확인하는 단추(할 수 있을 때만 · 확인한 뒤 · 대사 불일치 · 결과 모르는 주문 = null + 까닭 문장).
 @freezed
 abstract class ResumeGateVm with _$ResumeGateVm {
   const factory ResumeGateVm({
@@ -151,13 +153,19 @@ abstract class ResumeGateVm with _$ResumeGateVm {
     /// 재개 리포트 링크(엔진 완성 · 목적지 = `AppRoutes.x2ResumeReport` · null = 버튼 부재).
     LinkAction? reportLink,
     String? lockedLabel,
+
+    /// 🆕 v1.65(01 §73 K566) — 안전 정지에서 지금 할 일(엔진 · null = 안전 정지가 아님).
+    String? releaseText,
+
+    /// 🆕 v1.65(01 §73 K566) — «확인하고 다시 시작» 단추(엔진 완성 `resumeRelease{}` · null = 단추 부재).
+    SafetyActionCall? release,
     required AsOf asOf,
   }) = _ResumeGateVm;
 
   factory ResumeGateVm.fromJson(Map<String, dynamic> json) =>
       _$ResumeGateVmFromJson(json);
 }
-// JSON 키: headline · mode_label · level · rows · report_link · locked_label · as_of
+// JSON 키: headline · mode_label · level · rows · report_link · locked_label · release_text · release · as_of
 
 /// 게이트 한 행 — 계획 한 건이 왜 서 있나(+ 사람이 고를 것).
 @freezed

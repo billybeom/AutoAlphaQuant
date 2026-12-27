@@ -52,6 +52,9 @@ class ResumeRunRow {
 
   /// 마지막으로 끝난 단계.
   final ResumePhase phase;
+
+  /// 🆕 R446 — 회차를 연 거래일(`RR-{거래일}-{n}`).
+  TradeDate get day => TradeDate(resumeRunId.substring(3, 13));
 }
 
 ResumeRunRow _row(Row r) => ResumeRunRow(
@@ -78,6 +81,14 @@ class SqliteResumeStore {
     final ResultSet rs = _db.select(
       'SELECT * FROM resume_run WHERE finished_at IS NULL '
       'ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+    );
+    return rs.isEmpty ? null : _row(rs.first);
+  }
+
+  /// 🆕 R446 — 가장 최근 회차(열린 회차 포함) — 없으면 null.
+  ResumeRunRow? lastRun() {
+    final ResultSet rs = _db.select(
+      'SELECT * FROM resume_run ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
     );
     return rs.isEmpty ? null : _row(rs.first);
   }
@@ -233,6 +244,39 @@ class SqliteResumeStore {
       ResumeWorkKinds.monthlyPlan,
     ],
   ).isNotEmpty;
+
+  /// 🆕 R446(01 §8 미결 579 · B5) — 끝나지 못하고 날이 바뀐 회차를 닫는다 — 🔴 단계는 멈춘 곳 그대로(R8 로 꾸미지 않는다 · 다음 회차가
+  /// «끝났나» · «알렸나»를 단계로 안다) · 차단 표시는 그대로(새 회차가 이어 맡는다) · [counts] = 할 일은 다 한 회차의 집계.
+  void interruptRun(
+    String resumeRunId, {
+    required String headline,
+    ResumeCounts? counts,
+  }) => _db.execute(
+    'UPDATE resume_run SET finished_at = ?, headline = ?, counts = coalesce(?, counts) '
+    'WHERE resume_run_id = ? AND finished_at IS NULL',
+    <Object?>[
+      _now(),
+      headline,
+      counts == null ? null : jsonEncode(counts.toJson()),
+      resumeRunId,
+    ],
+  );
+
+  /// 🆕 R446 — [resumeRunId] 바로 앞에 잇달아 끊긴 회차들(알림을 못 내고 닫혔다 — [resumeRunId] 가 대신 낸다).
+  ///
+  /// 🔴 메모리에 들고 있지 않고 원장에서 찾는다 — 대신 낼 회차까지 끊기면 잃는다.
+  List<String> interruptedBefore(String resumeRunId) => <String>[
+    for (final Row r
+        in _db
+            .select(
+              'SELECT p.resume_run_id, p.phase FROM resume_run p JOIN resume_run c ON c.resume_run_id = ? '
+              'WHERE (p.started_at, p.resume_run_id) < (c.started_at, c.resume_run_id) '
+              'ORDER BY p.started_at DESC, p.resume_run_id DESC',
+              <Object?>[resumeRunId],
+            )
+            .takeWhile((Row r) => r['phase'] != ResumePhase.r8.wire))
+      r['resume_run_id'] as String,
+  ];
 
   /// 회차 끝(R75 N9) — 집계 · 머리말 · phase R8 · `finished_at`.
   void finishRun(

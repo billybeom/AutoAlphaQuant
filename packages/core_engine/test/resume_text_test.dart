@@ -213,7 +213,8 @@ void main() {
       );
       expect(
         h(_c(), ResumeReasonCodes.safetyStop),
-        endsWith('. 안전 정지: 매매하지 않습니다.'),
+        // 🔵 R446 — 저절로 풀리지 않는다고 말한다.
+        endsWith('. 안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.'),
       );
       expect(
         h(_c(), ResumeReasonCodes.advisoryPending),

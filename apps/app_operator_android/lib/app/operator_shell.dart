@@ -1237,7 +1237,7 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
   // 🆕 E11q-b3(R185) — M5-5 차단 보드(홈 블록 1 · 3 · 알림 3종 · 대사 불일치 목적지 · 킬스위치 둘째 길 · 읽기만).
   AppRoutes.m5BlockBoard: _blockBoard,
   // 🆕 E11q-b2a(R186) — X2 재개 리포트 · 게이트(재개 미완 배너 · 차단 보드 재개 미완 행 · 알림 RESUME_COMPLETED 목적지 ·
-  //    🆕 R195 계절 3택 쓰기 = 안전 동작 `run(seasonalWindowChoice)`).
+  //    🆕 R195 계절 3택 쓰기 = 안전 동작 `run(seasonalWindowChoice)` · 🆕 R446 안전 정지 확인 = `run(resumeRelease)`).
   AppRoutes.x2ResumeReport: _resumeReport,
   AppRoutes.x2ResumeGate: _resumeGate,
   // 🆕 E11q-c0(R188) — M5-9 규칙 변경 게이트 «첫 승인 최소판»(SAF-405 첫 승인 요청 · 냉각 · 승인 · 취소).

@@ -30,7 +30,7 @@ Iterable<Map<String, Object?>> _maps(Object? v) sync* {
 
 void main() {
   group('C-95 계약 v1.63 (01 §71)', () {
-    // 🔵 v1.64(01 §72) — 판 글자 · 수 고정 = 최신 창 시험(C-96 ①)만.
+    // 🔵 v1.65(01 §73) — 판 글자 · 수 고정 = 최신 창 시험(C-97 ①)만.
     test('C-95 ① 판 · 표본 — 1.63.0 이상 · 427 이상(신설 1) · 봉투 판 = 계약 판', () {
       expect(contractVersion.compareTo('1.63.0'), greaterThanOrEqualTo(0));
       expect(FixturePaths.all.length, greaterThanOrEqualTo(427));

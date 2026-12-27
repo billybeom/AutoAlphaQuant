@@ -1660,6 +1660,9 @@ export 'src/resume/resume_alerts.dart'
         kResumeUnfoldedAlertCodes,
         resumeBundleAlerts,
         resumeFoldsAlert;
+// 🆕 R446(미결 579) — 멈춘 동안 앞 회차의 모드를 잇는 규칙 · 안전 정지 확인 판정.
+export 'src/resume/resume_carry.dart'
+    show resumeCarriedModeOf, resumeReleaseRejectCode;
 export 'src/resume/resume_gap.dart'
     show ResumeLadder, resumeGapSessions, resumeModeOf;
 export 'src/resume/resume_judge.dart'
@@ -1698,6 +1701,7 @@ export 'src/resume/resume_screens.dart'
         resumeGateRowLevel,
         resumeGateVmOf,
         resumePeriodText,
+        resumeReleaseResultOf,
         resumeReportVmOf,
         resumeScreenAsOf,
         seasonalChoiceResultOf;
@@ -1707,6 +1711,7 @@ export 'src/resume/resume_text.dart'
         resumeCountsOf,
         resumeGapLabel,
         resumeHeadline,
+        resumeInterruptedHeadline,
         resumeItemOf,
         resumeLineText,
         resumeModeLabel,

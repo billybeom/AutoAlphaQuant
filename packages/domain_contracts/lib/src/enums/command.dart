@@ -286,6 +286,7 @@ enum SettingsActionId {
 ///    `seasonalWindowChoice`(엔진이 `SafetyActionCall` 에 완성) · 그 밖 값 = 제출 DTO 경로(`run…` 메서드).
 /// 🆕 v1.26(01 §35 · K178 · K181) — `reconClear` 를 `run` 화이트리스트에서 뺐다(`runReconClear` · 값은 결과 id 로 남는다) ·
 ///    `ruleChangeRequest` 추가(`runRuleChangeRequest` 전용).
+/// 🆕 v1.65(01 §73 · K566) — `resumeRelease` 추가(`run{}` 화이트리스트).
 enum SafetyActionId {
   /// 킬스위치 재개 게이트(M5-2) 문항 제출의 결과 id — 7번 통과 = 해제.
   @JsonValue('KILL_SWITCH_RESUME')
@@ -383,7 +384,12 @@ enum SafetyActionId {
   /// 거부 = `HeldReviewResultCodes` ∪ `BIOMETRIC_UNAVAILABLE` · 생체 = 구현 K11 · 버림 동작 0) · 🆕 v1.43(K381~K383) 생체 목적
   /// = `BiometricPurpose.heldCommandsConfirm` · 묶음 전부를 다시 처리할 수 있을 때만.
   @JsonValue('HELD_COMMANDS_CONFIRM')
-  heldCommandsConfirm('HELD_COMMANDS_CONFIRM');
+  heldCommandsConfirm('HELD_COMMANDS_CONFIRM'),
+
+  /// 🆕 v1.65(01 §73 · K566 · 미결 579) — X2 재개 게이트 «안전 정지 확인»(`run{}` · 엔진 완성 `ResumeGateVm.release` · 거부 =
+  /// `ResumeReleaseResultCodes` ∪ 멈춤 사유 셋(`ResumeItemReasonCodes`) · 결정 id = 구현이 짓는다 · 저널 kind 와 같은 글자 = 축 다름).
+  @JsonValue('RESUME_RELEASE')
+  resumeRelease('RESUME_RELEASE');
 
   const SafetyActionId(this.wire);
 

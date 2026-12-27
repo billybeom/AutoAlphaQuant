@@ -46,6 +46,7 @@ import 'package:core_engine/core_engine.dart'
         pledgeVmOf,
         reconClearActionResultOf,
         resumeReadinessOf,
+        resumeReleaseResultOf,
         ruleChangeActionResultOf,
         seasonalChoiceResultOf;
 import 'package:data_sync/data_sync.dart'
@@ -61,6 +62,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteIncidentStore,
         SqliteKillSwitchStore,
         SqlitePledgeStore,
+        SqliteResumeRelease,
         readKillSwitchRecord,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart';
@@ -198,6 +200,8 @@ class OperatorSafetyActions implements SafetyActions {
     SafetyActionId.ruleChangeCancel,
     // 🆕 R280 — `M5-13` 보관 일괄 확정(화면 원장 `command_inbox` 에 쓴다).
     SafetyActionId.heldCommandsConfirm,
+    // 🆕 R446 — X2 안전 정지 확인(화면 원장 저널).
+    SafetyActionId.resumeRelease,
   };
 
   @override
@@ -268,6 +272,7 @@ class OperatorSafetyActions implements SafetyActions {
       if (closed != null) return closed;
     }
     if (id == SafetyActionId.seasonalWindowChoice) return _seasonalChoice(args);
+    if (id == SafetyActionId.resumeRelease) return _resumeRelease();
     // 🆕 R280(01 §8 미결 226 ⓓ · K319) — `M5-13` 보관 명령 일괄 확정(엔진 완성 `{review_id}` 그대로 · 거부 = 쓰기 0).
     if (id == SafetyActionId.heldCommandsConfirm) {
       final String run = newCommandId(_random);
@@ -326,6 +331,27 @@ class OperatorSafetyActions implements SafetyActions {
           today: TradeDate(kstDateText(_rt.clock.nowUtc())),
         );
     return _done[run] = seasonalChoiceResultOf(actionRunId: run, code: code);
+  }
+
+  /// 🆕 R446(01 §73 K566 · 미결 579) — 오래 쉰 뒤의 안전 정지 확인: 엔진 `SqliteResumeRelease.confirm`(화면과 같은 판정 · 저널 한 행 ·
+  /// 결정 id = `RSM-<명령 id>`) · 🔴 차단은 여기서 내리지 않는다 — 받아들였으면 엔진을 깨워 다음 재개 회차가 다시 확인하고 푼다 ·
+  /// 생체 = 구현 0(계절 3택과 같음) · 결과 글자 = 엔진.
+  Future<SafetyActionResult> _resumeRelease() async {
+    final (OperatorView v, String run, String _) = _safetyCommand(
+      const <String, Object?>{},
+    );
+    final String? code =
+        SqliteResumeRelease(
+          v.db,
+          runMode: v.flags.runMode,
+          clock: _rt.clock,
+        ).confirm(
+          decisionId: 'RSM-$run',
+          today: TradeDate(kstDateText(_rt.clock.nowUtc())),
+        );
+    return _done[run] = _woke(
+      resumeReleaseResultOf(actionRunId: run, code: code),
+    );
   }
 
   /// 안전 명령 봉투(명령 id · 페이로드 요약 — 킬스위치 명령과 같은 꼴) · 화면 상태 없음 = 오류.

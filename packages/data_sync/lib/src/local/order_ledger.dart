@@ -861,8 +861,11 @@ final class SqliteOrderLedger implements OrderPathLedger {
       'NOT EXISTS (SELECT 1 FROM broker_orders b WHERE b.intent_id = i.intent_id)';
 
   /// 🆕 E14d1(R75 N6) — UNKNOWN 의도 전체 수(브로커 주문이 있든 없든 · 재개 child 전제).
-  int unknownCount() =>
-      _db
+  int unknownCount() => unknownCountOf(_db);
+
+  /// 🆕 R446 — 위와 같은 셈(원장 조립 없이 · 안전 정지 확인 화면).
+  static int unknownCountOf(Database db) =>
+      db
               .select(
                 "SELECT COUNT(*) AS n FROM order_intents WHERE status = 'UNKNOWN'",
               )
@@ -870,8 +873,11 @@ final class SqliteOrderLedger implements OrderPathLedger {
           as int;
 
   /// 🆕 E14d1(R75 N6) — RESERVED · SUBMITTING 잔류 수(재개 child 전제 · 보강 (a)).
-  int residualCount() =>
-      _db
+  int residualCount() => residualCountOf(_db);
+
+  /// 🆕 R446 — 위와 같은 셈(원장 조립 없이 · 안전 정지 확인 화면).
+  static int residualCountOf(Database db) =>
+      db
               .select(
                 "SELECT COUNT(*) AS n FROM order_intents WHERE status IN ('RESERVED', 'SUBMITTING')",
               )

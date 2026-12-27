@@ -124,10 +124,14 @@ String resumeHeadline({
     '${counts.blocked} / 복구할 수 없음 ${counts.unrecoverable}. '
     '${_tail(haltReason, counts)}';
 
+/// 🆕 R446(미결 579 · B5) — 끝나지 못하고 날이 바뀐 회차의 머리말(그 뒤는 새 회차가 공백을 다시 재어 맡는다).
+const String resumeInterruptedHeadline =
+    '재개 점검이 끝나기 전에 앱이 멈췄습니다. 날이 바뀌어 처음부터 다시 점검했습니다.';
+
 String _tail(String? haltReason, ResumeCounts counts) => switch (haltReason) {
   null => counts.executed > 0 ? '주문은 다음 주문 시간에 나갑니다.' : '새로 낼 주문은 없습니다.',
   ResumeReasonCodes.observing => '지금은 관찰만 하므로 주문하지 않습니다.',
-  ResumeReasonCodes.safetyStop => '안전 정지: 매매하지 않습니다.',
+  ResumeReasonCodes.safetyStop => '안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.',
   ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다.',
   ResumeReasonCodes.reconMismatch => '잔고 불일치가 풀릴 때까지 매매를 멈춰 둡니다.',
   ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 확인될 때까지 매매를 멈춰 둡니다.',

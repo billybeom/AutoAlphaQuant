@@ -74,7 +74,7 @@ void main() {
     });
 
     test(
-      'C-68 ③ 저널 kind — 8 · 도메인 · 글자 = 동작 id(예외 둘) · 배지 축 겹침 셋 · J-3 새 행 목적 둘',
+      'C-68 ③ 저널 kind — 아홉 · 도메인 · 글자 = 동작 id(예외 둘) · 배지 축 겹침 셋 · J-3 새 행 목적 둘',
       () {
         expect(DecisionJournalKinds.values, <String>{
           'KILL_SWITCH_CHECKLIST',
@@ -85,6 +85,8 @@ void main() {
           'INTERVENTION_JOURNAL',
           'DISCRETION',
           'PLEDGE_EDIT',
+          // 🆕 v1.65(01 §73 · K567).
+          'RESUME_RELEASE',
         });
         expect(
           ContractCodes.byDomain['decision_journal_kind'],
