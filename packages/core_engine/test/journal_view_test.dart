@@ -885,6 +885,12 @@ void main() {
                 status: 'REJECTED',
                 error: 'BROKER_AUTH_FAILED: TOKEN: 1분 1회',
               ),
+              _intent(
+                'i',
+                decision: 'I@x#SELL_UNFILLED',
+                status: 'SKIPPED',
+                error: '${kSellUnfilledPrefix}50주 가운데 48주 — 까닭',
+              ),
             ],
           ),
         ))
@@ -910,6 +916,15 @@ void main() {
       expect(c('g').label, '접수하기 전에 앱이 멈춰 주문을 내지 않았습니다');
       // 🆕 R433(미결 583 ⓐ) — 증권사가 거부한 것이 아니다.
       expect(c('h').label, '증권사 접속에 필요한 토큰을 받지 못해 주문을 보내지 못했습니다');
+      // 🆕 R435(미결 578) — 막힌 것이 아니라 다음 거래일로 넘긴 몫이다.
+      expect(
+        (c('i').code, c('i').label, c('i').tone),
+        (
+          'SELL_UNFILLED',
+          '같은 계좌의 매도가 다 팔리지 않아, 못 산 몫을 다음 거래일로 넘겼습니다',
+          ChipTone.neutral,
+        ),
+      );
     });
 
     test('모의 원장 — 출처 선택지 = «모의 체결만» · 체결 0 행 출처 = 모의 · 모드 = 행이 말한다', () {

@@ -55,6 +55,7 @@ import 'package:core_engine/core_engine.dart'
         kUnknownNotFoundPrefix,
         kstDateText,
         ledgerDiffIdOf,
+        kSellUnfilledPrefix,
         logicalIdOf,
         retriesOf,
         sharesDecision,
@@ -63,6 +64,7 @@ import 'package:core_engine/core_engine.dart'
         parseRecordedFillJson,
         reconClearRejectCode,
         recordedFillJson,
+        sellUnfilledLeft,
         writableOriginCodesFor;
 import 'package:core_engine/core_engine.dart' as core show killSwitchActive;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -89,6 +91,12 @@ const String kBrokerRejectedPrefix = 'BROKER: ';
 /// 접수하기 전에(브로커를 부르기 전) 앱이 멈춰 닫은 의도(SKIPPED)의 `error_message`(R410 · R417 «나가지 못했다»를 이 글로 찾는다 ·
 /// 🆕 R424 `planTargetIssued` 도 본다).
 const String kNeverSubmittedMessage = 'SUBMIT_INTERRUPTED: 접수하기 전에 앱이 멈췄다';
+
+/// 🆕 R435(01 §8 미결 578) — 다음 세션으로 넘어가는 몫이 있는 의도 행인가(SQL 조건 · `order_intents` 의 별칭 없는 열): 실효된 주문 ·
+/// 매도가 덜 팔려 못 산 몫(core `sellUnfilledRow`).
+const String carriedIntentSql =
+    "(status = 'EXPIRED' OR (status = 'SKIPPED' "
+    "AND substr(error_message, 1, ${kSellUnfilledPrefix.length}) = '$kSellUnfilledPrefix'))";
 
 /// 건너뛴(SKIPPED) 의도의 까닭([message])이 «증권사를 부르기 전에 멈춤»인가 — 연습 실행 · 수량 0 은 아니다.
 bool skippedBeforeBroker(String? message) =>
@@ -728,10 +736,11 @@ final class SqliteOrderLedger implements OrderPathLedger {
     <Object?>[day.yyyyMmDd],
   );
 
-  /// 🆕 R417 [before] 앞 집행일 가운데 실효된 주문이 있는 날(차례대로) — 새 월말 계획이 갈음한 날은 뺀다.
+  /// 🆕 R417 [before] 앞 집행일 가운데 실효된 주문(🆕 R435 매도가 덜 팔려 못 산 몫도)이 있는 날(차례대로) — 새 월말 계획이 갈음한 날은
+  /// 뺀다.
   List<TradeDate> expiredDaysBefore(TradeDate before) => <TradeDate>[
     for (final Row r in _db.select(
-      "SELECT DISTINCT trade_date FROM order_intents WHERE status = 'EXPIRED' "
+      'SELECT DISTINCT trade_date FROM order_intents WHERE $carriedIntentSql '
       'AND trade_date < ? ORDER BY trade_date',
       <Object?>[before.yyyyMmDd],
     ))
@@ -747,31 +756,34 @@ final class SqliteOrderLedger implements OrderPathLedger {
     final List<ExpiredIntent> out = <ExpiredIntent>[];
     final Set<String> seen = <String>{};
     for (final Row r in _db.select(
-      'SELECT i.intent_id, i.decision_id, i.strategy_id, i.symbol, i.side, i.quantity, '
-      'b.broker_order_no, b.filled_qty, b.raw_response FROM order_intents i '
-      'JOIN broker_orders b ON b.intent_id = i.intent_id '
-      "WHERE i.trade_date = ? AND i.status = 'EXPIRED' ORDER BY i.created_at, i.intent_id",
+      'SELECT i.intent_id, i.decision_id, i.strategy_id, i.symbol, i.side, i.quantity, i.error_message, '
+      'b.broker_order_no, b.filled_qty, b.raw_response FROM '
+      '(SELECT * FROM order_intents WHERE trade_date = ? AND $carriedIntentSql) i '
+      'LEFT JOIN broker_orders b ON b.intent_id = i.intent_id '
+      "WHERE i.status = 'SKIPPED' OR b.intent_id IS NOT NULL ORDER BY i.created_at, i.intent_id",
       <Object?>[tradeDate.yyyyMmDd],
     )) {
       final String id = r['intent_id'] as String;
       if (!seen.add(id)) throw StateError('$id: 브로커 주문이 둘 이상이다');
-      final String no = r['broker_order_no'] as String;
-      final Object? raw = r['raw_response'];
-      if (raw == null) throw StateError('$no: 실효인데 기록된 누적이 없다');
-      final int cancelled;
-      try {
-        cancelled = parseRecordedCancelJson(raw as String);
-      } on FormatException {
-        throw StateError('$no: 기록된 취소 확인의 꼴이 틀렸다');
+      final String? no = r['broker_order_no'] as String?;
+      int cancelled = 0;
+      if (no != null) {
+        final Object? raw = r['raw_response'];
+        if (raw == null) throw StateError('$no: 실효인데 기록된 누적이 없다');
+        try {
+          cancelled = parseRecordedCancelJson(raw as String);
+        } on FormatException {
+          throw StateError('$no: 기록된 취소 확인의 꼴이 틀렸다');
+        }
       }
       final String logical = logicalIdOf(r['decision_id'] as String);
       final String strategyId = r['strategy_id'] as String;
       final String symbol = r['symbol'] as String;
       // 첫 집행일은 어느 상태든 센다(막힌 날도 — 보수 · R39 T2) · 🆕 R417 결합 id 는 조각이 겹치면 같은 결정이다.
-      final List<(TradeDate, IntentStatus, String?)> same =
-          <(TradeDate, IntentStatus, String?)>[
+      final List<(TradeDate, IntentStatus, String?, int)> rows =
+          <(TradeDate, IntentStatus, String?, int)>[
             for (final Row o in _db.select(
-              'SELECT decision_id, trade_date, status, error_message FROM order_intents '
+              'SELECT decision_id, trade_date, status, error_message, quantity FROM order_intents '
               'WHERE strategy_id = ? AND symbol = ? ORDER BY trade_date',
               <Object?>[strategyId, symbol],
             ))
@@ -785,7 +797,13 @@ final class SqliteOrderLedger implements OrderPathLedger {
                     (IntentStatus s) => s.code == o['status'],
                   ),
                   o['error_message'] as String?,
+                  o['quantity'] as int,
                 ),
+          ];
+      final List<(TradeDate, IntentStatus, String?)> same =
+          <(TradeDate, IntentStatus, String?)>[
+            for (final (TradeDate d, IntentStatus s, String? m, _) in rows)
+              (d, s, m),
           ];
       // 🆕 R433(01 §8 미결 575 ⓑ) — 뒷날 다시 내려다 «잠깐 막힌» 것은 갈음이 아니다.
       final ({TradeDate? blockedOn, bool reissued}) retried = retriesOf(
@@ -799,8 +817,9 @@ final class SqliteOrderLedger implements OrderPathLedger {
           strategyId: strategyId,
           symbol: symbol,
           side: r['side'] == 'BUY' ? OrderSide.buy : OrderSide.sell,
-          expiredQty:
-              (r['quantity'] as int) - (r['filled_qty'] as int) - cancelled,
+          expiredQty: no == null
+              ? sellUnfilledLeft(r['error_message'] as String, tradeDate, rows)
+              : (r['quantity'] as int) - (r['filled_qty'] as int) - cancelled,
           firstSession: same.first.$1,
           superseded: replanned || retried.reissued,
           blockedOn: retried.blockedOn,

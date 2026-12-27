@@ -74,6 +74,7 @@ import 'package:data_sync/data_sync.dart'
         OfrClient,
         OpsConfigRead,
         OpsConfigReady,
+        P0sHumanDecision,
         SqliteAlertSink,
         SqliteConfigVersionStore,
         SqliteJobRunLog,
@@ -93,6 +94,7 @@ import 'package:trading_runtime/trading_runtime.dart'
     show JobCalendars, JobRun, JobStatus, jobSpecOf, occurrenceOn;
 
 import '../engine/support.dart';
+import 'handover_screen.dart';
 
 /// 🆕 리뷰 3차 A-1(R265) — 실전 잡 시험용 봉 원천(늘 장애 — 시세가 드는 잡은 이 시험 밖 · 네트워크 0).
 class _DownFeed implements DailyQuoteFeed {
@@ -139,6 +141,10 @@ final P0sHumanInputs _inputs = P0sHumanInputs(
   aSymbol: '229200',
   accountByStrategy: _accounts,
 );
+
+/// 🆕 R441 — 시험 종합계좌 앞 8자리(위탁 · 연금저축).
+const String _general = '87654321';
+const String _pension = '65432109';
 
 /// 12-22 ~ 01-07 = 10세션(12-25 · 12-31 · 01-01 휴장).
 const List<String> _ten = <String>[
@@ -311,8 +317,10 @@ void main() {
     String? device = 'dev-1',
     MemorySecretVault? vault,
     WatchdogRemote? remote,
+    P0sHumanDecision? human,
   }) {
     final OperatorRuntime r = OperatorRuntime(
+      humanDecision: human,
       files: files,
       clock: clock,
       trusted: withTrusted ? trusted : null,
@@ -812,6 +820,10 @@ void main() {
     late List<http.Request> reqs;
     late int holdings;
 
+    /// 🆕 R441 — 종합계좌(앞 8자리) → D+2 예수금(원) · 잔고 조회가 실패하는 종합계좌.
+    late Map<String, int> cash;
+    late Set<String> down;
+
     http.Response json(Object body) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),
       200,
@@ -833,6 +845,8 @@ void main() {
         if (r.url.path.endsWith('/inquire-daily-ccld')) {
           return json(<String, Object>{'rt_cd': '0', 'output1': <Object>[]});
         }
+        final String cano = r.url.queryParameters['CANO']!;
+        if (down.contains(cano)) return http.Response('', 503);
         return json(<String, Object>{
           'rt_cd': '0',
           'output1': <Object>[
@@ -841,8 +855,8 @@ void main() {
           ],
           'output2': <Object>[
             <String, String>{
-              'prvs_rcdl_excc_amt': '1000000',
-              'dnca_tot_amt': '1000000',
+              'prvs_rcdl_excc_amt': '${cash[cano]}',
+              'dnca_tot_amt': '${cash[cano]}',
             },
           ],
         });
@@ -859,6 +873,8 @@ void main() {
       remote = FakeWatchdogRemote();
       reqs = <http.Request>[];
       holdings = 0;
+      cash = <String, int>{_general: 1000000, _pension: 1000000};
+      down = <String>{};
       await storeKisCredentials(
         vault,
         KisKeySet.live,
@@ -891,14 +907,23 @@ void main() {
             '${q.url.queryParameters['ACNT_PRDT_CD']}',
     };
 
-    /// 세션 열고 냉각 뒤(01-09 13:00)까지 + 실행 묶음(🆕 R261 — 커밋 뒤 화면 상태 · 명령 원장을 본다) · 승인 config 는 [approve] 일 때만.
+    /// 세션 열고 냉각 뒤(01-09 13:00) 화면까지 + 실행 묶음(🆕 R261 — 커밋 뒤 화면 상태 · 명령 원장을 본다) · 승인 config 는 [approve] 일 때만.
     Future<(OperatorRuntime, OperatorHandover, String)> openedRt({
       bool approve = true,
       bool withRemote = true,
+      bool show = true,
     }) async {
       final OperatorRuntime r = rt(
         vault: vault,
         remote: withRemote ? remote : null,
+        human: P0sHumanDecision(
+          inputs: _inputs,
+          accountLabels: const <String, String>{
+            'general': '일반 위탁',
+            'pension': '연금저축',
+          },
+          decisionRef: '시험',
+        ),
       );
       await trialDone();
       final OperatorHandover h = OperatorHandover(
@@ -926,6 +951,8 @@ void main() {
                   .single!
               as String;
       trusted.at = _k('2027-01-09', 13);
+      // 🆕 R441 — 확정은 화면이 보여 준 금액으로만 한다 → 화면을 먼저 연다([show] 거짓 = 열기 전).
+      if (show) await openHandoverScreen(r, h);
       return (r, h, sid);
     }
 
@@ -1269,15 +1296,18 @@ void main() {
       test('확정 도중(조회를 기다린 사이) 사라져도 커밋 0 · 모의 CLOSE 0', () async {
         final (OperatorRuntime r, _, String sid) = await openedRt();
         final Database live = files.liveIfExists()!;
+        bool committing = false;
         final OperatorHandover h = OperatorHandover(
           r,
           goldenPassed: () => true,
           liveKeysVerified: () => true,
           clientOf: (KisCredentials c, KisTokenStore t) {
-            if (place.existsSync()) place.deleteSync();
+            if (committing && place.existsSync()) place.deleteSync();
             return client(c, t);
           },
         );
+        await openHandoverScreen(r, h);
+        committing = true;
         final ActionResult c = await h.run(
           SettingsActionId.handoverCommit,
           <String, String>{'handover_session_id': sid},
@@ -1412,6 +1442,202 @@ void main() {
       expect(r.reasonCode, kSimToAutoWatchdogPrepareFailed);
       expect(liveRuns(), 0);
       expect(calls, 0, reason: '오케스트레이터가 커밋하지 않았다 = 전이 아님');
+    });
+
+    group('🔴 🆕 R441(미결 603) — 확정 앞에 계좌별 예수금(D+2)', () {
+      Future<HandoverWizardVm> screen(OperatorRuntime r, OperatorHandover h) =>
+          openHandoverScreen(r, h);
+
+      Future<ActionResult> commit(OperatorHandover h, String sid) => h.run(
+        SettingsActionId.handoverCommit,
+        <String, String>{'handover_session_id': sid},
+      );
+
+      Map<String, String> opening() => <String, String>{
+        for (final row in files.liveIfExists()!.select(
+          'SELECT account_alias, amount FROM cash_flow',
+        ))
+          row['account_alias'] as String: '${row['amount']}',
+      };
+
+      test('7단계에 계좌마다 금액 · 합계가 보이고 그대로 확정된다', () async {
+        cash = <String, int>{_general: 12400000, _pension: 7600000};
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        final HandoverWizardVm vm = await screen(r, h);
+        final String text = vm.rows.last.step.stateLabel;
+        expect(text, contains('일반 위탁: 12,400,000원'));
+        expect(text, contains('연금저축: 7,600,000원'));
+        expect(text, contains('합계 20,000,000원'));
+        expect(vm.rows.last.level, UiLevel.ok);
+        expect(vm.noticeText, isNull);
+        final ActionResult c = await commit(h, sid);
+        expect(c.reasonCode, isNull, reason: c.headline);
+        expect(opening(), hasLength(2));
+      });
+
+      test('0원인 계좌를 이름으로 짚어 말한다(확정은 막지 않는다)', () async {
+        cash[_pension] = 0;
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        final HandoverWizardVm vm = await screen(r, h);
+        expect(vm.rows.last.step.stateLabel, contains('연금저축: 0원'));
+        expect(vm.rows.last.level, UiLevel.watch);
+        expect(vm.noticeText, contains('연금저축'));
+        expect(vm.noticeText, isNot(contains('일반 위탁')));
+        final ActionResult c = await commit(h, sid);
+        expect(c.reasonCode, isNull, reason: c.headline);
+        expect(opening().keys, <String>['general']);
+      });
+
+      test('조회 실패 = «모름»(0원으로 말하지 않는다)', () async {
+        down = <String>{_pension};
+        final (OperatorRuntime r, OperatorHandover h, _) = await openedRt(
+          show: false,
+        );
+        final HandoverWizardVm vm = await screen(r, h);
+        final String text = vm.rows.last.step.stateLabel;
+        expect(text, contains('연금저축: 모름'));
+        expect(text, isNot(contains('연금저축: 0원')));
+        expect(text, isNot(contains('합계')), reason: '모르는 계좌가 있으면 합계를 말하지 않는다');
+        expect(vm.rows.last.level, UiLevel.watch);
+        expect(vm.noticeText, contains('연금저축'));
+      });
+
+      test('금액이 나오기 전 = 읽는 중 · «확정하기» 자리 0(취소는 그대로)', () async {
+        final (OperatorRuntime r, OperatorHandover h, _) = await openedRt(
+          show: false,
+        );
+        final List<HandoverWizardVm> seen = <HandoverWizardVm>[];
+        await openHandoverScreen(r, h, onVm: seen.add);
+        expect(seen.first.rows.last.step.stateLabel, contains('읽는 중'));
+        expect(
+          seen.first.rows.last.actions.map((SettingsActionCall a) => a.id),
+          <SettingsActionId>[SettingsActionId.handoverSessionCancel],
+        );
+      });
+
+      test('본 적 없는 금액으로 확정하지 않는다 — 처음 = 쓰기 0 · 금액이 나옴 → 다시 = 확정', () async {
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        final ActionResult first = await commit(h, sid);
+        expect(first.reasonCode, SimToAutoCommitCodes.snapshotStale);
+        expect(liveRuns(), 0);
+        expect(remote.calls, isEmpty);
+        expect(
+          (await screen(r, h)).rows.last.step.stateLabel,
+          contains('일반 위탁: 1,000,000원'),
+        );
+        final ActionResult second = await commit(h, sid);
+        expect(second.reasonCode, isNull, reason: second.headline);
+      });
+
+      test('화면에 보인 금액과 확정 때 금액이 다르면 확정하지 않고 새 금액을 보여 준다', () async {
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        await screen(r, h);
+        cash[_pension] = 0;
+        final ActionResult first = await commit(h, sid);
+        expect(first.reasonCode, SimToAutoCommitCodes.snapshotStale);
+        expect(liveRuns(), 0);
+        expect(remote.calls, isEmpty);
+        final HandoverWizardVm vm = await screen(r, h);
+        expect(vm.rows.last.step.stateLabel, contains('연금저축: 0원'));
+        expect(vm.rows.last.step.stateLabel, contains('확정하지 않았습니다'));
+        final ActionResult second = await commit(h, sid);
+        expect(second.reasonCode, isNull, reason: second.headline);
+        expect(opening().keys, <String>['general']);
+      });
+
+      test('«모름»이던 계좌가 확정 때 0원으로 읽혀도 그대로 확정하지 않는다', () async {
+        down = <String>{_pension};
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        await screen(r, h);
+        down = <String>{};
+        cash[_pension] = 0;
+        expect(
+          (await commit(h, sid)).reasonCode,
+          SimToAutoCommitCodes.snapshotStale,
+        );
+        expect(liveRuns(), 0);
+      });
+
+      test('확정 때 조회가 실패하면 = 관문 거부 그대로 · 화면도 «모름»으로 바뀐다', () async {
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        await screen(r, h);
+        down = <String>{_pension};
+        expect(
+          (await commit(h, sid)).reasonCode,
+          SimToAutoCommitCodes.probeMissing,
+        );
+        expect(
+          (await screen(r, h)).rows.last.step.stateLabel,
+          contains('연금저축: 모름'),
+        );
+      });
+
+      test('토큰 = 보여 줄 때와 확정할 때를 합쳐 앱키마다 1회(1분 1회 제한) · 조회 TR 만', () async {
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        await screen(r, h);
+        expect((await commit(h, sid)).reasonCode, isNull);
+        final List<String> tokens = <String>[
+          for (final http.Request q in reqs) q.url.path,
+        ]..removeWhere((String p) => p != '/oauth2/tokenP');
+        expect(tokens, hasLength(2));
+        expect(
+          <String?>{for (final http.Request q in reqs) q.headers['tr_id']}
+            ..remove(null),
+          <String>{'TTTC8434R', 'TTTC0081R'},
+        );
+      });
+
+      test('확정할 수 없을 때(냉각 중 · 설정 승인 없음)는 계좌를 조회하지 않는다', () async {
+        final (OperatorRuntime r, OperatorHandover h, _) = await openedRt(
+          approve: false,
+          show: false,
+        );
+        final HandoverWizardVm vm = await screen(r, h);
+        expect(vm.noticeText, HandoverWizardTexts.configNotApproved);
+        trusted.at = _k('2027-01-08', 13);
+        final HandoverWizardVm cooling = await wizard(h, r);
+        expect(cooling.reasonCode, SimToAutoCodes.cooling);
+        await pumpEventQueue();
+        expect(reqs, isEmpty);
+      });
+
+      test(
+        '화면을 열어 두면 5분 뒤 · «모름»이 있으면 1분 뒤 다시 읽는다(그 앞 = 다시 부르지 않는다)',
+        () async {
+          final (OperatorRuntime r, OperatorHandover h, _) = await openedRt(
+            show: false,
+          );
+          final DateTime t0 = trusted.at!;
+          await screen(r, h);
+          final int once = reqs.length;
+          trusted.at = t0.add(const Duration(minutes: 4));
+          await screen(r, h);
+          await pumpEventQueue();
+          expect(reqs, hasLength(once));
+          trusted.at = t0.add(const Duration(minutes: 6));
+          down = <String>{_pension};
+          await screen(r, h);
+          await pumpEventQueue();
+          final int twice = reqs.length;
+          expect(twice, greaterThan(once));
+          trusted.at = t0.add(const Duration(minutes: 7, seconds: 30));
+          down = <String>{};
+          await screen(r, h);
+          await pumpEventQueue();
+          expect(reqs.length, greaterThan(twice));
+          expect(
+            (await screen(r, h)).rows.last.step.stateLabel,
+            contains('연금저축: 1,000,000원'),
+          );
+        },
+      );
     });
   });
 }

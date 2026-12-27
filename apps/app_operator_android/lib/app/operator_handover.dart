@@ -14,6 +14,8 @@
 //    · 확정 = 🆕 R202(207 ⓖ) ① 엔진 1단계 관문(시각 → 세션 → 리스 → 이미 → 승인 config(R192) → 재판정 → 계좌 조회)을 조회 0 으로 먼저 본다
 //      (다른 사유 = 그 원문 · 네트워크 · 바깥 감시 0) → ② 대응표 계좌마다 실전 조회(조회 TR 만 · 주문 0) → ③ 관문 다시 →
 //      ④ 통과 때만 엔진 오케스트레이터 `runSimToAutoSwitch`(새 감시 체크 → 실전 커밋 → 모의 마감 → 옛 체크 멈춤) · 감시 원격 없음 = 준비 실패 원문.
+//      🔴 🆕 R441(미결 603) — ③ 과 ④ 사이: 다시 읽은 계좌별 예수금이 화면에 보인 값과 다르면(본 적 없음 포함) 확정하지 않고 새 값을
+//      보여 준다(바깥 감시 · 쓰기 0). 보여 주는 읽기 = 확정 자리가 있고 설정 승인이 있을 때만(조회 TR 만 · 5분마다 · «모름» 1분).
 //      🆕 R207 커밋 뒤 실전 잡 = 같은 «별칭 → 세트»(`liveAccountKeyOf`)의 KIS 계좌 브로커 · 실주문은 운영 리스(E11k) · dryRun 이 막는다.
 // 🔴 신뢰 시각 = 런타임 시계(E11k 전 = 모름 → 시작 · 확정 = `SIM_TO_AUTO_TRUSTED_TIME_UNAVAILABLE` 원문 · 우회 0 · K176).
 // 🆕 리뷰 3차 H1-2(설계 13 §8 R261) — 커밋 성공 뒤 엔진 깨어남 한 번을 기다린다(화면 상태 = 실전 원장 · 닫힌 모의 원장 = 비움).
@@ -38,6 +40,7 @@ import 'package:core_engine/core_engine.dart'
         HandoverSessionRecord,
         LeaseSnapshot,
         LiveAccountProbe,
+        LiveCashReading,
         SecretVault,
         SimLedgerFate,
         SimToAutoCommitCodes,
@@ -48,8 +51,11 @@ import 'package:core_engine/core_engine.dart'
         WatchdogRemote,
         handoverActionResultOf,
         handoverSessionHeadline,
+        handoverWizardOffersCommit,
+        handoverWizardWithLiveCash,
         judgeSimToAuto,
         kDeviceGoldenSuite,
+        kLiveCashChangedHeadline,
         kSimToAutoWatchdogPrepareFailed,
         kSimToAutoWatchdogPrepareFailedHeadline,
         kstDateText,
@@ -147,6 +153,13 @@ class OperatorHandover {
   final bool? Function()? _liveKeys;
   final KisProbeClientOf? _clientOf;
   final StreamController<void> _bump = StreamController<void>.broadcast();
+
+  /// 🆕 R441 — 조회용 토큰(메모리) — 보여 줄 때와 확정할 때가 같은 토큰을 쓴다(발급 1분 1회 · 발급마다 알림톡).
+  final KisTokenStore _tokens = MemoryKisTokenStore();
+
+  /// 🆕 R441 — 화면에 보인 계좌별 예수금(null = 아직).
+  LiveCashReading? _cash;
+  bool _readingCash = false;
   int _seq = 0;
 
   /// 동작 · 골든 준비 뒤 다시 읽으라는 신호.
@@ -186,6 +199,44 @@ class OperatorHandover {
       currentConfigHash: cfg is OpsConfigReady ? cfg.configHash : null,
       canAct: canAct,
     );
+  }
+
+  /// 🆕 R441 — 위저드 한 화면 — 확정 자리가 있으면(설정 승인 뒤) 계좌별 예수금을 얹고, 읽을 때가 됐으면 조회를 시작한다
+  /// (끝나면 [bumps] 로 다시 낸다 · 승인 없음 = 확정이 어차피 거부되므로 조회 0).
+  HandoverWizardVm wizard({required bool canAct}) {
+    final SqliteHandoverWizardSource src = source(canAct: canAct);
+    final HandoverWizardVm vm = src.wizard();
+    if (!handoverWizardOffersCommit(vm) || !src.configApproved()) return vm;
+    unawaited(_readCash());
+    return handoverWizardWithLiveCash(
+      vm,
+      reading: _cash,
+      labelOf: (String a) => _rt.humanDecision?.labelOf(a) ?? a,
+    );
+  }
+
+  /// 🆕 R441 — 보여 줄 예수금을 읽는다(조회만 · 도는 중이거나 아직 새 값이면 그대로 · 실패 = «모름»).
+  Future<void> _readCash() async {
+    final DateTime? now = _rt.trusted.trustedNowUtc()?.toUtc();
+    if (_readingCash || now == null || !(_cash?.dueAt(now) ?? true)) return;
+    final OpsConfigRead cfg = currentP0sOpsConfig(_rt.files.sim, _simFile);
+    if (cfg is! OpsConfigReady) return;
+    final Map<String, String> accounts = cfg.config.human.accountByStrategy;
+    _readingCash = true;
+    List<LiveAccountProbe> probes = const <LiveAccountProbe>[];
+    try {
+      probes = await _probes(accounts, at: now);
+    } on Object {
+      probes = const <LiveAccountProbe>[];
+    } finally {
+      _readingCash = false;
+    }
+    _cash = LiveCashReading.of(
+      probes: probes,
+      aliases: accounts.values.toSet(),
+      readAtUtc: now,
+    );
+    if (!_bump.isClosed) _bump.add(null);
   }
 
   /// 골든 자산 지문을 한 번 준비한다(못 읽으면 원천 없음 그대로 · 준비되면 다시 읽기).
@@ -317,6 +368,8 @@ class OperatorHandover {
   Future<ActionResult> _commit(Map<String, String> args) async {
     const SettingsActionId id = SettingsActionId.handoverCommit;
     _args(args, 'handover_session_id', id);
+    // 🔴 🆕 R441 — 누른 때 화면에 있던 금액(기다리는 사이 바뀐 값은 사람이 본 값이 아니다).
+    final LiveCashReading? shown = _cash;
     final SqliteHandoverWizardSource src = source(canAct: true);
     final DateTime? now = _rt.trusted.trustedNowUtc()?.toUtc();
     final Database sim = _rt.files.sim;
@@ -374,8 +427,23 @@ class OperatorHandover {
       f.accountByStrategy,
       at: now!,
     );
+    final LiveCashReading read = LiveCashReading.of(
+      probes: probes,
+      aliases: f.accountByStrategy.values.toSet(),
+      readAtUtc: now,
+    );
+    _cash = read;
     final String? after = gate(probes);
     if (after != null) return _done(id, after, simToAutoCommitHeadline(after));
+    // 🔴 🆕 R441(미결 603) — 사람이 본 금액 = 적을 금액일 때만 확정한다.
+    if (!read.sameCashAs(shown)) {
+      _cash = read.asReplacedAtCommit();
+      return _done(
+        id,
+        SimToAutoCommitCodes.snapshotStale,
+        kLiveCashChangedHeadline,
+      );
+    }
     // ④ 통과 = 엔진 오케스트레이터(새 감시 체크 → 실전 커밋(저장이 트랜잭션 안에서 관문을 다시 본다) → 모의 마감 → 옛 체크 멈춤).
     final WatchdogRemote? remote = _rt.watchdogRemote;
     if (remote == null) {
@@ -436,7 +504,6 @@ class OperatorHandover {
     final SecretVault? vault = _rt.vault;
     final KisProbeClientOf? clientOf = _clientOf ?? _defaultClientOf();
     if (vault == null || clientOf == null) return const <LiveAccountProbe>[];
-    final KisTokenStore tokens = MemoryKisTokenStore();
     final List<String> aliases =
         accounts.values.map((String a) => a.trim()).toSet().toList()..sort();
     final List<LiveAccountProbe> out = <LiveAccountProbe>[];
@@ -462,7 +529,7 @@ class OperatorHandover {
           accountNo: use.accountNo,
           productCode: use.productCode,
         ),
-        broker: KisOrderBroker(clientOf(use, tokens)),
+        broker: KisOrderBroker(clientOf(use, _tokens)),
         today: TradeDate(kstDateText(at)),
         fetchedAtUtc: at,
       );
@@ -520,8 +587,7 @@ class OperatorHandoverRepository implements HandoverRepository {
   /// 다시 읽는 주기.
   final Duration tick;
 
-  HandoverWizardVm _read(OperatorView _) =>
-      _handover.source(canAct: canAct).wizard();
+  HandoverWizardVm _read(OperatorView _) => _handover.wizard(canAct: canAct);
 
   @override
   Stream<HandoverWizardVm> watchWizard() {
