@@ -1889,7 +1889,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m5/block_board_clear.json` | 2,614 |
 | `m5/block_board_kill_active.json` | 3,105 |
 | `m5/block_board_recon_mismatch.json` | 4,059 |
-| `m5/block_board_resume_incomplete.json` | 3,369 |
+| `m5/block_board_resume_incomplete.json` | 3,447 |
 | `m5/block_board_stopped.json` | 2,911 |
 | `m5/breaker_ladder_normal.json` | 2,009 |
 | `m5/breaker_ladder_stopped.json` | 2,009 |
@@ -2309,20 +2309,20 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 
 | 파일 | 바이트 |
 |---|---:|
-| `x2/resume_gate_clear.json` | 1,074 |
-| `x2/resume_gate_conservative_defer.json` | 2,147 |
-| `x2/resume_gate_locked.json` | 1,824 |
-| `x2/resume_gate_reevaluation_failed.json` | 1,470 |
+| `x2/resume_gate_clear.json` | 1,125 |
+| `x2/resume_gate_conservative_defer.json` | 2,198 |
+| `x2/resume_gate_locked.json` | 1,875 |
+| `x2/resume_gate_reevaluation_failed.json` | 1,521 |
 | `x2/resume_gate_safety_stop.json` | 2,621 |
 | `x2/resume_gate_safety_stop_confirmed.json` | 2,327 |
 | `x2/resume_gate_safety_stop_recon.json` | 2,430 |
-| `x2/resume_gate_seasonal_pending.json` | 2,119 |
+| `x2/resume_gate_seasonal_pending.json` | 2,170 |
 | `x2/resume_release_results.json` | 2,545 |
 | `x2/resume_report_normal.json` | 2,004 |
-| `x2/resume_report_recovery_full.json` | 2,178 |
+| `x2/resume_report_recovery_full.json` | 2,232 |
 | `x2/resume_report_screen_empty.json` | 998 |
 | `x2/resume_report_screen_normal.json` | 2,372 |
-| `x2/resume_report_screen_recovery_full.json` | 2,550 |
+| `x2/resume_report_screen_recovery_full.json` | 2,604 |
 
 ### x5 — 9개
 
@@ -2338,4 +2338,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 431개 · 1,447,550 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 431개 · 1,447,991 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

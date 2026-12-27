@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.64.0",
+    "contract_version": "1.65.0",
     "generated_at": "2026-11-19T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -31,7 +31,7 @@
         "unrecoverable_gaps": [
           { "gap_id": "gap_x2_01", "dataset": "equity_snapshot", "from": "2026-12-07", "to": "2026-12-21", "recoverable": false, "reason_code": "RESUME_GAP", "label": "12월 7일~12월 21일 평가액 기록 없음: 복구할 수 없음" }
         ],
-        "headline": "11거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 2 / 복구할 수 없음 1. 안전 정지: 매매하지 않습니다."
+        "headline": "11거래일 미실행: 재판정 0 / 만료 1 / 대체 0 / 차단 2 / 복구할 수 없음 1. 안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다."
       },
       "period_text": "(합성) 12-22 09:12 ~ 09:41",
       "phase_label": "(합성) 재개 마침",
