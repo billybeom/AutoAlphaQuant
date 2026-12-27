@@ -246,10 +246,13 @@ class FakeOrderLedger implements OrderPathLedger {
     _enter('expiredIntents');
     final List<ExpiredIntent> out = <ExpiredIntent>[];
     for (final FakeIntentRecord r in records.values) {
-      if (r.row.tradeDate != tradeDate || r.status != IntentStatus.expired) {
+      // 🆕 R435 — 매도가 덜 팔려 못 산 몫도 이월 후보다(실물과 같은 규칙).
+      final bool unfunded = isSellUnfilled(r.status, r.errorMessage);
+      if (r.row.tradeDate != tradeDate ||
+          !(r.status == IntentStatus.expired || unfunded)) {
         continue;
       }
-      final String no = r.brokerOrderNo!;
+      final String? no = r.brokerOrderNo;
       final String logical = logicalIdOf(r.row.decisionId);
       final int filled = recordedFills[no]?.quantity ?? 0;
       final List<FakeIntentRecord> same = <FakeIntentRecord>[
@@ -277,7 +280,21 @@ class FakeOrderLedger implements OrderPathLedger {
           strategyId: r.row.strategyId,
           symbol: r.row.symbol,
           side: r.row.side,
-          expiredQty: r.row.quantity - filled - (cancelConfirmed[no] ?? 0),
+          expiredQty: unfunded
+              ? sellUnfilledLeft(
+                  r.errorMessage!,
+                  tradeDate,
+                  <(TradeDate, IntentStatus, String?, int)>[
+                    for (final FakeIntentRecord o in same)
+                      (
+                        o.row.tradeDate,
+                        o.status,
+                        o.errorMessage,
+                        o.row.quantity,
+                      ),
+                  ],
+                )
+              : r.row.quantity - filled - (cancelConfirmed[no] ?? 0),
           firstSession: TradeDate(days.first),
           // 🔵 가짜에는 월말 계획 표가 없다 — 뒷날 의도만 본다(계획 갈음은 SQLite 시험이 본다).
           superseded: retried.reissued,

@@ -11,6 +11,8 @@
 //    적어서, 지정가가 바로 체결되면 09:10 대사가 멀쩡한 날에 거래를 멈췄다.
 // 🆕 R433(01 §8 미결 575 ⓐ) — 🔴 한도에 쓸 계좌 값은 첫 주문 앞에 한 번 모은다: 못 모으면 하나도 내지 않고 회차를 실패로 끝낸다(거부로 적으면
 //    그 달 계획에서 빠진다) → 같은 날 다음 깨어남이 다시 돈다(R430).
+// 🆕 R435(01 §8 미결 578) — 매도가 있는 계좌는 매도 체결을 짧게(많아야 30초) 확인한 뒤 산다 · 덜 팔려 못 산 몫은 다음 세션으로 넘긴다(core
+//    `runOrderBatch`). 모의는 기다리지 않는다 — 가상 체결은 15:40 뒤에만 난다(넘기는 것은 같다).
 // 🔴 대사 · 순서기의 안전 판정은 core 가 한다 — 잡은 순서와 시각과 보고만 정한다(규칙을 다시 만들지 않는다).
 // 🔵 대상 생성(월말 계획 → 대상 · 계절 분할 몫)은 [TargetSource] 너머다(이 판 밖 · R42 S9).
 
@@ -545,6 +547,9 @@ class KrOrderJobs {
       lease: lease,
       potGate: config.potGate,
       advice: advice,
+      sellWait: config.runMode == RunMode.simInternal
+          ? const SellWait.none()
+          : SellWait(sleep: sleep),
     );
     final ReconReport recon = await _reconcile(today);
     return JobBody<KrOrderOpenReport>(
@@ -566,6 +571,7 @@ class KrOrderJobs {
       },
       note:
           '초안 ${draft.drafts.length} · 이월 ${carry.targets.length} · 버림 ${carry.dropped.length} · 대사 ${recon.action.code}'
+          '${batch.deferred.isEmpty ? '' : ' · 넘김 ${batch.deferred.length}'}'
           '${batch.warnings.map((String w) => ' · $w').join()}',
     );
   });

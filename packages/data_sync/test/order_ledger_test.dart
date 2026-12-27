@@ -82,13 +82,14 @@ OrderIntentDraft _draft({
   String strategy = P0sStrategyIds.sleeveB,
   String logical = 'B-SMA-2026-10-30',
   TradeDate exec = _exec,
+  int quantity = 5,
 }) => OrderIntentDraft(
   executionDate: exec,
   account: 'pension',
   strategyId: strategy,
   symbol: symbol,
   side: side,
-  quantity: 5,
+  quantity: quantity,
   orderType: OrderTypes.limit,
   limitPrice: Decimal.parse('174180'),
   sizingPrice: Decimal.parse('174180'),
@@ -1006,6 +1007,135 @@ void main() {
         ], oldestFirst: const TradeDate('2026-10-30')).targets.single.sizing,
         isA<ShareSizing>(),
       );
+    });
+
+    group('🆕 R435(미결 578) — 매도가 덜 팔려 못 산 몫', () {
+      const TradeDate next = TradeDate('2026-11-03');
+
+      // 사려던 [quantity] 주 가운데 [later] 주를 넘긴 행.
+      Future<void> unfunded({
+        int quantity = 5,
+        required int later,
+        TradeDate exec = _exec,
+        String logical = 'B-SMA-2026-10-30',
+      }) async => expect(
+        await ledger.insertIntent(
+          sellUnfilledRow(
+            _draft(quantity: quantity, exec: exec, logical: logical),
+            sending: quantity - later,
+            later: later,
+            configHash: 'cfg-test',
+            execPolicy: ExecPolicy.execute,
+            operatingMode: OperatingMode.autoTrade,
+          ),
+        ),
+        isTrue,
+      );
+
+      test('산 2주는 체결 · 못 산 3주만 이월 후보다 · 산 주문이 덜 팔려 실효되면 그 몫은 따로 온다', () async {
+        await unfunded(later: 3);
+        await submitted(_draft(quantity: 2), fill: row(cum: 1, remaining: 1));
+        final List<ExpiredIntent> all = await ledger.expiredIntents(_exec);
+        expect(<int>[
+          for (final ExpiredIntent e in all) e.expiredQty,
+        ], unorderedEquals(<int>[3, 1]));
+        for (final ExpiredIntent e in all) {
+          expect(
+            (e.logicalDecisionId, e.symbol, e.side, e.firstSession),
+            ('B-SMA-2026-10-30', '133690', OrderSide.buy, _exec),
+          );
+          expect(e.superseded, isFalse);
+        }
+        expect(ledger.expiredDaysBefore(next), <TradeDate>[_exec]);
+      });
+
+      test('한 주도 못 냈으면(주문 0) 전부 넘어간다 · 그날도 «버린 날» 후보에 든다', () async {
+        await unfunded(later: 5);
+        final ExpiredIntent e = (await ledger.expiredIntents(_exec)).single;
+        expect((e.expiredQty, e.firstSession), (5, _exec));
+        expect(ledger.expiredDaysBefore(next), <TradeDate>[_exec]);
+        expect(ledger.expiredDaysBefore(_exec), isEmpty);
+      });
+
+      for (final IntentStatus s in <IntentStatus>[
+        IntentStatus.reserved,
+        IntentStatus.submitting,
+        IntentStatus.unknown,
+        IntentStatus.rejected,
+      ]) {
+        test('🔴 내다가 멈춘 2주(${s.code})는 결과를 몰라도 뺀다 — 두 번 사지 않는다', () async {
+          await unfunded(later: 3);
+          expect(
+            await ledger.insertIntent(
+              IntentRow.fromDraft(
+                _draft(quantity: 2),
+                status: IntentStatus.reserved,
+                configHash: 'cfg-test',
+                execPolicy: ExecPolicy.execute,
+                operatingMode: OperatingMode.autoTrade,
+              ),
+            ),
+            isTrue,
+          );
+          db.execute(
+            "UPDATE order_intents SET status = ? WHERE status = 'RESERVED'",
+            <Object?>[s.code],
+          );
+          expect((await ledger.expiredIntents(_exec)).single.expiredQty, 3);
+        });
+      }
+
+      test('🔴 적고 나서 내기 전에 죽으면 사려던 5주가 모두 남는다', () async {
+        await unfunded(later: 3);
+        expect((await ledger.expiredIntents(_exec)).single.expiredQty, 5);
+      });
+
+      test('뒷날 다시 냈으면 갈음 · 뒷날에도 못 사 또 넘겼으면 뒷날 것만 남는다(첫 집행일은 그대로)', () async {
+        await unfunded(later: 3);
+        await rejectedBefore7(_draft(quantity: 2));
+        await unfunded(quantity: 3, later: 3, exec: next);
+        expect((await ledger.expiredIntents(_exec)).single.superseded, isTrue);
+        final ExpiredIntent e = (await ledger.expiredIntents(next)).single;
+        expect((e.expiredQty, e.firstSession, e.superseded), (3, _exec, false));
+      });
+
+      test('순매매로 묶인 id 도 한 조각이 같으면 그날 낸 것으로 뺀다 · 다른 결정은 빼지 않는다', () async {
+        await unfunded(later: 3);
+        await rejectedBefore7(
+          _draft(quantity: 4, logical: 'B-SMA-2026-10-30+DEP-1'),
+        );
+        await rejectedBefore7(_draft(quantity: 1, logical: 'DEP-2'));
+        expect((await ledger.expiredIntents(_exec)).single.expiredQty, 1);
+      });
+
+      test('🔴 뒷날 집행하는 새 월말 계획이 섰으면 갈음 — 그 계획이 남은 차이를 셌다', () async {
+        await unfunded(later: 5);
+        db.execute(
+          'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+          "VALUES ('R', 'REBALANCE', 'x', '2026-10-30', '2026-11-30', '{}', ?, 'c')",
+          <Object?>['{"targets":[],"execution_day":"2026-11-03"}'],
+        );
+        expect((await ledger.expiredIntents(_exec)).single.superseded, isTrue);
+        expect(ledger.expiredDaysBefore(next), isEmpty);
+      });
+
+      test('같은 날 두 번 적어도 한 행이다(먼저 적은 것이 남는다)', () async {
+        await unfunded(later: 3);
+        expect(
+          await ledger.insertIntent(
+            sellUnfilledRow(
+              _draft(),
+              sending: 0,
+              later: 5,
+              configHash: 'cfg-test',
+              execPolicy: ExecPolicy.execute,
+              operatingMode: OperatingMode.autoTrade,
+            ),
+          ),
+          isFalse,
+        );
+        expect(await ledger.expiredIntents(_exec), hasLength(1));
+      });
     });
 
     group('🆕 R417(미결 535 ⓑ) — 이 실효를 갈음한 것이 있나', () {
