@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/order_ledger.dart' show SqliteOrderLedger;
 import '../local/planned_work_store.dart'
     show PlannedWorkRow, SqlitePlannedWorkStore;
+import '../local/resume_release.dart' show resumePreconditionsOf;
 
 /// 계절 A 진입 사람 선택 적용(재개 실행기와 같은 판정).
 class SqliteSeasonalChoice {
@@ -29,24 +30,12 @@ class SqliteSeasonalChoice {
   final Clock _clock;
   final SqliteOrderLedger _ledger;
 
-  bool get _sim => _runMode == RunMode.simInternal;
   bool get _advisory => _operatingMode == OperatingMode.advisory;
 
   /// child 전제(R3 · R4 결과 · simInternal = 자동 충족) — 재개 실행기 R6 과 같은 셈.
-  Future<ResumePreconditions> preconditions() async => _sim
-      ? ResumePreconditions(
-          reconMismatches: 0,
-          unknownOrders: 0,
-          residualOrders: 0,
-        )
-      : ResumePreconditions(
-          reconMismatches:
-              (await _ledger.activeBlockFlags()).contains(FlagIds.reconMismatch)
-              ? 1
-              : 0,
-          unknownOrders: _ledger.unknownCount(),
-          residualOrders: _ledger.residualCount(),
-        );
+  /// 🆕 R446 — 안전 정지 확인과 한 셈(`resumePreconditionsOf`).
+  Future<ResumePreconditions> preconditions() async =>
+      resumePreconditionsOf(_db, sim: _runMode == RunMode.simInternal);
 
   /// 🆕 E14d2b(R77 S3) — 계절 A 진입 사람 선택 적용 — 거부 코드(쓰기 0) · null = 적용.
   ///

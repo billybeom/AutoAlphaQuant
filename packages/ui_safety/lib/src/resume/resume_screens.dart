@@ -3,6 +3,7 @@
 // 🔴 머리 · 모드 · 시각 · 단계 · 항목 · 사유 · 버튼 글자 = 엔진 VM 그대로(받은 차례 · 화면이 D+n · 합계 · 멈춤 사유를 짓지 않는다) · 손익 0.
 // 🔴 계절 3택 = 행이 준 동작만(엔진이 완성 · 고르는 창구가 없거나 잠기면 엔진이 비운다) · 결과 = 엔진 `headline` + `reasonCode` 원문 ·
 //    제출 자체 실패 = 정적 문장(접수증 아님) · 확인 대화 0.
+// 🆕 R446(01 §73) — 안전 정지에서 할 일 = 엔진 문단 + 단추(엔진이 줄 때만) · 결과 = 위와 같다 · 확인 대화 0.
 // 🔴 리포트 링크 = 엔진 완성(null = 버튼 부재).
 
 import 'package:domain_contracts/domain_contracts.dart';
@@ -147,7 +148,7 @@ class _ReportItem extends StatelessWidget {
   }
 }
 
-/// X2 재개 게이트 한 화면(막힌 계획 · 계절 3택).
+/// X2 재개 게이트 한 화면(안전 정지 확인 · 막힌 계획 · 계절 3택).
 class ResumeGateScreen extends ConsumerStatefulWidget {
   /// 만든다.
   const ResumeGateScreen({super.key});
@@ -161,6 +162,9 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
   final Map<String, SafetyActionResult?> _results =
       <String, SafetyActionResult?>{};
   final Set<String> _pending = <String>{};
+
+  /// 안전 정지 확인의 결과 칸(계획 id 와 겹치지 않는 이름).
+  static const String _releaseSlot = '#release';
 
   Future<void> _run(String workId, SafetyActionCall a) async {
     final SafetyActions? actions = ref.read(safetyActionsProvider);
@@ -221,6 +225,33 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(vm.lockedLabel!, key: const Key('x2g-locked')),
           ),
+        if (vm.releaseText != null) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(vm.releaseText!, key: const Key('x2g-release-text')),
+          ),
+          if (canRun && vm.release != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton(
+                  key: const Key('x2g-release'),
+                  onPressed: _pending.contains(_releaseSlot)
+                      ? null
+                      : () => _run(_releaseSlot, vm.release!),
+                  child: Text(vm.release!.label),
+                ),
+              ),
+            ),
+          // 확인이 받아들여지면 문단이 같은 말을 하므로 두 번 적지 않는다.
+          if (_results[_releaseSlot]?.headline != vm.releaseText)
+            ..._resultLines(
+              _releaseSlot,
+              hasResult: _results.containsKey(_releaseSlot),
+              result: _results[_releaseSlot],
+            ),
+        ],
         for (final ResumeGateRow r in vm.rows)
           _GateRow(
             row: r,
@@ -249,6 +280,29 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
     );
   }
 }
+
+/// 동작 결과 줄 — 엔진 글자 + 코드 원문 · 제출 자체 실패 = 정적 문장(접수증 아님) · 아직 없음 = 0.
+List<Widget> _resultLines(
+  String slot, {
+  required bool hasResult,
+  required SafetyActionResult? result,
+}) => <Widget>[
+  if (hasResult)
+    Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: result == null
+          ? Text(
+              SafetyLabels.submitNotAccepted,
+              key: Key('x2g-result-failed-$slot'),
+            )
+          : Text(
+              result.reasonCode == null
+                  ? result.headline
+                  : '${result.headline} (${result.reasonCode})',
+              key: Key('x2g-result-$slot'),
+            ),
+    ),
+];
 
 class _GateRow extends StatelessWidget {
   const _GateRow({
@@ -316,24 +370,7 @@ class _GateRow extends StatelessWidget {
                   ],
                 ),
               ),
-            if (hasResult && result != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  result!.reasonCode == null
-                      ? result!.headline
-                      : '${result!.headline} (${result!.reasonCode})',
-                  key: Key('x2g-result-${row.workId}'),
-                ),
-              ),
-            if (hasResult && result == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  SafetyLabels.submitNotAccepted,
-                  key: Key('x2g-result-failed-${row.workId}'),
-                ),
-              ),
+            ..._resultLines(row.workId, hasResult: hasResult, result: result),
           ],
         ),
       ),

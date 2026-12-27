@@ -21,17 +21,20 @@ import 'package:domain_contracts/domain_contracts.dart'
         ResumeItemReasonCodes,
         ResumeMode,
         ResumeReportVm,
+        RunMode,
         TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'resume_read_model.dart' show SqliteResumeRepository;
+import 'resume_release.dart' show SqliteResumeRelease;
 
 /// X2 재개 화면 원천.
 class SqliteResumeScreenSource {
-  /// 원천을 만든다 — [canChoose] = 계절 선택을 낼 창구가 있나 · [hasBody] = 조립 앱 레지스트리에 본문이 있나 ·
+  /// 원천을 만든다 — [runMode] = 이 원장 파일의 실행 모드 · [canChoose] = 계절 선택 · 안전 정지 확인을 낼 창구가 있나 · [hasBody] = 조립 앱 레지스트리에 본문이 있나 ·
   /// [lockedLabel] = 운영 등급 생체 축소(지금 조립 = null).
   SqliteResumeScreenSource(
     this._db, {
+    required this._runMode,
     required this._clock,
     required this._canChoose,
     required this._hasBody,
@@ -39,6 +42,7 @@ class SqliteResumeScreenSource {
   });
 
   final Database _db;
+  final RunMode _runMode;
   final Clock _clock;
   final bool _canChoose;
   final bool Function(String route) _hasBody;
@@ -50,6 +54,9 @@ class SqliteResumeScreenSource {
     'trading_block',
     // 🆕 E11q-b2b(R195) — 계절 선택 = 전이 행 + 결정 행(사람 결정 사유를 행에 비춘다).
     'planned_work_transition',
+    // 🆕 R446(미결 579) — 안전 정지 확인(저널) · 확인을 막는 주문(결과 모름 · 처리 중).
+    'decision_journal',
+    'order_intents',
   };
 
   /// X2 리포트 한 화면.
@@ -69,6 +76,11 @@ class SqliteResumeScreenSource {
     hasBody: _hasBody,
     nowUtc: _clock.nowUtc(),
     lockedLabel: _lockedLabel,
+    releaseReject: SqliteResumeRelease(
+      _db,
+      runMode: _runMode,
+      clock: _clock,
+    ).rejectCode(),
   );
 
   ResumeGateRun? _lastRun() {

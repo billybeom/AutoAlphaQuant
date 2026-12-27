@@ -140,7 +140,8 @@ const Map<String, String> _verdictLabels = <String, String>{
 /// ⑦ 리포트 머리 꼬리(core `resume/resume_text.dart:126-137` `_tail` · 모드 → 멈춤 사유).
 const Map<String, String> _reportTails = <String, String>{
   'RECOVERY_DRY': '지금은 관찰만 하므로 주문하지 않습니다.',
-  'RECOVERY_FULL': '안전 정지: 매매하지 않습니다.',
+  // 🔵 v1.65(01 §73 · K568) — 저절로 풀리지 않는다고 말한다.
+  'RECOVERY_FULL': '안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.',
 };
 
 /// ⑦ 멈춤 사유 없음 꼬리(같은 함수 `null` 갈래).

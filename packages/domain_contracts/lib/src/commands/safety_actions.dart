@@ -91,6 +91,10 @@ part 'safety_actions.g.dart';
 ///    종단 ack 전까지 다시 준다 ③ `DISCLOSURE_VIEW` = 행 자체가 기록이라 원문이 필요 없다(확정 = `EXECUTED` 까지). 하나라도 확인되지
 ///    않으면 `HELD_REVIEW_NOT_REPLAYABLE`(쓰기 0). 🔴 다시 온 원문의 지문이 보관 행과 다르면 처리하지 않는다(① ② 모두 · F7).
 ///    생체 목적 = `BiometricPurpose.heldCommandsConfirm`(맨 끝에 묻는다).
+/// 🆕 v1.65(01 §73 · K566 · 미결 579 · X2 재개 게이트) — `run` 화이트리스트 +1(표면 무변경 · 제출 DTO 0):
+///    · `resumeRelease`    = `{}`(엔진 완성 `ResumeGateVm.release` · 오래 쉰 뒤의 안전 정지를 사람이 확인함 = 저널 `RESUME_RELEASE` 한 행 ·
+///                           🔴 차단 표시를 그 자리에서 내리지 않는다 — 다음 재개 회차가 대사를 다시 하고 보수로 이으며 푼다 · 거부 =
+///                           `ResumeReleaseResultCodes` ∪ `RECON_MISMATCH_REMAINS` · `UNKNOWN_ORDERS_REMAIN` · `RESIDUAL_ORDERS_REMAIN`).
 /// 🔴 `ADVICE_LEDGER_UNVERIFIED` 해제 동작은 없다(해제 = 실사 0오차를 본 엔진이 스스로 · 06 M5-13 · C-70 ③) — 생산 = 01 §8 미결 226.
 abstract interface class SafetyActions {
   /// ⚠️ `SettingsActions.run` 과 같은 최소 보정 — non-nullable 선택 명명 인자에 `const {}` 기본값.

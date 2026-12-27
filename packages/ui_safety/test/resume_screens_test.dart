@@ -191,6 +191,9 @@ void main() {
       'resume_gate_reevaluation_failed',
       'resume_gate_clear',
       'resume_gate_locked',
+      'resume_gate_safety_stop',
+      'resume_gate_safety_stop_confirmed',
+      'resume_gate_safety_stop_recon',
     ]) {
       testWidgets('$f — 글자 · 차례 · 버튼 = VM 그대로 · 리포트 링크', (
         WidgetTester t,
@@ -234,6 +237,16 @@ void main() {
           buttons += shown.length;
         }
         expect(find.byType(OutlinedButton), findsNWidgets(buttons));
+        // 🆕 R446(01 §73) — 안전 정지에서 할 일(문단 · 단추 = 엔진이 준 대로).
+        if (vm.releaseText == null) {
+          expect(find.byKey(const Key('x2g-release-text')), findsNothing);
+        } else {
+          expect(find.text(vm.releaseText!), findsOneWidget);
+        }
+        expect(
+          find.widgetWithText(FilledButton, vm.release?.label ?? ''),
+          vm.release == null ? findsNothing : findsOneWidget,
+        );
         if (vm.reportLink == null) {
           expect(find.byKey(const Key('x2g-report')), findsNothing);
         } else {
@@ -293,11 +306,66 @@ void main() {
 
     testWidgets('쓰기 주입 null(뷰어) = 동작이 있어도 버튼 0', (WidgetTester t) async {
       final (_Repo repo, _) = await _pump(t, const ResumeGateScreen());
-      repo.gate.add(
-        ResumeGateVm.fromJson(_row('resume_gate_seasonal_pending')),
+      for (final String f in <String>[
+        'resume_gate_seasonal_pending',
+        'resume_gate_safety_stop',
+      ]) {
+        repo.gate.add(ResumeGateVm.fromJson(_row(f)));
+        await _settle(t);
+        expect(find.byType(OutlinedButton), findsNothing);
+        expect(find.byType(FilledButton), findsNothing);
+      }
+    });
+
+    testWidgets(
+      '🔴 안전 정지 확인 — 엔진 동작 그대로 한 번 · 거부 = 까닭 + 코드 · 확인된 뒤 같은 말을 두 번 하지 않는다 · 풀리면 다 사라진다',
+      (WidgetTester t) async {
+        final _Actions actions = _Actions();
+        final (_Repo repo, _) = await _pump(
+          t,
+          const ResumeGateScreen(),
+          actions: actions,
+        );
+        final ResumeGateVm vm = ResumeGateVm.fromJson(
+          _row('resume_gate_safety_stop'),
+        );
+        repo.gate.add(vm);
+        await _settle(t);
+        await t.tap(find.byKey(const Key('x2g-release')));
+        await _settle(t);
+        expect(actions.calls.single.$1, SafetyActionId.resumeRelease);
+        expect(actions.calls.single.$2, isEmpty);
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.text('엔진 결과 글자 (SEASONAL_NOT_DUE)'), findsOneWidget);
+        // 결과가 화면 문단과 같은 말이면 한 번만.
+        repo.gate.add(vm.copyWith(releaseText: '엔진 결과 글자', release: null));
+        await _settle(t);
+        expect(find.byKey(const Key('x2g-release')), findsNothing);
+        expect(find.textContaining('엔진 결과 글자'), findsOneWidget);
+        // 멈춤이 풀렸다 — 옛 결과가 남지 않는다.
+        repo.gate.add(vm.copyWith(releaseText: null, release: null));
+        await _settle(t);
+        expect(find.textContaining('엔진 결과 글자'), findsNothing);
+      },
+    );
+
+    testWidgets('안전 정지 확인 제출 자체 실패 = 정적 문장 · 단추는 다시 누를 수 있다', (
+      WidgetTester t,
+    ) async {
+      final (_Repo repo, _) = await _pump(
+        t,
+        const ResumeGateScreen(),
+        actions: _Actions(fail: true),
       );
+      repo.gate.add(ResumeGateVm.fromJson(_row('resume_gate_safety_stop')));
       await _settle(t);
-      expect(find.byType(OutlinedButton), findsNothing);
+      await t.tap(find.byKey(const Key('x2g-release')));
+      await _settle(t);
+      expect(find.text(SafetyLabels.submitNotAccepted), findsOneWidget);
+      expect(
+        t.widget<FilledButton>(find.byKey(const Key('x2g-release'))).onPressed,
+        isNotNull,
+      );
     });
 
     testWidgets('읽기 실패 = 실패 문장', (WidgetTester t) async {

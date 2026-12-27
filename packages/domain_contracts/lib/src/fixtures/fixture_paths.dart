@@ -1266,9 +1266,24 @@ abstract final class FixturePaths {
   static const String x2ResumeGateReevaluationFailed =
       'x2/resume_gate_reevaluation_failed.json';
 
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 확인할 수 있음(할 일 문단 + 단추 `resumeRelease`).
+  static const String x2ResumeGateSafetyStop =
+      'x2/resume_gate_safety_stop.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 확인한 뒤(단추 0 · 다음 점검을 기다림).
+  static const String x2ResumeGateSafetyStopConfirmed =
+      'x2/resume_gate_safety_stop_confirmed.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 · 대사 불일치가 남아 확인을 받지 않음(단추 0 · 까닭).
+  static const String x2ResumeGateSafetyStopRecon =
+      'x2/resume_gate_safety_stop_recon.json';
+
   /// 🆕 v1.22 — 평상 · 계절 진입 사람 결정 1(3택 `seasonalWindowChoice`) + 기한 지남 1.
   static const String x2ResumeGateSeasonalPending =
       'x2/resume_gate_seasonal_pending.json';
+
+  /// 🆕 v1.65(01 §73 · K566) — 안전 정지 확인 결과 6(남김 1 + 거부 5).
+  static const String x2ResumeReleaseResults = 'x2/resume_release_results.json';
 
   /// 🆕 v1.22 — 재개 리포트 NORMAL(재판정 위임 1 · 대체 1 · 만료 1 · 공백 0).
   static const String x2ResumeReportNormal = 'x2/resume_report_normal.json';
@@ -1731,7 +1746,11 @@ abstract final class FixturePaths {
     x2ResumeGateConservativeDefer,
     x2ResumeGateLocked,
     x2ResumeGateReevaluationFailed,
+    x2ResumeGateSafetyStop,
+    x2ResumeGateSafetyStopConfirmed,
+    x2ResumeGateSafetyStopRecon,
     x2ResumeGateSeasonalPending,
+    x2ResumeReleaseResults,
     x2ResumeReportNormal,
     x2ResumeReportRecoveryFull,
     x2ResumeReportScreenEmpty,

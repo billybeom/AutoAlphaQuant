@@ -478,7 +478,15 @@
 //    🆕 C-95 · 픽스처 426 → 427(신설 1 = `m7/deposit_plan_limit_isa` · 개정 22 = 그 5단계 글 17 + 계획의 계좌 5 · 나머지 버전 줄만) —
 //    🆕 tool/gen_v163_screen_words_fixtures.py.
 //    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL 실행문 · 뷰어 · 새 의존 · 한도 수치 0 · 모의 파일을 지우거나 내보내는 동작 0.
-const String contractVersion = '1.63.0';
+// 🔵 '1.64.0' = 새 앱 글자 다듬기 창(01 §72 · 13 §8 R445 · C-96)의 자리 — 이 가지에는 아직 없다(병합 차례가 먼저인 쪽이 앞에 선다).
+// 🆕 '1.65.0'(오래 쉰 뒤의 안전 정지를 사람이 확인하는 단추 · 01 §73 · 13 §8 R446 · 발주자 결정 OD3 · OD4(R431) · 세부 = 발주자 위임
+//    2026-11-14 — 권고대로 · K566~) — 미결 579 한 창(계약 + core · data_sync · `ui_safety` · 운영 앱 한 PR): 10거래일 넘게 꺼졌거나 7일 넘은
+//    백업으로 되살려 선 정지가 하룻밤 지나면 저절로 풀렸다 → `SafetyActionId.resumeRelease`(`run{}`) · `ResumeGateVm` += `releaseText?` ·
+//    `release?` · 🆕 사전 `ResumeReleaseResultCodes` 2(도메인 `resume_release_result` · 나머지 셋 = 멈춤 사유 글자) ·
+//    `DecisionJournalKinds.resumeRelease` · 🆕 C-97 · 픽스처 427 → 431(신설 4 = `x2/resume_gate_safety_stop{,_confirmed,_recon}` ·
+//    `x2/resume_release_results` · 개정 8 = 게이트 5 에 두 칸 + 글 3 · 나머지 버전 줄만) — 🆕 tool/gen_v165_safety_stop_release_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 제출 DTO · `SafetyActions` 표면 · DDL · 뷰어 · 새 의존 · 한도 수치(재개 사다리 2 · 5 · 10 · 7일) 0.
+const String contractVersion = '1.65.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

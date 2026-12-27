@@ -30,10 +30,11 @@ Iterable<Map<String, Object?>> _maps(Object? v) sync* {
 
 void main() {
   group('C-95 계약 v1.63 (01 §71)', () {
-    test('C-95 ① 판 · 표본 — 1.63.0 · 427(신설 1) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.63.0');
-      expect(FixturePaths.all, hasLength(427));
-      expect(allFixtureFilesOnDisk(), hasLength(427));
+    // 🔵 v1.65(01 §73) — 판 글자 · 수 고정 = 최신 창 시험(C-97 ①)만.
+    test('C-95 ① 판 · 표본 — 1.63.0 이상 · 427 이상(신설 1) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.63.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(427));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

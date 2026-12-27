@@ -32,6 +32,7 @@ import '../local/planned_work_store.dart'
         SqlitePlannedWorkStore,
         movePlannedWork,
         plannedWorkIdOf;
+import '../local/resume_release.dart' show resumeReleaseDayOf;
 import '../local/resume_store.dart' show ResumeRunRow, SqliteResumeStore;
 import '../local/seasonal_exit.dart';
 import 'daily_jobs.dart' show DailyJobReport;
@@ -486,7 +487,8 @@ class ResumeJob {
       backupGapDays: _backupGapDays,
       ladder: _ladder,
     );
-    if (mode != ResumeMode.normal) {
+    // 🆕 R446(OD4 ⓒ) — 안전 정지 동안 지나간 월말은 세우지 않는다: 정지 중에 세워 둔 계획을 넘기는 것과 같은 규칙(다음 정기 회차로).
+    if (mode != ResumeMode.normal || _releasedAfter(monthEnd)) {
       return _saidMissed(monthEnd)
           ? const <String>{}
           : const <String>{AlertCodes.watchdogLate};
@@ -504,6 +506,12 @@ class ResumeJob {
       return const <String>{AlertCodes.watchdogLate};
     }
   }
+
+  // 🆕 R446 — [monthEnd] 뒤에 안전 정지를 확인했나(= 그 월말은 정지 동안 지나갔다).
+  bool _releasedAfter(TradeDate monthEnd) => _db.select(
+    'SELECT 1 FROM decision_journal WHERE kind = ? AND trade_date > ? LIMIT 1',
+    <Object?>[DecisionJournalKinds.resumeRelease, monthEnd.yyyyMmDd],
+  ).isNotEmpty;
 
   // [monthEnd] 의 계획이 빠졌다고 이미 말했나(재개 묶음 알림의 출처 — 앱이 이 이름으로 적는다).
   bool _saidMissed(TradeDate monthEnd) => _db.select(
@@ -551,13 +559,21 @@ class ResumeJob {
   ) async {
     final SqliteResumeStore store = SqliteResumeStore(_db, clock: _clock);
     ResumeRunRow? r = store.openRun();
+    // 🆕 R446(미결 579 · B5) — 날이 바뀐 끊긴 회차는 이어 가지 않는다: 그 모드는 그날 잰 공백이라, 그 뒤 오래 꺼져 있었으면 틀리다.
+    String? cut;
+    if (r != null && r.day != today) {
+      store.interruptRun(r.resumeRunId, headline: resumeInterruptedHeadline);
+      cut = r.resumeRunId;
+      r = null;
+    }
     final bool continued = r != null;
     LeaseVerdict? lease;
     if (r == null) {
+      final TradeDate? evaluated = SqliteJobRunLog(_db)
+          .lastSuccessSession('equity_snapshot');
       final int? gap = resumeGapSessions(
         calendar: _kr,
-        lastSuccessSession: SqliteJobRunLog(_db)
-            .lastSuccessSession('equity_snapshot'),
+        lastSuccessSession: evaluated,
         today: today,
       );
       if ((gap ?? 0) == 0 && !store.flagActive()) {
@@ -569,13 +585,14 @@ class ResumeJob {
         final ResumeJobReport replanned = await _replanBlocked(planned, today);
         return asked?.withAlerts(replanned.alerts) ?? replanned;
       }
-      final ResumeMode mode = resumeModeOf(
-        gapSessions: gap ?? 0,
-        backupGapDays: _backupGapDays,
-        ladder: _ladder,
+      final (ResumeMode mode, int days) = _modeOf(
+        store,
+        today: today,
+        evaluated: evaluated,
+        gap: gap ?? 0,
       );
       // R0 — 회차 열기 · 플래그(한 트랜잭션) · 리스는 보고만(발주를 안 한다).
-      r = store.startRun(today: today, gapTradingDays: gap ?? 0, mode: mode);
+      r = store.startRun(today: today, gapTradingDays: days, mode: mode);
       lease = await readLease(_lease);
     }
     final String id = r.resumeRunId;
@@ -598,7 +615,7 @@ class ResumeJob {
       if (_ledger.residualCount() > 0) stops.add('RESIDUAL_ORDERS');
       commit(ResumePhase.r1);
     }
-    // R2 — 갭 · 모드는 회차를 열 때 정했다(이어갈 때 다시 재지 않는다).
+    // R2 — 갭 · 모드는 회차를 열 때 정했다(같은 날 이어갈 때는 다시 재지 않는다).
     if (due(ResumePhase.r2)) commit(ResumePhase.r2);
     // R3 · R4 — 대사 · UNKNOWN 해소(simInternal = 자동 충족 · 실패해도 단계는 끝난다).
     // 🆕 R408(01 §8 미결 501) — 15:45 회차는 이 대사부터 돈다: 오늘 아침 체결을 먼저 적고 견준다(장중 동기화).
@@ -764,8 +781,55 @@ class ResumeJob {
           unrecoverableGaps: _unrecoverableOf(id),
         ),
         // 🆕 R417(미결 515 ⓐ) — 오래 쉬어 그달 월말 계획을 다음 정기 회차로 넘겼다 = 그달 주문은 나가지 않는다.
-        if (store.deferredMonthlyPlan(id)) AlertCodes.plannedOrdersMissed,
+        // 🆕 R446 — 넘긴 뒤 알리기 전에 끊긴 회차의 몫도 여기서 말한다.
+        if (store.deferredMonthlyPlan(id) ||
+            (cut != null && store.deferredMonthlyPlan(cut)))
+          AlertCodes.plannedOrdersMissed,
       },
+    );
+  }
+
+  // 🆕 R446(01 §8 미결 579 · 13 §8 R431 OD3 · OD4) — 새로 여는 회차의 모드 · 쉰 날 수. 멈춤 표시가 서 있으면 앞 회차를 이어받는다.
+  //
+  // 🔴 [gap] 만 보면 안 된다 — 멈춘 동안에도 저녁 평가는 돌아서, 하룻밤 지나면 공백이 0 이 되고 안전 정지가 저절로 풀렸다.
+  // 🔴 사람이 확인한 안전 정지 = 공백을 확인한 날부터 다시 센다(확인한 그날도 [gap] 은 아직 오래 쉰 값이다) — 그 뒤 또 오래 꺼지면 다시
+  //    안전 정지이고, 옛 확인은 쓰이지 않는다(회차가 다르다).
+  (ResumeMode, int) _modeOf(
+    SqliteResumeStore store, {
+    required TradeDate today,
+    required TradeDate? evaluated,
+    required int gap,
+  }) {
+    ResumeMode modeOf(int sessions) => resumeModeOf(
+      gapSessions: sessions,
+      backupGapDays: _backupGapDays,
+      ladder: _ladder,
+    );
+    final ResumeRunRow? held = store.flagActive() ? store.lastRun() : null;
+    if (held == null) return (modeOf(gap), gap);
+    final TradeDate? released = held.mode == ResumeMode.recoveryFull
+        ? resumeReleaseDayOf(_db, held.resumeRunId)
+        : null;
+    int since = gap;
+    if (released != null &&
+        released.yyyyMmDd.compareTo(today.yyyyMmDd) <= 0 &&
+        (evaluated == null ||
+            released.yyyyMmDd.compareTo(evaluated.yyyyMmDd) > 0)) {
+      since = resumeGapSessions(
+        calendar: _kr,
+        lastSuccessSession: released,
+        today: today,
+      )!;
+    }
+    return (
+      resumeCarriedModeOf(
+        measured: modeOf(since),
+        held: held.mode,
+        heldFinished: held.phase == ResumePhase.r8,
+        sameDay: held.day == today,
+        released: released != null,
+      ),
+      gap > held.gapTradingDays ? gap : held.gapTradingDays,
     );
   }
 

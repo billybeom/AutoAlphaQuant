@@ -1177,3 +1177,23 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BO-9 | 🆕 `SleeveAllocation.accountLabel?` · `OrderDraft.accountLabel?` | `dto/plan.dart` · 계좌 표시 이름 · null = 모른다 → 화면은 `accountAlias` |
 | BO-10 | 🆕 엔진 `WhatIfAccounts.labels` | core `whatif/what_if_state.dart` · 별칭 → 표시 이름(원천 = data_sync `SqliteHoldingsOverviewSource.accountLabels`) |
 | BO-11 | 🆕 `FixturePaths.m7DepositPlanLimitIsa`(`m7/deposit_plan_limit_isa.json`) | `fixtures/fixture_paths.dart` · 한도 소진 · 입금이 전부 ISA 로 |
+
+## BQ. 🆕 계약 v1.65 (2026-12-27 · 오래 쉰 뒤의 안전 정지 확인) — 이름 13
+
+`contractVersion` = **`1.65.0`**(1.64.0 = BP · 01 §72). 상태 = ⬜ 앱 PR 아직 안 엶(R446). 결정 = 발주자 OD3 · OD4(2026-12-25) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §73 · 13 §8 R446 · 01 §8 미결 579).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BQ-1 | 🆕 `SafetyActionId.resumeRelease` | `enums/command.dart` · 와이어 `RESUME_RELEASE` · `run` 화이트리스트(인자 `{}`) |
+| BQ-2 | 🆕 `ResumeGateVm.releaseText?` · `release?` | `dto/resume.dart` · 안전 정지에서 할 일 · 단추(지금 받을 수 있을 때만) |
+| BQ-3 | 🆕 사전 `ResumeReleaseResultCodes{notStopped, already}` | `labels/verdict_codes.dart` · 도메인 `resume_release_result` · 막는 까닭 셋은 `ResumeItemReasonCodes` 의 글자 그대로 |
+| BQ-4 | 🆕 `DecisionJournalKinds.resumeRelease` | `labels/journal_codes.dart` · `RESUME_RELEASE` · kind 아홉 |
+| BQ-5 | 🆕 엔진 `resumeCarriedModeOf` | core `resume/resume_carry.dart` · 멈춤 표시가 서 있을 때 앞 회차의 모드를 이어받는 규칙 |
+| BQ-6 | 🆕 엔진 `resumeReleaseRejectCode` · `resumeReleaseResultOf` | core `resume/resume_carry.dart` · `resume/resume_screens.dart` · 받을 수 있나 · 결과 글자 |
+| BQ-7 | 🆕 엔진 `resumeInterruptedHeadline` | core `resume/resume_text.dart` · 날이 바뀐 끊긴 회차의 머리말 |
+| BQ-8 | 🆕 `SqliteResumeRelease` · `resumeReleaseDayOf` · `resumePreconditionsOf` | data_sync `local/resume_release.dart` · 확인 쓰기 · 확인한 날 · 재개 · 계절 3택과 한 셈인 전제 |
+| BQ-9 | 🆕 재개 원장 `lastRun` · `interruptRun` · `ResumeRunRow.day` | data_sync `local/resume_store.dart` · 마지막 회차 · 끊긴 회차 닫기 · 회차의 날 |
+| BQ-10 | 🆕 `SqliteOrderLedger.unknownCountOf` · `residualCountOf` | data_sync `local/order_ledger.dart` · 원장만으로 세는 정적 꼴 |
+| BQ-11 | 🆕 화면 키 `x2g-release-text` · `x2g-release` | `ui_safety` `resume/resume_screens.dart` |
+| BQ-12 | 🆕 `FixturePaths.x2ResumeGateSafetyStop{,Confirmed,Recon}` · `x2ResumeReleaseResults` | `fixtures/fixture_paths.dart` · `x2/` 표본 넷 |
+| BQ-13 | 🆕 픽스처 도구 `gen_v165_safety_stop_release_fixtures.py` | `packages/domain_contracts/tool/` |

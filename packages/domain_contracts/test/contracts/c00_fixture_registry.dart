@@ -1235,6 +1235,11 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.x2ResumeReportRecoveryFull: FixtureBinding(_resumeReport),
   // 🆕 v1.25(01 §34) — 게이트 막힌 것 0 · 리포트 화면 감싸개 3.
   FixturePaths.x2ResumeGateClear: FixtureBinding(_resumeGateVm),
+  // 🆕 v1.65(01 §73 · K566) — 안전 정지 게이트 3 · 확인 결과 1.
+  FixturePaths.x2ResumeGateSafetyStop: FixtureBinding(_resumeGateVm),
+  FixturePaths.x2ResumeGateSafetyStopConfirmed: FixtureBinding(_resumeGateVm),
+  FixturePaths.x2ResumeGateSafetyStopRecon: FixtureBinding(_resumeGateVm),
+  FixturePaths.x2ResumeReleaseResults: FixtureBinding(_safetyActionResult),
   FixturePaths.x2ResumeReportScreenEmpty: FixtureBinding(_resumeReportVm),
   FixturePaths.x2ResumeReportScreenNormal: FixtureBinding(_resumeReportVm),
   FixturePaths.x2ResumeReportScreenRecoveryFull: FixtureBinding(

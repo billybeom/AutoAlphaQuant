@@ -19,6 +19,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         ResumeItemReasonCodes,
         ResumeMode,
         ResumePhase,
+        ResumeReleaseResultCodes,
         ResumeReport,
         ResumeReportVm,
         SafetyActionCall,
@@ -56,6 +57,38 @@ abstract final class ResumeScreenTexts {
 
   /// 리포트 링크.
   static const String reportLink = '재개 리포트 보기';
+
+  // 🆕 R446(미결 579 · 01 §73) — 안전 정지에서 지금 할 일. 🔴 밀린 월말 계획을 새로 내지 않는다는 말까지 한다(누르면 주문이 나간다고
+  //    오해하지 않게).
+  static const String _stopped =
+      '오래 쉬었거나 오래된 백업으로 되살려 매매를 멈춰 두었습니다. 날이 바뀌어도 저절로 풀리지 않습니다.';
+  static const String _afterRelease =
+      '다음 점검에서 한 번 더 확인한 뒤 매매를 다시 시작합니다. 밀린 월말 계획은 새로 주문하지 않고 다음 정기 회차로 넘깁니다.';
+
+  /// 안전 정지 — 확인할 수 있다(단추와 함께).
+  static const String releaseReady =
+      '$_stopped 보유 종목과 현금이 실제와 맞는지 보고, 맞으면 아래 단추를 눌러 주세요. $_afterRelease';
+
+  /// 안전 정지 — 여기서는 누를 수 없다(잠김 · 창구 없음).
+  static const String releaseHeld = _stopped;
+
+  /// 안전 정지 — 이미 확인했다.
+  static const String releaseConfirmed = '확인했습니다. $_afterRelease';
+
+  /// 안전 정지 — 대사 불일치가 남았다.
+  static const String releaseRecon =
+      '$_stopped 증권사 기록과 어긋난 잔고가 남아 있어 아직 다시 시작할 수 없습니다. 주문 차단 화면에서 먼저 해결해 주세요.';
+
+  /// 안전 정지 — 결과 모르는 주문이 남았다.
+  static const String releaseUnknown =
+      '$_stopped 체결됐는지 모르는 주문이 남아 있어 아직 다시 시작할 수 없습니다. 다음 점검에서 증권사에 다시 물어봅니다.';
+
+  /// 안전 정지 — 처리 중인 주문이 남았다.
+  static const String releaseResidual =
+      '$_stopped 처리 중인 주문이 남아 있어 아직 다시 시작할 수 없습니다. 다음 점검에서 다시 확인합니다.';
+
+  /// 안전 정지 확인 단추.
+  static const String releaseButton = '확인하고 다시 시작';
 
   /// 계절 3택 버튼(계약 표본 글자 · 엔진 `SeasonalWindowChoice` 차례).
   static String seasonalChoice(SeasonalEntryChoice c) => switch (c) {
@@ -194,7 +227,8 @@ UiLevel resumeGateRowLevel(String reasonCode) => switch (reasonCode) {
 };
 
 /// X2 재개 게이트 한 화면 — [run] = 가장 최근 회차(없으면 null) · [incomplete] = `RESUME_INCOMPLETE` 활성 ·
-/// [canChoose] = 계절 선택을 낼 창구가 있나 · [hasBody] = 조립 앱 레지스트리에 본문이 있나 · [lockedLabel] = 운영 등급 생체 축소.
+/// [canChoose] = 계절 선택 · 안전 정지 확인을 낼 창구가 있나 · [hasBody] = 조립 앱 레지스트리에 본문이 있나 · [lockedLabel] = 운영 등급
+/// 생체 축소 · 🆕 R446 [releaseReject] = `resumeReleaseRejectCode`(null = 확인을 받을 수 있다 · 기본 = 안전 정지가 아님).
 ResumeGateVm resumeGateVmOf({
   required ResumeGateRun? run,
   required bool incomplete,
@@ -202,6 +236,7 @@ ResumeGateVm resumeGateVmOf({
   required bool Function(String route) hasBody,
   required DateTime nowUtc,
   String? lockedLabel,
+  String? releaseReject = ResumeReleaseResultCodes.notStopped,
 }) {
   final LinkAction? report = hasBody(AppRoutes.x2ResumeReport)
       ? const LinkAction(
@@ -264,9 +299,35 @@ ResumeGateVm resumeGateVmOf({
     rows: rows,
     reportLink: report,
     lockedLabel: lockedLabel,
+    releaseText: _releaseText(releaseReject, canPress: choose),
+    release: releaseReject == null && choose
+        ? const SafetyActionCall(
+            id: SafetyActionId.resumeRelease,
+            args: <String, String>{},
+            label: ResumeScreenTexts.releaseButton,
+          )
+        : null,
     asOf: resumeScreenAsOf(nowUtc),
   );
 }
+
+String? _releaseText(String? reject, {required bool canPress}) =>
+    switch (reject) {
+      null =>
+        canPress
+            ? ResumeScreenTexts.releaseReady
+            : ResumeScreenTexts.releaseHeld,
+      ResumeReleaseResultCodes.notStopped => null,
+      ResumeReleaseResultCodes.already => ResumeScreenTexts.releaseConfirmed,
+      ResumeItemReasonCodes.reconMismatch => ResumeScreenTexts.releaseRecon,
+      ResumeItemReasonCodes.unknownOrders => ResumeScreenTexts.releaseUnknown,
+      ResumeItemReasonCodes.residualOrders => ResumeScreenTexts.releaseResidual,
+      final String other => throw ArgumentError.value(
+        other,
+        'releaseReject',
+        '모르는 안전 정지 확인 거부 코드',
+      ),
+    };
 
 /// 생체 확인 불가(계약 `BIOMETRIC_UNAVAILABLE` · 계절 선택 결과 사전).
 const String _kBiometricUnavailable = 'BIOMETRIC_UNAVAILABLE';
@@ -339,6 +400,50 @@ SafetyActionResult seasonalChoiceResultOf({
   return SafetyActionResult(
     actionRunId: actionRunId,
     id: SafetyActionId.seasonalWindowChoice,
+    level: level,
+    headline: headline,
+    reasonCode: code,
+    retryable: false,
+  );
+}
+
+/// 🆕 R446(미결 579 · 01 §73) — 안전 정지 확인 동작 결과 — [code] null = 남겼다 · 거부 = `ResumeReleaseResultCodes` ∪ 멈춤 사유 셋 ·
+/// 모르는 코드 = 오류(지어내지 않는다).
+SafetyActionResult resumeReleaseResultOf({
+  required String actionRunId,
+  String? code,
+}) {
+  final (UiLevel level, String headline) = switch (code) {
+    null => (UiLevel.ok, ResumeScreenTexts.releaseConfirmed),
+    ResumeReleaseResultCodes.notStopped => (
+      UiLevel.info,
+      '지금은 안전 정지가 아니어서 확인할 것이 없습니다.',
+    ),
+    ResumeReleaseResultCodes.already => (
+      UiLevel.info,
+      '이미 확인했습니다. 다음 점검에서 매매를 다시 시작합니다.',
+    ),
+    ResumeItemReasonCodes.reconMismatch => (
+      UiLevel.blocked,
+      '증권사 기록과 어긋난 잔고가 남아 있어 확인을 받지 않았습니다.',
+    ),
+    ResumeItemReasonCodes.unknownOrders => (
+      UiLevel.blocked,
+      '체결됐는지 모르는 주문이 남아 있어 확인을 받지 않았습니다.',
+    ),
+    ResumeItemReasonCodes.residualOrders => (
+      UiLevel.blocked,
+      '처리 중인 주문이 남아 있어 확인을 받지 않았습니다.',
+    ),
+    final String other => throw ArgumentError.value(
+      other,
+      'code',
+      '모르는 안전 정지 확인 결과 코드',
+    ),
+  };
+  return SafetyActionResult(
+    actionRunId: actionRunId,
+    id: SafetyActionId.resumeRelease,
     level: level,
     headline: headline,
     reasonCode: code,

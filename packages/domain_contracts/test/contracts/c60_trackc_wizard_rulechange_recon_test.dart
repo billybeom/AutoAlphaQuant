@@ -733,6 +733,8 @@ void main() {
         'x1RecoveryStep',
         // 🆕 v1.37(01 §46 · K319) — M5-13 보관 명령 일괄 확정(엔진 완성 · `{review_id}`).
         'heldCommandsConfirm',
+        // 🆕 v1.65(01 §73 · K566) — X2 안전 정지 확인(엔진 완성 · `{}`).
+        'resumeRelease',
       });
       for (final String path in FixturePaths.all) {
         walkJson(jsonDecode(readFixture(path)), (

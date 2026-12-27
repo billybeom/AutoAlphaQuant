@@ -191,7 +191,11 @@ const Set<String> _engineCancelWires = <String>{
 
 /// ⑫ core `safety/safety_text.dart:49-51` · :73-75 `kFlagDictionary`(라벨 · 해제 문장 — 표본이 쓰는 두 플래그).
 const Map<String, List<String>> _flagText = <String, List<String>>{
-  'RESUME_INCOMPLETE': <String>['재개 점검이 끝나지 않았습니다', '재개 점검이 끝나면 자동으로 풀립니다.'],
+  // 🔵 v1.65(01 §73 · K568) — 안전 정지는 사람이 확인해야 풀린다.
+  'RESUME_INCOMPLETE': <String>[
+    '재개 점검이 끝나지 않았습니다',
+    '재개 점검이 끝나면 자동으로 풀립니다. 안전 정지이면 재개 화면에서 직접 확인해야 합니다.',
+  ],
   'JOURNAL_MISSING': <String>['일지가 비어 있습니다', '일지를 채우면 자동으로 풀립니다.'],
 };
 

@@ -52,6 +52,9 @@ class ResumeRunRow {
 
   /// 마지막으로 끝난 단계.
   final ResumePhase phase;
+
+  /// 🆕 R446 — 회차를 연 거래일(`RR-{거래일}-{n}`).
+  TradeDate get day => TradeDate(resumeRunId.substring(3, 13));
 }
 
 ResumeRunRow _row(Row r) => ResumeRunRow(
@@ -78,6 +81,14 @@ class SqliteResumeStore {
     final ResultSet rs = _db.select(
       'SELECT * FROM resume_run WHERE finished_at IS NULL '
       'ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+    );
+    return rs.isEmpty ? null : _row(rs.first);
+  }
+
+  /// 🆕 R446 — 가장 최근 회차(열린 회차 포함) — 없으면 null.
+  ResumeRunRow? lastRun() {
+    final ResultSet rs = _db.select(
+      'SELECT * FROM resume_run ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
     );
     return rs.isEmpty ? null : _row(rs.first);
   }
@@ -233,6 +244,14 @@ class SqliteResumeStore {
       ResumeWorkKinds.monthlyPlan,
     ],
   ).isNotEmpty;
+
+  /// 🆕 R446(01 §8 미결 579 · B5) — 끝나지 못하고 날이 바뀐 회차를 닫는다 — 🔴 단계는 멈춘 곳 그대로(R8 로 꾸미지 않는다 · 다음 회차가
+  /// «끝났나»를 단계로 안다) · 차단 표시는 그대로(새 회차가 이어 맡는다).
+  void interruptRun(String resumeRunId, {required String headline}) =>
+      _db.execute(
+        'UPDATE resume_run SET finished_at = ?, headline = ? WHERE resume_run_id = ? AND finished_at IS NULL',
+        <Object?>[_now(), headline, resumeRunId],
+      );
 
   /// 회차 끝(R75 N9) — 집계 · 머리말 · phase R8 · `finished_at`.
   void finishRun(

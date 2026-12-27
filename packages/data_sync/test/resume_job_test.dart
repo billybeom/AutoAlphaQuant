@@ -418,6 +418,7 @@ void main() {
     List<String> cards() => <String>[
       for (final ResumeGateRow r in SqliteResumeScreenSource(
         db,
+        runMode: RunMode.simInternal,
         clock: _Clock(),
         canChoose: true,
         hasBody: (String _) => true,
@@ -2564,6 +2565,7 @@ void main() {
     SqliteResumeScreenSource src({bool canChoose = true}) =>
         SqliteResumeScreenSource(
           db,
+          runMode: RunMode.simInternal,
           clock: _Clock(),
           canChoose: canChoose,
           hasBody: (String _) => true,

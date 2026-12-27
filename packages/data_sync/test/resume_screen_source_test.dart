@@ -38,6 +38,7 @@ void main() {
   SqliteResumeScreenSource src({bool canChoose = true}) =>
       SqliteResumeScreenSource(
         db,
+        runMode: RunMode.simInternal,
         clock: clock,
         canChoose: canChoose,
         hasBody: (String r) => r == AppRoutes.x2ResumeReport,
