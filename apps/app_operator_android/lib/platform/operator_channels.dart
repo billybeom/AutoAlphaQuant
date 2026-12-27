@@ -23,6 +23,13 @@ const Map<String, String> kOpsChannelNames = <String, String>{
   'ops_p0': '긴급 알림(P0)',
 };
 
+/// 🆕 R438(리뷰 4차 F4) — 폰이 다시 켜진 뒤 잠금을 풀기 전에 Kotlin 이 띄우는 알림 문구(그때는 Dart 가 돌지 않아 미리 적어 둔다).
+///
+/// 🔴 고정 문구다 — 계좌 · 금액 · 종목 · 모드를 넣지 않는다(잠금 화면에 그대로 보인다).
+/// 🔵 할 일을 앞에 둔다 — 잠금 화면은 한 줄로 접어 뒤를 자른다.
+const String kLockedBootNotice =
+    '잠금을 한 번 풀어 주세요. 폰이 다시 켜진 뒤라 풀기 전에는 자동 작업이 돌지 않습니다.';
+
 /// Kotlin 이 보내는 오류 코드.
 abstract final class OperatorChannelCodes {
   /// 인자 꼴이 틀렸다.

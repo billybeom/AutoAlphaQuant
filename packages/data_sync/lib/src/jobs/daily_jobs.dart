@@ -87,15 +87,54 @@ class DailyDataJob {
       for (final QuoteTarget t in targets) await _one(t),
     ];
     final String prev = _kr.nthSessionBefore(day, 1).yyyyMmDd;
-    final KrDayVerdict v = judgeKrPlanDay(
-      day,
-      krSymbols,
-      SqliteMarketStore(_db).krBars(krSymbols, from: prev, to: day.yyyyMmDd),
-      _kr,
+    final SqliteMarketStore store = SqliteMarketStore(_db);
+    final KrDayVerdict v = _withScaleBreaks(
+      judgeKrPlanDay(
+        day,
+        krSymbols,
+        store.krBars(krSymbols, from: prev, to: day.yyyyMmDd, withBroken: true),
+        _kr,
+      ),
+      store,
+      prev: prev,
     );
     SqliteGapStore(_db)
         .recordKrVerdict(v, detectedAt: _clock.nowUtc().toIso8601String());
     return DailyDataReport(results: results, verdict: v);
+  }
+
+  /// 🆕 R436(미결 580) — 하루 판정에 `PRICE_JUMP` 를 더한다: 눈금이 끊긴 종목(끊긴 날) · 분할 · 병합의 첫날(그날 하루 · 눈금은 고쳤어도
+  /// 원장 수량을 사람이 맞춰야 한다). 판정이 이미 적은 것은 두 번 적지 않는다.
+  ///
+  /// 월말 계획은 [SqliteMarketStore.krBars] 가 그 종목을 내주지 않아 멈춘다 — 여기서는 그 까닭을 사람에게 말한다(P1).
+  KrDayVerdict _withScaleBreaks(
+    KrDayVerdict v,
+    SqliteMarketStore store, {
+    required String prev,
+  }) {
+    final String day = v.day.yyyyMmDd;
+    final Set<(String, String)> said = <(String, String)>{
+      for (final DataIssue i in v.issues)
+        if (i.cause == DataGapCause.priceJump) (i.key, i.date.yyyyMmDd),
+    };
+    return KrDayVerdict(
+      day: v.day,
+      issues: <DataIssue>[
+        ...v.issues,
+        for (final String s in krSymbols)
+          for (final String d in <String>{
+            ?store.krScaleBreak(s, to: day)?.date,
+            if (store.krRawJumpOn(s, from: prev, to: day)) day,
+          })
+            if (!said.contains((s, d)))
+              DataIssue(
+                key: s,
+                date: TradeDate(d),
+                cause: DataGapCause.priceJump,
+              ),
+      ],
+      calendarSuspect: v.calendarSuspect,
+    );
   }
 
   Future<QuoteCollectResult> _one(QuoteTarget t) async {

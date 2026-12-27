@@ -12,6 +12,10 @@
 // 🔴 빠진 세션 = 받은 창에서 동결 달력은 세션인데 저장 뒤에도 행이 없는 날 → 하루짜리 MISSING_ROW(N8) — KR 은
 //    `recordKrVerdict` 와 같은 `gap_id` 라 계획 판정이 같은 날을 다시 적어도 한 행이다. 첫 수집은 받은 가장 이른 날 앞을
 //    보지 않는다(상장 전 · 원천 이력 밖).
+// 🔴 🆕 R436(미결 580) — KR 종목은 겹친 날(2주치)의 **수정 종가**가 저장된 값과 다르면(분할 · 병합 · 분배락) 수정 이력을 저장된 첫 날부터 다시
+//    받아 새 날과 함께 **한 트랜잭션**으로 새 눈금으로 바꾼다. 못 받거나 저장된 날이 빠졌으면 실패다 — 새 날도 쓰지 않는다(눈금이 섞이지 않고,
+//    겹친 날이 그대로라 다음 회차가 다시 안다). 새 날이 하루 제한폭을 넘게 뛰어도 같다(원천이 늦게 소급). 받은 이력도 끊겨 있으면 그대로 쓰되
+//    `PRICE_JUMP` 를 남기고 [SqliteMarketStore.krBars] 가 계획을 멈춘다. 원 종가는 바꾸지 않는다. 지수 · 미국 계열은 예전 그대로다.
 // 🔵 VIX·VIX3M 은 여기서 받지 않는다 — KIS 지수 코드 미실측 → FRED 가 대신 받는다([MacroCollector.standIns] · N5).
 
 import 'dart:convert';
@@ -39,6 +43,7 @@ import 'gap_store.dart';
 import 'macro_collector.dart' show kSeriesRequestKind;
 import 'market_ids.dart';
 import 'market_store.dart';
+import 'price_scale.dart';
 
 /// 수집 기록의 요청 종류 — KR 일봉·지수.
 const String kKrDailyRequestKind = 'KR_DAILY';
@@ -47,7 +52,7 @@ const String kKrDailyRequestKind = 'KR_DAILY';
 const String kUsDailyRequestKind = 'US_DAILY';
 
 /// KR 계획 종목의 첫 창(달력일 · N4) — 시드가 없다.
-const int kKrFirstBackfillDays = 400;
+const int kKrFirstBackfillDays = kKrScaleWindowDays;
 
 /// 어디에 쌓나.
 enum QuoteSink {
@@ -162,6 +167,8 @@ class QuoteCollectResult {
     this.write,
     this.droppedUnfinished = 0,
     this.gapIds = const <String>[],
+    this.rescaled = 0,
+    this.scaleBreak,
     this.detail,
   });
 
@@ -182,6 +189,12 @@ class QuoteCollectResult {
 
   /// 기록한 결측 id(실패 1 · 빠진 세션마다 1).
   final List<String> gapIds;
+
+  /// 🆕 R436 — 새 눈금으로 바꾼 옛 행 수(0 = 배율이 그대로).
+  final int rescaled;
+
+  /// 🆕 R436 — 고친 뒤에도 눈금이 끊긴 날(없으면 null · 계획이 멈춘다).
+  final String? scaleBreak;
 
   /// 수집 기록에 남긴 문장.
   final String? detail;
@@ -236,29 +249,73 @@ class QuoteCollector {
       throw StateError('${t.key} — 시드가 없다(시드 먼저 · R23 D9)');
     }
     final String from = last ?? plusDays(to, -krFirstBackfillDays);
-    if (last != null && last.compareTo(to) >= 0) {
+    final bool krStock = t.sink == QuoteSink.krBars;
+    final int ahead = last == null ? -1 : last.compareTo(to);
+    // 이미 최신이면 부르지 않는다 — 다만 눈금이 끊긴 채면 이력을 다시 묻는다(원천이 늦게 고쳤을 수 있다).
+    if (ahead > 0 ||
+        (ahead == 0 &&
+            !(krStock && store.krScaleBreak(t.symbol, to: to) != null))) {
       return QuoteCollectResult(key: t.key, from: from, to: to);
     }
     final List<QuoteFetch> got = <QuoteFetch>[];
+    Future<QuoteFetch> ask(PriceAdjust a, String start) async {
+      final QuoteFetch f = await _feed.daily(
+        market: t.market,
+        symbol: t.symbol,
+        kind: t.kind,
+        adjust: a,
+        from: start,
+        to: to,
+      );
+      got.add(f);
+      return f;
+    }
+
+    QuoteFetch? main, history;
+    Map<String, double> raw = const <String, double>{};
     try {
-      for (final PriceAdjust a in switch (t.sink) {
-        QuoteSink.bars => const <PriceAdjust>[PriceAdjust.raw],
-        QuoteSink.krBars => const <PriceAdjust>[
-          PriceAdjust.adjusted,
-          PriceAdjust.raw,
-        ],
-        QuoteSink.adjSeries => const <PriceAdjust>[PriceAdjust.adjusted],
-      }) {
-        got.add(
-          await _feed.daily(
-            market: t.market,
-            symbol: t.symbol,
-            kind: t.kind,
-            adjust: a,
-            from: from,
-            to: to,
-          ),
+      if (ahead < 0) {
+        main = await ask(
+          t.sink == QuoteSink.bars ? PriceAdjust.raw : PriceAdjust.adjusted,
+          krStock && last != null ? plusDays(last, -kKrScaleOverlapDays) : from,
         );
+        if (krStock) {
+          raw = <String, double>{
+            for (final QuoteBar b in (await ask(PriceAdjust.raw, from)).bars)
+              b.date: b.close,
+          };
+        }
+      }
+      if (krStock &&
+          last != null &&
+          _scaleMoved(store, t.symbol, main?.bars, last: last, to: to)) {
+        final String first = store.firstKrBarDate(t.symbol)!;
+        final String window = plusDays(to, -kKrScaleWindowDays);
+        history = await ask(
+          PriceAdjust.adjusted,
+          first.compareTo(window) < 0 ? first : window,
+        );
+        final Set<String> have = <String>{
+          for (final PriceBar b in _priceBars(history.bars, raw).$1)
+            if (b.isStorable) b.tradeDate,
+        };
+        for (final (String d, double _) in store.krScaleCloses(
+          t.symbol,
+          to: to,
+        )) {
+          if (!have.contains(d)) {
+            throw QuoteFeedDown('다시 받은 이력에 저장된 날이 없다($d)', attempts: 0);
+          }
+        }
+        // 두 응답 가운데 하나가 옛 눈금이면(서버마다 고친 때가 다르다) 어느 쪽도 믿지 않는다.
+        final Map<String, double> again = <String, double>{
+          for (final QuoteBar b in history.bars) b.date: b.close,
+        };
+        for (final QuoteBar b in main?.bars ?? const <QuoteBar>[]) {
+          if (again[b.date] case final double c when c != b.close) {
+            throw QuoteFeedDown('두 응답의 수정 종가가 다르다(${b.date})', attempts: 0);
+          }
+        }
       }
     } on QuoteFeedDown catch (e) {
       final int before = got.fold(0, (int n, QuoteFetch f) => n + f.attempts);
@@ -271,7 +328,54 @@ class QuoteCollector {
         before: before,
       );
     }
-    return _store(t, store, cal, last: last, from: from, to: to, got: got);
+    return _store(
+      t,
+      store,
+      cal,
+      last: last,
+      from: from,
+      to: to,
+      got: got,
+      bars: (history ?? main)!.bars,
+      history: history?.bars,
+      raw: raw,
+    );
+  }
+
+  /// 🆕 R436 — 저장된 이력의 눈금이 지금 원천과 어긋났나 — 겹친 날([last] 까지 [kKrScaleOverlapDays] 일)의 수정 종가가 하나라도
+  /// 다르거나, 이어 붙이면 끊긴다.
+  ///
+  /// 🔴 종가만 본다(거래량 · 고저가만 달라진 것은 배율 변화가 아니다).
+  static bool _scaleMoved(
+    SqliteMarketStore store,
+    String symbol,
+    List<QuoteBar>? fresh, {
+    required String last,
+    required String to,
+  }) {
+    final List<(String, double)> closes = store.krScaleCloses(symbol, to: to);
+    final List<QuoteBar> bars = fresh ?? const <QuoteBar>[];
+    final Map<String, double> have = <String, double>{
+      for (final (String d, double c) in closes) d: c,
+    };
+    if (bars.any((QuoteBar b) => (have[b.date] ?? b.close) != b.close)) {
+      return true;
+    }
+    // 마지막 저장일이 응답에 없으면 견줄 수 없다 = 어긋났을 수 있다(이력을 물어 확인한다).
+    if (have.containsKey(last) &&
+        bars.isNotEmpty &&
+        !bars.any((QuoteBar b) => b.date == last)) {
+      return true;
+    }
+    final List<(String, double)> joined = <(String, double)>[
+      ...closes,
+      for (final QuoteBar b in bars)
+        if (b.date.compareTo(last) > 0 &&
+            b.date.compareTo(to) <= 0 &&
+            b.close > 0)
+          (b.date, b.close),
+    ]..sort(((String, double) a, (String, double) b) => a.$1.compareTo(b.$1));
+    return latestScaleBreak(joined) != null;
   }
 
   QuoteCollectResult _store(
@@ -282,26 +386,35 @@ class QuoteCollector {
     required String from,
     required String to,
     required List<QuoteFetch> got,
+    required List<QuoteBar> bars,
+    required List<QuoteBar>? history,
+    required Map<String, double> raw,
   }) {
     final String at = _clock.nowUtc().toIso8601String();
     final String id = _fetchId(t, at);
-    bool inWindow(QuoteBar b) =>
-        b.date.compareTo(from) >= 0 && b.date.compareTo(to) <= 0;
-    final List<QuoteBar> main = got.first.bars;
-    final int dropped = main
+    final int dropped = bars
         .where((QuoteBar b) => b.date.compareTo(to) > 0)
         .length;
-    final List<QuoteBar> kept = main.where(inWindow).toList();
-    final Map<String, double> raw = <String, double>{
-      if (t.sink == QuoteSink.krBars)
-        for (final QuoteBar b in got[1].bars)
-          if (inWindow(b)) b.date: b.close,
-    };
+    // 이력을 다시 받은 회차는 겹친 날도 새 눈금으로 바꾼 뒤라 새 날만 덧붙인다.
+    final String start = history == null ? from : plusDays(from, 1);
+    final List<QuoteBar> kept = bars
+        .where(
+          (QuoteBar b) =>
+              b.date.compareTo(start) >= 0 && b.date.compareTo(to) <= 0,
+        )
+        .toList();
     final int attempts = got.fold(0, (int n, QuoteFetch f) => n + f.attempts);
     final List<String> pages = <String>[
       for (final QuoteFetch f in got) ...f.pageBodies,
     ];
     return inLedgerTransaction(_db, () {
+      // 🔴 옛 행 바꾸기 + 새 날 = 한 트랜잭션(도중에 끊기면 통째로 옛 눈금).
+      final int rescaled = history == null
+          ? 0
+          : store.rescaleBars(t.symbol, <PriceBar>[
+              for (final PriceBar b in _priceBars(history, raw).$1)
+                if (b.isStorable && b.tradeDate.compareTo(to) <= 0) b,
+            ]);
       final WriteCount w = _write(t, store, kept, raw, fetchedAt: at);
       final List<String> gaps = _missingSessions(
         t,
@@ -313,15 +426,23 @@ class QuoteCollector {
         to: to,
         detectedAt: at,
       );
+      final (:String? date, :List<String> gapIds) = _recordBreak(
+        t,
+        store,
+        to: to,
+        detectedAt: at,
+      );
       final String detail = <String>[
         '${t.key} $from~$to',
         '새 ${w.inserted} · 겹침 같음 ${w.overlapSame} · 개정 ${w.overlapRevised}(고치지 않음)',
+        if (history != null) '새 눈금 $rescaled행(이력 다시 받음)',
+        if (date != null) '눈금 끊김 $date(계획 멈춤)',
         if (w.rejected.isNotEmpty) '거부 ${w.rejected.length}',
         if (dropped > 0) '장중 제외 $dropped',
         if (gaps.isNotEmpty) '빠진 세션 ${gaps.length}',
         '시도 $attempts',
       ].join(' · ');
-      final FetchOutcome outcome = w.inserted > 0
+      final FetchOutcome outcome = w.inserted > 0 || rescaled > 0
           ? FetchOutcome.ok
           : FetchOutcome.empty;
       SqliteFetchLog(_db).record(
@@ -347,10 +468,38 @@ class QuoteCollector {
         fetchId: id,
         write: w,
         droppedUnfinished: dropped,
-        gapIds: gaps,
+        gapIds: <String>[...gaps, ...gapIds],
+        rescaled: rescaled,
+        scaleBreak: date,
         detail: detail,
       );
     });
+  }
+
+  /// 🆕 R436 — 저장된 KR 종목의 눈금이 끊겨 있으면 그 자리에 `PRICE_JUMP` 하나(다시 적어도 한 행) → 끊긴 날 · 기록 id.
+  ({String? date, List<String> gapIds}) _recordBreak(
+    QuoteTarget t,
+    SqliteMarketStore store, {
+    required String to,
+    required String detectedAt,
+  }) {
+    final String? date = t.sink == QuoteSink.krBars
+        ? store.krScaleBreak(t.symbol, to: to)?.date
+        : null;
+    return (
+      date: date,
+      gapIds: <String>[
+        if (date != null)
+          SqliteGapStore(_db).record(
+            dataset: t.gapDataset,
+            key: t.key,
+            fromDate: date,
+            toDate: date,
+            cause: DataGapCause.priceJump,
+            detectedAt: detectedAt,
+          ),
+      ],
+    );
   }
 
   WriteCount _write(
@@ -368,6 +517,27 @@ class QuoteCollector {
         fetchedAt: fetchedAt,
       );
     }
+    final (List<PriceBar> rows, List<String> short) = _priceBars(bars, raw);
+    final WriteCount w = store.insertBars(
+      t.market.code,
+      t.symbol,
+      rows,
+      source: _feed.source,
+      fetchedAt: fetchedAt,
+    );
+    return WriteCount(
+      inserted: w.inserted,
+      overlapSame: w.overlapSame,
+      overlapRevised: w.overlapRevised,
+      rejected: <String>[...short, ...w.rejected]..sort(),
+    );
+  }
+
+  /// 받은 봉 → 저장 행 · 값이 모자라 뺀 날 — [raw] = 날짜 → 원 종가.
+  static (List<PriceBar>, List<String>) _priceBars(
+    List<QuoteBar> bars,
+    Map<String, double> raw,
+  ) {
     // 🔴 값이 모자란 행(시고저·거래량 없음 · 거래량이 정수 아님)은 쓰지 않는다 — 0 으로 채우지 않는다(N9).
     final List<String> short = <String>[];
     final List<PriceBar> rows = <PriceBar>[];
@@ -394,19 +564,7 @@ class QuoteCollector {
         ),
       );
     }
-    final WriteCount w = store.insertBars(
-      t.market.code,
-      t.symbol,
-      rows,
-      source: _feed.source,
-      fetchedAt: fetchedAt,
-    );
-    return WriteCount(
-      inserted: w.inserted,
-      overlapSame: w.overlapSame,
-      overlapRevised: w.overlapRevised,
-      rejected: <String>[...short, ...w.rejected]..sort(),
-    );
+    return (rows, short);
   }
 
   /// [start]~[to] 의 세션 중 저장 뒤에도 행이 없는 날마다 하루짜리 결측(N8). [start] = null 이면 보지 않는다.
@@ -451,6 +609,12 @@ class QuoteCollector {
     final String detail =
         '${t.key} $from~$to — 받지 못함: ${error.reason} · 시도 ${before + error.attempts}';
     return inLedgerTransaction(_db, () {
+      final (:String? date, :List<String> gapIds) = _recordBreak(
+        t,
+        SqliteMarketStore(_db),
+        to: to,
+        detectedAt: at,
+      );
       SqliteFetchLog(_db).record(
         FetchRecord(
           fetchId: id,
@@ -463,21 +627,26 @@ class QuoteCollector {
           detail: detail,
         ),
       );
-      final String gap = SqliteGapStore(_db).record(
-        dataset: t.gapDataset,
-        key: t.key,
-        fromDate: gapFrom,
-        toDate: to.compareTo(gapFrom) < 0 ? gapFrom : to,
-        cause: DataGapCause.missingRow,
-        detectedAt: at,
-      );
       return QuoteCollectResult(
         key: t.key,
         from: from,
         to: to,
         outcome: FetchOutcome.failed,
         fetchId: id,
-        gapIds: <String>[gap],
+        gapIds: <String>[
+          // 받을 새 날이 없던 회차(끊긴 눈금만 다시 물었다)는 빠진 날이 아니다.
+          if (gapFrom.compareTo(to) <= 0)
+            SqliteGapStore(_db).record(
+              dataset: t.gapDataset,
+              key: t.key,
+              fromDate: gapFrom,
+              toDate: to,
+              cause: DataGapCause.missingRow,
+              detectedAt: at,
+            ),
+          ...gapIds,
+        ],
+        scaleBreak: date,
         detail: detail,
       );
     });

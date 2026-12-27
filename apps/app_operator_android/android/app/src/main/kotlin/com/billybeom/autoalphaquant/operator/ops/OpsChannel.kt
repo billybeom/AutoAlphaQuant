@@ -14,6 +14,10 @@
 // 🆕 D9f2b2b(R349) — `scanQr`: X1 새 폰 받기 넘김 QR 읽기(Google 코드 스캐너 · 카메라 권한 0 · 결과 = 상태 + 글자 · `QrScanner`).
 // 🆕 D9f2c(R355 · 01 §8 미결 374 ⓐ) — `stopService`: X1 옛 폰 8단계 엔진 서비스 종료(FGS 만 내린다 · 엔진(EngineHost)은 프로세스에 남는다 —
 //    화면이 그 단계를 끝까지 적는다 · 알람 지우기 = Dart 가 먼저 `arm([])` · 다시 열면 FGS 가 다시 뜬다 = 미결 414).
+// 🆕 R438(리뷰 4차 F3) — `idle` 은 깨어남 하나의 끝이다: CPU 는 건네받은 깨어남이 모두 끝날 때 놓는다(`WakeHold`) ·
+//    `diagnose` 의 `wakeHeld` = 지금 붙잡고 있나(기기 시험이 읽는다).
+// 🆕 R438(리뷰 4차 F4) — 폰이 다시 켜져 잠겨 있는 동안의 알림(`LockedBoot`): 문구 = `ensureChannels` 가 받아 적어 둔다 · 켬 = `postFgs` ·
+//    끔 = `clearFgs`(온보딩 미완) · `stopService`(은퇴).
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -42,13 +46,10 @@ internal object OpsChannel {
     /** 채널 이름 — Dart `OperatorChannelNames.ops` 와 같은 글자. */
     const val OPS = "aaq/ops"
 
-    private const val WAKELOCK_MS = 10 * 60 * 1000L
-
     private var channel: MethodChannel? = null
     private var ready = false
     private val pendingWakes = ArrayList<Map<String, Any?>>()
     private var pendingLink: String? = null
-    private var wakeLock: PowerManager.WakeLock? = null
 
     /** 🆕 R107 — 지금 보이는 화면(약한 참조 · FLAG_SECURE · 권한 대화상자). */
     private var activityRef: WeakReference<Activity>? = null
@@ -86,11 +87,12 @@ internal object OpsChannel {
         ch.setMethodCallHandler { call, result -> handle(app, call, result) }
         channel = ch
         ready = false
+        WakeHold.restart(pendingWakes.size)
     }
 
-    /** 깨어남을 Dart 로(아직이면 줄에) — 처리하는 동안 CPU 를 붙잡는다. 🔴 메인 스레드. */
+    /** 깨어남을 Dart 로(아직이면 줄에) — 그 깨어남의 `idle` 이 올 때까지 CPU 를 붙잡는다([WakeHold]). 🔴 메인 스레드. */
     fun deliverWake(ctx: Context, w: Wake) {
-        holdWakeLock(ctx)
+        WakeHold.begin(ctx)
         val m = w.toMap()
         val ch = channel
         if (ready && ch != null) ch.invokeMethod("onWake", m) else pendingWakes.add(m)
@@ -108,6 +110,7 @@ internal object OpsChannel {
                 @Suppress("UNCHECKED_CAST")
                 val names = (call.argument<Any?>("names") as? Map<String, String>) ?: emptyMap()
                 OpsNotifications.ensureChannels(ctx, names)
+                call.argument<String>("lockedBoot")?.let { LockedBoot.remember(ctx, it) }
                 r.success(null)
             }
             "postFgs" -> {
@@ -117,6 +120,7 @@ internal object OpsChannel {
                     level = call.argument<String>("level") ?: return r.error("bad_args", null, null),
                     link = call.argument<String>("link") ?: return r.error("bad_args", null, null),
                 )
+                LockedBoot.mark(ctx, true)
                 OpsNotifications.remember(ctx, n)
                 OpsNotifications.ensureExisting(ctx)
                 if (EngineService.running) {
@@ -129,6 +133,7 @@ internal object OpsChannel {
             }
             // 🆕 미결 275(R299) — 띄울 상태가 없다(온보딩 미완) → 기억한 알림을 지우고 앱 이름만(지운 것이 있을 때만 다시 띄운다).
             "clearFgs" -> {
+                LockedBoot.mark(ctx, false)
                 if (OpsNotifications.forget(ctx) && EngineService.running) {
                     OpsNotifications.ensureExisting(ctx)
                     ctx.getSystemService(NotificationManager::class.java)
@@ -149,6 +154,7 @@ internal object OpsChannel {
                 r.success(null)
             }
             "stopService" -> {
+                LockedBoot.mark(ctx, false)
                 ctx.stopService(Intent(ctx, EngineService::class.java))
                 r.success(null)
             }
@@ -187,7 +193,7 @@ internal object OpsChannel {
                 r.success(null)
             }
             "idle" -> {
-                releaseWakeLock()
+                WakeHold.end(ctx)
                 r.success(null)
             }
             // E11p3a(Q1) — 앱 전용 폴더(엔진 원장 = noBackup 아래 · 백업 차단 이중).
@@ -307,6 +313,7 @@ internal object OpsChannel {
             "p0BypassDnd" to p0Bypass,
             "fgsRunning" to EngineService.running,
             "fgsStartDenied" to EngineService.deniedCount(ctx),
+            "wakeHeld" to WakeHold.held,
         )
     }
 
@@ -376,19 +383,5 @@ internal object OpsChannel {
             "batteryTempTenthsC" to temp,
             "securityPatch" to Build.VERSION.SECURITY_PATCH,
         )
-    }
-
-    private fun holdWakeLock(ctx: Context) {
-        val wl = wakeLock ?: ctx.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aaq:wake")
-            .also {
-                it.setReferenceCounted(false)
-                wakeLock = it
-            }
-        wl.acquire(WAKELOCK_MS)
-    }
-
-    private fun releaseWakeLock() {
-        wakeLock?.let { if (it.isHeld) it.release() }
     }
 }

@@ -32,7 +32,11 @@ import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
 import '../local/order_ledger.dart'
-    show SqliteOrderLedger, kBrokerRejectedPrefix, skippedBeforeBroker;
+    show
+        SqliteOrderLedger,
+        carriedIntentSql,
+        kBrokerRejectedPrefix,
+        skippedBeforeBroker;
 import '../local/planned_work_store.dart'
     show monthlyPlanOneLine, plannedWorkIdOf, registerPlannedWork;
 import '../local/position_replay_sql.dart'
@@ -341,7 +345,7 @@ Set<String> blockedPlanDecisions(Database db, Map<String, Object?> outputs) =>
         for (final OrderTarget t in _targetsOf(outputs)) t.logicalDecisionId,
       };
 
-/// 🆕 R389 — [decisionId] 의 월말 계획에서 [session] 에 실효된 주문이 있나(있으면 다음 세션에 그대로 이월된다 —
+/// 🆕 R389 — [decisionId] 의 월말 계획에서 [session] 에 실효된 주문(🆕 R435 매도가 덜 팔려 못 산 몫도)이 있나(있으면 다음 세션에 그대로 이월된다 —
 /// 그 계획까지 다시 계산하면 두 번 산다 · child 는 논리 id 가 달라 서로를 모른다).
 bool planExpiredOn(Database db, String decisionId, TradeDate session) {
   final String? planId = rebalancePlanIdOfDecision(decisionId);
@@ -355,7 +359,7 @@ bool planExpiredOn(Database db, String decisionId, TradeDate session) {
     jsonDecode(rs.first['outputs'] as String) as Map<String, Object?>,
   ).any(
     (OrderTarget t) => db.select(
-      "SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND trade_date = ? AND status = 'EXPIRED' LIMIT 1",
+      'SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND trade_date = ? AND $carriedIntentSql LIMIT 1',
       <Object?>[t.logicalDecisionId, t.symbol, t.side.wire, session.yyyyMmDd],
     ).isNotEmpty,
   );
