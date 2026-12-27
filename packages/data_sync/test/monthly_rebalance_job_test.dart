@@ -583,7 +583,7 @@ void main() {
     const String parent = 'PW-MONTH-END-2026-07-31';
     const String child = 'PW-MONTH-END-2026-07-31#RESUME-2026-08-05';
 
-    // T 앞 마지막 세션(08-04) 종가 = 월말의 1.5배(금액이 T 의 가격으로 다시 지어지는지 본다).
+    // T 앞 마지막 세션(08-04) 종가 = 월말의 1.25배(금액이 T 의 가격으로 다시 지어지는지 본다 · 제한폭 30% 안 = 눈금 끊김이 아니다).
     void valuationBars() {
       for (final Row r in db.select(
         "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-07-31'",
@@ -592,7 +592,7 @@ void main() {
           db,
           r['symbol'] as String,
           '2026-08-04',
-          (r['close'] as num) * 1.5,
+          (r['close'] as num) * 1.25,
         );
       }
     }
@@ -918,13 +918,18 @@ void main() {
   group('🆕 R409(미결 502) — 놓친 월말 계획을 늦게 세운다(M 의 판정 + T 의 금액)', () {
     const TradeDate t = TradeDate('2026-08-05');
 
-    // T 앞 마지막 세션(08-04) 종가 = 월말의 1.5배.
+    // T 앞 마지막 세션(08-04) 종가 = 월말의 1.25배(제한폭 안).
     void valuationBars([Database? on]) {
       final Database d = on ?? db;
       for (final Row r in d.select(
         "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-07-31'",
       )) {
-        _bar(d, r['symbol'] as String, '2026-08-04', (r['close'] as num) * 1.5);
+        _bar(
+          d,
+          r['symbol'] as String,
+          '2026-08-04',
+          (r['close'] as num) * 1.25,
+        );
       }
     }
 
@@ -1065,6 +1070,15 @@ void main() {
       <Object?>[symbol, day],
     );
 
+    // 월말(07-31) 종가 — 뒷날에도 그대로 이어진 것으로 본다(눈금 끊김이 아니다).
+    double monthEndClose(String symbol) =>
+        (db.select(
+                  "SELECT close FROM daily_prices WHERE symbol = ? AND trade_date = '2026-07-31'",
+                  <Object?>[symbol],
+                ).single['close']
+                as num)
+            .toDouble();
+
     Matcher gap(String reason) => throwsA(
       isA<MonthEndDataGapError>().having(
         (MonthEndDataGapError e) => e.reason,
@@ -1143,7 +1157,7 @@ void main() {
       const TradeDate aug = TradeDate('2026-08-31');
       void krBars() {
         for (final String s in plan) {
-          _bar(db, s, '2026-08-31', 10000);
+          _bar(db, s, '2026-08-31', monthEndClose(s));
         }
       }
 
@@ -1196,7 +1210,7 @@ void main() {
         await job().run(_me);
         void valuation(Iterable<String> symbols) {
           for (final String s in symbols) {
-            _bar(db, s, '2026-08-04', 10000);
+            _bar(db, s, '2026-08-04', monthEndClose(s));
           }
         }
 
@@ -1584,11 +1598,11 @@ void main() {
       expect(r.capsStale, isFalse);
     });
 
-    // 🆕 R409 — 늦게 세운 계획은 T 앞 세션(08-04) 종가로 센다(재료 = 월말 수정주가 11,400 의 1.5배).
+    // 🆕 R409 — 늦게 세운 계획은 T 앞 세션(08-04) 종가로 센다(재료 = 월말 수정주가 11,400 의 1.25배).
     for (final (String name, TradeDate? exec, int close)
         in <(String, TradeDate?, int)>[
           ('월말 종가 12,000', null, 12000),
-          ('🆕 R409 늦게 세움 · 08-04 종가 17,100', TradeDate('2026-08-05'), 17100),
+          ('🆕 R409 늦게 세움 · 08-04 종가 14,250', TradeDate('2026-08-05'), 14250),
         ]) {
       test(
         '🆕 R259 G-5 🔴 전이 달 weights_after = A 축소 매도(4주 × $name) 만큼 A → C(계획 · rebalance_event 같은 값 · 합 1)',
@@ -1602,7 +1616,7 @@ void main() {
                 db,
                 b['symbol'] as String,
                 '2026-08-04',
-                (b['close'] as num) * 1.5,
+                (b['close'] as num) * 1.25,
               );
             }
           }
@@ -1834,6 +1848,46 @@ void main() {
       expect(planTargetIssued(db, t('SOLO-1')), isTrue);
       expect(planTargetIssued(db, t('SOLO-1', side: OrderSide.buy)), isFalse);
       expect(planTargetIssued(db, t('SOLO')), isFalse);
+    });
+
+    test('🆕 R435 🔴 한 주도 못 사고 «매도가 덜 팔려 못 산 몫»만 적힌 대상 = «냄» — 내는 곳은 이월 하나다(계획과 이월이 둘 다 내지 않는다)', () async {
+      const TradeDate day = TradeDate('2026-08-03');
+      db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, status, error_message, config_hash, updated_at, mode) VALUES '
+        "('u1', 'ku1', 'x', ?, 'KR', 'general', ?, ?, '0085P0', 'BUY', 'LIMIT', 3, 'SKIPPED', ?, 'c', 'x', 'LIVE')",
+        <Object?>[
+          day.yyyyMmDd,
+          P0sStrategyIds.sleeveC,
+          'C-REBAL-2026-07-31@${day.yyyyMmDd}#SELL_UNFILLED',
+          '${kSellUnfilledPrefix}3주 가운데 3주 — 까닭',
+        ],
+      );
+      expect(
+        planTargetIssued(
+          db,
+          target(
+            'C-REBAL-2026-07-31',
+            P0sStrategyIds.sleeveC,
+            '0085P0',
+            OrderSide.buy,
+            const ShareSizing(3),
+          ),
+        ),
+        isTrue,
+      );
+      final CarryPlan next = await carryOverOn(
+        SqliteOrderLedger(db, mode: RunMode.live, clock: _Clock(), kr: _kr),
+        today: const TradeDate('2026-08-04'),
+        kr: _kr,
+      );
+      expect(
+        <(String, Object)>[
+          for (final OrderTarget t in next.targets)
+            (t.symbol, (t.sizing as ShareSizing).shares),
+        ],
+        <(String, Object)>[('0085P0', 3)],
+      );
     });
 
     test('🔴 G-1 A 축소(RISK-P0S_A) 거부(REJECTED) = 다음 세션 다시(새 키 @d2) · 건너뜀(SKIPPED) = 그대로 «냄» · 다른 대상 거부 = 지금처럼 «냄»', () async {

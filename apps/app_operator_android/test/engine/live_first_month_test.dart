@@ -10,7 +10,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random;
+import 'dart:math' show Random, min, pow;
 
 import 'package:app_operator_android/app/operator_command_api.dart';
 import 'package:app_operator_android/app/operator_handover.dart';
@@ -69,6 +69,7 @@ import 'package:core_engine/core_engine.dart'
         depositAccountSplit,
         frozenExchangeCalendar,
         kReconRecheckDelay,
+        kSellWaitInterval,
         p0sRegimeConfigHash;
 import 'package:core_engine/testing.dart'
     show FakeLeaseGate, FakeWatchdogRemote, MemorySecretVault;
@@ -142,12 +143,29 @@ class _Market implements DailyQuoteFeed {
     '229200': 15000,
   };
 
+  /// 🆕 R435 — 이 날부터 **열 거래일에 나눠** 이 종목 값이 몇 배까지 오르나(한 계좌에 매도와 매수가 겹치는 달을 만든다).
+  ///
+  /// 🔴 하루에 다 올리면 안 된다 — 하루 가격제한폭(±30%)을 넘는 뜀은 R436 이 «눈금 끊김»으로 보고 계획을 멈춘다(맞는 일).
+  final Map<String, (String, double)> jump = <String, (String, double)>{};
+
+  static int _weekdays(String from, String to) => _days(
+    _day(from),
+    _day(to),
+  ).where((DateTime d) => d.weekday <= DateTime.friday).length;
+
   double closeOf(String symbol, String day) {
     final int n = _day(day).difference(_day(_anchor)).inDays;
     final double wave = ((n * 37) % 11 - 5) / 1000;
     final double f = (1 + 0.0004 * n) * (1 + wave);
     final double? kr = _krBase[symbol];
-    if (kr != null) return ((kr * f) / 5).roundToDouble() * 5;
+    if (kr != null) {
+      final double times = switch (jump[symbol]) {
+        (final String from, final double t) when day.compareTo(from) >= 0 =>
+          pow(t, min(1, _weekdays(from, day) / 10)).toDouble(),
+        _ => 1,
+      };
+      return ((kr * f * times) / 5).roundToDouble() * 5;
+    }
     final double? b = _base[symbol];
     if (b == null) throw ArgumentError.value(symbol, 'symbol', '연습 시세 없음');
     return (b * f * 100).roundToDouble() / 100;
@@ -673,7 +691,7 @@ class _Phone {
 
   /// 깨어남 하나(앱의 `OperatorHost` 가 하는 순서 — 엔진 → 화면 되비침).
   ///
-  /// 재대사 앞 기다림(30초)은 실제로 기다리지 않고 가짜 시계를 그만큼 돌린다.
+  /// 재대사 앞 기다림(30초) · 매도 체결 기다림(5초씩 · R435)은 실제로 기다리지 않고 가짜 시계를 그만큼 돌린다.
   Future<void> wake() => runZoned(
     () async {
       retry.onWake(null);
@@ -697,7 +715,9 @@ class _Phone {
             Duration d,
             void Function() f,
           ) {
-            if (d != kReconRecheckDelay) return parent.createTimer(zone, d, f);
+            if (d != kReconRecheckDelay && d != kSellWaitInterval) {
+              return parent.createTimer(zone, d, f);
+            }
             clock.now = clock.now.add(d);
             return parent.createTimer(zone, Duration.zero, f);
           },
@@ -1744,6 +1764,101 @@ void main() {
     expect(p.holdings(), p.kis.holdings);
     expect(p.flags(), isEmpty);
   }, timeout: Timeout.none);
+
+  group('🆕 R435(미결 578) — 3월 첫 거래일: 일반 계좌에서 금을 팔아 채권을 산다', () {
+    // 금값이 02-15 부터 열 거래일 동안 네 배로 오른 폰(02-26 월말 계획 → 03-02 집행).
+    Future<_Phone> march() async {
+      final _Phone p = await launched();
+      p.market.jump['411060'] = ('2027-02-15', 4);
+      await p.alarmsUntil(kst(2027, 3, 1, 21, 0));
+      expect(p.kis.booked, _firstBooked);
+      return p;
+    }
+
+    List<String> marchBooked(_Phone p) =>
+        p.kis.booked.where((String b) => b.compareTo('2027-03') >= 0).toList();
+
+    const List<String> others = <String>[
+      '2027-03-02 general 411060 SELL 14 107785',
+      '2027-03-02 pension 133690 BUY 10 163295',
+      '2027-03-02 pension 411060 SELL 3 107785',
+    ];
+
+    test('🔴 5분 뒤에야 팔리면 그날은 가진 돈만큼(1주)만 사고, 못 산 138주는 다음 날 산다', () async {
+      final _Phone p = await march();
+      await p.alarmsUntil(kst(2027, 3, 4, 21, 0));
+      expect(marchBooked(p), <String>[
+        '2027-03-02 general 0085P0 BUY 1 10880',
+        ...others,
+        '2027-03-03 general 0085P0 BUY 138 10810',
+      ]);
+      expect(p.holdings()['general 0085P0'], 629 + 1 + 138);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+      expect(
+        p.alerts(from: '2027-03'),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+    }, timeout: Timeout.none);
+
+    test('🔴 몇 초 만에 팔리면 확인하고 그날 139주를 다 산다', () async {
+      final _Phone p = await march();
+      p.kis.fillAfter = const Duration(seconds: 12);
+      await p.alarmsUntil(kst(2027, 3, 4, 21, 0));
+      expect(marchBooked(p), <String>[
+        '2027-03-02 general 0085P0 BUY 139 10880',
+        ...others,
+      ]);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 사흘 동안 안 팔리면 넷째 거래일 아침에 «계획한 주문이 빠졌다»고 한 번 말하고 그친다', () async {
+      final _Phone p = await march();
+      p.kis.cap = (_KisOrder o) => o.buy ? o.qty : 0;
+      await p.alarmsUntil(kst(2027, 3, 8, 21, 0));
+      expect(
+        marchBooked(p)
+            .where((String b) => b.contains('general'))
+            .map((String b) => b.substring(0, 34)),
+        <String>[
+          '2027-03-02 general 0085P0 BUY 1 10',
+          '2027-03-02 general 411060 SELL 14 ',
+          '2027-03-03 general 411060 SELL 14 ',
+          '2027-03-04 general 411060 SELL 14 ',
+        ],
+      );
+      expect(
+        p
+            .alerts(from: '2027-03')
+            .where((String a) => a.endsWith(AlertCodes.plannedOrdersMissed)),
+        <String>['2027-03-05 ${AlertCodes.plannedOrdersMissed}'],
+      );
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 그날 주문 뒤 이틀 꺼져 있어도 한 번만 산다', () async {
+      final _Phone p = await march();
+      await p.alarmsUntil(kst(2027, 3, 2, 9, 40));
+      await p.offUntil(kst(2027, 3, 4, 6, 30));
+      await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+      expect(marchBooked(p), <String>[
+        '2027-03-02 general 0085P0 BUY 1 10880',
+        ...others,
+        '2027-03-04 general 0085P0 BUY 138 10860',
+      ]);
+      expect(
+        p.alerts(from: '2027-03'),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+  });
 
   test(
     '마지막 날 커밋(01-28 09:05)도 관찰 이틀을 채워 02-01 앞에 켤 수 있다 · 09:10 을 넘기면 커밋을 막는다',
