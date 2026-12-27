@@ -10,6 +10,9 @@
 // 🔴 두 번 사지 않는다 — 뒷날 같은 몫을 이미 다시 냈거나 새 월말 계획이 섰으면([ExpiredIntent.superseded]) 다시 내지 않는다.
 // 🆕 R433(01 §8 미결 575 ⓑ) — 다시 내려다 브로커에 닿기 전에 «잠깐 막힌» 의도(`isTemporaryOrderBlock`)는 다시 낸 것이 아니다: 상한 안의
 //    다음 세션에 또 낸다(막힌 그날 안에는 아니다 — [ExpiredIntent.blockedOn]). 상한은 그대로 첫 집행일부터 센다.
+// 🆕 R435(01 §8 미결 578) — 실효된 주문만이 아니라 **같은 계좌의 매도가 덜 팔려 못 산 매수 몫**도 같은 상한으로 넘긴다: 배치가 그 매수를 내기
+//    직전에 건너뜀(SKIPPED) 행 하나로 적고([sellUnfilledRow]), 다음 세션은 «사려던 수량 − 그날 같은 결정으로 적힌 주문 수량»만 낸다.
+//    나갔는지 모르는 주문도 빼므로 두 번 사지 않고, 매수를 내다 앱이 죽어도 몫이 남는다.
 // 🔴 이월 의도도 NR-1 1~9 를 처음부터 탄다 — 결정 id = `{논리 id}@{다음 집행일}`(날마다 새 키).
 
 import 'package:domain_contracts/domain_contracts.dart';
@@ -18,13 +21,85 @@ import '../calendar/exchange_calendar.dart';
 import '../risk/limits.dart';
 import 'execute_intent.dart' show isTemporaryOrderBlock;
 import 'order_draft.dart';
-import 'order_ports.dart' show IntentStatus;
+import 'order_ports.dart' show IntentRow, IntentStatus;
 import 'split_execution.dart';
 
 /// 계절 밖 이월의 세션 상한(첫 세션 포함 — D6).
 const int kCarrySessionLimit = 3;
 
-/// 실효된 의도 하나(이월 후보 · R39 T2).
+/// 🆕 R435 — 같은 계좌의 매도가 덜 팔려 못 산 몫을 적은 건너뜀(SKIPPED) 행의 사유 머리.
+const String kSellUnfilledPrefix = 'SELL_UNFILLED: ';
+
+final RegExp _sellUnfilled = RegExp(
+  '^$kSellUnfilledPrefix'
+  r'(\d+)주 가운데 ',
+);
+
+/// 그 행의 decision_id 접미 — 그날 실제로 낸 매수와 멱등키가 다르다(논리 id · 집행일은 같다).
+const String _sellUnfilledSuffix = '#SELL_UNFILLED';
+
+/// 🆕 R435 — [buy](사려던 매수 · 수량 = [sending] + [later])에서 매도 대금을 못 받아 다음 거래일로 넘기는 [later] 주의 행.
+///
+/// 🔴 [buy] 를 내기 **전에** 적는다 — 내다가 앱이 죽어도 몫이 남는다. [sending] = 지금 낼 수량(0 = 한 주도 못 낸다).
+IntentRow sellUnfilledRow(
+  OrderIntentDraft buy, {
+  required int sending,
+  required int later,
+  required String configHash,
+  required ExecPolicy execPolicy,
+  required OperatingMode operatingMode,
+}) => IntentRow.fromDraft(
+  OrderIntentDraft(
+    executionDate: buy.executionDate,
+    account: buy.account,
+    strategyId: buy.strategyId,
+    symbol: buy.symbol,
+    side: buy.side,
+    quantity: later,
+    orderType: buy.orderType,
+    limitPrice: buy.limitPrice,
+    sizingPrice: buy.sizingPrice,
+    logicalDecisionId: buy.logicalDecisionId,
+    decisionId: '${buy.decisionId}$_sellUnfilledSuffix',
+    instrument: buy.instrument,
+  ),
+  status: IntentStatus.skipped,
+  configHash: configHash,
+  execPolicy: execPolicy,
+  operatingMode: operatingMode,
+  errorMessage:
+      '$kSellUnfilledPrefix${sending + later}주 가운데 $later주 — 같은 계좌의 매도가 다 팔리지 않아 다음 거래일로 넘긴다',
+);
+
+/// 🆕 R435 — 매도가 덜 팔려 못 산 몫의 행인가.
+bool isSellUnfilled(IntentStatus status, String? message) =>
+    status == IntentStatus.skipped &&
+    (message ?? '').startsWith(kSellUnfilledPrefix);
+
+/// 🆕 R435 — [day] 의 그 행([message])에 아직 남은 몫 = 사려던 수량 − 그날 같은 결정([sharesDecision]) · 전략 · 종목([same] = 집행일 ·
+/// 상태 · 사유 · 수량)으로 적힌 다른 주문의 수량. 원장 구현들이 같이 쓴다(규칙은 여기 하나).
+/// 🔴 결과를 몰라도(접수 도중 · 결과 불명) · 거절됐어도 뺀다 = 덜 사는 쪽. 브로커에 닿기 전에 «잠깐 막힌» 것만 빼지 않는다(나가지 않은 것이
+/// 확실하다 — [retriesOf] 와 같은 뜻). 꼴이 틀리면 StateError(우리가 적은 행이다).
+int sellUnfilledLeft(
+  String message,
+  TradeDate day,
+  Iterable<(TradeDate, IntentStatus, String?, int)> same,
+) {
+  final RegExpMatch? m = _sellUnfilled.firstMatch(message);
+  if (m == null) throw StateError('못 산 몫의 꼴이 틀렸다: $message');
+  int left = int.parse(m[1]!);
+  for (final (TradeDate d, IntentStatus status, String? why, int quantity)
+      in same) {
+    if (d == day &&
+        !isSellUnfilled(status, why) &&
+        !_blockedBeforeBroker(status, why)) {
+      left -= quantity;
+    }
+  }
+  return left < 0 ? 0 : left;
+}
+
+/// 실효된 의도 하나(이월 후보 · R39 T2) · 🆕 R435 매도가 덜 팔려 못 산 몫도 같은 꼴로 온다.
 class ExpiredIntent {
   /// 후보를 만든다.
   const ExpiredIntent({
@@ -51,7 +126,7 @@ class ExpiredIntent {
   /// 방향.
   final OrderSide side;
 
-  /// 실효 수량(주문 − 누적 체결 − 취소 확인).
+  /// 실효 수량(주문 − 누적 체결 − 취소 확인) · 🆕 R435 못 산 몫 = [sellUnfilledLeft].
   final int expiredQty;
 
   /// 🆕 R417 같은 결정([sharesDecision]) · 전략 · 종목의 첫 집행일(= 이월 상한의 기준).
@@ -66,12 +141,15 @@ class ExpiredIntent {
   final TradeDate? blockedOn;
 
   /// 계절 분할 결정인가(이월하지 않는다 — 순매매 결합 id 의 한 조각이라도 계절이면 계절이다).
-  bool get isSeasonal => logicalDecisionId
-      .split('+')
-      .any(
-        (String p) => p.startsWith('SEAS-A-IN-') || p.startsWith('SEAS-A-OUT-'),
-      );
+  bool get isSeasonal => isSeasonalDecision(logicalDecisionId);
 }
+
+/// 계절 분할 결정인가([ExpiredIntent.isSeasonal]).
+bool isSeasonalDecision(String logicalDecisionId) => logicalDecisionId
+    .split('+')
+    .any(
+      (String p) => p.startsWith('SEAS-A-IN-') || p.startsWith('SEAS-A-OUT-'),
+    );
 
 /// decision_id(`{논리 id}@{집행일}`)의 논리 id — `@` 가 없으면 ArgumentError.
 String logicalIdOf(String decisionId) {
@@ -94,6 +172,11 @@ bool sharesDecision(String logicalA, String logicalB) {
   return logicalB.split('+').any(parts.contains);
 }
 
+// 브로커에 닿기 전에 «잠깐 막힌» 의도인가 — 나가지 않은 것이 확실하다.
+bool _blockedBeforeBroker(IntentStatus status, String? message) =>
+    (status == IntentStatus.rejected || status == IntentStatus.skipped) &&
+    isTemporaryOrderBlock(message);
+
 /// 🆕 R433(01 §8 미결 575 ⓑ) — [day] 에 실효된 몫을 뒷날 다시 내려 한 의도들([later] = 같은 결정 · 전략 · 종목의 집행일 · 상태 · 사유)을
 /// 본다. 원장 구현들이 같이 쓴다(규칙은 여기 하나).
 ///
@@ -107,10 +190,7 @@ bool sharesDecision(String logicalA, String logicalB) {
   TradeDate? blockedOn;
   for (final (TradeDate d, IntentStatus status, String? message) in later) {
     if (d.yyyyMmDd.compareTo(day.yyyyMmDd) <= 0) continue;
-    final bool blocked =
-        (status == IntentStatus.rejected || status == IntentStatus.skipped) &&
-        isTemporaryOrderBlock(message);
-    if (!blocked) {
+    if (!_blockedBeforeBroker(status, message)) {
       reissued = true;
     } else if (blockedOn == null ||
         d.yyyyMmDd.compareTo(blockedOn.yyyyMmDd) > 0) {
@@ -207,7 +287,7 @@ class SplitProgress {
 
 /// 이월 원장 포트(R39 T2 · T4) — 구현 = data_sync `SqliteOrderLedger`.
 abstract interface class CarryLedger {
-  /// 그 집행일의 EXPIRED 의도(실효 수량 · 첫 집행일 · 갈음 여부 포함 — 🆕 R417).
+  /// 그 집행일의 EXPIRED 의도(실효 수량 · 첫 집행일 · 갈음 여부 포함 — 🆕 R417) · 🆕 R435 매도가 덜 팔려 못 산 몫([isSellUnfilled])도.
   Future<List<ExpiredIntent>> expiredIntents(TradeDate tradeDate);
 
   /// [logicalDecisionId] 의 [before] 앞 집행일 진행.

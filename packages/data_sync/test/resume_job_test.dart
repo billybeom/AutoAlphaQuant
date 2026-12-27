@@ -1043,6 +1043,31 @@ void main() {
       expect(row(), ('PLANNED', null));
     });
 
+    test('🆕 R435 🔴 통째로 막힌 날에 «매도가 덜 팔려 못 산 몫»이 적혀 있어도 계획은 되살아난다 — 그 몫은 새 계획이 갈음한다', () async {
+      await blockedPlan();
+      intent(
+        'u1',
+        d1,
+        'SKIPPED',
+        error: '${kSellUnfilledPrefix}3주 가운데 3주 — 까닭',
+      );
+      expect((await ledger.expiredIntents(d1)).single.superseded, isFalse);
+      await job().run(d2);
+      expect(reeval.calls, hasLength(1));
+      expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
+      db.execute(
+        'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+        "VALUES ('REBAL-2026-10-30#RESUME-2026-11-03', 'REBALANCE', 'y', '2026-11-03', '2026-11-30', '{}', ?, 'c')",
+        <Object?>[
+          jsonEncode(<String, Object?>{
+            'targets': <Object?>[],
+            'execution_day': d2.yyyyMmDd,
+          }),
+        ],
+      );
+      expect((await ledger.expiredIntents(d1)).single.superseded, isTrue);
+    });
+
     test('거래일 2일까지만 되살린다(재개 사다리 NORMAL) — 그 뒤 = 다음 정기 회차로 대체', () async {
       await blockedPlan(lastDay: const TradeDate('2026-11-03'));
       await job().run(const TradeDate('2026-11-04')); // 막힌 세션 2
@@ -1423,6 +1448,31 @@ void main() {
         await job().run(_today);
         expect((status('1'), held()), ('FILLED', 3));
         expect(reeval.calls, <(String, TradeDate)>[(work, _today)]);
+      },
+    );
+
+    test(
+      '🆕 R435 🔴 어제 매도가 덜 팔려 못 산 몫은 오늘 이월된다 = 계획을 다시 계산하지 않는다(두 번 사지 않는다)',
+      () async {
+        await lastSuccess(d0.yyyyMmDd);
+        plan(gold: true);
+        sent(d1, '1');
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+          "('u', 'ku', 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', 'LIMIT', 2, 100, 'SKIPPED', ?, 'c', 'x', ?)",
+          <Object?>[
+            d1.yyyyMmDd,
+            P0sStrategyIds.sleeveC,
+            'C-REBAL-2026-10-30@${d1.yyyyMmDd}#SELL_UNFILLED',
+            '${kSellUnfilledPrefix}5주 가운데 2주 — 까닭',
+            runMode.wire,
+          ],
+        );
+        await job().run(_today);
+        expect((status('1'), held()), ('FILLED', 3));
+        expect(reeval.calls, isEmpty);
+        expect(planState(), 'PLANNED');
       },
     );
 
@@ -2185,6 +2235,81 @@ void main() {
       );
       expect(await morning('2026-11-10'), missed);
       expect(await morning('2026-11-11'), isEmpty);
+    });
+
+    group('🆕 R435(미결 578) — 매도가 덜 팔려 못 산 몫', () {
+      // [day] 에 3주를 못 사 넘긴 행(산 것 0).
+      void unfunded(
+        String id,
+        TradeDate day, {
+        String decision = 'C-REBAL-2026-10-30',
+      }) => db.execute(
+        'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+        'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+        "(?, ?, 'x', ?, 'KR', 'main', ?, ?, '0085P0', 'BUY', 'LIMIT', 3, 100, 'SKIPPED', ?, 'c', ?, ?)",
+        <Object?>[
+          id,
+          'k$id',
+          day.yyyyMmDd,
+          P0sStrategyIds.sleeveC,
+          '$decision@${day.yyyyMmDd}#SELL_UNFILLED',
+          '${kSellUnfilledPrefix}3주 가운데 3주 — 까닭',
+          '${day.yyyyMmDd}T00:11:00.000Z',
+          runMode.wire,
+        ],
+      );
+
+      test('🔴 사흘을 넘겨도 못 샀으면 넷째 세션 아침에 한 번 말한다 — 그 앞은 조용하다', () async {
+        unfunded('1', const TradeDate('2026-11-02'));
+        expect(await morning('2026-11-03'), isEmpty);
+        unfunded('2', const TradeDate('2026-11-03'));
+        expect(await morning('2026-11-04'), isEmpty);
+        unfunded('3', const TradeDate('2026-11-04'));
+        expect(await morning('2026-11-05', tell: false), missed);
+        expect(await morning('2026-11-05'), missed);
+        expect(await morning('2026-11-05'), isEmpty);
+        expect(await morning('2026-11-06'), isEmpty);
+      });
+
+      test('넘긴 몫을 뒷날 샀으면(체결) 조용하다', () async {
+        unfunded('1', const TradeDate('2026-11-02'));
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          'decision_id, symbol, side, order_type, quantity, limit_price, status, config_hash, updated_at, mode) VALUES '
+          "('f', 'kf', 'x', '2026-11-03', 'KR', 'main', ?, 'C-REBAL-2026-10-30@2026-11-03', '0085P0', 'BUY', 'LIMIT', 3, 100, "
+          "'FILLED', 'c', '2026-11-03T06:45:00.000Z', ?)",
+          <Object?>[P0sStrategyIds.sleeveC, runMode.wire],
+        );
+        expect(await morning('2026-11-05'), isEmpty);
+        expect(await morning('2026-11-06'), isEmpty);
+      });
+
+      test('🔴 다시 내려다 주문 권한을 확인하지 못했으면 셋째 세션까지는 다시 낸다 — 넷째 세션에 한 번', () async {
+        unfunded('1', const TradeDate('2026-11-02'));
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+          "('l', 'kl', 'x', '2026-11-03', 'KR', 'main', ?, 'C-REBAL-2026-10-30@2026-11-03', '0085P0', 'BUY', 'LIMIT', 3, 100, "
+          "'SKIPPED', 'LEASE_INVALID', 'c', '2026-11-03T00:10:00.000Z', ?)",
+          <Object?>[P0sStrategyIds.sleeveC, runMode.wire],
+        );
+        expect(await morning('2026-11-04'), isEmpty);
+        expect(await morning('2026-11-05'), missed);
+        expect(await morning('2026-11-05'), isEmpty);
+      });
+
+      test('못 산 몫을 적은 그날 나머지 주문이 접수 직전에 막혔으면 함께 넘어간다 = 그날은 말하지 않는다', () async {
+        unfunded('1', const TradeDate('2026-11-02'));
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          'decision_id, symbol, side, order_type, quantity, limit_price, status, error_message, config_hash, updated_at, mode) VALUES '
+          "('l', 'kl', 'x', '2026-11-02', 'KR', 'main', ?, 'C-REBAL-2026-10-30@2026-11-02', '0085P0', 'BUY', 'LIMIT', 1, 100, "
+          "'SKIPPED', 'LEASE_INVALID', 'c', '2026-11-02T00:12:00.000Z', ?)",
+          <Object?>[P0sStrategyIds.sleeveC, runMode.wire],
+        );
+        expect(await morning('2026-11-03'), isEmpty);
+        expect(await morning('2026-11-05'), missed);
+      });
     });
 
     group('🆕 R433(미결 574) — 접수 직전 주문 권한을 확인하지 못해 건너뛴 주문', () {

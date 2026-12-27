@@ -76,6 +76,17 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- 🆕 R438 — 다시 켜진 뒤 잠금을 풀기 전 알림 하나(LockedBoot.kt). 🔴 잠금 전에 도는 부품은 이것뿐이다(directBootAware) ·
+             엔진과 다른 프로세스에서 돈다. -->
+        <receiver
+            android:name=".ops.LockedBootReceiver"
+            android:directBootAware="true"
+            android:exported="false"
+            android:process=":locked_boot">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

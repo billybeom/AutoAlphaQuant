@@ -321,6 +321,13 @@ export 'src/mode/ledger_write_gate.dart'
         ledgerClosedSafetyResultOf;
 // 🆕 E15f4a — 커밋 직전 계좌 조회 어댑터(브로커 포트 → LiveAccountProbe · 설계 13 §8 R103 AI6).
 export 'src/mode/live_account_probe.dart' show probeLiveAccount;
+// 🆕 R441 — 확정 앞에 보여 줄 계좌별 예수금(D+2) · 7단계 줄 글자(01 §8 미결 603).
+export 'src/mode/live_cash_reading.dart'
+    show
+        LiveCashReading,
+        handoverWizardOffersCommit,
+        handoverWizardWithLiveCash,
+        kLiveCashChangedHeadline;
 // 🆕 E15e1 — M1-22 실전 드라이런 관찰 창(연속 무결 거래일 · 승격 가능 판정 · 설계 13 §8 R89).
 export 'src/mode/live_observation.dart'
     show
@@ -1346,11 +1353,15 @@ export 'src/orders/carry_over.dart'
         ExpiredIntent,
         SplitProgress,
         carryOverOn,
+        isSellUnfilled, // 🆕 R435 — 매도가 덜 팔려 못 산 몫의 행인가(미결 578)
         kCarrySessionLimit,
+        kSellUnfilledPrefix,
         logicalIdOf,
         planCarryOver,
         retriesOf, // 🆕 R433 — 이월하던 날이 잠깐 막혔나(미결 575 ⓑ)
         seasonalShareToday,
+        sellUnfilledLeft,
+        sellUnfilledRow,
         sharesDecision;
 // 🆕 E11f3 — 대상 출처 묶음(월말 + 계절 A · 설계 13 §8 R49 Q5).
 export 'src/orders/composite_target_source.dart' show CompositeTargetSource;
@@ -1475,6 +1486,9 @@ export 'src/orders/reconcile.dart'
         ledgerDiffIdOf,
         reconcileAccount,
         runReconciliation;
+// 🆕 R435 — 매도 뒤 매수의 기다림(01 §8 미결 578).
+export 'src/orders/sell_wait.dart'
+    show SellWait, kSellWaitAttempts, kSellWaitInterval;
 export 'src/orders/split_execution.dart'
     show SplitDay, seasonalExecutionDays, splitDay;
 // 🆕 E11f2 — 오늘의 주문 대상 포트(trading_runtime 에서 옮김) · 대상 직렬화(설계 13 §8 R48 P2 · P9).

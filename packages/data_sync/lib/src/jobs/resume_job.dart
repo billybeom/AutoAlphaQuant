@@ -25,7 +25,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/job_run_store.dart' show SqliteJobRunLog;
 import '../local/order_ledger.dart'
-    show SqliteOrderLedger, kNeverSubmittedMessage;
+    show SqliteOrderLedger, carriedIntentSql, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
     show
         PlannedWorkRow,
@@ -391,15 +391,21 @@ class ResumeJob {
         : const <String>{};
   }
 
-  // 🆕 R433 — [r] 의 몫을 앱이 다시 내나(결합 id = 조각 모두): 통째로 막힌 계획이 맡은 것([replanned]) · 앞날 실효된 몫을 다시 내려던 이월 —
+  // 🆕 R433 — [r] 의 몫을 앱이 다시 내나(결합 id = 조각 모두): 통째로 막힌 계획이 맡은 것([replanned]) · 앞날 실효된 몫(🆕 R435 못 산 몫도)을
+  // 다시 내려던 이월 —
   // 상한(3세션) 안의 다음 세션이 또 내고, 끝내 못 내면 버림으로 한 번 말한다([_ordersMissed] 의 이월 쪽).
   bool _reissuedLater(Row r, Set<String> replanned) {
     // 월말 계획의 논리 id 는 종목이 달라도 같다 → 종목까지 본다.
     final Set<String> expired = <String>{
       for (final Row e in _db.select(
-        "SELECT decision_id FROM order_intents WHERE status = 'EXPIRED' "
-        'AND strategy_id = ? AND symbol = ? AND trade_date < ?',
-        <Object?>[r['strategy_id'], r['symbol'], r['trade_date']],
+        'SELECT decision_id FROM order_intents WHERE $carriedIntentSql '
+        "AND strategy_id = ? AND symbol = ? AND (trade_date < ? OR (trade_date = ? AND status = 'SKIPPED'))",
+        <Object?>[
+          r['strategy_id'],
+          r['symbol'],
+          r['trade_date'],
+          r['trade_date'],
+        ],
       ))
         ...logicalIdOf(e['decision_id'] as String).split('+'),
     };
@@ -974,6 +980,8 @@ class ResumeJob {
     }
   }
 
+  // 그날 실효된 주문이 있나. 🔵 R435 매도가 덜 팔려 못 산 몫은 세지 않는다 — 통째로 막힌 날에도 적힐 수 있어(같은 계좌에 열린 다른 매도) 세면
+  // 그 달 계획이 되살아나지 못한다. 새 계획이 서면 그 몫은 갈음된다(`SqliteOrderLedger.replannedAfter`) = 두 번 사지 않는다.
   bool _expiredOn(TradeDate session) => _db.select(
     "SELECT 1 FROM order_intents WHERE trade_date = ? AND status = 'EXPIRED' LIMIT 1",
     <Object?>[session.yyyyMmDd],

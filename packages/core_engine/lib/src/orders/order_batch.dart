@@ -4,7 +4,9 @@
 // 🔴 계좌(= 앱키 = 브로커 한 벌)마다 따로 돈다 — 계좌 사이 이체(연금 납입)는 API 밖이라 그 계좌 예수금만 본다.
 // 🔴 매수 축소 = **비례**(수량 × 예수금 ÷ 필요액 · 비용 포함 · 내림) — 한 종목을 통째로 빼지 않고 목표 비중을 지킨다.
 //    🆕 R417(01 §8 미결 535 ⓒ) 내림으로 남은 돈은 한 주씩 더 담는다 — 살 수 있는데 0주가 되지 않게(원래 수량 · 예수금은 넘지 않는다).
-//    0주가 된 매수는 내지 않고 부족분으로 보고한다(이월 = E10e · 03 §5-4 v2.38 최대 2세션 더).
+//    0주가 된 매수는 내지 않고 부족분으로 보고한다(🆕 R417 매도와 상관없이 모자란 몫은 이월하지 않는다 — SPEC v2.54 LF10).
+// 🆕 R435(01 §8 미결 578 · v2.55) — 매도가 있는 계좌는 매도 체결을 짧게 확인한 뒤 예수금을 읽는다(sell_wait.dart). 그래도 덜 팔려 못 산
+//    몫은 그 매수를 내기 직전에 원장에 적어 다음 거래일로 넘긴다(carry_over.dart). 매도가 없는 계좌는 전과 글자 그대로 같다.
 // 🔴 한 의도의 결과 불명은 그 의도만 멈춘다 — 배치는 이어 가고, 같은 (시장 · 종목 · 전략)의 다음 의도는 2.5단계가
 //    막는다. 알림 코드는 배치당 한 번(04 §5-3 — 발송은 E11).
 // 🔴 예수금을 못 읽은 계좌의 매수는 내지 않는다(주문 0 · 원장 행 0 — 다음 배치가 다시 판정한다).
@@ -19,10 +21,13 @@ import '../ops/lease_gate.dart' show LeaseGate;
 import '../risk/limits.dart';
 import '../safety/saf309.dart'
     show PotAccountGate, Saf309Decision, Saf309Verdict;
+import 'carry_over.dart' show isSeasonalDecision, sellUnfilledRow;
 import 'execute_intent.dart';
 import 'fill_sync.dart';
+import 'fills.dart' show DailyFillRow;
 import 'order_draft.dart';
 import 'order_ports.dart';
+import 'sell_wait.dart';
 
 /// 잴 수 없었던 한도 입력 — 전부 null(기본값 금지 · NR-4).
 const LimitState _unmeasured = LimitState(
@@ -71,6 +76,16 @@ class CashFit {
   final List<CashShortfall> shortfalls;
 }
 
+// 한 주 값(매수 비용 포함) · 매수들의 필요액.
+Decimal _unitCost(OrderIntentDraft d, double buyCostRate) =>
+    multiply(d.sizingPrice, Decimal.one + promoteRatio(buyCostRate));
+Decimal _costOf(Iterable<OrderIntentDraft> buys, double buyCostRate) =>
+    buys.fold(
+      Decimal.zero,
+      (Decimal s, OrderIntentDraft d) =>
+          s + multiply(Decimal.fromInt(d.quantity), _unitCost(d, buyCostRate)),
+    );
+
 /// 매수 초안을 예수금 안으로 비례 축소한다(R35 V8). 매도가 섞이면 [ArgumentError].
 ///
 /// 필요액 = Σ 수량 × 잰 가격 × (1 + 매수 비용률). 필요액 ≤ 예수금이면 그대로다.
@@ -84,13 +99,8 @@ CashFit fitBuysToCash(
   if (buys.any((OrderIntentDraft d) => d.side != OrderSide.buy)) {
     throw ArgumentError.value(buys, 'buys', '매도가 섞였다');
   }
-  final Decimal costFactor = Decimal.one + promoteRatio(buyCostRate);
-  Decimal unit(OrderIntentDraft d) => multiply(d.sizingPrice, costFactor);
-  final Decimal need = buys.fold(
-    Decimal.zero,
-    (Decimal s, OrderIntentDraft d) =>
-        s + multiply(Decimal.fromInt(d.quantity), unit(d)),
-  );
+  Decimal unit(OrderIntentDraft d) => _unitCost(d, buyCostRate);
+  final Decimal need = _costOf(buys, buyCostRate);
   if (need <= cashKrw) {
     return CashFit(List<OrderIntentDraft>.of(buys), const <CashShortfall>[]);
   }
@@ -223,6 +233,7 @@ class BatchOutcome {
     required this.shortfalls,
     required this.held,
     required this.alertCodes,
+    this.deferred = const <CashShortfall>[],
     this.warnings = const <String>{},
   });
 
@@ -232,8 +243,11 @@ class BatchOutcome {
   /// 결과 불명 — 원장에 UNKNOWN(04 §3-3 · P0).
   final List<OrderOutcomeUnknown> unknowns;
 
-  /// 예수금이 모자라 줄인 매수(이월 = E10e).
+  /// 예수금이 모자라 줄인 매수(🆕 R435 [deferred] 로 넘긴 몫도 들어 있다).
   final List<CashShortfall> shortfalls;
+
+  /// 🆕 R435 — 그 가운데 같은 계좌의 매도가 덜 팔려 다음 거래일로 넘긴 몫(원장에 적었다 · `missingQuantity` = 넘긴 수량).
+  final List<CashShortfall> deferred;
 
   /// 내지 않고 보류한 초안과 사유(`BROKER_UNMAPPED` · `CASH_UNAVAILABLE` · 🆕 `STALE_ORDERS` · `STALE_GUARD_UNAVAILABLE`).
   /// 🆕 R417(01 §8 미결 538) 하나라도 있으면 오전 배치 잡(`KrOrderJobs.runOpen`)이 `STALE_ORDERS_HELD`(P1)를 낸다.
@@ -246,7 +260,8 @@ class BatchOutcome {
   final Set<String> warnings;
 }
 
-/// `kr_order` 2단계(R33 D10 · R35 V8). [brokers] 키 = 계좌 별칭 · [limitStateFor] = 그 초안의 한도 입력(호출자).
+/// `kr_order` 2단계(R33 D10 · R35 V8). [brokers] 키 = 계좌 별칭 · [limitStateFor] = 그 초안의 한도 입력(호출자) ·
+/// 🆕 R435 [sellWait] = 살 것도 있는 계좌의 매도 체결을 얼마나 기다리나(안 넣으면 한 번만 본다 — 덜 팔린 몫을 넘기는 것은 같다).
 Future<BatchOutcome> runOrderBatch(
   List<OrderIntentDraft> drafts, {
   required Map<String, OrderBroker> brokers,
@@ -260,10 +275,15 @@ Future<BatchOutcome> runOrderBatch(
   required LeaseGate lease,
   required PotAccountGate potGate,
   AdviceSink? advice,
+  SellWait sellWait = const SellWait.none(),
 }) async {
+  final bool real =
+      execPolicy == ExecPolicy.execute &&
+      operatingMode == OperatingMode.autoTrade;
   final List<ExecutionOutcome> outcomes = <ExecutionOutcome>[];
   final List<OrderOutcomeUnknown> unknowns = <OrderOutcomeUnknown>[];
   final List<CashShortfall> shortfalls = <CashShortfall>[];
+  final List<CashShortfall> deferred = <CashShortfall>[];
   final List<(OrderIntentDraft, String)> held = <(OrderIntentDraft, String)>[];
   final Set<String> alerts = <String>{};
   final Set<String> warnings = <String>{};
@@ -294,7 +314,8 @@ Future<BatchOutcome> runOrderBatch(
       potGate: potGate,
       advice: advice,
     );
-    Future<void> run(OrderIntentDraft d) async {
+    // 결과 불명 = null.
+    Future<ExecutionOutcome?> run(OrderIntentDraft d) async {
       // 🆕 R342 — 모의 경고만 모은다(막는 자리 = 순서기 3.5 하나).
       final Saf309Verdict? pot = potGate.order(
         strategyId: d.strategyId,
@@ -314,19 +335,21 @@ Future<BatchOutcome> runOrderBatch(
         outcomes.add(o);
         final String? code = o.alertCode;
         if (code != null) alerts.add(code);
+        return o;
       } on OrderOutcomeUnknown catch (e) {
         unknowns.add(e);
         alerts.add(AlertCodes.orderOutcomeUnknown);
+        return null;
       }
     }
 
     // 🆕 E10e1 다음 날 가드(04 §3-1 ③ ⑤ · R38 Z8) — 첫 주문 앞에 오늘 체결조회 한 번 · 지난 날 원주문이 보이면 보류.
     final TradeDate today = mine.first.executionDate;
     String? guard;
+    List<DailyFillRow> before = const <DailyFillRow>[];
     try {
-      if (staleOrderRows(await broker.dailyFills(today), today).isNotEmpty) {
-        guard = 'STALE_ORDERS';
-      }
+      before = await broker.dailyFills(today);
+      if (staleOrderRows(before, today).isNotEmpty) guard = 'STALE_ORDERS';
     } on Object {
       guard = 'STALE_GUARD_UNAVAILABLE'; // fail-closed
     }
@@ -337,20 +360,49 @@ Future<BatchOutcome> runOrderBatch(
       continue;
     }
 
-    // ① 매도 전부.
-    for (final OrderIntentDraft d in mine) {
-      if (d.side == OrderSide.sell) await run(d);
-    }
-    // ② 예수금 → ③ 매수(비례 축소).
+    final List<OrderIntentDraft> sells = <OrderIntentDraft>[
+      for (final OrderIntentDraft d in mine)
+        if (d.side == OrderSide.sell) d,
+    ];
     final List<OrderIntentDraft> buys = <OrderIntentDraft>[
       for (final OrderIntentDraft d in mine)
         if (d.side == OrderSide.buy) d,
     ];
+    Future<Decimal?> readCash() async {
+      try {
+        return await broker.orderableCashKrw();
+      } on Object {
+        return null;
+      }
+    }
+
+    // ① 매도 전부(🆕 R435 살 것도 있으면 매도 앞 예수금부터 — 팔린 돈이 들어왔는지 견준다).
+    final SellWatch watch = SellWatch(
+      broker,
+      today: today,
+      before: before,
+      sellCostRate: buyCostRate,
+      cashBefore: real && sells.isNotEmpty && buys.isNotEmpty
+          ? await readCash()
+          : null,
+    );
+    for (final OrderIntentDraft d in sells) {
+      final ExecutionOutcome? o = await run(d);
+      if (o == null || o.status == ExecutionStatus.submitted) {
+        watch.sent(
+          d,
+          quantity: o?.quantity ?? d.quantity,
+          orderNo: o?.brokerOrderNo,
+        );
+      }
+    }
     if (buys.isEmpty) continue;
-    final Decimal cash;
-    try {
-      cash = await broker.orderableCashKrw();
-    } on Object {
+    // ② 매도 체결 확인(🆕 R435) → 예수금 → ③ 매수(비례 축소).
+    final SellMoney money = real && !watch.isEmpty
+        ? await watch.settle(sellWait)
+        : (cash: await readCash(), owed: Decimal.zero);
+    final Decimal? cash = money.cash;
+    if (cash == null) {
       held.addAll(<(OrderIntentDraft, String)>[
         for (final OrderIntentDraft d in buys) (d, 'CASH_UNAVAILABLE'),
       ]);
@@ -358,8 +410,47 @@ Future<BatchOutcome> runOrderBatch(
     }
     final CashFit fit = fitBuysToCash(buys, cash, buyCostRate);
     shortfalls.addAll(fit.shortfalls);
-    for (final OrderIntentDraft d in fit.fitted) {
-      await run(d);
+    // 🆕 R435 못 산 몫 가운데 아직 안 들어온 매도 대금으로 샀을 만큼 = 다음 거래일로 넘길 몫(나머지 = 매도와 상관없는 부족 · LF10).
+    // 🔴 계절 분할은 넘기지 않는다 — 다음 분할 날이 «목표 − 앞날 계획»으로 스스로 메운다(03 §5-3-1 · 결합 id 도 이월하지 않는다).
+    final Map<String, int> later = <String, int>{
+      if (money.owed > Decimal.zero)
+        for (final OrderIntentDraft d in fitBuysToCash(
+          <OrderIntentDraft>[
+            for (final CashShortfall s in fit.shortfalls)
+              s.draft.withQuantity(s.missingQuantity),
+          ],
+          cash - _costOf(fit.fitted, buyCostRate) + money.owed,
+          buyCostRate,
+        ).fitted)
+          if (!isSeasonalDecision(d.logicalDecisionId))
+            d.idempotencyKey: d.quantity,
+    };
+    final Map<String, OrderIntentDraft> now = <String, OrderIntentDraft>{
+      for (final OrderIntentDraft d in fit.fitted) d.idempotencyKey: d,
+    };
+    for (final OrderIntentDraft d in buys) {
+      final OrderIntentDraft? sending = now[d.idempotencyKey];
+      if (later[d.idempotencyKey] case final int left) {
+        // 🔴 내기 전에 적는다 — 내다가 앱이 죽어도 몫이 남는다.
+        final int quantity = sending?.quantity ?? 0;
+        await ledger.insertIntent(
+          sellUnfilledRow(
+            d,
+            sending: quantity,
+            later: left,
+            configHash: configHash,
+            execPolicy: execPolicy,
+            operatingMode: operatingMode,
+          ),
+        );
+        deferred.add(
+          CashShortfall(
+            d.withQuantity(quantity + left),
+            fittedQuantity: quantity,
+          ),
+        );
+      }
+      if (sending != null) await run(sending);
     }
   }
   return BatchOutcome(
@@ -368,6 +459,7 @@ Future<BatchOutcome> runOrderBatch(
     shortfalls: shortfalls,
     held: held,
     alertCodes: alerts,
+    deferred: deferred,
     warnings: warnings,
   );
 }

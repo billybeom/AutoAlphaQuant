@@ -3,7 +3,7 @@
 // 🔴 타입 = specialUse — dataSync 는 Android 15 에서 24h 중 6h 한도 + BOOT_COMPLETED 시작 금지라 상시 FGS 가 될 수 없다.
 // 🔴 상시 알림은 사양이다(앱 04 §5-6) — ongoing · 스와이프 불가 · 끄는 버튼 없음.
 // 🔴 이 서비스가 엔진(FlutterEngine)을 소유한다(EngineHost) — 화면이 닫혀도 Dart 가 산다.
-// 🔵 깨어남을 처리하는 동안은 부분 wakelock(최대 10분) — Dart 가 `idle` 을 부르면 놓는다.
+// 🔵 깨어남을 처리하는 동안은 부분 wakelock(깨어남마다 최대 10분) — 건네받은 깨어남이 모두 끝나면 놓는다(`WakeHold` · R438).
 // 🆕 미결 294 ⓑ(설계 13 §8 R369) — 시스템이 죽은 서비스를 되살리면(`START_STICKY` = 빈 인텐트) 그것도 깨어남이다: 기억한 옛 알림이 다음
 //    알람까지 남지 않게 실측 기록에 적고 Dart 로 보낸다(CPU 붙잡기 포함). 🔴 내린 서비스(`stopService` = 은퇴한 폰)는 시스템이 되살리지
 //    않는다.
@@ -44,6 +44,7 @@ class EngineService : Service() {
                 ),
             )
         }
+        WakeHold.started()
         return START_STICKY
     }
 
@@ -83,16 +84,19 @@ class EngineService : Service() {
 
         /** 서비스를 깨워 [w] 를 Dart 로 보낸다 — 먼저 실측 기록에 적고, 시작이 막히면 횟수를 센다(자가진단 · 실측). */
         internal fun wake(ctx: Context, w: Wake) {
+            LockedBoot.clear(ctx)
             WakeLog.append(ctx, w)
             val i = Intent(ctx, EngineService::class.java).setAction(ACTION_WAKE)
                 .putExtra(X_REASON, w.reason)
                 .putExtra(X_TAG, w.tag)
                 .putExtra(X_SCHEDULED, w.scheduledAtMs ?: 0L)
                 .putExtra(X_FIRED, w.firedAtMs)
+            WakeHold.starting(ctx)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (e: IllegalStateException) {
                 // ForegroundServiceStartNotAllowedException(31+) 포함 — 던지지 않고 센다.
+                WakeHold.started()
                 val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 p.edit().putInt(KEY_DENIED, p.getInt(KEY_DENIED, 0) + 1).apply()
             }
