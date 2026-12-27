@@ -12,6 +12,7 @@ import '../local/order_ledger.dart' show SqliteOrderLedger;
 import '../local/planned_work_store.dart'
     show PlannedWorkRow, SqlitePlannedWorkStore;
 import '../local/resume_release.dart' show resumePreconditionsOf;
+import '../local/resume_store.dart' show kResumeRunLatestFirst;
 
 /// 계절 A 진입 사람 선택 적용(재개 실행기와 같은 판정).
 class SqliteSeasonalChoice {
@@ -62,7 +63,7 @@ class SqliteSeasonalChoice {
       return SeasonalChoiceCodes.notSeasonalEntry;
     }
     final ResultSet last = _db.select(
-      'SELECT mode FROM resume_run ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+      'SELECT mode FROM resume_run $kResumeRunLatestFirst LIMIT 1',
     );
     final ResumeMode mode = last.isEmpty
         ? ResumeMode.normal

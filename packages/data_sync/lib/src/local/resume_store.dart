@@ -23,6 +23,12 @@ import '../market/market_store.dart' show inLedgerTransaction;
 /// 자동 해제 표시(R75 N8 — 기존 자동 해제 `auto:SAF-40x` 와 같은 꼴).
 const String kResumeClearedBy = 'auto:RESUME';
 
+/// 회차의 차례(늦은 것 먼저) = 원장에 적힌 차례 — «가장 최근 회차»를 고르는 곳은 모두 이것을 쓴다(01 §8 미결 625 ⓓ).
+///
+/// 🔴 `started_at` · `finished_at` 으로 고르지 않는다 — 폰 시계로 적은 값이라, 시계가 한때 앞서 있었으면 그때의 회차가 그 뒤에 선
+/// 안전 정지를 가려 사람 확인 없이 풀린다. 회차 행은 지우지 않고, 백업(`VACUUM INTO`)도 차례를 지킨다.
+const String kResumeRunLatestFirst = 'ORDER BY rowid DESC';
+
 /// `resume_run` 1행.
 class ResumeRunRow {
   /// 행을 만든다.
@@ -80,7 +86,7 @@ class SqliteResumeStore {
   ResumeRunRow? openRun() {
     final ResultSet rs = _db.select(
       'SELECT * FROM resume_run WHERE finished_at IS NULL '
-      'ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+      '$kResumeRunLatestFirst LIMIT 1',
     );
     return rs.isEmpty ? null : _row(rs.first);
   }
@@ -88,7 +94,7 @@ class SqliteResumeStore {
   /// 🆕 R446 — 가장 최근 회차(열린 회차 포함) — 없으면 null.
   ResumeRunRow? lastRun() {
     final ResultSet rs = _db.select(
-      'SELECT * FROM resume_run ORDER BY started_at DESC, resume_run_id DESC LIMIT 1',
+      'SELECT * FROM resume_run $kResumeRunLatestFirst LIMIT 1',
     );
     return rs.isEmpty ? null : _row(rs.first);
   }
@@ -270,8 +276,7 @@ class SqliteResumeStore {
         in _db
             .select(
               'SELECT p.resume_run_id, p.phase FROM resume_run p JOIN resume_run c ON c.resume_run_id = ? '
-              'WHERE (p.started_at, p.resume_run_id) < (c.started_at, c.resume_run_id) '
-              'ORDER BY p.started_at DESC, p.resume_run_id DESC',
+              'WHERE p.rowid < c.rowid ORDER BY p.rowid DESC',
               <Object?>[resumeRunId],
             )
             .takeWhile((Row r) => r['phase'] != ResumePhase.r8.wire))

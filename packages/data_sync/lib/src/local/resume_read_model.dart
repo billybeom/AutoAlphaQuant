@@ -22,6 +22,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import 'ledger_read_model.dart' show watchLedgerQuery;
+import 'resume_store.dart' show kResumeRunLatestFirst;
 
 /// 재개 읽기(R78).
 class SqliteResumeRepository implements ResumeRepository {
@@ -50,7 +51,7 @@ class SqliteResumeRepository implements ResumeRepository {
   ResumeReport? latest() {
     final ResultSet rs = _db.select(
       'SELECT * FROM resume_run WHERE finished_at IS NOT NULL '
-      'ORDER BY finished_at DESC, resume_run_id DESC LIMIT 1',
+      '$kResumeRunLatestFirst LIMIT 1',
     );
     if (rs.isEmpty) return null;
     final Row r = rs.first;
