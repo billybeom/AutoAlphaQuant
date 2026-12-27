@@ -157,20 +157,17 @@ void main() {
       );
     });
 
-    test(
-      'C-97 ⑥ 원천 주석 · 판 이력 — 1.65.0 · 01 §73 · 표본 · 생성 도구 · 앞 판 1.64.0',
-      () {
-        final String dto = _lib('dto/resume.dart');
-        expect(dto, contains('01 §73'));
-        expect(dto, contains('SafetyActionCall? release'));
-        final String ver = _lib('contract_version.dart');
-        expect(ver, contains("'1.65.0'"));
-        expect(ver, contains('01 §73'));
-        expect(ver, contains('x2/resume_gate_safety_stop'));
-        expect(ver, contains('gen_v165_safety_stop_release_fixtures.py'));
-        expect(ver, contains("'1.64.0'"));
-        expect(ver, contains("'1.63.0'"));
-      },
-    );
+    test('C-97 ⑥ 원천 주석 · 판 이력 — 1.65.0 · 01 §73 · 표본 · 생성 도구 · 앞 판 1.64.0', () {
+      final String dto = _lib('dto/resume.dart');
+      expect(dto, contains('01 §73'));
+      expect(dto, contains('SafetyActionCall? release'));
+      final String ver = _lib('contract_version.dart');
+      expect(ver, contains("'1.65.0'"));
+      expect(ver, contains('01 §73'));
+      expect(ver, contains('x2/resume_gate_safety_stop'));
+      expect(ver, contains('gen_v165_safety_stop_release_fixtures.py'));
+      expect(ver, contains("'1.64.0'"));
+      expect(ver, contains("'1.63.0'"));
+    });
   });
 }
