@@ -714,7 +714,7 @@ void main() {
             broker.holdings['133690'] = 1;
             intent(status, day: '2026-11-03');
             intent(status);
-            expect(await result(), '체결을 아직 모르는 주문 2건');
+            expect(await result(), '체결을 아직 확인하지 못한 주문이 2건 있습니다.');
             expect((broker.cashReads, broker.balanceReads), (0, 0));
           },
         );
@@ -765,18 +765,18 @@ void main() {
           // 처음 = 증권사 잔고에 그 종목 줄이 아예 없다.
           for (final int? atBroker in <int?>[null, 0, 2]) {
             if (atBroker != null) broker.holdings['133690'] = atBroker;
-            expect(await result(), '결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다');
+            expect(await result(), '결과를 모르는 주문이 있고 장부와 증권사의 보유 수량이 다릅니다.');
           }
           broker
             ..holdings['133690'] = 1
             ..balanceError = StateError('끊김 133690');
-          expect(await result(), '결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+          expect(await result(), '결과를 모르는 주문이 있는데 증권사의 보유 수량을 읽지 못했습니다.');
         });
       }
 
       test('🔴 모르는 주문의 계좌가 설정에 없으면 쓰지 않는다 · 다른 계좌의 보유를 빌리지 않는다', () async {
         intent('UNKNOWN', account: 'gone');
-        expect(await result(), '결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+        expect(await result(), '결과를 모르는 주문이 있는데 증권사의 보유 수량을 읽지 못했습니다.');
         db.execute('DELETE FROM order_intents');
         intent('UNKNOWN');
         broker.holdings['133690'] = 1;
@@ -785,7 +785,7 @@ void main() {
           await result(
             held: const <LedgerHolding>[LedgerHolding('P0S_A', '133690', 1)],
           ),
-          '결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다',
+          '결과를 모르는 주문이 있고 장부와 증권사의 보유 수량이 다릅니다.',
         );
       });
     });

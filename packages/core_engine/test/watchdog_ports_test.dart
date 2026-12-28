@@ -142,7 +142,7 @@ void main() {
   });
 
   test(
-    '생성 꼴 — cron · timeout 정확히 하나 · 60초 이상 · 이름 = 슬러그 · tz 기본 Asia/Seoul',
+    '생성 꼴 — cron · timeout 정확히 하나 · 60초 이상 · 이름을 안 주면 슬러그 · tz 기본 Asia/Seoul',
     () {
       final WatchdogCheckSpec s = WatchdogCheckSpec(
         slug: 'live-auto-kr_order',
@@ -151,6 +151,12 @@ void main() {
         tags: const <String>['live', 'auto'],
       );
       expect(s.name, 'live-auto-kr_order');
+      // 🆕 R454 — 알림에 나오는 이름은 따로 · 슬러그는 그대로.
+      final WatchdogCheckSpec t = onboardingTestCheckSpec(
+        RunMode.simInternal,
+        OperatingMode.autoTrade,
+      );
+      expect((t.slug, t.name), ('sim-auto-onboarding_test', '모의투자 · 알림 시험'));
       expect(s.tz, 'Asia/Seoul');
       expect(s.timeout, isNull);
       WatchdogCheckSpec make({

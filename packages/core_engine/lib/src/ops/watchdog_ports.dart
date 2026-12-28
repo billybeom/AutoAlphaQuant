@@ -10,7 +10,7 @@
 // 🆕 R307(01 §56 · 미결 270) — 온보딩 시험 체크(`{접두}-onboarding_test` · o_10 첫 신호 · o_09 시험 알림)와 그 멈춤 이유.
 
 import 'package:domain_contracts/domain_contracts.dart'
-    show OperatingMode, RunMode, RunModeIsSim;
+    show ModeMarkerText, OperatingMode, RunMode, RunModeIsSim, RunModeText;
 
 /// 2축 접두 넷(04 §5-2).
 const Set<String> kWatchdogPrefixes = <String>{
@@ -160,6 +160,18 @@ enum PauseReason {
 /// 🆕 R307 — 온보딩 시험 체크 이름(슬러그 끝 · 잡 이름과 겹치지 않는다).
 const String kOnboardingTestCheck = 'onboarding_test';
 
+/// 🆕 R454 — 온보딩 시험 체크의 이름표(알림에 나오는 글).
+const String kOnboardingTestCheckLabel = '알림 시험';
+
+/// 🆕 R454 — 알림에 나오는 체크 이름 — «모의투자 · 평가액 기록» · «실전 · 투자 안내 · 주문 내기»(차례 = 모드 · 투자 안내 · [label]).
+/// 🔴 보이는 글일 뿐이다 — 짝짓기 · 멈춤 규칙은 슬러그만 본다.
+String watchdogCheckTitle(RunMode run, OperatingMode op, String label) =>
+    <String>[
+      run.isSim ? ModeMarkerText.sim : RunModeText.live,
+      if (op == OperatingMode.advisory) ModeMarkerText.advisory,
+      label,
+    ].join(' · ');
+
 /// 🆕 R307 — 온보딩 시험 체크 꼴 — 주기 · 유예 = 이 꼴의 최솟값(60초 · 새 수치 0 · 체크는 신호 뒤 늘 멈춰 둔다 — [PauseReason.onboardingTest]) ·
 /// 태그 = 접두 두 낱말 + `onboarding`.
 WatchdogCheckSpec onboardingTestCheckSpec(RunMode run, OperatingMode op) =>
@@ -168,6 +180,7 @@ WatchdogCheckSpec onboardingTestCheckSpec(RunMode run, OperatingMode op) =>
       grace: const Duration(seconds: 60),
       timeout: const Duration(seconds: 60),
       tags: <String>[...watchdogCheckPrefix(run, op).split('-'), 'onboarding'],
+      name: watchdogCheckTitle(run, op, kOnboardingTestCheckLabel),
     );
 
 /// 엔진 생존 체크 이름(슬러그 끝) — 🔴 유지보수 창에도 멈추지 않는다(X1-6 ⓑ) · 🟡 이름 잠정(R45 C6).
@@ -213,7 +226,8 @@ class WatchdogCheckSpec {
     this.timeout,
     this.tz = 'Asia/Seoul',
     this.tags = const <String>[],
-  }) {
+    String? name,
+  }) : name = name ?? slug {
     if ((cron == null) == (timeout == null)) {
       throw ArgumentError('cron · timeout 가운데 정확히 하나: $slug');
     }
@@ -226,11 +240,11 @@ class WatchdogCheckSpec {
     }
   }
 
-  /// 슬러그(= 이름).
+  /// 슬러그(핑 주소 · 짝짓기는 늘 이것으로 한다).
   final String slug;
 
-  /// 이름(healthchecks 표시용 · 슬러그와 같다).
-  String get name => slug;
+  /// 이름(텔레그램 · 메일 알림에 나오는 글) — 🆕 R454 한국어 이름을 받는다 · 없으면 슬러그.
+  final String name;
 
   /// 유예.
   final Duration grace;

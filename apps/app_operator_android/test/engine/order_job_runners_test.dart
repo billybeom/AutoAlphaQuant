@@ -521,7 +521,12 @@ void main() {
     );
     expect(r.status, JobStatus.failed);
     expect(r.error, isA<OrderJobCommandsUnconfirmed>());
-    expect(r.error.toString(), contains('kr_order'));
+    expect((r.error! as OrderJobCommandsUnconfirmed).job, 'kr_order');
+    // 🆕 R454 — 텔레그램에 그대로 실리는 글.
+    expect(
+      hb.pings.last.note,
+      '[12월 22일 09:15] 작업이 실패했습니다.\n이유: 뷰어에서 보낸 명령이 있는지 확인하지 못했습니다.',
+    );
     expect(log.entriesOf('kr_order').single.status, JobRunStatus.failed);
     expect((brokerOrders(), pricesAsked), (0, 0));
     expect(hb.pings.last.status, PingStatus.fail);
