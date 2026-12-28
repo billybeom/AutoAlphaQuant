@@ -10,7 +10,7 @@
 //    종가 = 그날 이전 마지막 원가 종가(월말 잡 평가와 같은 열) · 보유 0 = KR 마지막 봉 날 · 봉도 없으면 오늘(한국).
 //    🆕 R416 실전 = 현금의 평가 날이 더 이르면 그날(«잔고 기준» 줄이 현금이 언제 것인지도 말한다).
 // 🔴 B 트랜치 = 기준일까지 달마다 마지막 종가(`close` · 월말 잡과 같은 열) → 월말 계획기 함수 · 다음 판정일 = 다음 정기
-//    리밸런싱 판정일(KR 달력).
+//    리밸런싱 판정일(KR 달력). 🆕 R453(미결 632) 눈금을 모르는 행은 읽지 않는다.
 // 🔴 가림 = 서 있는 차단 — `LEDGER_INTEGRITY` = «숨김» · `RECON_MISMATCH` = «?» · 🆕 E11q-q6 `L-3` 실사 세션(그 폰) = «숨김».
 // 🔴 계좌 = 확정 운영 설정(`currentP0sOpsConfig` — 잡이 현금을 셀 때 쓰는 그 별칭 · 🆕 R265 이 원장의 모드로) · 표시 이름 = 사람
 //    결정 표(없으면 별칭 그대로).
@@ -47,6 +47,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/seasonal_a_job.dart' show potCashFlowsSinceLiquidation;
+import '../market/market_store.dart' show PriceBar, SqliteMarketStore;
 import 'cash_close_source.dart' show cashCloseTrailOf;
 import 'ops_config_source.dart'
     show
@@ -345,14 +346,11 @@ class SqliteHoldingsOverviewSource {
     return v is num ? v.toString() : null;
   }
 
+  /// 추세가 읽는 수정 종가([upTo] 까지) — 🆕 R453(미결 632) 눈금을 모르는 행은 뺀다(미리보기와 같은 읽기).
   List<(String, double)> _adjustedBars(String symbol, String upTo) =>
       <(String, double)>[
-        for (final Row r in _db.select(
-          "SELECT trade_date, close FROM daily_prices WHERE market = 'KR' AND symbol = ? AND trade_date <= ? "
-          'ORDER BY trade_date',
-          <Object?>[symbol, upTo],
-        ))
-          (r['trade_date'] as String, (r['close'] as num).toDouble()),
+        for (final PriceBar b in SqliteMarketStore(_db).readBars('KR', symbol))
+          if (b.tradeDate.compareTo(upTo) <= 0) (b.tradeDate, b.close),
       ];
 
   Set<String> _activeFlags() => <String>{
