@@ -326,7 +326,7 @@ class OperatorEngine {
       commandsBlocked: commandsBlocked,
     );
     final Map<String, JobRunner> table = _runners(ctx);
-    final WakePlan plan = planWake(
+    WakePlan plan = planWake(
       nowUtc: _clock.nowUtc(),
       cals: _cals,
       specs: _specs,
@@ -335,13 +335,28 @@ class OperatorEngine {
       notBeforeUtc: modeStartedAtUtc(ready.db),
     );
     final List<JobRun<Object?>> runs = <JobRun<Object?>>[];
-    for (final JobOccurrence o in plan.runNow) {
+    Future<void> runOne(JobOccurrence o) async {
       final JobRunner? run = table[o.spec.job];
       if (run == null) {
         // 표 대조 시험이 막는 자리 — 칸 없는 잡을 조용히 건너뛰지 않는다.
         throw StateError('실행기 표에 ${o.spec.job} 칸이 없다');
       }
       runs.add(await run(o));
+    }
+
+    for (final JobOccurrence o in plan.runNow) {
+      await runOne(o);
+    }
+    // 🆕 미결 620(R451) — 계획이 없어 «낼 것 없음»으로 끝난 오늘 주문 회차가 있고 이제 계획이 섰으면 한 번 더 돈다.
+    final JobOccurrence? again = orderRoundToRedo(
+      nowUtc: _clock.nowUtc(),
+      cals: _cals,
+      specs: _specs,
+      lastDoneOrder: log.lastDoneOrder,
+    );
+    if (again != null) {
+      plan = plan.withRun(again);
+      await runOne(again);
     }
     // 🔴 회차가 끝난 뒤의 상태 — 상태를 못 만들면 이 깨어남이 실패한다(앞 문구를 «정상»으로 남겨 두지 않게 크게 드러낸다).
     await _fgs?.call(
