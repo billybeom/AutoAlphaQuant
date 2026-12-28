@@ -278,13 +278,17 @@ void main() {
         await a.buy(ledgerNo: '2026-11-02:0000012345');
         await a.sync();
         expect(a.status, IntentStatus.filled, reason: '조회 $looked');
+        // 취소는 남은 수량이 있는 주문에만 보낸다(미결 622) — 같은 번호의 아직 안 끝난 주문으로 본다.
+        final _Account open = _Account(
+          rows: <Map<String, Object?>>[_order(looked, left: 10)],
+        );
         for (final String old in <String>['0000012345', '12345']) {
           expect(
-            await a.broker.cancel('2026-11-02:$old'),
+            await open.broker.cancel('2026-11-02:$old'),
             isA<BrokerAccepted>(),
             reason: '장부 $old · 조회 $looked',
           );
-          expect(a.posts.last['ORGN_ODNO'], looked);
+          expect(open.posts.last['ORGN_ODNO'], looked);
         }
       }
     });
