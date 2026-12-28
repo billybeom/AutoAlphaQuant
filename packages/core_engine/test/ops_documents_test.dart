@@ -2,7 +2,8 @@
 // 표본 `m8/runbook_*` · `m8/emergency_card*` · `m8/handbook_*`).
 //
 // 🔴 갈래마다 표본과 DTO 째로 대조 — 목록 · 상세 · 모르는 id · 빈 목록 · 인쇄 슬롯 유무 · 목차 · 뒤처짐 · 별칭 쪽(live) · 보관 쪽 ·
-//    없는 쪽. 🔴 원고가 없는 칸은 지어내지 않는다 — 런북 넷 = «준비 중» · 핸드북 일곱 장 = 목차 «준비 중» · live 값 없음 = 블록째 뺌.
+//    없는 쪽. 🔴 원고가 없는 칸은 지어내지 않는다 — 런북 넷 = «준비 중» · live 값 없음 = 블록째 뺌.
+//    🆕 R456 — 핸드북 여덟 장 원고가 다 섰다(목차 «준비 중» 0 · 갈래 자체는 쪽을 뺀 번들로 시험한다).
 
 import 'dart:convert';
 import 'dart:io';
@@ -56,6 +57,47 @@ HandbookPage _sleeveBFixture() {
 }
 
 final String _fp = kHandbookManuscript.ruleFingerprint;
+
+/// 🆕 R456 — 원고가 선 ⑥ · ⑦ · ⑧.
+const List<String> _r456Anchors = <String>[
+  'after-tax',
+  'rejected-ideas',
+  'rule-value',
+];
+
+/// 목차 표본 — 표본은 ⑥⑦⑧ 이 «준비 중»인 판 그대로다(화면 «준비 중» 모양의 표본 구실 · 표본 정정 = 계약 창 몫).
+/// 원고가 선 세 장만 READY 로 맞춰 견준다. 표본이 고쳐지면 이 갈래가 먼저 깨져 알린다.
+HandbookIndex _indexFixture(String file) {
+  final HandbookIndex fx = HandbookIndex.fromJson(_row(file));
+  return fx.copyWith(
+    entries: <HandbookEntry>[
+      for (final HandbookEntry e in fx.entries)
+        if (_r456Anchors.contains(e.anchor))
+          () {
+            expect(e.state, HandbookEntryState.preparing, reason: e.anchor);
+            expect(e.deepLink, isNull, reason: e.anchor);
+            return e.copyWith(
+              state: HandbookEntryState.ready,
+              stateLabel: null,
+              deepLink: 'handbook://${e.anchor}',
+            );
+          }()
+        else
+          e,
+    ],
+  );
+}
+
+/// ⑥ 쪽을 뺀 번들 — «목차에만 있고 쪽이 없는 장» 갈래(지금 번들에는 없다).
+final HandbookManuscript _withoutAfterTax = HandbookManuscript(
+  ruleFingerprint: kHandbookManuscript.ruleFingerprint,
+  aliases: kHandbookManuscript.aliases,
+  chapters: kHandbookManuscript.chapters,
+  pages: <HandbookManuscriptPage>[
+    for (final HandbookManuscriptPage p in kHandbookManuscript.pages)
+      if (p.anchor != 'after-tax') p,
+  ],
+);
 
 void main() {
   group('D-02 런북', () {
@@ -268,45 +310,43 @@ void main() {
   });
 
   group('B-01 목차', () {
-    test('🔴 🆕 E11q-d1b 지금 번들 = 표본 `handbook_index` DTO 째로(⑥⑦⑧ 만 준비 중 · 설정 지문 = 봉투 meta)', () {
+    test('🔴 🆕 E11q-d1b 지금 번들 = 표본 `handbook_index` DTO 째로(🆕 R456 ⑥⑦⑧ 만 READY 로 맞춤 · 설정 지문 = 봉투 meta)', () {
       expect(
         handbookIndexOf(
           configHash: _metaHash('m8/handbook_index.json'),
           ruleFingerprint: _fp,
         ),
-        HandbookIndex.fromJson(_row('m8/handbook_index.json')),
+        _indexFixture('m8/handbook_index.json'),
       );
     });
 
     test('🔴 규칙 지문이 다르면 = 표본 `handbook_index_outdated`(엔진 판정 · 글자 그대로)', () {
       expect(
         handbookIndexOf(configHash: _cfg, ruleFingerprint: 'ffffffffffffffff'),
-        HandbookIndex.fromJson(_row('m8/handbook_index_outdated.json')),
+        _indexFixture('m8/handbook_index_outdated.json'),
       );
     });
 
-    test(
-      '🔴 준비 중 = HB-1~HB-3 원고 전 세 장뿐(링크 0) — 슬리브 B 묶음 READY · 새틀라이트 ARCHIVED',
-      () {
-        final HandbookIndex got = handbookIndexOf(
+    test('🔴 🆕 R456 지금 번들 = 준비 중 0 — 쪽이 없는 장이 생기면 그 장만 «준비 중»(링크 0)', () {
+      List<String> preparingOf(HandbookManuscript m) => <String>[
+        for (final HandbookEntry e in handbookIndexOf(
           configHash: _cfg,
           ruleFingerprint: _fp,
-        );
-        final List<String> preparing = <String>[
-          for (final HandbookEntry e in got.entries)
-            ...<HandbookEntry>[e, ...e.children]
-                .where(
-                  (HandbookEntry x) => x.state == HandbookEntryState.preparing,
-                )
-                .map((HandbookEntry x) => x.anchor),
-        ];
-        expect(preparing, <String>[
-          'after-tax',
-          'rejected-ideas',
-          'rule-value',
-        ]);
-      },
-    );
+          manuscript: m,
+        ).entries)
+          for (final HandbookEntry x in <HandbookEntry>[e, ...e.children])
+            if (x.state == HandbookEntryState.preparing) x.anchor,
+      ];
+      expect(preparingOf(kHandbookManuscript), isEmpty);
+      expect(preparingOf(_withoutAfterTax), <String>['after-tax']);
+      final HandbookEntry e = handbookIndexOf(
+        configHash: _cfg,
+        ruleFingerprint: _fp,
+        manuscript: _withoutAfterTax,
+      ).entries.firstWhere((HandbookEntry x) => x.anchor == 'after-tax');
+      expect(e.deepLink, isNull);
+      expect(e.stateLabel, isNotNull);
+    });
 
     test('🔴 탭 가능한 항목은 전부 원고 쪽이 선다(없는 쪽 · 준비 중 쪽 0)', () {
       final HandbookIndex idx = handbookIndexOf(
@@ -411,7 +451,12 @@ void main() {
       '🔴 목차에 있으나 원고 없는 장 = «준비 중» 쪽(장 이름 · 블록 0 · 고지 0 · 없는 쪽 문장과 다르다)',
       () {
         expect(
-          pageOf('after-tax', fp: 'ffffffffffffffff'),
+          handbookPageOf(
+            'after-tax',
+            configHash: _cfg,
+            ruleFingerprint: 'ffffffffffffffff',
+            manuscript: _withoutAfterTax,
+          ),
           const HandbookPage(
             anchor: 'after-tax',
             title: '⑥ 세금을 뺀 수익 표시 방법',
@@ -494,6 +539,145 @@ void main() {
         }
       },
     );
+  });
+
+  group('🆕 R456 ⑥ · ⑦ · ⑧ 숫자 = 엔진 글자(HB-1 ~ HB-3)', () {
+    HandbookPage pageOf(String anchor) =>
+        handbookPageOf(anchor, configHash: _cfg, ruleFingerprint: _fp);
+    String textOf(String anchor) =>
+        pageOf(anchor).blocks.map((HandbookBlock b) => b.text).join('\n');
+
+    test('🔴 `{키}` 는 전부 채워진다 — 빠진 블록 0 · 화면에 `{` `}` 0 · 안 쓰는 키 0', () {
+      final RegExp key = RegExp(r'\{([^}]*)\}');
+      final Set<String> used = <String>{};
+      for (final HandbookManuscriptPage p in kHandbookManuscript.pages) {
+        for (final HandbookManuscriptBlock b in p.blocks) {
+          used.addAll(key.allMatches(b.text).map((RegExpMatch m) => m[1]!));
+        }
+        if (!_r456Anchors.contains(p.anchor)) continue;
+        final HandbookPage got = pageOf(p.anchor);
+        expect(got.blocks, hasLength(p.blocks.length), reason: p.anchor);
+        expect(got.asOf, isNull, reason: p.anchor);
+        expect(
+          RegExp(r'[{}]').hasMatch(textOf(p.anchor)),
+          false,
+          reason: p.anchor,
+        );
+      }
+      expect(used, p0sHandbookFigures().keys.toSet());
+    });
+
+    test('🔴 모르는 키 = null(부르는 쪽이 블록째 뺀다 — 빈칸 · `{키}` 를 내지 않는다)', () {
+      const Map<String, String> f = <String, String>{'A': '연 1.00%'};
+      expect(fillHandbookFigures('값은 {A}입니다.', f), '값은 연 1.00%입니다.');
+      expect(fillHandbookFigures('값은 {A}, {B}입니다.', f), isNull);
+      expect(fillHandbookFigures('값 없음', f), '값 없음');
+      final HandbookPage got = handbookPageOf(
+        'x',
+        configHash: _cfg,
+        ruleFingerprint: _fp,
+        manuscript: HandbookManuscript(
+          ruleFingerprint: _fp,
+          chapters: const <HandbookChapter>[],
+          pages: const <HandbookManuscriptPage>[
+            HandbookManuscriptPage(
+              anchor: 'x',
+              title: '시험',
+              blocks: <HandbookManuscriptBlock>[
+                HandbookManuscriptBlock(HandbookBlockKinds.paragraph, '남는 글'),
+                HandbookManuscriptBlock(
+                  HandbookBlockKinds.paragraph,
+                  '{NO_SUCH_KEY}',
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      expect(got.blocks.map((HandbookBlock b) => b.text), <String>['남는 글']);
+    });
+
+    test('🔴 숫자 글자 = 정본 값(연간 리뷰 `S7-7` 참고치 · 백테스트 기록)', () {
+      expect(p0sHandbookFigures(), <String, String>{
+        HandbookFigureKeys.pretax: '연 11.13%',
+        HandbookFigureKeys.afterDefense: '연 10.96%',
+        HandbookFigureKeys.pension: '연 10.85%',
+        HandbookFigureKeys.lumpSum: '연 10.63%',
+        HandbookFigureKeys.honest: '연 10.2% 안팎',
+        HandbookFigureKeys.honestWorst: '연 9.7% 안팎',
+        HandbookFigureKeys.ruleMdd: '−12.60%',
+        HandbookFigureKeys.noRule: '연 8.38%',
+        HandbookFigureKeys.noRuleMdd: '−35.05%',
+        HandbookFigureKeys.ruleGain: '연 2.75%p',
+        HandbookFigureKeys.ruleMddGain: '22.5%p',
+        HandbookFigureKeys.coreRules: '연 10.14%',
+        HandbookFigureKeys.coreRulesMdd: '−12.17%',
+        HandbookFigureKeys.cutoffDrawdown: '8.62%',
+        HandbookFigureKeys.strongKrw: '연 10.17%',
+        HandbookFigureKeys.accountSplitCost: '연 1.9%p',
+      });
+    });
+
+    test('🔴 같은 숫자를 다른 화면과 다르게 말하지 않는다(배분 화면 · 온보딩 · 목표 경로)', () {
+      final Map<String, String> f = p0sHandbookFigures();
+      // «연 » 앞말은 화면마다 다를 수 있다 — 수만 견준다.
+      expect(
+        kP0sBacktestText,
+        contains(f[HandbookFigureKeys.pretax]!.substring(2)),
+      );
+      expect(kP0sBacktestText, contains(f[HandbookFigureKeys.ruleMdd]));
+      expect(
+        f[HandbookFigureKeys.honest],
+        '연 ${(kGoalPathHonestAnnualRate * 100).toStringAsFixed(1)}% 안팎',
+      );
+      final String onboarding = jsonEncode(
+        onboardingModeChoiceVmOf(selected: null, committed: false).toJson(),
+      );
+      for (final String k in <String>[
+        HandbookFigureKeys.noRuleMdd,
+        HandbookFigureKeys.ruleMdd,
+        HandbookFigureKeys.ruleGain,
+        HandbookFigureKeys.ruleMddGain,
+      ]) {
+        expect(onboarding, contains(f[k]), reason: k);
+      }
+      for (final String k in <String>[
+        HandbookFigureKeys.noRule,
+        HandbookFigureKeys.pretax,
+      ]) {
+        expect(onboarding, contains(f[k]!.substring(2)), reason: k);
+      }
+    });
+
+    test('🔴 규칙의 가치 차이는 조건 문장과 같은 블록에만 있다(HB-2 — 조건 없는 «+2.75%p» 금지)', () {
+      final Map<String, String> f = p0sHandbookFigures();
+      int seen = 0;
+      for (final String a in _r456Anchors) {
+        for (final HandbookBlock b in pageOf(a).blocks) {
+          if (!b.text.contains(f[HandbookFigureKeys.ruleGain]!)) continue;
+          seen++;
+          expect(b.text, contains('과거 자료로 계산한 세금 전 값'));
+          expect(b.text, contains('보장은 없습니다'));
+        }
+      }
+      expect(seen, 1);
+    });
+
+    test('🔴 ⑥ 은 최악 가정을 «다른 가정»이라고 밝히고 현실적 기대치를 먼저 말한다(HB-1)', () {
+      final Map<String, String> f = p0sHandbookFigures();
+      final List<HandbookBlock> blocks = pageOf('after-tax').blocks;
+      final int honest = blocks.indexWhere(
+        (HandbookBlock b) => b.text.contains(f[HandbookFigureKeys.honest]!),
+      );
+      final int worst = blocks.indexWhere(
+        (HandbookBlock b) =>
+            b.text.contains(f[HandbookFigureKeys.honestWorst]!),
+      );
+      expect(honest, greaterThanOrEqualTo(0));
+      expect(worst, greaterThan(honest));
+      expect(blocks[worst].kind, HandbookBlockKinds.caution);
+      expect(blocks[worst].text, contains('다른 가정'));
+    });
   });
 
   group('🆕 E11q-d1b 금 상한 «현재 상태»(SAF-308 — 경고만)', () {

@@ -5,8 +5,10 @@
 // 🔴 원고가 없는 장 = 목차 «준비 중»(`PREPARING` · 링크 0 — 04 §8 «본문을 대신 쓰지 마십시오») · 그 앵커로 열면 «준비 중» 쪽.
 //    표본이 적은 쪽 = 슬리브 B · 새틀라이트(보관) · 밴드 이탈 리밸런싱 셋 · 🆕 E11q-d1b(R236) 원고 창 = ① 구조 · ② 묶음 ·
 //    슬리브 A · C · ③ 매매 · ④ 안전장치 · ⑤ 용어(원천 = 06 00_SPEC · 03_알고리즘 · 04_안전장치 P0S 현행 · 발주자 확정본) ·
-//    ⑥⑦⑧ = HB-1~HB-3 원고(06 §3-11) 전이라 «준비 중» 그대로.
+//    🆕 R456 — ⑥⑦⑧ = HB-1~HB-3 원고(06 §3-11 · 발주자 요청 2026-12-28)가 섰다 → 목차에 «준비 중»인 장 0.
+//    («준비 중» 갈래 자체는 남는다 — 목차에만 있고 쪽이 없는 장이 생기면 그대로 말한다.)
 // 🔴 원고 글자에 숫자 리터럴 0(04 §8 — 비중 · 기간 · 문턱 같은 수치는 엔진 설정 · «현재 상태» 값이 말한다).
+// 🆕 R456 — 백테스트 수치 = 원고의 `{키}` 자리표시자를 엔진 글자로 채운다(`handbook_figures.dart`) · 모르는 키 = 블록째 뺀다.
 // 🔴 «현재 상태»(live) 블록 = 엔진이 읽은 값이 있을 때만 싣는다 — 값이 없으면 블록째 뺀다(지어내지 않는다) · 실린 블록이
 //    있으면 쪽 `asOf` = 그 값의 기준(가장 이른 것 · 엔진 의무 — K20) · 🆕 E11q-d1b 금 상한 값 = [goldCapLiveReadingOf].
 // 🆕 E11q-d1b — 슬리브 B 주의 블록 = 표본 글자(«상한에 닿으면 신규 매수가 멈춥니다»)가 SAF-308(경고만 · 주문 무차단)과
@@ -30,6 +32,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate,
         UiLevel;
 
+import 'handbook_figures.dart' show fillHandbookFigures, p0sHandbookFigures;
 import 'p0s_warn.dart' show P0sExposure, P0sWarnConfig, judgeP0sDailyWarnings;
 
 /// M8 핸드북 글자(표본 제안 문장 · 엔진 사유 문장).
@@ -100,7 +103,7 @@ class HandbookManuscriptBlock {
   /// 블록 종류 코드(화면 = 모양만).
   final String kind;
 
-  /// 글자.
+  /// 글자(🆕 R456 — `{키}` = 엔진 숫자 글자 자리 · `HandbookFigureKeys`).
   final String text;
 
   /// 링크(null = 없음).
@@ -597,6 +600,151 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
       ],
     ),
+    // 🆕 R456(HB-1 ~ HB-3 · 발주자 요청 2026-12-28) — ⑥ 세후 · ⑦ 기각 등록부 · ⑧ 규칙의 가치. 숫자 = `{키}` 자리(엔진 글자).
+    HandbookManuscriptPage(
+      anchor: 'after-tax',
+      title: '⑥ 세금을 뺀 수익 표시 방법',
+      blocks: <HandbookManuscriptBlock>[
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '수익률은 세금을 어디까지 뺐는지에 따라 달라집니다. 그래서 앱은 세금을 한 단계씩 빼면서 숫자를 보여 줍니다. 이 장의 숫자는 모두 과거 자료로 계산한 참고값이며 실제 계좌의 결과가 아닙니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '세금 전: {PRETAX}입니다. 사고파는 비용은 뺐지만 세금은 아직 빼지 않은 값입니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '방어 자산의 세금까지 뺀 뒤: {AFTER_DEFENSE}입니다. 슬리브 C는 일반계좌에 두기 때문에 ETF를 팔아 이익이 나면 세금을 냅니다. POT는 절세계좌에서 굴리므로 이 단계에서 낼 세금이 없습니다.',
+          deepLink: 'handbook://sleeve-c',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '연금을 찾을 때 내는 세금까지 뺀 뒤: 연금으로 나눠 받으면 {PENSION}, 연금이 아닌 방식으로 찾으면 {LUMP_SUM}입니다. 연금계좌는 돈을 찾을 때 세금을 내는데 찾는 방법에 따라 세율이 다릅니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '현실적 기대치: {HONEST}입니다. 앞 단계의 낮은 쪽 값에서 두 가지를 더 뺐습니다. 슬리브 A의 진입 조건으로 얻은 이득은 절반만 인정했습니다. 그 이득의 절반이 한 해에 몰려 있었기 때문입니다. 계산에 쓴 코스닥 지수와 실제로 사는 ETF 사이의 수익률 차이도 뺐습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '계획을 세울 때는 현실적 기대치를 보세요. 세금 전 숫자만 보면 손에 쥘 돈을 실제보다 크게 잡게 됩니다.',
+          deepLink: 'handbook://rule-value',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.caution,
+          '세금이 가장 불리한 경우: POT를 일반계좌에서 굴리고 금융소득종합과세를 높은 세율로 낸다고 가정하면 {HONEST_WORST}입니다. 지금 계좌 배치와는 다른 가정이며 수익률이 여기까지만 떨어진다는 뜻은 아닙니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '예전 문서에 적힌 기대치가 현실적 기대치보다 높다면 그 숫자는 연금을 찾을 때 내는 세금을 빼기 전 값입니다. 지금은 쓰지 않습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '같은 숫자는 연간 리뷰의 «단계별 세후 수익률»에서도 볼 수 있습니다.',
+        ),
+      ],
+    ),
+    HandbookManuscriptPage(
+      anchor: 'rejected-ideas',
+      title: '⑦ 채택하지 않은 아이디어',
+      blocks: <HandbookManuscriptBlock>[
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '좋아 보였지만 과거 자료로 시험해 본 뒤 넣지 않기로 한 아이디어를 모았습니다. 나중에 같은 생각이 떠올랐을 때 처음부터 다시 따지지 않도록 이유도 함께 적어 두었습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '원화가 강할 때 해외 지수 줄이기: 환율이 최근 평균 아래로 내려가면 슬리브 B를 한 단계 줄이는 방법입니다. 시험해 보니 수익률이 {PRETAX}에서 {STRONG_KRW}로 낮아졌고 가장 크게 떨어진 시기의 손실도 줄지 않았습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '넣지 않은 이유: 원화가 강했던 달의 다음 달에는 나스닥이 오히려 더 많이 올랐습니다. 오를 달을 골라 슬리브 B를 줄이는 셈입니다. 조건을 여덟 가지로 바꿔 봐도 나아지지 않아서 비슷한 방법은 다시 시험하지 않기로 했습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '남는 원화를 채권으로 옮기기: 금 상한을 넘어 원화로 남겨 둔 돈을 미국 국채로 옮기는 방법입니다. 수익률은 거의 같았지만 크게 떨어질 위험은 커졌습니다.',
+          deepLink: 'handbook://sleeve-c',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '넣지 않은 이유: 이 원화는 노는 돈이 아닙니다. 자산이 달러에 쏠리지 않게 하고 시장이 떨어질 때 충격을 덜어 줍니다. 다만 계산에서는 이 돈에 단기금리만큼 이자가 붙는다고 봤는데, 실제 증권사 이자는 그보다 훨씬 낮습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '환율 고정하기(환헤지): 환율이 움직여도 손익이 바뀌지 않게 하는 방법입니다. 전부 고정하는 방법부터 절반만 고정하거나 국채만 고정하는 방법까지 여러 가지를 비교했습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '넣지 않은 이유: 위기가 오면 대개 달러가 올라 손실을 덜어 줍니다. 환율을 고정하면 이 효과가 사라지고 비용도 듭니다. 위기를 가정한 시험에서는 여러 방법이 손실 한도를 넘었습니다. 한도를 지킨 방법도 비용까지 빼면 나아지지 않았습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.caution,
+          '대신 감수하는 것: 원화가 강해지는 시기에는 몇 년 동안 수익이 뒤처질 수 있습니다. 알고 받아들인 일이라 그때 가서 규칙을 바꾸지 않습니다. 한국 금리가 미국보다 뚜렷하게 높은 상태가 반년 동안 이어질 때만 다시 검토합니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '국내 대형주 지수 넣기: 슬리브 B에 코스피 대형주 지수 ETF를 섞는 방법입니다. 하루 단위로 쟀을 때는 최대 낙폭이 줄어드는 것처럼 보였습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '넣지 않은 이유: 한국과 미국은 장이 열리는 시간이 달라서 하루 단위로 재면 두 시장이 실제보다 더 따로 움직이는 것처럼 보입니다. 한 달 단위로 다시 재니 위험에 비해 얻는 수익이 오히려 조금 낮았습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '새틀라이트(해외 주도주)도 시험 끝에 뺐습니다. 이유는 새틀라이트 장에 따로 적어 두었습니다.',
+          deepLink: 'handbook://satellite',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.caution,
+          '이 장의 결과는 모두 과거 자료로 계산한 값입니다. 여기 있는 아이디어는 설정에서 켤 수 없습니다.',
+        ),
+      ],
+    ),
+    HandbookManuscriptPage(
+      anchor: 'rule-value',
+      title: '⑧ 규칙의 가치와 기대치의 한계',
+      blocks: <HandbookManuscriptBlock>[
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '규칙이 얼마나 도움이 되는지 보려고 같은 자산을 규칙 없이 들고만 있었을 때와 비교했습니다. 규칙이 없을 때는 {NO_RULE}에 최대 낙폭 {NO_RULE_MDD}, 규칙대로 했을 때는 {PRETAX}에 최대 낙폭 {RULE_MDD}였습니다. 차이는 수익률이 {RULE_GAIN}, 낙폭이 {RULE_MDD_GAIN}입니다. 둘 다 같은 기간의 과거 자료로 계산한 세금 전 값이며 앞으로도 이만큼 차이가 난다는 보장은 없습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '비교한 방법: 규칙이 없는 쪽은 매달 말에 목표 비중만 다시 맞췄고 사고파는 비용은 빼지 않았습니다. 규칙이 없는 쪽에 유리한 조건입니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '차이는 주로 세 가지 규칙에서 나왔습니다. 계절에 맞춰 슬리브 A를 사고파는 규칙, 추세에 따라 슬리브 B를 늘리고 줄이는 규칙, 시장이 약세일 때 슬리브 B를 더 줄이는 규칙입니다. 이 셋만 썼을 때도 {CORE_RULES}에 최대 낙폭 {CORE_RULES_MDD}였습니다.',
+          deepLink: 'handbook://sleeves',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '수익 차이보다 낙폭 차이가 훨씬 큽니다. 이 규칙은 더 버는 데보다 덜 잃는 데 효과가 컸습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.caution,
+          '최대 낙폭은 앞으로 겪을 가장 큰 손실이 아닙니다. 계산이 끝난 날에도 자산은 최고점에서 {CUTOFF_DRAWDOWN} 내려와 있었고 그 뒤에 더 떨어졌는지는 이 숫자에 들어 있지 않습니다. 앞으로 더 크게 떨어질 수 있습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '오래된 기간은 실제 ETF 가격으로 계산하지 못했습니다. 그때는 지금 사는 ETF가 없어서 지수나 금리로 대신 계산했습니다. 실제로 샀다면 결과가 조금 달랐을 수 있습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '운영 규칙에는 처음에 돈을 일부만 넣고 단계를 밟아 늘려 가는 절차가 있습니다. 이 계산에는 그 과정이 빠져 있습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.caution,
+          '계좌를 나눴을 때의 영향: 이 계산에서는 모든 돈을 한 계좌에서 굴린다고 봤습니다. 실제 앱처럼 계좌를 셋으로 나누고 지금 증권사가 주는 이자로 다시 계산하니 수익률이 {ACCOUNT_SPLIT_COST}쯤 낮았고 처음 여섯 달은 돈의 절반 남짓이 현금으로 남았습니다.',
+        ),
+        HandbookManuscriptBlock(
+          HandbookBlockKinds.paragraph,
+          '그래서 앱은 세금 전 숫자가 아니라 {HONEST}을 기대치로 씁니다. 다만 계좌를 나눠서 생기는 차이는 이 값에도 들어 있지 않아서 실제로는 더 낮게 나올 수 있습니다. 계획을 세울 때 쓰는 값이지 약속은 아닙니다.',
+          deepLink: 'handbook://after-tax',
+        ),
+      ],
+    ),
   ],
 );
 
@@ -689,13 +837,14 @@ HandbookPage handbookPageOf(
     );
   }
   AsOf? asOf;
+  final Map<String, String> figures = p0sHandbookFigures();
   final List<HandbookBlock> blocks = <HandbookBlock>[];
   for (final HandbookManuscriptBlock b in page.blocks) {
+    final String? text = fillHandbookFigures(b.text, figures);
+    if (text == null) continue;
     final String? key = b.liveKey;
     if (key == null) {
-      blocks.add(
-        HandbookBlock(kind: b.kind, text: b.text, deepLink: b.deepLink),
-      );
+      blocks.add(HandbookBlock(kind: b.kind, text: text, deepLink: b.deepLink));
       continue;
     }
     final HandbookLiveReading? r = live[key];
@@ -703,7 +852,7 @@ HandbookPage handbookPageOf(
     blocks.add(
       HandbookBlock(
         kind: b.kind,
-        text: b.text,
+        text: text,
         deepLink: b.deepLink,
         live: r.value,
       ),
