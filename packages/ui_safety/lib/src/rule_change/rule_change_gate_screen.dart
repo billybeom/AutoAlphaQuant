@@ -2,7 +2,8 @@
 //
 // 🔴 머리 · 창 · 후보 · 큐 · 냉각 · 상태 · 버튼 글자 = 엔진 VM 그대로(받은 차례 · 카운트다운 0 — 냉각이 끝나면 엔진이 새 VM).
 // 🔴 요청 = 후보 행의 `candidateId` 그대로 + 사람 글 5칸 원문(유형 · 해시를 화면이 고르지 않는다 · 화면 검증 · 파싱 0) ·
-//    승인 = `approveLabel` 이 있는 행만(골든 영향 두 버튼 · 승인자 · 제3자 통지) · 취소 = 행의 `cancel` 그대로.
+//    승인 = `approveLabel` 이 있는 행만(골든 영향 두 버튼 · 승인자 · 제3자 통지) · 취소 = 행의 `cancel` 그대로 —
+//    🆕 R459(미결 645) 같은 카드 안에서 한 번 확인한 뒤에만(잃는 것 = 30일 대기 처음부터 · 기본 쪽 = «그대로 두기»).
 // 🔴 잠김 · 쓰기 주입 null = 동작 0(엔진이 비워서 준다 · 뷰어 = 주입 null) · 결과 = 엔진 `headline` + `reasonCode` 원문 ·
 //    제출 자체 실패 = 정적 문장 · 확인 대화 0 · 신뢰 시각 모름 = 결과 원문으로 거부(우회 0).
 // 🔴 성공하면 그 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행 · 새 행의 id 는 다르다) → 마지막 제출의 결과 줄을 머리 아래에
@@ -45,7 +46,7 @@ class RuleChangeGateScreen extends ConsumerStatefulWidget {
 }
 
 class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
-  /// 열린 폼(후보 id 또는 요청 id · 한 번에 하나).
+  /// 열린 폼(후보 id · 요청 id · 취소 확인 = [_cancelKey] · 한 번에 하나).
   String? _open;
 
   /// 요청 폼 다섯 칸의 글이 어느 후보 것인가(칸은 한 벌뿐이다 · 연 적 없음 · 그 후보가 빠짐 = null).
@@ -149,11 +150,23 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
     });
   }
 
+  /// 취소 확인 칸의 열쇠(승인 폼과 같은 자리에서 하나만 열린다).
+  static String _cancelKey(String requestId) => 'cancel/$requestId';
+
   void _toggle(String key) => setState(() {
     _open = _open == key ? null : key;
     _golden = null;
     _third = false;
   });
+
+  /// 확인한 취소 — 칸을 닫고 행의 `cancel` 그대로 낸다.
+  Future<void> _cancel(RuleChangeQueueRow r) {
+    _toggle(_cancelKey(r.requestId));
+    return _submit(
+      r.requestId,
+      (SafetyActions a) => a.run(r.cancel!.id, args: r.cancel!.args),
+    );
+  }
 
   /// 요청 폼을 여닫는다 — 이 후보의 글이 아니면(다른 후보 · 빠졌다 다시 선 후보) 빈 칸에서 시작한다.
   void _toggleRequest(String candidateId) {
@@ -330,16 +343,42 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
                         key: Key('m59-cancel-${r.requestId}'),
                         onPressed: _busy
                             ? null
-                            : () => _submit(
-                                r.requestId,
-                                (SafetyActions a) =>
-                                    a.run(r.cancel!.id, args: r.cancel!.args),
-                              ),
+                            : () => _toggle(_cancelKey(r.requestId)),
                         child: Text(r.cancel!.label),
                       ),
                   ],
                 ),
               ),
+            if (canRun &&
+                r.cancel != null &&
+                _open == _cancelKey(r.requestId)) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  SafetyLabels.ruleChangeCancelWarn,
+                  key: Key('m59-cancel-warn-${r.requestId}'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    FilledButton(
+                      key: Key('m59-cancel-keep-${r.requestId}'),
+                      onPressed: () => _toggle(_cancelKey(r.requestId)),
+                      child: const Text(SafetyLabels.ruleChangeCancelKeep),
+                    ),
+                    TextButton(
+                      key: Key('m59-cancel-confirm-${r.requestId}'),
+                      onPressed: _busy ? null : () => _cancel(r),
+                      child: const Text(SafetyLabels.ruleChangeCancelConfirm),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (canRun && open && r.approveLabel != null) ...<Widget>[
               Padding(
                 padding: const EdgeInsets.only(top: 8),

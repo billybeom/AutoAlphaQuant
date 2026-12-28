@@ -292,7 +292,18 @@ void main() {
         unknown: 2,
       );
       expect(r.block, LiveObservationBlock.tradingBlock);
-      expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 주문 차단 표시 1개');
+      expect(r.promotionLabel, '실제 주문을 켤 수 없습니다. 주문 차단 표시 1개: 증권사 기록과 어긋납니다');
+    });
+
+    test('🔴 걸린 표시를 모두 이름으로 말한다 · 모르는 표시 = 코드 0 · 예외 0(미결 650)', () {
+      expect(
+        blocked(flags: <String>['JOURNAL_MISSING', 'RECON_MISMATCH'])
+            .promotionLabel,
+        '실제 주문을 켤 수 없습니다. 주문 차단 표시 2개: 일지가 비어 있습니다 · 증권사 기록과 어긋납니다',
+      );
+      final LiveObservationReport x = blocked(flags: <String>['BRAND_NEW']);
+      expect(x.promotionAvailable, isFalse);
+      expect(x.promotionLabel, '실제 주문을 켤 수 없습니다. 주문 차단 표시 1개: 이름을 모르는 표시');
     });
 
     test('확인 안 된 주문', () {

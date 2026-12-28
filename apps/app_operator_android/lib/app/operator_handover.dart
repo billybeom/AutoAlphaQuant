@@ -417,11 +417,16 @@ class OperatorHandover {
       aliases: f.accountByStrategy.values.toSet(),
       probes: probes,
     );
+    // 🆕 R459(미결 646) — 승인 config 거부의 글이 위저드 고지와 같은 까닭 · 할 일을 말한다.
+    ActionResult refuse(String code) => _done(
+      id,
+      code,
+      simToAutoCommitHeadline(code, configMismatch: src.configMismatch()),
+    );
     // 🆕 R202(207 ⓖ) ① 엔진 관문(조회 0) — 계좌 조회 말고 다른 사유로 막히면 네트워크 · 바깥 감시를 건드리지 않는다.
     final String? before = gate(const <LiveAccountProbe>[]);
     if (before != SimToAutoCommitCodes.probeMissing) {
-      final String code = before ?? SimToAutoCommitCodes.probeMissing;
-      return _done(id, code, simToAutoCommitHeadline(code));
+      return refuse(before ?? SimToAutoCommitCodes.probeMissing);
     }
     // ② 실전 계좌 조회(조회만 · 신뢰 시각 = 조회 시각 · 5분 신선도) → ③ 관문 다시.
     final List<LiveAccountProbe> probes = await _probes(
@@ -435,7 +440,7 @@ class OperatorHandover {
     );
     _cash = read;
     final String? after = gate(probes);
-    if (after != null) return _done(id, after, simToAutoCommitHeadline(after));
+    if (after != null) return refuse(after);
     // 🔴 🆕 R441(미결 603) — 사람이 본 금액 = 적을 금액일 때만 확정한다.
     if (!read.sameCashAs(shown)) {
       _cash = read.asReplacedAtCommit();

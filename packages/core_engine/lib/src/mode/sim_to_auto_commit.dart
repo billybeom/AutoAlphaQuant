@@ -306,8 +306,13 @@ String _won(int v) {
   return '$b원';
 }
 
-/// 1단계 문구(엔진 문자열 · 화면은 그대로 그린다) — 성공은 [cash] 를 준다.
-String simToAutoCommitHeadline(String? code, {Map<String, int>? cash}) {
+/// 1단계 문구(엔진 문자열 · 화면은 그대로 그린다) — 성공은 [cash] 를 준다 · 🆕 R459(미결 646) [configMismatch] = 승인 config 거부의
+/// 까닭이 «깐 앱의 설정이 다름 · 못 읽음»일 때의 글(`RuleChangeGateTexts.configMismatch` · 없음 = 승인을 받지 않음).
+String simToAutoCommitHeadline(
+  String? code, {
+  Map<String, int>? cash,
+  String? configMismatch,
+}) {
   if (code == null) {
     final Map<String, int> c = cash ?? const <String, int>{};
     final int total = c.values.fold(0, (int a, int b) => a + b);
@@ -333,6 +338,8 @@ String simToAutoCommitHeadline(String? code, {Map<String, int>? cash}) {
     kLeaseInvalidCode => '이 기기의 운영 권한을 확인할 수 없어 확정하지 않았습니다.',
     SimToAutoCommitCodes.leaseMismatch =>
       '전환을 시작한 기기나 주문 권한이 지금과 달라 확정하지 않았습니다. 처음부터 다시 진행해 주세요.',
+    SimToAutoCommitCodes.configNotApproved when configMismatch != null =>
+      '확정하지 않았습니다. $configMismatch',
     SimToAutoCommitCodes.configNotApproved =>
       '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다. 규칙 변경 화면에서 승인(대기 30일)을 받은 뒤 확정해 주세요.',
     _ => '아직 확정할 수 없습니다. 전환 단계를 확인해 주세요.',

@@ -259,16 +259,33 @@ void main() {
     });
   });
 
-  test('킬스위치 · 차단 플래그 = 안전 막힘(단계보다 먼저)', () {
-    for (final SimToAutoFacts f in <SimToAutoFacts>[
-      _facts(kill: true, golden: false),
-      _facts(flags: <String>['RECON_MISMATCH']),
+  test('킬스위치 · 차단 플래그 = 안전 막힘(단계보다 먼저) · 🔴 무엇이 걸렸는지 이름으로 말한다(미결 650)', () {
+    for (final (SimToAutoFacts f, String want) in <(SimToAutoFacts, String)>[
+      (_facts(kill: true, golden: false), '킬스위치가 켜져 있어 확정하지 않습니다'),
+      (
+        _facts(flags: <String>['RECON_MISMATCH']),
+        '주문 차단 표시 1개가 있어 확정하지 않습니다: 증권사 기록과 어긋납니다',
+      ),
+      (
+        _facts(flags: <String>['RECON_MISMATCH', 'RESUME_INCOMPLETE']),
+        '주문 차단 표시 2개가 있어 확정하지 않습니다: 증권사 기록과 어긋납니다 · 재개 점검이 끝나지 않았습니다',
+      ),
+      (
+        _facts(kill: true, flags: <String>['LEDGER_INTEGRITY']),
+        '킬스위치가 켜져 있고 주문 차단 표시 1개가 있어 확정하지 않습니다: 장부 점검이 필요합니다',
+      ),
     ]) {
       final SimToAutoReport r = _judge(f);
       expect(r.code, SimToAutoCodes.safetyBlock);
       expect(r.readyToCommit, isFalse);
-      expect(r.headline, '킬스위치나 주문 차단이 켜져 있어 확정하지 않습니다');
+      expect(r.headline, want);
     }
+  });
+
+  test('🔴 모르는 표시도 그대로 막는다 — 코드는 화면에 내지 않고 예외도 없다', () {
+    final SimToAutoReport r = _judge(_facts(flags: <String>['BRAND_NEW_FLAG']));
+    expect((r.code, r.readyToCommit), (SimToAutoCodes.safetyBlock, false));
+    expect(r.headline, '주문 차단 표시 1개가 있어 확정하지 않습니다: 이름을 모르는 표시');
   });
 
   group('커밋 창 막기(AE5 · 갈래 A 02-01 집행 · N = 2)', () {

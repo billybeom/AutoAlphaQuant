@@ -153,6 +153,12 @@ abstract final class SafetyLabels {
   static const String ruleChangeApprover = '승인자';
   static const String ruleChangeThirdParty = '제3자에게 알렸습니다';
 
+  /// 🆕 R459(미결 645) — 요청 취소 앞의 확인(같은 카드 안 · 기본 쪽 = 그대로 두기).
+  static const String ruleChangeCancelWarn =
+      '요청을 취소하면 되돌릴 수 없습니다. 다시 요청하면 30일을 처음부터 기다려야 합니다.';
+  static const String ruleChangeCancelKeep = '그대로 두기';
+  static const String ruleChangeCancelConfirm = '그래도 취소하기';
+
   // ── 🆕 M5-5 RECON 해제 폼(설계 13 §8 R189 · v1.26 K181 — 폼 입력 머리 · 확인 = 카드 정적 라벨) — 선택지 · 고지 · 결과 글자 = 엔진 ──
 
   /// 폼 여는 버튼(행 안 · 다시 누르면 닫힌다).
