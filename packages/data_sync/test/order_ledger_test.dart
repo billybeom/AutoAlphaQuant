@@ -236,6 +236,105 @@ void main() {
     );
   });
 
+  // 🆕 R457(G1-01) — WAL + synchronous NORMAL 은 커밋마다 디스크에 내리지 않는다: 주문을 낸 직후 전원이 나가면 그 주문의 행이 사라지고,
+  // 같은 날 다시 도는 회차가 같은 주문을 한 번 더 낸다. 그래서 «곧 보낸다»(SUBMITTING)는 증권사를 부르기 앞에 본 파일까지 내린다.
+  group('🆕 R457 SUBMITTING 은 증권사를 부르기 앞에 디스크에 굳는다', () {
+    // 본 파일만(`-wal` 없이) 베낀 사본에서 그 의도의 상태 — 전원이 나간 뒤 남는 것의 아래쪽 끝.
+    List<Object?> mainFileOnly(RunMode mode, String intentId, String tag) {
+      final String name = LedgerFile.of(mode).fileName;
+      final Directory copy = Directory('${dir.path}/$tag')..createSync();
+      File('${dir.path}/$name').copySync('${copy.path}/$name');
+      final Database main = sqlite3.open('${copy.path}/$name');
+      try {
+        return <Object?>[
+          for (final Row r in main.select(
+            'SELECT status FROM order_intents WHERE intent_id = ?',
+            <Object?>[intentId],
+          ))
+            r['status'],
+        ];
+      } finally {
+        main.close();
+      }
+    }
+
+    test('브로커 호출 순간 본 파일만 베낀 사본에 SUBMITTING 행이 있다', () async {
+      final OrderIntentDraft d = _draft();
+      final String id = intentIdFor(d.idempotencyKey);
+      final List<Object?> seen = <Object?>[];
+      final FakeOrderBroker broker = FakeOrderBroker(
+        onSubmit: (BrokerOrderRequest r) async =>
+            seen.add(mainFileOnly(RunMode.live, id, 'at_submit')),
+      );
+      final ExecutionOutcome o = await executeIntent(d, _ok, ctx(broker));
+      expect(o.status, ExecutionStatus.submitted);
+      expect(seen, <Object?>[
+        <Object?>['SUBMITTING'],
+      ]);
+    });
+
+    for (final RunMode mode in RunMode.values) {
+      test(
+        '${mode.wire} — 예약만으로는 본 파일에 없다(대조군) · markSubmitting 뒤에는 있다',
+        () async {
+          final Database file = mode == RunMode.live
+              ? db
+              : openLocalLedger(dir.path, mode, clock: () => _t0);
+          if (mode != RunMode.live) addTearDown(file.close);
+          final SqliteOrderLedger on = SqliteOrderLedger(
+            file,
+            mode: mode,
+            clock: clock,
+            kr: frozenExchangeCalendar(Market.kr),
+          );
+          final IntentRow r = IntentRow.fromDraft(
+            _draft(),
+            status: IntentStatus.reserved,
+            configHash: 'cfg-test',
+            execPolicy: ExecPolicy.execute,
+            operatingMode: OperatingMode.autoTrade,
+          );
+          expect(await on.insertIntent(r), isTrue);
+          expect(mainFileOnly(mode, r.intentId, 'reserved'), isEmpty);
+          await on.markSubmitting(r.intentId);
+          expect(mainFileOnly(mode, r.intentId, 'submitting'), <Object?>[
+            'SUBMITTING',
+          ]);
+        },
+      );
+    }
+
+    test('🔴 굳히지 못하면 보내지 않는다 — 제출 0 · 그 행은 SUBMITTING 으로 남아 다음 회차가 «접수 도중 멈춤»으로 잇는다 · 같은 주문을 다시 내지 않는다', () async {
+      db.execute('PRAGMA busy_timeout = 1');
+      // 다른 연결이 앞 시점을 읽는 중 — 체크포인트가 끝까지 내려가지 못한다.
+      final Database reader =
+          sqlite3.open('${dir.path}/${LedgerFile.of(RunMode.live).fileName}')
+            ..execute('BEGIN')
+            ..select('SELECT count(*) FROM order_intents');
+      addTearDown(reader.close);
+      final OrderIntentDraft d = _draft();
+      final String id = intentIdFor(d.idempotencyKey);
+      final FakeOrderBroker broker = FakeOrderBroker();
+      await expectLater(
+        executeIntent(d, _ok, ctx(broker)),
+        throwsA(
+          isA<StateError>().having(
+            (StateError e) => e.message,
+            'message',
+            contains('보내지 않는다'),
+          ),
+        ),
+      );
+      expect(broker.submitCount, 0);
+      expect(intentRow(db, id)['status'], 'SUBMITTING');
+      reader.execute('COMMIT');
+      expect(await ledger.submittingOn(_exec), <String>[id]);
+      final ExecutionOutcome again = await executeIntent(d, _ok, ctx(broker));
+      expect(again.status, ExecutionStatus.prevented);
+      expect(broker.submitCount, 0);
+    });
+  });
+
   group('순서기 주요 경로(SQLite 원장)', () {
     test('같은 결정 두 번 = PREVENTED · 행 1 · 제출 1', () async {
       final FakeOrderBroker broker = FakeOrderBroker();
