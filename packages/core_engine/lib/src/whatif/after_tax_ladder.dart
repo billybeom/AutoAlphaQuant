@@ -51,13 +51,10 @@ const String _comprehensiveNote =
 const String _honestNote = '주문 지연, 비용, 규칙을 지키지 못한 경우까지 반영해 추정치보다 낮습니다.';
 const String _referenceOnlyLabel = '검증용으로 계산해 둔 참고값입니다. 실제 계좌의 결과가 아닙니다.';
 
-/// 세후 사다리 한 갈래를 조립한다 — 층 순서 = `AfterTaxStepCodes` 사전 순서(C-30 ⓖ).
-AfterTaxLadder buildAfterTaxLadder(
-  AfterTaxFull full,
-  TaxLadderBranch branch, {
-  required AsOf asOf,
-  required String configHash,
-}) {
+/// 세후 사다리 한 갈래의 층 — 층 순서 = `AfterTaxStepCodes` 사전 순서(C-30 ⓖ).
+///
+/// 🆕 R456 — [buildAfterTaxLadder] 에서 떼어 냈다(핸드북 ⑥ 도 같은 글자를 쓴다 — 산식 · 반올림을 두 벌로 두지 않는다).
+List<AfterTaxStep> afterTaxStepsOf(AfterTaxFull full, TaxLadderBranch branch) {
   final AfterTaxBranch b =
       full.branches[branch] ??
       (throw ArgumentError.value(branch, 'branch', '세후 계산에 없는 갈래'));
@@ -103,10 +100,21 @@ AfterTaxLadder buildAfterTaxLadder(
       ),
     );
   }
+  return steps;
+}
+
+/// 세후 사다리 한 갈래를 조립한다(층 = [afterTaxStepsOf]).
+AfterTaxLadder buildAfterTaxLadder(
+  AfterTaxFull full,
+  TaxLadderBranch branch, {
+  required AsOf asOf,
+  required String configHash,
+}) {
+  final bool spec = branch == TaxLadderBranch.specPotTaxFree;
   return AfterTaxLadder(
     branch: branch,
     branchLabel: _branchLabels[branch]!,
-    steps: steps,
+    steps: afterTaxStepsOf(full, branch),
     honestExpectationLine: spec
         ? '현실적 기대치는 추정치보다 낮게 잡은 값입니다.'
         : '다른 경우를 가정해 비교한 값이며, 지금 계좌에서 나온 결과가 아닙니다.',
