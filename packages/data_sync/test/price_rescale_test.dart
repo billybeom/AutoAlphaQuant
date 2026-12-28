@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
+import 'package:crypto/crypto.dart';
 import 'package:data_sync/data_sync.dart';
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
@@ -18,6 +19,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
+
+import 'support/scale_broker.dart';
 
 class _Clock implements Clock {
   _Clock(this.t);
@@ -42,84 +45,13 @@ List<String> _sessions(String from, String to) => <String>[
 const String _split = '133690';
 const String _other = '411060';
 
-/// 증권사 흉내 — 원 종가 이력 + 배율이 바뀐 날들. 수정 종가 = 그날 뒤(그날 제외)의 배율을 모두 곱한 값(원 단위 반올림).
-class _Broker implements DailyQuoteFeed {
-  final Map<String, Map<String, double>> raw = <String, Map<String, double>>{};
-
-  /// 종목 → (그 배율이 처음 붙는 날, 그 앞 가격에 곱하는 수, 이 날부터 소급해 보여 준다).
-  final Map<String, List<(String, double, String)>> events =
-      <String, List<(String, double, String)>>{};
-
-  /// 응답에서 빼는 (종목 · 날).
-  final Set<(String, String)> hidden = <(String, String)>{};
-
-  /// 이 종목의 [n]번째 요청부터 죽는다.
-  final Map<String, int> dieAt = <String, int>{};
-
-  /// 이 종목의 [n]번째 요청은 배율이 바뀌기 전 값을 준다.
-  final Map<String, int> staleAt = <String, int>{};
-  final List<String> calls = <String>[];
-  double volume = 1000;
-  String today = '';
-
-  @override
-  MarketDataSource get source => MarketDataSource.kis;
-
-  @override
-  Future<QuoteFetch> daily({
-    required Market market,
-    required String symbol,
-    required QuoteKind kind,
-    PriceAdjust adjust = PriceAdjust.raw,
-    required String from,
-    required String to,
-  }) async {
-    calls.add('$symbol ${adjust.name} $from~$to');
-    final int nth = calls.where((String c) => c.startsWith('$symbol ')).length;
-    if (nth >= (dieAt[symbol] ?? 1 << 30)) {
-      throw const QuoteFeedDown('HTTP 503', attempts: 4);
-    }
-    double shown(String day, double close) {
-      if (adjust == PriceAdjust.raw || nth == staleAt[symbol]) return close;
-      double f = 1;
-      for (final (String first, double k, String seen)
-          in events[symbol] ?? const <(String, double, String)>[]) {
-        if (day.compareTo(first) < 0 && today.compareTo(seen) >= 0) f *= k;
-      }
-      return (close * f).roundToDouble();
-    }
-
-    return QuoteFetch(
-      bars: <QuoteBar>[
-        for (final MapEntry<String, double> e
-            in (raw[symbol] ?? const <String, double>{}).entries)
-          if (e.key.compareTo(from) >= 0 &&
-              e.key.compareTo(to) <= 0 &&
-              e.key.compareTo(today) <= 0 &&
-              !hidden.contains((symbol, e.key)))
-            QuoteBar(
-              date: e.key,
-              close: shown(e.key, e.value),
-              open: shown(e.key, e.value),
-              high: shown(e.key, e.value) + 1,
-              low: shown(e.key, e.value) - 1,
-              volume: volume,
-              tradeValue: volume * 7,
-            ),
-      ],
-      pageBodies: <String>['{"p":"$symbol ${adjust.name} $from $to"}'],
-      attempts: 1,
-    );
-  }
-}
-
 const String _seedAt = '2026-08-15T00:00:00.000Z';
 
 void main() {
   late Directory dir;
   late Database db;
   late _Clock clock;
-  late _Broker broker;
+  late ScaleBroker broker;
 
   // 이력 = 2025-05 ~ 2026-07-31(월말) · 분할 첫날 = 07-29(수).
   const String first = '2025-05-02';
@@ -161,7 +93,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('aaq_scale_');
     db = openLocalLedger(dir.path, RunMode.live);
     clock = _Clock(DateTime.utc(2026));
-    broker = _Broker();
+    broker = ScaleBroker();
   });
   tearDown(() {
     db.close();
@@ -466,8 +398,9 @@ void main() {
     });
   });
 
-  group('🔴 고치지 못하면 한 줄도 바꾸지 않고 멈춘다', () {
-    test('이력 다시 받기 실패 = 그날 행 없음 · 판정 멈춤 → 다음 회차가 고친다', () async {
+  // 🆕 R453(미결 623 ⓑ) — 전에는 새 날까지 버리고 멈췄다. 이제 옛 행은 그대로 두고 새 날의 원 종가는 남긴다(자세한 것 = `scale_guard_test`).
+  group('🔴 고치지 못하면 옛 행은 한 줄도 바꾸지 않는다', () {
+    test('이력 다시 받기 실패 = 새 날은 옛 눈금으로 덧붙인다 → 다음 회차가 고친다', () async {
       quotes(ratio: 0.2);
       at(before);
       await collect();
@@ -476,19 +409,22 @@ void main() {
       broker.calls.clear();
       broker.dieAt[_split] = 3; // 겹친 창 둘은 받고 이력에서 죽는다.
       final QuoteCollectResult r = await collect();
-      expect(r.failed, isTrue);
+      expect((r.failed, r.rescaled, r.write!.inserted), (false, 0, 3));
       expect(r.detail, endsWith('시도 6'));
-      expect(rows(), old);
-      expect(trend(), 1, reason: '옛 눈금끼리는 아직 맞다');
-      expect(gate(monthEnd).proceed, isFalse);
-      expect(gaps(), <String>['prices:$_split:$exDay:MISSING_ROW']);
+      expect(rows().take(old.length), old);
+      expect(rows().last.$3, broker.raw[_split]![monthEnd]);
+      expect((trend(), gate(monthEnd).proceed), (1, true));
+      expect(gaps(), isEmpty);
 
       broker.dieAt.clear();
-      expect((await collect()).rescaled, old.length);
+      final String next = _sessions(plusDays(monthEnd, 1), '2026-08-10').first;
+      broker.raw[_split]![next] = broker.raw[_split]![monthEnd]!;
+      at(next);
+      expect((await collect()).rescaled, rows().length - 1);
       expect((trend(), gate(monthEnd).proceed), (1, true));
     });
 
-    test('저장된 날이 빠진 응답 = 실패(두 눈금이 섞이지 않는다)', () async {
+    test('저장된 날이 빠진 이력 = 쓰지 않는다(두 눈금이 섞이지 않는다)', () async {
       quotes(ratio: 0.2);
       at(before);
       await collect();
@@ -496,32 +432,44 @@ void main() {
       at(monthEnd);
       broker.hidden.add((_split, days[days.length - 60]));
       final QuoteCollectResult r = await collect();
-      expect(r.failed, isTrue);
+      expect((r.rescaled, r.write!.inserted), (0, 3));
       expect(r.detail, contains(days[days.length - 60]));
-      expect(rows(), old);
-      expect(gate(monthEnd).proceed, isFalse);
+      expect(rows().take(old.length), old);
+      expect((trend(), gate(monthEnd).proceed), (1, true));
     });
 
-    test('겹친 날이 응답에 하나도 없으면 견줄 수 없다 → 이력을 물어 확인하고, 없으면 실패', () async {
-      quotes(ratio: 0.997); // 제한폭 안이라 겹친 날로만 알 수 있다.
-      at(before);
-      await collect();
-      final List<(String, double, double?, int)> old = rows();
-      at(monthEnd);
-      for (final String d in days.where(
-        (String d) => d.compareTo(overlap) >= 0 && d.compareTo(before) <= 0,
-      )) {
-        broker.hidden.add((_split, d));
-      }
-      final QuoteCollectResult r = await collect();
-      expect(r.failed, isTrue);
-      expect(rows(), old);
-      expect(gate(monthEnd).proceed, isFalse);
-      broker.hidden.clear();
-      expect((await collect()).rescaled, old.length);
-    });
+    test(
+      '겹친 날이 응답에 하나도 없으면 견줄 수 없다 → 이력을 물어 확인하고, 없으면 실패(원 종가만 남긴다)',
+      () async {
+        quotes(ratio: 0.997); // 제한폭 안이라 겹친 날로만 알 수 있다.
+        at(before);
+        await collect();
+        final List<(String, double, double?, int)> old = rows();
+        at(monthEnd);
+        for (final String d in days.where(
+          (String d) => d.compareTo(overlap) >= 0 && d.compareTo(before) <= 0,
+        )) {
+          broker.hidden.add((_split, d));
+        }
+        final QuoteCollectResult r = await collect();
+        expect(r.failed, isTrue);
+        expect(rows().take(old.length), old);
+        expect(
+          db.select(
+            'SELECT close_unadj FROM daily_prices WHERE symbol = ? AND trade_date = ?',
+            <Object?>[_split, monthEnd],
+          ).single['close_unadj'],
+          broker.raw[_split]![monthEnd],
+        );
+        expect(gate(monthEnd).proceed, isFalse);
+        broker.hidden.clear();
+        at(monthEnd, 21);
+        expect((await collect()).rescaled, old.length);
+        expect(gate(monthEnd).proceed, isTrue);
+      },
+    );
 
-    test('두 응답의 눈금이 서로 다르면 실패(한쪽이 옛 값을 준 것)', () async {
+    test('두 응답의 눈금이 서로 다르면 이력을 쓰지 않는다(한쪽이 옛 값을 준 것)', () async {
       quotes(ratio: 0.997);
       at(before);
       await collect();
@@ -529,10 +477,10 @@ void main() {
       at(monthEnd);
       broker.calls.clear();
       broker.staleAt[_split] = 3; // 겹친 창은 새 눈금 · 이력은 옛 눈금.
-      expect((await collect()).failed, isTrue);
-      expect(rows(), old);
-      broker.staleAt.clear();
-      expect((await collect()).rescaled, old.length);
+      final QuoteCollectResult r = await collect();
+      expect((r.rescaled, r.write!.inserted), (0, 3));
+      expect(rows().take(old.length), old);
+      expect((trend(), gate(monthEnd).proceed), (1, true));
     });
 
     test('쓰다가 끊김 = 통째로 되돌린다(옛 눈금 · 새 눈금이 섞이지 않는다)', () async {
@@ -794,11 +742,11 @@ void main() {
       expect(monthly()[_split]!.last, broker.raw[_split]![monthEnd]);
     });
 
-    test('🔴 이력을 못 받으면 계획 0 → 살아난 뒤 다시 돌리면 계획이 선다', () async {
+    test('🔴 새 날을 못 받으면 계획 0 → 살아난 뒤 다시 돌리면 계획이 선다', () async {
       quotes(ratio: 0.2);
       await until(before);
       broker.calls.clear();
-      broker.dieAt[_split] = 3;
+      broker.dieAt[_split] = 2; // 원 종가 요청부터 죽는다.
       await expectLater(
         job().run(const TradeDate(monthEnd)),
         throwsA(isA<MonthEndDataGapError>()),
@@ -845,6 +793,41 @@ void main() {
       expect(r.created, isTrue);
       expect(held(monthly()[_split]!), 1);
     });
+
+    test(
+      '🔵 R453 — 평소 달 · 제때 소급한 분배락 = 수집 · 기록 · 계획이 고치기 전과 글자까지 같다',
+      () async {
+        quotes(ratio: 0.997);
+        at(_sessions('2026-06-01', monthEnd).first);
+        for (final String day in _sessions('2026-06-01', monthEnd)) {
+          at(day);
+          for (final String s in p0sKrPlanSymbols()) {
+            await collect(s);
+          }
+        }
+        at('2026-08-03', 8);
+        expect((await job().run(const TradeDate(monthEnd))).created, isTrue);
+        final StringBuffer out = StringBuffer();
+        for (final String sql in <String>[
+          "SELECT * FROM daily_prices WHERE market = 'KR' AND symbol <> 'KQ11' ORDER BY symbol, trade_date",
+          "SELECT * FROM fetch_log WHERE request_kind = 'KR_DAILY' ORDER BY fetch_id",
+          'SELECT * FROM data_gap ORDER BY gap_id',
+          'SELECT * FROM plan_snapshot ORDER BY plan_id',
+          'SELECT * FROM rebalance_event ORDER BY event_id',
+        ]) {
+          for (final Row r in db.select(sql)) {
+            out.writeln(r.values);
+          }
+        }
+        out.writeln(broker.calls);
+        expect(out.length, greaterThan(100000));
+        // 고치기 전 코드(앱 main `396129f3` = 판 704)로 뜬 값.
+        expect(
+          sha256.convert(utf8.encode('$out')).toString().substring(0, 16),
+          'f5158d17f10a32be',
+        );
+      },
+    );
 
     test('이미 낸 계획은 바뀌지 않는다 — 그 뒤 분할로 이력이 새 눈금이 되어도 같은 행', () async {
       quotes();
