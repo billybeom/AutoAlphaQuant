@@ -56,6 +56,7 @@ import 'package:core_engine/core_engine.dart'
         judgeSimToAuto,
         kDeviceGoldenSuite,
         kLiveCashChangedHeadline,
+        kSimToAutoCommitUnknown,
         kSimToAutoWatchdogPrepareFailed,
         kSimToAutoWatchdogPrepareFailedHeadline,
         kstDateText,
@@ -490,7 +491,9 @@ class OperatorHandover {
     );
     // 🆕 리뷰 3차 H1-2(R261 · 미결 235 ⓑ) — 커밋 = 화면 상태가 닫힌 모의 원장으로 남는 전이 → 엔진 깨어남 한 번을 **기다린다**
     //    (끝나면 화면 상태 = 실전 원장 · 그래도 닫힌 모의 원장이면 비운다 — `wakeNow`) · 그 사이 명령이 sim 파일에 쓰지 않게.
-    if (r.committed) await _rt.wakeNow();
+    // 🆕 R457(미결 638 ⓒ) — «확인하지 못했습니다»(커밋 콜백이 던짐)로 돌아와도 실제로는 적혔을 수 있다 → 똑같이 깨워 기동 판정이
+    //    사실을 다시 읽게 한다(적혔으면 모의를 마저 닫고 화면 상태 = 실전 · 안 적혔으면 여느 깨어남과 같다 — 모의 그대로).
+    if (r.committed || r.code == kSimToAutoCommitUnknown) await _rt.wakeNow();
     return _done(id, r.committed ? null : r.code, r.headline);
   }
 
