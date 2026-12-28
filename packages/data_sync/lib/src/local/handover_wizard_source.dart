@@ -17,6 +17,7 @@ import 'package:core_engine/core_engine.dart'
         HandoverSessionRecord,
         LiveObservationConfig,
         ModeRowFacts,
+        RuleChangeGateTexts,
         SimLedgerFate,
         SimToAutoFacts,
         SimToAutoReport,
@@ -148,6 +149,7 @@ class SqliteHandoverWizardSource {
         ))
           r['flag_id'] as String,
       ],
+      configUnread: (_configHash ?? '').trim().isEmpty,
     );
   }
 
@@ -177,6 +179,12 @@ class SqliteHandoverWizardSource {
         ) ==
         null;
   }
+
+  /// 🆕 R459(미결 646) — 승인이 지금 설정에 맞지 않는 까닭 + 할 일(위저드 고지 · 확정 거부가 같이 쓴다 · 해당 없음 = null).
+  String? configMismatch() => RuleChangeGateTexts.configMismatch(
+    approvedHash: readSimToAutoCarry(_sim).approvedConfigHash,
+    currentHash: _configHash,
+  );
 
   /// 확정 뒤인가(실전 파일 RUN_MODE 행 있음) — 확정 세션 시각(없으면 null).
   HandoverCommitted? committed() {
@@ -214,6 +222,7 @@ class SqliteHandoverWizardSource {
       fate: f.fate,
       sessionId: s?.sessionId,
       configApproved: configApproved(),
+      configMismatch: configMismatch(),
       canAct: _canAct,
       observedAtUtc: _clock.nowUtc(),
       lockedLabel: _lockedLabel,

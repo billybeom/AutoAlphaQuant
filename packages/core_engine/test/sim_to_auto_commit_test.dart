@@ -489,6 +489,21 @@ void main() {
       simToAutoCommitHeadline(SimToAutoCommitCodes.configNotApproved),
       '지금 설정이 규칙 변경 승인을 받지 않아 확정하지 않았습니다. 규칙 변경 화면에서 승인(대기 30일)을 받은 뒤 확정해 주세요.',
     );
+    // 🔴 R459(미결 646) — 승인은 있는데 깐 앱의 설정이 다르거나 못 읽음 = 위저드 고지와 같은 글 · 다른 코드의 글은 그대로.
+    expect(
+      simToAutoCommitHeadline(
+        SimToAutoCommitCodes.configNotApproved,
+        configMismatch: RuleChangeGateTexts.mismatchApproved,
+      ),
+      '확정하지 않았습니다. ${RuleChangeGateTexts.mismatchApproved}',
+    );
+    expect(
+      simToAutoCommitHeadline(
+        SimToAutoCodes.cooling,
+        configMismatch: RuleChangeGateTexts.mismatchApproved,
+      ),
+      simToAutoCommitHeadline(SimToAutoCodes.cooling),
+    );
   });
 
   test('통과 — 5분 정각 조회 · 대응 밖 계좌의 보유는 보지 않는다 · 한 계좌만 현금', () {

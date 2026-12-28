@@ -1,7 +1,8 @@
 // M5-9 규칙 변경 게이트(설계 13 §8 R188) — 읽기 모델 = 계약 픽스처(`m5/rule_change_gate_*`).
 //
 // 🔴 화면은 받은 글자 · 차례 그대로 · 요청 = 후보 id 그대로 + 사람 글 원문 · 승인 = `approveLabel` 행만 · 취소 = 행의 `cancel`
-//    그대로 · 잠김 · 쓰기 주입 null = 동작 0 · 결과 = 엔진 글자 · 제출 실패 = 정적 문장 · 확인 대화 0.
+//    그대로(🆕 R459 · 미결 645 — 같은 카드 안에서 한 번 확인한 뒤) · 잠김 · 쓰기 주입 null = 동작 0 · 결과 = 엔진 글자 ·
+//    제출 실패 = 정적 문장 · 확인 대화 0.
 // 🔴 성공하면 행이 목록에서 빠진다(요청 = 후보 · 승인 · 취소 = 큐 행) → 시험 대역도 성공 뒤 행을 뺀다 · 결과 문장은 머리 아래에
 //    남는다(설계 13 §8 R283 · 미결 251).
 // 🔴 후보가 빠지면(잠김 아님) 요청 폼은 닫히고 다음에 열면 빈 칸이다 — 다시 선 후보 · 다른 후보에 옛 저널 글을 물려주지 않는다
@@ -184,11 +185,22 @@ Future<double> _scrollToCancel(WidgetTester t, String id) async {
   return _offset(t);
 }
 
+/// 취소 = 여는 버튼 → 확인 칸의 확정 버튼(두 번 · 미결 645).
 Future<void> _cancel(WidgetTester t, String id) async {
   await t.tap(find.byKey(Key('m59-cancel-$id')));
   await t.pump();
+  await t.ensureVisible(find.byKey(Key('m59-cancel-confirm-$id')));
+  await t.pump();
+  await t.tap(find.byKey(Key('m59-cancel-confirm-$id')));
+  await t.pump();
   await t.pump();
 }
+
+/// 취소 확인 칸이 열린 요청 id.
+List<String> _asking(List<String> ids) => <String>[
+  for (final String id in ids)
+    if (find.byKey(Key('m59-cancel-confirm-$id')).evaluate().isNotEmpty) id,
+];
 
 Future<void> _openRequest(WidgetTester t, String candidateId) async {
   await t.ensureVisible(find.byKey(Key('m59-req-open-$candidateId')));
@@ -410,19 +422,93 @@ void main() {
     expect(find.text('엔진 결과 RULE_CHANGE_APPROVE'), findsOneWidget);
   });
 
-  testWidgets('🔴 취소 — 행의 cancel 그대로(run id · args)', (WidgetTester t) async {
+  testWidgets('🔴 취소 — 확인 뒤 행의 cancel 그대로 한 번(run id · args) · 확인 칸은 닫힌다', (
+    WidgetTester t,
+  ) async {
     final _Actions actions = _Actions();
     final _Repo repo = await _pump(t, actions: actions);
     final RuleChangeGateVm vm = _vm('cooling');
     await _show(t, repo, vm);
     final RuleChangeQueueRow r = vm.rows.single;
-    await t.tap(find.byKey(Key('m59-cancel-${r.requestId}')));
-    await t.pump();
-    await t.pump();
+    await _cancel(t, r.requestId);
     expect(actions.runs, <(SafetyActionId, Map<String, String>)>[
       (r.cancel!.id, r.cancel!.args),
     ]);
     expect(find.byKey(Key('m59-result-${r.requestId}')), findsOneWidget);
+    expect(_asking(<String>[r.requestId]), isEmpty);
+  });
+
+  testWidgets('🔴 취소 한 번 누름 = 아무것도 보내지 않는다 — 잃는 것(30일 처음부터)을 말하고 묻는다(미결 645)', (
+    WidgetTester t,
+  ) async {
+    final _Actions actions = _Actions();
+    final _Repo repo = await _pump(t, actions: actions);
+    final RuleChangeGateVm vm = _vm('cooling');
+    await _show(t, repo, vm);
+    final String id = vm.rows.single.requestId;
+    final Finder warn = find.byKey(Key('m59-cancel-warn-$id'));
+    expect(warn, findsNothing);
+    await t.tap(find.byKey(Key('m59-cancel-$id')));
+    await t.pump();
+    await t.pump();
+    expect(actions.runs, isEmpty);
+    expect(t.widget<Text>(warn).data, contains('30일을 처음부터'));
+    // 기본 쪽 = «그대로 두기»(채운 버튼) · 확정 = 글자 버튼.
+    expect(
+      t.widget(find.byKey(Key('m59-cancel-keep-$id'))),
+      isA<FilledButton>(),
+    );
+    expect(
+      t.widget(find.byKey(Key('m59-cancel-confirm-$id'))),
+      isA<TextButton>(),
+    );
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('🔴 «그대로 두기» = 보내지 않고 닫는다 · 요청 행은 그대로', (WidgetTester t) async {
+    final _Actions actions = _Actions();
+    final _Repo repo = await _pump(t, actions: actions);
+    final RuleChangeGateVm vm = _vm('cooling');
+    await _show(t, repo, vm);
+    final String id = vm.rows.single.requestId;
+    await t.tap(find.byKey(Key('m59-cancel-$id')));
+    await t.pump();
+    await t.tap(find.byKey(Key('m59-cancel-keep-$id')));
+    await t.pump();
+    await t.pump();
+    expect(actions.runs, isEmpty);
+    expect(_asking(<String>[id]), isEmpty);
+    expect(_cards(t), <String>['m59-row-$id']);
+    expect(find.byKey(Key('m59-result-$id')), findsNothing);
+  });
+
+  testWidgets('🔴 취소 확인 칸과 승인 폼은 함께 열리지 않는다 · 확인 칸은 한 행에만', (
+    WidgetTester t,
+  ) async {
+    final _Repo repo = await _pump(t, actions: _Actions());
+    final RuleChangeGateVm vm = _vm('approvable');
+    await _show(t, repo, vm);
+    final String id = vm.rows.single.requestId;
+    final Finder form = find.byKey(const Key('m59-approve-submit'));
+    await t.tap(find.byKey(Key('m59-approve-open-$id')));
+    await t.pump();
+    expect(form, findsOneWidget);
+    await t.tap(find.byKey(Key('m59-cancel-$id')));
+    await t.pump();
+    expect(form, findsNothing);
+    expect(_asking(<String>[id]), <String>[id]);
+    await t.tap(find.byKey(Key('m59-approve-open-$id')));
+    await t.pump();
+    expect(form, findsOneWidget);
+    expect(_asking(<String>[id]), isEmpty);
+
+    const List<String> ids = <String>['RC-0', 'RC-1'];
+    await _show(t, repo, _queue(2));
+    for (final String one in ids) {
+      await t.tap(find.byKey(Key('m59-cancel-$one')));
+      await t.pump();
+      expect(_asking(ids), <String>[one]);
+    }
   });
 
   testWidgets('제출 자체 실패 = 정적 문장(접수증 아님)', (WidgetTester t) async {

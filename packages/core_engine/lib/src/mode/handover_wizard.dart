@@ -195,7 +195,8 @@ LinkAction? _link(SimToAutoStepResult s) {
 
 /// 🔴 M5-11 한 화면(207 ⓓ) — [report] = 지금 판정(`judgeSimToAuto`) · [trial] = 그 판정의 체험 입력 ·
 /// [fate] = S5 고름(아직 = null) · [sessionId] = 안 닫힌 simToAuto 세션(만료 포함 · 없음 = null — 화면은 읽지 않는다) ·
-/// [configApproved] = 지금 설정이 SAF-405 승인을 받았나(아니면 고지 한 줄) · [canAct] = 위저드 쓰기 창구가 있나 ·
+/// [configApproved] = 지금 설정이 SAF-405 승인을 받았나(아니면 고지 한 줄) · 🆕 R459 [configMismatch] = 받지 못한 까닭이
+/// «깐 앱의 설정이 다름 · 못 읽음»일 때의 글(`RuleChangeGateTexts.configMismatch` · 없음 = 첫 승인 고지) · [canAct] = 위저드 쓰기 창구가 있나 ·
 /// [lockedLabel] = 운영 등급 생체 축소(미결 169) · [committed] = 실전 파일에 확정 행이 있다(non-null ⇒ 확정 뒤 본문) ·
 /// [observedAtUtc] = 판정 시각(기기 시계 — 신선도 5분).
 HandoverWizardVm handoverWizardVmOf({
@@ -206,6 +207,7 @@ HandoverWizardVm handoverWizardVmOf({
   required bool configApproved,
   required bool canAct,
   required DateTime observedAtUtc,
+  String? configMismatch,
   String? lockedLabel,
   HandoverCommitted? committed,
 }) {
@@ -319,7 +321,9 @@ HandoverWizardVm handoverWizardVmOf({
     coolingText: showTimes ? HandoverWizardTexts.coolingEnds(coolEnd) : null,
     deadlineText: showTimes ? HandoverWizardTexts.deadline(deadline) : null,
     windowText: s7.state == GateState.pass ? report.window?.label : null,
-    noticeText: configApproved ? null : HandoverWizardTexts.configNotApproved,
+    noticeText: configApproved
+        ? null
+        : configMismatch ?? HandoverWizardTexts.configNotApproved,
     lockedLabel: lockedLabel,
     asOf: plan.asOf,
   );

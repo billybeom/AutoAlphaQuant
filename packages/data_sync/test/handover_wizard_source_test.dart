@@ -359,6 +359,70 @@ void main() {
     expect(src(current: 'other').configApproved(), isFalse);
     expect(src(noCurrent: true).configApproved(), isFalse);
     expect(src(current: '  ').configApproved(), isFalse);
+    // 🔴 R459(미결 646) — 승인은 있다 → «첫 승인을 먼저 요청하세요»가 아니라 진짜 까닭과 할 일.
+    for (final SqliteHandoverWizardSource s in <SqliteHandoverWizardSource>[
+      src(current: 'other'),
+      src(noCurrent: true),
+      src(current: '  '),
+    ]) {
+      final String? notice = s.wizard().noticeText;
+      expect(notice, isNot(HandoverWizardTexts.configNotApproved));
+      expect(notice, contains('승인받은 설정과 다르거나'));
+      expect(notice, contains('앱을 지우지 말고'));
+    }
+  });
+
+  test(
+    '🔴 승인 전에 지금 설정을 못 읽으면 = «승인을 요청한 설정과 다르거나»(미결 646) · 읽히면 첫 승인 고지 그대로',
+    () {
+      simStarted();
+      expect(
+        src(noCurrent: true).wizard().noticeText,
+        contains('승인을 요청한 설정과 다르거나'),
+      );
+      expect(src().wizard().noticeText, HandoverWizardTexts.configNotApproved);
+    },
+  );
+
+  // 🔴 R459(미결 650) — 거르는 규칙은 그대로다: `DST_WEEK` 만 빼고 선 표시는 모두 확정을 막는다(표식 셋 · `LEDGER_FIX` 포함).
+  test('🔴 표식 셋 · 정정 뮤텍스 = 지금도 확정을 막는다 — 이름으로 말한다', () {
+    simStarted();
+    for (final (String id, String name) in <(String, String)>[
+      (FlagIds.selfAuditDue, '분기 잔고 점검 기한이 다가옵니다'),
+      (FlagIds.selfAuditPatternUnverified, '잔고 점검에서 계속 차이가 0으로 나왔습니다'),
+      (FlagIds.adviceSelectiveExecution, '매수와 매도 안내를 따른 비율이 서로 다릅니다'),
+      (FlagIds.ledgerFix, '정정 진행 중: 기록이 바뀔 수 있습니다'),
+    ]) {
+      sim.execute('DELETE FROM trading_block');
+      sim.execute(
+        'INSERT INTO trading_block (flag_id, set_at, reason) VALUES (?, ?, ?)',
+        <Object?>[id, _iso(_t0), 'x'],
+      );
+      final HandoverWizardVm vm = src().wizard();
+      expect(vm.reasonCode, SimToAutoCodes.safetyBlock, reason: id);
+      expect(vm.headline, endsWith(': $name'));
+      expect(vm.headline, isNot(contains(id)));
+    }
+  });
+
+  test('🔴 자동 매매에서는 실사 예정 표식이 남아 있지 않는다 — 날마다 도는 점검이 내린다(확정을 막지 않는다)', () {
+    simStarted();
+    sim.execute(
+      'INSERT INTO trading_block (flag_id, set_at, reason) VALUES (?, ?, ?)',
+      <Object?>[
+        FlagIds.selfAuditDue,
+        _iso(_t0),
+        'aaq://ledger/self-report/2026-12/pension',
+      ],
+    );
+    expect(src().wizard().reasonCode, SimToAutoCodes.safetyBlock);
+    SqliteLedgerTrustSource(sim, clock: clock).refreshSelfAuditFor(
+      operatingMode: OperatingMode.autoTrade,
+      accounts: const <String>['general', 'pension'],
+      trustedNowUtc: _t0,
+      kr: _kr,
+    );
+    expect(src().wizard().reasonCode, isNot(SimToAutoCodes.safetyBlock));
   });
 
   test('🔴 확정 뒤(실전 RUN_MODE 행) = doneLabel · 확정 세션 시각 · 동작 0', () {

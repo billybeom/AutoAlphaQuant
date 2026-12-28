@@ -230,12 +230,8 @@ void main() {
       );
       final RuleChangeGateVm differs = _vm(approved: 'a1b2c3d4ffff', now: now);
       expect(
-        (differs.headline, differs.level, differs.emptyLabel),
-        (
-          RuleChangeGateTexts.headlineDiffers,
-          UiLevel.watch,
-          RuleChangeGateTexts.emptyDiffers,
-        ),
+        (differs.headline, differs.level),
+        (RuleChangeGateTexts.headlineDiffers, UiLevel.watch),
       );
       expect(differs.candidates, isEmpty);
       // 다른 지문의 열린 요청은 후보를 막지 않는다.
@@ -257,6 +253,92 @@ void main() {
         _hash,
       );
     });
+
+    // 🔴 R459(미결 646) — 지금 지문을 못 읽음(설정 판이 다름 · 내용 이상)은 «승인된 것과 같다»가 아니다.
+    test(
+      '🔴 승인됨 ∧ 지금 지문 못 읽음 ≠ «승인된 설정으로 작동 중» — 까닭과 할 일을 말한다(앱을 지우라고 하지 않는다)',
+      () {
+        for (final String? unread in <String?>[null, '', '  ']) {
+          final RuleChangeGateVm vm = _vm(
+            approved: _hash,
+            current: unread,
+            registered: false,
+            now: now,
+            trusted: now,
+          );
+          expect(vm.headline, isNot(RuleChangeGateTexts.headlineApproved));
+          expect(vm.level, UiLevel.watch);
+          expect(vm.emptyLabel, isNot(contains('승인되어 있습니다')));
+          expect(vm.emptyLabel, contains('승인받은 설정과 다르거나'));
+          expect(vm.emptyLabel, contains('앱을 지우지 말고'));
+          expect(vm.candidates, isEmpty);
+        }
+      },
+    );
+
+    test('🔴 지금 ≠ 승인 = 같은 까닭과 할 일', () {
+      final RuleChangeGateVm vm = _vm(approved: 'a1b2c3d4ffff', now: now);
+      expect(vm.headline, RuleChangeGateTexts.headlineDiffers);
+      expect(vm.emptyLabel, contains('승인받은 설정과 다르거나'));
+      expect(vm.emptyLabel, contains('앱을 지우지 말고'));
+    });
+
+    test(
+      '🔴 열린 요청 ∧ 지금 지문 못 읽음 = 까닭을 더 말할 뿐 — 머리 · 수준 · 승인 · 취소는 읽힐 때와 같다',
+      () {
+        for (final DateTime at in <DateTime>[
+          _requested.add(const Duration(days: 3)),
+          _requested.add(kRuleChangeCooling),
+        ]) {
+          RuleChangeGateVm of(String? current) => _vm(
+            current: current,
+            registered: current != null,
+            open: <RuleChangeGateItem>[_item()],
+            now: at,
+            trusted: at,
+          );
+          final RuleChangeGateVm ready = of(_hash);
+          final RuleChangeGateVm unread = of(null);
+          expect(ready.windowText, RuleChangeGateTexts.windowFirst);
+          expect(unread.windowText, contains('승인을 요청한 설정과 다르거나'));
+          expect(unread.windowText, contains('앱을 지우지 말고'));
+          expect(unread.windowText, contains('취소하지 않아도'));
+          expect(unread.windowText, endsWith(RuleChangeGateTexts.windowFirst));
+          expect(unread.copyWith(windowText: ready.windowText), ready);
+        }
+      },
+    );
+
+    test(
+      '🔴 까닭 · 할 일의 갈래(미결 646) — 승인됨 = 같지 않거나 못 읽음 · 승인 전 = 못 읽을 때만 · 글자 그대로',
+      () {
+        String? of(String? approved, String? current) =>
+            RuleChangeGateTexts.configMismatch(
+              approvedHash: approved,
+              currentHash: current,
+            );
+        expect(of(_hash, _hash), isNull);
+        expect(of(_hash, ' $_hash '), isNull);
+        for (final String? other in <String?>[null, '', '  ', 'other']) {
+          expect(of(_hash, other), RuleChangeGateTexts.mismatchApproved);
+        }
+        for (final String? none in <String?>[null, kNoApprovedConfig]) {
+          expect(of(none, _hash), isNull);
+          expect(of(none, null), RuleChangeGateTexts.mismatchRequested);
+          expect(of(none, ' '), RuleChangeGateTexts.mismatchRequested);
+        }
+        expect(
+          RuleChangeGateTexts.mismatchApproved,
+          '지금 깔린 앱의 설정이 승인받은 설정과 다르거나 설정을 읽지 못했습니다. '
+          '앱을 지우지 말고, 승인받은 설정이 그대로 든 새 버전을 지금 앱 위에 설치하세요.',
+        );
+        expect(
+          RuleChangeGateTexts.mismatchRequested,
+          '지금 깔린 앱의 설정이 승인을 요청한 설정과 다르거나 설정을 읽지 못했습니다. '
+          '앱을 지우지 말고, 요청한 설정이 그대로 든 새 버전을 지금 앱 위에 설치하세요. 요청은 취소하지 않아도 됩니다.',
+        );
+      },
+    );
 
     test('🔴 둘째 승인 — 12월 창 밖 · DD 락 = 승인 0 · BLOCKED(첫 승인 면제는 첫 승인뿐)', () {
       final RuleChangeGateItem second = _item(before: 'a1b2c3d4ffff');

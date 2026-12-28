@@ -57,14 +57,17 @@ void main() {
   SqliteRuleChangeStore store() =>
       SqliteRuleChangeStore(db, clock: clock, trusted: trusted);
 
-  SqliteRuleChangeGateSource src({String? current, bool canWrite = true}) =>
-      SqliteRuleChangeGateSource(
-        db,
-        clock: clock,
-        trusted: trusted,
-        currentConfigHash: current ?? hash,
-        canWrite: canWrite,
-      );
+  SqliteRuleChangeGateSource src({
+    String? current,
+    bool noCurrent = false,
+    bool canWrite = true,
+  }) => SqliteRuleChangeGateSource(
+    db,
+    clock: clock,
+    trusted: trusted,
+    currentConfigHash: noCurrent ? null : (current ?? hash),
+    canWrite: canWrite,
+  );
 
   RuleChangeResult ask({
     String cmd = 'cmd-1',
@@ -186,6 +189,43 @@ void main() {
       });
     },
   );
+
+  test('🔴 지금 지문을 못 읽어도(설정 판이 다름) 승인은 그대로 된다 — 다만 «승인된 설정으로 작동 중»이라고 하지 않는다(미결 646)', () {
+    ask();
+    final RuleChangeGateVm waiting = src(noCurrent: true).gate();
+    expect(waiting.headline, src().gate().headline);
+    expect(waiting.rows, src().gate().rows);
+    expect(waiting.windowText, contains('승인을 요청한 설정과 다르거나'));
+    trusted.at = _t0.add(const Duration(days: 30));
+    expect(src(noCurrent: true).gate().rows.single.approveLabel, isNotNull);
+    expect(
+      store()
+          .approve(
+            commandId: 'ap-1',
+            payloadDigest: 'd',
+            requestId: 'RC-JRC-1',
+            goldenChanged: false,
+            approver: '본인',
+            thirdPartyNotified: true,
+          )
+          .executed,
+      isTrue,
+    );
+    final RuleChangeGateVm same = src().gate();
+    expect(
+      (same.headline, same.level, same.emptyLabel),
+      ('승인된 설정으로 작동 중입니다', UiLevel.ok, '진행 중인 요청이 없습니다. 지금 설정은 승인되어 있습니다.'),
+    );
+    for (final RuleChangeGateVm vm in <RuleChangeGateVm>[
+      src(noCurrent: true).gate(),
+      src(current: 'other').gate(),
+    ]) {
+      expect(vm.headline, isNot(same.headline));
+      expect(vm.level, UiLevel.watch);
+      expect(vm.emptyLabel, contains('승인받은 설정과 다르거나'));
+      expect(vm.candidates, isEmpty);
+    }
+  });
 
   test('감시 표', () {
     expect(

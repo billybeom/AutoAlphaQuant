@@ -6,6 +6,8 @@
 // 🔴 후보 = 승인 config 0 ∧ 지금 config 등재 ∧ 그 config 의 열린 요청 0 → 1(유형 = 전략 규칙 · 전 = `NONE` · 후 = 지금 지문 —
 //    자기 신고 0 · K178) · 둘째 승인부터(승인 있음 ∧ 지금 ≠ 승인) = 다음 판(K179 · 후보 0 · 문장으로만 말한다).
 // 🔴 요청 · 승인 · 취소 = 쓰기 창구가 있고 잠김이 아닐 때만(잠김 ⇒ 0 · C-60 ⑦) · 신뢰 시각 모름 = 자리는 그대로 두고 결과 원문으로 거부(K176).
+// 🔴 🆕 R459(미결 646) — 지금 지문을 못 읽음(null · 빈 글자 = 깐 앱의 설정 판이 다름 · 내용 이상)은 «승인된 것과 같다»가 아니다:
+//    까닭 + 할 일을 말한다([RuleChangeGateTexts.configMismatch] — 위저드 고지 · 확정 거부와 한 글). 글만 — 승인 · 취소 · 후보 판정 0줄.
 // 🔵 엔진 글자(미결 203 결) = 계약 표본이 제안한 문장(«(합성)» 표지 뗌 · 발주자 위임 — 권고대로).
 
 import 'package:domain_contracts/domain_contracts.dart'
@@ -50,6 +52,33 @@ abstract final class RuleChangeGateTexts {
   static const String headlineDiffers =
       '지금 설정이 승인된 설정과 다릅니다. 두 번째 승인부터는 다음 앱 버전에서 할 수 있습니다.';
 
+  /// 🆕 R459 머리 — 승인은 있는데 지금 설정을 못 읽었다.
+  static const String headlineUnread = '지금 설정이 승인된 설정과 같은지 확인하지 못했습니다';
+
+  /// 🆕 R459 까닭 + 할 일 — 승인받은 설정과 다르거나 못 읽음.
+  /// 🔴 «옛 판을 다시 깐다»고 하지 않는다 — 판 번호 = 커밋 수(R332)라 낮은 판은 덮어 깔리지 않고, 앱을 지우면 원장이 사라진다.
+  static const String mismatchApproved =
+      '지금 깔린 앱의 설정이 승인받은 설정과 다르거나 설정을 읽지 못했습니다. '
+      '앱을 지우지 말고, 승인받은 설정이 그대로 든 새 버전을 지금 앱 위에 설치하세요.';
+
+  /// 🆕 R459 까닭 + 할 일 — 아직 승인 전(요청만 있음).
+  static const String mismatchRequested =
+      '지금 깔린 앱의 설정이 승인을 요청한 설정과 다르거나 설정을 읽지 못했습니다. '
+      '앱을 지우지 말고, 요청한 설정이 그대로 든 새 버전을 지금 앱 위에 설치하세요. 요청은 취소하지 않아도 됩니다.';
+
+  /// 🆕 R459(미결 646) 지금 설정이 승인에 맞지 않는 까닭 + 할 일(글뿐 · 판정 아님) — 맞음 · 승인 전이고 읽힘 = null.
+  /// [approvedHash] = 승인된 지문(없음 = null 또는 `NONE`) · [currentHash] = 지금 지문(못 읽음 = null 또는 빈 글자).
+  static String? configMismatch({
+    required String? approvedHash,
+    required String? currentHash,
+  }) {
+    final String cur = currentHash?.trim() ?? '';
+    if (approvedHash == null || isFirstApproval(approvedHash)) {
+      return cur.isEmpty ? mismatchRequested : null;
+    }
+    return cur == approvedHash ? null : mismatchApproved;
+  }
+
   /// 창 — 첫 승인.
   static const String windowFirst =
       '첫 승인은 12월이 아니어도 요청할 수 있습니다. 대신 30일은 똑같이 기다려야 합니다.';
@@ -60,8 +89,8 @@ abstract final class RuleChangeGateTexts {
   /// 빈 문장 — 지금 설정 0.
   static const String emptyNoConfig = '요청할 설정이 없습니다. 모의투자를 시작하면 여기에 설정이 나타납니다.';
 
-  /// 빈 문장 — 지금 ≠ 승인.
-  static const String emptyDiffers = '진행 중인 요청이 없습니다. 지금 설정은 아직 승인되지 않았습니다.';
+  /// 빈 문장 — 지금 ≠ 승인 · 🆕 R459 지금을 못 읽음(+ 까닭과 할 일).
+  static const String emptyDiffers = '진행 중인 요청이 없습니다. $mismatchApproved';
 
   /// 후보 이름 · 요청 버튼 · 고지.
   static const String candidateLabel = '지금 쓰는 설정: 첫 승인';
@@ -275,9 +304,13 @@ RuleChangeGateVm ruleChangeGateVmOf({
     (RuleChangeQueueRow r) =>
         r.stateLabel == RuleChangeGateTexts.stateApprovable,
   );
-  final String? cur = currentHash?.trim();
-  final bool differs =
-      !first && cur != null && cur.isNotEmpty && cur != approvedHash;
+  // 🔴 R459(미결 646) — 못 읽음(unread) ≠ 같음 · 다름(differs) = 둘 다 까닭과 할 일을 말한다.
+  final bool unread = (currentHash?.trim() ?? '').isEmpty;
+  final String? mismatch = RuleChangeGateTexts.configMismatch(
+    approvedHash: approvedHash,
+    currentHash: currentHash,
+  );
+  final bool differs = !first && mismatch != null;
   final (String headline, UiLevel level) = rows.isNotEmpty
       ? (anyApprovable
             ? (RuleChangeGateTexts.headlineApprovable, UiLevel.act)
@@ -287,12 +320,21 @@ RuleChangeGateVm ruleChangeGateVmOf({
       : first
       ? (RuleChangeGateTexts.headlineNoConfig, UiLevel.info)
       : differs
-      ? (RuleChangeGateTexts.headlineDiffers, UiLevel.watch)
+      ? (
+          unread
+              ? RuleChangeGateTexts.headlineUnread
+              : RuleChangeGateTexts.headlineDiffers,
+          UiLevel.watch,
+        )
       : (RuleChangeGateTexts.headlineApproved, UiLevel.ok);
   return RuleChangeGateVm(
     headline: headline,
     level: level,
-    windowText: first ? RuleChangeGateTexts.windowFirst : null,
+    windowText: _windowText(
+      first: first,
+      // 열린 요청이 있는데 지금 설정을 못 읽는다 — 요청을 잘못 취소하지 않게 까닭부터.
+      mismatch: rows.isNotEmpty && unread ? mismatch : null,
+    ),
     candidates: <RuleChangeCandidateRow>[
       if (cand != null && act)
         RuleChangeCandidateRow(
@@ -315,6 +357,13 @@ RuleChangeGateVm ruleChangeGateVmOf({
     lockedLabel: lockedLabel,
     asOf: ruleChangeGateAsOf(nowUtc),
   );
+}
+
+/// 창 글자 — 🆕 R459 까닭([mismatch] · 있으면 먼저) + 첫 승인의 창 문장.
+String? _windowText({required bool first, required String? mismatch}) {
+  final String? window = first ? RuleChangeGateTexts.windowFirst : null;
+  if (mismatch == null) return window;
+  return window == null ? mismatch : '$mismatch\n\n$window';
 }
 
 /// 결과 글자(표본 제안 문장) — (수준, 문장).

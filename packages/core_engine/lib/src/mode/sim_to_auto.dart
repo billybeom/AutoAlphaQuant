@@ -24,7 +24,7 @@ import '../calendar/next_rebalance.dart' show nextRegularExecutionSession;
 import '../ops/ledger_views.dart' show kstDateText, kstMinuteText;
 import '../sim/sim_opening.dart' show kP0sSeedStrategies;
 import '../sim/sim_trial.dart' show SimTrialReport;
-import 'live_observation.dart' show LiveObservationConfig;
+import 'live_observation.dart' show LiveObservationConfig, blockingFlagNames;
 
 /// 냉각 — 생체 확인(세션 열림) 뒤 기다리는 시간(05 :585 · 건너뛰기 0).
 const Duration kHandoverCooling = Duration(hours: 24);
@@ -145,6 +145,7 @@ class SimToAutoFacts {
     required this.sessionOpenedAtUtc,
     required this.killSwitchActive,
     required this.blockingFlags,
+    this.configUnread = false,
   });
 
   /// 신뢰 시각(없으면 null — 냉각 · 기한 · 커밋 창을 판정하지 않는다).
@@ -182,6 +183,9 @@ class SimToAutoFacts {
 
   /// 주문 차단 플래그(`DST_WEEK` 제외).
   final List<String> blockingFlags;
+
+  /// 🆕 R459(미결 646) — 지금 설정을 못 읽었나(계좌 대응이 비어 온 까닭 — 글만 가른다 · S4 막힘 · 코드는 그대로).
+  final bool configUnread;
 }
 
 /// 단계 1줄.
@@ -330,6 +334,14 @@ SimToAutoStepResult _port(
   null => SimToAutoStepResult(s, GateState.unknown, '아직 확인 전'),
 };
 
+/// 🆕 R459(미결 650) — 안전 막힘 머리: 킬스위치와 차단 표시를 가르고, 걸린 표시를 이름으로 말한다.
+String _safetyHeadline(SimToAutoFacts f) {
+  if (f.blockingFlags.isEmpty) return '킬스위치가 켜져 있어 확정하지 않습니다';
+  final String kill = f.killSwitchActive ? '킬스위치가 켜져 있고 ' : '';
+  return '$kill주문 차단 표시 ${f.blockingFlags.length}개가 있어 확정하지 않습니다: '
+      '${blockingFlagNames(f.blockingFlags)}';
+}
+
 /// simToAuto 판정(AE2~AE5).
 SimToAutoReport judgeSimToAuto(
   SimToAutoFacts f, {
@@ -395,7 +407,9 @@ SimToAutoReport judgeSimToAuto(
       : SimToAutoStepResult(
           SimToAutoStep.accounts,
           GateState.block,
-          '계좌가 없는 전략: ${unmapped.join(' · ')}',
+          f.configUnread
+              ? '지금 설정을 읽지 못해 계좌 연결을 확인하지 못했습니다'
+              : '계좌가 없는 전략: ${unmapped.join(' · ')}',
           SimToAutoCodes.accountUnmapped,
         );
   final SimToAutoStepResult s5 = switch (f.fate) {
@@ -499,7 +513,7 @@ SimToAutoReport judgeSimToAuto(
   final String headline = code == null
       ? '확정할 수 있습니다. 확정하면 먼저 주문 없이 실전 계좌를 관찰합니다.'
       : code == SimToAutoCodes.safetyBlock
-      ? '킬스위치나 주문 차단이 켜져 있어 확정하지 않습니다'
+      ? _safetyHeadline(f)
       : code == SimToAutoCodes.commitWindow
       ? window!.label
       : firstOpen != null
