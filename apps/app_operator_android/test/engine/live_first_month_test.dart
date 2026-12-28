@@ -152,6 +152,15 @@ class _Market implements DailyQuoteFeed {
   /// 🆕 R452(미결 583 ⓑ) — 주문 직전 현재가의 호가 단위 칸이 비는 종목(종목 → [시작, 끝) KST 날짜). 시세 · 종가는 그대로다.
   final Map<String, (String, String)> hole = <String, (String, String)>{};
 
+  /// 🆕 R451 — 이 날부터의 미국 종가가 이때 뒤에야 나온다(월말 국면을 셈하지 못해 계획이 서지 않는다).
+  (String, DateTime)? usLate;
+
+  bool _notYet(Market market, String day) => switch (usLate) {
+    (final String from, final DateTime at) when market == Market.us =>
+      day.compareTo(from) >= 0 && _clock.nowUtc().isBefore(at),
+    _ => false,
+  };
+
   static int _weekdays(String from, String to) => _days(
     _day(from),
     _day(to),
@@ -210,7 +219,9 @@ class _Market implements DailyQuoteFeed {
 
     final List<QuoteBar> bars = _days(_day(from), _day(to))
         .where((DateTime d) => cal.isSession(TradeDate(_iso(d))) && closed(d))
-        .map((DateTime d) => barOf(_iso(d)))
+        .map(_iso)
+        .where((String day) => !_notYet(market, day))
+        .map(barOf)
         .toList();
     return QuoteFetch(
       bars: bars,
@@ -2307,6 +2318,63 @@ void main() {
       await p._pending;
       await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
       expect(p.kis.orderHits, isEmpty);
+    }, timeout: Timeout.none);
+
+    /// 2월 내내 시세가 비어 02-26 에야 낸 연금 주식 6주가 실효된 폰(03-02 의 이월 몫) — 3월 계획은 그날 09:20 뒤에야 설 수 있다.
+    Future<_Phone> carrying() async {
+      final _Phone p = await launched();
+      p.market.hole['133690'] = ('2027-02-01', '2027-02-26');
+      p.kis.cap = (_KisOrder o) => o.symbol == '133690' ? 0 : o.qty;
+      await p.alarmsUntil(kst(2027, 2, 26, 21, 0));
+      p.kis.cap = (_KisOrder o) => o.qty;
+      p.market.usLate = ('2027-02-26', kst(2027, 3, 2, 9, 20));
+      return p;
+    }
+
+    List<String> marchOf(_Phone p) =>
+        p.kis.booked.where((String b) => b.compareTo('2027-03') >= 0).toList();
+
+    void thirteen(_Phone p) {
+      expect(p.holdings(), <String, int>{
+        'general 0085P0': 630,
+        'general 411060': 32,
+        'pension 411060': 20,
+        'pension 133690': 13, // 계획이 08:00 에 섰을 때와 같다(이월 몫 6 + 나머지 7)
+      });
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+    }
+
+    test(
+      '🔴 09:10 에 이월 주문이 나간 날에는 뒤늦게 계획을 세우지 않는다(그 몫을 또 산다) → 다음 날 세운다',
+      () async {
+        final _Phone p = await carrying();
+        await p.alarmsUntil(kst(2027, 3, 2, 21, 0));
+        expect(marchOf(p), <String>['2027-03-02 pension 133690 BUY 6 163295']);
+        await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+        expect(marchOf(p), <String>[
+          '2027-03-02 pension 133690 BUY 6 163295',
+          '2027-03-03 general 0085P0 BUY 1 10810',
+          '2027-03-03 pension 133690 BUY 7 162215',
+          '2027-03-03 pension 411060 BUY 10 27030',
+        ]);
+        thirteen(p);
+      },
+      timeout: Timeout.none,
+    );
+
+    test('이월 주문이 그새 다 체결돼 장부에 적혔으면 09:30 에 나머지만 산다', () async {
+      final _Phone p = await carrying();
+      p.kis.fillAfter = Duration.zero;
+      await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+      expect(marchOf(p), <String>[
+        '2027-03-02 general 0085P0 BUY 1 10880',
+        '2027-03-02 pension 133690 BUY 6 163295',
+        '2027-03-02 pension 133690 BUY 7 163295',
+        '2027-03-02 pension 411060 BUY 10 27215',
+      ]);
+      thirteen(p);
     }, timeout: Timeout.none);
 
     test('🔴 계획이 08:00 에 선 날 · 낼 것이 없는 날 = 깨어남이 하나도 늘지 않는다', () async {

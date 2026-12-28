@@ -30,10 +30,20 @@ String _fixtureText(String name) => File('test/fixtures/kis/orders/$name')
       (Match m) => m.group(1)!.padLeft(5, '0'),
     );
 
-/// 취소 실측(실험 7) 응답에서 원주문 [odno] 의 칸만 [change] 로 바꾼 것(null = 칸 없음).
-Map<String, Object?> _withOrder(String odno, Map<String, Object?> change) {
+/// 취소 실측(실험 7) 응답에서 원주문 [odno] 의 칸만 [change] 로 바꾼 것(null = 칸 없음) · [cancelRow] 가 거짓이면 «매수취소» 줄을 뺀다.
+Map<String, Object?> _withOrder(
+  String odno,
+  Map<String, Object?> change, {
+  bool cancelRow = true,
+}) {
   final Map<String, Object?> page = _fixture('open_ccld_after_e7.json');
-  final Map<String, Object?> row = (page['output1']! as List<Object?>)
+  final List<Object?> rows = page['output1']! as List<Object?>;
+  if (!cancelRow) {
+    rows.removeWhere(
+      (Object? r) => (r! as Map<String, Object?>)['orgn_odno'] == odno,
+    );
+  }
+  final Map<String, Object?> row = rows
       .cast<Map<String, Object?>>()
       .singleWhere((Map<String, Object?> r) => r['odno'] == odno);
   row
@@ -671,19 +681,29 @@ void main() {
     test(
       '🔴 남은 수량이 0 인 주문은 취소를 보내지 않는다 = ORDER_ALREADY_DONE(미결 622)',
       () async {
-        for (final Map<String, Object?> done in <Map<String, Object?>>[
-          // 다 체결.
-          <String, Object?>{'tot_ccld_qty': '1', 'cncl_cfrm_qty': '0'},
-          // 이미 취소(픽스처 그대로).
-          <String, Object?>{},
-          // 거절.
-          <String, Object?>{'rjct_qty': '1', 'cncl_cfrm_qty': '0'},
-          <String, Object?>{'rmn_qty': '0000000000'},
-        ]) {
+        for (final (Map<String, Object?> done, bool cancelRow)
+            in <(Map<String, Object?>, bool)>[
+              // 다 체결.
+              (
+                <String, Object?>{'tot_ccld_qty': '1', 'cncl_cfrm_qty': '0'},
+                false,
+              ),
+              (
+                <String, Object?>{'tot_ccld_qty': '1', 'cncl_cfrm_qty': ''},
+                false,
+              ),
+              // 이미 취소(픽스처 그대로) · 확인 수량만 · 취소 줄만.
+              (<String, Object?>{}, true),
+              (<String, Object?>{'cncl_cfrm_qty': '1'}, false),
+              (<String, Object?>{'cncl_cfrm_qty': ''}, true),
+              // 거절.
+              (<String, Object?>{'rjct_qty': '1', 'cncl_cfrm_qty': '0'}, false),
+              (<String, Object?>{'rmn_qty': '0000000000'}, true),
+            ]) {
           final _Rig rig = _Rig(
             (http.Request r, int i) async => throw StateError('취소가 나가면 안 된다'),
             get: (http.Request r, int i) async =>
-                _json(_withOrder('0000000005', done)),
+                _json(_withOrder('0000000005', done, cancelRow: cancelRow)),
           );
           expect(
             await rig.broker.cancel('2026-10-29:0000000005'),
@@ -727,6 +747,59 @@ void main() {
           reason: '$open',
         );
         expect(rig.posts, hasLength(1));
+      }
+    });
+
+    // 🆕 R451 — 사람이 증권사 앱에서 정정하면 수량이 새 번호로 옮겨 가 원주문의 잔여가 0 이 된다. 그 주문은 아직 살아 있다.
+    test('🔴 남은 수량이 0 이어도 왜 0 인지 모르면 취소를 보낸다 — 정정한 주문 · 셈이 안 맞는 줄', () async {
+      final Map<String, Object?> page = _withOrder(
+        '0000000005',
+        <String, Object?>{
+          'ord_qty': '10',
+          'tot_ccld_qty': '3',
+          'rmn_qty': '0',
+          'cncl_cfrm_qty': '0',
+        },
+        cancelRow: false,
+      );
+      final List<Object?> rows = page['output1']! as List<Object?>;
+      final Map<String, Object?> original = rows
+          .cast<Map<String, Object?>>()
+          .singleWhere((Map<String, Object?> r) => r['odno'] == '0000000005');
+      final Map<String, Object?> revised = <String, Object?>{
+        ...original,
+        'odno': '0000000009',
+        'orgn_odno': '0000000005',
+        'ord_qty': '7',
+        'tot_ccld_qty': '0',
+        'rmn_qty': '7',
+      };
+      for (final (String why, List<Object?> sent) in <(String, List<Object?>)>[
+        ('셈이 안 맞는다', rows),
+        ('정정 줄이 있다', <Object?>[...rows, revised]),
+        (
+          '정정 줄이 있고 원주문에는 취소 확인으로 적혀 왔다',
+          <Object?>[
+            for (final Object? r in rows)
+              identical(r, original)
+                  ? <String, Object?>{...original, 'cncl_cfrm_qty': '7'}
+                  : r,
+            revised,
+          ],
+        ),
+      ]) {
+        final _Rig rig = _Rig(
+          (http.Request r, int i) async =>
+              _json(_fixture('open_cancel_e7-1.json')),
+          get: (http.Request r, int i) async =>
+              _json(<String, Object?>{...page, 'output1': sent}),
+        );
+        expect(
+          await rig.broker.cancel('2026-10-29:0000000005'),
+          isA<BrokerAccepted>(),
+          reason: why,
+        );
+        expect(rig.posts, hasLength(1), reason: why);
       }
     });
 

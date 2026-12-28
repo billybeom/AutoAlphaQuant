@@ -187,14 +187,8 @@ int _cancelledQty(
   return told ?? max(0, open - remainingQty);
 }
 
-/// 🆕 R442 — 일별주문체결조회의 행 전부 → [KisFillRow]. 🔴 이어받은 쪽까지 다 모아 부른다(원주문과 취소 행이 다른 쪽에 올 수 있다).
-///
-/// [dayOver] = 그 주문일의 일 마감 확인 시각이 지났는가 — 비거나 0 인 취소 확인 수량은 그 뒤에만 취소 행으로 읽는다.
-List<KisFillRow> parseKisFillRows(
-  List<Map<String, Object?>> rows, {
-  required bool dayOver,
-}) {
-  // 원주문 번호 → 거절되지 않은 취소 행의 수량 합.
+/// 원주문 번호 → 거절되지 않은 취소 행의 수량 합.
+Map<String, int> _byCancelRows(List<Map<String, Object?>> rows) {
   final Map<String, int> cancels = <String, int>{};
   for (final Map<String, Object?> r in rows) {
     if (!_isCancelRow(r)) continue;
@@ -205,6 +199,44 @@ List<KisFillRow> parseKisFillRows(
     cancels[original] =
         (cancels[original] ?? 0) + (asked == 0 ? _wholeOrder : asked - refused);
   }
+  return cancels;
+}
+
+/// 🆕 미결 622(R451) — [original](번호 [odno])이 이미 끝난 주문인가: 남은 수량이 0 이고, 주문한 수량이 체결 · 거절 · 취소로 다 설명된다.
+///
+/// 🔴 잔여 0 만으로는 모른다 — 증권사 앱에서 정정하면 수량이 새 번호의 행(`orgn_odno` = 이 주문)으로 옮겨 가 살아 있을 수 있다(🟡 실측 전).
+/// 모르면 false = 취소를 보낸다(살아 있는 주문을 말없이 지나치는 쪽보다 한 번 거절당하는 쪽이 안전하다).
+bool _alreadyDone(
+  Map<String, Object?> original,
+  String odno,
+  List<Map<String, Object?>> rows,
+) {
+  final int? asked = _count(original, 'ord_qty');
+  final int? filled = _count(original, 'tot_ccld_qty');
+  if (_count(original, 'rmn_qty') != 0 || asked == null || filled == null) {
+    return false;
+  }
+  if (rows.any(
+    (Map<String, Object?> r) =>
+        !_isCancelRow(r) && kisOdno(_field(r, 'orgn_odno') ?? '') == odno,
+  )) {
+    return false;
+  }
+  final int cancelled = max(
+    _count(original, 'cncl_cfrm_qty') ?? 0,
+    _byCancelRows(rows)[odno] ?? 0,
+  );
+  return filled + (_count(original, 'rjct_qty') ?? 0) + cancelled >= asked;
+}
+
+/// 🆕 R442 — 일별주문체결조회의 행 전부 → [KisFillRow]. 🔴 이어받은 쪽까지 다 모아 부른다(원주문과 취소 행이 다른 쪽에 올 수 있다).
+///
+/// [dayOver] = 그 주문일의 일 마감 확인 시각이 지났는가 — 비거나 0 인 취소 확인 수량은 그 뒤에만 취소 행으로 읽는다.
+List<KisFillRow> parseKisFillRows(
+  List<Map<String, Object?>> rows, {
+  required bool dayOver,
+}) {
+  final Map<String, int> cancels = _byCancelRows(rows);
   return <KisFillRow>[
     for (final Map<String, Object?> r in rows)
       parseKisFillRow(
@@ -432,8 +464,9 @@ final class KisOrderBroker implements AccountBroker {
     final TradeDate date = TradeDate(brokerOrderNo.substring(0, colon));
     final String odno = kisOdno(brokerOrderNo.substring(colon + 1));
     // 지점 번호는 그날 체결조회의 원주문 행에서 찾는다(R37 Y5). 🔴 온 그대로 읽는다 — 취소에 쓰지 않는 칸이 비었다고 취소를 못 보내면 안 된다.
+    final List<Map<String, Object?>> rows = await _dailyRows(date);
     Map<String, Object?>? original;
-    for (final Map<String, Object?> r in await _dailyRows(date)) {
+    for (final Map<String, Object?> r in rows) {
       if (!_isCancelRow(r) && kisOdno(_field(r, 'odno') ?? '') == odno) {
         original = r;
       }
@@ -447,10 +480,10 @@ final class KisOrderBroker implements AccountBroker {
         message: '체결조회에 그 원주문이 없다 — 취소를 보내지 않았다',
       );
     }
-    if (_count(original, 'rmn_qty') == 0) {
+    if (_alreadyDone(original, odno, rows)) {
       return const BrokerRejected(
         code: kOrderAlreadyDone,
-        message: '체결조회의 남은 수량이 0 이다 — 취소를 보내지 않았다',
+        message: '체결조회에서 이미 끝난 주문이다(남은 수량 0) — 취소를 보내지 않았다',
         notSent: true,
       );
     }
