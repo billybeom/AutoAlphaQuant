@@ -108,7 +108,7 @@ void main() {
   });
 
   group('실패한 회차를 그날 다시 하는 시각(미결 576)', () {
-    test('주문 잡만 09:30 · 10:30 — 예정 시각 뒤 · 발주 상한 앞', () {
+    test('주문 잡 09:30 · 10:30 · 평가 잡 21:30 · 22:30 둘뿐 — 예정 시각 뒤 · 늦은 끝 앞', () {
       expect(
         <String, List<Duration>>{
           for (final JobSpec s in kJobTable)
@@ -119,11 +119,20 @@ void main() {
             Duration(hours: 9, minutes: 30),
             Duration(hours: 10, minutes: 30),
           ],
+          // 🆕 미결 634(R457) — 저녁 평가도 그날 다시 한다.
+          'equity_snapshot': const <Duration>[
+            Duration(hours: 21, minutes: 30),
+            Duration(hours: 22, minutes: 30),
+          ],
         },
       );
       for (final Duration t in _s('kr_order').retryKst) {
         expect(t, greaterThan(_s('kr_order').kstTime));
         expect(t, lessThan(kKrOrderCutoffKst));
+      }
+      for (final Duration t in _s('equity_snapshot').retryKst) {
+        expect(t, greaterThan(_s('equity_snapshot').kstTime));
+        expect(t, lessThan(_s('equity_snapshot').lateUntilKst!));
       }
     });
 
