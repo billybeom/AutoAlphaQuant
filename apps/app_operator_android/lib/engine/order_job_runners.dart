@@ -72,7 +72,8 @@ class OrderJobCommandsUnconfirmed implements Exception {
   final String job;
 
   @override
-  String toString() => 'OrderJobCommandsUnconfirmed: $job — 뷰어 명령 확인 못 함';
+  String toString() =>
+      'OrderJobCommandsUnconfirmed: 뷰어에서 보낸 명령이 있는지 확인하지 못했습니다.';
 }
 
 /// 명령 확인을 앞세우는 주문 잡(`daily_reconcile` = 주문 0 → 막지 않는다).

@@ -105,7 +105,7 @@ void main() {
         '다음 알람',
         '다음 알람을 설정하지 못했습니다',
         UiLevel.act,
-        '다음 시각을 정하지 못한 작업: 잔고 대조 작업 · 계절 판정',
+        '다음 시각을 정하지 못한 작업: 잔고 대조 · 계절 매매 판정',
         '앱을 새 버전으로 올려 주세요.',
       ));
       expect(r.stateCode, 'ALARM_UNPLANNED');
@@ -117,7 +117,7 @@ void main() {
       final WatchdogCheck r = alarmBoardRowsFor(
         const AlarmTrouble(unplanned: <String>['new_job', 'kr_order']),
       ).single;
-      expect(r.lastPingText, '다음 시각을 정하지 못한 작업: 주문 작업 · new_job');
+      expect(r.lastPingText, '다음 시각을 정하지 못한 작업: 주문 내기 · new_job');
     });
 
     test('둘 다 = 두 행(할 일이 달라 가른다) · 식별자는 서로 다르고 잡 이름이 없다', () {

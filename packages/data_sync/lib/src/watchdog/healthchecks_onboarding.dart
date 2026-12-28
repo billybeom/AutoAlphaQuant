@@ -170,6 +170,15 @@ const HealthchecksOnboardingOutcome kHealthchecksConnected = (
   retryable: false,
 );
 
+/// 🆕 R454 — 시험 체크에 싣는 신호 메모(텔레그램 · 메일에 그대로 나온다) — o_10 연결 확인.
+const String kOnboardingConnectedPing = 'healthchecks 연결을 확인했습니다.';
+
+/// o_09 시험 알림.
+const String kNotifyTestPing = '시험 알림입니다. 실제 문제가 생긴 것은 아닙니다.';
+
+/// o_09 받음 확인.
+const String kNotifyTestConfirmedPing = '시험 알림을 받은 것을 확인했습니다.';
+
 /// o_09 보냄.
 const HealthchecksOnboardingOutcome kNotifyTestSent = (
   level: UiLevel.ok,
@@ -371,7 +380,11 @@ class HealthchecksOnboarding {
       return healthchecksFailureOutcome(writeKind(e.kind), s);
     }
     try {
-      await c.ping(testCheck.slug, PingStatus.success, note: 'onboarding o_10');
+      await c.ping(
+        testCheck.slug,
+        PingStatus.success,
+        note: kOnboardingConnectedPing,
+      );
     } on HealthchecksError catch (e) {
       // 방금 있음을 확인한 체크에 404 = 핑 키가 이 프로젝트 것이 아니다.
       return healthchecksFailureOutcome(
@@ -401,7 +414,7 @@ class HealthchecksOnboarding {
       for (final WatchdogCheckSpec spec in checks) {
         await c.ensure(spec);
       }
-      await c.ping(testCheck.slug, PingStatus.fail, note: 'onboarding o_09');
+      await c.ping(testCheck.slug, PingStatus.fail, note: kNotifyTestPing);
     } on HealthchecksError catch (e) {
       return healthchecksFailureOutcome(
         e.kind,
@@ -418,7 +431,11 @@ class HealthchecksOnboarding {
   }) async {
     final HealthchecksClient c = _client(_vault);
     try {
-      await c.ping(testCheck.slug, PingStatus.success, note: 'onboarding o_09');
+      await c.ping(
+        testCheck.slug,
+        PingStatus.success,
+        note: kNotifyTestConfirmedPing,
+      );
       await c.pause(testCheck.slug, reason: PauseReason.onboardingTest);
     } on HealthchecksError catch (e) {
       return healthchecksFailureOutcome(

@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 import 'package:trading_runtime/trading_runtime.dart';
 
 void main() {
-  test('8 잡 = 잡 표 순 · cron(KST 평일 · us_data 화~토) · 표의 유예 · 이름 = 슬러그 · 태그 = 두 축 · 월말 다음 세션 제외', () {
+  test('8 잡 = 잡 표 순 · cron(KST 평일 · us_data 화~토) · 표의 유예 · 이름 = 한국어(R454) · 태그 = 두 축 · 월말 다음 세션 제외', () {
     final List<WatchdogCheckSpec> s = watchdogCheckSpecsFor(
       RunMode.live,
       OperatingMode.autoTrade,
@@ -30,9 +30,19 @@ void main() {
     for (final WatchdogCheckSpec x in s) {
       expect(x.tz, 'Asia/Seoul');
       expect(x.timeout, isNull);
-      expect(x.name, x.slug);
       expect(x.tags, <String>['live', 'auto']);
     }
+    // 🆕 R454 — 텔레그램 · 메일에 나오는 이름 = 감시 보드와 같은 이름표.
+    expect(s.map((WatchdogCheckSpec x) => x.name), <String>[
+      '실전 · 잔고 대조',
+      '실전 · 주문 내기',
+      '실전 · 체결 확인',
+      '실전 · 국내 시세 받기',
+      '실전 · 시장 국면 계산',
+      '실전 · 평가액 기록',
+      '실전 · 계절 매매 판정',
+      '실전 · 미국 시세 받기',
+    ]);
     expect(kWatchdogSpecExcluded.keys, <String>['monthly_rebalance']);
     expect(
       s.any((WatchdogCheckSpec x) => x.slug.endsWith('monthly_rebalance')),
@@ -54,6 +64,7 @@ void main() {
     );
     expect(s.first.slug, 'sim-advisory-daily_reconcile');
     expect(s.first.tags, <String>['sim', 'advisory']);
+    expect(s.first.name, '모의투자 · 투자 안내 · 잔고 대조');
     expect(
       s.firstWhere((WatchdogCheckSpec x) => x.slug.endsWith('-kr_order')).grace,
       const Duration(minutes: 30),

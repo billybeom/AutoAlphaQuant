@@ -318,12 +318,12 @@ void main() {
       expect(a.stateLabel, EngineWakeText.alarmNotSet);
       expect(a.graceText, EngineWakeText.alarmUnplannedTodo);
       expect(
-        '주문 작업'.allMatches(a.lastPingText).length,
+        '주문 내기'.allMatches(a.lastPingText).length,
         1,
         reason: a.lastPingText,
       );
       expect(a.lastPingText, contains('월말 계획'));
-      expect(rowOf(vm, 'kr_order').label, '주문 작업');
+      expect(rowOf(vm, 'kr_order').label, '주문 내기');
     },
   );
 

@@ -409,7 +409,11 @@ void main() {
       expect(r.status, JobStatus.holiday);
       expect(r.report, isNull);
       expect(rig.beat.pings, <(String, PingStatus, String?)>[
-        ('live-auto-kr_order', PingStatus.success, '휴장'),
+        (
+          'live-auto-kr_order',
+          PingStatus.success,
+          '[11월 7일 09:10] 휴장일이라 작업하지 않았습니다.',
+        ),
       ]);
       expect(rig.ledger.calls, isEmpty);
       expect(rig.broker.fillReads, 0);
@@ -453,7 +457,10 @@ void main() {
         PingStatus.start,
         PingStatus.fail,
       ]);
-      expect(rig.beat.pings.last.$3, startsWith('알림 발송 실패'));
+      expect(
+        rig.beat.pings.last.$3,
+        contains('작업은 끝났지만 앱 알림을 보내지 못했습니다.\n이유: '),
+      );
     });
 
     test('달력 범위 밖 = start → fail(무엇도 판정하지 않는다)', () async {
@@ -560,7 +567,7 @@ void main() {
     final JobRun<KrOrderCloseReport> r = await rig.jobs.runClose();
     expect(r.status, JobStatus.success);
     expect(r.report!.plannedSettled, 2);
-    expect(r.note, endsWith('계획 정리 2'));
+    expect(r.note, endsWith('정리한 계획은 2건입니다.'));
     expect(rig.plannedWork.calls, <TradeDate>[_d1]);
     final _Rig bad = _Rig();
     bad.plannedWork.throwing = Exception('정리 실패');
@@ -837,7 +844,11 @@ void main() {
         ];
         expect(failNotes, hasLength(3), reason: cell);
         for (final String? n in failNotes) {
-          expect(n, startsWith('모드 가드 거부 — '), reason: cell);
+          expect(
+            n,
+            contains('지금 설정으로는 할 수 없는 작업이라 멈췄습니다.\n이유: '),
+            reason: cell,
+          );
           expect(n, contains(kModeCombinationDenied), reason: cell);
         }
         expect(
@@ -905,7 +916,10 @@ void main() {
         final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
         expect(r.status, JobStatus.failed);
         expect(r.error.toString(), contains('정본을 못 읽었다'));
-        expect(rig.beat.pings.last.$3, startsWith('모드 가드 거부 — '));
+        expect(
+          rig.beat.pings.last.$3,
+          contains('지금 설정으로는 할 수 없는 작업이라 멈췄습니다.\n이유: '),
+        );
         expect(guards, isEmpty);
         expect(brokerTouches(rig), 0);
         final _Rig hol = _Rig(now: _kst(_sat, 9, 10));
@@ -1218,7 +1232,7 @@ void main() {
             await failedClose();
         expect(only(rig), IntentStatus.submitted);
         expect(close.status, JobStatus.failed);
-        expect('${close.error}', startsWith('마감 체결 조회 실패 — 계좌 1곳'));
+        expect('${close.error}', startsWith('계좌 1곳의 체결 내역을 조회하지 못했습니다.'));
         expect(rig.alerts.sent.single.$1, 'live-auto-kr_order_close');
         expect(rig.alerts.sent.single.$2, <String>{
           AlertCodes.orderOutcomeUnknown,

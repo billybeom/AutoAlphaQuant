@@ -5,10 +5,15 @@
 //    (근본안 = 평일 08:00 «할 일 없음» 핑 = SPEC v2.45 후보) · `engine_alive` 도 뺀다(⬜ 주기 숫자 · 핑 코드 없음).
 
 import 'package:core_engine/core_engine.dart'
-    show WatchdogCheckSpec, watchdogCheckName, watchdogCheckPrefix;
+    show
+        WatchdogCheckSpec,
+        watchdogCheckName,
+        watchdogCheckPrefix,
+        watchdogCheckTitle;
 import 'package:domain_contracts/domain_contracts.dart'
     show OperatingMode, RunMode;
 
+import 'job_labels.dart' show kJobWatchdogLabels;
 import 'job_schedule.dart' show JobCadence, JobSpec, kJobTable;
 
 /// 감시 스펙에서 뺀 잡 → 까닭(R105 AJ5).
@@ -45,5 +50,7 @@ List<WatchdogCheckSpec> watchdogCheckSpecsFor(
         grace: graceOverride[s.job] ?? s.grace,
         cron: watchdogCronOf(s),
         tags: watchdogCheckPrefix(run, op).split('-'),
+        // 🆕 R454 — 알림에 나오는 이름 = 감시 보드와 같은 이름표.
+        name: watchdogCheckTitle(run, op, kJobWatchdogLabels[s.job] ?? s.job),
       ),
 ];
