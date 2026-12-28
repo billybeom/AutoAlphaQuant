@@ -150,6 +150,7 @@
 | `m9s04_stale` | 2 | 〃 | `m9/allocation_editor_stale.json` · 같은 주입 · 시계 = asOf + `staleAfter` + 1초 · 390×1600 · 흐름 없음 · `m9s04-asof` dy **1512** < 1600 · 머리 `Key('m9s04-stale')`(오래됨 배너) |
 
 - 공통: 뷰어 골든 0 · 누를 곳 0(탭 · 링크 · 쓰기를 찍는 골든 0) · 높이 한 값 `_kM9s04Tall` · 🆕 M9 첫 낡음 골든 `m9s04_stale`(오래됨 배너 = 맨 위 블록).
+- 🆕 2026-12-28 R455(배분 카드 글을 나눔 · 두 문단 사이 8): 카드가 길어져 `m9s04_stale` 맨 아래 dy = **1606** · 캔버스 390×1600 → **390×1640** · PNG 4 다시 찍음.
 - 🆕 **R8b 병합본 실측**(PR #307 squash `30d67a82` · 2026-11-21 · Bob `c26f0ade`(커밋 4) · 1회차 merge(C4 정정 0 · 코드 정정 0) · C4 실측 = Bob `r8b_dy1~4` «Actual» 1444.0 · 1444.0 · 1512.0 · 1512.0(light = dark) = 질문 파일 · 보고 ③ 표 · 병합 기록 재실측 0(C4 보고 `10_리뷰/2026-11-21_R8b_C4_보고.md` 인용)): PNG **84**(앞 80 + `m9s04` 4) · `m9s04_default` **1444** · `m9s04_stale` **1512**(`test/golden/m9s04_golden_test.dart` · 390×1600 `_kM9s04Tall`) — PNG 4 = 견본 · 드라이런 `62acc184` 과 바이트 같음(C4) · 기존 80장 무변경(`golden:approved` 없음) · `ui_settings` 테스트 **464**(449 + `strategy_allocation_test` 11 + 골든 4) · `git ls-tree` PNG **84**(`m9s01` 6 + `m9s07` 8 + `m9s05` 14 + `m9s02` 8 + `m9s06` 8 + `m9s03` 6 + `m9s13` 8 + `m9s09` 8 + `m9s10` 8 + `m9s12` 6 + `m9s04` 4) · 질문 파일 `docs/ai-context/inbox/M9S04_questions.md` A1 · A2 ✅.
 - 🏁 **R8 끝**(2026-11-21 · R8b 병합 PR #307 `30d67a82`): R8 2장 = R8a 8 · R8b 4 · PNG «정확히» 84(T37) — 다음 M9 카드(R9d · R9e · S04 편집기 판)의 시작 기준.
 

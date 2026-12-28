@@ -218,6 +218,17 @@ void main() {
         kP0sHonestExpectationLine,
         contains('최악 ${GoalPathTexts.pct1(kGoalPathHonestWorstAnnualRate)}%'),
       );
+      expect(
+        kP0sCardExpectationText,
+        contains('${GoalPathTexts.pct1(kGoalPathHonestAnnualRate)}% 안팎'),
+      );
+      expect(
+        kP0sCardExpectationText,
+        contains(
+          '세금을 가장 불리하게 가정하면 연 '
+          '${GoalPathTexts.pct1(kGoalPathHonestWorstAnnualRate)}%',
+        ),
+      );
     });
 
     test('월간 리포트 목표 줄 — 앞섬 · 유보 = 표본 m7_monthly_2026_08 · _gap 글자', () {

@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 148개 · 계약 v1.65.0 · 조립일 2026-12-27(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 148개 · 계약 v1.65.0 · 조립일 2026-12-28(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -3993,7 +3993,7 @@ abstract class AllocationProfileCard with _$AllocationProfileCard {
     /// 백테스트 근거 한 줄(엔진 · 세금 전 점추정).
     required String backtestText,
 
-    /// 정직 기대 줄(엔진 · 온보딩과 같은 글자).
+    /// 정직 기대 줄(엔진 · 온보딩과 같은 수).
     required String honestNoteText,
   }) = _AllocationProfileCard;
 
