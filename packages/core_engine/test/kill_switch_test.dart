@@ -787,7 +787,7 @@ void main() {
         );
         expect(only.items, isEmpty);
         expect(only.clean, isTrue);
-      expect(alerts(only), isEmpty);
+        expect(alerts(only), isEmpty);
         expect(killCancelHeadline(only), '미체결 주문이 없었습니다.');
 
         final KillCancelReport mixed = await press(
