@@ -233,6 +233,48 @@ void main() {
     expect(after.vm, isNull);
   });
 
+  test(
+    '🆕 R457(미결 635 ㉮) — 대사 결론도 읽어 세지 못한 날의 까닭을 말한다 · 모르는 결론 = null · 일수는 그대로',
+    () async {
+      void reconAs(String id, DateTime at, String action) => live.execute(
+        'INSERT INTO reconciliation_log (recon_id, run_at, matched, discrepancies, action_taken) '
+        "VALUES (?, ?, ?, '[]', ?)",
+        <Object?>[id, _iso(at), action == 'MATCHED' ? 1 : 0, action],
+      );
+      commitDryRun();
+      for (final String d in <String>['2027-01-13', '2027-01-14']) {
+        await batch(d);
+        reconAs('rc-$d', _k(d, 9, 20), 'MATCHED');
+      }
+      // 01-13 07:05 계좌 한 곳을 못 읽음 — 같은 날 09:20 에 맞아도 그날은 세지 않는다.
+      reconAs('rc-early', _k('2027-01-13', 7, 5), 'UNAVAILABLE');
+      recon('rc-old', _k('2027-01-14', 9, 25), matched: true);
+      clock.at = _k('2027-01-14', 18);
+      final LiveObservationFacts f = SqliteLiveObservationFacts(
+        live,
+        clock: clock,
+      ).read();
+      expect(
+        <(String?, bool)>{
+          for (final r in f.recons) (r.action?.code, r.matched),
+        },
+        <(String?, bool)>{
+          ('MATCHED', true),
+          ('UNAVAILABLE', false),
+          (null, true),
+        },
+      );
+      final LiveObservationReport r = judge();
+      expect(r.observedTradingDays, 1);
+      expect(r.block, LiveObservationBlock.notEnoughDays);
+      expect(
+        r.promotionLabel,
+        '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다(1/2)\n'
+        '01-13: 계좌 조회가 한 번 실패해 세지 않았습니다',
+      );
+    },
+  );
+
   test('🔴 풀린 차단 플래그 = 승격을 막지 않는다 · 다시 서면 막는다(미결 500 ⓑ)', () async {
     commitDryRun();
     for (final String d in <String>['2027-01-13', '2027-01-14']) {

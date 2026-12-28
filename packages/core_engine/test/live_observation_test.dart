@@ -365,6 +365,287 @@ void main() {
     );
   });
 
+  group('🆕 R457(미결 635 ㉮) — 세지 못한 날과 까닭을 칩 줄에 말한다(판정 숫자는 그대로)', () {
+    // 실전 확정 = 01-25(월) 13:00 → 관찰 거래일 = 01-26 ~ 01-29 · 첫 주문 02-01 09:10.
+    final DateTime since = _k('2027-01-25', 13);
+    const String short = '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다';
+    const String full = '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다(2/2)';
+    LiveObservationRecon rc(String day, int h, int m, ReconAction? a) =>
+        LiveObservationRecon(
+          _k(day, h, m),
+          matched: a == ReconAction.matched,
+          action: a,
+        );
+    List<LiveObservationRecon> clean(Iterable<String> days) =>
+        <LiveObservationRecon>[
+          for (final String d in days) rc(d, 9, 20, ReconAction.matched),
+        ];
+    LiveObservationReport at(
+      String day,
+      int hour, {
+      required List<String> runDays,
+      required List<LiveObservationRecon> recons,
+      List<LiveObservationRun> badRuns = const <LiveObservationRun>[],
+    }) => _judge(
+      _facts(
+        since: since,
+        asOf: _k(day, hour),
+        runs: <LiveObservationRun>[..._runs(runDays), ...badRuns],
+        recons: recons,
+      ),
+    );
+
+    test('계좌 조회가 한 번 실패한 날 — 같은 날 다시 맞아도 세지 않고, 그 날짜와 까닭을 말한다', () {
+      final LiveObservationReport r = at(
+        '2027-01-27',
+        18,
+        runDays: <String>['2027-01-26', '2027-01-27'],
+        recons: <LiveObservationRecon>[
+          rc('2027-01-26', 7, 5, ReconAction.unavailable),
+          ...clean(<String>['2027-01-26', '2027-01-27']),
+        ],
+      );
+      expect(r.observedTradingDays, 1);
+      expect(r.block, LiveObservationBlock.notEnoughDays);
+      expect(r.promotionLabel, '$short(1/2)\n01-26: 계좌 조회가 한 번 실패해 세지 않았습니다');
+      expect(r.vm!.progressText, '정상 거래일 1/2');
+    });
+
+    test('오늘 조회가 실패했으면 2/2 여도 말한다 — 자정 뒤에는 그날이 까닭으로 남는다', () {
+      const List<String> days = <String>[
+        '2027-01-26',
+        '2027-01-27',
+        '2027-01-28',
+        '2027-01-29',
+      ];
+      final List<LiveObservationRecon> recons = <LiveObservationRecon>[
+        ...clean(days),
+        rc('2027-01-28', 7, 5, ReconAction.unavailable),
+      ];
+      final LiveObservationReport today = at(
+        '2027-01-28',
+        18,
+        runDays: days.take(3).toList(),
+        recons: <LiveObservationRecon>[
+          for (final LiveObservationRecon r in recons)
+            if (r.runAtUtc.isBefore(_k('2027-01-28', 18))) r,
+        ],
+      );
+      expect(today.observedTradingDays, 2);
+      expect(today.promotionAvailable, isTrue);
+      expect(
+        today.promotionLabel,
+        '$full\n01-28(오늘): 계좌 조회가 한 번 실패해 세지 않습니다. '
+        '자정이 지나면 처음부터 다시 셉니다',
+      );
+      for (final (String day, int hour) in <(String, int)>[
+        ('2027-01-29', 18),
+        ('2027-01-31', 20),
+        ('2027-02-01', 9),
+      ]) {
+        final LiveObservationReport next = at(
+          day,
+          hour,
+          runDays: days,
+          recons: recons,
+        );
+        expect(next.observedTradingDays, 1, reason: day);
+        expect(next.promotionAvailable, isFalse, reason: day);
+        expect(
+          next.promotionLabel,
+          '$short(1/2)\n01-28: 계좌 조회가 한 번 실패해 세지 않았습니다',
+          reason: day,
+        );
+      }
+    });
+
+    test('까닭을 가른다 — 조회 실패 여러 번 · 어긋남 · 결론 모름 · 회차 실패 · 기록 없음(폰 꺼짐) · 대사 없음 · 회차 없음', () {
+      String? lineOf({
+        List<LiveObservationRecon> extra = const <LiveObservationRecon>[],
+        bool run27 = true,
+        bool recon27 = true,
+        List<LiveObservationRun> badRuns = const <LiveObservationRun>[],
+      }) {
+        final LiveObservationReport r = at(
+          '2027-01-28',
+          18,
+          runDays: <String>[
+            '2027-01-26',
+            if (run27) '2027-01-27',
+            '2027-01-28',
+          ],
+          recons: <LiveObservationRecon>[
+            ...clean(<String>[
+              '2027-01-26',
+              if (recon27) '2027-01-27',
+              '2027-01-28',
+            ]),
+            ...extra,
+          ],
+          badRuns: badRuns,
+        );
+        expect(r.observedTradingDays, 1);
+        expect(r.promotionLabel, startsWith('$short(1/2)\n01-27: '));
+        return r.promotionLabel!.split('\n').last;
+      }
+
+      expect(
+        lineOf(
+          extra: <LiveObservationRecon>[
+            rc('2027-01-27', 7, 5, ReconAction.unavailable),
+            rc('2027-01-27', 15, 45, ReconAction.unavailable),
+          ],
+        ),
+        '01-27: 계좌 조회가 2번 실패해 세지 않았습니다',
+      );
+      for (final ReconAction a in <ReconAction>[
+        ReconAction.transient,
+        ReconAction.blocked,
+      ]) {
+        expect(
+          lineOf(
+            extra: <LiveObservationRecon>[
+              rc('2027-01-27', 7, 5, ReconAction.unavailable),
+              rc('2027-01-27', 15, 45, a),
+            ],
+          ),
+          '01-27: 장부와 계좌가 맞지 않은 적이 있어 세지 않았습니다',
+        );
+      }
+      expect(
+        lineOf(extra: <LiveObservationRecon>[rc('2027-01-27', 7, 5, null)]),
+        '01-27: 계좌 확인이 정상으로 끝나지 않아 세지 않았습니다',
+      );
+      expect(
+        lineOf(run27: false, badRuns: _runs(<String>['2027-01-27'], ok: false)),
+        '01-27: 09:10 주문 작업이 정상으로 끝나지 않아 세지 않았습니다',
+      );
+      expect(
+        lineOf(run27: false, recon27: false),
+        '01-27: 기록이 없어 세지 않았습니다(폰이 꺼져 있었거나 앱이 돌지 않았습니다)',
+      );
+      expect(lineOf(recon27: false), '01-27: 계좌 확인 기록이 없어 세지 않았습니다');
+      expect(lineOf(run27: false), '01-27: 09:10 주문 작업 기록이 없어 세지 않았습니다');
+    });
+
+    test('말하지 않는 때 — 확정한 날 · 아직 안 돈 오늘 · 다 채운 뒤의 옛날 · 다른 까닭으로 막힌 때', () {
+      // 확정한 날(01-25 13:00 — 그날 09:10 은 확정 앞)과 아직 회차가 없는 오늘은 빠진 날이 아니다.
+      expect(
+        at(
+          '2027-01-27',
+          8,
+          runDays: <String>['2027-01-26'],
+          recons: clean(<String>['2027-01-26']),
+        ).promotionLabel,
+        '$short(1/2)',
+      );
+      // 오늘 회차가 실패해도(다시 돌 수 있다) 오늘은 말하지 않는다.
+      expect(
+        at(
+          '2027-01-27',
+          10,
+          runDays: <String>['2027-01-26'],
+          recons: clean(<String>['2027-01-26']),
+          badRuns: _runs(<String>['2027-01-27'], ok: false),
+        ).promotionLabel,
+        '$short(1/2)',
+      );
+      // 01-26 에 빠졌지만 그 뒤 이틀을 채웠다 — 옛날 일은 말하지 않는다.
+      final List<LiveObservationRecon> old = <LiveObservationRecon>[
+        rc('2027-01-26', 7, 5, ReconAction.unavailable),
+        ...clean(<String>['2027-01-26', '2027-01-27', '2027-01-28']),
+      ];
+      const List<String> three = <String>[
+        '2027-01-26',
+        '2027-01-27',
+        '2027-01-28',
+      ];
+      expect(
+        at('2027-01-28', 18, runDays: three, recons: old).promotionLabel,
+        full,
+      );
+      // 킬스위치로 막힌 때는 그 까닭만 말한다.
+      expect(
+        _judge(
+          _facts(
+            since: since,
+            asOf: _k('2027-01-27', 18),
+            runs: _runs(three.take(2)),
+            recons: old,
+            kill: true,
+          ),
+        ).promotionLabel,
+        '실제 주문을 켤 수 없습니다. 킬스위치가 켜져 있습니다.',
+      );
+    });
+
+    test('🔴 판정 숫자는 결론 글자와 무관하다 — 결론을 주든 안 주든 같은 일수 · 같은 막힘', () {
+      const List<String> days = <String>[
+        '2027-01-26',
+        '2027-01-27',
+        '2027-01-28',
+        '2027-01-29',
+      ];
+      final List<LiveObservationRecon> withAction = <LiveObservationRecon>[
+        ...clean(days),
+        rc('2027-01-26', 7, 5, ReconAction.unavailable),
+        rc('2027-01-28', 15, 45, ReconAction.transient),
+      ];
+      final List<LiveObservationRecon> bare = <LiveObservationRecon>[
+        for (final LiveObservationRecon r in withAction)
+          LiveObservationRecon(r.runAtUtc, matched: r.matched),
+      ];
+      for (final (String day, int hour) in <(String, int)>[
+        ('2027-01-26', 18),
+        ('2027-01-27', 18),
+        ('2027-01-28', 9),
+        ('2027-01-28', 18),
+        ('2027-01-29', 18),
+        ('2027-01-30', 12),
+        ('2027-02-01', 9),
+      ]) {
+        final List<String> runDays = <String>[
+          for (final String d in days)
+            if (!_k(d, 9, 10).isAfter(_k(day, hour))) d,
+        ];
+        List<LiveObservationRecon> seen(List<LiveObservationRecon> all) =>
+            <LiveObservationRecon>[
+              for (final LiveObservationRecon r in all)
+                if (!r.runAtUtc.isAfter(_k(day, hour))) r,
+            ];
+        final LiveObservationReport a = at(
+          day,
+          hour,
+          runDays: runDays,
+          recons: seen(withAction),
+        );
+        final LiveObservationReport b = at(
+          day,
+          hour,
+          runDays: runDays,
+          recons: seen(bare),
+        );
+        final String why = '$day $hour시';
+        expect(a.observedTradingDays, b.observedTradingDays, reason: why);
+        expect(a.block, b.block, reason: why);
+        expect(a.promotionAvailable, b.promotionAvailable, reason: why);
+        expect(a.vm!.progressText, b.vm!.progressText, reason: why);
+        expect(a.vm!.stateLabel, b.vm!.stateLabel, reason: why);
+        expect(
+          a.observedTradingDays,
+          cleanTradingDayStreakOf(
+            runs: _runs(runDays),
+            recons: seen(bare),
+            sinceUtc: since,
+            asOfUtc: _k(day, hour),
+            kr: _kr,
+          ),
+          reason: why,
+        );
+      }
+    });
+  });
+
   test('달력 범위 끝 날(2027-12-30) — 다음 세션을 묻지 않고 답한다 · 마감 날짜 없음 문구', () {
     const List<String> days = <String>['2027-12-29', '2027-12-30'];
     final LiveObservationReport r = _judge(
