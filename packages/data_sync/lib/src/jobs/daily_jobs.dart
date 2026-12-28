@@ -573,7 +573,7 @@ class EquitySnapshotJob {
   ) async {
     final (:int open, :Set<(String, String)> unsure) =
         SqliteOrderLedger.unsettledUpTo(_db, day);
-    if (open > 0) throw EquitySnapshotError('체결을 아직 모르는 주문 $open건');
+    if (open > 0) throw EquitySnapshotError('체결을 아직 확인하지 못한 주문이 $open건 있습니다.');
     final Map<String, Map<String, int>> atBroker = <String, Map<String, int>>{};
     for (final (String account, String symbol) in unsure) {
       final Map<String, int> broker;
@@ -581,7 +581,9 @@ class EquitySnapshotJob {
         broker = atBroker[account] ??=
             (await _cash[account]!.balance()).holdings;
       } on Object {
-        throw const EquitySnapshotError('결과를 모르는 주문이 있는데 증권사 보유를 읽지 못했다');
+        throw const EquitySnapshotError(
+          '결과를 모르는 주문이 있는데 증권사의 보유 수량을 읽지 못했습니다.',
+        );
       }
       int ledger = 0;
       for (final LedgerHolding h in held) {
@@ -590,7 +592,7 @@ class EquitySnapshotJob {
         }
       }
       if (ledger != (broker[symbol] ?? 0)) {
-        throw const EquitySnapshotError('결과를 모르는 주문이 있고 장부와 증권사 보유가 다르다');
+        throw const EquitySnapshotError('결과를 모르는 주문이 있고 장부와 증권사의 보유 수량이 다릅니다.');
       }
     }
   }

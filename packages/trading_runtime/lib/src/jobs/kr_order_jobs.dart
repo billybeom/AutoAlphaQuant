@@ -21,6 +21,7 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 
 import 'job_contract.dart';
 import 'job_schedule.dart' show jobDeadlineUtc, jobSpecOf;
+import 'ping_text.dart' show PingText;
 
 /// 잡 이름(01 §10 · 04 §5-2).
 abstract final class KrJobs {
@@ -168,7 +169,7 @@ class _DayEndUnconfirmed implements Exception {
 
   @override
   String toString() =>
-      '마감 체결 조회 실패 — 계좌 $accounts곳 · 주문은 열린 채로 두고 다음 회차가 다시 묻는다';
+      '계좌 $accounts곳의 체결 내역을 조회하지 못했습니다. 주문은 그대로 두고 다음 작업에서 다시 조회합니다.';
 }
 
 /// 🆕 R417(01 §8 미결 537) — 앞서 낸 주문의 체결을 아직 모른다: 이 상태로 배치를 이어 가면 방금 산 돈이 하루 손실로 보여 남은 주문이 모두
@@ -178,7 +179,7 @@ class _EarlierOrdersUnread implements Exception {
   const _EarlierOrdersUnread();
 
   @override
-  String toString() => '앞서 낸 주문의 체결을 확인하지 못함 — 남은 주문을 미루고 다음 회차가 다시 낸다';
+  String toString() => '앞서 낸 주문의 체결을 확인하지 못했습니다. 남은 주문은 미루고 다음 작업에서 냅니다.';
 }
 
 /// 🆕 R433(01 §8 미결 575 ⓐ) — 한도에 쓸 계좌 값을 못 모았다: 이대로 배치를 돌면 첫 주문이 «확인 불가»로 거부돼 그 달 계획에서 빠진다 →
@@ -187,7 +188,8 @@ class _LimitInputsUnread implements Exception {
   const _LimitInputsUnread();
 
   @override
-  String toString() => '한도에 쓸 계좌 값을 확인하지 못함 — 아무것도 내지 않고 다음 회차가 다시 낸다';
+  String toString() =>
+      '주문 한도 계산에 필요한 계좌 정보를 확인하지 못했습니다. 주문을 하나도 내지 않고 다음 작업으로 미룹니다.';
 }
 
 /// 🆕 R397 — 2.5단계(04 §3-1 ④)만 넓힌 원장: 지난 날 결과를 아직 모르는 주문이 있는 (시장 · 종목 · 전략)도 «미해소»로 답한다.
@@ -454,10 +456,10 @@ class KrOrderJobs {
     final DateTime now = nowUtc();
     final Duration at = kstTimeOfDay(now);
     if (at < kKrOrderEarliestKst) {
-      throw StateError('kr_order 는 09:05 KST 앞에 내지 않는다(LP 호가 공백) — 알람 설정을 본다');
+      throw StateError('09:05 전에는 주문하지 않습니다. 폰의 알람 설정을 확인해 주세요.');
     }
     if (at >= kKrOrderCutoffKst) {
-      const String why = '발주 상한 15:00 지남 — 오늘은 내지 않고 다음 거래일';
+      const String why = '주문 마감 시각인 15:00이 지나 오늘은 주문하지 않고 다음 거래일로 넘깁니다.';
       return const JobBody<KrOrderOpenReport>(
         KrOrderOpenReport(skippedReason: why),
         note: why,
@@ -580,50 +582,50 @@ class KrOrderJobs {
   });
 
   /// 일 마감 확인(15:40 뒤 · R42 S5).
-  Future<JobRun<KrOrderCloseReport>>
-  runClose() => _run<KrOrderCloseReport>(KrJobs.orderClose, (
-    TradeDate today,
-  ) async {
-    final DateTime now = nowUtc();
-    final UnknownResolutionReport unknowns = await resolveUnknownOrders(
-      ledger: ledger,
-      brokers: brokers,
-      nowUtc: now,
-    );
-    final FillSyncReport fills = await runFillSync(
-      ledger: ledger,
-      brokers: brokers,
-      tradeDate: today,
-      nowUtc: now,
-      dayEnd: true,
-      costs: config.fillCosts,
-      keepOpenOnFailure: true,
-    );
-    // 🆕 R397(미결 494) — 못 물은 계좌가 있으면 여기서 멈춘다: 계획은 정리하지 않고(체결을 모른다) · 알림은 전과 같은 P0(하루 한 건) ·
-    // 회차는 실패(= 늦은 끝까지 다음 깨어남이 다시 돈다).
-    if (fills.unavailableAccounts.isNotEmpty) {
-      await alerts.emit(checkOf(KrJobs.orderClose), const <String>{
-        AlertCodes.orderOutcomeUnknown,
+  Future<JobRun<KrOrderCloseReport>> runClose() =>
+      _run<KrOrderCloseReport>(KrJobs.orderClose, (TradeDate today) async {
+        final DateTime now = nowUtc();
+        final UnknownResolutionReport unknowns = await resolveUnknownOrders(
+          ledger: ledger,
+          brokers: brokers,
+          nowUtc: now,
+        );
+        final FillSyncReport fills = await runFillSync(
+          ledger: ledger,
+          brokers: brokers,
+          tradeDate: today,
+          nowUtc: now,
+          dayEnd: true,
+          costs: config.fillCosts,
+          keepOpenOnFailure: true,
+        );
+        // 🆕 R397(미결 494) — 못 물은 계좌가 있으면 여기서 멈춘다: 계획은 정리하지 않고(체결을 모른다) · 알림은 전과 같은 P0(하루 한 건) ·
+        // 회차는 실패(= 늦은 끝까지 다음 깨어남이 다시 돈다).
+        if (fills.unavailableAccounts.isNotEmpty) {
+          await alerts.emit(checkOf(KrJobs.orderClose), const <String>{
+            AlertCodes.orderOutcomeUnknown,
+          });
+          throw _DayEndUnconfirmed(fills.unavailableAccounts.length);
+        }
+        // 🆕 E14c2(R74 M4 · M5) — 그날 발주 · 체결이 끝난 뒤 계획 행을 정리(끝남 = DONE · 기한 지남 = EXPIRED).
+        final int settled = await plannedWork.settle(today);
+        return JobBody<KrOrderCloseReport>(
+          KrOrderCloseReport(
+            unknowns: unknowns,
+            fills: fills,
+            plannedSettled: settled,
+          ),
+          alerts: <String>{
+            if (fills.unresolved.isNotEmpty || unknowns.ambiguous.isNotEmpty)
+              AlertCodes.orderOutcomeUnknown,
+          },
+          note:
+              '체결 ${fills.applied.length}건을 반영했습니다. '
+              '체결되지 않고 끝난 주문은 ${fills.expired.length}건, '
+              '아직 결과를 모르는 주문은 ${fills.unresolved.length}건, '
+              '정리한 계획은 $settled건입니다.',
+        );
       });
-      throw _DayEndUnconfirmed(fills.unavailableAccounts.length);
-    }
-    // 🆕 E14c2(R74 M4 · M5) — 그날 발주 · 체결이 끝난 뒤 계획 행을 정리(끝남 = DONE · 기한 지남 = EXPIRED).
-    final int settled = await plannedWork.settle(today);
-    return JobBody<KrOrderCloseReport>(
-      KrOrderCloseReport(
-        unknowns: unknowns,
-        fills: fills,
-        plannedSettled: settled,
-      ),
-      alerts: <String>{
-        if (fills.unresolved.isNotEmpty || unknowns.ambiguous.isNotEmpty)
-          AlertCodes.orderOutcomeUnknown,
-      },
-      note:
-          '체결 반영 ${fills.applied.length} · 실효 ${fills.expired.length} · 미해소 ${fills.unresolved.length} · '
-          '계획 정리 $settled',
-    );
-  });
 
   /// 장 시작 전 대사(07:00 · R42 S6).
   Future<JobRun<ReconReport>> runDailyReconcile() =>
@@ -632,7 +634,12 @@ class KrOrderJobs {
         return JobBody<ReconReport>(
           r,
           alerts: r.alertCodes,
-          note: '대사 ${r.action.code}',
+          note: switch (r.action) {
+            ReconAction.matched => PingText.reconMatched,
+            ReconAction.transient => PingText.reconTransient,
+            ReconAction.blocked => PingText.reconBlocked,
+            ReconAction.unavailable => PingText.reconUnavailable,
+          },
         );
       });
 }

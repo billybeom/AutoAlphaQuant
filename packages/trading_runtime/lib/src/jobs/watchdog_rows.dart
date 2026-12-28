@@ -11,23 +11,13 @@ import 'package:core_engine/core_engine.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show OperatingMode, RunMode, TradeDate;
 
+import 'job_labels.dart' show kJobWatchdogLabels;
 import 'job_schedule.dart';
 import 'watchdog_board.dart' show WatchdogBoardInput;
 import 'watchdog_judge.dart' show OccurrenceRecord, judgeOccurrence;
 import 'watchdog_specs.dart' show watchdogCheckSpecsFor;
 
-/// 🔴 잡 → 보드 이름표(엔진 문구 · R109).
-const Map<String, String> kJobWatchdogLabels = <String, String>{
-  'daily_reconcile': '잔고 대조 작업',
-  'us_data': '미국 시세 받기',
-  'seasonal_a': '계절 판정',
-  'monthly_rebalance': '월말 계획',
-  'kr_order': '주문 작업',
-  'kr_order_close': '체결 확인 작업',
-  'daily_data': '국내 시세 받기',
-  'daily_signal': '시장 국면 계산',
-  'equity_snapshot': '평가 기록',
-};
+export 'job_labels.dart' show kJobWatchdogLabels;
 
 /// 보드가 보는 과거 폭(깨어남 판정과 같은 14일).
 const Duration kWatchdogBoardLookback = Duration(days: 14);

@@ -222,7 +222,10 @@ void main() {
         'record:FAILED',
         'ping:fail',
       ]);
-      expect(rig.beat.pings.last.$2, startsWith('재개 가드 실패 — '));
+      expect(
+        rig.beat.pings.last.$2,
+        contains('재개 점검에 실패해 작업을 시작하지 않았습니다.\n이유: 재개 실패'),
+      );
     });
   });
 
@@ -240,7 +243,7 @@ void main() {
       expect(r.runLogFailed, isTrue);
       expect(r.error, isA<Exception>());
       expect(rig.beat.pings.last.$1, PingStatus.fail);
-      expect(rig.beat.pings.last.$2, startsWith('실행 기록 실패 — '));
+      expect(rig.beat.pings.last.$2, contains('작업 결과를 기록하지 못했습니다.\n이유: '));
       expect(rig.log.entries, isEmpty);
     });
 
@@ -251,7 +254,7 @@ void main() {
       expect(r.status, JobStatus.failed);
       expect(r.runLogFailed, isTrue);
       expect(rig.beat.pings.single.$1, PingStatus.fail);
-      expect(rig.beat.pings.single.$2, startsWith('실행 기록 실패 — '));
+      expect(rig.beat.pings.single.$2, contains('작업 결과를 기록하지 못했습니다.\n이유: '));
     });
 
     test('실패 회차의 기록 실패 = 원래 fail 핑 그대로 · 표시만', () async {

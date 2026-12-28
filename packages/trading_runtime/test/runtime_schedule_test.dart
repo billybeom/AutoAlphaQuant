@@ -558,6 +558,11 @@ void main() {
         beat.pings.map(((PingStatus, String?, String?) p) => p.$1),
         <PingStatus>[PingStatus.start, PingStatus.success],
       );
+      // 🆕 R454 — 시작 · 성공 핑에도 메모가 있다(바깥 알림의 «마지막으로 받은 신호»가 빈칸이 되지 않는다).
+      expect(
+        beat.pings.map(((PingStatus, String?, String?) p) => p.$2),
+        <String>['[11월 4일 18:30] 작업을 시작했습니다.', '[11월 4일 18:30] 작업을 마쳤습니다.'],
+      );
       expect(
         beat.pings.map(((PingStatus, String?, String?) p) => p.$3).toSet(),
         <String>{r.rid},
@@ -603,7 +608,7 @@ void main() {
           (fri.status, fri.sessionDay),
           (JobStatus.holiday, const TradeDate('2026-11-26')),
         );
-        expect(b2.pings.single.$2, '휴장');
+        expect(b2.pings.single.$2, '[11월 27일 07:30] 휴장일이라 작업하지 않았습니다.');
       },
     );
   });

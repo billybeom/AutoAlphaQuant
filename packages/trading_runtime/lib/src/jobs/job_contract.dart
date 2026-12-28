@@ -10,6 +10,7 @@
 //    바깥이 한 회차의 시작과 끝을 짝짓는다 · 결정적 UUID 꼴).
 // 🆕 E14c1(R73 K2 · K3) — 나가는 길마다 **마지막 핑 앞에** `job_run` 1행(02 v2.42 · 갭 · 놓친 회차의 원천) · LATE = 유예 끝을
 //    넘긴 성공 · 🔴 기록 실패 = fail 핑 + FAILED(보고는 남긴다 — 기록이 빠지면 갭이 조용히 틀린다).
+// 🆕 R454 — 핑 메모 = 사람이 읽는 한국어 문장(`ping_text.dart`) · 앞에 작업이 시작된 때 · 시작 · 성공에도 적는다(텔레그램에 그대로 실린다).
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -22,6 +23,8 @@ import 'package:core_engine/core_engine.dart'
         PingStatus,
         successStatusOf;
 import 'package:domain_contracts/domain_contracts.dart';
+
+import 'ping_text.dart';
 
 // 🆕 E11c(R45 C1) — [PingStatus] · [JobHeartbeat] 는 core_engine `ops/watchdog_ports.dart` 로 옮겼다(배럴이 다시 내보낸다).
 
@@ -163,9 +166,9 @@ Future<JobRun<T>> runJob<T>({
   int pingFailures = 0;
   bool runLogFailed = false;
   final String rid = runIdFor(check, nowUtc);
-  Future<void> ping(PingStatus s, [String? note]) async {
+  Future<void> ping(PingStatus s, String text) async {
     try {
-      await heartbeat.ping(check, s, note: note, rid: rid);
+      await heartbeat.ping(check, s, note: pingStamped(nowUtc, text), rid: rid);
     } on Object {
       pingFailures++;
     }
@@ -214,18 +217,18 @@ Future<JobRun<T>> runJob<T>({
     session = calendar.isSession(today);
   } on Object catch (e) {
     // 달력 범위 밖 — 무엇도 판정할 수 없다(fail-closed).
-    await ping(PingStatus.start);
+    await ping(PingStatus.start, PingText.started);
     await record(JobRunStatus.failed);
-    await ping(PingStatus.fail, _short(e));
+    await ping(PingStatus.fail, pingFailureText(PingText.failed, e));
     return failed(e);
   }
   if (!session) {
     final Object? lost = await record(JobRunStatus.holiday);
     if (lost != null) {
-      await ping(PingStatus.fail, '실행 기록 실패 — ${_short(lost)}');
+      await ping(PingStatus.fail, pingFailureText(PingText.runLogFailed, lost));
       return failed(lost);
     }
-    await ping(PingStatus.success, '휴장');
+    await ping(PingStatus.success, PingText.holiday);
     return JobRun<T>(
       check: check,
       status: JobStatus.holiday,
@@ -239,14 +242,14 @@ Future<JobRun<T>> runJob<T>({
       runLogFailed: runLogFailed,
     );
   }
-  await ping(PingStatus.start);
+  await ping(PingStatus.start, PingText.started);
   // 🆕 E15a(R81 V4) — 모드 가드 · 🔴 재개 가드보다 먼저(재개 R3 가 브로커를 부르기 전에) · 거부 = 이 잡 FAILED(재개 · 본체 0).
   if (modeGuard != null) {
     try {
       await modeGuard(today);
     } on Object catch (e) {
       await record(JobRunStatus.failed);
-      await ping(PingStatus.fail, '모드 가드 거부 — ${_short(e)}');
+      await ping(PingStatus.fail, pingFailureText(PingText.modeRejected, e));
       return failed(e);
     }
   }
@@ -256,7 +259,7 @@ Future<JobRun<T>> runJob<T>({
       await preGuard(today);
     } on Object catch (e) {
       await record(JobRunStatus.failed);
-      await ping(PingStatus.fail, '재개 가드 실패 — ${_short(e)}');
+      await ping(PingStatus.fail, pingFailureText(PingText.resumeFailed, e));
       return failed(e);
     }
   }
@@ -265,7 +268,7 @@ Future<JobRun<T>> runJob<T>({
     b = await body(today);
   } on Object catch (e) {
     await record(JobRunStatus.failed);
-    await ping(PingStatus.fail, _short(e));
+    await ping(PingStatus.fail, pingFailureText(PingText.failed, e));
     return failed(e);
   }
   if (b.alerts.isNotEmpty) {
@@ -273,7 +276,7 @@ Future<JobRun<T>> runJob<T>({
       await alerts.emit(check, b.alerts);
     } on Object catch (e) {
       await record(JobRunStatus.failed);
-      await ping(PingStatus.fail, '알림 발송 실패 — ${_short(e)}');
+      await ping(PingStatus.fail, pingFailureText(PingText.alertFailed, e));
       return failed(e, report: b.report, codes: b.alerts);
     }
   }
@@ -283,10 +286,10 @@ Future<JobRun<T>> runJob<T>({
     end,
   );
   if (lost != null) {
-    await ping(PingStatus.fail, '실행 기록 실패 — ${_short(lost)}');
+    await ping(PingStatus.fail, pingFailureText(PingText.runLogFailed, lost));
     return failed(lost, report: b.report, codes: b.alerts);
   }
-  await ping(PingStatus.success, b.note);
+  await ping(PingStatus.success, b.note ?? PingText.done);
   return JobRun<T>(
     check: check,
     status: JobStatus.success,

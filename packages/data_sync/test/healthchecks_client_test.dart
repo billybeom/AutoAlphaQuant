@@ -549,14 +549,18 @@ void main() {
   });
 
   group('🆕 E15f4b1 생성(ensure) · 멈춤 규칙(R105)', () {
-    WatchdogCheckSpec spec({String slug = _slug, bool cron = true}) =>
-        WatchdogCheckSpec(
-          slug: slug,
-          grace: const Duration(hours: 2),
-          cron: cron ? '30 18 * * 1-5' : null,
-          timeout: cron ? null : const Duration(days: 1),
-          tags: const <String>['live', 'auto'],
-        );
+    WatchdogCheckSpec spec({
+      String slug = _slug,
+      bool cron = true,
+      String? name,
+    }) => WatchdogCheckSpec(
+      slug: slug,
+      grace: const Duration(hours: 2),
+      cron: cron ? '30 18 * * 1-5' : null,
+      timeout: cron ? null : const Duration(days: 1),
+      tags: const <String>['live', 'auto'],
+      name: name,
+    );
 
     test('없으면 만든다 — GET ?slug= 다음 POST 1번 · 본문 = 이름 · 슬러그 · 태그 · 유예 · cron + tz · channels * · unique slug · 201 = created', () async {
       final _Rig rig = _Rig((http.Request r, int i) async {
@@ -565,7 +569,9 @@ void main() {
         }
         return _json(_row(_slug, status: 'new', lastPing: null), 201);
       });
-      final EnsuredCheck e = await rig.client.ensure(spec());
+      final EnsuredCheck e = await rig.client.ensure(
+        spec(name: '실전 · 국내 시세 받기'),
+      );
       expect(e.outcome, EnsureOutcome.created);
       expect(e.check.slug, _slug);
       expect(e.check.status, RemoteCheckStatus.fresh);
@@ -580,9 +586,10 @@ void main() {
       expect(post.headers['X-Api-Key'], _apiKey);
       expect(post.headers['content-type'], startsWith('application/json'));
       final Map<String, Object?> body =
-          jsonDecode(post.body) as Map<String, Object?>;
+          jsonDecode(utf8.decode(post.bodyBytes)) as Map<String, Object?>;
       expect(body, <String, Object?>{
-        'name': _slug,
+        // 🆕 R454 — 이름만 한국어 · 짝짓기는 슬러그.
+        'name': '실전 · 국내 시세 받기',
         'slug': _slug,
         'tags': 'live auto',
         'grace': 7200,

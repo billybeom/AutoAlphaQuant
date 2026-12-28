@@ -1344,6 +1344,7 @@ export 'src/ops/watchdog_ports.dart'
         pausePermitted,
         watchdogCheckName,
         watchdogCheckPrefix,
+        watchdogCheckTitle,
         watchdogPrefixOf;
 export 'src/orders/block_bundles.dart' show BlockBundles, blockingFlagsFor;
 export 'src/orders/carry_over.dart'

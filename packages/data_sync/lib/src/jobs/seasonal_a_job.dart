@@ -383,7 +383,7 @@ class SeasonalAJob {
     final List<TradeDate> open = SqliteOrderLedger.openDaysBefore(_db, today);
     if (open.isEmpty) return;
     throw SeasonalAError(
-      '체결을 확인하지 못한 지난 주문이 있다'
+      '체결을 확인하지 못한 지난 주문이 있습니다. '
       '(${open.map((TradeDate d) => d.yyyyMmDd).join(' · ')})',
     );
   }
