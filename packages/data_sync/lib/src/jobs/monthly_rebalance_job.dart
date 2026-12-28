@@ -544,6 +544,13 @@ class MonthlyRebalanceJob {
     );
   }
 
+  /// 🔴 🆕 R451 — 09:10 에 계획이 없어 이월 주문만 나간 날, 늦게 선 계획은 그 몫을 모르고 또 산다(다시 하는 09:30 · 10:30) → 그날은 세우지 않고
+  /// 던진다. 다음 거래일 아침에 재개가 그날 보유로 세운다(`ResumeJob._planMissed`).
+  void _requireNothingSent(TradeDate today) {
+    if (!SqliteOrderLedger.uncountedOn(_db, today)) return;
+    throw const MonthlyRebalanceError('오늘 낸 주문이 아직 보유에 없다 — 다음 거래일에 세운다');
+  }
+
   (DirectionState?, String?) _regimeAt(String day) =>
       monthEndRegimeAt(_db, day);
 
@@ -941,16 +948,16 @@ class MonthlyRebalanceJob {
       );
     }
 
-    _requireSettled(
-      TradeDate(
-        _clock
-            .nowUtc()
-            .toUtc()
-            .add(const Duration(hours: 9))
-            .toIso8601String()
-            .substring(0, 10),
-      ),
+    final TradeDate today = TradeDate(
+      _clock
+          .nowUtc()
+          .toUtc()
+          .add(const Duration(hours: 9))
+          .toIso8601String()
+          .substring(0, 10),
     );
+    _requireSettled(today);
+    _requireNothingSent(today);
     // 🆕 R381 — 🔴 판정 · 국면 계산 앞에 빈 시세를 먼저 받는다(국면 행은 덧붙이기만이라 첫 계산이 그대로 남는다).
     await _refill?.kr();
     await _refill?.us();

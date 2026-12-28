@@ -1356,6 +1356,14 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 개정 3 = 글: 안전 정지 머리의 꼬리(리포트 둘) · 재개 미완의 꼬리표 · 푸는 길(`m5/block_board_resume_incomplete`).
 - 생성기 `tool/gen_v165_safety_stop_release_fixtures.py`(BASE `5ccba0df` · 멱등).
 
+### 🆕 정정 2파일 (2026-12-28 · R455 · 발주자 요청 · 계약 1.65.0 유지 · 파일 수 431 그대로)
+
+| 파일 | 무엇이 바뀌었나 |
+|---|---|
+| `m9/allocation_editor.json` · `m9/allocation_editor_stale.json` | 배분 카드의 `backtest_text` · `honest_note_text` 두 글자만. 세금 전 백테스트(11.13%)와 앞으로의 기대 수익률(10.2% 안팎)이 한 덩어리로 읽혀 헷갈린다는 발주자 말에 따라 문장을 나눴다. 수 · 키 · `meta` 불변 |
+
+글자의 정본 = 엔진 `kP0sBacktestText` · `kP0sCardExpectationText`(core `allocation_view_test` 의 «표본 대조» 가 맞댄다).
+
 ## 계약 v1.64 (2026-12-27 · 1.60.0 뒤에 더해진 글자를 쉬운 말로 · 01 §72 · ✅ 병합 앱 PR [#507](https://github.com/billybeom/AutoAlphaQuant/pull/507) squash `5ccba0df`(R445))
 
 - **신설 0 · 개정 11 · 버전 줄만 416** — 계약 + core · `ui_analytics` · `ui_settings` · 운영 앱 한 PR.
@@ -1858,7 +1866,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 - `test/` 의 계약 회귀 ~~C-1~C-37~~ ~~C-1~C-40(🆕 v1.5 C-40 회차↔일지 링크 정합)~~ ~~C-1~C-42(🆕 v1.6 C-41 R12 표시 계약 — 이 절의 픽스처끼리 맞대는 불변식 · C-42 R12 화면 소스 스캔)~~ ~~C-1~C-43(🆕 v1.7 C-43 J-4 blind 리뷰 — 픽스처 불변식 ①~⑨ + 화면 소스 스캔 ⑩~⑰)~~ ~~C-1~C-44(🆕 v1.8 C-44 보유현황 `H6-*` — 픽스처 불변식 ①~⑪ + 화면 소스 스캔 ⑫~⑳)~~ C-1~C-47(🆕 v1.12 C-46 X7 안내·기록·실사 · C-47 원장 차이·정정·리듬·알림 등급) — 영역 F 의 다른 몫이며 이 README 의 범위가 아니다.
   C-1 골든(`*.golden.json`)도 아직 없다.
 
-## 부록 — 실제 픽스처 파일 목록 (431개, 2026-12-27 실측)
+## 부록 — 실제 픽스처 파일 목록 (431개, 2026-12-28 실측)
 
 경로 기준 `packages/domain_contracts/fixtures/`. 이 목록은 조립 시점의 실물이며, 명세가 부르는 파일명과 다르면 **실물이 맞습니다**.
 
@@ -2216,8 +2224,8 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m9/account_mapping_action_results.json` | 2,938 |
 | `m9/account_mapping_locked.json` | 4,592 |
 | `m9/account_mapping_unmapped.json` | 6,798 |
-| `m9/allocation_editor.json` | 4,382 |
-| `m9/allocation_editor_stale.json` | 4,507 |
+| `m9/allocation_editor.json` | 4,556 |
+| `m9/allocation_editor_stale.json` | 4,681 |
 | `m9/annual_review_index_closed.json` | 1,329 |
 | `m9/annual_review_index_first_year.json` | 1,106 |
 | `m9/annual_review_index_open.json` | 1,361 |
@@ -2338,4 +2346,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 431개 · 1,447,991 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 431개 · 1,448,339 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

@@ -525,6 +525,7 @@ export 'src/ops/allocation_view.dart'
         allocationViewColumns,
         allocationViewOf,
         kP0sBacktestText,
+        kP0sCardExpectationText,
         kP0sHonestExpectationLine;
 // 🆕 E11p4l — M9 S12 연간 리뷰 목차 · 12월 창(설계 13 §8 R168 · 미결 202).
 export 'src/ops/annual_review_index.dart'
@@ -1876,6 +1877,7 @@ export 'src/safety/kill_activation.dart'
         KillSwitchStore,
         activateKillSwitch,
         continueKillCancels,
+        kOrderAlreadyDone, // 🆕 R451 — 이미 끝난 주문의 취소 답(미결 622)
         killCancelAlertCodes,
         planKillCancels,
         runKillCancels;

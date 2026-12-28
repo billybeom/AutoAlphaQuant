@@ -4,11 +4,13 @@
 // 🔴 조회 GET 의 재시도(R23 D10)와 주문 POST 의 재시도는 다르다 — 주문은 [KisRestClient.postOrder] 가 04 §3-3 v2.38 표대로만
 //    다시 보낸다(유량 · 토큰 무효 = «접수 안 됨 확인»뿐 · 결과 불명은 0회 · 설계 13 §8 R37 Y2).
 // 🔴 업무 거절(JSON `rt_cd ≠ 0`)은 다시 보내지 않는다 — 고칠 것은 요청이다. 토큰 무효면 새 토큰으로 1회.
+// 🆕 미결 621(설계 13 §8 R451) — 보안 연결(TLS)을 맺다가 끊긴 것도 «연결 실패»다: `http` 는 `HandshakeException` 을 감싸지 않아 다시 묻지 않고
+//    그대로 새 나갔다. 🔴 인증서가 틀린 것은 끊김이 아니다 — 되풀이하지 않고 까닭을 다르게 말한다([_tlsReason]).
 // 🔴 오류 문구에는 주소·키·시크릿·계좌번호·토큰이 들어가지 않는다(코드와 서버 문구만).
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show CertificateException, SocketException, TlsException;
 
 import 'package:http/http.dart' as http;
 
@@ -127,6 +129,15 @@ class KisUnavailable implements Exception {
   String toString() => 'KisUnavailable: $reason(시도 $attempts)';
 }
 
+/// 다시 물어도 소용없는 TLS 실패의 까닭(인증서) — 잠깐 끊긴 것이면 null.
+///
+/// 🔴 종류만으로는 가를 수 없다 — Dart 는 틀린 인증서도 `HandshakeException` 으로 던지고 까닭을 글자로만 적는다(2026-12-28 실측: 못 믿는 발급자 ·
+/// 다른 이름). 글자는 보기만 하고 문구에 싣지 않는다.
+String? _tlsReason(TlsException e) =>
+    e is CertificateException || '$e'.contains('CERTIFICATE_VERIFY_FAILED')
+    ? '인증서 확인 실패'
+    : null;
+
 /// KIS REST 클라이언트(조회 · 토큰).
 class KisRestClient {
   KisRestClient(
@@ -208,6 +219,8 @@ class KisRestClient {
       throw const KisTokenError(null, null, '연결 실패');
     } on SocketException {
       throw const KisTokenError(null, null, '연결 실패');
+    } on TlsException catch (e) {
+      throw KisTokenError(null, null, _tlsReason(e) ?? '연결 실패');
     }
     final Map<String, Object?>? b = _json(r.bodyBytes);
     final Object? access = b?['access_token'];
@@ -275,6 +288,10 @@ class KisRestClient {
       } on http.ClientException {
         failure = '연결 실패';
       } on SocketException {
+        failure = '연결 실패';
+      } on TlsException catch (e) {
+        final String? why = _tlsReason(e);
+        if (why != null) throw KisUnavailable(why, attempts);
         failure = '연결 실패';
       }
       final KisResponse res = KisResponse(
@@ -355,6 +372,8 @@ class KisRestClient {
         return KisOrderUnknown('시간 초과', attempts);
       } on Object {
         // 🔴 Dart `http` 는 «보내기 전 실패»와 «보낸 뒤 끊김»을 가르지 않는다 — 전부 결과 불명(02 §5-1 · 04 v2.38).
+        // 🔵 미결 621 — 악수 도중 끊긴 주문(`HandshakeException`)은 이 PC 에서 재면 서버가 주문을 한 글자도 받지 못했다. 그래도 «모름»으로 둔다:
+        //    악수 뒤의 TLS 오류(`TlsException` · 보낸 뒤일 수 있다)와 가르는 근거가 Dart 안쪽 동작뿐이고, 틀리면 두 번 산다.
         return KisOrderUnknown('연결 예외', attempts);
       }
       final int status = r.statusCode;

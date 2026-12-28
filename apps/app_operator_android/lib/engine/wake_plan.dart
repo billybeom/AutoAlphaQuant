@@ -5,6 +5,8 @@
 //    · 이미 돈 회차 = `job_run` 의 «돈» 세션(SUCCESS · LATE · HOLIDAY) — **기준점을 따로 저장하지 않는다**(job_run 이 정본).
 // 🔴 runNow 만 돌린다(예정 차례). missed = 늦은 끝을 지났다 → 돌리지 않는다(재개 X2 몫).
 //    실패한 회차는 «돈» 이 아니므로 늦은 끝 안이면 다음 깨어남에 다시 돈다(엔진 규칙 그대로).
+// 🆕 미결 620(설계 13 §8 R451) — 09:10 에 계획이 서지 않은 채 끝난 주문 회차는 «낼 것 없음 = 성공»으로 적힌다. 그 뒤에 계획이 서면 그 회차를
+//    한 번 더 돈다([orderRoundToRedo] · 깨우는 것은 `platform/wake_retry.dart`).
 // 🔴 앱에 든 거래일 달력이 끝나 다음 회차를 못 정한 잡이 있어도 나머지 회차는 돈다(미결 485 ⓑ · 설계 13 §8 R386) — 그 잡은 `unplanned`.
 
 import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
@@ -17,8 +19,15 @@ import 'package:trading_runtime/trading_runtime.dart'
         WakeDecision,
         kJobTable,
         kstDateOf,
+        occurrencesBetween,
         ranOccurrences,
         wakeDecisions;
+
+/// 그날 낼 주문을 정하는 잡(월말 다음 첫 거래일 08:00).
+const String kPlanJob = 'monthly_rebalance';
+
+/// 그 계획을 내는 잡(09:10).
+const String kPlanOrderJob = 'kr_order';
 
 /// 볼 구간(설계 Q5).
 const Duration kWakeLookback = Duration(days: 14);
@@ -48,6 +57,14 @@ class WakePlan {
   /// 🆕 미결 485 ⓑ(R386) — 앱에 든 달력이 끝나 **다음** 회차를 정하지 못한 잡(잡 표 차례) · 이미 온 회차는 위 셋에 그대로 있다.
   /// 말하는 곳은 재무장이다(같은 판정 = `alarmPlanFor` → 상시 알림 · 감시 보드 · R380) — 여기서 따로 알리지 않는다.
   final List<String> unplanned;
+
+  /// 🆕 미결 620 — [o] 를 맨 뒤에 더 돌린 계획(돌린 회차 결과와 차례를 맞춘다).
+  WakePlan withRun(JobOccurrence o) => WakePlan(
+    runNow: <JobOccurrence>[...runNow, o],
+    missed: missed,
+    done: done,
+    unplanned: unplanned,
+  );
 }
 
 /// 🔴 깨어났을 때 할 일 — 엔진 판정(`wakeDecisions`)을 셋으로 나눈다.
@@ -99,4 +116,41 @@ WakePlan planWake({
     done: done,
     unplanned: unplanned,
   );
+}
+
+/// 🆕 미결 620(R451) — 오늘 계획이 서기 **전에** 끝난 주문 회차(없으면 null) — 이 깨어남의 회차를 다 돌린 뒤에 묻는다.
+///
+/// 🔴 근거는 `job_run` 하나다([lastDoneOrder] = 그 잡 · 세션이 마지막으로 돈 기록이 적힌 차례) — 계획은 섰는데 주문 앞에서 앱이 죽어도 다음
+/// 깨어남이 이어 간다. 평소에는 계획(08:00)이 주문(09:10)보다 먼저 적히므로 언제나 null 이다.
+/// 🔴 발주 상한(늦은 끝 15:00)부터는 null — 그날 못 낸 계획은 다음 거래일에 재개가 맡는다.
+JobOccurrence? orderRoundToRedo({
+  required DateTime nowUtc,
+  required JobCalendars cals,
+  required int? Function(String job, TradeDate session) lastDoneOrder,
+  List<JobSpec> specs = kJobTable,
+}) {
+  JobOccurrence? todayOf(String job) {
+    for (final JobSpec s in specs.where((JobSpec s) => s.job == job)) {
+      for (final JobOccurrence o in occurrencesBetween(
+        s,
+        cals,
+        nowUtc.subtract(const Duration(days: 1)),
+        nowUtc,
+        // 달력 끝을 말하는 곳은 재무장이다(`WakePlan.unplanned`).
+        onUnplannable: () {},
+      )) {
+        if (o.fireDay == kstDateOf(nowUtc)) return o;
+      }
+    }
+    return null;
+  }
+
+  final JobOccurrence? plan = todayOf(kPlanJob);
+  final JobOccurrence? order = todayOf(kPlanOrderJob);
+  if (plan == null || order == null || !nowUtc.isBefore(order.lateUntilUtc)) {
+    return null;
+  }
+  final int? planned = lastDoneOrder(plan.spec.job, plan.sessionDay);
+  final int? ordered = lastDoneOrder(order.spec.job, order.sessionDay);
+  return planned != null && ordered != null && ordered < planned ? order : null;
 }
