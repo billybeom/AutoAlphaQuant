@@ -383,65 +383,73 @@ void main() {
         checklist: _resume(journal: 'J-RESUME-$n'),
       );
 
-      test('앞선 기기 시계로 발동 → 확인이 «없음»으로 굳지 않는다 · 48h 는 발동 시각부터(더 늦은 쪽)', () async {
-        trusted.at = null;
-        final DateTime on = _t0.add(const Duration(minutes: 5));
-        clock.at = on;
-        await activate();
-        expect(readKillSwitchRecord(db).activatedAtUtc, on);
-        final DateTime confirmed = _t0.add(const Duration(minutes: 2));
-        trusted.at = confirmed;
-        expect(confirm('1').executed, isTrue);
-        final KillSwitchRecord r = readKillSwitchRecord(db);
-        expect(r.checklistConfirmedAtUtc, on);
-        final ResumeReadiness ready = resumeReadinessOf(r, trusted.at);
-        expect(
-          (ready.kind, ready.etaUtc),
-          (ResumeReadinessKind.waiting, on.add(wait)),
-        );
-        // 신뢰 시각으로 잰 «확인 + 48h»에는 아직 못 푼다(더 오래 기다린다).
-        trusted.at = confirmed.add(wait);
-        expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
-        expect(await ledger.killSwitchActive(), isTrue);
-        trusted.at = on.add(wait);
-        expect(resume('1').executed, isTrue);
-        expect(await ledger.killSwitchActive(), isFalse);
-      });
+      test(
+        '앞선 기기 시계로 발동 → 확인이 «없음»으로 굳지 않는다 · 48h 는 발동 시각부터(더 늦은 쪽)',
+        () async {
+          trusted.at = null;
+          final DateTime on = _t0.add(const Duration(minutes: 5));
+          clock.at = on;
+          await activate();
+          expect(readKillSwitchRecord(db).activatedAtUtc, on);
+          final DateTime confirmed = _t0.add(const Duration(minutes: 2));
+          trusted.at = confirmed;
+          expect(confirm('1').executed, isTrue);
+          final KillSwitchRecord r = readKillSwitchRecord(db);
+          expect(r.checklistConfirmedAtUtc, on);
+          final ResumeReadiness ready = resumeReadinessOf(r, trusted.at);
+          expect(
+            (ready.kind, ready.etaUtc),
+            (ResumeReadinessKind.waiting, on.add(wait)),
+          );
+          // 신뢰 시각으로 잰 «확인 + 48h»에는 아직 못 푼다(더 오래 기다린다).
+          trusted.at = confirmed.add(wait);
+          expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
+          expect(await ledger.killSwitchActive(), isTrue);
+          trusted.at = on.add(wait);
+          expect(resume('1').executed, isTrue);
+          expect(await ledger.killSwitchActive(), isFalse);
+        },
+      );
 
-      test('이미 «없음»으로 굳은 행(확인 < 발동) = 다시 확인하면 그때부터 48h · 서버 시각 모름 = 지금처럼 거부', () async {
-        trusted.at = null;
-        clock.at = _t0.add(const Duration(minutes: 5));
-        await activate();
-        // 고치기 전 판이 남긴 꼴 — 확인 시각이 발동보다 앞.
-        final String stale = _t0
-            .add(const Duration(minutes: 2))
-            .toIso8601String();
-        db.execute(
-          'UPDATE kill_switch_state SET checklist_confirmed_at = ? WHERE id = 1',
-          <Object?>[stale],
-        );
-        expect(
-          resumeReadinessOf(readKillSwitchRecord(db), _t0).kind,
-          ResumeReadinessKind.checklistNotConfirmed,
-        );
-        expect(confirm('0').reasonCode, 'TRUSTED_TIME_UNKNOWN');
-        expect(
-          db
-              .select('SELECT checklist_confirmed_at AS c FROM kill_switch_state')
-              .single['c'],
-          stale,
-        );
-        final DateTime later = _t0.add(const Duration(hours: 72));
-        trusted.at = later;
-        expect(confirm('2').executed, isTrue);
-        expect(readKillSwitchRecord(db).checklistConfirmedAtUtc, later);
-        trusted.at = later.add(const Duration(hours: 47, minutes: 59));
-        expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
-        expect(await ledger.killSwitchActive(), isTrue);
-        trusted.at = later.add(wait);
-        expect(resume('1').executed, isTrue);
-        expect(await ledger.killSwitchActive(), isFalse);
-      });
+      test(
+        '이미 «없음»으로 굳은 행(확인 < 발동) = 다시 확인하면 그때부터 48h · 서버 시각 모름 = 지금처럼 거부',
+        () async {
+          trusted.at = null;
+          clock.at = _t0.add(const Duration(minutes: 5));
+          await activate();
+          // 고치기 전 판이 남긴 꼴 — 확인 시각이 발동보다 앞.
+          final String stale = _t0
+              .add(const Duration(minutes: 2))
+              .toIso8601String();
+          db.execute(
+            'UPDATE kill_switch_state SET checklist_confirmed_at = ? WHERE id = 1',
+            <Object?>[stale],
+          );
+          expect(
+            resumeReadinessOf(readKillSwitchRecord(db), _t0).kind,
+            ResumeReadinessKind.checklistNotConfirmed,
+          );
+          expect(confirm('0').reasonCode, 'TRUSTED_TIME_UNKNOWN');
+          expect(
+            db
+                .select(
+                  'SELECT checklist_confirmed_at AS c FROM kill_switch_state',
+                )
+                .single['c'],
+            stale,
+          );
+          final DateTime later = _t0.add(const Duration(hours: 72));
+          trusted.at = later;
+          expect(confirm('2').executed, isTrue);
+          expect(readKillSwitchRecord(db).checklistConfirmedAtUtc, later);
+          trusted.at = later.add(const Duration(hours: 47, minutes: 59));
+          expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
+          expect(await ledger.killSwitchActive(), isTrue);
+          trusted.at = later.add(wait);
+          expect(resume('1').executed, isTrue);
+          expect(await ledger.killSwitchActive(), isFalse);
+        },
+      );
 
       // (이름 · 발동 때 신뢰 시각(null = 모름) · 발동 때 기기 시계 · 확인 때 신뢰 시각) — 모두 `_t0` 에서 잰 차이.
       for (final (
