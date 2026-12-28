@@ -5,6 +5,7 @@
 //    추세 종목만 멈춘다 · 겹쳐 보는 2주가 지나도 저절로 풀리지 않는다 ④ 분배락(목) → 월말(금) → 계획(월).
 //    ⓐ ⑤ 채권 · 파킹의 눈금이 끊겨도 계획이 선다 · 추세 종목은 그대로 멈춘다 · 원 종가 없음은 모든 종목이 멈춘다 ⑥ 🔴 채권 · 파킹이
 //    나뉘었는데 원장 수량이 옛것 = 계획 0 → 정정하면 나뉘지 않은 것과 같은 계획 ⑦ 하루 판정의 알림이 같은 까닭만 말한다.
+//    🆕 미결 632 — 보유 화면의 추세도 눈금을 모르는 행을 읽지 않는다(미리보기와 같은 값).
 //    (평소 날이 고치기 전과 글자까지 같은지 = `price_rescale_test` 의 지문.)
 
 import 'dart:convert';
@@ -739,6 +740,44 @@ void main() {
     broker.noHistory.clear();
     await evenings(<String>[planDay], <String>[_ndx]);
     expect(bars().last.tradeDate, planDay);
+  });
+
+  group('🔴 ⓑ 보유 화면의 추세(H6-1)도 눈금을 모르는 행을 읽지 않는다 — 미결 632', () {
+    int? shown() => SqliteHoldingsOverviewSource(
+      db,
+      clock: clock,
+      kr: _kr,
+      runMode: RunMode.live,
+      accountLabels: const <String, String>{},
+      hasBody: (String _) => false,
+    ).facts().bTranches[_ndx];
+
+    for (final (String name, double ratio, double step, String day, int want)
+        in <(String, double, double, String, int)>[
+          ('1:2 분할 · 오르던 종목', 0.5, 20, exDay, 3),
+          ('2:1 병합 · 내리던 종목', 2, -20, exDay, 0),
+          ('1:2 분할 · 달의 첫 거래일', 0.5, 20, planDay, 3),
+        ]) {
+      test('$name = 나뉘기 전 추세 그대로($want칸) → 이력을 받아도 그대로', () async {
+        final String last = _kr.nthSessionBefore(TradeDate(day), 1).yyyyMmDd;
+        quotes(ratio: ratio, day: day, step: step);
+        await evenings(<String>[last], <String>[_ndx]);
+        expect(shown(), want);
+
+        // 마지막 저장일이 응답에 없어 배율을 견줄 수 없고, 이력도 못 받았다.
+        broker.hidden.add((_ndx, last));
+        at(day);
+        expect((await collect()).failed, isTrue);
+        expect(lastRaw(), (day, broker.raw[_ndx]![day]));
+        expect(shown(), want);
+        expect(shown(), (trendAt(day) * 3).round(), reason: '미리보기와 같은 값');
+
+        broker.hidden.clear();
+        at(day, 21);
+        expect((await collect()).rescaled, greaterThan(200));
+        expect((store().lastScaledKrDate(_ndx), shown()), (day, want));
+      });
+    }
   });
 
   test('그냥 실패한 기록은 행의 눈금과 상관없다 — 같은 시각에 다시 받아 써도 믿는 행이다', () async {
