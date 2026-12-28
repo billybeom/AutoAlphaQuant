@@ -1317,6 +1317,44 @@ void main() {
         expect(rows(live, "axis = 'RUN_MODE'"), 0);
         expect(rows(files.sim, "axis = 'CLOSE'"), 0);
       });
+
+      test('🆕 R457(미결 638 ⓒ) — «확인하지 못했습니다»로 돌아와도 깨어남 한 번을 기다린다 · 적힌 것이 없으면 그대로(모의 원장 · 닫히지 않음)', () async {
+        final (OperatorRuntime r, _, String sid) = await openedRt();
+        final Database live = files.liveIfExists()!;
+        bool committing = false;
+        final OperatorHandover h = OperatorHandover(
+          r,
+          goldenPassed: () => true,
+          liveKeysVerified: () => true,
+          clientOf: (KisCredentials c, KisTokenStore t) {
+            if (committing && place.existsSync()) place.deleteSync();
+            return client(c, t);
+          },
+        );
+        await openHandoverScreen(r, h);
+        final List<String> order = <String>[];
+        r.attachWake(() async {
+          order.add('wake');
+          await Future<void>.delayed(Duration.zero);
+          order.add('woke');
+        });
+        committing = true;
+        final ActionResult c = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        order.add('result');
+        expect(c.reasonCode, kSimToAutoCommitUnknown);
+        expect(order, <String>[
+          'wake',
+          'woke',
+          'result',
+        ], reason: '결과 전에 깨어남이 끝난다(적혔는지는 기동 판정이 다시 읽는다)');
+        // 적힌 것이 없다 = 깨워도 그대로.
+        expect(rows(live, "axis = 'RUN_MODE'"), 0);
+        expect(rows(files.sim, "axis = 'CLOSE'"), 0);
+        expect(identical(r.view.value?.db, files.sim), isTrue);
+      });
     });
 
     test('🆕 R261 — 커밋 거부 = 깨어남 0 · 화면 상태 그대로(모의 원장 · 닫히지 않음)', () async {
