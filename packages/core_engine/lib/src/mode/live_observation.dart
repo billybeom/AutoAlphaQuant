@@ -14,6 +14,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
 import '../calendar/next_rebalance.dart' show nextRegularExecutionSession;
 import '../ops/ledger_views.dart' show kstDateText;
+import '../orders/reconcile.dart' show ReconAction;
 
 /// 관찰 일수 설정 키(02 §5 `operations.*` · 값 = 설정 원천).
 const String kLiveDryRunObservationKey =
@@ -61,13 +62,21 @@ class LiveObservationRun {
 /// 대사 1회(`reconciliation_log` 의 `rc-` · 해제 행 제외).
 class LiveObservationRecon {
   /// 기록을 만든다.
-  const LiveObservationRecon(this.runAtUtc, {required this.matched});
+  const LiveObservationRecon(
+    this.runAtUtc, {
+    required this.matched,
+    this.action,
+  });
 
   /// 돈 시각.
   final DateTime runAtUtc;
 
   /// 맞았나(MATCHED 만 — TRANSIENT · UNAVAILABLE = 아니다).
   final bool matched;
+
+  /// 🆕 R457(미결 635 ㉮) — 대사 결론(`reconciliation_log.action_taken` · 모르면 null).
+  /// 🔴 판정에 쓰지 않는다 — 세지 못한 날의 까닭 글자에만 쓴다(판정 = [matched]).
+  final ReconAction? action;
 }
 
 /// 판정 입력 — 실전 파일의 원 기록.
@@ -224,6 +233,100 @@ int cleanTradingDayStreakOf({
   return run;
 }
 
+/// 🆕 R457(미결 635 ㉮) — 맞지 않은 대사 [bad] 가 있는 날의 까닭(어긋남이 먼저 · 전부 «못 물어봄»이면 조회 실패 ·
+/// 결론을 모르면 뭉뚱그린 말).
+String _reconWhy(List<LiveObservationRecon> bad) {
+  if (bad.any(
+    (LiveObservationRecon r) =>
+        r.action == ReconAction.blocked || r.action == ReconAction.transient,
+  )) {
+    return '장부와 계좌가 맞지 않은 적이 있어';
+  }
+  if (bad.every(
+    (LiveObservationRecon r) => r.action == ReconAction.unavailable,
+  )) {
+    return bad.length == 1 ? '계좌 조회가 한 번 실패해' : '계좌 조회가 ${bad.length}번 실패해';
+  }
+  return '계좌 확인이 정상으로 끝나지 않아';
+}
+
+/// 🆕 R457(미결 635 ㉮) — 가장 최근에 세지 못한 거래일과 그 까닭 한 줄(없으면 null · `today` = 그날이 오늘인가).
+///
+/// 🔴 글자만 만든다 — 판정([cleanTradingDayStreakOf])은 건드리지 않고, 같은 날을 같은 조건으로 걷는다.
+/// 지난 날 = 무결이 아니면 빠진 날(확정한 날은 실패 기록이 있을 때만 — 확정 앞 회차 · 대사는 원래 세지 않는다) ·
+/// 오늘 = 맞지 않은 대사가 이미 있을 때만(그날은 다시 맞아도 메워지지 않는다 · 회차는 아직 돌 수 있어 말하지 않는다).
+({String line, bool today})? _lastMissedDayOf({
+  required Iterable<LiveObservationRun> runs,
+  required Iterable<LiveObservationRecon> recons,
+  required DateTime sinceUtc,
+  required DateTime asOfUtc,
+  required ExchangeCalendar kr,
+}) {
+  final String startDay = kstDateText(sinceUtc);
+  final String today = kstDateText(asOfUtc);
+  final Set<String> okRuns = <String>{};
+  final Set<String> failedRuns = <String>{};
+  for (final LiveObservationRun r in runs) {
+    if (r.startedAtUtc.isBefore(sinceUtc)) continue;
+    (r.succeeded ? okRuns : failedRuns).add(r.sessionDay);
+  }
+  final Map<String, List<LiveObservationRecon>> reconsOf =
+      <String, List<LiveObservationRecon>>{};
+  for (final LiveObservationRecon r in recons) {
+    if (r.runAtUtc.isBefore(sinceUtc)) continue;
+    (reconsOf[kstDateText(r.runAtUtc)] ??= <LiveObservationRecon>[]).add(r);
+  }
+  ({String line, bool today})? last;
+  for (
+    String day = _firstSessionOnOrAfter(kr, startDay);
+    day.compareTo(today) <= 0;
+    day = kr.nextSession(TradeDate(day)).yyyyMmDd
+  ) {
+    final List<LiveObservationRecon> seen =
+        reconsOf[day] ?? const <LiveObservationRecon>[];
+    final List<LiveObservationRecon> bad = <LiveObservationRecon>[
+      for (final LiveObservationRecon r in seen)
+        if (!r.matched) r,
+    ];
+    final bool ran = okRuns.contains(day);
+    if (!(ran && seen.isNotEmpty && bad.isEmpty)) {
+      final String md = day.substring(5);
+      if (day == today) {
+        if (bad.isNotEmpty) {
+          last = (
+            line:
+                '$md(오늘): ${_reconWhy(bad)} 세지 않습니다. '
+                '자정이 지나면 처음부터 다시 셉니다',
+            today: true,
+          );
+        }
+      } else {
+        final String? why = bad.isNotEmpty
+            ? _reconWhy(bad)
+            : !ran && failedRuns.contains(day)
+            ? '09:10 주문 작업이 정상으로 끝나지 않아'
+            : day == startDay
+            ? null
+            : !ran && seen.isEmpty
+            ? '기록이 없어'
+            : ran
+            ? '계좌 확인 기록이 없어'
+            : '09:10 주문 작업 기록이 없어';
+        if (why != null) {
+          last = (
+            line: !ran && seen.isEmpty && !failedRuns.contains(day)
+                ? '$md: $why 세지 않았습니다(폰이 꺼져 있었거나 앱이 돌지 않았습니다)'
+                : '$md: $why 세지 않았습니다',
+            today: false,
+          );
+        }
+      }
+    }
+    if (day == today) break;
+  }
+  return last;
+}
+
 /// M1-22 관찰 판정(R89 AC2~AC8).
 LiveObservationReport judgeLiveObservation(
   LiveObservationFacts f, {
@@ -255,15 +358,29 @@ LiveObservationReport judgeLiveObservation(
       ? LiveObservationBlock.notEnoughDays
       : null;
   final int shown = math.min(run, m);
+  // 🆕 R457(미결 635 ㉮) — 세지 못한 날과 까닭(글자만 · 일수가 모자랄 때, 또는 켤 수 있어도 오늘이 빠졌을 때).
+  final ({String line, bool today})? missed = _lastMissedDayOf(
+    runs: f.runs,
+    recons: f.recons,
+    sinceUtc: since,
+    asOfUtc: f.asOfUtc,
+    kr: kr,
+  );
+  final String missedLine =
+      missed != null &&
+          (block == LiveObservationBlock.notEnoughDays ||
+              (block == null && missed.today))
+      ? '\n${missed.line}'
+      : '';
   final String label = switch (block) {
-    null => '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다($shown/$m)',
+    null => '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다($shown/$m)$missedLine',
     LiveObservationBlock.killSwitch => '실제 주문을 켤 수 없습니다. 킬스위치가 켜져 있습니다.',
     LiveObservationBlock.tradingBlock =>
       '실제 주문을 켤 수 없습니다. 주문 차단 표시 ${f.blockingFlags.length}개',
     LiveObservationBlock.unknownOrders =>
       '실제 주문을 켤 수 없습니다. 확인 안 된 주문 ${f.unknownOrders}건',
     LiveObservationBlock.notEnoughDays =>
-      '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다($shown/$m)',
+      '실제 주문을 켤 수 없습니다. 정상 거래일이 아직 모자랍니다($shown/$m)$missedLine',
   };
   // 🔵 E15f1 정정 — 그 집행 09:10 이 아직 오지 않은 다음 정기 집행(월말 뒤 주말에도 그 집행일).
   final String? exec = nextRegularExecutionSession(kr, f.asOfUtc);

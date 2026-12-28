@@ -11,6 +11,7 @@ import 'package:core_engine/core_engine.dart'
         LiveObservationFactsSource,
         LiveObservationRecon,
         LiveObservationRun,
+        ReconAction,
         kLiveObservationBatchCheck,
         killSwitchActive;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -28,6 +29,14 @@ DateTime _at(Object? v, String table) {
     throw FormatException('$table 시각에 시차가 없다', v);
   }
   return DateTime.parse(v).toUtc();
+}
+
+/// `reconciliation_log.action_taken` → 결론(모르는 글자 = null — 읽기를 막지 않는다).
+ReconAction? _reconAction(Object? code) {
+  for (final ReconAction a in ReconAction.values) {
+    if (a.code == code) return a;
+  }
+  return null;
 }
 
 /// M1-22 관찰 판정 입력(R89).
@@ -72,12 +81,14 @@ class SqliteLiveObservationFacts implements LiveObservationFactsSource {
       ],
       recons: <LiveObservationRecon>[
         for (final Row r in _db.select(
-          'SELECT run_at, matched FROM reconciliation_log '
+          'SELECT run_at, matched, action_taken FROM reconciliation_log '
           "WHERE recon_id GLOB 'rc-*' AND recon_id NOT GLOB 'rc-clear-*'",
         ))
           LiveObservationRecon(
             _at(r['run_at'], 'reconciliation_log'),
             matched: r['matched'] == 1,
+            // 🆕 R457(미결 635 ㉮) — 결론(세지 못한 날의 까닭 글자에만 · 모르는 글자 = null · 판정 = matched 그대로).
+            action: _reconAction(r['action_taken']),
           ),
       ],
       unknownOrders:
