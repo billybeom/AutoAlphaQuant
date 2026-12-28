@@ -1,7 +1,7 @@
 // E8b2 — 판정·조립(설계 13 §8 R23 D4 · D5 · D6 · D13 · R24 B2·B3).
 //
 // 🔵 잡는 것: ① KR 결측(행 없음 · 종가 ≤ 0 · 거래량 < 0 · |변동| ≥ 60%) → 그날 계획 중단 · 전 종목 공백 = 캘린더 의심
-//    ② 월말 판정 시점 — 미국 그날 세션 종가가 들어온 뒤에만(휴장이면 바로) ③ 신선도 상한 — 일간 세션 · 주간·월간
+//    ② 월말 판정 시점 — 미국 그날 세션 종가가 들어온 뒤에만(휴장이면 그 앞 세션 종가 · 🆕 R463) ③ 신선도 상한 — 일간 세션 · 주간·월간
 //    달력일 · «아직 없음»은 낡음이 아니다 ④ D5 — 국면 UNKNOWN 월말은 B 트랜치 보류(보조가 켜졌을 때만 · null 은 그대로)
 //    · 미리보기에 경고 줄.
 
@@ -180,7 +180,7 @@ void main() {
     },
   );
 
-  test('D13 월말 판정 시점 — 미국 그날 세션 종가가 들어온 뒤에만 · 미국 휴장이면 바로', () {
+  test('D13 월말 판정 시점 — 미국 그날 세션 종가가 들어온 뒤에만 · 미국 휴장이면 그 앞 세션 종가', () {
     final ExchangeCalendar us = _cal(Market.us);
     expect(monthEndRegimeReady('2026-08-31', '2026-08-28', us), isFalse);
     expect(monthEndRegimeReady('2026-08-31', '2026-08-31', us), isTrue);
@@ -188,6 +188,61 @@ void main() {
       monthEndRegimeReady('2026-09-05', '2026-09-04', us),
       isTrue,
       reason: '미국 휴장일 — 그 앞 값이 최종',
+    );
+  });
+
+  test('🔴 R463(미결 661) — 미국이 쉬는 월말도 그 앞 미국 세션 값이 들어와 있어야 판정한다', () {
+    final ExchangeCalendar us = frozenExchangeCalendar(Market.us);
+    // 2027-05-31(월) = 한국 5월 마지막 세션 · 미국 휴장(메모리얼 데이) · 앞 미국 세션 = 05-28(금).
+    expect(us.isSession(const TradeDate('2027-05-31')), isFalse);
+    expect(us.isSession(const TradeDate('2027-05-28')), isTrue);
+    expect(
+      frozenExchangeCalendar(Market.kr)
+          .isLastSessionOfMonth(const TradeDate('2027-05-31')),
+      isTrue,
+    );
+    expect(monthEndRegimeReady('2027-05-31', '2027-05-27', us), isFalse);
+    expect(monthEndRegimeReady('2027-05-31', '2026-08-14', us), isFalse);
+    expect(monthEndRegimeReady('2027-05-31', '2027-05-28', us), isTrue);
+    expect(
+      monthEndRegimeReady('2027-05-31', '2027-06-01', us),
+      isTrue,
+      reason: '늦게 도는 회차 — 그 뒤 값까지 들어와 있다',
+    );
+  });
+
+  test('R463 — 월말 계획의 국면이 되는 미국 날 = 한국 월말 세션 이하의 마지막 미국 세션(한 달에 하나)', () {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    final ExchangeCalendar us = frozenExchangeCalendar(Market.us);
+    final List<String> days = <String>[
+      for (String d = '2026-12-01'; d != '2028-01-01'; d = plusDays(d, 1))
+        if (us.isSession(TradeDate(d)) &&
+            isMonthEndRegimeDay(d, kr: kr, us: us))
+          d,
+    ];
+    expect(days, <String>[
+      '2026-12-30', // 12-31 = 한국 연말 휴장
+      '2027-01-29',
+      '2027-02-26',
+      '2027-03-31',
+      '2027-04-30',
+      '2027-05-28', // 05-31 = 미국 휴장
+      '2027-06-30',
+      '2027-07-30',
+      '2027-08-31',
+      '2027-09-30',
+      '2027-10-29',
+      '2027-11-30',
+      '2027-12-30',
+    ]);
+    // 달력이 그 달 끝까지 닿지 않으면 모른다 = false(던지지 않는다).
+    expect(
+      isMonthEndRegimeDay(
+        '2026-09-08',
+        kr: _cal(Market.kr),
+        us: _cal(Market.us),
+      ),
+      isFalse,
     );
   });
 

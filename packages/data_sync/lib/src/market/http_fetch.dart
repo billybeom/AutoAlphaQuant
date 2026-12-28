@@ -3,13 +3,17 @@
 // 🔴 시세 GET 은 재시도해도 안전하다(재시도 금지는 주문 한정 · 02 §5-1). 타임아웃 10s · 백오프 1→2→4s(최대 3회 더 ·
 //    06 M1-8 꼴). 다시 해 볼 만한 실패만 다시 한다: 타임아웃 · 연결 실패 · HTTP 429 · 5xx. 그 밖의 4xx 는 바로 실패
 //    (요청이 틀렸다 — 같은 요청을 되풀이해도 같다).
+// 🆕 R463(미결 628) — 보안 연결을 맺다가 끊긴 것도 «연결 실패»다(다시 한다). 인증서가 틀린 것은 되풀이하지 않고 «인증서 확인 실패»로 끝낸다.
 // 🔴 오류 문장에 주소를 넣지 않는다 — FRED 주소에는 `api_key` 가 들어간다([HttpFetchError.reason] = 엔진 문장).
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show TlsException;
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+
+import 'tls_failure.dart';
 
 /// 기다리기(시험은 바로 돌아오는 것을 넣는다).
 typedef FetchSleep = Future<void> Function(Duration);
@@ -95,6 +99,9 @@ Future<HttpBody> getWithRetry(
     } on http.ClientException {
       reason = '연결 실패';
       retryable = true;
+    } on TlsException catch (e) {
+      retryable = !isBadCertificate(e);
+      reason = retryable ? '연결 실패' : '인증서 확인 실패';
     }
     if (!retryable || attempt > policy.backoff.length) {
       throw HttpFetchError(reason, attempts: attempt);

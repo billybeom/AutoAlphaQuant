@@ -32,6 +32,7 @@ export 'src/data/data_checks.dart'
         DataIssue,
         KrBar,
         KrDayVerdict,
+        isMonthEndRegimeDay,
         judgeKrPlanDay,
         monthEndRegimeReady;
 export 'src/data/dated_series.dart'
