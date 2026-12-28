@@ -21,6 +21,7 @@ abstract interface class OrderPathLedger
         OrderLedger,
         FillLedger,
         CarryLedger,
+        CancelledSellLedger,
         UnknownLedger,
         MissingOrderLedger,
         ReconLedger {}

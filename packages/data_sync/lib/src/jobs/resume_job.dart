@@ -15,6 +15,8 @@
 //    있는데 조회에 없던 주문([ResumeJob._recheckMissing]). 끝내지 않으면 R6 전제(UNKNOWN 0 · 잔류 0)가 영영 안 차 전 주문이 멈춘다.
 // 🆕 R417(미결 535 ⓐ · 536 · 539 · 515 ⓐ) — 조회에 없는 «번호 없는 주문»을 닫는 곳은 여기 하나다([ResumeJob._closeUnsent] · 지난 날
 //    주문을 다 적은 뒤 증권사 보유와 견준다) · 계획한 주문이 끝내 나가지 못했으면 한 번 말한다([ResumeJob._ordersMissed]).
+// 🆕 R452(미결 583 ⓑ · 618) — «끝내 나가지 못했다»에 둘을 더한다: 달 끝까지 한 번도 못 낸 계획 대상([ResumeJob._planLeftOver] · 시세가 내내
+//    비었다) · 앱이 취소하지 않았는데 «취소됨»으로 끝난 주문.
 // 🆕 R434(미결 581) — 4월에 다 팔지 못한 계절 A 는 기한이 지나도 닫지 않는다: 재개할 것이 없는 날에도 다시 판정해 다음 주문에 넘기고
 //    말한다([ResumeJob._seasonalRound]). 매수 · 월말 계획은 지금처럼 기한에 닫힌다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
@@ -24,6 +26,7 @@ import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../local/job_run_store.dart' show SqliteJobRunLog;
+import '../local/kill_switch_store.dart' show killCancelledIntents;
 import '../local/order_ledger.dart'
     show SqliteOrderLedger, carriedIntentSql, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
@@ -47,10 +50,14 @@ import 'monthly_rebalance_job.dart'
         monthEndOfDecision,
         planDecisionIdOf,
         planExpiredOn,
+        planFullyIssued,
         planPricedOn;
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
+
+// 월말 계획의 마지막 날에 주문을 낼 수 있는 끝(KST 15:00 = trading_runtime `kKrOrderCutoffKst`)을 UTC 로.
+const String _lastOrderUtc = 'T06:00:00Z';
 
 /// 재개 회차 보고.
 class ResumeJobReport implements DailyJobReport {
@@ -323,7 +330,9 @@ class ResumeJob {
 
   // 🆕 R417(01 §8 미결 535 ⓐ · 536 · 03 §5-4) — 계획한 주문이 끝내 나가지 못했으면 말한다(P1 한 번): 이월 상한(3세션)까지 못 산 · 못 판
   // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문 · 🆕 R433(미결 574) 접수 직전 주문 권한(리스)을
-  // 확인하지 못해 건너뛴 주문. 낼 알림을 돌려준다.
+  // 확인하지 못해 건너뛴 주문 · 🆕 R452(미결 583 ⓑ) 달 끝까지 한 번도 못 낸 계획 대상([_planLeftOver]) · 🆕 R452(미결 618) 앱이 취소를 보내지
+  // 않았는데 «취소됨»으로 끝난 주문(증권사가 마감 때 정리했거나 사람이 증권사 앱에서 취소했다 — 가를 수 없어 다시 내지는 않는다). 낼 알림을
+  // 돌려준다.
   //
   // 🔵 R433 — 리스로 건너뛴 것 가운데 앱이 다시 내는 것은 뺀다([_reissuedLater]): 이월하던 몫 · 통째로 막힌 월말 계획.
   //    0단계 거부는 배치가 «주문 거부»로 이미 말했고, 킬스위치는 사람이 눌렀다.
@@ -332,17 +341,18 @@ class ResumeJob {
   //    원장에서 다시 세므로 알리기 전에 앱이 죽어도 다음 회차가 말한다.
   Future<Set<String>> _ordersMissed(TradeDate today) async {
     if (_advisory) return const <String>{};
-    final Map<String, Object?>? plan = SqliteRebalancePlanStore(_db)
-        .latest()
-        ?.$3;
-    final Set<String> replanned = plan == null
+    final (String, String, Map<String, Object?>)? latest =
+        SqliteRebalancePlanStore(_db).latest();
+    final Set<String> replanned = latest == null
         ? const <String>{}
-        : blockedPlanDecisions(_db, plan);
+        : blockedPlanDecisions(_db, latest.$3);
+    final Set<String> killed = killCancelledIntents(_db);
     final List<DateTime> since = <DateTime>[
       for (final Row r in _db.select(
-        'SELECT decision_id, trade_date, strategy_id, symbol, order_type, error_message, updated_at FROM order_intents '
+        'SELECT intent_id, decision_id, trade_date, strategy_id, symbol, order_type, status, error_message, updated_at '
+        'FROM order_intents '
         "WHERE (status = 'SKIPPED' AND error_message IN (?, ?)) "
-        "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?)",
+        "OR (status = 'REJECTED' AND substr(error_message, 1, ?) = ?) OR status = 'CANCELLED'",
         <Object?>[
           kNeverSubmittedMessage,
           kLeaseInvalidCode,
@@ -350,7 +360,8 @@ class ResumeJob {
           kUnknownNotFoundPrefix,
         ],
       ))
-        if (!_retriedByRule(r) &&
+        if (!killed.contains(r['intent_id']) &&
+            !_retriedByRule(r) &&
             !(r['error_message'] == kLeaseInvalidCode &&
                 _reissuedLater(r, replanned)) &&
             !_ledger.replannedAfter(TradeDate(r['trade_date'] as String)))
@@ -378,7 +389,6 @@ class ResumeJob {
         since.add(closed.isAfter(dropped) ? closed : dropped);
       }
     }
-    if (since.isEmpty) return const <String>{};
     final DateTime? said = _db
         .select(
           'SELECT raised_at FROM alert_event WHERE code = ? AND source = ?',
@@ -389,9 +399,40 @@ class ResumeJob {
           null,
           (DateTime? a, DateTime b) => a == null || b.isAfter(a) ? b : a,
         );
-    return since.any((DateTime t) => said == null || said.isBefore(t))
+    bool untold(DateTime t) => said == null || said.isBefore(t);
+    return since.any(untold) ||
+            latest != null && await _planLeftOver(latest, untold)
         ? const <String>{AlertCodes.plannedOrdersMissed}
         : const <String>{};
+  }
+
+  // 🆕 R452(01 §8 미결 583 ⓑ) — 가장 최근 월말 계획이 끝났는데(마지막 날 15:00 KST = 더는 낼 수 없다) 한 번도 못 낸 대상이 남았고, 그것을 아직
+  // 말하지 않았나([untold]). 주문 직전 현재가의 칸 하나가 비면 그 종목만 그날 빠지고 다음 날 다시 낸다 — 달 내내 비면 여기까지 온다.
+  // 🔵 말하지 않는 것: 다시 내도 0주(한 주 값이 안 된다 · 돈이 모자란다 — LF10) · 끝낸 계획(DONE) · 넘긴 계획(SUPERSEDED — 그때 말했다) · 새로
+  //    판정한 계획(REEVALUATED — child 가 맡았다). 새 월말 계획이 서면 [SqliteRebalancePlanStore.latest] 가 그것이라 여기 오지 않는다.
+  // 🔴 마지막 날 15:45 마감 회차가 먼저 보고, 그때 폰이 꺼져 있었으면 다음 계획을 세우기 전(07:00 대사)에 본다.
+  Future<bool> _planLeftOver(
+    (String, String, Map<String, Object?>) latest,
+    bool Function(DateTime) untold,
+  ) async {
+    final (String asOf, String expires, Map<String, Object?> plan) = latest;
+    final TradeDate last = _kr.nthSessionBefore(TradeDate(expires), 1);
+    final DateTime end = DateTime.parse('${last.yyyyMmDd}$_lastOrderUtc');
+    if (_clock.nowUtc().isBefore(end) || !untold(end)) return false;
+    final ResultSet work = _db.select(
+      "SELECT 1 FROM planned_work WHERE work_id = ? AND state IN ('DONE', 'SUPERSEDED', 'REEVALUATED')",
+      <Object?>[plannedWorkIdOf(planDecisionIdOf(asOf, plan))],
+    );
+    return work.isEmpty &&
+        !await planFullyIssued(
+          _db,
+          plan,
+          today: last, // 늦게 봐도 마지막 날의 기준가로 센다.
+          kr: _kr,
+          brokers: _brokers,
+          accountByStrategy: _accountByStrategy,
+          awaitsFirstMoney: false,
+        );
   }
 
   // 🆕 R433 — [r] 의 몫을 앱이 다시 내나(결합 id = 조각 모두): 통째로 막힌 계획이 맡은 것([replanned]) · 앞날 실효된 몫(🆕 R435 못 산 몫도)을
@@ -419,13 +460,14 @@ class ResumeJob {
 
   // 나가지 못했어도 규칙이 다시 내는 주문인가(결합 id = 조각 모두) — 계절 분할의 마지막 날 앞 몫(마지막 날이 «목표 − 누적 체결»을 시장가로
   // 모두 낸다 · 03 §5-3-1) · 🆕 R434 계절 청산은 마지막 날 몫도(다음 거래일에 남은 만큼 다시 낸다) · 위험 축소 매도(거부 R259 G-1 ·
-  // 🆕 R424 접수 전에 멈춤 — `planTargetIssued` 가 «냄»으로 보지 않아 다음 세션에 다시 낸다).
+  // 🆕 R424 접수 전에 멈춤 — `planTargetIssued` 가 «냄»으로 보지 않아 다음 세션에 다시 낸다 · 🆕 R452 취소된 것은 «냄»이라 다시 내지 않는다).
   static bool _retriedByRule(Row r) => logicalIdOf(r['decision_id'] as String)
       .split('+')
       .every(
         (String p) =>
             p.startsWith('SEAS-A-OUT-') ||
-            p.startsWith('RISK-${P0sStrategyIds.sleeveA}-') ||
+            (p.startsWith('RISK-${P0sStrategyIds.sleeveA}-') &&
+                r['status'] != 'CANCELLED') ||
             (p.startsWith('SEAS-A-') && r['order_type'] != OrderTypes.market),
       );
 
