@@ -12,6 +12,8 @@
 //    한국 날 하나): 리스를 쥐었는데 명령 표를 **사람이 손봐야 풀리는** 까닭으로 못 읽음(연결 칸 · 로그인 · 401/403 · 함수 없음 · 응답 꼴)
 //    = `VIEWER_COMMAND_PULL_BLOCKED`(P1 · 연결 관리) · 망 · 서버 오류 = 0(일시 — 막힌 주문은 주문 잡 실패 기록 · 바깥 감시 핑이 드러낸다) ·
 //    받은 명령 처리기가 던짐 = `VIEWER_COMMAND_HANDLER_FAILED`(P2 · 일지에서 직접 · 다음 당김에 다시) · 🔴 적기가 던져도 결과 · 판정 그대로.
+// 🆕 R458(01 §8 미결 643 · 644 ⓑ) — 리스를 두 번 물어도 모르면 그 깨어남의 주문 잡이 «실패»로 끝난다(의도 행 0 → 09:30 · 10:30 에 다시).
+//    🔴 발주 상한(15:00) 앞에서만 — 그 뒤에 남은 주문 잡은 마감 확인뿐이라 막으면 체결이 안 적히고 저녁 평가까지 선다.
 
 import 'package:core_engine/core_engine.dart' show LeaseVerdict, TrustedClock;
 import 'package:data_sync/data_sync.dart'
@@ -29,7 +31,8 @@ import 'package:data_sync/data_sync.dart'
         sharedPushAlertCodes;
 import 'package:domain_contracts/domain_contracts.dart' show AlertCodes, Clock;
 import 'package:sqlite3/sqlite3.dart' show Database;
-import 'package:trading_runtime/trading_runtime.dart' show JobCalendars;
+import 'package:trading_runtime/trading_runtime.dart'
+    show JobCalendars, kKrOrderCutoffKst, kstTimeOfDay;
 
 import 'engine_boot.dart' show EngineReady;
 import 'kill_cancel.dart' show KillBrokersOf, killBrokersOrNone;
@@ -81,6 +84,7 @@ CommandConsumeHook? commandConsumeHookOf({
               return LeaseVerdict.unknown;
             }
           },
+          ordersAhead: kstTimeOfDay(clock.nowUtc()) < kKrOrderCutoffKst,
         );
     await commandConsumeAlerts(ready.db, clock: clock, report: r);
     return r;

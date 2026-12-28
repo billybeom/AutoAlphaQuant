@@ -173,34 +173,109 @@ void main() {
   int count(String sql) => db.select(sql).single.values.first! as int;
 
   group('당기기 전에 멈춤', () {
-    test(
-      '기기 id · 원격 세대 · 리스(쥐지 않음 · 모름 · 던짐) = 당김 0 · ack 0 · 주문 막음 0',
-      () async {
-        final List<(Future<CommandConsumeReport>, CommandConsumeStop)>
-        cases = <(Future<CommandConsumeReport>, CommandConsumeStop)>[
-          (run(device: null), CommandConsumeStop.noDevice),
-          (run(device: ''), CommandConsumeStop.noDevice),
-          (run(epoch: 0), CommandConsumeStop.noEpoch),
-          (run(verdict: LeaseVerdict.invalid), CommandConsumeStop.leaseNotHeld),
-          (run(verdict: LeaseVerdict.unknown), CommandConsumeStop.leaseUnknown),
-          (
-            job().run(
-              deviceId: 'op',
-              epoch: 3,
-              runMode: RunMode.live,
-              lease: () async => throw StateError('lease'),
+    test('기기 id · 원격 세대 · 리스를 쥐지 않음 = 당김 0 · ack 0 · 주문 막음 0', () async {
+      final List<(Future<CommandConsumeReport>, CommandConsumeStop)> cases =
+          <(Future<CommandConsumeReport>, CommandConsumeStop)>[
+            (run(device: null), CommandConsumeStop.noDevice),
+            (run(device: ''), CommandConsumeStop.noDevice),
+            (run(epoch: 0), CommandConsumeStop.noEpoch),
+            (
+              run(verdict: LeaseVerdict.invalid),
+              CommandConsumeStop.leaseNotHeld,
             ),
-            CommandConsumeStop.leaseUnknown,
-          ),
-        ];
-        for (final (Future<CommandConsumeReport> f, CommandConsumeStop stop)
-            in cases) {
-          final CommandConsumeReport r = await f;
-          expect((r.stop, r.blocksOrders), (stop, false), reason: stop.name);
+          ];
+      for (final (Future<CommandConsumeReport> f, CommandConsumeStop stop)
+          in cases) {
+        final CommandConsumeReport r = await f;
+        expect((r.stop, r.blocksOrders), (stop, false), reason: stop.name);
+      }
+      expect((reader.calls, pusher.calls.length), (0, 0));
+    });
+
+    group('🆕 R458(미결 643) — 이 폰의 주문 권한(리스)을 모를 때', () {
+      Future<CommandConsumeReport> asking(
+        List<LeaseVerdict?> answers, {
+        List<int>? asked,
+        bool ordersAhead = true,
+      }) {
+        int n = 0;
+        return job().run(
+          deviceId: 'op',
+          epoch: 3,
+          runMode: RunMode.live,
+          lease: () async {
+            final LeaseVerdict? v = answers[n++];
+            asked
+              ?..clear()
+              ..add(n);
+            return v ?? (throw StateError('lease'));
+          },
+          ordersAhead: ordersAhead,
+        );
+      }
+
+      test('🔴 한 번 모름 = 한 번 더 묻는다 — 쥐고 있으면 같은 깨어남에 킬스위치를 집행한다', () async {
+        for (final LeaseVerdict? first in <LeaseVerdict?>[
+          LeaseVerdict.unknown,
+          null, // 던짐
+        ]) {
+          trusted.at = trusted.at!.add(const Duration(minutes: 1));
+          final String id = _id();
+          reader.rows = <Map<String, Object?>>[
+            _row('KILL_SWITCH_ACTIVATE', id: id),
+          ];
+          final List<int> asked = <int>[];
+          final CommandConsumeReport r = await asking(<LeaseVerdict?>[
+            first,
+            LeaseVerdict.valid,
+          ], asked: asked);
+          expect((r.stop, r.blocksOrders, asked.single), (null, false, 2));
+          expect(inbox(id)?['state'], 'EXECUTED');
         }
-        expect((reader.calls, pusher.calls.length), (0, 0));
-      },
-    );
+      });
+
+      test('🔴 두 번 다 모름 = 당기지 못했다 → 주문 막음(그 뒤로 더 묻지 않는다)', () async {
+        final List<int> asked = <int>[];
+        final CommandConsumeReport r = await asking(<LeaseVerdict?>[
+          LeaseVerdict.unknown,
+          null,
+        ], asked: asked);
+        expect(
+          (r.stop, r.blocksOrders, asked.single, reader.calls),
+          (CommandConsumeStop.leaseUnknown, true, 2, 0),
+        );
+      });
+
+      test('낼 주문이 없는 시각의 모름 = 막지 않는다(마감 체결 확인 · 저녁 일이 밀리지 않게)', () async {
+        final CommandConsumeReport r = await asking(<LeaseVerdict?>[
+          LeaseVerdict.unknown,
+          LeaseVerdict.unknown,
+        ], ordersAhead: false);
+        expect(
+          (r.stop, r.blocksOrders),
+          (CommandConsumeStop.leaseUnknown, false),
+        );
+        // 🔴 명령 표를 못 읽은 것은 시각과 상관없이 막는다(전과 같다).
+        reader.failWith = const CommandOpenResult.failed(
+          CommandOpenFailure.network,
+        );
+        final CommandConsumeReport p = await asking(<LeaseVerdict?>[
+          LeaseVerdict.valid,
+        ], ordersAhead: false);
+        expect((p.stop, p.blocksOrders), (CommandConsumeStop.pullFailed, true));
+      });
+
+      test('🔴 무효 = 서버의 답이다 — 다시 묻지 않고 막지도 않는다(주문은 주문 잡이 거부한다)', () async {
+        final List<int> asked = <int>[];
+        final CommandConsumeReport r = await asking(<LeaseVerdict?>[
+          LeaseVerdict.invalid,
+        ], asked: asked);
+        expect(
+          (r.stop, r.blocksOrders, asked.single, reader.calls),
+          (CommandConsumeStop.leaseNotHeld, false, 1, 0),
+        );
+      });
+    });
 
     test('🔴 리스는 쥐었는데 명령 표를 못 읽음(답 실패 · 던짐) = 주문 막음 · ack 0', () async {
       reader.failWith = const CommandOpenResult.failed(

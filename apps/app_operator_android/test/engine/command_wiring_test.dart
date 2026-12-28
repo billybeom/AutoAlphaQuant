@@ -1,7 +1,7 @@
 // E11m-a — 회차 앞 명령 소비 조립(설계 13 §8 R274 · R272 Y5) — 실 SQLite · 가짜 포트.
 //
 // 지키는 것: 포트 · 원격 원천 하나라도 없으면 갈고리 0 · 모의 내부 = 소비 0(당김 0 · 리스 판정 0) · 원격 모드 = 그 원장의 SUPABASE 세대 ·
-// 리스 = 원격 판정(주문 잡과 같은 `operatorLeaseGate`) · 리스 판정이 던짐 = 모름.
+// 리스 = 원격 판정(주문 잡과 같은 `operatorLeaseGate`) · 리스 판정이 던짐 = 모름(🆕 R458 두 번 묻고 막음 — 발주 상한 15:00 앞에서만).
 // 🆕 R362(248 ⓑ) ack 보내기의 사람이 볼 실패 = K344 P1 한국 날 한 건(2분 당김에도) · 다음에 다시 · 안 보냄 = 0 · 적기가 던져도 그대로.
 
 import 'package:app_operator_android/engine/command_wiring.dart';
@@ -172,18 +172,31 @@ void main() {
     },
   );
 
-  test('원격 리스 판정이 던짐 = 모름(당김 0 · 막음 0)', () async {
-    epoch(files.sim, 3);
-    final CommandConsumeReport? r = await hook(
-      r: reader,
-      p: _Pusher(),
-      remote: (Database _) => _Remote(null),
-    )!(ready(files.sim, RunMode.simBroker));
-    expect(
-      (r!.stop, r.blocksOrders, reader.calls),
-      (CommandConsumeStop.leaseUnknown, false, 0),
-    );
-  });
+  test(
+    '🔴 원격 리스 판정이 던짐 = 모름 — 두 번 묻고 당김 0 · 주문은 발주 상한(15:00) 앞에서만 막는다',
+    () async {
+      epoch(files.sim, 3);
+      for (final (DateTime at, bool blocks) in <(DateTime, bool)>[
+        (kst(2026, 12, 8, 9, 10), true),
+        (kst(2026, 12, 8, 14, 59), true),
+        (kst(2026, 12, 8, 15, 0), false),
+        (kst(2026, 12, 8, 15, 45), false),
+      ]) {
+        clock.now = at;
+        final _Remote remote = _Remote(null);
+        final CommandConsumeReport? r = await hook(
+          r: reader,
+          p: _Pusher(),
+          remote: (Database _) => remote,
+        )!(ready(files.sim, RunMode.simBroker));
+        expect(
+          (r!.stop, r.blocksOrders, reader.calls, remote.checks),
+          (CommandConsumeStop.leaseUnknown, blocks, 0, 2),
+          reason: '$at',
+        );
+      }
+    },
+  );
 
   group('🆕 R362(248 ⓑ) — ack 보내기 실패 경보', () {
     List<(String, String, String)> alerts(
