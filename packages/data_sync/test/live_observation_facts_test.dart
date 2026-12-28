@@ -284,6 +284,10 @@ void main() {
     clock.at = _k('2027-01-14', 18);
     flag(FlagIds.resumeIncomplete);
     expect(judge().block, LiveObservationBlock.tradingBlock);
+    expect(
+      judge().promotionLabel,
+      '실제 주문을 켤 수 없습니다. 주문 차단 표시 1개: 재개 점검이 끝나지 않았습니다',
+    );
 
     live.execute(
       "UPDATE trading_block SET cleared_at = '2027-01-14T02:00:00Z', cleared_by = 'auto:RESUME'",

@@ -43,7 +43,7 @@ void main() {
   });
   tearDown(() => files.close());
 
-  OperatorRuntime rt({bool withTrusted = true}) {
+  OperatorRuntime rt({bool withTrusted = true, bool unread = false}) {
     final OperatorRuntime r = OperatorRuntime(
       files: files,
       clock: clock,
@@ -57,7 +57,8 @@ void main() {
         calendarEnabled: false,
         runMode: RunMode.simInternal,
         operatingMode: OperatingMode.autoTrade,
-        configHash: hash,
+        // 설정을 못 읽은 화면 상태(판이 다름) = 빈 글자.
+        configHash: unread ? '' : hash,
       ),
     );
     return r;
@@ -79,10 +80,12 @@ void main() {
   int count(String table) =>
       files.sim.select('SELECT COUNT(*) AS n FROM $table').first['n']! as int;
 
-  Future<RuleChangeGateVm> gate({bool withTrusted = true}) =>
-      OperatorRuleChangeGateRepository(rt(withTrusted: withTrusted))
-          .watchGate()
-          .first;
+  Future<RuleChangeGateVm> gate({
+    bool withTrusted = true,
+    bool unread = false,
+  }) => OperatorRuleChangeGateRepository(
+    rt(withTrusted: withTrusted, unread: unread),
+  ).watchGate().first;
 
   test('게이트 = 승인 0 · 지금 지문 등재 → 첫 승인 후보(후보 id = 지문)', () async {
     final RuleChangeGateVm g = await gate();
@@ -190,6 +193,11 @@ void main() {
         ),
         (RuleChangeGateTexts.headlineApproved, 0, 0, null),
       );
+      // 🔴 R459(미결 646) — 깐 앱의 설정 판이 달라 못 읽으면 «승인된 설정으로 작동 중»이라고 하지 않는다.
+      final RuleChangeGateVm unread = await gate(unread: true);
+      expect(unread.headline, isNot(done.headline));
+      expect(unread.level, UiLevel.watch);
+      expect(unread.emptyLabel, contains('승인받은 설정과 다르거나'));
       expect(r.reasonCode, isNull);
     },
   );

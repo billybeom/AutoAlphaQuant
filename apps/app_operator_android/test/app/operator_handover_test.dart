@@ -72,8 +72,10 @@ import 'package:data_sync/data_sync.dart'
     show
         FredClient,
         OfrClient,
+        OpsConfigCodes,
         OpsConfigRead,
         OpsConfigReady,
+        OpsConfigUnavailable,
         P0sHumanDecision,
         SqliteAlertSink,
         SqliteConfigVersionStore,
@@ -1425,6 +1427,48 @@ void main() {
       expect(remote.calls, isEmpty);
       expect(liveRuns(), 0);
     });
+
+    test(
+      '🔴 승인 뒤 깐 앱의 설정 판이 다르다 = 거부는 그대로 · 위저드와 확정 결과가 같은 까닭과 할 일을 말한다(미결 646)',
+      () async {
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(show: false);
+        files.sim.execute(
+          "UPDATE config_versions SET content = json_set(content, '\$.spec', 'v0.0')",
+        );
+        expect(
+          currentP0sOpsConfig(files.sim, RunMode.simInternal),
+          isA<OpsConfigUnavailable>().having(
+            (OpsConfigUnavailable u) => u.code,
+            'code',
+            OpsConfigCodes.drift,
+          ),
+        );
+        final HandoverWizardVm vm = await wizard(h, r);
+        final String notice = vm.noticeText!;
+        expect(notice, contains('승인받은 설정과 다르거나'));
+        expect(notice, contains('앱을 지우지 말고'));
+        // 계좌 대응도 같은 설정에 있다 — 못 읽은 것을 «계좌가 없다»고 하지 않는다(막는 코드는 그대로).
+        final HandoverStep s4 = vm.rows[3].step;
+        expect(
+          (s4.state, s4.blockedReasonCode),
+          (GateState.block, SimToAutoCodes.accountUnmapped),
+        );
+        expect(s4.stateLabel, isNot(contains('계좌가 없는 전략')));
+        expect(s4.stateLabel, contains('설정을 읽지 못해'));
+
+        final ActionResult c = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(c.reasonCode, SimToAutoCommitCodes.configNotApproved);
+        expect(c.level, UiLevel.blocked);
+        expect(c.headline, '확정하지 않았습니다. $notice');
+        expect(reqs, isEmpty);
+        expect(remote.calls, isEmpty);
+        expect(liveRuns(), 0);
+      },
+    );
 
     test('🔴 승인 config 없음 = 조회 · 감시 전에 거부(네트워크 0)', () async {
       final (OperatorHandover h, String sid) = await opened(approve: false);

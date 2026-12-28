@@ -15,6 +15,7 @@ import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
 import '../calendar/next_rebalance.dart' show nextRegularExecutionSession;
 import '../ops/ledger_views.dart' show kstDateText;
 import '../orders/reconcile.dart' show ReconAction;
+import '../safety/safety_text.dart' show kFlagDictionary;
 
 /// 관찰 일수 설정 키(02 §5 `operations.*` · 값 = 설정 원천).
 const String kLiveDryRunObservationKey =
@@ -327,6 +328,12 @@ String _reconWhy(List<LiveObservationRecon> bad) {
   return last;
 }
 
+/// 🆕 R459(미결 650) — 선 표시의 우리말 이름(차단 보드 행과 같은 사전 · 받은 차례) · 모르는 표시 = 코드를 내지 않고 일반 말
+/// (🔴 글뿐 — 막는 판정은 표시가 하나라도 있으면 그대로).
+String blockingFlagNames(Iterable<String> flagIds) => <String>[
+  for (final String id in flagIds) kFlagDictionary[id]?.label ?? '이름을 모르는 표시',
+].join(' · ');
+
 /// M1-22 관찰 판정(R89 AC2~AC8).
 LiveObservationReport judgeLiveObservation(
   LiveObservationFacts f, {
@@ -376,7 +383,8 @@ LiveObservationReport judgeLiveObservation(
     null => '실제 주문을 켤 수 있습니다. 필요한 정상 거래일을 채웠습니다($shown/$m)$missedLine',
     LiveObservationBlock.killSwitch => '실제 주문을 켤 수 없습니다. 킬스위치가 켜져 있습니다.',
     LiveObservationBlock.tradingBlock =>
-      '실제 주문을 켤 수 없습니다. 주문 차단 표시 ${f.blockingFlags.length}개',
+      '실제 주문을 켤 수 없습니다. 주문 차단 표시 ${f.blockingFlags.length}개: '
+          '${blockingFlagNames(f.blockingFlags)}',
     LiveObservationBlock.unknownOrders =>
       '실제 주문을 켤 수 없습니다. 확인 안 된 주문 ${f.unknownOrders}건',
     LiveObservationBlock.notEnoughDays =>
