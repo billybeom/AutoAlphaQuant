@@ -114,10 +114,42 @@ void main() {
       expect(alarms(9, 11), isEmpty);
     });
 
-    test('다시 할 시각이 없는 잡의 실패 = 0', () {
+    test('🔴 그날 계획이 서지 않았으면 주문 회차가 «성공»이어도 다시 할 시각을 건다(미결 620)', () {
       retry.onWake(
         ran(<String, JobStatus>{
           'monthly_rebalance': JobStatus.failed,
+          'kr_order': JobStatus.success,
+        }),
+      );
+      expect(alarms(9, 11), both);
+      expect(alarms(9, 31), both.sublist(1));
+      expect(alarms(10, 31), isEmpty);
+      // 09:30 에 계획도 주문도 됐다 → 걷힌다.
+      retry.onWake(
+        ran(<String, JobStatus>{
+          'monthly_rebalance': JobStatus.success,
+          'kr_order': JobStatus.success,
+        }),
+      );
+      expect(alarms(9, 31), isEmpty);
+    });
+
+    test('🔴 계획과 주문 회차가 둘 다 실패해도 같은 시각에 두 번 깨우지 않는다', () {
+      retry.onWake(
+        ran(<String, JobStatus>{
+          'monthly_rebalance': JobStatus.failed,
+          'kr_order': JobStatus.failed,
+        }),
+      );
+      expect(alarms(9, 11), both);
+    });
+
+    test('다시 할 시각이 없는 잡의 실패 = 0', () {
+      retry.onWake(
+        ran(<String, JobStatus>{
+          'daily_reconcile': JobStatus.failed,
+          'seasonal_a': JobStatus.failed,
+          'monthly_rebalance': JobStatus.success,
           'kr_order': JobStatus.success,
         }),
       );

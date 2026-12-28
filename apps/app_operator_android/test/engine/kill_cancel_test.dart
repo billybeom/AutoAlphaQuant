@@ -33,6 +33,21 @@ class _RejectBroker extends FakeOrderBroker {
   }
 }
 
+/// 🆕 미결 622 — 조회해 보니 이미 다 체결된 주문(KIS 브로커의 «이미 끝남» 답).
+class _DoneBroker extends FakeOrderBroker {
+  _DoneBroker({super.fills});
+
+  @override
+  Future<BrokerSubmitResult> cancel(String brokerOrderNo) async {
+    cancelled.add(brokerOrderNo);
+    return const BrokerRejected(
+      code: 'ORDER_ALREADY_DONE',
+      message: '남은 수량 0',
+      notSent: true,
+    );
+  }
+}
+
 class _Reader implements CommandOpenReader {
   List<Map<String, Object?>> rows = <Map<String, Object?>>[];
 
@@ -364,6 +379,43 @@ void main() {
       },
     );
   });
+
+  test(
+    '🔴 낮에 다 체결된 주문 · 장부는 아직 모름 — 킬스위치를 눌러도 거짓 P0 이 나지 않고 체결을 적는다(미결 622)',
+    () async {
+      writeLiveOpening(live, clock, killOpsConfig);
+      final String a = await submittedIntent(live, clock, no: '11');
+      final _DoneBroker broker = _DoneBroker(
+        fills: <String, List<DailyFillRow>>{
+          killExec.yyyyMmDd: <DailyFillRow>[
+            _row('11', remaining: 0, filled: 5),
+          ],
+        },
+      );
+      final Map<String, OrderBroker> brokers = <String, OrderBroker>{
+        'pension': broker,
+      };
+      final KillCommandResult r = await store(live).activateLocal(
+        commandId: 'kill-622',
+        payloadDigest: 'd',
+        brokers: brokers,
+        channel: 'app',
+        mode: RunMode.live,
+      );
+      expect(r.activation!.report.items, isEmpty);
+      expect(r.cancelAlerts, isEmpty);
+      expect(live.select('SELECT 1 FROM alert_event'), isEmpty);
+      expect(status(a), 'SUBMITTED');
+
+      final KillFollowUpReport f = (await followUp((RunMode _) => brokers)(
+        ready(),
+      ))!;
+      expect((f.cancelError, f.fillError), (null, null));
+      expect(status(a), 'FILLED');
+      expect(live.select('SELECT 1 FROM alert_event'), isEmpty);
+      expect(store(live).openOrderCount(), 0);
+    },
+  );
 
   group('회차 앞 갈고리', () {
     const CommandConsumeReport report = CommandConsumeReport(pulled: 7);

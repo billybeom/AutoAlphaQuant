@@ -152,6 +152,15 @@ class _Market implements DailyQuoteFeed {
   /// 🆕 R452(미결 583 ⓑ) — 주문 직전 현재가의 호가 단위 칸이 비는 종목(종목 → [시작, 끝) KST 날짜). 시세 · 종가는 그대로다.
   final Map<String, (String, String)> hole = <String, (String, String)>{};
 
+  /// 🆕 R451 — 이 날부터의 미국 종가가 이때 뒤에야 나온다(월말 국면을 셈하지 못해 계획이 서지 않는다).
+  (String, DateTime)? usLate;
+
+  bool _notYet(Market market, String day) => switch (usLate) {
+    (final String from, final DateTime at) when market == Market.us =>
+      day.compareTo(from) >= 0 && _clock.nowUtc().isBefore(at),
+    _ => false,
+  };
+
   static int _weekdays(String from, String to) => _days(
     _day(from),
     _day(to),
@@ -210,7 +219,9 @@ class _Market implements DailyQuoteFeed {
 
     final List<QuoteBar> bars = _days(_day(from), _day(to))
         .where((DateTime d) => cal.isSession(TradeDate(_iso(d))) && closed(d))
-        .map((DateTime d) => barOf(_iso(d)))
+        .map(_iso)
+        .where((String day) => !_notYet(market, day))
+        .map(barOf)
         .toList();
     return QuoteFetch(
       bars: bars,
@@ -2209,6 +2220,179 @@ void main() {
       await p.alarmsUntil(kst(2027, 1, 29, 21, 0));
       expect(p.kis.orderHits, isEmpty);
       expect((await p.promote()).reasonCode, isNull);
+    }, timeout: Timeout.none);
+  });
+
+  group('🔴 09:10 에 계획을 못 세웠어도 그날 안에 다시 한다(미결 620)', () {
+    /// 02-01 의 [from] ~ [to](KST 시 · 분) 사이에 세 계좌가 다 답하지 않는다 — 계획은 세 계좌 현금을 다 알아야 선다.
+    void outage(_Phone p, (int, int) from, (int, int) to) {
+      final DateTime a = kst(2027, 2, 1, from.$1, from.$2);
+      final DateTime b = kst(2027, 2, 1, to.$1, to.$2);
+      p.kis.down = (_, _) =>
+          !p.clock.now.isBefore(a) && p.clock.now.isBefore(b);
+    }
+
+    /// 02-01 의 09:10 앞까지 — 계획은 08:00 에 한 번 실패한다.
+    const String before =
+        'daily_reconcile+ monthly_rebalance! seasonal_a+ '
+        'monthly_rebalance! kr_order+';
+    const String after =
+        ' kr_order_close+ daily_data+ daily_signal+ equity_snapshot+';
+
+    test('🔴 07:50 ~ 09:15 끊김 → 09:30 에 넷이 다 나간다 · 그 뒤로도 한 벌', () async {
+      final _Phone p = await launched();
+      outage(p, (7, 50), (9, 15));
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 29));
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'SUBMITTED'));
+      expect(p.retry.alarms(p.clock.now), isEmpty);
+
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+      final Map<String, String> days = p.journal(from: '2027-02-01');
+      expect(days['02-01'], '$before monthly_rebalance+ kr_order+$after');
+      expect(days['02-02'], _tradingDay);
+    }, timeout: Timeout.none);
+
+    test('09:45 까지 끊김 → 10:30 에 나간다', () async {
+      final _Phone p = await launched();
+      outage(p, (7, 50), (9, 45));
+      await p.alarmsUntil(kst(2027, 2, 1, 10, 29));
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 종일 끊김 = 계획만 두 번 더 해 보고 그친다(주문 회차는 다시 돌지 않는다) → 다음 날 한 벌',
+      () async {
+        final _Phone p = await launched();
+        outage(p, (7, 50), (15, 0));
+        await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+        expect(p.kis.orderHits, isEmpty);
+        expect(
+          p.journal(from: '2027-02-01')['02-01'],
+          '$before monthly_rebalance! monthly_rebalance!$after',
+        );
+        await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+        expect(p.kis.booked, _nextDayBooked);
+        expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+      },
+      timeout: Timeout.none,
+    );
+
+    test('🔴 09:30 에 계획은 섰는데 주문 회차가 실패 → 10:30 에 나간다', () async {
+      final _Phone p = await launched();
+      outage(p, (7, 50), (9, 15));
+      p.commandsDown = (DateTime t) =>
+          !t.isBefore(kst(2027, 2, 1, 9, 30)) &&
+          t.isBefore(kst(2027, 2, 1, 9, 40));
+      await p.alarmsUntil(kst(2027, 2, 1, 10, 29));
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        '$before monthly_rebalance+ kr_order!',
+      );
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 2, 16, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+    }, timeout: Timeout.none);
+
+    test('🔴 그 사이 킬스위치를 누르면 다시 도는 회차도 내지 않는다', () async {
+      final _Phone p = await launched();
+      outage(p, (7, 50), (9, 15));
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 20));
+      final CommandReceipt on = await OperatorCommandApi(p.rt)
+          .activateKillSwitch();
+      expect(on.state, CommandState.executed, reason: on.stateLabel);
+      await p._pending;
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, isEmpty);
+    }, timeout: Timeout.none);
+
+    /// 2월 내내 시세가 비어 02-26 에야 낸 연금 주식 6주가 실효된 폰(03-02 의 이월 몫) — 3월 계획은 그날 09:20 뒤에야 설 수 있다.
+    Future<_Phone> carrying() async {
+      final _Phone p = await launched();
+      p.market.hole['133690'] = ('2027-02-01', '2027-02-26');
+      p.kis.cap = (_KisOrder o) => o.symbol == '133690' ? 0 : o.qty;
+      await p.alarmsUntil(kst(2027, 2, 26, 21, 0));
+      p.kis.cap = (_KisOrder o) => o.qty;
+      p.market.usLate = ('2027-02-26', kst(2027, 3, 2, 9, 20));
+      return p;
+    }
+
+    List<String> marchOf(_Phone p) =>
+        p.kis.booked.where((String b) => b.compareTo('2027-03') >= 0).toList();
+
+    void thirteen(_Phone p) {
+      expect(p.holdings(), <String, int>{
+        'general 0085P0': 630,
+        'general 411060': 32,
+        'pension 411060': 20,
+        'pension 133690': 13, // 계획이 08:00 에 섰을 때와 같다(이월 몫 6 + 나머지 7)
+      });
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+    }
+
+    test(
+      '🔴 09:10 에 이월 주문이 나간 날에는 뒤늦게 계획을 세우지 않는다(그 몫을 또 산다) → 다음 날 세운다',
+      () async {
+        final _Phone p = await carrying();
+        await p.alarmsUntil(kst(2027, 3, 2, 21, 0));
+        expect(marchOf(p), <String>['2027-03-02 pension 133690 BUY 6 163295']);
+        await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+        expect(marchOf(p), <String>[
+          '2027-03-02 pension 133690 BUY 6 163295',
+          '2027-03-03 general 0085P0 BUY 1 10810',
+          '2027-03-03 pension 133690 BUY 7 162215',
+          '2027-03-03 pension 411060 BUY 10 27030',
+        ]);
+        thirteen(p);
+      },
+      timeout: Timeout.none,
+    );
+
+    test('이월 주문이 그새 다 체결돼 장부에 적혔으면 09:30 에 나머지만 산다', () async {
+      final _Phone p = await carrying();
+      p.kis.fillAfter = Duration.zero;
+      await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+      expect(marchOf(p), <String>[
+        '2027-03-02 general 0085P0 BUY 1 10880',
+        '2027-03-02 pension 133690 BUY 6 163295',
+        '2027-03-02 pension 133690 BUY 7 163295',
+        '2027-03-02 pension 411060 BUY 10 27215',
+      ]);
+      thirteen(p);
+    }, timeout: Timeout.none);
+
+    test('🔴 계획이 08:00 에 선 날 · 낼 것이 없는 날 = 깨어남이 하나도 늘지 않는다', () async {
+      final _Phone p = await launched();
+      final List<AlarmItem> extra = <AlarmItem>[];
+      for (int day = 1; day <= 3; day++) {
+        for (final (int, int) at in <(int, int)>[(8, 1), (9, 11), (15, 46)]) {
+          await p.alarmsUntil(kst(2027, 2, day, at.$1, at.$2));
+          extra.addAll(p.retry.alarms(p.clock.now));
+        }
+      }
+      expect(extra, isEmpty);
+      final Map<String, String> days = p.journal(from: '2027-02-01');
+      expect(
+        days['02-01'],
+        _tradingDay.replaceFirst('us_data+', 'monthly_rebalance+'),
+      );
+      expect(days['02-02'], _tradingDay);
     }, timeout: Timeout.none);
   });
 }

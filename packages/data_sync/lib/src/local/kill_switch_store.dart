@@ -501,11 +501,19 @@ class SqliteKillSwitchStore implements KillSwitchStore {
           at.toIso8601String(),
         ],
       );
-      // 🔴 이미 있으면 그대로 — 다시 확인해도 48h 를 늦추거나 당기지 않는다.
-      _db.execute(
-        'UPDATE kill_switch_state SET checklist_confirmed_at = COALESCE(checklist_confirmed_at, ?) WHERE id = 1',
-        <Object?>[at.toIso8601String()],
-      );
+      // 🔴 유효한 확인이 이미 있으면 그대로 — 다시 확인해도 48h 를 늦추거나 당기지 않는다.
+      // 🆕 R457(미결 638 ⓐ) — 발동 시각은 서버 시각을 못 잴 때 기기 시계로 찍힌다([_now]). 그 시계가 앞서 있으면 신뢰 시각으로 적은
+      //    확인이 발동보다 앞이 되어 «확인 없음»으로 굳었다(다시 확인해도 그대로 · 앱 안에서 못 푼다) → 무효(없음 · 발동보다 앞)인
+      //    확인 시각은 덮어쓴다. 🔴 적는 시각 = 신뢰 시각과 발동 시각 가운데 늦은 쪽 — 48h 는 그대로이고 더 오래 기다리는 쪽이다.
+      final KillSwitchRecord state = readKillSwitchRecord(_db);
+      if (effectiveChecklistConfirmedAt(state) == null) {
+        final DateTime? on = state.activatedAtUtc;
+        final DateTime confirmedAt = on != null && at.isBefore(on) ? on : at;
+        _db.execute(
+          'UPDATE kill_switch_state SET checklist_confirmed_at = ? WHERE id = 1',
+          <Object?>[confirmedAt.toIso8601String()],
+        );
+      }
       _event(
         'CHECKLIST_CONFIRMED',
         at,

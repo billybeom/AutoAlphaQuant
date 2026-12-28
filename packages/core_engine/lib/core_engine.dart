@@ -1877,6 +1877,7 @@ export 'src/safety/kill_activation.dart'
         KillSwitchStore,
         activateKillSwitch,
         continueKillCancels,
+        kOrderAlreadyDone, // 🆕 R451 — 이미 끝난 주문의 취소 답(미결 622)
         killCancelAlertCodes,
         planKillCancels,
         runKillCancels;

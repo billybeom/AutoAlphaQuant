@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:broker_gateway/broker_gateway.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
@@ -374,5 +375,136 @@ void main() {
         );
       }
     });
+  });
+
+  group('🔴 보안 연결(TLS)을 맺다가 끊긴 요청(미결 621)', () {
+    late ServerSocket server;
+    late IOClient real;
+    int cuts = 0;
+    setUp(() async {
+      cuts = 0;
+      // 이 PC 안의 서버 — 인사(ClientHello)를 받자마자 끊는다(바깥 요청 0).
+      server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((Socket s) {
+        s.listen((_) {
+          cuts++;
+          s.destroy();
+        }, onError: (_) {});
+      });
+      real = IOClient();
+    });
+    tearDown(() async {
+      real.close();
+      await server.close();
+    });
+
+    /// 진짜 소켓으로 악수하다 끊긴다.
+    Future<http.Response> cut(String method) async => http.Response.fromStream(
+      await real.send(
+        http.Request(method, Uri.parse('https://127.0.0.1:${server.port}/x')),
+      ),
+    );
+
+    /// 인증서가 틀렸을 때 Dart 가 던지는 것 — 2026-12-28 이 PC 에서 잰 글자 그대로(`CertificateException` 이 아니다).
+    Never badCertificate() => throw const HandshakeException(
+      'Handshake error in client (OS Error: \n'
+      '\tCERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate'
+      '(../../third_party/boringssl/src/ssl/handshake.cc:320))',
+    );
+
+    Future<Object> failureOf(KisRestClient c) => c
+        .get('/uapi/x', 'T', const <String, String>{})
+        .then<Object>((_) => '답', onError: (Object e) => e);
+
+    test('끊긴다는 것 = `HandshakeException`(http 가 감싸지 않는다)', () async {
+      await expectLater(cut('GET'), throwsA(isA<HandshakeException>()));
+      expect(cuts, 1);
+    });
+
+    test('조회 — 두 번 끊겨도 1 → 2초 뒤 다시 물어 답을 받는다', () async {
+      int n = 0;
+      final KisRestClient c = client(
+        (http.Request r) =>
+            tokenOr(r, () async => ++n <= 2 ? cut('GET') : _json(_okBody)),
+      );
+      final KisResponse r = await c.get(
+        '/uapi/x',
+        'T',
+        const <String, String>{},
+      );
+      expect(r.ok, isTrue);
+      expect(r.attempts, 3);
+      expect(cuts, 2);
+      expect(clock.slept, containsAllInOrder(kKisGetBackoff.take(2)));
+    });
+
+    test('조회 — 이어서 끊기면 다른 연결 실패와 같이 네 번에 그친다', () async {
+      final KisRestClient c = client(
+        (http.Request r) => tokenOr(r, () => cut('GET')),
+      );
+      final Object e = await failureOf(c);
+      expect(e, isA<KisUnavailable>());
+      expect((e as KisUnavailable).attempts, 4);
+      expect(e.reason, '연결 실패');
+      expect(cuts, 4);
+    });
+
+    test('🔴 토큰 — 연결 실패로 끝내고 다시 보내지 않는다(1분 1회 제한)', () async {
+      final KisRestClient c = client((http.Request r) => cut('POST'));
+      final Object e = await failureOf(c);
+      expect(e, isA<KisTokenError>());
+      expect((e as KisTokenError).description, '연결 실패');
+      expect(cuts, 1);
+    });
+
+    test('🔴 인증서가 틀린 것은 잠깐 끊긴 것이 아니다 — 되풀이하지 않는다', () async {
+      for (final Never Function() bad in <Never Function()>[
+        badCertificate,
+        () => throw const CertificateException('틀린 인증서'),
+      ]) {
+        seen.clear();
+        final Object e = await failureOf(
+          client((http.Request r) => tokenOr(r, () async => bad())),
+        );
+        expect(e, isA<KisUnavailable>());
+        expect((e as KisUnavailable).attempts, 1);
+        expect(e.reason, '인증서 확인 실패');
+        expect(seen.where((http.Request q) => q.method == 'GET'), hasLength(1));
+
+        seen.clear();
+        final Object t = await failureOf(
+          client((http.Request r) async => bad()),
+        );
+        expect((t as KisTokenError).description, '인증서 확인 실패');
+        expect(seen, hasLength(1));
+      }
+    });
+
+    test(
+      '🔴 주문 — 끊기면 한 번 보내고 «모름»이다(다시 보내지 않는다) · 토큰에서 끊기면 보내지 않은 것이 확실하다',
+      () async {
+        final KisRestClient c = client(
+          (http.Request r) => tokenOr(r, () => cut('POST')),
+        );
+        final KisOrderPost p = await c.postOrder(
+          KisOrderPaths.reviseCancel,
+          'T',
+          const <String, String>{},
+        );
+        expect(p, isA<KisOrderUnknown>());
+        expect(cuts, 1);
+        expect(clock.slept, isNot(contains(kKisGetBackoff.first)));
+
+        seen.clear();
+        final KisOrderPost q = await client(
+          (http.Request r) => cut('POST'),
+        ).postOrder(KisOrderPaths.reviseCancel, 'T', const <String, String>{});
+        expect(q, isA<KisOrderRefused>());
+        expect((q as KisOrderRefused).notSent, isTrue);
+        expect(seen.map((http.Request r) => r.url.path), <String>[
+          '/oauth2/tokenP',
+        ]);
+      },
+    );
   });
 }

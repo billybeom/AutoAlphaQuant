@@ -1364,6 +1364,14 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 
 글자의 정본 = 엔진 `kP0sBacktestText` · `kP0sCardExpectationText`(core `allocation_view_test` 의 «표본 대조» 가 맞댄다).
 
+### 🆕 정정 4파일 (2026-12-28 · R456 뒤따름 · 발주자 «이어서 고쳐 줘» · 계약 1.65.0 유지 · 파일 수 431 그대로)
+
+| 파일 | 무엇이 바뀌었나 |
+|---|---|
+| `m7/aftertax_ladder_1.json` · `m7/m7_annual_2026.json` · `m7/m7_annual_first_year.json` · `m7/m7_annual_offwindow.json` | «현실적 기대치» 층(`HONEST`)의 `note_line` 글자만(파일마다 두 곳). 옛 글은 주문 지연 · 비용 · 규칙 미준수를 반영했다고 했지만, 실제로 뺀 것은 진입 조건 이득의 절반과 코스닥150 ETF 괴리다. 수 · 키 · `meta` 불변 |
+
+글자의 정본 = 엔진 `after_tax_ladder.dart` `_honestNote`(core `after_tax_ladder_test` · `annual_review_view_test` 가 맞댄다).
+
 ## 계약 v1.64 (2026-12-27 · 1.60.0 뒤에 더해진 글자를 쉬운 말로 · 01 §72 · ✅ 병합 앱 PR [#507](https://github.com/billybeom/AutoAlphaQuant/pull/507) squash `5ccba0df`(R445))
 
 - **신설 0 · 개정 11 · 버전 줄만 416** — 계약 + core · `ui_analytics` · `ui_settings` · 운영 앱 한 PR.
@@ -2051,7 +2059,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 
 | 파일 | 바이트 |
 |---|---:|
-| `m7/aftertax_ladder_1.json` | 4,937 |
+| `m7/aftertax_ladder_1.json` | 5,047 |
 | `m7/deposit_plan_limit_isa.json` | 2,930 |
 | `m7/execution_gap_1.json` | 2,245 |
 | `m7/execution_gap_cant.json` | 2,678 |
@@ -2062,9 +2070,9 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m7/execution_gap_wont.json` | 2,714 |
 | `m7/ledger_trust_4.json` | 1,850 |
 | `m7/ledger_trust_self_audit_due.json` | 1,020 |
-| `m7/m7_annual_2026.json` | 6,283 |
-| `m7/m7_annual_first_year.json` | 6,154 |
-| `m7/m7_annual_offwindow.json` | 6,325 |
+| `m7/m7_annual_2026.json` | 6,393 |
+| `m7/m7_annual_first_year.json` | 6,264 |
+| `m7/m7_annual_offwindow.json` | 6,435 |
 | `m7/m7_contrib_3sleeve.json` | 1,380 |
 | `m7/m7_contrib_partial.json` | 1,731 |
 | `m7/m7_dd_context_deep.json` | 1,160 |
@@ -2346,4 +2354,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 431개 · 1,448,339 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 431개 · 1,448,779 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

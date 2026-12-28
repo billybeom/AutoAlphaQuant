@@ -100,6 +100,21 @@ class SqliteJobRunLog implements JobRunLog {
         .toList();
   }
 
+  /// 🆕 미결 620(R451) — [job] 의 [day] 회차가 마지막으로 «돈»(SUCCESS · LATE · HOLIDAY) 기록이 원장에 적힌 차례(큰 것이 나중) — 없으면 null.
+  /// 🔴 시각이 아니라 적힌 차례다 — 폰 시계가 뒤로 가도 «어느 잡이 나중에 끝났나»는 바뀌지 않는다(재개 회차를 고르는 규칙과 같다 · 미결 625 ⓓ).
+  int? lastDoneOrder(String job, TradeDate day) {
+    _checkDay(day);
+    final List<String> c = _checksOf(job);
+    return _db.select(
+          'SELECT MAX(rowid) AS n FROM job_run '
+          'WHERE check_name IN (?, ?, ?, ?) '
+          'AND status IN (${_wires((JobRunStatus s) => s.done)}) '
+          'AND session_day = ?',
+          <Object?>[...c, day.yyyyMmDd],
+        ).first['n']
+        as int?;
+  }
+
   /// [job] 의 기록 전부(세션일 · 시작 차례) — 오프셋 없는 시각 = [FormatException].
   List<JobRunEntry> entriesOf(String job) {
     final List<String> c = _checksOf(job);
