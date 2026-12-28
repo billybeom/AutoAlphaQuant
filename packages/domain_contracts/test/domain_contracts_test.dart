@@ -118,7 +118,9 @@ void main() {
     // 🔵 '1.64.0'(1.60.0 뒤에 더해진 글자를 쉬운 말로 · 01 §72) — 새 이름 0 · 픽스처 427(글자 개정 11) · C-96 · 엔진 · 화면 · 운영 앱 한 PR.
     // 🔵 '1.65.0'(안전 정지 확인 단추 · 01 §73) — 동작 id +1 · 게이트 칸 +2 · 사전 +1 · 저널 kind +1 · 픽스처 431(신설 4 · 개정 8) · C-97 ·
     //    core · data_sync · ui_safety · 운영 앱 한 PR.
-    expect(contractVersion, '1.65.0');
+    // 🔵 '1.66.0'(운영 권한이 없어 주문을 못 내면 말한다 · 01 §74) — 알림 +1(49) · 픽스처 431(버전 줄만) · C-98 · core 등급 · 글자 ·
+    //    data_sync · 운영 앱 발행 한 PR.
+    expect(contractVersion, '1.66.0');
     expect(schemaVersion, 1);
     expect(hashFormatVersion, 1);
     // 🔴 draft 표식이 남아 있으면 화면이 «필드명을 굳혀도 되는가»를 판단할 수 없다.

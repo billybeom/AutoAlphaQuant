@@ -97,6 +97,9 @@ const Map<String, AlertLevel> kAlertLevels = <String, AlertLevel>{
   AlertCodes.viewerCommandHandlerFailed: AlertLevel.p2,
   // 🆕 미결 515 ⓐ · 535 · 536(계약 v1.62 · 01 §70 · 13 §8 R417) 빠진 주문 1 — 03 §5-4 «버리고 P1» · 사다리 없음 · 낸 곳 = 재개 묶음 하나.
   AlertCodes.plannedOrdersMissed: AlertLevel.p1,
+  // 🆕 미결 644 ⓐ(계약 v1.66 · 01 §74 · 13 §8 R458) 운영 권한 없음 1 — 잠정 P1(풀릴 때까지 주문이 하나도 나가지 않는다) · 사다리 없음 ·
+  //    낸 곳 = 운영 앱 명령 소비 보고(`command_consume`) · 🔴 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 · 과속 = 0.
+  AlertCodes.operatorLeaseRefused: AlertLevel.p1,
 };
 
 /// 코드의 등급 — 🔴 모르는 코드 = [ArgumentError](지어내지 않는다 · 잡 규약상 fail 핑).

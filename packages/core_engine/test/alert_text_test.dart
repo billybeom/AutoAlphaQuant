@@ -50,9 +50,9 @@ List<Map<String, Object?>> _fixtureItems(String name) {
 }
 
 void main() {
-  test('사전 = 등급 표 코드 48(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3 · v1.53 뷰어 명령 소비 2 · v1.62 빠진 주문 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
+  test('사전 = 등급 표 코드 49(🆕 R273 push 2 · R276 킬스위치 확인 1 · R325 킬스위치 취소 1 · v1.51 월간 리포트 2 · v1.52 올리기 거부 3 · v1.53 뷰어 명령 소비 2 · v1.62 빠진 주문 1 · v1.66 운영 권한 없음 1) 그대로 · 빈 글자 0 · 링크 = AppRoutes 상수', () {
     expect(kAlertTexts.keys.toSet(), kAlertLevels.keys.toSet());
-    expect(kAlertTexts, hasLength(48));
+    expect(kAlertTexts, hasLength(49));
     for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
       expect(
         <String>[
@@ -203,6 +203,19 @@ void main() {
     expect(held.title, contains('미뤘습니다'));
     expect(held.body, contains('결과를 증권사에서 확인하지 못했거나'));
     expect(held.body, contains('다시 시도합니다'));
+    // 🆕 R458(미결 644 ⓐ · 계약 v1.66 · 01 §74) — 운영 권한 없음 = 주문을 내지 않음을 말한다 · 옮긴 폰(그만 써도 됨)과 아닌 폰(기기 화면)의
+    //    할 일을 둘 다 말한다 · 연결 · 로그인 말 0(그것은 받지 못함의 할 일) · 이 폰을 지우라고 하지 않는다 · 코드 · 숫자 · 줄표 0.
+    final AlertText lease = kAlertTexts[AlertCodes.operatorLeaseRefused]!;
+    expect(lease.deepLink, AppRoutes.settingsDevices);
+    expect(lease.title, contains('주문을 내지 않습니다'));
+    expect(lease.body, contains('운영 권한이 돌아올 때까지'));
+    expect(lease.action, contains('다른 폰으로 옮긴 뒤라면'));
+    expect(lease.action, contains('기기·접근 화면'));
+    expect(lease.action, isNot(pull.action));
+    expect(
+      '${lease.title}${lease.body}${lease.action}',
+      isNot(contains(RegExp(r'\d|LEASE|OPERATOR|리스|로그인|연결|지우| — '))),
+    );
     for (final AlertText t in <AlertText>[missed, held]) {
       expect(
         '${t.title}${t.body}${t.action}',

@@ -63,6 +63,8 @@ void main() {
         'LEDGER_TRUST_DOWNGRADE',
         'MAINTENANCE_WINDOW_OVERDUE',
         'MANUAL_FILL_REJECTED',
+        // 🆕 미결 644 ⓐ(계약 v1.66 · 01 §74) — 운영 권한 없음(잠정 P1).
+        'OPERATOR_LEASE_REFUSED',
         'ORDER_REJECTED',
         // 🆕 R417(계약 v1.62 · 01 §70) — 계획한 주문이 끝내 나가지 못함(03 §5-4 «버리고 P1»).
         'PLANNED_ORDERS_MISSED',
@@ -155,6 +157,7 @@ void main() {
     expect(alertHasLadder('ADVICE_EXIT_URGENT'), isFalse);
     expect(alertHasLadder('ORDER_REJECTED'), isFalse);
     expect(alertHasLadder('PLANNED_ORDERS_MISSED'), isFalse);
+    expect(alertHasLadder('OPERATOR_LEASE_REFUSED'), isFalse);
     expect(alertHasLadder('ADVICE_EXPIRED'), isFalse);
     expect(alertHasLadder('MONTHLY_REPORT_REVIEW_PENDING'), isFalse);
   });

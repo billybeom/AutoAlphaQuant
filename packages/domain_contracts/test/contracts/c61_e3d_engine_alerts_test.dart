@@ -81,6 +81,8 @@ void main() {
         ...AlertCodes.backupUpload,
         ...AlertCodes.viewerCommand,
         ...AlertCodes.missedOrders,
+        // 🔵 v1.66(01 §74) — 운영 권한 없음 묶음 +1(전량 고정 = C-98 ②).
+        ...AlertCodes.operatorLease,
       }, AlertCodes.values);
     });
 

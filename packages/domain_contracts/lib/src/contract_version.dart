@@ -490,7 +490,12 @@
 //    `DecisionJournalKinds.resumeRelease` · 🆕 C-97 · 픽스처 427 → 431(신설 4 = `x2/resume_gate_safety_stop{,_confirmed,_recon}` ·
 //    `x2/resume_release_results` · 개정 8 = 게이트 5 에 두 칸 + 글 3 · 나머지 버전 줄만) — 🆕 tool/gen_v165_safety_stop_release_fixtures.py.
 //    🔴 뺀 것 = 창구 · 라우트 · 제출 DTO · `SafetyActions` 표면 · DDL · 뷰어 · 새 의존 · 한도 수치(재개 사다리 2 · 5 · 10 · 7일) 0.
-const String contractVersion = '1.65.0';
+// 🆕 '1.66.0'(운영 권한이 없어 주문을 못 내면 말한다 · 01 §74 · 13 §8 R458 · 발주자 위임 2026-11-14 — 권고대로 · K571~) — 미결 644 ⓐ 한 창
+//    (계약 + core 등급 · 글자 + data_sync · 운영 앱 발행 한 PR): `AlertCodes` +1 `OPERATOR_LEASE_REFUSED`(잠정 P1 · 목적지 = 기기 화면 · 49종) ·
+//    로그인 · 연결이 풀려 리스를 모르면 이미 있는 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 알림 0 · 🆕 C-98 ·
+//    픽스처 431 → 431(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v166_operator_lease_alert_fixtures.py.
+//    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
+const String contractVersion = '1.66.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

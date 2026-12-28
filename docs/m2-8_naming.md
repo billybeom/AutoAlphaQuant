@@ -1188,7 +1188,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BQ. 🆕 계약 v1.65 (2026-12-27 · 오래 쉰 뒤의 안전 정지 확인) — 이름 13
 
-`contractVersion` = **`1.65.0`**(1.64.0 = BP · 01 §72). 상태 = ⬜ 앱 PR 아직 안 엶(R446). 결정 = 발주자 OD3 · OD4(2026-12-25) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §73 · 13 §8 R446 · 01 §8 미결 579).
+`contractVersion` = **`1.65.0`**(1.64.0 = BP · 01 §72). 상태 = ✅ 병합 앱 PR [#514](https://github.com/billybeom/AutoAlphaQuant/pull/514) squash `2c9f54f2`(R446). 결정 = 발주자 OD3 · OD4(2026-12-25) · 세부 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §73 · 13 §8 R446 · 01 §8 미결 579).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1205,3 +1205,15 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BQ-11 | 🆕 화면 키 `x2g-release-text` · `x2g-release` | `ui_safety` `resume/resume_screens.dart` |
 | BQ-12 | 🆕 `FixturePaths.x2ResumeGateSafetyStop{,Confirmed,Recon}` · `x2ResumeReleaseResults` | `fixtures/fixture_paths.dart` · `x2/` 표본 넷 |
 | BQ-13 | 🆕 픽스처 도구 `gen_v165_safety_stop_release_fixtures.py` | `packages/domain_contracts/tool/` |
+
+## BR. 🆕 계약 v1.66 (2026-12-29 · 운영 권한이 없어 주문을 못 내면 말한다) — 이름 5
+
+`contractVersion` = **`1.66.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R458). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §74 · 13 §8 R458 · 01 §8 미결 644 ⓐ).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BR-1 | 🆕 `AlertCodes.operatorLeaseRefused`(`OPERATOR_LEASE_REFUSED`) · 묶음 `operatorLease` | `labels/alert_codes.dart` · 서버가 이 폰의 리스를 거부했다(다른 기기가 쥠 · 자격 없음 · 세대 다름) · P1 |
+| BR-2 | 🆕 엔진 `SupabaseAuth.accessTokenOrFailure` | data_sync `supabase/supabase_auth.dart` · 접근 토큰 + 못 받은 까닭 |
+| BR-3 | 🆕 엔진 `LeaseRpcResult.authFailure?` | data_sync `supabase/supabase_lease.dart` · `notSignedIn` 의 진짜 까닭(망 끊김 ≠ 로그인 풀림) |
+| BR-4 | 🆕 엔진 `leaseNeedsHand` | 운영 앱 `engine/lease_wiring.dart` · 리스를 모르는 까닭이 사람 몫인가 |
+| BR-5 | 🆕 픽스처 도구 `gen_v166_operator_lease_alert_fixtures.py` | `packages/domain_contracts/tool/` |

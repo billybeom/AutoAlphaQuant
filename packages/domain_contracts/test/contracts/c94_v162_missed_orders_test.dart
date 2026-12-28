@@ -39,10 +39,11 @@ void main() {
       }
     });
 
-    test('C-94 ② 빠진 주문 하나 — 묶음 `missedOrders` · 전량 48 · 사전 `alert_code` 하나 · 보류와 다른 코드', () {
+    test('C-94 ② 빠진 주문 하나 — 묶음 `missedOrders` · 전량 48 이상 · 사전 `alert_code` 하나 · 보류와 다른 코드', () {
       expect(AlertCodes.plannedOrdersMissed, 'PLANNED_ORDERS_MISSED');
       expect(AlertCodes.missedOrders, <String>{AlertCodes.plannedOrdersMissed});
-      expect(AlertCodes.values, hasLength(48));
+      // 🔵 v1.66(01 §74) — 전량 수 고정 = 최신 창 시험(C-98 ②)만.
+      expect(AlertCodes.values.length, greaterThanOrEqualTo(48));
       expect(AlertCodes.values, containsAll(AlertCodes.missedOrders));
       expect(
         <String>[
@@ -58,7 +59,6 @@ void main() {
         isNot(contains(AlertCodes.staleOrdersHeld)),
       );
       final String src = _lib('labels/alert_codes.dart');
-      expect(src, contains('48종'));
       expect(src, contains('01 §70'));
     });
 

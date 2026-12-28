@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 148개 · 계약 v1.65.0 · 조립일 2026-12-28(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 148개 · 계약 v1.66.0 · 조립일 2026-12-29(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -710,7 +710,12 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    `DecisionJournalKinds.resumeRelease` · 🆕 C-97 · 픽스처 427 → 431(신설 4 = `x2/resume_gate_safety_stop{,_confirmed,_recon}` ·
 //    `x2/resume_release_results` · 개정 8 = 게이트 5 에 두 칸 + 글 3 · 나머지 버전 줄만) — 🆕 tool/gen_v165_safety_stop_release_fixtures.py.
 //    🔴 뺀 것 = 창구 · 라우트 · 제출 DTO · `SafetyActions` 표면 · DDL · 뷰어 · 새 의존 · 한도 수치(재개 사다리 2 · 5 · 10 · 7일) 0.
-const String contractVersion = '1.65.0';
+// 🆕 '1.66.0'(운영 권한이 없어 주문을 못 내면 말한다 · 01 §74 · 13 §8 R458 · 발주자 위임 2026-11-14 — 권고대로 · K571~) — 미결 644 ⓐ 한 창
+//    (계약 + core 등급 · 글자 + data_sync · 운영 앱 발행 한 PR): `AlertCodes` +1 `OPERATOR_LEASE_REFUSED`(잠정 P1 · 목적지 = 기기 화면 · 49종) ·
+//    로그인 · 연결이 풀려 리스를 모르면 이미 있는 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 알림 0 · 🆕 C-98 ·
+//    픽스처 431 → 431(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v166_operator_lease_alert_fixtures.py.
+//    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
+const String contractVersion = '1.66.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -15282,7 +15287,7 @@ abstract final class SeasonalEntryGateCodes {
 ## `packages/domain_contracts/lib/src/labels/alert_codes.dart`
 
 ```dart
-// 알림 코드 48종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60 · 🆕 v1.53 뷰어 명령 소비 2 — 01 §61 · 🆕 v1.62 빠진 주문 1 — 01 §70) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
+// 알림 코드 49종(🆕 v1.39 킬스위치 확인 1 · 읽기 모델 push 2 — 01 §48 K344 · K348 · 🆕 v1.49 킬스위치 취소 1 — 01 §57 · 🆕 v1.51 월간 리포트 발행 2 — 01 §59 · 🆕 v1.52 바깥 백업 올리기 거부 3 — 01 §60 · 🆕 v1.53 뷰어 명령 소비 2 — 01 §61 · 🆕 v1.62 빠진 주문 1 — 01 §70 · 🆕 v1.66 운영 권한 없음 1 — 01 §74) — 04 §5-1b(X7 9 + 전환 2) · §5-1c(자동 매매 11 + 유지보수 2) · §5-1d(운영 1)(🆕 v1.17 `STALE_ORDERS_HELD` · 엔진 D11) ·
 // 🆕 v1.18 안전 3(E13 · 04 §5-3 v2.40·v2.41 제안) · 재개 3(E14 · 04 §5-3 v2.42 제안) ·
 // 🆕 v1.27 SAF 경고 4(E3d · 04 §1 Level 3 · §5-3 v2.46 제안) · 파생 동기 1(E16 · 04 §5-3 v2.45 제안 · 01 §36).
 // 인벤토리 §6-9 의 분류를 그대로 쓴다.
@@ -15511,6 +15516,15 @@ abstract final class AlertCodes {
   /// 잠정 P1 · 계획한 주문 일부가 나가지 못해 이번 계획에서 빠졌다(위 셋) — 목적지 = `journalTimeline`(어느 주문인지 보기).
   static const String plannedOrdersMissed = 'PLANNED_ORDERS_MISSED';
 
+  // ── 🆕 v1.66 운영 권한 없음 1 (01 §74 · 01 §8 미결 644 ⓐ · 13 §8 R458 · 04 §5-1c 등재 = 이 판) ──────────
+  // 🔵 낸 곳 = 운영 앱 명령 소비(`command_consume` — 엔진 깨어남 · 명령만 당기는 주기)의 보고 그 순간. 뜻 하나 = «서버가 이 폰의 리스를
+  //    거부했다»: 다른 기기가 쥠 · 이 기기 자격 없음 · 세대가 다름(이 원장 봉인). 셋 다 할 일이 같다(기기 화면에서 확인) → 코드 하나.
+  //    로그인 · 연결이 풀려 «모르는» 것은 이 코드가 아니다 — 할 일이 [viewerCommandPullBlocked] 와 같아 그 코드를 쓴다.
+  // 🔴 경보 피로 — 낸 곳 · 코드 · 한국 날 하나 · 망 · 서버 오류 · 과속(일시) = 알림 0 · 첫 클레임 전(세대 0) · 모의 내부 = 0.
+  // 🔴 기기 id · 이름 · 세대 숫자 0(본문 = 고정 글자).
+  /// 잠정 P1 · 이 폰에 운영 권한(리스)이 없다 — 주문을 내지 않고 뷰어 명령도 받지 않는다. 목적지 = `settingsDevices`.
+  static const String operatorLeaseRefused = 'OPERATOR_LEASE_REFUSED';
+
   /// X7 안내 9종.
   static const Set<String> x7Advice = <String>{
     adviceIssued,
@@ -15613,7 +15627,10 @@ abstract final class AlertCodes {
   /// 🆕 v1.62 빠진 주문 1종(01 §70 · 미결 515 ⓐ · 535 · 536 — 낸 곳 · 코드 · 한국 날 하나).
   static const Set<String> missedOrders = <String>{plannedOrdersMissed};
 
-  /// 전량 48종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3 · 🆕 v1.53 +2 · 🆕 v1.62 +1).
+  /// 🆕 v1.66 운영 권한 없음 1종(01 §74 · 미결 644 ⓐ — 낸 곳 · 코드 · 한국 날 하나).
+  static const Set<String> operatorLease = <String>{operatorLeaseRefused};
+
+  /// 전량 49종(🆕 v1.39 +3 · 🆕 v1.49 +1 · 🆕 v1.51 +2 · 🆕 v1.52 +3 · 🆕 v1.53 +2 · 🆕 v1.62 +1 · 🆕 v1.66 +1).
   static const Set<String> values = <String>{
     ...x7Advice,
     ...handover,
@@ -15630,6 +15647,7 @@ abstract final class AlertCodes {
     ...backupUpload,
     ...viewerCommand,
     ...missedOrders,
+    ...operatorLease,
   };
 }
 ```

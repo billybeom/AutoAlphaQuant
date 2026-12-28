@@ -14,8 +14,12 @@
 //    받은 명령 처리기가 던짐 = `VIEWER_COMMAND_HANDLER_FAILED`(P2 · 일지에서 직접 · 다음 당김에 다시) · 🔴 적기가 던져도 결과 · 판정 그대로.
 // 🆕 R458(01 §8 미결 643 · 644 ⓑ) — 리스를 두 번 물어도 모르면 그 깨어남의 주문 잡이 «실패»로 끝난다(의도 행 0 → 09:30 · 10:30 에 다시).
 //    🔴 발주 상한(15:00) 앞에서만 — 그 뒤에 남은 주문 잡은 마감 확인뿐이라 막으면 체결이 안 적히고 저녁 평가까지 선다.
+// 🆕 R458(01 §8 미결 644 ⓐ · 계약 v1.66 · 01 §74) — 리스 까닭이 사람 몫이면 말한다(낸 곳 `command_consume` · 코드 · 한국 날 하나):
+//    서버가 거부(다른 기기가 쥠 · 자격 없음 · 세대 다름 · 이 원장 봉인) = `OPERATOR_LEASE_REFUSED`(P1 · 기기 화면) ·
+//    모르는 까닭이 연결 칸 · 로그인 · 키 거절 = 할 일이 같은 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 0(일시).
 
-import 'package:core_engine/core_engine.dart' show LeaseVerdict, TrustedClock;
+import 'package:core_engine/core_engine.dart'
+    show LeaseGate, LeaseVerdict, TrustedClock;
 import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeJob,
@@ -37,7 +41,7 @@ import 'package:trading_runtime/trading_runtime.dart'
 import 'engine_boot.dart' show EngineReady;
 import 'kill_cancel.dart' show KillBrokersOf, killBrokersOrNone;
 import 'lease_wiring.dart'
-    show LeaseRemoteOf, leaseRemoteApplies, operatorLeaseGate;
+    show LeaseRemoteOf, leaseNeedsHand, leaseRemoteApplies, operatorLeaseGate;
 import 'operator_engine.dart' show CommandConsumeHook;
 
 /// 🆕 회차 앞 명령 소비 한 번 — 포트 · 원천 하나라도 없으면 null(조립 밖 · 시험 = 소비 0) · 🆕 R309 [killBrokersOf] = 뷰어 발동의 취소 브로커.
@@ -54,6 +58,8 @@ CommandConsumeHook? commandConsumeHookOf({
   if (reader == null || pusher == null || leaseRemote == null) return null;
   return (EngineReady ready) async {
     if (!leaseRemoteApplies(ready.runMode)) return null;
+    // 🆕 R458 — 마지막으로 물은 원격 원천(까닭을 읽는다 · 봉인이라 묻지 않았으면 null).
+    LeaseGate? asked;
     final int epoch = SqliteLeaseGate(
       ready.db,
       mode: ready.runMode,
@@ -73,12 +79,13 @@ CommandConsumeHook? commandConsumeHookOf({
           epoch: epoch,
           runMode: ready.runMode,
           lease: () async {
+            asked = null;
             try {
               return await operatorLeaseGate(
                 ready.db,
                 mode: ready.runMode,
                 clock: clock,
-                remote: leaseRemote,
+                remote: (Database db) => asked = leaseRemote(db),
               ).check();
             } on Object {
               return LeaseVerdict.unknown;
@@ -86,7 +93,12 @@ CommandConsumeHook? commandConsumeHookOf({
           },
           ordersAhead: kstTimeOfDay(clock.nowUtc()) < kKrOrderCutoffKst,
         );
-    await commandConsumeAlerts(ready.db, clock: clock, report: r);
+    await commandConsumeAlerts(
+      ready.db,
+      clock: clock,
+      report: r,
+      needsHand: leaseNeedsHand(asked),
+    );
     return r;
   };
 }
@@ -103,26 +115,37 @@ const Set<CommandOpenFailure> kCommandPullBlockingFailures =
       CommandOpenFailure.badResponse,
     };
 
-/// 🆕 R366(433) — 이 보고가 낼 명령 소비 알림 코드(없음 = 빈 집합 · K344 ack = [commandConsumeAlerts] 가 따로).
-Set<String> commandConsumeAlertCodes(CommandConsumeReport report) => <String>{
-  if (report.stop == CommandConsumeStop.pullFailed &&
-      kCommandPullBlockingFailures.contains(report.pullFailure))
+/// 🆕 R366(433) — 이 보고가 낼 명령 소비 알림 코드(없음 = 빈 집합 · K344 ack = [commandConsumeAlerts] 가 따로) ·
+/// 🆕 R458(644 ⓐ) [needsHand] = 리스를 모르는 까닭이 사람 몫인가([leaseNeedsHand]).
+Set<String> commandConsumeAlertCodes(
+  CommandConsumeReport report, {
+  bool needsHand = false,
+}) => <String>{
+  if ((report.stop == CommandConsumeStop.pullFailed &&
+          kCommandPullBlockingFailures.contains(report.pullFailure)) ||
+      (report.stop == CommandConsumeStop.leaseUnknown && needsHand))
     AlertCodes.viewerCommandPullBlocked,
+  if (report.stop == CommandConsumeStop.leaseNotHeld)
+    AlertCodes.operatorLeaseRefused,
   if (report.localFailed > 0) AlertCodes.viewerCommandHandlerFailed,
 };
 
 /// 🆕 R362(248 ⓑ) — ack 보내기의 사람이 볼 실패 → K344 P1 · 🆕 R366(433) 당김 구조 실패 · 처리기 던짐 → 명령 소비 알림을 그 원장에
-/// 적는다(없음 · 다음에 다시 = 0 · 낸 곳마다 따로 적어 하나가 던져도 다른 쪽은 남는다 · 던지지 않는다).
+/// 적는다(🆕 R458 [needsHand] = 리스 까닭이 사람 몫 · 없음 · 다음에 다시 = 0 · 낸 곳마다 따로 적어 하나가 던져도 다른 쪽은 남는다 · 던지지 않는다).
 Future<void> commandConsumeAlerts(
   Database db, {
   required Clock clock,
   required CommandConsumeReport report,
+  bool needsHand = false,
 }) async {
   final OpsTablePush? acks = report.acks;
   final Set<String> shared = acks == null
       ? const <String>{}
       : sharedPushAlertCodes(ops: <OpsTablePush>[acks]);
-  final Set<String> own = commandConsumeAlertCodes(report);
+  final Set<String> own = commandConsumeAlertCodes(
+    report,
+    needsHand: needsHand,
+  );
   if (shared.isEmpty && own.isEmpty) return;
   final SqliteAlertSink sink = SqliteAlertSink(db, clock: clock);
   if (shared.isNotEmpty) {

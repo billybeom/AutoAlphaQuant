@@ -40,6 +40,12 @@ class _Remote implements LeaseGate {
 void main() {
   tearDownAll(deleteTempDirs);
 
+  // 까닭마다의 가름은 진짜 클라이언트로 `command_wiring_test` 가 본다.
+  test('🆕 R458 — 원천 없음(봉인이라 안 물음) · 까닭을 싣지 않는 원천 = 사람 몫 아님(지어내지 않는다)', () {
+    expect(leaseNeedsHand(null), isFalse);
+    expect(leaseNeedsHand(_Remote(LeaseVerdict.unknown)), isFalse);
+  });
+
   late FakeClock clock;
   late LedgerFiles files;
   setUp(() {
