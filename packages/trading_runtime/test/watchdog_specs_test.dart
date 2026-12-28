@@ -34,13 +34,13 @@ void main() {
     }
     // 🆕 R454 — 텔레그램 · 메일에 나오는 이름 = 감시 보드와 같은 이름표.
     expect(s.map((WatchdogCheckSpec x) => x.name), <String>[
-      '실전 · 잔고 대조 작업',
-      '실전 · 주문 작업',
-      '실전 · 체결 확인 작업',
+      '실전 · 잔고 대조',
+      '실전 · 주문 내기',
+      '실전 · 체결 확인',
       '실전 · 국내 시세 받기',
       '실전 · 시장 국면 계산',
-      '실전 · 평가 기록',
-      '실전 · 계절 판정',
+      '실전 · 평가액 기록',
+      '실전 · 계절 매매 판정',
       '실전 · 미국 시세 받기',
     ]);
     expect(kWatchdogSpecExcluded.keys, <String>['monthly_rebalance']);
@@ -64,7 +64,7 @@ void main() {
     );
     expect(s.first.slug, 'sim-advisory-daily_reconcile');
     expect(s.first.tags, <String>['sim', 'advisory']);
-    expect(s.first.name, '모의투자 · 투자 안내 · 잔고 대조 작업');
+    expect(s.first.name, '모의투자 · 투자 안내 · 잔고 대조');
     expect(
       s.firstWhere((WatchdogCheckSpec x) => x.slug.endsWith('-kr_order')).grace,
       const Duration(minutes: 30),

@@ -163,7 +163,7 @@ const String kOnboardingTestCheck = 'onboarding_test';
 /// 🆕 R454 — 온보딩 시험 체크의 이름표(알림에 나오는 글).
 const String kOnboardingTestCheckLabel = '알림 시험';
 
-/// 🆕 R454 — 알림에 나오는 체크 이름 — «모의투자 · 평가 기록» · «실전 · 투자 안내 · 주문 작업»(차례 = 모드 · 투자 안내 · [label]).
+/// 🆕 R454 — 알림에 나오는 체크 이름 — «모의투자 · 평가액 기록» · «실전 · 투자 안내 · 주문 내기»(차례 = 모드 · 투자 안내 · [label]).
 /// 🔴 보이는 글일 뿐이다 — 짝짓기 · 멈춤 규칙은 슬러그만 본다.
 String watchdogCheckTitle(RunMode run, OperatingMode op, String label) =>
     <String>[

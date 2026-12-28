@@ -2,13 +2,13 @@
 
 /// 🔴 잡 → 보드 이름표(엔진 문구 · R109).
 const Map<String, String> kJobWatchdogLabels = <String, String>{
-  'daily_reconcile': '잔고 대조 작업',
+  'daily_reconcile': '잔고 대조',
   'us_data': '미국 시세 받기',
-  'seasonal_a': '계절 판정',
+  'seasonal_a': '계절 매매 판정',
   'monthly_rebalance': '월말 계획',
-  'kr_order': '주문 작업',
-  'kr_order_close': '체결 확인 작업',
+  'kr_order': '주문 내기',
+  'kr_order_close': '체결 확인',
   'daily_data': '국내 시세 받기',
   'daily_signal': '시장 국면 계산',
-  'equity_snapshot': '평가 기록',
+  'equity_snapshot': '평가액 기록',
 };
