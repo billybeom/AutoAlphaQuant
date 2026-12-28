@@ -30,6 +30,18 @@ String _fixtureText(String name) => File('test/fixtures/kis/orders/$name')
       (Match m) => m.group(1)!.padLeft(5, '0'),
     );
 
+/// 취소 실측(실험 7) 응답에서 원주문 [odno] 의 칸만 [change] 로 바꾼 것(null = 칸 없음).
+Map<String, Object?> _withOrder(String odno, Map<String, Object?> change) {
+  final Map<String, Object?> page = _fixture('open_ccld_after_e7.json');
+  final Map<String, Object?> row = (page['output1']! as List<Object?>)
+      .cast<Map<String, Object?>>()
+      .singleWhere((Map<String, Object?> r) => r['odno'] == odno);
+  row
+    ..addAll(change)
+    ..removeWhere((String _, Object? v) => v == null);
+  return page;
+}
+
 Map<String, Object?> _fixture(String name) =>
     jsonDecode(_fixtureText(name)) as Map<String, Object?>;
 
@@ -602,8 +614,13 @@ void main() {
         final _Rig rig = _Rig(
           (http.Request r, int i) async =>
               _json(_fixture('open_cancel_e7-1.json')),
-          get: (http.Request r, int i) async =>
-              _json(_fixture('open_ccld_after_e7.json')),
+          // 취소하기 앞의 조회 — 픽스처는 취소한 뒤라 원주문의 잔여가 0 이다(미결 622).
+          get: (http.Request r, int i) async => _json(
+            _withOrder('0000000005', <String, Object?>{
+              'rmn_qty': '1',
+              'cncl_cfrm_qty': '0',
+            }),
+          ),
         );
         final BrokerSubmitResult res = await rig.broker.cancel(
           '2026-10-29:0000000005',
@@ -649,6 +666,68 @@ void main() {
         );
       }
       expect(rig.posts, isEmpty);
+    });
+
+    test(
+      '🔴 남은 수량이 0 인 주문은 취소를 보내지 않는다 = ORDER_ALREADY_DONE(미결 622)',
+      () async {
+        for (final Map<String, Object?> done in <Map<String, Object?>>[
+          // 다 체결.
+          <String, Object?>{'tot_ccld_qty': '1', 'cncl_cfrm_qty': '0'},
+          // 이미 취소(픽스처 그대로).
+          <String, Object?>{},
+          // 거절.
+          <String, Object?>{'rjct_qty': '1', 'cncl_cfrm_qty': '0'},
+          <String, Object?>{'rmn_qty': '0000000000'},
+        ]) {
+          final _Rig rig = _Rig(
+            (http.Request r, int i) async => throw StateError('취소가 나가면 안 된다'),
+            get: (http.Request r, int i) async =>
+                _json(_withOrder('0000000005', done)),
+          );
+          expect(
+            await rig.broker.cancel('2026-10-29:0000000005'),
+            isA<BrokerRejected>()
+                .having(
+                  (BrokerRejected b) => b.code,
+                  'code',
+                  'ORDER_ALREADY_DONE',
+                )
+                .having((BrokerRejected b) => b.notSent, 'notSent', isTrue),
+            reason: '$done',
+          );
+          expect(rig.posts, isEmpty);
+        }
+      },
+    );
+
+    test('🔴 일부만 체결됐거나 남은 수량을 못 읽으면 지금처럼 취소를 보낸다(미결 622)', () async {
+      for (final Map<String, Object?> open in <Map<String, Object?>>[
+        <String, Object?>{
+          'ord_qty': '10',
+          'tot_ccld_qty': '9',
+          'rmn_qty': '1',
+          'cncl_cfrm_qty': '0',
+        },
+        // 못 읽는 칸 = «모름» — 취소가 안 나가는 쪽보다 한 번 거절당하는 쪽이 안전하다.
+        <String, Object?>{'rmn_qty': ''},
+        <String, Object?>{'rmn_qty': null},
+        <String, Object?>{'rmn_qty': '?'},
+        <String, Object?>{'rmn_qty': '-1'},
+      ]) {
+        final _Rig rig = _Rig(
+          (http.Request r, int i) async =>
+              _json(_fixture('open_cancel_e7-1.json')),
+          get: (http.Request r, int i) async =>
+              _json(_withOrder('0000000005', open)),
+        );
+        expect(
+          await rig.broker.cancel('2026-10-29:0000000005'),
+          isA<BrokerAccepted>(),
+          reason: '$open',
+        );
+        expect(rig.posts, hasLength(1));
+      }
     });
 
     test('지난 날 주문 취소 = 서버가 40320000 으로 거절(실험 8 next)', () async {

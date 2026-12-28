@@ -9,6 +9,7 @@
 //    🟡 실물 보유 행은 아직 못 봤다(실응답 2026-11-04 = 보유 0주) — 칸 이름은 KIS 문서 · 실험 278 의 같은 해석.
 // 🆕 R442 — 실전 답의 꼴이 모의와 달라도 견딘다(리뷰 4차 A7 · E3 · 설계 13 §8 R442): 주문번호는 [kisOdno] 한 꼴로 맞추고, 취소 확인 수량
 //    칸이 비거나 0 이면 일 마감 확인(15:40) 뒤에 그 주문을 가리키는 취소 행으로 읽는다. 모의에서 잰 답은 한 글자도 다르게 읽지 않는다.
+// 🆕 미결 622(설계 13 §8 R451) — 취소는 조회한 남은 수량이 0 이면 보내지 않는다([kOrderAlreadyDone]) · 못 읽은 칸은 «모름»이라 보낸다.
 
 import 'dart:math' show max, min;
 
@@ -23,7 +24,8 @@ import 'package:core_engine/core_engine.dart'
         DailyFillRow,
         OrderOutcomeUnknown,
         OrderTypes,
-        kDayEndCheckAfterKst;
+        kDayEndCheckAfterKst,
+        kOrderAlreadyDone;
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show OrderSide, TradeDate;
@@ -94,19 +96,16 @@ const int kKisFillPageLimit = 10;
 /// 🆕 E10g — 잔고 이어받기 상한(R41 J5) — 보유 종목은 30 이하(SAF-203)라 넘으면 이상이다.
 const int kKisBalancePageLimit = 10;
 
-/// 체결조회 한 행 + 취소에 쓰는 지점 번호(`ord_gno_brno`) · 적혀 온 주문번호.
+/// 체결조회 한 행 + 취소에 쓰는 지점 번호(`ord_gno_brno`).
 class KisFillRow {
   /// 행을 만든다.
-  const KisFillRow(this.row, {required this.branch, required this.sentOdno});
+  const KisFillRow(this.row, {required this.branch});
 
   /// 02 `BrokerDailyFill` 꼴의 행(주문번호 = [kisOdno] 꼴).
   final DailyFillRow row;
 
   /// 주문 지점(`ord_gno_brno` — 취소 본문의 `KRX_FWDG_ORD_ORGNO`).
   final String branch;
-
-  /// 🆕 R442 조회에 적혀 온 주문번호 글자 그대로 — 취소 본문의 `ORGN_ODNO`(KIS 예제 = «일별주문체결조회 output 의 odno 값 입력»).
-  final String sentOdno;
 }
 
 /// 🆕 R442 — KIS 주문번호의 자릿수(공식 예제 `0000002101` · 모자라면 앞을 0 으로 채운 꼴).
@@ -264,7 +263,6 @@ KisFillRow parseKisFillRow(
       ),
     ),
     branch: _field(r, 'ord_gno_brno') ?? '',
-    sentOdno: odno,
   );
 }
 
@@ -433,16 +431,27 @@ final class KisOrderBroker implements AccountBroker {
     }
     final TradeDate date = TradeDate(brokerOrderNo.substring(0, colon));
     final String odno = kisOdno(brokerOrderNo.substring(colon + 1));
-    // 지점 번호는 그날 체결조회의 원주문 행에서 찾는다(R37 Y5).
-    final List<KisFillRow> rows = await fillRows(date);
-    KisFillRow? original;
-    for (final KisFillRow r in rows) {
-      if (!r.row.isCancelRow && r.row.odno == odno) original = r;
+    // 지점 번호는 그날 체결조회의 원주문 행에서 찾는다(R37 Y5). 🔴 온 그대로 읽는다 — 취소에 쓰지 않는 칸이 비었다고 취소를 못 보내면 안 된다.
+    Map<String, Object?>? original;
+    for (final Map<String, Object?> r in await _dailyRows(date)) {
+      if (!_isCancelRow(r) && kisOdno(_field(r, 'odno') ?? '') == odno) {
+        original = r;
+      }
     }
-    if (original == null || original.branch.isEmpty) {
+    final String branch = original == null
+        ? ''
+        : _field(original, 'ord_gno_brno') ?? '';
+    if (original == null || branch.isEmpty) {
       return const BrokerRejected(
         code: 'ORDER_NOT_FOUND',
         message: '체결조회에 그 원주문이 없다 — 취소를 보내지 않았다',
+      );
+    }
+    if (_count(original, 'rmn_qty') == 0) {
+      return const BrokerRejected(
+        code: kOrderAlreadyDone,
+        message: '체결조회의 남은 수량이 0 이다 — 취소를 보내지 않았다',
+        notSent: true,
       );
     }
     final KisOrderPost post = await _client.postOrder(
@@ -450,8 +459,9 @@ final class KisOrderBroker implements AccountBroker {
       _tr.cancel,
       <String, String>{
         ..._account,
-        'KRX_FWDG_ORD_ORGNO': original.branch,
-        'ORGN_ODNO': original.sentOdno,
+        'KRX_FWDG_ORD_ORGNO': branch,
+        // 조회에 적혀 온 글자 그대로(KIS 예제 = «일별주문체결조회 output 의 odno 값 입력»).
+        'ORGN_ODNO': _need(original, 'odno'),
         'ORD_DVSN': '00',
         'RVSE_CNCL_DVSN_CD': '02',
         'ORD_QTY': '0',
@@ -463,7 +473,14 @@ final class KisOrderBroker implements AccountBroker {
   }
 
   /// 일별주문체결조회 — 그날 하루 · 전 종목 · 이어받기(R37 Y6). 실패는 `KisUnavailable` · `KisRejected`.
-  Future<List<KisFillRow>> fillRows(TradeDate orderDate) async {
+  Future<List<KisFillRow>> fillRows(TradeDate orderDate) async =>
+      parseKisFillRows(
+        await _dailyRows(orderDate),
+        dayOver: _dayOver(orderDate),
+      );
+
+  /// 그날 행 전부 — 온 그대로(이어받은 쪽까지).
+  Future<List<Map<String, Object?>>> _dailyRows(TradeDate orderDate) async {
     final String ymd = kisYmd(orderDate);
     final List<Map<String, Object?>> out = <Map<String, Object?>>[];
     String fk = '';
@@ -502,7 +519,7 @@ final class KisOrderBroker implements AccountBroker {
       }
       final String nextNk = (r.body!['ctx_area_nk100'] as String? ?? '').trim();
       if (!(r.trCont == 'M' || r.trCont == 'F') || nextNk.isEmpty) {
-        return parseKisFillRows(out, dayOver: _dayOver(orderDate));
+        return out;
       }
       fk = (r.body!['ctx_area_fk100'] as String? ?? '').trim();
       nk = nextNk;
