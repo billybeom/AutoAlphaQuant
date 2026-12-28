@@ -144,12 +144,14 @@ void main() {
     expect(v.current.weightsText, 'A 20% · B 42% · C 38%(나머지) · 새틀라이트 0%(꺼짐)');
     expect(
       v.current.backtestText,
-      '백테스트 26.6년(2000~2026 · 세금 전) 연 11.13% · 최대 낙폭 −12.60%',
+      '2000~2026년 백테스트 결과는 연 수익률 11.13%(세금 전), 최대 낙폭 −12.60%입니다.',
     );
     expect(
       v.current.honestNoteText,
-      '과거 데이터로 계산한 추정치이며 앞으로의 수익을 약속하지 않습니다. 규칙을 지켰을 때의 기대치는 전 계좌 세후 '
-      '10.2% 안팎(최악 9.7%)입니다.',
+      '규칙을 지켰을 때 앞으로 기대하는 수익률은 연 10.2% 안팎입니다. '
+      '백테스트 결과에서 모든 계좌의 세금을 빼고 조금 더 낮춰 잡은 추정치입니다. '
+      '세금을 가장 불리하게 가정하면 연 9.7%입니다. '
+      '과거 데이터로 계산한 값이라 앞으로의 수익을 약속하지 않습니다.',
     );
     expect(
       v.sections.map((AllocationReadOnlySection s) => s.title).toList(),
@@ -379,7 +381,7 @@ void main() {
       onboardingModeChoiceVmOf(selected: null, committed: false).honestyText,
       startsWith(kP0sHonestExpectationLine),
     );
-    expect(v.current.honestNoteText, endsWith(kP0sHonestExpectationLine));
+    expect(v.current.honestNoteText, kP0sCardExpectationText);
     // 금 두 행의 원천 = 월말 계획기 하드 캡 · 일간 경고 감시선(경고 단계와 같은 객체).
     expect(p0sMonthEndConfig().maxGoldPctOfTotal, Decimal.parse('0.08'));
     expect(p0sWarnConfig().goldTotalMonitorPct, 0.20);
@@ -404,10 +406,14 @@ void main() {
         '적용하기',
         '평가손익',
         '평가액',
-        '수익률',
       ]) {
         expect(all, isNot(contains(banned)), reason: banned);
       }
+      // «수익률» = 카드 두 줄(백테스트 · 앞으로 기대치)에만 — 묶음 · 바꾸는 길 · 기준 글자에는 0(M9 손익 금지의 유일한 예외).
+      expect(
+        _allTexts(v).where((String t) => t.contains('수익률')).toList(),
+        <String>[v.current.backtestText, v.current.honestNoteText],
+      );
       final List<AllocationReadOnlyRow> gold = v.sections
           .singleWhere((AllocationReadOnlySection s) => s.title == '금 상한')
           .rows;
