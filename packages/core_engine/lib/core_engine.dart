@@ -1348,10 +1348,13 @@ export 'src/ops/watchdog_ports.dart'
 export 'src/orders/block_bundles.dart' show BlockBundles, blockingFlagsFor;
 export 'src/orders/carry_over.dart'
     show
+        CancelledSell,
+        CancelledSellLedger, // 🆕 R452 — 취소된 매도의 안 팔린 값(미결 616)
         CarryLedger,
         CarryPlan,
         ExpiredIntent,
         SplitProgress,
+        cancelledSellsOf,
         carryOverOn,
         isSellUnfilled, // 🆕 R435 — 매도가 덜 팔려 못 산 몫의 행인가(미결 578)
         kCarrySessionLimit,
