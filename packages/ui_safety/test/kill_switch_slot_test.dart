@@ -1,7 +1,8 @@
 // 셸 킬스위치 자리 위젯(설계 13 §8 R182 · 01 §34 K152) — 읽기 모델 = 계약 픽스처(`m5/kill_switch_*`).
 //
 // 🔴 지키는 것: 꺼짐 = 발동 버튼(화면과 같은 위젯 · 확인 대화 0 · 글자 = 엔진 그대로 · 한 줄 말줄임 + 전체 글자 툴팁) ·
-//    켜짐 = 상태 칩 → M5-1 화면 · 잠김이어도 버튼은 남는다 · 읽는 중 · 읽기 실패 · 명령 주입 없음 = 그리지 않음 ·
+//    켜짐 = 상태 칩 → M5-1 화면 · 잠김이어도 버튼은 남는다 · 읽는 중 · 명령 주입 없음 = 그리지 않음 ·
+//    🆕 R465 읽기 실패 = 정해진 글자의 발동 버튼(`kill_switch_read_failed_test.dart`) ·
 //    좁은 앱바(390)에서 넘침 0 · 읽기 모델이 먼저 와 칩으로 바뀌어도 접수증 = 스낵바(설계 13 §8 R319 · 미결 265 ⓒ).
 
 import 'dart:async';
@@ -212,15 +213,15 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
   });
 
-  testWidgets('첫 읽기 실패 = 그리지 않음(실패 문장 = M5-1 화면 몫)', (
+  testWidgets('첫 읽기 실패 = 발동 버튼은 남는다 · 상태 칩은 지어내지 않는다(실패 문장 = M5-1 화면 몫)', (
     WidgetTester tester,
   ) async {
     final (_Repo repo, _) = await _pump(tester, _Api());
     repo.c.addError(StateError('read failed'));
     await tester.pump();
     await tester.pump();
-    expect(find.byKey(const Key('ks-slot-none')), findsOneWidget);
-    expect(find.byKey(const Key('ks-slot-activate')), findsNothing);
+    expect(find.byKey(const Key('ks-slot-none')), findsNothing);
+    expect(find.byKey(const Key('ks-slot-activate')), findsOneWidget);
     expect(find.byKey(const Key('ks-slot-active')), findsNothing);
   });
 
