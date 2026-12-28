@@ -775,6 +775,9 @@ export 'src/ops/handbook_catalog.dart'
         kHandbookLiveStaleAfter,
         kHandbookLiveStaleLabel,
         kHandbookManuscript;
+// 🆕 R456 — 핸드북 ⑥ · ⑦ · ⑧ 의 숫자 글자(원고 자리표시자 → 엔진 글자).
+export 'src/ops/handbook_figures.dart'
+    show HandbookFigureKeys, fillHandbookFigures, p0sHandbookFigures;
 // 🆕 E11q1 — M6 H6-1 보유 현황 VM(설계 13 §8 R171).
 export 'src/ops/holdings_overview.dart'
     show
