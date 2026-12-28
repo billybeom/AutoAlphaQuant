@@ -17,6 +17,7 @@ import '../market/fetch_log.dart' show FetchOutcome;
 import '../market/gap_store.dart';
 import '../market/macro_collector.dart';
 import '../market/market_store.dart';
+import '../market/price_scale.dart' show kKrTrendSymbols;
 import '../market/quote_collector.dart';
 import '../market/regime_store.dart';
 
@@ -103,10 +104,11 @@ class DailyDataJob {
     return DailyDataReport(results: results, verdict: v);
   }
 
-  /// 🆕 R436(미결 580) — 하루 판정에 `PRICE_JUMP` 를 더한다: 눈금이 끊긴 종목(끊긴 날) · 분할 · 병합의 첫날(그날 하루 · 눈금은 고쳤어도
-  /// 원장 수량을 사람이 맞춰야 한다). 판정이 이미 적은 것은 두 번 적지 않는다.
+  /// 🆕 R436(미결 580) · R453(미결 623) — 하루 판정에 `PRICE_JUMP` 를 더한다: 추세 종목의 눈금이 끊긴 날 · 분할 · 병합의 첫날(그날 하루) ·
+  /// 나뉘었는데 원장 수량이 아직 옛것인 그날(사람이 맞출 때까지). 판정이 이미 적은 것은 두 번 적지 않는다.
   ///
-  /// 월말 계획은 [SqliteMarketStore.krBars] 가 그 종목을 내주지 않아 멈춘다 — 여기서는 그 까닭을 사람에게 말한다(P1).
+  /// 월말 계획은 [SqliteMarketStore.krBars] 가 그 종목을 내주지 않아 멈춘다 — 여기서는 그 까닭을 사람에게 말한다(P1). 그래서 계획을 멈추지
+  /// 않는 것(채권 · 파킹의 끊긴 눈금)은 말하지 않는다 — 고칠 수 없는 알림이 400일 울린다.
   KrDayVerdict _withScaleBreaks(
     KrDayVerdict v,
     SqliteMarketStore store, {
@@ -123,8 +125,10 @@ class DailyDataJob {
         ...v.issues,
         for (final String s in krSymbols)
           for (final String d in <String>{
-            ?store.krScaleBreak(s, to: day)?.date,
+            if (kKrTrendSymbols.contains(s))
+              ?store.krScaleBreak(s, to: day)?.date,
             if (store.krRawJumpOn(s, from: prev, to: day)) day,
+            ?store.krStaleQuantityOn(s, to: day),
           })
             if (!said.contains((s, d)))
               DataIssue(
