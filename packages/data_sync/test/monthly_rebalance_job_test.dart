@@ -181,21 +181,74 @@ void main() {
     refill: refill,
   );
 
-  test(
-    '🔴 R389 — 체결을 확인하지 못한 지난 주문이 있으면 월말 계획을 만들지 않는다 · 오늘 주문은 막지 않는다',
-    () async {
-      final String today = _Clock()
-          .nowUtc()
-          .add(const Duration(hours: 9))
-          .toIso8601String()
-          .substring(0, 10);
+  test('🔴 R389 — 체결을 확인하지 못한 지난 주문이 있으면 월말 계획을 만들지 않는다 · 확인하면 만든다', () async {
+    _openOrder(db, '2026-07-30');
+    await expectLater(job().run(_me), throwsA(isA<MonthlyRebalanceError>()));
+    expect(db.select('SELECT 1 FROM plan_snapshot'), isEmpty);
+    db.execute("UPDATE order_intents SET status = 'FILLED'");
+    expect((await job().run(_me)).created, isTrue);
+  });
+
+  // 🆕 R451 — 09:10 에 이월 주문이 나간 뒤 09:30 에 계획이 서는 날(미결 620 의 다시 하기).
+  group('🔴 오늘 낸 주문이 장부 보유에 아직 없으면 그날은 계획을 만들지 않는다(그 몫을 또 산다)', () {
+    void today(String status, {String? message}) {
+      _openOrder(
+        db,
+        _Clock()
+            .nowUtc()
+            .add(const Duration(hours: 9))
+            .toIso8601String()
+            .substring(0, 10),
+      );
+      db.execute(
+        'UPDATE order_intents SET status = ?, error_message = ?',
+        <Object?>[status, message],
+      );
+    }
+
+    for (final (String status, String? message) in <(String, String?)>[
+      ('SUBMITTING', null), // 보내는 중에 앱이 죽었다
+      ('SUBMITTED', null),
+      ('PARTIAL', null),
+      ('UNKNOWN', 'timeout'),
+      ('EXPIRED', null), // 내일 다시 낸다
+      ('SKIPPED', '${kSellUnfilledPrefix}1'), // 매도가 덜 팔려 못 산 몫 — 내일 다시 낸다
+    ]) {
+      test('$status = 만들지 않는다(쓰기 0) · 체결을 적고 나면 만든다', () async {
+        today(status, message: message);
+        await expectLater(
+          job().run(_me),
+          throwsA(isA<MonthlyRebalanceError>()),
+        );
+        expect(db.select('SELECT 1 FROM plan_snapshot'), isEmpty);
+        db.execute("UPDATE order_intents SET status = 'FILLED'");
+        expect((await job().run(_me)).created, isTrue);
+      });
+    }
+
+    for (final (String status, String? message) in <(String, String?)>[
+      ('CANCELLED', null), // 산 만큼은 보유에 있고 나머지는 다시 내지 않는다
+      ('REJECTED', 'BROKER: 거절'),
+      ('SKIPPED', kNeverSubmittedMessage),
+    ]) {
+      test('$status = 막지 않는다(나가지 않았거나 끝났다)', () async {
+        today(status, message: message);
+        expect((await job().run(_me)).created, isTrue);
+      });
+    }
+
+    test('지난 날 실효된 주문은 막지 않는다(새 계획이 그 몫까지 센다)', () async {
       _openOrder(db, '2026-07-30');
-      await expectLater(job().run(_me), throwsA(isA<MonthlyRebalanceError>()));
-      expect(db.select('SELECT 1 FROM plan_snapshot'), isEmpty);
-      db.execute('UPDATE order_intents SET trade_date = ?', <Object?>[today]);
+      db.execute("UPDATE order_intents SET status = 'EXPIRED'");
       expect((await job().run(_me)).created, isTrue);
-    },
-  );
+    });
+
+    test('이미 선 계획은 그대로 돌려준다(그 계획의 주문이 나가 있는 평소 날)', () async {
+      expect((await job().run(_me)).created, isTrue);
+      today('SUBMITTED');
+      expect((await job().run(_me)).created, isFalse);
+    });
+  });
 
   test(
     '한 트랜잭션 저장 · 집행 첫날 08-03 · 만료 = 다음 판정 날 09-01 · 램프 달 1 · 대상 왕복',

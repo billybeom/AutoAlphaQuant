@@ -86,6 +86,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../market/market_store.dart' show inLedgerTransaction;
 import 'fill_sign_sql.dart' show signedFillSql;
 import 'kill_switch_store.dart' show readKillSwitchRecord;
+import 'ledger_presence.dart' show settleLedger;
 
 /// 브로커 거절의 `error_message` 접두(R36 W5).
 const String kBrokerRejectedPrefix = 'BROKER: ';
@@ -418,9 +419,16 @@ final class SqliteOrderLedger implements OrderPathLedger {
     }
   }
 
+  // 🆕 R457(G1-01) — WAL + synchronous NORMAL 은 커밋마다 디스크에 내리지 않는다: 주문을 낸 직후 전원이 나가면 이 행이 사라지고, 같은 날
+  // 다시 도는 회차가 같은 주문을 한 번 더 낸다. 그래서 증권사를 부르기 앞에 본 파일까지 내린다([settleLedger]).
+  // 🔴 못 내렸으면 던진다(순서기는 증권사를 부르지 않는다) — 행은 SUBMITTING 으로 남고 다음 회차가 «접수 도중 멈춤»으로 잇는다.
   @override
-  Future<void> markSubmitting(String intentId) async =>
-      _move(intentId, IntentStatus.reserved, IntentStatus.submitting);
+  Future<void> markSubmitting(String intentId) async {
+    _move(intentId, IntentStatus.reserved, IntentStatus.submitting);
+    if (!settleLedger(_db)) {
+      throw StateError('$intentId: 주문 기록을 디스크에 굳히지 못했다 — 이 주문을 보내지 않는다');
+    }
+  }
 
   @override
   Future<void> markSubmitted(String intentId, String brokerOrderNo) async {
@@ -501,6 +509,14 @@ final class SqliteOrderLedger implements OrderPathLedger {
         ))
           TradeDate(r['trade_date'] as String),
       ];
+
+  /// 🆕 R451 — [day] 에 낸 주문 가운데 장부 보유가 아직 담지 못했거나 다음 거래일에 다시 낼 것이 있나 — 지금 보유로 새 계획을 세우면 그
+  /// 몫을 또 산다. 나가지 않은 것(접수 전 · 거절)과 끝난 것(다 체결 · 취소)은 세지 않는다.
+  static bool uncountedOn(Database db, TradeDate day) => db.select(
+    'SELECT 1 FROM order_intents WHERE trade_date = ? '
+    "AND (status IN (?, ?, 'UNKNOWN', 'SUBMITTING') OR $carriedIntentSql) LIMIT 1",
+    <Object?>[day.yyyyMmDd, ..._openCodes],
+  ).isNotEmpty;
 
   /// 🆕 R404(01 §8 미결 504) — [day] 까지 낸 KR 주문 가운데 결과를 아직 모르는 것(저녁 평가가 본다).
   ///

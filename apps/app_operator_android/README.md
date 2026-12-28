@@ -36,7 +36,7 @@
 |---|---|
 | FGS | `EngineService` · 타입 **`specialUse`**(dataSync 는 Android 15 에서 24h 중 6h 한도 + 부팅 시작 금지) · 🔴 FlutterEngine 을 **소유**(`EngineHost` — 화면은 그 엔진에 붙는다 · Dart isolate 1 = 원장 단일 쓰기) |
 | 정확 알람 | `USE_EXACT_ALARM`(33+) + `SCHEDULE_EXACT_ALARM ≤32` · Dart 가 잡마다 `nextOccurrence` 1개를 통째로 넘김 · `setExactAndAllowWhileIdle` |
-| 그날 다시 | 🆕 R430(미결 576) 09:10 주문 회차가 실패했거나 깨어남이 끝까지 가지 못한 날에만 09:30 · 10:30 알람을 더 건다(`platform/wake_retry.dart` · 시각 = 잡 표 `retryKst`) — 끝나면 다음 재무장이 걷는다 · 무엇을 돌릴지는 깨어난 엔진이 다시 정하고, 같은 주문을 두 번 내지 않는 것은 주문 경로(멱등키 · 앞 주문 잇기)가 맡는다 |
+| 그날 다시 | 🆕 R430(미결 576) 09:10 주문 회차가 실패했거나 깨어남이 끝까지 가지 못한 날에만 09:30 · 10:30 알람을 더 건다(`platform/wake_retry.dart` · 시각 = 잡 표 `retryKst`) — 끝나면 다음 재무장이 걷는다 · 무엇을 돌릴지는 깨어난 엔진이 다시 정하고, 같은 주문을 두 번 내지 않는 것은 주문 경로(멱등키 · 앞 주문 잇기)가 맡는다 · 🆕 R457(미결 634) 20:30 평가 회차도 같은 길로 21:30 · 22:30 에 다시 깨어난다(성공한 평가는 `job_run` 에 «돈 것»이라 다시 돌지 않는다) |
 | 부팅 | `BOOT_COMPLETED` · `MY_PACKAGE_REPLACED` · `TIME_SET` · `TIMEZONE_CHANGED` → FGS → Dart 재무장 |
 | 잠금 풀기 전 | 🆕 R438(리뷰 4차 F4) 다시 켜진 폰은 잠금을 한 번 풀 때까지 알람이 오지 않는다 → 그동안 알림 하나만 띄운다(`LockedBootReceiver` · `LOCKED_BOOT_COMPLETED` · 별도 프로세스 · 엔진 · 원장 · 금고 0) — 긴급 채널을 쓰되 이 알림은 울리지 않는다 · 문구와 켜짐 표시만 기기 보호 저장소에 · 온보딩 전 · 은퇴한 폰은 말하지 않는다 |
 | CPU 붙잡기 | 🆕 R438(리뷰 4차 F3) 건네받은 깨어남이 **모두** 끝날 때 놓는다(`WakeHold` · 깨어남마다 최대 10분) — 앞 것의 `idle` 로 놓으면 줄에 남은 깨어남이 CPU 없이 돈다 · 알람 수신부터 서비스가 받기까지도 붙잡는다 |

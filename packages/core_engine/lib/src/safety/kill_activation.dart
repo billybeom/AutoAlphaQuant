@@ -5,6 +5,8 @@
 // 🔴 재시도 0 · 결과 불명 = «불명»으로 보고 · 보고에 금액을 싣지 않는다.
 // 🆕 R309(01 §8 미결 239) — 같은 발동 안에서 이미 부른 취소는 다시 부르지 않는다(접수 · 불명 = 늘 · 실패 = 사람이 다시 누를 때만 다시) ·
 //    그때 «제출 중» · 결과 불명이던 주문이 뒤에 접수되면 그것만 처음 취소한다([continueKillCancels] · 깨어남이 부른다).
+// 🆕 미결 622(설계 13 §8 R451) — 증권사가 «이미 끝난 주문»이라고 답한 것([kOrderAlreadyDone])은 실패가 아니라 «미체결이 아니었음»이다: 장부의
+//    잔량이 0 인 주문과 똑같이 보고에 싣지 않는다(거짓 P0 0). 적지 않으니 장부가 아직 열려 있으면 다음 깨어남이 다시 묻는다(조회뿐).
 
 import 'dart:convert';
 
@@ -19,6 +21,9 @@ import '../orders/order_ports.dart'
         OrderBroker,
         OrderOutcomeUnknown;
 import 'kill_switch.dart';
+
+/// 🆕 미결 622 — `OrderBroker.cancel` 의 거절 코드: 증권사 조회에서 남은 수량이 0 이라(다 체결 · 이미 취소 · 거절) 취소를 보내지 않았다.
+const String kOrderAlreadyDone = 'ORDER_ALREADY_DONE';
 
 /// 취소 후보 — 오늘의 의도 한 건과 브로커 원주문 잔량.
 class KillCancelCandidate {
@@ -253,7 +258,7 @@ Future<KillCancelReport> runKillCancels({
   };
   final List<KillCancelItem> tried = <KillCancelItem>[
     for (final KillCancelCandidate c in toCancel)
-      if (!kept.containsKey(c.intentId)) await _cancelOne(c, brokers),
+      if (!kept.containsKey(c.intentId)) ?await _cancelOne(c, brokers),
   ];
   return KillCancelReport(<KillCancelItem>[
     ...kept.values,
@@ -263,7 +268,8 @@ Future<KillCancelReport> runKillCancels({
   ]);
 }
 
-Future<KillCancelItem> _cancelOne(
+/// 취소 한 건 — null = 이미 끝난 주문([kOrderAlreadyDone])이라 취소할 것이 없었다.
+Future<KillCancelItem?> _cancelOne(
   KillCancelCandidate c,
   Map<String, OrderBroker> brokers,
 ) async {
@@ -283,6 +289,7 @@ Future<KillCancelItem> _cancelOne(
         c.symbol,
         KillCancelOutcome.cancelled,
       ),
+      BrokerRejected(code: kOrderAlreadyDone) => null,
       BrokerRejected(:final String code) => KillCancelItem(
         c.intentId,
         c.symbol,

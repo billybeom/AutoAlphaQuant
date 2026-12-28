@@ -5,8 +5,9 @@
 // 🔴 `us_data` = XNYS 세션 d 를 (d+1) 07:30 KST 에 받는다(D10) — 미국 마감(EDT 05:00 · EST 06:00 KST) 뒤라 DST 에 깨지지 않는다.
 //    그래서 KST 화~토에 발화하고, 세션일 = KST 날 − 1.
 // 🔴 월말 잡은 그 달 마지막 KR 세션에만 발화한다.
-// 🆕 미결 576(설계 13 §8 R430) — `kr_order` 만 «그날 다시 하는 시각»을 갖는다([JobSpec.retryKst]) — 실패한 회차는 늦은 끝 안의 다음 깨어남에
+// 🆕 미결 576(설계 13 §8 R430) — `kr_order` 는 «그날 다시 하는 시각»을 갖는다([JobSpec.retryKst]) — 실패한 회차는 늦은 끝 안의 다음 깨어남에
 //    다시 도는데, 09:10 뒤 발주 상한 15:00 까지 정해진 깨어남이 없었다. 알람은 실패한 날에만 건다(앱 `wake_retry.dart`).
+// 🆕 미결 634(R457) — `equity_snapshot` 도 같다(20:30 뒤 늦은 끝 23:59 까지 정해진 깨어남이 없었다) · 그 밖의 잡은 없다.
 // 🔵 유예(데드라인 예산)는 잠정값이다 — 폰 실측 뒤 config(02 §4 `operations.watchdog_grace_minutes`)가 덮는다(D11).
 
 import 'package:core_engine/core_engine.dart' show ExchangeCalendar;
@@ -105,6 +106,12 @@ const List<JobSpec> kJobTable = <JobSpec>[
     grace: Duration(hours: 1),
     // 🔴 소급 불가 — 그날 안에만.
     lateUntilKst: Duration(hours: 23, minutes: 59),
+    // 🆕 미결 634(R457) — 20:30 이 그날의 마지막 깨어남이라 한 번 실패하면 그날 평가가 비었다(이튿날 재개가 «쉰 날»로 센다).
+    //    한 시간 간격 두 번 — 증권사 조회가 잠깐 끊긴 것은 돌아오고, 자정 앞에서 끝난다 · 같이 실패해 있던 마감 확인도 이때 다시 돈다.
+    retryKst: <Duration>[
+      Duration(hours: 21, minutes: 30),
+      Duration(hours: 22, minutes: 30),
+    ],
   ),
   // 🆕 E11f3(R49 Q1 · 발주자 결정 2026-11-04) — 계절 A 판정. 매 KR 평일 08:00 · 판정 날(그 달 마지막 3 KR 세션의
   //    첫날)에만 움직인다 · 늦은 끝 09:05(`kr_order` 시작 앞) · 🔴 SPEC 잡 표 추가 = v2.39 창.

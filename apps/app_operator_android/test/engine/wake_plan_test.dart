@@ -4,7 +4,7 @@ import 'package:app_operator_android/engine/wake_plan.dart';
 import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trading_runtime/trading_runtime.dart'
-    show JobCalendars, JobOccurrence, kJobTable, kstDateOf;
+    show JobCalendars, JobOccurrence, JobSpec, kJobTable, kstDateOf;
 
 import 'support.dart';
 
@@ -146,4 +146,58 @@ void main() {
       expect(at(kst(2026, 11, 30, 21, 0)).unplanned, isEmpty);
     },
   );
+
+  group('🔴 계획 앞에 돈 주문 회차(미결 620)', () {
+    /// 12-01 = 월말(11-30) 계획 날 · [rows] = «돈» 기록의 차례(원장에 적힌 차례).
+    String? redo(
+      DateTime now,
+      Map<String, int> rows, {
+      Set<String> without = const <String>{},
+    }) => orderRoundToRedo(
+      nowUtc: now,
+      cals: cals,
+      specs: kJobTable.where((JobSpec s) => !without.contains(s.job)).toList(),
+      lastDoneOrder: (String job, TradeDate session) =>
+          rows['$job@${session.yyyyMmDd}'],
+    )?.toString();
+    const String plan = 'monthly_rebalance@2026-11-30';
+    const String order = 'kr_order@2026-12-01';
+    final DateTime at = kst(2026, 12, 1, 9, 30);
+
+    test('주문 회차가 끝난 뒤에 계획이 섰으면 그 회차를 다시 돈다', () {
+      expect(redo(at, <String, int>{order: 5, plan: 6}), order);
+    });
+
+    test('🔴 평소(계획 → 주문) · 계획이 아직 · 주문이 아직 = 0', () {
+      expect(redo(at, <String, int>{plan: 5, order: 6}), isNull);
+      expect(redo(at, <String, int>{order: 5}), isNull);
+      expect(redo(at, <String, int>{plan: 5}), isNull);
+      expect(redo(at, const <String, int>{}), isNull);
+    });
+
+    test('🔴 발주 상한 15:00 부터 = 0(하루 묵은 것은 다음 날 아침 몫)', () {
+      final Map<String, int> rows = <String, int>{order: 5, plan: 6};
+      expect(redo(kst(2026, 12, 1, 14, 59), rows), order);
+      expect(redo(kst(2026, 12, 1, 15, 0), rows), isNull);
+      expect(redo(kst(2026, 12, 2, 9, 30), rows), isNull);
+    });
+
+    test('계획 날이 아니다 · 주말 · 잡 표에 없다 · 달력이 끝났다 = 0(던지지 않는다)', () {
+      int? all(String job, TradeDate session) => job == 'kr_order' ? 5 : 6;
+      for (final (JobCalendars, DateTime) c in <(JobCalendars, DateTime)>[
+        (cals, kst(2026, 12, 2, 9, 30)),
+        (cals, kst(2026, 12, 5, 9, 30)),
+        (calendarsUntil('2026-12-31'), kst(2026, 12, 30, 9, 30)),
+      ]) {
+        expect(
+          orderRoundToRedo(nowUtc: c.$2, cals: c.$1, lastDoneOrder: all),
+          isNull,
+        );
+      }
+      final Map<String, int> rows = <String, int>{order: 5, plan: 6};
+      for (final String job in <String>['monthly_rebalance', 'kr_order']) {
+        expect(redo(at, rows, without: <String>{job}), isNull, reason: job);
+      }
+    });
+  });
 }

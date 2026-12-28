@@ -51,7 +51,7 @@
           { "step_code": "AFTER_POT_C", "label": "방어 자산 세금까지 뺀 뒤", "value_text": "연 10.96%", "cagr_pct": 10.9629, "end_mult": 15.932 },
           { "step_code": "WD_5P5", "label": "연금 수령 5.5% 뒤", "value_text": "연 10.85%", "cagr_pct": 10.8532, "end_mult": 15.5181, "note_line": "세액공제 환급을 합치면 연 10.87%, 환급을 다시 투자하면 연 11.00%입니다." },
           { "step_code": "WD_16P5", "label": "연금 외 수령 16.5% 뒤", "value_text": "연 10.63%", "cagr_pct": 10.6251, "end_mult": 14.6904, "note_line": "세액공제 환급을 합치면 연 10.64%, 환급을 다시 투자하면 연 10.78%입니다." },
-          { "step_code": "HONEST", "label": "현실적 기대치", "value_text": "연 10.2% 안팎", "note_line": "주문 지연, 비용, 규칙을 지키지 못한 경우까지 반영해 추정치보다 낮습니다." }
+          { "step_code": "HONEST", "label": "현실적 기대치", "value_text": "연 10.2% 안팎", "note_line": "슬리브 A의 진입 조건으로 얻은 이득은 절반만 인정하고, 코스닥 지수와 실제로 사는 ETF의 수익률 차이도 뺀 값입니다." }
         ],
         "honest_expectation_line": "현실적 기대치는 추정치보다 낮게 잡은 값입니다.",
         "basis_note": "세율 가정과 계좌 배치는 앱의 운용 설정을 따릅니다.",
@@ -69,7 +69,7 @@
           { "step_code": "AFTER_POT_C", "label": "방어 자산 세금까지 뺀 뒤", "value_text": "연 10.56%", "cagr_pct": 10.5616, "end_mult": 14.4676, "note_line": "1년 동안 실현한 이익 가운데 종합과세 대상이 되는 금액의 세금도 여기서 뺍니다." },
           { "step_code": "WD_5P5", "label": "연금 수령 5.5% 뒤", "value_text": "연 10.44%", "cagr_pct": 10.4411, "end_mult": 14.0537, "note_line": "세액공제 환급을 합치면 연 10.46%, 환급을 다시 투자하면 연 10.59%입니다." },
           { "step_code": "WD_16P5", "label": "연금 외 수령 16.5% 뒤", "value_text": "연 10.19%", "cagr_pct": 10.1895, "end_mult": 13.226, "note_line": "세액공제 환급을 합치면 연 10.21%, 환급을 다시 투자하면 연 10.34%입니다." },
-          { "step_code": "HONEST", "label": "현실적 기대치", "value_text": "연 9.7% 안팎", "note_line": "주문 지연, 비용, 규칙을 지키지 못한 경우까지 반영해 추정치보다 낮습니다." }
+          { "step_code": "HONEST", "label": "현실적 기대치", "value_text": "연 9.7% 안팎", "note_line": "슬리브 A의 진입 조건으로 얻은 이득은 절반만 인정하고, 코스닥 지수와 실제로 사는 ETF의 수익률 차이도 뺀 값입니다." }
         ],
         "honest_expectation_line": "다른 경우를 가정해 비교한 값이며, 지금 계좌에서 나온 결과가 아닙니다.",
         "basis_note": "어느 계좌에서 굴리는지에 따라 달라집니다.",

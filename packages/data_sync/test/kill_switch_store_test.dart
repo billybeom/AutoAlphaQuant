@@ -360,6 +360,175 @@ void main() {
       );
     });
 
+    group('🔴 R457(미결 638 ⓐ) — 기기 시계로 찍힌 발동과 확인 시각', () {
+      const Duration wait = Duration(hours: 48);
+
+      KillCommandResult confirm(String n) => store.confirmChecklist(
+        commandId: 'cmd-$n',
+        payloadDigest: 'd',
+        answers: KillActivationAnswers(
+          ruleAction: 'x',
+          reasonKind: KillReasonKind.rule,
+          scenarioNone: true,
+          resumeCondition: 'y',
+          scope: KillScope.newEntriesOnly,
+          journalDecisionId: 'J-KILL-$n',
+        ),
+        ack: _ack,
+      );
+
+      KillCommandResult resume(String n) => store.resume(
+        commandId: 'res-$n',
+        payloadDigest: 'd',
+        checklist: _resume(journal: 'J-RESUME-$n'),
+      );
+
+      test(
+        '앞선 기기 시계로 발동 → 확인이 «없음»으로 굳지 않는다 · 48h 는 발동 시각부터(더 늦은 쪽)',
+        () async {
+          trusted.at = null;
+          final DateTime on = _t0.add(const Duration(minutes: 5));
+          clock.at = on;
+          await activate();
+          expect(readKillSwitchRecord(db).activatedAtUtc, on);
+          final DateTime confirmed = _t0.add(const Duration(minutes: 2));
+          trusted.at = confirmed;
+          expect(confirm('1').executed, isTrue);
+          final KillSwitchRecord r = readKillSwitchRecord(db);
+          expect(r.checklistConfirmedAtUtc, on);
+          final ResumeReadiness ready = resumeReadinessOf(r, trusted.at);
+          expect(
+            (ready.kind, ready.etaUtc),
+            (ResumeReadinessKind.waiting, on.add(wait)),
+          );
+          // 신뢰 시각으로 잰 «확인 + 48h»에는 아직 못 푼다(더 오래 기다린다).
+          trusted.at = confirmed.add(wait);
+          expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
+          expect(await ledger.killSwitchActive(), isTrue);
+          trusted.at = on.add(wait);
+          expect(resume('1').executed, isTrue);
+          expect(await ledger.killSwitchActive(), isFalse);
+        },
+      );
+
+      test(
+        '이미 «없음»으로 굳은 행(확인 < 발동) = 다시 확인하면 그때부터 48h · 서버 시각 모름 = 지금처럼 거부',
+        () async {
+          trusted.at = null;
+          clock.at = _t0.add(const Duration(minutes: 5));
+          await activate();
+          // 고치기 전 판이 남긴 꼴 — 확인 시각이 발동보다 앞.
+          final String stale = _t0
+              .add(const Duration(minutes: 2))
+              .toIso8601String();
+          db.execute(
+            'UPDATE kill_switch_state SET checklist_confirmed_at = ? WHERE id = 1',
+            <Object?>[stale],
+          );
+          expect(
+            resumeReadinessOf(readKillSwitchRecord(db), _t0).kind,
+            ResumeReadinessKind.checklistNotConfirmed,
+          );
+          expect(confirm('0').reasonCode, 'TRUSTED_TIME_UNKNOWN');
+          expect(
+            db
+                .select(
+                  'SELECT checklist_confirmed_at AS c FROM kill_switch_state',
+                )
+                .single['c'],
+            stale,
+          );
+          final DateTime later = _t0.add(const Duration(hours: 72));
+          trusted.at = later;
+          expect(confirm('2').executed, isTrue);
+          expect(readKillSwitchRecord(db).checklistConfirmedAtUtc, later);
+          trusted.at = later.add(const Duration(hours: 47, minutes: 59));
+          expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
+          expect(await ledger.killSwitchActive(), isTrue);
+          trusted.at = later.add(wait);
+          expect(resume('1').executed, isTrue);
+          expect(await ledger.killSwitchActive(), isFalse);
+        },
+      );
+
+      // (이름 · 발동 때 신뢰 시각(null = 모름) · 발동 때 기기 시계 · 확인 때 신뢰 시각) — 모두 `_t0` 에서 잰 차이.
+      for (final (
+            String name,
+            Duration? trustedOn,
+            Duration deviceOn,
+            Duration confirmAt,
+          )
+          in <(String, Duration?, Duration, Duration)>[
+            (
+              '서버 시각 있음',
+              Duration.zero,
+              const Duration(hours: 3),
+              const Duration(minutes: 30),
+            ),
+            (
+              '서버 시각 없음 · 기기 시계가 뒤섬',
+              null,
+              const Duration(minutes: -10),
+              const Duration(minutes: 30),
+            ),
+            (
+              '서버 시각 없음 · 기기 시계가 맞음',
+              null,
+              Duration.zero,
+              const Duration(minutes: 30),
+            ),
+            (
+              '서버 시각 없음 · 기기 시계가 앞섬',
+              null,
+              const Duration(minutes: 5),
+              const Duration(minutes: 2),
+            ),
+            (
+              '서버 시각 있음 · 확인 때 신뢰 시각이 조금 뒤로 감',
+              const Duration(minutes: 1),
+              Duration.zero,
+              const Duration(seconds: 30),
+            ),
+          ]) {
+        test('해제 가능 시각이 고치기 전보다 이르지 않다 — $name', () async {
+          trusted.at = trustedOn == null ? null : _t0.add(trustedOn);
+          clock.at = _t0.add(deviceOn);
+          await activate();
+          final DateTime on = readKillSwitchRecord(db).activatedAtUtc!;
+          final DateTime confirmed = _t0.add(confirmAt);
+          trusted.at = confirmed;
+          expect(confirm('1').executed, isTrue);
+          // 고치기 전 = 확인 시각을 신뢰 시각 그대로 적었다 · 발동보다 앞이면 «확인 없음»(영영 못 푼다 = null).
+          final DateTime? before = confirmed.isBefore(on)
+              ? null
+              : confirmed.add(wait);
+          final DateTime eta = resumeReadinessOf(
+            readKillSwitchRecord(db),
+            confirmed,
+          ).etaUtc!;
+          expect(eta, before ?? on.add(wait));
+          expect(
+            eta.isBefore(confirmed.add(wait)),
+            isFalse,
+            reason: '신뢰 시각으로 잰 «확인 + 48h»보다 이르지 않다',
+          );
+          // 그 직전까지는 못 푼다 · 주문 판정 = 켜짐.
+          trusted.at = eta.subtract(const Duration(seconds: 1));
+          expect(resume('0').reasonCode, 'RESUME_TOO_SOON');
+          expect(await ledger.killSwitchActive(), isTrue);
+          // 다시 확인해도 당겨지지도 늦춰지지도 않는다.
+          expect(confirm('2').executed, isTrue);
+          expect(
+            resumeReadinessOf(readKillSwitchRecord(db), trusted.at).etaUtc,
+            eta,
+          );
+          trusted.at = eta;
+          expect(resume('1').executed, isTrue);
+          expect(await ledger.killSwitchActive(), isFalse);
+        });
+      }
+    });
+
     test('거부 — 신뢰 시각 모름 · 꺼짐 · 빈칸 · 저널 id 중복 · 명령 기록 REJECTED', () async {
       expect(
         store
