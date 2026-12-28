@@ -246,21 +246,31 @@ void main() {
     });
   });
 
-  test('리스 거부 · 모름 · 기기 없음 보고 = 주문 막음 0(주문 잡이 자기 리스 판정으로 막는다)', () async {
-    for (final CommandConsumeStop stop in <CommandConsumeStop>[
-      CommandConsumeStop.noDevice,
-      CommandConsumeStop.noEpoch,
-      CommandConsumeStop.leaseNotHeld,
-      CommandConsumeStop.leaseUnknown,
-    ]) {
-      final OperatorEngine e = engine(
-        (EngineReady _) async => CommandConsumeReport(stop: stop),
-      );
+  test('리스 거부 · 기기 없음 보고 = 주문 막음 0(주문 잡이 자기 리스 판정으로 막는다) · '
+      '🆕 R458 리스 모름 = 낼 주문이 남은 시각이면 막음', () async {
+    for (final (CommandConsumeReport report, bool blocks)
+        in const <(CommandConsumeReport, bool)>[
+          (CommandConsumeReport(stop: CommandConsumeStop.noDevice), false),
+          (CommandConsumeReport(stop: CommandConsumeStop.noEpoch), false),
+          (CommandConsumeReport(stop: CommandConsumeStop.leaseNotHeld), false),
+          (CommandConsumeReport(stop: CommandConsumeStop.leaseUnknown), true),
+          (
+            CommandConsumeReport(
+              stop: CommandConsumeStop.leaseUnknown,
+              ordersAhead: false,
+            ),
+            false,
+          ),
+        ]) {
+      final OperatorEngine e = engine((EngineReady _) async => report);
       await ready(e);
       contexts.clear();
       final EngineWakeReport r = await e.wake();
-      expect(r.ordersBlockedByCommands, isFalse, reason: stop.name);
-      expect(contexts.single.commandsBlocked, isFalse, reason: stop.name);
+      expect(
+        (r.ordersBlockedByCommands, contexts.single.commandsBlocked),
+        (blocks, blocks),
+        reason: '$report ${report.ordersAhead}',
+      );
     }
   });
 }

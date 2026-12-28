@@ -1,8 +1,11 @@
 // E11m-a — 회차 앞 명령 소비 조립(설계 13 §8 R274 · R272 Y5) — 실 SQLite · 가짜 포트.
 //
 // 지키는 것: 포트 · 원격 원천 하나라도 없으면 갈고리 0 · 모의 내부 = 소비 0(당김 0 · 리스 판정 0) · 원격 모드 = 그 원장의 SUPABASE 세대 ·
-// 리스 = 원격 판정(주문 잡과 같은 `operatorLeaseGate`) · 리스 판정이 던짐 = 모름.
+// 리스 = 원격 판정(주문 잡과 같은 `operatorLeaseGate`) · 리스 판정이 던짐 = 모름(🆕 R458 두 번 묻고 막음 — 발주 상한 15:00 앞에서만).
 // 🆕 R362(248 ⓑ) ack 보내기의 사람이 볼 실패 = K344 P1 한국 날 한 건(2분 당김에도) · 다음에 다시 · 안 보냄 = 0 · 적기가 던져도 그대로.
+// 🆕 R458(644 ⓐ) 리스를 못 쥔 · 모르는 까닭이 사람 몫 = 한국 날 한 건 · 망 · 서버 오류 · 과속 = 0(진짜 리스 클라이언트 + 가짜 HTTP).
+
+import 'dart:convert';
 
 import 'package:app_operator_android/engine/command_wiring.dart';
 import 'package:app_operator_android/engine/engine_boot.dart';
@@ -11,7 +14,10 @@ import 'package:app_operator_android/engine/fgs_status_source.dart'
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operator_engine.dart'
     show CommandConsumeHook;
+import 'package:app_operator_android/platform/bootstrap.dart'
+    show operatorLeaseParts;
 import 'package:core_engine/core_engine.dart' show LeaseGate, LeaseVerdict;
+import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeReport,
@@ -24,6 +30,8 @@ import 'package:data_sync/data_sync.dart'
         OpsPushResult,
         OpsPusher,
         OpsTablePush,
+        SupabaseAuth,
+        SupabaseLeaseRpc,
         kSharedPushAlertSource;
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -32,11 +40,14 @@ import 'package:domain_contracts/domain_contracts.dart'
         DisclosureSurfaceCodes,
         DisclosureViewEvent,
         ExecPolicy,
+        LeaseRpcResultCodes,
         LedgerFile,
         OperatingMode,
         OpsPushResultCodes,
         RunMode;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' show MockClient;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'support.dart';
@@ -89,6 +100,57 @@ class _Remote implements LeaseGate {
     if (v == null) throw StateError('remote');
     return v;
   }
+}
+
+/// 🆕 R458 — 진짜 리스 클라이언트가 부르는 가짜 서버(로그인 · 리스 RPC 응답을 고른다 · 꾸민 값만).
+class _Server {
+  _Server({Map<String, String>? vault})
+    : vault = MemorySecretVault(
+        vault ??
+            <String, String>{
+              'supabase.project_url':
+                  'https://abcdefghijklmnopqrst.supabase.co',
+              'supabase.publishable_key': 'sb_publishable_${'k' * 20}',
+              'supabase.refresh_token': 'refresh-0',
+            },
+      );
+  final MemorySecretVault vault;
+
+  /// 로그인 서버(없음 = 새 토큰) · 리스 RPC(이름 → 응답).
+  http.Response Function()? auth;
+  http.Response Function(String rpc) lease = (_) => row(null, 3);
+  int rpcs = 0;
+
+  static http.Response row(String? code, int? epoch) => http.Response(
+    jsonEncode(<String, Object?>{
+      'code': code,
+      'epoch': epoch,
+      'expires_at': code == null ? '2026-12-31T00:00:00+00:00' : null,
+    }),
+    200,
+  );
+
+  static Never cut() => throw http.ClientException('x');
+
+  late final http.Client net = MockClient((http.Request r) async {
+    if (r.url.path.startsWith('/auth/')) {
+      final http.Response Function()? f = auth;
+      return f != null
+          ? f()
+          : http.Response(
+              jsonEncode(<String, Object?>{
+                'access_token': 'access-1',
+                'token_type': 'bearer',
+                'expires_in': 3600,
+                'refresh_token': 'refresh-1',
+                'user': <String, Object?>{'id': 'uid-1'},
+              }),
+              200,
+            );
+    }
+    rpcs++;
+    return lease(r.url.pathSegments.last);
+  });
 }
 
 void main() {
@@ -172,18 +234,31 @@ void main() {
     },
   );
 
-  test('원격 리스 판정이 던짐 = 모름(당김 0 · 막음 0)', () async {
-    epoch(files.sim, 3);
-    final CommandConsumeReport? r = await hook(
-      r: reader,
-      p: _Pusher(),
-      remote: (Database _) => _Remote(null),
-    )!(ready(files.sim, RunMode.simBroker));
-    expect(
-      (r!.stop, r.blocksOrders, reader.calls),
-      (CommandConsumeStop.leaseUnknown, false, 0),
-    );
-  });
+  test(
+    '🔴 원격 리스 판정이 던짐 = 모름 — 두 번 묻고 당김 0 · 주문은 발주 상한(15:00) 앞에서만 막는다',
+    () async {
+      epoch(files.sim, 3);
+      for (final (DateTime at, bool blocks) in <(DateTime, bool)>[
+        (kst(2026, 12, 8, 9, 10), true),
+        (kst(2026, 12, 8, 14, 59), true),
+        (kst(2026, 12, 8, 15, 0), false),
+        (kst(2026, 12, 8, 15, 45), false),
+      ]) {
+        clock.now = at;
+        final _Remote remote = _Remote(null);
+        final CommandConsumeReport? r = await hook(
+          r: reader,
+          p: _Pusher(),
+          remote: (Database _) => remote,
+        )!(ready(files.sim, RunMode.simBroker));
+        expect(
+          (r!.stop, r.blocksOrders, reader.calls, remote.checks),
+          (CommandConsumeStop.leaseUnknown, blocks, 0, 2),
+          reason: '$at',
+        );
+      }
+    },
+  );
 
   group('🆕 R362(248 ⓑ) — ack 보내기 실패 경보', () {
     List<(String, String, String)> alerts(
@@ -331,7 +406,7 @@ void main() {
       kCommandConsumeAlertSource,
     );
 
-    test('🔴 사람이 손봐야 풀리는 당김 실패 넷 = 받지 못함 · 망 · 서버 오류 = 0 · 리스 · 기기 멈춤 = 0', () {
+    test('🔴 사람이 손봐야 풀리는 당김 실패 넷 = 받지 못함 · 망 · 서버 오류 = 0 · 기기 없음 · 세대 0 · 까닭 모르는 리스 = 0', () {
       for (final CommandOpenFailure f in CommandOpenFailure.values) {
         expect(
           commandConsumeAlertCodes(pullFailed(f)),
@@ -348,7 +423,9 @@ void main() {
         CommandOpenFailure.badResponse,
       });
       for (final CommandConsumeStop stop in CommandConsumeStop.values.where(
-        (CommandConsumeStop s) => s != CommandConsumeStop.pullFailed,
+        (CommandConsumeStop s) =>
+            s != CommandConsumeStop.pullFailed &&
+            s != CommandConsumeStop.leaseNotHeld,
       )) {
         expect(
           commandConsumeAlertCodes(CommandConsumeReport(stop: stop)),
@@ -439,6 +516,189 @@ void main() {
         ),
         completes,
       );
+    });
+  });
+
+  group('🆕 R458(644 ⓐ) — 주문 권한을 못 쥔 · 모르는 까닭이 사람 몫이면 말한다(계약 v1.66)', () {
+    List<(String, String, String)> alerts() => <(String, String, String)>[
+      for (final row in files.sim.select(
+        'SELECT code, level, source FROM alert_event ORDER BY raised_at, code',
+      ))
+        (
+          row['code'] as String,
+          row['level'] as String,
+          row['source'] as String,
+        ),
+    ];
+    const (String, String, String) blocked = (
+      AlertCodes.viewerCommandPullBlocked,
+      'P1',
+      kCommandConsumeAlertSource,
+    );
+    const (String, String, String) refused = (
+      AlertCodes.operatorLeaseRefused,
+      'P1',
+      kCommandConsumeAlertSource,
+    );
+
+    /// 새로 뜬 프로세스 하나(세션 없음)의 당김.
+    Future<CommandConsumeReport?> pull(
+      _Server s, {
+      RunMode mode = RunMode.live,
+    }) => hook(
+      r: reader,
+      p: _Pusher(),
+      remote: operatorLeaseParts(
+        rpc: SupabaseLeaseRpc(
+          s.net,
+          s.vault,
+          SupabaseAuth(s.net, s.vault, clock: clock),
+        ),
+        sim: files.sim,
+        deviceId: 'op-1',
+        clock: clock,
+      ).leaseRemote,
+    )!(ready(files.sim, mode));
+
+    for (final (String name, _Server Function() of)
+        in <(String, _Server Function())>[
+          ('망 끊김(로그인 새로고침부터)', () => _Server()..auth = _Server.cut),
+          ('로그인 서버 5xx', () => _Server()..auth = () => http.Response('', 503)),
+          (
+            '로그인 서버 과속(429)',
+            () => _Server()..auth = () => http.Response('', 429),
+          ),
+          ('리스 서버 끊김', () => _Server()..lease = (_) => _Server.cut()),
+          ('리스 서버 5xx', () => _Server()..lease = (_) => http.Response('', 503)),
+          (
+            '리스 서버 과속(429)',
+            () => _Server()..lease = (_) => http.Response('', 429),
+          ),
+        ]) {
+      test('🔴 $name = 모름 · 주문은 막고 알림 0(저절로 풀린다)', () async {
+        epoch(files.sim, 3);
+        final CommandConsumeReport? r = await pull(of());
+        expect(
+          (r!.stop, r.blocksOrders),
+          (CommandConsumeStop.leaseUnknown, true),
+        );
+        expect(alerts(), isEmpty);
+      });
+    }
+
+    for (final (String name, _Server Function() of)
+        in <(String, _Server Function())>[
+          (
+            '로그인이 풀림(세션 잃음)',
+            () => _Server()..auth = () => http.Response('{}', 400),
+          ),
+          (
+            '로그인한 적 없음',
+            () => _Server(
+              vault: <String, String>{
+                'supabase.project_url':
+                    'https://abcdefghijklmnopqrst.supabase.co',
+                'supabase.publishable_key': 'sb_publishable_${'k' * 20}',
+              },
+            ),
+          ),
+          ('연결 칸 없음', () => _Server(vault: <String, String>{})),
+          (
+            '공개 키 거절(로그인 401)',
+            () => _Server()..auth = () => http.Response('', 401),
+          ),
+          ('리스 403', () => _Server()..lease = (_) => http.Response('', 403)),
+          (
+            '리스 함수 없음(404)',
+            () => _Server()..lease = (_) => http.Response('', 404),
+          ),
+        ]) {
+      test('🔴 $name = 모름 · 연결을 고치라는 알림 한 건', () async {
+        epoch(files.sim, 3);
+        final CommandConsumeReport? r = await pull(of());
+        expect(
+          (r!.stop, r.blocksOrders),
+          (CommandConsumeStop.leaseUnknown, true),
+        );
+        expect(alerts(), <(String, String, String)>[blocked]);
+      });
+    }
+
+    for (final (String name, http.Response Function(String rpc) lease)
+        in <(String, http.Response Function(String rpc))>[
+          (
+            '다른 기기가 쥠',
+            (String rpc) => rpc == 'lease_renew'
+                ? _Server.row(LeaseRpcResultCodes.lost, 3)
+                : _Server.row(LeaseRpcResultCodes.heldByOther, 3),
+          ),
+          (
+            '이 기기 자격 없음',
+            (_) => _Server.row(LeaseRpcResultCodes.deviceNotEligible, 3),
+          ),
+          (
+            '다른 기기가 가져간 뒤(세대 다름 → 봉인)',
+            (_) => _Server.row(LeaseRpcResultCodes.lost, 4),
+          ),
+        ]) {
+      test(
+        '🔴 $name = 무효 · 운영 권한이 없다는 알림 한 건 · 이 까닭으로 주문 잡을 막지는 않는다(주문마다 거부)',
+        () async {
+          epoch(files.sim, 3);
+          final _Server s = _Server()..lease = lease;
+          final CommandConsumeReport? r = await pull(s);
+          expect(
+            (r!.stop, r.blocksOrders),
+            (CommandConsumeStop.leaseNotHeld, false),
+          );
+          expect(alerts(), <(String, String, String)>[refused]);
+          // 10분마다 다시 당겨도(봉인 = 서버에 묻지도 않는다) 그날 한 건 · 다음 날 한 건 더.
+          for (int i = 0; i < 6; i++) {
+            clock.now = clock.now.add(const Duration(minutes: 10));
+            await pull(s);
+          }
+          expect(alerts(), hasLength(1), reason: '같은 한국 날 한 건');
+          clock.now = kst(2026, 12, 9, 9, 0);
+          await pull(s);
+          expect(alerts(), <(String, String, String)>[refused, refused]);
+        },
+      );
+    }
+
+    test('🔴 하루 종일 로그인이 풀려 있어도 그날 한 건', () async {
+      epoch(files.sim, 3);
+      final _Server s = _Server()..auth = () => http.Response('{}', 400);
+      for (int i = 0; i < 80; i++) {
+        await pull(s);
+        clock.now = clock.now.add(const Duration(minutes: 10));
+      }
+      expect(alerts(), <(String, String, String)>[blocked]);
+    });
+
+    test(
+      '쥠 = 0 · 처음엔 끊겼다가 다시 물어 쥠 = 0 · 쥔 적 없음(세대 0) = 0 · 모의 내부 = 묻지도 않음',
+      () async {
+        final _Server none = _Server();
+        expect((await pull(none))!.stop, CommandConsumeStop.noEpoch);
+        epoch(files.sim, 3);
+        expect((await pull(_Server()))!.stop, isNull);
+        int asked = 0;
+        final _Server once = _Server()
+          ..lease = (_) => asked++ == 0 ? _Server.cut() : _Server.row(null, 3);
+        expect((await pull(once))!.stop, isNull);
+        expect(await pull(none, mode: RunMode.simInternal), isNull);
+        expect(none.rpcs, 0);
+        expect(alerts(), isEmpty);
+      },
+    );
+
+    test('🔴 앞선 물음은 로그인 까닭 · 다시 물음은 망 = 저절로 풀릴 수 있다 → 알림 0', () async {
+      epoch(files.sim, 3);
+      int asked = 0;
+      final _Server s = _Server()
+        ..lease = (_) => asked++ < 2 ? http.Response('', 403) : _Server.cut();
+      expect((await pull(s))!.stop, CommandConsumeStop.leaseUnknown);
+      expect(alerts(), isEmpty);
     });
   });
 }

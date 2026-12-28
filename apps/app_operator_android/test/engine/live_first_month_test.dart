@@ -23,6 +23,8 @@ import 'package:app_operator_android/app/operator_rule_change.dart'
     show OperatorRuleChangeGateRepository;
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_settings_actions.dart';
+import 'package:app_operator_android/engine/command_wiring.dart'
+    show commandConsumeHookOf;
 import 'package:app_operator_android/engine/data_job_runners.dart';
 import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
@@ -77,8 +79,12 @@ import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeReport,
         CommandConsumeStop,
+        CommandOpenReader,
+        CommandOpenResult,
         FredClient,
         OfrClient,
+        OpsPushResult,
+        OpsPusher,
         P0sHumanDecision,
         SqliteCredentialRegistry,
         SqlitePlanSnapshotStore;
@@ -103,6 +109,35 @@ class _Trusted implements TrustedClock {
   final Clock clock;
   @override
   DateTime? trustedNowUtc() => clock.nowUtc();
+}
+
+/// 🆕 R458 — 서버의 명령함(뷰어가 보낸 명령 — [rows] 그대로 · 당김마다 센다).
+class _Inbox implements CommandOpenReader {
+  List<Map<String, Object?>> rows = <Map<String, Object?>>[];
+  int calls = 0;
+  @override
+  Future<CommandOpenResult> open({
+    int limit = CommandReadLimits.openMax,
+  }) async {
+    calls++;
+    return CommandOpenResult.rows(rows);
+  }
+}
+
+/// 🆕 R458 — 다 받아들이는 ack 창구.
+class _Acks implements OpsPusher {
+  @override
+  Future<OpsPushResult> push({
+    required String deviceId,
+    required int epoch,
+    required String table,
+    required List<Map<String, Object?>> rows,
+  }) async => OpsPushResult.answered(
+    code: null,
+    epoch: epoch,
+    accepted: rows.length,
+    skipped: 0,
+  );
 }
 
 String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
@@ -650,7 +685,9 @@ class _Phone {
       operations: operations,
       runners: (JobContext c) => composeJobRunners(c, parts: _parts()),
       seed: () => loadSeedAssets(rootBundle),
-      commands: (_) async => commandsDown(clock.now)
+      commands: (EngineReady r) async => viewer != null
+          ? _consume(r)
+          : commandsDown(clock.now)
           ? const CommandConsumeReport(stop: CommandConsumeStop.pullFailed)
           : const CommandConsumeReport(),
     );
@@ -666,6 +703,44 @@ class _Phone {
 
   /// 그때 서버의 명령함을 읽지 못하나(리스는 쥐고 있다 — 주문 잡이 막힌다).
   bool Function(DateTime now) commandsDown = (_) => false;
+
+  /// 🆕 R458 — 앱의 진짜 명령 소비를 끼운 폰의 서버 명령함([attachViewer] · 없으면 위의 가짜 보고).
+  _Inbox? viewer;
+  late final CommandConsumeHook _consume = commandConsumeHookOf(
+    reader: viewer,
+    pusher: _Acks(),
+    leaseRemote: (Database _) => lease,
+    deviceId: _dev,
+    trusted: _Trusted(clock),
+    clock: clock,
+    calendars: cals,
+  )!;
+
+  /// 🆕 R458 — 진짜 명령 소비를 끼운다(원격 리스 세대 = 첫 클레임이 적는 줄).
+  void attachViewer() {
+    viewer = _Inbox();
+    live.execute(
+      'INSERT INTO sync_state(target, last_ok_at, status, operator_epoch, updated_at) '
+      "VALUES ('SUPABASE', NULL, 'OK', 1, 'u0')",
+    );
+  }
+
+  /// 🆕 R458 — 지금 뷰어가 킬스위치를 누른다(서버 명령함에 한 건).
+  void pressKillSwitch() => viewer!.rows = <Map<String, Object?>>[
+    <String, Object?>{
+      'command_id': '00000000-0000-4000-8000-000000000643',
+      'kind': 'KILL_SWITCH_ACTIVATE',
+      'payload': const <String, Object?>{},
+      'issued_by_device': 'viewer-ios-1',
+      'nonce': 'n' * 32,
+      'requested_at': clock.now.toIso8601String(),
+      'expires_at': clock.now.add(const Duration(days: 14)).toIso8601String(),
+      'owner_uid': 'uid-owner',
+      'run_mode': 'LIVE',
+      'operating_mode': 'AUTO_TRADE',
+      'lease_epoch': 1,
+    },
+  ];
   late final LedgerFiles files;
   late final _Market market;
   late final _Kis kis;
@@ -1109,6 +1184,11 @@ class _Phone {
     ))
       r.values.join(' '),
   ];
+
+  /// 🆕 R458 — 킬스위치가 눌려 있나.
+  bool get killed => q(
+    'SELECT 1 FROM kill_switch_state WHERE activated_at IS NOT NULL AND cleared_at IS NULL',
+  ).isNotEmpty;
 
   /// 서 있는 거래 멈춤 깃발.
   List<String> flags() => <String>[
@@ -2125,6 +2205,140 @@ void main() {
       expect(p.kis.booked, _nextDayBooked);
       expect(p.holdings(), p.kis.holdings);
       expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+  });
+
+  group('🆕 R458 — 주문 앞 명령 확인에서 «주문 권한»을 모를 때(미결 643 · 644 ⓑ)', () {
+    /// 진짜 명령 소비를 끼운 첫 주문날 09:09 의 폰.
+    Future<_Phone> morning() async {
+      final _Phone p = await launched();
+      p.attachViewer();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      return p;
+    }
+
+    /// 지금부터 [until] 까지 서버가 답하지 않는다.
+    Future<void> silent(_Phone p, DateTime until) async {
+      p.lease.verdict = LeaseVerdict.unknown;
+      await p.alarmsUntil(until);
+      p.lease.verdict = LeaseVerdict.valid;
+    }
+
+    test('🔴 643 — 09:10 첫 답 하나를 놓쳐도 뷰어 킬스위치가 주문보다 먼저 닿는다', () async {
+      final _Phone p = await morning();
+      p.pressKillSwitch();
+      p.lease.script.add(LeaseVerdict.unknown);
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.killed, isTrue);
+    }, timeout: Timeout.none);
+
+    test('🔴 644 ⓑ — 09:10 에 2분 끊겨도 09:30 에 넷이 다 나간다 · 다음 날까지 한 벌', () async {
+      final _Phone p = await morning();
+      await silent(p, kst(2027, 2, 1, 9, 12));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+      expect(p.kis.booked, _firstBooked);
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons(), everyElement('MATCHED'));
+      expect(p.flags(), isEmpty);
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        _tradingDay
+            .replaceFirst('us_data+', 'monthly_rebalance+')
+            .replaceFirst('kr_order+', 'kr_order! kr_order+'),
+      );
+    }, timeout: Timeout.none);
+
+    test('🔴 644 ⓑ — 끊긴 사이에 누른 킬스위치는 다시 하는 09:30 주문보다 먼저 닿는다', () async {
+      final _Phone p = await morning();
+      await silent(p, kst(2027, 2, 1, 9, 12));
+      p.pressKillSwitch();
+      await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.killed, isTrue);
+    }, timeout: Timeout.none);
+
+    test('종일 끊긴 날 = 의도 0 · 다음 날 그날 금액으로 한 벌이 나간다', () async {
+      final _Phone p = await morning();
+      await silent(p, kst(2027, 2, 1, 21, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 3, 21, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.orders(), _ordersOf(_nextDayBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+    }, timeout: Timeout.none);
+
+    test('🔴 주문을 낸 뒤 오후에 끊겨도 마감 체결 확인 · 저녁 평가는 그대로 돈다', () async {
+      final _Phone p = await morning();
+      await p.alarmsUntil(kst(2027, 2, 1, 15, 30));
+      expect(p.kis.booked, _firstBooked);
+      await silent(p, kst(2027, 2, 1, 21, 0));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.journal(from: '2027-02-01')['02-01'], isNot(contains('!')));
+    }, timeout: Timeout.none);
+
+    // 명령 확인은 됐는데 그 뒤 몇 초 사이에 끊긴 아침 — 회차는 «성공»으로 끝나 그날 다시 하지 않는다(남은 몫 = 미결 651).
+    test(
+      '🔴 651 — 확인 뒤 첫 주문 앞에서 끊기면 넷이 다 막히고, 다음 날 그날 금액으로 한 벌이 나간다',
+      () async {
+        final _Phone p = await morning();
+        p.lease.script.add(LeaseVerdict.valid); // 명령 확인
+        await silent(p, kst(2027, 2, 1, 9, 12));
+        expect(p.kis.orderHits, isEmpty);
+        expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        expect(p.kis.booked, _nextDayBooked);
+        expect(p.holdings(), p.kis.holdings);
+        expect(
+          p.alerts(),
+          isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+        );
+        expect(p.flags(), isEmpty);
+      },
+      timeout: Timeout.none,
+    );
+
+    test('🔴 651 — 첫 주문을 낸 뒤 끊기면 나머지 셋은 그날 «주문 거부»로 알리고 그달에서 빠진다', () async {
+      final _Phone p = await morning();
+      p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid, // 명령 확인
+        LeaseVerdict.valid, // 첫 주문 0단계
+        LeaseVerdict.valid, // 첫 주문 접수 직전
+      ]);
+      await silent(p, kst(2027, 2, 1, 9, 12));
+      expect(p.kis.booked, _firstBooked.take(1));
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _firstBooked.take(1));
+      expect(p.orders(), <String>[
+        ..._ordersOf(_firstBooked.take(1), 'FILLED'),
+        ..._ordersOf(_firstBooked.skip(1), 'REJECTED'),
+      ]);
+      expect(
+        p.alerts(from: '2027-02-01'),
+        allOf(
+          contains('2027-02-01 ${AlertCodes.orderRejected}'),
+          isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+        ),
+      );
+    }, timeout: Timeout.none);
+
+    test('🔴 «무효»(다른 기기가 쥠)는 서버의 답이다 — 다시 하지 않고 그날 거부로 남는다', () async {
+      final _Phone p = await morning();
+      p.lease.verdict = LeaseVerdict.invalid;
+      await p.alarmsUntil(kst(2027, 2, 1, 15, 0));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        isNot(contains('kr_order!')),
+      );
     }, timeout: Timeout.none);
   });
 

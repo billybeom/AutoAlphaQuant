@@ -430,22 +430,28 @@ class SupabaseAuth {
   }
 
   /// 쓸 수 있는 접근 토큰 — 만료 [refreshMargin] 전이면 새로고침 · [forceRefresh] = 서버가 401 을 준 뒤.
-  /// 로그인 전 · 새로고침 실패 = null(까닭 = [refresh] 결과). 🔴 값을 기록하지 않는다.
-  Future<String?> accessToken({bool forceRefresh = false}) async {
+  /// 로그인 전 · 새로고침 실패 = null(까닭 = [accessTokenOrFailure]). 🔴 값을 기록하지 않는다.
+  Future<String?> accessToken({bool forceRefresh = false}) async =>
+      (await accessTokenOrFailure(forceRefresh: forceRefresh)).$1;
+
+  /// 🆕 R458(01 §8 미결 644 ⓐ) — [accessToken] 과 같은 토큰 + 못 받았을 때의 까닭(토큰 있음 = 까닭 null · 토큰 null = 까닭 있음).
+  /// 망이 끊겨 새로고침을 못 한 것과 로그인이 풀린 것은 할 일이 다르다 — 부르는 쪽이 가를 수 있게 한다.
+  Future<(String?, SupabaseAuthFailure?)> accessTokenOrFailure({
+    bool forceRefresh = false,
+  }) async {
     final _Session? s = _session;
     final DateTime now = _clock.nowUtc().toUtc();
     if (!forceRefresh &&
         s != null &&
         s.expiresAtUtc.difference(now) > refreshMargin) {
-      return s.accessToken;
+      return (s.accessToken, null);
     }
     final SupabaseAuthResult r = await refresh();
     final _Session? after = _session;
-    if (after == null) return null;
     // 금고 쓰기만 실패한 새로고침 = 메모리 세션은 새것이다.
-    return r.ok || r.failure == SupabaseAuthFailure.vault
-        ? after.accessToken
-        : null;
+    return after != null && (r.ok || r.failure == SupabaseAuthFailure.vault)
+        ? (after.accessToken, null)
+        : (null, r.failure ?? SupabaseAuthFailure.notSignedIn);
   }
 
   /// 로그아웃 — [everywhere] = 이 사용자의 모든 기기 세션 철회(재발급 체크리스트 «원격 세션 철회») · 아니면 이 기기만.

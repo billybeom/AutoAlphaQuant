@@ -76,13 +76,17 @@ class LeaseRpcResult {
     required this.epoch,
     required this.expiresAtUtc,
   }) : failure = null,
+       authFailure = null,
        statusCode = null;
 
-  /// 답을 못 받았다.
-  const LeaseRpcResult.failed(LeaseRpcFailure this.failure, {this.statusCode})
-    : code = null,
-      epoch = null,
-      expiresAtUtc = null;
+  /// 답을 못 받았다(🆕 R458 [authFailure] = 접근 토큰을 못 받은 까닭).
+  const LeaseRpcResult.failed(
+    LeaseRpcFailure this.failure, {
+    this.statusCode,
+    this.authFailure,
+  }) : code = null,
+       epoch = null,
+       expiresAtUtc = null;
 
   /// 서버 거부 코드(`LeaseRpcResultCodes` · 🆕 클레임 · 은퇴 = `LeaseHandoverResultCodes` 도 · 성공 = null · 실패 = null).
   final String? code;
@@ -95,6 +99,10 @@ class LeaseRpcResult {
 
   /// 답을 못 받은 까닭(답했으면 null).
   final LeaseRpcFailure? failure;
+
+  /// 🆕 R458(01 §8 미결 644 ⓐ) — [LeaseRpcFailure.notSignedIn] 일 때 접근 토큰을 못 받은 진짜 까닭(그 밖 = null).
+  /// 🔴 망이 끊겨 새로고침을 못 한 것도 `notSignedIn` 이다 — 사람 몫(로그인 풀림)과 저절로 풀릴 것(망 · 서버)을 가르려면 이 칸을 본다.
+  final SupabaseAuthFailure? authFailure;
 
   /// HTTP 상태(있으면).
   final int? statusCode;
@@ -301,16 +309,25 @@ class SupabaseLeaseRpc {
     final Uri uri = cfg.$1.replace(
       pathSegments: <String>['rest', 'v1', 'rpc', name],
     );
-    String? token = await _auth.accessToken();
+    // 🆕 R458 — 토큰을 못 받으면 그 까닭도 싣는다(망 끊김 ≠ 로그인 풀림 · 실패 종류는 그대로).
+    SupabaseAuthFailure? why;
+    String? token;
+    (token, why) = await _auth.accessTokenOrFailure();
     if (token == null) {
-      return const LeaseRpcResult.failed(LeaseRpcFailure.notSignedIn);
+      return LeaseRpcResult.failed(
+        LeaseRpcFailure.notSignedIn,
+        authFailure: why,
+      );
     }
     http.Response? r = await _post(uri, cfg.$2, token, args);
     if (r != null && (r.statusCode == 401 || r.statusCode == 403)) {
       // 접근 토큰이 서버에서 먼저 죽었다 — 한 번만 새로 받아 다시.
-      token = await _auth.accessToken(forceRefresh: true);
+      (token, why) = await _auth.accessTokenOrFailure(forceRefresh: true);
       if (token == null) {
-        return const LeaseRpcResult.failed(LeaseRpcFailure.notSignedIn);
+        return LeaseRpcResult.failed(
+          LeaseRpcFailure.notSignedIn,
+          authFailure: why,
+        );
       }
       r = await _post(uri, cfg.$2, token, args);
     }

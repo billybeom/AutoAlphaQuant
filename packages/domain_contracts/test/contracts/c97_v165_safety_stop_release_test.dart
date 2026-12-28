@@ -35,10 +35,11 @@ void main() {
   ];
 
   group('C-97 계약 v1.65 (01 §73)', () {
-    test('C-97 ① 판 · 표본 — 1.65.0 · 431(신설 4) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.65.0');
-      expect(FixturePaths.all, hasLength(431));
-      expect(allFixtureFilesOnDisk(), hasLength(431));
+    // 🔵 v1.66(01 §74) — 판 글자 · 수 고정 = 최신 창 시험(C-98 ①)만.
+    test('C-97 ① 판 · 표본 — 1.65.0 이상 · 431 이상(신설 4) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.65.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(431));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       expect(
         FixturePaths.all,
         containsAll(<String>[..._stops, FixturePaths.x2ResumeReleaseResults]),

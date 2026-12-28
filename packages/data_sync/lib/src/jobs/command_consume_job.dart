@@ -8,6 +8,10 @@
 // 🔴 ack 보내기 실패 = 다음 당김이 같은 id 로 다시(서버 = 건너뜀) — 로컬 «보낸 ack» 표 0 · 종단 ack 가 서버에 들어가야 당김에서 빠진다.
 // 🔴 리스 = 쥔 기기만(`LeaseVerdict.valid`) · 아니면 당기지 않는다(소비 주체 아님 · 뷰어 = `command_status` 가 NO_OPERATOR 판정).
 // 🔴 [CommandConsumeReport.blocksOrders] = 리스는 쥐었는데 명령 표를 못 읽음 — 주문 잡은 이 깨어남에 돌지 않는다(R274 A5 · R272 Y6 ⓑ).
+// 🆕 R458(01 §8 미결 643 · 644 ⓑ) — 🔴 리스를 «모름»이면 기다림 없이 한 번 더 묻고, 그래도 모르면 **주문을 막는다**: 뷰어 킬스위치가
+//    와 있는지 못 본 것이기 때문이다. 전에는 막지 않아서, 바로 뒤 주문 잡의 물음에만 답이 오면 킬스위치를 못 본 채 주문이 나갔고,
+//    거기서도 모르면 그날 주문이 «거부»로 끝나 그날 안에 다시 하지 않았다. «무효»는 서버의 답이다 — 다시 묻지도 막지도 않는다
+//    (주문은 주문 잡의 리스 판정이 거부한다). 낼 주문이 없는 시각(발주 상한 뒤)의 모름은 막지 않는다 — 막으면 마감 체결 확인만 밀린다.
 //    🆕 R362(01 §8 미결 248 ⓑ) — 뷰어 킬스위치를 받았는데 처리기가 던졌어도 같다(수신함 0 · ack 0 → 다음 당김에 다시 · 그 사이 주문 0 —
 //    «킬스위치가 다음 주문 전에 닿는다»는 A5 보장을 처리기 실패로 깨지 않게 · 🟡 안전 결 초안 · 실전 전 발주자 한 줄 알림).
 // 🔴 행 값 · 본문 · 토큰은 어떤 문자열에도 나오지 않는다(보고 = 수만).
@@ -45,7 +49,7 @@ import '../supabase/supabase_command_open.dart';
 import '../supabase/supabase_ops_push.dart';
 import 'ops_push_send.dart';
 
-/// 소비를 끝까지 못 한 까닭(🔴 [pullFailed] 만 주문 잡을 막는다).
+/// 소비를 끝까지 못 한 까닭(🔴 주문 잡을 막는 것 = [pullFailed] · 🆕 R458 낼 주문이 남은 시각의 [leaseUnknown]).
 enum CommandConsumeStop {
   /// 기기 id 없음(첫 클레임 전).
   noDevice,
@@ -56,7 +60,7 @@ enum CommandConsumeStop {
   /// 이 기기가 리스를 쥐지 않았다(소비 주체 아님).
   leaseNotHeld,
 
-  /// 리스를 모른다(주문 잡은 자기 리스 판정이 막는다).
+  /// 두 번 물어도 리스를 모른다(뷰어 명령을 못 봤다).
   leaseUnknown,
 
   /// 리스는 쥐었는데 명령 표를 못 읽었다.
@@ -69,6 +73,7 @@ class CommandConsumeReport {
   const CommandConsumeReport({
     this.stop,
     this.pullFailure,
+    this.ordersAhead = true,
     this.pulled = 0,
     this.malformed = 0,
     this.skipped = 0,
@@ -87,6 +92,9 @@ class CommandConsumeReport {
   /// 당김 실패 까닭([CommandConsumeStop.pullFailed] 일 때).
   final CommandOpenFailure? pullFailure;
 
+  /// 🆕 R458 — 이 시각 뒤로 낼 주문이 있을 수 있나(발주 상한 앞 — [CommandConsumeStop.leaseUnknown] 이 막는 조건).
+  final bool ordersAhead;
+
   /// 받은 행 · 꼴 아님 · 소비 0(운영 폰 종류) · 이번에 집행 · 보관(무결성) · 거부 · 만료 · 처리기가 던짐.
   final int pulled, malformed, skipped, executed, held, refused, localFailed;
 
@@ -100,9 +108,11 @@ class CommandConsumeReport {
   final OpsTablePush? acks;
 
   /// 🔴 주문 잡을 이 깨어남에 돌리지 않는다 — 리스는 쥐었는데 명령 표를 못 읽음 · 🆕 R362 받은 킬스위치를 집행하지 못함
-  /// (뷰어 킬스위치가 주문 전에 닿는다는 보장).
+  /// (뷰어 킬스위치가 주문 전에 닿는다는 보장) · 🆕 R458 낼 주문이 남았는데 리스를 몰라 명령 표를 보지도 못함(같은 보장).
   bool get blocksOrders =>
-      stop == CommandConsumeStop.pullFailed || killSwitchFailed > 0;
+      stop == CommandConsumeStop.pullFailed ||
+      (stop == CommandConsumeStop.leaseUnknown && ordersAhead) ||
+      killSwitchFailed > 0;
 
   @override
   String toString() =>
@@ -152,12 +162,14 @@ class CommandConsumeJob {
   /// 🔴 킬스위치 미체결 취소 경로 — 폰 버튼과 같은 값(지금 = 비움 · 실계좌 취소 = 트랙 C).
   final Map<String, OrderBroker> _brokers;
 
-  /// 🆕 한 번 소비 — [deviceId] · [epoch] = 이 기기 · 그 원장의 원격 리스 세대 · [runMode] = 지금 실행 모드 · [lease] = 원격 확인.
+  /// 🆕 한 번 소비 — [deviceId] · [epoch] = 이 기기 · 그 원장의 원격 리스 세대 · [runMode] = 지금 실행 모드 · [lease] = 원격 확인 ·
+  /// 🆕 R458 [ordersAhead] = 이 시각 뒤로 낼 주문이 있을 수 있나(모르면 참 = 막는 쪽).
   Future<CommandConsumeReport> run({
     required String? deviceId,
     required int epoch,
     required RunMode runMode,
     required Future<LeaseVerdict> Function() lease,
+    bool ordersAhead = true,
   }) async {
     if (deviceId == null || deviceId.isEmpty) {
       return const CommandConsumeReport(stop: CommandConsumeStop.noDevice);
@@ -165,12 +177,17 @@ class CommandConsumeJob {
     if (epoch < 1) {
       return const CommandConsumeReport(stop: CommandConsumeStop.noEpoch);
     }
-    final LeaseVerdict verdict;
-    try {
-      verdict = await lease();
-    } on Object {
-      return const CommandConsumeReport(stop: CommandConsumeStop.leaseUnknown);
+    Future<LeaseVerdict> ask() async {
+      try {
+        return await lease();
+      } on Object {
+        return LeaseVerdict.unknown;
+      }
     }
+
+    LeaseVerdict verdict = await ask();
+    // 🆕 R458 — 답을 못 받은 것뿐이면 한 번 더(주문 0단계 `executeIntent` 와 같은 결 · 기다림 0).
+    if (verdict == LeaseVerdict.unknown) verdict = await ask();
     switch (verdict) {
       case LeaseVerdict.valid:
         break;
@@ -179,8 +196,9 @@ class CommandConsumeJob {
           stop: CommandConsumeStop.leaseNotHeld,
         );
       case LeaseVerdict.unknown:
-        return const CommandConsumeReport(
+        return CommandConsumeReport(
           stop: CommandConsumeStop.leaseUnknown,
+          ordersAhead: ordersAhead,
         );
     }
     final CommandOpenResult pulled;

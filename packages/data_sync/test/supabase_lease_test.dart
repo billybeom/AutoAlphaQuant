@@ -77,13 +77,17 @@ class _Rig {
   final List<http.Request> auth = <http.Request>[];
   int tokenN = 0;
 
+  /// 🆕 R458 — 로그인 서버 응답(없음 = 새 토큰).
+  http.Response Function()? authReply;
+
   /// RPC 응답(차례대로 · i = RPC 몇 번째).
   late http.Response Function(http.Request r, int i) reply;
 
   late final http.Client net = MockClient((http.Request r) async {
     if (r.url.path.startsWith('/auth/')) {
       auth.add(r);
-      return _tokens(++tokenN);
+      final http.Response Function()? f = authReply;
+      return f == null ? _tokens(++tokenN) : f();
     }
     rpc.add(r);
     return reply(r, rpc.length - 1);
@@ -287,6 +291,61 @@ void main() {
       );
       expect(a.rpc, isEmpty);
       expect(b.rpc, isEmpty);
+    });
+
+    // 🆕 R458(01 §8 미결 644 ⓐ) — 접근 토큰을 못 받으면 까닭과 상관없이 `notSignedIn` 하나였다(망이 끊겨도 «로그인 없음») →
+    //    그 까닭을 함께 싣는다. 실패 종류(`failure`)는 그대로라 다른 화면은 안 바뀐다.
+    test(
+      '🆕 R458 — 접근 토큰을 못 받은 까닭을 싣는다(망 · 서버 · 과속 ≠ 로그인 풀림) · 실패 종류는 그대로',
+      () async {
+        for (final (http.Response Function() reply, SupabaseAuthFailure why)
+            in <(http.Response Function(), SupabaseAuthFailure)>[
+              (
+                () => throw http.ClientException('x'),
+                SupabaseAuthFailure.network,
+              ),
+              (() => http.Response('', 503), SupabaseAuthFailure.server),
+              (() => http.Response('', 429), SupabaseAuthFailure.rateLimited),
+              (() => http.Response('{}', 400), SupabaseAuthFailure.sessionLost),
+              (() => http.Response('', 401), SupabaseAuthFailure.unauthorized),
+            ]) {
+          final _Rig r = _Rig()
+            ..authReply = reply
+            ..reply = (_, _) => _row(null, 3, _exp);
+          final LeaseRpcResult res = await r.client.renew(
+            deviceId: _device,
+            epoch: 3,
+          );
+          expect(
+            (res.failure, res.authFailure),
+            (LeaseRpcFailure.notSignedIn, why),
+            reason: why.name,
+          );
+          expect(r.rpc, isEmpty);
+        }
+      },
+    );
+
+    test('🆕 R458 — 401 뒤 다시 받다가 못 받아도 그 까닭 · 그 밖의 실패 = 까닭 칸 null', () async {
+      final _Rig r = _Rig();
+      int asked = 0;
+      r
+        ..authReply = (() =>
+            asked++ == 0 ? _tokens(1) : throw http.ClientException('x'))
+        ..reply = (_, _) => http.Response('', 401);
+      final LeaseRpcResult res = await r.client.renew(
+        deviceId: _device,
+        epoch: 3,
+      );
+      expect(
+        (res.failure, res.authFailure),
+        (LeaseRpcFailure.notSignedIn, SupabaseAuthFailure.network),
+      );
+      final _Rig b = _Rig()..reply = (_, _) => http.Response('', 503);
+      expect(
+        (await b.client.renew(deviceId: _device, epoch: 3)).authFailure,
+        isNull,
+      );
     });
 
     test('🔴 결과 문자열에 토큰 · 복구 코드 · 주소 · 키 0', () async {
