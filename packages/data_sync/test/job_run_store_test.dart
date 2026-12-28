@@ -199,6 +199,84 @@ void main() {
     );
   });
 
+  test(
+    '🔴 «돈» 기록의 차례 — 시각이 아니라 원장에 적힌 차례(미결 620) · 실패 · 다른 잡 · 다른 날은 세지 않는다',
+    () async {
+      const TradeDate day = TradeDate('2026-11-13');
+      int? order(String job, [TradeDate d = day]) => log.lastDoneOrder(job, d);
+      expect(order('kr_order'), isNull);
+      // 폰 시계가 뒤로 간 날 — 나중에 끝난 계획의 시각이 더 이르다.
+      await log.record(
+        _e(
+          'o1',
+          'live-auto-kr_order',
+          '2026-11-13',
+          JobRunStatus.success,
+          startMin: 70,
+          endMin: 71,
+        ),
+      );
+      await log.record(
+        _e(
+          'p1',
+          'live-auto-monthly_rebalance',
+          '2026-11-13',
+          JobRunStatus.late,
+          startMin: 10,
+          endMin: 11,
+        ),
+      );
+      expect(order('kr_order')!, lessThan(order('monthly_rebalance')!));
+      final int before = order('kr_order')!;
+      await log.record(
+        _e(
+          'o2',
+          'live-auto-kr_order',
+          '2026-11-13',
+          JobRunStatus.failed,
+          startMin: 90,
+          endMin: 91,
+        ),
+      );
+      await log.record(
+        _e(
+          'o3',
+          'live-auto-kr_order_close',
+          '2026-11-13',
+          JobRunStatus.success,
+          startMin: 92,
+          endMin: 93,
+        ),
+      );
+      await log.record(
+        _e(
+          'o4',
+          'live-auto-kr_order',
+          '2026-11-12',
+          JobRunStatus.success,
+          startMin: 94,
+          endMin: 95,
+        ),
+      );
+      expect(order('kr_order'), before);
+      await log.record(
+        _e(
+          'o5',
+          'live-advisory-kr_order',
+          '2026-11-13',
+          JobRunStatus.success,
+          startMin: 96,
+          endMin: 97,
+        ),
+      );
+      expect(order('kr_order')!, greaterThan(order('monthly_rebalance')!));
+      expect(
+        () => order('kr_order', const TradeDate('11-13')),
+        throwsArgumentError,
+      );
+    },
+  );
+
   test('잡 이름 검사 — 빈칸 · `-` = 오류', () {
     expect(() => log.lastSuccessSession(''), throwsArgumentError);
     expect(

@@ -289,9 +289,11 @@ ResumeGateVm resumeGateVmOf({
       ? UiLevel.info
       : UiLevel.ok;
   return ResumeGateVm(
+    // 🆕 R457(미결 638 ⓑ) — «막힌 계획이 없습니다»는 주문을 막지 않았을 때만. 막아 둔 날([incomplete])에는 줄이 없어도 회차가 남긴
+    //    머리말(막은 까닭이 꼬리에 있다)을 그대로 낸다.
     headline: !run.finished
         ? ResumeScreenTexts.gateInProgress
-        : rows.isEmpty
+        : rows.isEmpty && !incomplete
         ? ResumeScreenTexts.gateClear
         : run.headline ?? ResumeScreenTexts.gateInProgress,
     modeLabel: resumeModeLabel(gapSessions: run.gapTradingDays, mode: run.mode),

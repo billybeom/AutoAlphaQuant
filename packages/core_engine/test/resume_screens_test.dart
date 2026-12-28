@@ -311,6 +311,75 @@ void main() {
     });
 
     test(
+      '🔴 R457(미결 638 ⓑ) — 주문을 막아 둔 날에는 세워 둔 계획 줄이 없어도 «막힌 계획이 없습니다»를 내지 않는다',
+      () {
+        final DateTime now = DateTime.utc(2026, 12, 22, 0, 45);
+        // 끝난 회차가 남긴 엔진 머리말(막아 둔 까닭이 꼬리에 있다).
+        final String engine = resumeHeadline(
+          gapSessions: 7,
+          counts: const ResumeCounts(
+            executed: 0,
+            expired: 0,
+            superseded: 0,
+            blocked: 0,
+            unrecoverable: 0,
+          ),
+          haltReason: ResumeReasonCodes.observing,
+        );
+        ResumeGateVm gate({
+          required bool incomplete,
+          String? headline,
+          List<ResumeGateItem> items = const <ResumeGateItem>[],
+        }) => resumeGateVmOf(
+          run: ResumeGateRun(
+            gapTradingDays: 7,
+            mode: ResumeMode.recoveryDry,
+            finished: true,
+            headline: headline,
+            items: items,
+          ),
+          incomplete: incomplete,
+          canChoose: true,
+          hasBody: _all,
+          nowUtc: now,
+        );
+        // 막았다 ∧ 줄 0 = 회차가 남긴 머리말 그대로.
+        final ResumeGateVm blocked = gate(incomplete: true, headline: engine);
+        expect(blocked.rows, isEmpty);
+        expect((blocked.headline, blocked.level), (engine, UiLevel.blocked));
+        expect(blocked.headline, contains('주문하지 않습니다'));
+        // 막았다 ∧ 줄 0 ∧ 머리말이 비어 있다 = 그래도 «막힌 계획이 없습니다»는 아니다.
+        final ResumeGateVm bare = gate(incomplete: true);
+        expect(
+          (bare.headline, bare.level),
+          (ResumeScreenTexts.gateInProgress, UiLevel.blocked),
+        );
+        // 막았다 ∧ «재판정 값으로 집행 예정» 줄만(화면 줄 0) = 같다.
+        final ResumeGateVm onlyExecuted = gate(
+          incomplete: true,
+          headline: engine,
+          items: const <ResumeGateItem>[
+            ResumeGateItem(
+              workId: 'w1',
+              oneLine: '한 줄',
+              reasonCode: ResumeItemReasonCodes.observing,
+              reasonLine: '관찰',
+              verdictCode: VerdictCodes.executedAsReevaluated,
+            ),
+          ],
+        );
+        expect(onlyExecuted.rows, isEmpty);
+        expect(onlyExecuted.headline, engine);
+        // 막지 않았다 ∧ 줄 0 = 지금처럼 «막힌 계획이 없습니다».
+        final ResumeGateVm clear = gate(incomplete: false, headline: engine);
+        expect(
+          (clear.headline, clear.level),
+          (ResumeScreenTexts.gateClear, UiLevel.ok),
+        );
+      },
+    );
+
+    test(
       '🔴 사유 → 수준 = 사유 사전 전부 짝(던지지 않는다) · 멈춤 = BLOCKED · 사람 = ACT · 관찰 = WATCH',
       () {
         for (final String c in ResumeItemReasonCodes.values) {

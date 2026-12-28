@@ -510,6 +510,14 @@ final class SqliteOrderLedger implements OrderPathLedger {
           TradeDate(r['trade_date'] as String),
       ];
 
+  /// 🆕 R451 — [day] 에 낸 주문 가운데 장부 보유가 아직 담지 못했거나 다음 거래일에 다시 낼 것이 있나 — 지금 보유로 새 계획을 세우면 그
+  /// 몫을 또 산다. 나가지 않은 것(접수 전 · 거절)과 끝난 것(다 체결 · 취소)은 세지 않는다.
+  static bool uncountedOn(Database db, TradeDate day) => db.select(
+    'SELECT 1 FROM order_intents WHERE trade_date = ? '
+    "AND (status IN (?, ?, 'UNKNOWN', 'SUBMITTING') OR $carriedIntentSql) LIMIT 1",
+    <Object?>[day.yyyyMmDd, ..._openCodes],
+  ).isNotEmpty;
+
   /// 🆕 R404(01 §8 미결 504) — [day] 까지 낸 KR 주문 가운데 결과를 아직 모르는 것(저녁 평가가 본다).
   ///
   /// `open` = 열린 주문 수(다시 물으면 풀린다) · `unsure` = 나갔는지 · 체결됐는지 모르는 주문(UNKNOWN · SUBMITTING)의 (계좌 · 종목) —

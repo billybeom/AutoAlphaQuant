@@ -756,6 +756,100 @@ void main() {
       expect(res.report.clean, isFalse);
     });
 
+    test(
+      '🔴 증권사가 «이미 끝남»이라고 한 주문은 실패가 아니다 — 보고 0 · P0 0 · 정말 못 한 취소는 그대로(미결 622)',
+      () async {
+        const BrokerRejected done = BrokerRejected(
+          code: 'ORDER_ALREADY_DONE',
+          message: 'x',
+          notSent: true,
+        );
+        Future<KillCancelReport> press(
+          _Broker b,
+          List<String> ids, {
+          KillCancelReport? previous,
+        }) async => (await activateKillSwitch(
+          store: _Store(),
+          brokers: <String, OrderBroker>{'main': b},
+          candidates: () async => <KillCancelCandidate>[
+            for (final String i in ids) _cand(i, IntentStatus.submitted),
+          ],
+          nowUtc: _act,
+          channel: 'app',
+          previous: () => previous,
+        )).report;
+        Set<String> alerts(KillCancelReport r) =>
+            killCancelAlertCodes(r, mode: RunMode.live);
+
+        final KillCancelReport only = await press(
+          _Broker(<String, Object>{'20261104:d': done}),
+          <String>['d'],
+        );
+        expect(only.items, isEmpty);
+        expect(only.clean, isTrue);
+        expect(alerts(only), isEmpty);
+        expect(killCancelHeadline(only), '미체결 주문이 없었습니다.');
+
+        final KillCancelReport mixed = await press(
+          _Broker(<String, Object>{
+            '20261104:d': done,
+            '20261104:r': const BrokerRejected(code: '40580000', message: 'x'),
+          }),
+          <String>['d', 'r', 'c'],
+        );
+        expect(
+          mixed.items.map(
+            (KillCancelItem i) => (i.intentId, i.outcome, i.code),
+          ),
+          <(String, KillCancelOutcome, String?)>[
+            ('r', KillCancelOutcome.failed, '40580000'),
+            ('c', KillCancelOutcome.cancelled, null),
+          ],
+        );
+        expect(alerts(mixed), hasLength(1));
+
+        // 앞에서 실패로 적은 주문이 그새 끝났으면 다시 누를 때 지워진다.
+        final KillCancelReport again = await press(
+          _Broker(<String, Object>{'20261104:r': done}),
+          <String>['r'],
+          previous: mixed,
+        );
+        expect(again.items.map((KillCancelItem i) => i.intentId), <String>[
+          'c',
+        ]);
+        expect(alerts(again), isEmpty);
+      },
+    );
+
+    test(
+      '«이미 끝남»은 적지 않으니 장부가 아직 열려 있으면 다음 깨어남에 다시 묻는다(보내는 취소 0 · 새 보고 0)',
+      () async {
+        final _Broker b = _Broker(<String, Object>{
+          '20261104:d': const BrokerRejected(
+            code: 'ORDER_ALREADY_DONE',
+            message: 'x',
+            notSent: true,
+          ),
+        });
+        final _Store store = _Store();
+        Future<KillCancelReport?> wake(KillCancelReport? previous) =>
+            continueKillCancels(
+              store: store,
+              brokers: <String, OrderBroker>{'main': b},
+              candidates: <KillCancelCandidate>[
+                _cand('d', IntentStatus.submitted),
+              ],
+              previous: previous,
+              nowUtc: _act,
+            );
+        final KillCancelReport? first = await wake(null);
+        expect(first!.items, isEmpty);
+        expect(await wake(first), isNull);
+        expect(b.cancelled, <String>['20261104:d', '20261104:d']);
+        expect(store.reports, hasLength(1));
+      },
+    );
+
     test('test_kill_switch_unknown_not_cancelled', () async {
       final _Broker b = _Broker(<String, Object>{});
       await activateKillSwitch(
