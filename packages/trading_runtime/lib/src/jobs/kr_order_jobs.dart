@@ -550,6 +550,9 @@ class KrOrderJobs {
       sellWait: config.runMode == RunMode.simInternal
           ? const SellWait.none()
           : SellWait(sleep: sleep),
+      carried: carry.carried,
+      unsentSells: draft.unsentSells,
+      cancelledSells: await cancelledSellsOf(ledger, carry, today: today),
     );
     final ReconReport recon = await _reconcile(today);
     return JobBody<KrOrderOpenReport>(

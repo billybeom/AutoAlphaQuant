@@ -353,13 +353,21 @@ String _idempotencyKey({
 /// 초안 결과 — 초안(매도 먼저 · 계좌 · 종목 순 — `kr_order` 2단계 D10 의 순서) + 내지 못한 사유.
 class DraftResult {
   /// 결과를 만든다.
-  const DraftResult(this.drafts, this.issues);
+  const DraftResult(
+    this.drafts,
+    this.issues, {
+    this.unsentSells = const <String, Decimal?>{},
+  });
 
   /// 초안.
   final List<OrderIntentDraft> drafts;
 
   /// 내지 못한 사유(계좌 · 종목 순).
   final List<DraftIssue> issues;
+
+  /// 🆕 R452(01 §8 미결 583 ⓑ) 시세가 비어 오늘 못 낸 매도가 들여왔을 돈(계좌 별칭 → 원 · 비용 앞) — 값을 모르면(주수로 정한 매도) null.
+  /// 다음 거래일에 다시 내므로 같은 계좌의 매수에게는 «아직 안 들어온 매도 대금»이다(`runOrderBatch`).
+  final Map<String, Decimal?> unsentSells;
 }
 
 /// 지정가 — 직전 세션 원 종가 × (1 ± offset) → 호가 안쪽 맞춤(매수 내림 · 매도 올림) → 상 · 하한 안(D9).
@@ -426,6 +434,7 @@ DraftResult draftOrders(
   }
 
   final List<OrderIntentDraft> drafts = <OrderIntentDraft>[];
+  final Map<String, Decimal?> unsentSells = <String, Decimal?>{};
   for (final MapEntry<(String, String), List<OrderTarget>> e
       in groups.entries) {
     final (String account, String symbol) = e.key;
@@ -442,16 +451,28 @@ DraftResult draftOrders(
     }
     final String strategyId = strategies.single;
     final DraftQuote? quote = quotes[symbol];
-    if (quote == null) {
-      issues.add(issue(DraftIssueCode.quoteMissing));
-      continue;
-    }
-    if (!quote.isValid) {
-      issues.add(issue(DraftIssueCode.quoteInvalid));
-      continue;
-    }
     final bool sells = group.any((OrderTarget t) => t.side == OrderSide.sell);
     final int? held = holdings[(strategyId, symbol)];
+    if (quote == null || !quote.isValid) {
+      issues.add(
+        issue(
+          quote == null
+              ? DraftIssueCode.quoteMissing
+              : DraftIssueCode.quoteInvalid,
+        ),
+      );
+      // 🆕 R452 팔 것이 있는데 시세만 없다 — 다음 거래일에 다시 낸다(그 돈으로 살 매수가 기다린다).
+      if (sells && (held ?? 0) > 0) {
+        final Decimal? krw = _netSellKrw(group);
+        if (krw == null || krw > Decimal.zero) {
+          final Decimal? sum = unsentSells.containsKey(account)
+              ? unsentSells[account]
+              : Decimal.zero;
+          unsentSells[account] = sum == null || krw == null ? null : sum + krw;
+        }
+      }
+      continue;
+    }
     if (sells && held == null) {
       issues.add(issue(DraftIssueCode.holdingUnknown));
       continue;
@@ -550,7 +571,19 @@ DraftResult draftOrders(
   return DraftResult(
     List<OrderIntentDraft>.unmodifiable(drafts),
     List<DraftIssue>.unmodifiable(issues),
+    unsentSells: Map<String, Decimal?>.unmodifiable(unsentSells),
   );
+}
+
+// 같은 종목 대상들의 순매도 금액(매수를 지운다 · 0 이하 = 팔지 않는다) — 금액으로 정하지 않은 것이 끼면 값을 모른다(null).
+Decimal? _netSellKrw(List<OrderTarget> group) {
+  Decimal sum = Decimal.zero;
+  for (final OrderTarget t in group) {
+    final OrderSizing sizing = t.sizing;
+    if (sizing is! AmountSizing) return null;
+    sum += t.side == OrderSide.sell ? sizing.krw : -sizing.krw;
+  }
+  return sum;
 }
 
 DraftIssue _issue(

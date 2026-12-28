@@ -149,6 +149,9 @@ class _Market implements DailyQuoteFeed {
   /// 🔴 하루에 다 올리면 안 된다 — 하루 가격제한폭(±30%)을 넘는 뜀은 R436 이 «눈금 끊김»으로 보고 계획을 멈춘다(맞는 일).
   final Map<String, (String, double)> jump = <String, (String, double)>{};
 
+  /// 🆕 R452(미결 583 ⓑ) — 주문 직전 현재가의 호가 단위 칸이 비는 종목(종목 → [시작, 끝) KST 날짜). 시세 · 종가는 그대로다.
+  final Map<String, (String, String)> hole = <String, (String, String)>{};
+
   static int _weekdays(String from, String to) => _days(
     _day(from),
     _day(to),
@@ -217,12 +220,18 @@ class _Market implements DailyQuoteFeed {
   }
 
   Future<KisPrice> price(String code) async {
-    final double c = closeOf(code, _iso(_kst));
+    final String today = _iso(_kst);
+    final double c = closeOf(code, today);
     Decimal won(double v) => Decimal.fromInt((v / 5).round() * 5);
+    final bool empty = switch (hole[code]) {
+      (final String from, final String to) =>
+        today.compareTo(from) >= 0 && today.compareTo(to) < 0,
+      _ => false,
+    };
     return KisPrice(
       price: c,
       basePrice: won(c),
-      tickSize: Decimal.fromInt(5),
+      tickSize: empty ? null : Decimal.fromInt(5),
       upperLimit: won(c * 1.3),
       lowerLimit: won(c * 0.7),
       halted: false,
@@ -1861,6 +1870,55 @@ void main() {
       expect(p.recons().last, 'MATCHED');
       expect(p.flags(), isEmpty);
     }, timeout: Timeout.none);
+
+    Iterable<String> missed(_Phone p) => p
+        .alerts(from: '2027-03')
+        .where((String a) => a.endsWith(AlertCodes.plannedOrdersMissed));
+
+    test('🔴 R452 — 팔 금의 시세가 하루 비면(미결 583 ⓑ) 못 산 138주를 넘긴다: 이튿날 팔고, 돈이 들어온 03-04 에 산다', () async {
+      final _Phone p = await march();
+      p.market.hole['411060'] = ('2027-03-02', '2027-03-03');
+      await p.alarmsUntil(kst(2027, 3, 5, 21, 0));
+      expect(marchBooked(p), <String>[
+        '2027-03-02 general 0085P0 BUY 1 10880',
+        '2027-03-02 pension 133690 BUY 10 163295',
+        '2027-03-03 general 411060 SELL 14 107075',
+        '2027-03-03 pension 411060 SELL 3 107075',
+        '2027-03-04 general 0085P0 BUY 138 10860',
+      ]);
+      expect(p.holdings()['general 0085P0'], 629 + 1 + 138);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+      expect(missed(p), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 R452 — 살 채권의 시세가 달 내내 비면 그 달 마지막 날 마감 뒤 한 번 말한다', () async {
+      final _Phone p = await march();
+      p.market.hole['0085P0'] = ('2027-03-02', '2027-04-01');
+      await p.alarmsUntil(kst(2027, 4, 2, 21, 0));
+      expect(missed(p), <String>[
+        '2027-03-31 ${AlertCodes.plannedOrdersMissed}',
+      ]);
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test(
+      '🔴 R452 — 팔 금의 시세가 달 내내 비면 못 산 채권은 사흘 뒤 · 못 판 금은 달 끝에 한 번씩 말한다',
+      () async {
+        final _Phone p = await march();
+        p.market.hole['411060'] = ('2027-03-02', '2027-04-01');
+        await p.alarmsUntil(kst(2027, 4, 2, 21, 0));
+        expect(missed(p), <String>[
+          '2027-03-05 ${AlertCodes.plannedOrdersMissed}',
+          '2027-03-31 ${AlertCodes.plannedOrdersMissed}',
+        ]);
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+      },
+      timeout: Timeout.none,
+    );
   });
 
   test(

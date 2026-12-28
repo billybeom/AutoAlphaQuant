@@ -216,6 +216,29 @@ class _SellingBroker extends FakeOrderBroker {
       _fill(OrderSide.sell, (DailyFillRow r) => cum.clamp(0, r.orderQty));
 
   void fillBuys() => _fill(OrderSide.buy, (DailyFillRow r) => r.orderQty);
+
+  /// 🆕 R452 사람이 증권사 앱에서 안 팔린 매도를 취소한다.
+  void cancelSells() {
+    final List<DailyFillRow> rows = _rows;
+    for (int i = 0; i < rows.length; i++) {
+      final DailyFillRow r = rows[i];
+      if (r.side != OrderSide.sell || r.remainingQty == 0) continue;
+      rows[i] = DailyFillRow(
+        orderDate: orderDate,
+        odno: r.odno,
+        isCancelRow: false,
+        symbol: r.symbol,
+        side: r.side,
+        orderQty: r.orderQty,
+        orderPrice: r.orderPrice,
+        orderTime: r.orderTime,
+        cumFilledQty: r.cumFilledQty,
+        cumFilledAmount: r.cumFilledAmount,
+        remainingQty: 0,
+        cancelConfirmedQty: r.remainingQty,
+      );
+    }
+  }
 }
 
 class _Targets implements TargetSource {
@@ -233,10 +256,16 @@ class _Targets implements TargetSource {
 class _Quotes implements DraftQuoteSource {
   final List<Set<String>> asked = <Set<String>>[];
 
+  /// 🆕 R452 — 시세의 칸이 비는 종목.
+  final Set<String> empty = <String>{};
+
   @override
   Future<Map<String, DraftQuote>> quotesFor(Set<String> symbols) async {
     asked.add(symbols);
-    return <String, DraftQuote>{for (final String s in symbols) s: _quote};
+    return <String, DraftQuote>{
+      for (final String s in symbols)
+        if (!empty.contains(s)) s: _quote,
+    };
   }
 }
 
@@ -2132,6 +2161,56 @@ void main() {
         open(rig, d3);
         await rig.jobs.runOpen();
         expect(rig.broker.submitCount, 0);
+      },
+    );
+
+    test('🔴 R452(미결 583 ⓑ) — 팔 종목의 시세가 하루 비면 가진 돈으로 2주를 사고, 나머지 8주는 이튿날 그것이 팔린 뒤 산다', () async {
+      final _Rig rig = rigOf();
+      rig.quotes.empty.add(gold);
+      open(rig, _d1, cash: '400000');
+      final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+      expect((bought(rig), r.note!.contains('넘김 1')), (2, true));
+      final Decimal cash = await close(rig, _d1);
+      // 그 매도는 월말 계획이 이튿날 다시 낸다(행이 없는 대상).
+      rig.quotes.empty.clear();
+      rig.targets.byDay[_d2.yyyyMmDd] = <OrderTarget>[sellGold()];
+      final _SellingBroker b = open(
+        rig,
+        _d2,
+        cash: '$cash',
+        sold: 10,
+        soldAt: 3,
+      );
+      await rig.jobs.runOpen();
+      expect((b.submitted.first.side, bought(rig)), (OrderSide.sell, 8));
+      await close(rig, _d2);
+      expect(held(rig), 10);
+      open(rig, d3, cash: '4000000');
+      await rig.jobs.runOpen();
+      expect(rig.broker.submitCount, 0);
+    });
+
+    test(
+      '🔴 R452(미결 616) — 매도가 취소돼 넘긴 10주를 돈이 있는 만큼 나눠 산다(2주 → 8주) · 넷째 날은 없다',
+      () async {
+        final _Rig rig = rigOf();
+        final _SellingBroker first = open(rig, _d1, cash: '20000');
+        await rig.jobs.runOpen();
+        expect(bought(rig), 0);
+        first.cancelSells();
+        await close(rig, _d1);
+        for (final (TradeDate day, String cash, int now)
+            in <(TradeDate, String, int)>[
+              (_d2, '400000', 2),
+              (d3, '4000000', 8),
+              (d4, '4000000', 0),
+            ]) {
+          open(rig, day, cash: cash);
+          await rig.jobs.runOpen();
+          expect(bought(rig), now, reason: day.yyyyMmDd);
+          await close(rig, day);
+        }
+        expect(held(rig), 10);
       },
     );
 

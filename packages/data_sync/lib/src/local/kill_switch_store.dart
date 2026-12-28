@@ -55,6 +55,18 @@ KillSwitchRecord readKillSwitchRecord(Database db) {
   );
 }
 
+/// 🆕 R452(01 §8 미결 618) — 킬스위치가 취소를 보낸 의도 id 들(접수 · 결과 불명 · 지난 발동까지 모두). 🔴 거절됐거나 부르지 않은 것은 우리
+/// 취소가 아니다 · 읽을 수 없는 보고는 없는 것으로 본다(던지지 않는다 — 주문 잡 앞 가드가 부른다).
+Set<String> killCancelledIntents(Database db) => <String>{
+  for (final Row r in db.select(
+    r"SELECT json_extract(j.value, '$.intent_id') AS id FROM kill_switch_event e, "
+    r"json_each(CASE WHEN json_valid(e.summary) THEN e.summary ELSE '{}' END, '$.items') j "
+    r"WHERE e.kind = 'CANCEL_REPORT' AND CASE WHEN j.type = 'object' THEN json_extract(j.value, '$.outcome') END IN (?, ?)",
+    <Object?>[KillCancelOutcome.cancelled.wire, KillCancelOutcome.unknown.wire],
+  ))
+    if (r['id'] case final String id) id,
+};
+
 /// 지금 발동 뒤의 마지막 취소 보고(꺼짐 · 보고 없음 = null) — 🔴 시각 비교는 글자가 아니라 시각으로(ISO 소수 자리가 다를 수 있다).
 KillCancelReport? lastKillCancelReport(Database db, KillSwitchRecord r) =>
     _lastCancelReport(db, r)?.report;

@@ -15,6 +15,7 @@
 //    나갔는지 모르는 주문도 빼므로 두 번 사지 않고, 매수를 내다 앱이 죽어도 몫이 남는다.
 // 🔴 이월 의도도 NR-1 1~9 를 처음부터 탄다 — 결정 id = `{논리 id}@{다음 집행일}`(날마다 새 키).
 
+import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 
 import '../calendar/exchange_calendar.dart';
@@ -112,6 +113,8 @@ class ExpiredIntent {
     required this.firstSession,
     this.superseded = false,
     this.blockedOn,
+    this.unfunded = false,
+    this.limitPrice,
   });
 
   /// 의도 id.
@@ -139,6 +142,12 @@ class ExpiredIntent {
 
   /// 🆕 R433 이 몫을 다시 내다 «잠깐 막힌» 마지막 날(없으면 null) — 그날 안에는 다시 내지 않는다([carryOverOn]).
   final TradeDate? blockedOn;
+
+  /// 🆕 R452(01 §8 미결 616) 매도 대금이 안 들어와 못 산 몫인가([isSellUnfilled] — 아니면 냈다가 실효된 주문이다).
+  final bool unfunded;
+
+  /// 🆕 R452 그날의 지정가(시장가 = null) — 이 몫을 사는 데 얼마가 모자랐나.
+  final Decimal? limitPrice;
 
   /// 계절 분할 결정인가(이월하지 않는다 — 순매매 결합 id 의 한 조각이라도 계절이면 계절이다).
   bool get isSeasonal => isSeasonalDecision(logicalDecisionId);
@@ -207,6 +216,7 @@ class CarryPlan {
     required this.targets,
     required this.dropped,
     required this.seasonal,
+    this.carried = const <ExpiredIntent>[],
   });
 
   /// 다음 세션 대상(초안기 입력).
@@ -217,6 +227,9 @@ class CarryPlan {
 
   /// 계절 분할 — 이월하지 않고 분할 규칙이 맡는다.
   final List<ExpiredIntent> seasonal;
+
+  /// 🆕 R452 [targets] 가 나온 실효들(같은 차례) — 배치가 «앞날 못 산 몫의 돈이 이제 들어왔나»를 본다(`runOrderBatch`).
+  final List<ExpiredIntent> carried;
 }
 
 /// 실효 → 오늘 대상(R39 T3 · 순수). [instruments] 에 없는 종목은 개별주(fail-closed).
@@ -230,6 +243,7 @@ CarryPlan planCarryOver(
   final List<OrderTarget> targets = <OrderTarget>[];
   final List<ExpiredIntent> dropped = <ExpiredIntent>[];
   final List<ExpiredIntent> seasonal = <ExpiredIntent>[];
+  final List<ExpiredIntent> carried = <ExpiredIntent>[];
   for (final ExpiredIntent e in expired) {
     if (e.expiredQty < 1 || e.superseded) continue;
     if (e.isSeasonal) {
@@ -237,6 +251,7 @@ CarryPlan planCarryOver(
     } else if (e.firstSession.yyyyMmDd.compareTo(oldestFirst.yyyyMmDd) < 0) {
       dropped.add(e);
     } else {
+      carried.add(e);
       targets.add(
         OrderTarget(
           logicalDecisionId: e.logicalDecisionId,
@@ -249,7 +264,12 @@ CarryPlan planCarryOver(
       );
     }
   }
-  return CarryPlan(targets: targets, dropped: dropped, seasonal: seasonal);
+  return CarryPlan(
+    targets: targets,
+    dropped: dropped,
+    seasonal: seasonal,
+    carried: carried,
+  );
 }
 
 /// 🆕 R417 오늘([today])의 이월 — 상한 안의 앞 세션마다 실효를 모아 판정한다(하루를 놓쳐도 셋째 세션에 다시 낸다).
@@ -297,6 +317,45 @@ abstract interface class CarryLedger {
     required String symbol,
     required TradeDate before,
   });
+}
+
+/// 🆕 R452(01 §8 미결 616) «취소됨»으로 끝난 매도의 안 팔린 몫 — [limitPrice] = 그날의 지정가(시장가 = null · 값을 모른다).
+typedef CancelledSell = ({String account, int unsold, Decimal? limitPrice});
+
+/// 🆕 R452 취소된 매도를 읽는 원장.
+abstract interface class CancelledSellLedger {
+  /// [from] 부터 [before] 앞까지의 집행일에 «취소됨»으로 끝난 매도들.
+  Future<List<CancelledSell>> cancelledSells({
+    required TradeDate from,
+    required TradeDate before,
+  });
+}
+
+/// 🆕 R452 [carry] 가 다시 내는 «매도 대금이 안 들어와 못 산 몫» 가운데 영영 안 들어올 돈(계좌 별칭 → 원 · 비용 앞 · 값을 모르면 null).
+///
+/// 취소된 매도는 다시 내지 않는다. 팔린 매도의 돈은 들어온 것이고, 실효된 매도는 오늘 다시 내므로 오늘의 셈이 본다(둘 다 여기 없다).
+Future<Map<String, Decimal?>> cancelledSellsOf(
+  CancelledSellLedger ledger,
+  CarryPlan carry, {
+  required TradeDate today,
+}) async {
+  TradeDate? from;
+  for (final ExpiredIntent e in carry.carried) {
+    if (!e.unfunded) continue;
+    if (from == null || e.firstSession.yyyyMmDd.compareTo(from.yyyyMmDd) < 0) {
+      from = e.firstSession;
+    }
+  }
+  if (from == null) return const <String, Decimal?>{};
+  final Map<String, Decimal?> out = <String, Decimal?>{};
+  for (final (:String account, :int unsold, :Decimal? limitPrice)
+      in await ledger.cancelledSells(from: from, before: today)) {
+    final Decimal? sum = out.containsKey(account) ? out[account] : Decimal.zero;
+    out[account] = sum == null || limitPrice == null
+        ? null
+        : sum + Decimal.fromInt(unsold) * limitPrice;
+  }
+  return out;
 }
 
 /// 오늘의 계절 분할 몫 — 원장 진행을 `splitDay` 에 넣는다(R39 T4).

@@ -399,6 +399,7 @@ List<OrderTarget> unissuedPlanTargets(
 ///   예수금([brokers])으로 한 주를 못 사면 끝(남은 차이는 다음 월말이 메운다). 그 전에는 브로커 호출 0.
 /// 🔴 다른 까닭으로 행이 없는 대상(조회 실패로 보류 · 주문 잡이 안 돎 · 종가 · 보유 · 예수금을 모름 · 첫 돈이 아직 안 들어온 계좌)은
 ///    지금처럼 미완이다 — 다음 날 `kr_order` 가 다시 낸다.
+/// 🆕 R452 [awaitsFirstMoney] = false — 첫 돈이 안 들어온 계좌도 «돈이 모자란 것»으로 센다(계획이 끝난 뒤 «끝내 못 나갔나»를 묻는 재개만).
 Future<bool> planFullyIssued(
   Database db,
   Map<String, Object?> outputs, {
@@ -406,6 +407,7 @@ Future<bool> planFullyIssued(
   required ExchangeCalendar kr,
   required Map<String, OrderBroker> brokers,
   required Map<String, String> accountByStrategy,
+  bool awaitsFirstMoney = true,
 }) async {
   final List<OrderTarget> left = unissuedPlanTargets(db, outputs);
   if (left.isEmpty) return true;
@@ -435,6 +437,7 @@ Future<bool> planFullyIssued(
       accountByStrategy: accountByStrategy,
     ),
     brokers: waitsForCash ? const <String, OrderBroker>{} : brokers,
+    awaitsFirstMoney: awaitsFirstMoney,
   );
 }
 
