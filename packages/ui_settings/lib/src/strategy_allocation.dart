@@ -50,6 +50,8 @@ class StrategyAllocation extends ConsumerWidget {
               Text(vm.current.label, style: settingsHeadStyle(context)),
               Text(vm.current.weightsText),
               Text(vm.current.backtestText, style: settingsQuietStyle(context)),
+              // 지난 성적과 앞으로의 기대가 한 덩어리로 읽히지 않게 띄운다(R455).
+              const SizedBox(height: 8),
               Text(
                 vm.current.honestNoteText,
                 style: settingsQuietStyle(context),

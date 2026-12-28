@@ -39,7 +39,7 @@ import 'tier_b.dart' show EquityPoint;
 /// 목표 경로 기준 유효 시간(표본 93600초 = 26시간).
 const Duration kGoalPathStaleAfter = Duration(hours: 26);
 
-/// 정직 기대(전 계좌 세후 · 연) — 온보딩 · 배분 카드 정직 기대 줄(`kP0sHonestExpectationLine`)과 같은 수(시험이 대조).
+/// 정직 기대(전 계좌 세후 · 연) — 온보딩 줄(`kP0sHonestExpectationLine`) · 배분 카드 글(`kP0sCardExpectationText`)과 같은 수(시험이 대조).
 const double kGoalPathHonestAnnualRate = 0.102;
 
 /// 최악 가정(전 계좌 세후 · 연) — 같은 줄의 «최악» 수.

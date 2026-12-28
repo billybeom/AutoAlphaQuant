@@ -46,7 +46,7 @@ abstract class AllocationProfileCard with _$AllocationProfileCard {
     /// 백테스트 근거 한 줄(엔진 · 세금 전 점추정).
     required String backtestText,
 
-    /// 정직 기대 줄(엔진 · 온보딩과 같은 글자).
+    /// 정직 기대 줄(엔진 · 온보딩과 같은 수).
     required String honestNoteText,
   }) = _AllocationProfileCard;
 

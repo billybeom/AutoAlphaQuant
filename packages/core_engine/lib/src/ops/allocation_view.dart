@@ -5,12 +5,13 @@
 // ✅ E11q-s04a(설계 13 §8 R211 · 카드 `E11q-s04` · 01 §37) — 계약 v1.28 §37 VM(`AllocationEditorVm` · `AllocationProfileCard` ·
 //    `AllocationReadOnlySection` · `AllocationReadOnlyRow`)을 직접 낸다. 행 코드 = 계약 `AllocationRowCodes` · 열 이름 = 계약
 //    `AllocationReadModelColumns`(엔진 지역 꼴 6 퇴장 — 이름 겹침 회피(K80)가 사라졌다). 남는 엔진 이름 = [allocationViewOf] ·
-//    [allocationEditorVmOfConfig] · [allocationViewColumns] · [kP0sBacktestText] · [kP0sHonestExpectationLine].
+//    [allocationEditorVmOfConfig] · [allocationViewColumns] · [kP0sBacktestText] · [kP0sCardExpectationText] ·
+//    [kP0sHonestExpectationLine].
 // 🔴 운영 경로는 [allocationEditorVmOfConfig](설정 필수 입구 · K206 — 설정을 못 읽었으면 부르지 않는다) · [allocationViewOf] 의
 //    기본값 갈래(정본 P0S 판)는 시험 · 표본 대조용이다.
 // 🔴 글자 = 엔진 — 비중 · 밴드 · 한도 · 기간 숫자는 운영 설정 객체 · 안전 상수에서 읽어 짓는다. 이 파일이 직접 적는 수치는
-//    정본 백테스트 헤드라인 한 줄([kP0sBacktestText] · SPEC 00 v2.31~v2.32 11.1331/−12.5952)과 정직 기대 한 줄
-//    ([kP0sHonestExpectationLine] · 온보딩과 같은 글자)뿐이다. 헤드라인 단독 인용 금지(00 «정직 기대치») → 카드에 함께 싣는다.
+//    정본 백테스트 헤드라인 한 줄([kP0sBacktestText] · SPEC 00 v2.31~v2.32 11.1331/−12.5952)과 정직 기대 글
+//    ([kP0sCardExpectationText] · 온보딩 줄 [kP0sHonestExpectationLine] 과 같은 수)뿐이다. 헤드라인 단독 인용 금지(00 «정직 기대치») → 카드에 함께 싣는다.
 // 🔴 첫 판에 없는 것 = 칸 자체가 없다: 프리셋(defensive · aggressive — 193 ⓐ · `kAllocationProfiles` 를 읽지 않는다) ·
 //    custom 슬라이더 · 합 판정 · MDD 경고 · 미리보기 · 적용(194 ⓐ) · 기각 등록부 링크(HB-3 채택 전).
 // 🔴 금 상한 = 두 행(슬리브 C 안 하드 캡 · 총자산 감시선) — 하나로 합치지 않는다(05 S04 표).
@@ -53,9 +54,18 @@ import 'settings_home.dart'
 /// 정본 P0S `balanced` 백테스트 헤드라인(SPEC 00 v2.31 실측 full 2000-01-03~2026-08-14 · v2.32 «헤드라인 불변» ·
 /// 세금 전 점추정).
 const String kP0sBacktestText =
-    '백테스트 26.6년(2000~2026 · 세금 전) 연 11.13% · 최대 낙폭 −12.60%';
+    '2000~2026년 백테스트 결과는 연 수익률 11.13%(세금 전), 최대 낙폭 −12.60%입니다.';
 
-/// 정직 기대 줄(온보딩 `onboardingFinishVmOf` · `onboardingModeChoiceVmOf` 와 같은 글자 — 두 벌로 갈리지 않게 시험이 대조).
+/// 배분 카드의 앞으로 기대치 글(R455 · 발주자 요청 2026-12-28 — 백테스트 결과와 앞으로의 기대 수익률이 한 덩어리로 읽혀 헷갈렸다).
+/// 10.2% = 백테스트에서 전 계좌 세금을 빼고 낙관 감액 0.47%p 를 더 뺀 값 · 🔴 9.7% 는 수익률의 바닥이 아니라 세금을 가장 불리하게
+/// 가정한 값이다. 수는 온보딩 줄([kP0sHonestExpectationLine]) · 목표 경로와 같다(시험이 대조).
+const String kP0sCardExpectationText =
+    '규칙을 지켰을 때 앞으로 기대하는 수익률은 연 10.2% 안팎입니다. '
+    '백테스트 결과에서 모든 계좌의 세금을 빼고 조금 더 낮춰 잡은 추정치입니다. '
+    '세금을 가장 불리하게 가정하면 연 9.7%입니다. '
+    '과거 데이터로 계산한 값이라 앞으로의 수익을 약속하지 않습니다.';
+
+/// 온보딩의 정직 기대 줄(`onboardingFinishVmOf` · `onboardingModeChoiceVmOf` 와 같은 글자 — 두 벌로 갈리지 않게 시험이 대조).
 const String kP0sHonestExpectationLine =
     '규칙을 지켰을 때의 기대치는 전 계좌 세후 10.2% 안팎(최악 9.7%)입니다.';
 
@@ -207,8 +217,7 @@ AllocationEditorVm allocationViewOf({
       weightsText:
           'A ${_pct(a)}% · B ${_pct(m.allocB)}% · C ${_pct(c)}%(나머지) · 새틀라이트 0%(꺼짐)',
       backtestText: kP0sBacktestText,
-      honestNoteText:
-          '과거 데이터로 계산한 추정치이며 앞으로의 수익을 약속하지 않습니다. $kP0sHonestExpectationLine',
+      honestNoteText: kP0sCardExpectationText,
     ),
     sections: sections,
     changePathLines: <String>[
