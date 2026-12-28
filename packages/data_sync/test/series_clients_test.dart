@@ -1,7 +1,7 @@
 // E8c — FRED · OFR 클라이언트(설계 13 §8 R23 D1·D10·D11 · R26 H6 · FR-110 · FR-111). 네트워크 0(`MockClient`).
 //
 // 🔵 잡는 것: ① 응답 꼴 해석(FRED JSON `.` = 결측 · fredgraph 머리 두 꼴 · OFR `OFR FSI` 칸 · 날짜 두 꼴 · 시작일 거름 ·
-//    같은 날 두 번 = 틀린 응답) ② 재시도 = 429·5xx·타임아웃·연결 실패만 · 1→2→4s · 최대 3회 더 ③ 4xx 는 다시 하지 않고
+//    같은 날 두 번 = 틀린 응답) ② 재시도 = 429·5xx·타임아웃·연결 실패(🆕 R463 보안 연결 끊김 · 인증서 틀림은 빼고)만 · 1→2→4s · 최대 3회 더 ③ 4xx 는 다시 하지 않고
 //    바로 다음 길 ④ FRED 키 있으면 JSON → 실패면 CSV(`FRED_CSV`) · 키 없으면 CSV 만 ⑤ 🔴 오류 문장에 키·주소가 없다.
 
 import 'dart:async';
@@ -13,6 +13,8 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
+
+import 'support/tls_cut.dart';
 
 const String _key = 'k3y-should-never-leak';
 
@@ -172,6 +174,58 @@ void main() {
       );
       expect(b.attempts, 2);
       expect(b.text, 'x');
+    });
+
+    test('🔴 R463(미결 628) 보안 연결을 맺다가 끊기면 다시 한다 · 이어서 끊기면 네 번에 그친다', () async {
+      final CutTlsServer server = await CutTlsServer.start();
+      addTearDown(server.close);
+      Future<http.Response> cut(http.Request r) => server.cut(r.method);
+      final _Script s = _Script(<Future<http.Response> Function(http.Request)>[
+        cut,
+        cut,
+        _ok('x'),
+      ]);
+      final HttpBody b = await getWithRetry(
+        s.client,
+        OfrClient.fsiUri,
+        sleep: s.sleep,
+      );
+      expect((b.text, b.attempts, server.cuts), ('x', 3, 2));
+      expect(s.slept, const <Duration>[
+        Duration(seconds: 1),
+        Duration(seconds: 2),
+      ]);
+
+      final _Script down = _Script(
+        <Future<http.Response> Function(http.Request)>[
+          for (int i = 0; i < 4; i++) cut,
+        ],
+      );
+      await expectLater(
+        getWithRetry(down.client, OfrClient.fsiUri, sleep: down.sleep),
+        throwsA(
+          isA<HttpFetchError>()
+              .having((HttpFetchError e) => e.attempts, 'attempts', 4)
+              .having((HttpFetchError e) => e.reason, 'reason', '연결 실패'),
+        ),
+      );
+    });
+
+    test('🔴 인증서가 틀린 것은 잠깐 끊긴 것이 아니다 — 한 번에 멈춘다', () async {
+      for (final Exception bad in kBadCertificates) {
+        final _Script s = _Script(
+          <Future<http.Response> Function(http.Request)>[_throw(bad)],
+        );
+        await expectLater(
+          getWithRetry(s.client, OfrClient.fsiUri, sleep: s.sleep),
+          throwsA(
+            isA<HttpFetchError>()
+                .having((HttpFetchError e) => e.attempts, 'attempts', 1)
+                .having((HttpFetchError e) => e.reason, 'r', '인증서 확인 실패'),
+          ),
+        );
+        expect(s.slept, isEmpty);
+      }
     });
 
     test('404 는 다시 하지 않는다', () async {

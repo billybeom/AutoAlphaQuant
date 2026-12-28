@@ -15,6 +15,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
+import 'support/tls_cut.dart';
+
 final String _pingKey = 'pk${'Q' * 10}${'7' * 10}';
 final String _apiKey = 'ak${'R' * 15}${'3' * 15}';
 final String _uuid =
@@ -23,16 +25,20 @@ const String _slug = 'live-auto-daily_data';
 const String _rid = '0f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f';
 
 class _Rig {
-  _Rig(this.respond, {MemorySecretVault? vault})
-    : vault =
-          vault ??
-          MemorySecretVault(<String, String>{
-            'healthchecks.ping_key': _pingKey,
-            'healthchecks.api_key': _apiKey,
-          });
+  _Rig(
+    this.respond, {
+    MemorySecretVault? vault,
+    this.timeout = const Duration(milliseconds: 200),
+  }) : vault =
+           vault ??
+           MemorySecretVault(<String, String>{
+             'healthchecks.ping_key': _pingKey,
+             'healthchecks.api_key': _apiKey,
+           });
 
   final Future<http.Response> Function(http.Request r, int i) respond;
   final MemorySecretVault vault;
+  final Duration timeout;
   final List<http.Request> requests = <http.Request>[];
   final List<Duration> slept = <Duration>[];
 
@@ -42,7 +48,7 @@ class _Rig {
       return respond(r, requests.length - 1);
     }),
     vault,
-    timeout: const Duration(milliseconds: 200),
+    timeout: timeout,
     sleep: (Duration d) async => slept.add(d),
   );
 }
@@ -225,6 +231,46 @@ void main() {
           Duration(seconds: 1),
           Duration(seconds: 2),
         ]);
+      }
+    });
+
+    test(
+      '🔴 R463(미결 628) 보안 연결을 맺다가 끊기면 다시 보낸다 · 이어서 끊기면 세 번에 그친다(network)',
+      () async {
+        final CutTlsServer server = await CutTlsServer.start();
+        addTearDown(server.close);
+        // 진짜 소켓이라 넉넉히 기다린다(짧으면 «시간 초과»로 셀 수 있다).
+        const Duration wait = Duration(seconds: 30);
+        final _Rig rig = _Rig(
+          (http.Request r, int i) async =>
+              i == 0 ? server.cut(r.method) : _ok(),
+          timeout: wait,
+        );
+        await rig.client.ping(_slug, PingStatus.success);
+        expect((rig.requests.length, server.cuts), (2, 1));
+        expect(rig.slept, const <Duration>[Duration(seconds: 1)]);
+
+        final _Rig down = _Rig(
+          (http.Request r, int i) => server.cut(r.method),
+          timeout: wait,
+        );
+        final HealthchecksError e = await _fails(
+          down.client.ping(_slug, PingStatus.success),
+        );
+        expect((e.kind, e.attempts), (HealthchecksErrorKind.network, 3));
+        expect((down.requests.length, server.cuts), (3, 4));
+      },
+    );
+
+    test('🔴 인증서가 틀린 것은 되풀이하지 않는다 — 한 번에 network', () async {
+      for (final Exception bad in kBadCertificates) {
+        final _Rig rig = _Rig((http.Request r, int i) async => throw bad);
+        final HealthchecksError e = await _fails(
+          rig.client.ping(_slug, PingStatus.success),
+        );
+        expect((e.kind, e.attempts), (HealthchecksErrorKind.network, 1));
+        expect(rig.requests, hasLength(1));
+        expect(rig.slept, isEmpty);
       }
     });
 

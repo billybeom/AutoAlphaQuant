@@ -13,6 +13,7 @@ import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
 
 import '../calendar/exchange_calendar.dart';
 import 'dated_series.dart';
+import 'quote_feed.dart' show lastSessionAtOrBefore;
 
 /// 결측 사유(엔진 열거 · 글자 = 계약 `GapReasonCodes` · v1.14).
 enum DataGapCause {
@@ -148,12 +149,42 @@ String _prevSession(TradeDate day, ExchangeCalendar kr) {
 ///
 /// KR 월말 세션 [krDay] 의 국면 = «미국 [krDay] 이하» 마지막 값(참조 엔진의 같은 날짜 포함 정렬). 그래서 미국에
 /// [krDay] 세션이 있으면 그 종가가 들어온 뒤(= KST 다음 날 아침)에만 판정한다 — [lastUsDataDate] 가 그 날보다
-/// 앞이면 아직이다. 미국이 휴장이면 그 앞 값이 최종이라 바로 판정한다. [us] = 동결 XNYS 캘린더.
+/// 앞이면 아직이다. 미국이 휴장이면 그 앞 세션 값이 최종이다 — 🆕 R463(미결 661) 그 앞 세션 값이 **들어와 있어야** 판정한다(예전에는 보지
+/// 않고 참이라, 05-31 처럼 미국이 쉬는 월말에 금요일 값이 비어도 하루 묵은 국면으로 계획이 섰다). [us] = 동결 XNYS 캘린더.
 bool monthEndRegimeReady(
   String krDay,
   String lastUsDataDate,
   ExchangeCalendar us,
-) {
-  if (!us.isSession(TradeDate(krDay))) return true;
-  return lastUsDataDate.compareTo(krDay) >= 0;
+) => lastUsDataDate.compareTo(lastSessionAtOrBefore(us, krDay)) >= 0;
+
+/// 🆕 R463(미결 661) — 미국 세션 [usDay] 의 종가가 어느 한국 월말 계획의 국면이 되나 = [usDay] 가 그 한국 월말 세션 이하의 마지막 미국
+/// 세션인가(월말이 미국 휴장이면 그 앞 세션).
+///
+/// 이 날의 값이 비면 그 월말 계획이 서지 않는다([monthEndRegimeReady]) — 그래서 하루만 비어도 알린다(`us_data`). 달력이 그 달 끝까지 닿지
+/// 않아 월말을 모르면 false(던지지 않는다 — 수집을 멈추지 않는다).
+bool isMonthEndRegimeDay(
+  String usDay, {
+  required ExchangeCalendar kr,
+  required ExchangeCalendar us,
+}) {
+  for (String d = usDay; ; d = plusDays(d, 1)) {
+    if (!_covers(kr, d) || !_covers(us, d)) return false;
+    final TradeDate t = TradeDate(d);
+    if (d != usDay && us.isSession(t)) return false; // 다음 미국 세션이 그 자리를 잇는다.
+    if (_covers(kr, _monthEnd(d)) && kr.isLastSessionOfMonth(t)) return true;
+  }
+}
+
+bool _covers(ExchangeCalendar cal, String day) =>
+    day.compareTo(cal.coverageStart.yyyyMmDd) >= 0 &&
+    day.compareTo(cal.coverageEnd.yyyyMmDd) <= 0;
+
+/// 그 달의 달력 말일.
+String _monthEnd(String day) {
+  final DateTime d = DateTime.parse('${day}T00:00:00Z');
+  return DateTime.utc(
+    d.year,
+    d.month + 1,
+    0,
+  ).toIso8601String().substring(0, 10);
 }

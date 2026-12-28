@@ -12,6 +12,10 @@
 // 🔴 빠진 세션 = 받은 창에서 동결 달력은 세션인데 저장 뒤에도 행이 없는 날 → 하루짜리 MISSING_ROW(N8) — KR 은
 //    `recordKrVerdict` 와 같은 `gap_id` 라 계획 판정이 같은 날을 다시 적어도 한 행이다. 첫 수집은 받은 가장 이른 날 앞을
 //    보지 않는다(상장 전 · 원천 이력 밖).
+// 🔴 🆕 R463(미결 661) — «받았다»는데 끝난 세션의 줄이 없는 것(`EMPTY`)도 말해야 할 때가 있다([QuoteCollectResult.quietGap]): 미국 넷 · `KQ11`
+//    은 하루 판정이 보지 않아 월말 계획 아침에야 드러났다. 다만 원천이 하루 늦게 올리는 것과 못 가르므로 **하루만 비면 조용하다**(결측만 적고
+//    다음 회차가 다시 묻는다) — 끝에서 [kQuietGapSessions] 세션이 이어 비거나, 월말 계획의 국면이 될 미국 날이 비었을 때만 참이다. 휴장일 ·
+//    이미 가진 날은 애초에 세지 않는다.
 // 🔴 🆕 R436(미결 580) — KR 종목은 겹친 날(2주치)의 **수정 종가**가 저장된 값과 다르면(분할 · 병합 · 분배락) 수정 이력을 저장된 첫 날부터 다시
 //    받아 새 날과 함께 **한 트랜잭션**으로 새 눈금으로 바꾼다. 새 날이 하루 제한폭을 넘게 뛰어도 같다(원천이 늦게 소급). 받은 이력도 끊겨 있으면
 //    그대로 쓰되 `PRICE_JUMP` 를 남기고 [SqliteMarketStore.krBars] 가 추세 종목이면 계획을 멈춘다. 원 종가는 바꾸지 않는다. 지수 · 미국 계열은
@@ -37,6 +41,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteFetch,
         QuoteKind,
         frozenExchangeCalendar,
+        isMonthEndRegimeDay,
         lastFinishedSession,
         plusDays;
 import 'package:crypto/crypto.dart';
@@ -58,6 +63,9 @@ const String kUsDailyRequestKind = 'US_DAILY';
 
 /// KR 계획 종목의 첫 창(달력일 · N4) — 시드가 없다.
 const int kKrFirstBackfillDays = kKrScaleWindowDays;
+
+/// 🆕 R463 — «받았다는데 이어서 비었다»고 말하는 끝난 세션 수 — 하루(원천이 늦은 것)는 말하지 않는다.
+const int kQuietGapSessions = 2;
 
 /// 어디에 쌓나.
 enum QuoteSink {
@@ -172,6 +180,8 @@ class QuoteCollectResult {
     this.write,
     this.droppedUnfinished = 0,
     this.gapIds = const <String>[],
+    this.behind = const <String>[],
+    this.quietGap = false,
     this.rescaled = 0,
     this.scaleBreak,
     this.detail,
@@ -194,6 +204,13 @@ class QuoteCollectResult {
 
   /// 기록한 결측 id(실패 1 · 빠진 세션마다 1).
   final List<String> gapIds;
+
+  /// 🆕 R463 — 받았다는데 아직 줄이 없는 **끝의** 끝난 세션(오름차순 · 뒷날 줄이 온 가운데 빈 날은 들지 않는다 · 실패 · 최신이면 빈 목록).
+  final List<String> behind;
+
+  /// 🆕 R463 — 원천이 하루 늦은 것으로 볼 수 없다(잡이 P1 을 낸다) — [behind] 가 [kQuietGapSessions] 이상이거나 월말 계획의 국면이 될
+  /// 미국 날이 비었다.
+  final bool quietGap;
 
   /// 🆕 R436 — 새 눈금으로 바꾼 옛 행 수(0 = 배율이 그대로).
   final int rescaled;
@@ -491,7 +508,11 @@ class QuoteCollector {
                 if (b.isStorable && b.tradeDate.compareTo(to) <= 0) b,
             ]);
       final WriteCount w = _write(t, store, kept, raw, fetchedAt: at);
-      final List<String> gaps = _missingSessions(
+      final (
+        :List<String> missing,
+        :List<String> behind,
+        gapIds: List<String> gaps,
+      ) = _missingSessions(
         t,
         store,
         cal,
@@ -550,6 +571,13 @@ class QuoteCollector {
         write: w,
         droppedUnfinished: dropped,
         gapIds: <String>[...gaps, ...gapIds],
+        behind: behind,
+        quietGap:
+            behind.length >= kQuietGapSessions ||
+            t.market == Market.us &&
+                missing.any(
+                  (String d) => isMonthEndRegimeDay(d, kr: _kr, us: _us),
+                ),
         rescaled: rescaled,
         scaleBreak: date,
         detail: detail,
@@ -648,8 +676,10 @@ class QuoteCollector {
     return (rows, short);
   }
 
-  /// [start]~[to] 의 세션 중 저장 뒤에도 행이 없는 날마다 하루짜리 결측(N8). [start] = null 이면 보지 않는다.
-  List<String> _missingSessions(
+  /// [start]~[to] 의 세션 중 저장 뒤에도 행이 없는 날마다 하루짜리 결측(N8) — `behind` = 그 가운데 마지막 줄보다 뒤의 날(R463).
+  /// [start] = null 이면 보지 않는다.
+  ({List<String> missing, List<String> behind, List<String> gapIds})
+  _missingSessions(
     QuoteTarget t,
     SqliteMarketStore store,
     ExchangeCalendar cal, {
@@ -657,14 +687,29 @@ class QuoteCollector {
     required String to,
     required String detectedAt,
   }) {
-    if (start == null || start.compareTo(to) > 0) return const <String>[];
+    if (start == null || start.compareTo(to) > 0) {
+      return (
+        missing: const <String>[],
+        behind: const <String>[],
+        gapIds: const <String>[],
+      );
+    }
     final Set<String> have = t.sink == QuoteSink.adjSeries
         ? store.seriesDates(t.key, from: start, to: to)
         : store.barDates(t.market.code, t.symbol, from: start, to: to);
-    final SqliteGapStore gaps = SqliteGapStore(_db);
-    return <String>[
+    final List<String> missing = <String>[
       for (String d = start; d.compareTo(to) <= 0; d = plusDays(d, 1))
-        if (cal.isSession(TradeDate(d)) && !have.contains(d))
+        if (cal.isSession(TradeDate(d)) && !have.contains(d)) d,
+    ];
+    final SqliteGapStore gaps = SqliteGapStore(_db);
+    return (
+      missing: missing,
+      behind: <String>[
+        for (final String d in missing)
+          if (have.every((String h) => h.compareTo(d) < 0)) d,
+      ],
+      gapIds: <String>[
+        for (final String d in missing)
           gaps.record(
             dataset: t.gapDataset,
             key: t.key,
@@ -673,7 +718,8 @@ class QuoteCollector {
             cause: DataGapCause.missingRow,
             detectedAt: detectedAt,
           ),
-    ];
+      ],
+    );
   }
 
   QuoteCollectResult _failed(
