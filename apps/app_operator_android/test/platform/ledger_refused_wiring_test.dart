@@ -262,7 +262,8 @@ void main() {
       await h(_start());
       expect(rt.view.value?.flags.runMode, RunMode.live);
       expect(refusal.value, isNull);
-      expect(order, <bool>[true], reason: '거부를 먼저 걷고 화면 상태를 바꾼다');
+      // 🆕 R465 — 화면 상태는 두 번 선다(기동 판정 직후 · 깨어남 끝) · 둘 다 거부를 걷은 뒤다.
+      expect(order, <bool>[true, true], reason: '거부를 먼저 걷고 화면 상태를 바꾼다');
     });
 
     test('🔴 온보딩 미완으로 열리면 기억한 거부를 걷는다(Kotlin) — 걷는 것은 전이 때만', () async {

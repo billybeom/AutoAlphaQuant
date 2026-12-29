@@ -685,6 +685,7 @@ class _Phone {
       operations: operations,
       runners: (JobContext c) => composeJobRunners(c, parts: _parts()),
       seed: () => loadSeedAssets(rootBundle),
+      onBoot: rt.onBoot, // 🆕 R465 — 앱과 같은 자리(화면 상태를 회차 앞에 세운다).
       commands: (EngineReady r) async => viewer != null
           ? _consume(r)
           : commandsDown(clock.now)
@@ -2207,6 +2208,53 @@ void main() {
       expect(p.flags(), isEmpty);
     }, timeout: Timeout.none);
   });
+
+  test(
+    '🔴 R465(L1-01) — 앱이 새로 뜬 첫 깨어남이 첫 주문 회차여도, 도중에 누른 킬스위치가 나머지 주문을 막는다',
+    () async {
+      final _Phone before = await launched();
+      await before.alarmsUntil(kst(2027, 2, 1, 9, 9));
+      // 새 프로세스 — 화면 상태가 아직 없다 · 첫 깨어남 = 09:10 주문 회차.
+      final _Phone p = _Phone(
+        ops,
+        human,
+        kst(2027, 2, 1, 9, 10),
+        ledger: before.seal(),
+      );
+      await p.registerLiveKeys();
+      expect(p.rt.view.value, isNull);
+
+      late final Future<void> first;
+      // 앱의 호스트처럼 깨어남을 한 줄로 세운다(누른 뒤의 깨어남 = 이 회차가 끝난 뒤).
+      p.rt.attachWake(() => p._pending = first.then((_) => p.wake()));
+      Object? pressed;
+      p.kis.lost = (_KisAccount a, String symbol) {
+        if (pressed != null) return null;
+        pressed = '누르는 중';
+        unawaited(() async {
+          try {
+            pressed = (await OperatorCommandApi(
+              p.rt,
+            ).activateKillSwitch()).state;
+          } on Object catch (e) {
+            pressed = e;
+          }
+        }());
+        return null;
+      };
+      first = p.wake();
+      await first;
+      await p._pending;
+
+      expect(pressed, CommandState.executed);
+      expect(p.killed, isTrue);
+      expect(p.kis.orderHits, hasLength(1));
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, hasLength(1), reason: '다음 날도 내지 않는다');
+      expect(p.holdings(), p.kis.holdings);
+    },
+    timeout: Timeout.none,
+  );
 
   group('🆕 R458 — 주문 앞 명령 확인에서 «주문 권한»을 모를 때(미결 643 · 644 ⓑ)', () {
     /// 진짜 명령 소비를 끼운 첫 주문날 09:09 의 폰.

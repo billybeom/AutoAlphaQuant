@@ -59,6 +59,10 @@ abstract final class SafetyLabels {
   /// 킬스위치를 읽지 못했다(원천 오류 — 꺼짐과 다르다).
   static const String killSwitchReadFailed = '킬스위치 상태를 읽지 못했습니다.';
 
+  /// 상태를 읽지 못했을 때의 발동 단추(🔴 비상 단추는 읽기에 매달리지 않는다 — 설계 13 §8 R465) · 켜졌는지는 말하지 않는다 ·
+  /// 읽히면 엔진 글자(`activateLabel`)로 돌아간다 — 글자는 엔진의 것과 같은 말.
+  static const String killSwitchActivateUnread = '킬스위치 켜기: 신규 주문을 바로 막습니다';
+
   /// 2번 감정 칸.
   static const String killEmotion = '감정';
 

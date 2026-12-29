@@ -70,6 +70,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show AlarmTrouble, JobCalendars;
 
+import '../engine/engine_boot.dart' show EngineBoot;
 import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
 import '../engine/ledger_files.dart';
@@ -328,6 +329,11 @@ class OperatorRuntime {
 
   /// 🆕 미결 244 ⓑ(R271 O5) — X5 원격 스탬프 대조 읽기(`ledger_stamp` · 없음 = 플랫폼 밖 → 스탬프 실행기 0).
   final LedgerStampReader? ledgerStampReader;
+
+  /// 🆕 R465(설계 13 §8 · 리뷰 6차 L1-01) — 기동 판정 직후(명령 소비 · 회차 앞): 화면 상태가 아직 없으면 먼저 세운다 — 앱이 새로 뜬 뒤
+  /// 첫 깨어남이 주문 회차여도 그동안 화면과 킬스위치가 있다.
+  /// 🔴 이미 서 있으면 그대로 둔다(바꾸는 것 = 깨어남 끝의 [onWake] 한 번) · push 0(올리기도 끝에서 한 번) · 온보딩 미완 = 없음 그대로.
+  void onBoot(EngineBoot boot) => view.value ??= operatorViewOf(boot, files);
 
   /// 깨어남 보고 → 화면 상태 → 🆕 E11l2c-2 읽기 모델 push 한 번(기다리지 않는다 · 겹침 0).
   void onWake(EngineWakeReport report) {

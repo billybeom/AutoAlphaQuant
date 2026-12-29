@@ -26,3 +26,4 @@ light / dark 두 벌을 찍고, 렌더 입력은 `packages/domain_contracts/fixt
 - 🆕 2026-12-24 글자를 쉬운 말로(계약 1.60.0 · 미결 420 · R399 · 글자만 · 키 · 순서 · 모양 그대로) — 안전 골든 다시 찍기(`golden:approved` 필요).
 - 🆕 2026-12-24 X1 새 폰의 «증권사 키» 링크(계약 1.61.0 · 미결 531 · R412) — `x1r_gap_violation` · `x1r_gate_biometric` 다시 찍기 + 새 `x1r_keys_missing`(`golden:approved` 필요) · 나머지 사진 그대로.
 - 🆕 2026-12-27 X2 안전 정지 확인(계약 1.65.0 · 미결 579 · R446) — `x2rr_recovery` 다시 찍기(머리 꼬리 한 문장) + 새 `x2rg_safety_stop`(`golden:approved` 필요) · 나머지 사진 그대로.
+- 🆕 2026-12-29 읽기에 실패해도 남는 비상 단추(설계 13 §8 R465) — 새 `ks_slot_kill_switch_read_failed` · `m51_kill_switch_read_failed` × light/dark = 4장(추가만 · 이미 있던 사진 그대로).

@@ -205,6 +205,15 @@ final Provider<RunbookRepository> shellRunbookRepositoryProvider =
 final Provider<ShellSlotBuilder?> shellOpsSlotBuilderProvider =
     Provider<ShellSlotBuilder?>((Ref ref) => null);
 
+// ── R465 — H-01 큰 상태 카드에서 낙폭 단계보다 먼저 할 말 ────────────────────
+
+/// 모든 주문이 막힌 까닭의 글자(없으면 null = 낙폭 단계만). 셸은 까닭을 모른다 — 안전 원본은 `ui_safety` 가 그린다(C-7).
+typedef ShellStatusLeadBuilder = Widget? Function(SafetyState safety);
+
+/// 기본 null = 이 말을 하지 않는다(뷰어 — 01 §8 693). 🔴 운영 앱은 반드시 잇는다(`operator_home_kill_card_test`).
+final Provider<ShellStatusLeadBuilder?> shellStatusLeadBuilderProvider =
+    Provider<ShellStatusLeadBuilder?>((Ref ref) => null);
+
 // ── R16b — B-01·B-02 injection providers ──────────────────────────────────
 
 final Provider<HandbookRepository?> shellHandbookRepositoryProvider =

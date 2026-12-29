@@ -17,6 +17,8 @@
 //    (`wakeFailed` · 원장이 열렸나 · 이번 판정이 말한 모드) — FGS 가 앞 문구를 지금 상태처럼 말하지 않게 · 알리기가 실패해도 던짐은 그대로.
 // 🆕 R437(01 §8 미결 583 ⓓ · 13 §8 R106 AK6) — 깨어남의 맨 끝(회차 · 상태 띄우기 뒤)에 확정 때 멈추지 못한 옛 모의 감시를 마저 멈춘다
 //    (실전 원장 · 감시가 있을 때만 · 다 멈춘 것을 한 번 확인하면 이 프로세스에서는 더 묻지 않는다 · 실패 = 다음 깨어남에 다시).
+// 🆕 R465(13 §8 · 리뷰 6차 L1-01) — 기동 판정 직후 한 번 알린다(`onBoot`) — 새 프로세스의 첫 깨어남이 주문 회차여도 화면이 그 앞에 선다 ·
+//    회차의 차례 · 횟수 · 결과는 그대로다(던져도 깨어남은 간다).
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -164,6 +166,7 @@ class OperatorEngine {
     this._ledgerRefused,
     this._wakeFailed,
     this._ledgerOpened,
+    this._onBoot,
     this._fgsClear,
     this._watchdog,
     this._operations,
@@ -195,6 +198,10 @@ class OperatorEngine {
 
   /// 🆕 미결 275(R299) — 이 깨어남이 원장을 다 열었을 때(있는 live 까지 · 없음 = 알림 0).
   final void Function()? _ledgerOpened;
+
+  /// 🆕 R465(L1-01) — 기동 판정이 나온 직후 · 명령 소비와 회차 **앞**에 한 번(화면 상태 먼저 세우기 · 모든 판정 · 던져도 깨어남은 그대로 ·
+  /// 없음 = 부름 0).
+  final void Function(EngineBoot boot)? _onBoot;
 
   /// 🆕 미결 275(R299) — 띄울 상태가 없을 때(한 번도 시작하지 않은 원장 — 없음 = 걷기 0).
   final Future<void> Function()? _fgsClear;
@@ -257,6 +264,8 @@ class OperatorEngine {
       inputs: _bootInputs,
     );
     _booted = true;
+    // 🆕 R465 — 화면 상태를 먼저 세운다(첫 회차가 도는 동안에도 킬스위치를 누를 수 있게) · 실패 = 끝의 [EngineWakeReport] 가 세운다.
+    await _quietly(() async => _onBoot?.call(boot));
     final EngineReady ready;
     switch (boot) {
       case EngineOnboardingIncomplete():

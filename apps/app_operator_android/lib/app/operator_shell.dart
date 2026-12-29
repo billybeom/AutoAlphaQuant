@@ -155,6 +155,7 @@ import 'package:ui_safety/ui_safety.dart'
         X1PlanWizardScreen,
         X1RecoveryRoute,
         X1RecoveryScreen,
+        killSwitchHomeLead,
         safetyActionsProvider,
         safetyBlockBoardRepositoryProvider,
         safetyHandoverRepositoryProvider,
@@ -1388,6 +1389,8 @@ List<Override> operatorShellOverrides(
   ),
   // 🆕 R182 — M8 운영 슬롯 빌더(셸 킬스위치 자리 = `ui_safety` 발동 버튼 · 켜짐 칩 — 위 R178 주입을 그대로 쓴다).
   shellOpsSlotBuilderProvider.overrideWithValue(operatorOpsSlot),
+  // 🆕 R465 — 홈 큰 카드 = 킬스위치가 켜져 있으면 그 글자가 먼저(글자 = `ui_safety` · 틀 = 셸).
+  shellStatusLeadBuilderProvider.overrideWithValue(killSwitchHomeLead),
   // 🆕 E11q-d1 — M8 런북 · 긴급 카드 · 핸드북(🔴 M4-12 ① 핸드북 override 의무 · ② 런북 주입 — 엔진 원고 번들).
   shellRunbookRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorRunbookProvider),

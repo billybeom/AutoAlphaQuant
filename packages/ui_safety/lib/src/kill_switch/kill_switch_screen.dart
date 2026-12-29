@@ -124,42 +124,48 @@ const EdgeInsetsDirectional _kSlotPadding = EdgeInsetsDirectional.only(end: 8);
 
 /// 🆕 R182 — 셸 킬스위치 자리(`OpsSlotIds.killSwitch` · 조립 앱 슬롯 빌더가 그린다 · 01 §34 K152).
 /// 꺼짐 = 발동 버튼(화면과 같은 위젯 · 확인 대화 0 · 접수증 = 스낵바) · 켜짐 = 상태 칩 → M5-1 화면 ·
-/// 읽는 중 · 읽기 실패 = 그리지 않음(실패 문장 = M5-1 화면 몫) · 🔴 잠김(운영 등급 생체)이어도 발동 버튼은 남는다.
+/// 읽는 중 = 그리지 않음 · 🔴 잠김(운영 등급 생체)이어도 발동 버튼은 남는다 · 🆕 R465 한 번도 읽지 못했어도(읽기 실패) 정해진
+/// 글자의 발동 버튼은 남는다(비상 버튼은 읽기에 매달리지 않는다 · 이미 켜져 있을 때 눌러도 켜진 시각은 그대로다 · 실패 문장 =
+/// M5-1 화면 몫).
 class KillSwitchSlot extends ConsumerWidget {
   /// 만든다.
   const KillSwitchSlot({super.key});
 
+  /// 발동 버튼 자리 — [label] = 엔진 글자(읽지 못했으면 정해진 글자).
+  Widget _activate(BuildContext context, String label) => Padding(
+    padding: _kSlotPadding,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _kSlotMaxWidth),
+      child: KillSwitchActivateButton(
+        label: label,
+        buttonKey: const Key('ks-slot-activate'),
+        compact: true,
+        // 성공 = 원장이 바뀌어 칩으로 바뀐다(버튼이 먼저 내려가도 접수증은 온다 — R319) · 거부 · 접수 실패 = 버튼이 남는다 ·
+        // 어느 쪽이든 접수증 글자를 스낵바로(자리가 화면에서 사라졌으면 그리지 않는다).
+        onReceipt: (CommandReceipt? r) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              key: const Key('ks-slot-receipt'),
+              content: Text(r?.stateLabel ?? SafetyLabels.submitNotAccepted),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final KillSwitchScreenVm? vm = ref.watch(_screenProvider).valueOrNull;
-    if (vm == null) return const SizedBox.shrink(key: Key('ks-slot-none'));
-    final String? activate = vm.activateLabel;
-    if (activate != null) {
-      return Padding(
-        padding: _kSlotPadding,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _kSlotMaxWidth),
-          child: KillSwitchActivateButton(
-            label: activate,
-            buttonKey: const Key('ks-slot-activate'),
-            compact: true,
-            // 성공 = 원장이 바뀌어 칩으로 바뀐다(버튼이 먼저 내려가도 접수증은 온다 — R319) · 거부 · 접수 실패 = 버튼이 남는다 ·
-            // 어느 쪽이든 접수증 글자를 스낵바로(자리가 화면에서 사라졌으면 그리지 않는다).
-            onReceipt: (CommandReceipt? r) {
-              if (!context.mounted) return;
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                SnackBar(
-                  key: const Key('ks-slot-receipt'),
-                  content: Text(
-                    r?.stateLabel ?? SafetyLabels.submitNotAccepted,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
+    final AsyncValue<KillSwitchScreenVm> data = ref.watch(_screenProvider);
+    final KillSwitchScreenVm? vm = data.valueOrNull;
+    if (vm == null) {
+      return data.hasError
+          ? _activate(context, SafetyLabels.killSwitchActivateUnread)
+          : const SizedBox.shrink(key: Key('ks-slot-none'));
     }
+    final String? activate = vm.activateLabel;
+    if (activate != null) return _activate(context, activate);
     final ColorScheme cs = Theme.of(context).colorScheme;
     return Padding(
       padding: _kSlotPadding,
@@ -418,6 +424,17 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
       const Text(SafetyLabels.submitNotAccepted, key: Key('m51-record-failed')),
   ];
 
+  /// 발동 결과(접수증 글자 원문 · 제출 자체 실패 = 정적 문장).
+  List<Widget> _activationLines() => <Widget>[
+    if (_activation != null)
+      Text(_activation!.stateLabel, key: const Key('m51-activate-receipt')),
+    if (_activationFailed)
+      const Text(
+        SafetyLabels.submitNotAccepted,
+        key: Key('m51-activate-failed'),
+      ),
+  ];
+
   Widget _form(KillActivationFormVm f, CommandApi? api) {
     final bool done =
         _record != null &&
@@ -483,20 +500,39 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
     final AsyncValue<KillSwitchScreenVm> data = ref.watch(_screenProvider);
     final CommandApi? api = ref.watch(safetyKillCommandApiProvider);
     final KillSwitchScreenVm? vm = data.valueOrNull;
+    final int releases = _releases;
     if (vm == null) {
-      return data.hasError
-          ? const Center(
-              child: Text(
+      if (!data.hasError) {
+        return const Center(
+          child: CircularProgressIndicator(key: Key('m51-loading')),
+        );
+      }
+      // 🔴 R465 — 상태를 못 읽어도 발동은 할 수 있다(인자 0). 켜졌는지는 말하지 않고 접수증 글자만 옮긴다.
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: <Widget>[
+              const Text(
                 SafetyLabels.killSwitchReadFailed,
                 key: Key('m51-read-failed'),
+                textAlign: TextAlign.center,
               ),
-            )
-          : const Center(
-              child: CircularProgressIndicator(key: Key('m51-loading')),
-            );
+              KillSwitchActivateButton(
+                label: SafetyLabels.killSwitchActivateUnread,
+                onStart: _onActivateStart,
+                onReceipt: (CommandReceipt? r) =>
+                    _onActivateReceipt(r, releases),
+              ),
+              ..._activationLines(),
+            ],
+          ),
+        ),
+      );
     }
     final ColorScheme cs = Theme.of(context).colorScheme;
-    final int releases = _releases;
     return ListView(
       key: const Key('m51-root'),
       controller: _scroll,
@@ -521,13 +557,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
               onReceipt: (CommandReceipt? r) => _onActivateReceipt(r, releases),
             ),
           ),
-        if (_activation != null)
-          Text(_activation!.stateLabel, key: const Key('m51-activate-receipt')),
-        if (_activationFailed)
-          const Text(
-            SafetyLabels.submitNotAccepted,
-            key: Key('m51-activate-failed'),
-          ),
+        ..._activationLines(),
         for (final String line in vm.pathLines)
           Text(line, key: Key('m51-path-${vm.pathLines.indexOf(line)}')),
         if (vm.cancelHeadline != null)
