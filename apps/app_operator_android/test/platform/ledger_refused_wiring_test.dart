@@ -470,6 +470,9 @@ void main() {
         rt.githubArchiveRepo?.path,
         '${root.path}/no_backup/settings/github_archive.json',
       );
+      // 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 핑 창구 = 체크 목록과 같은 바깥 감시 어댑터(없으면 첫 핑이 말없이 0 이 된다).
+      expect(rt.watchdogHeartbeat, isNotNull);
+      expect(identical(rt.watchdogHeartbeat, rt.watchdogRemote), isTrue);
       spoil(LedgerFile.sim);
       expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
     });

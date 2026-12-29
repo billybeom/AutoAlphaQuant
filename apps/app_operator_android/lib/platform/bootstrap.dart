@@ -815,13 +815,20 @@ Future<OperatorRuntime?> openOperatorRuntime({
     final GithubArchiveRepoFile githubRepo = GithubArchiveRepoFile(
       operatorGithubArchiveRepoPath(paths),
     );
+    // 🆕 R457(미결 663 ㉮) — 바깥 감시 어댑터 하나 = 체크 목록(R109)과 첫 핑 창구(키는 부를 때마다 금고에서 읽는다).
+    final HealthchecksClient watchdog = HealthchecksClient(
+      http.Client(),
+      AndroidSecretVault(),
+    );
     return OperatorRuntime(
       files: files,
       clock: clock,
       secure: SecureScreen(ops.setSecure),
       openExternal: ops.openExternalUrl,
       // 🆕 R109 — 감시 보드의 바깥 대조(읽기 키 = 금고 · 없으면 보드가 «읽지 못했습니다»).
-      watchdogRemote: HealthchecksClient(http.Client(), AndroidSecretVault()),
+      watchdogRemote: watchdog,
+      // 🆕 R457(미결 663 ㉮) — 실전 확정 직후 새 체크의 첫 핑(핑 키 = 금고 · 없으면 첫 핑 0 — 확정은 그대로).
+      watchdogHeartbeat: watchdog,
       // 🆕 R307 — o_10 연결 확인(붙여 넣은 키 → 체크 만들기 · 첫 신호 → 통과 = 금고) · o_09 시험 알림 왕복(저장된 키).
       healthchecksOnboarding: HealthchecksOnboarding(
         http.Client(),

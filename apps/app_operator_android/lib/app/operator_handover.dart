@@ -19,6 +19,8 @@
 //      🆕 R207 커밋 뒤 실전 잡 = 같은 «별칭 → 세트»(`liveAccountKeyOf`)의 KIS 계좌 브로커 · 실주문은 운영 리스(E11k) · dryRun 이 막는다.
 // 🔴 신뢰 시각 = 런타임 시계(E11k 전 = 모름 → 시작 · 확정 = `SIM_TO_AUTO_TRUSTED_TIME_UNAVAILABLE` 원문 · 우회 0 · K176).
 // 🆕 리뷰 3차 H1-2(설계 13 §8 R261) — 커밋 성공 뒤 엔진 깨어남 한 번을 기다린다(화면 상태 = 실전 원장 · 닫힌 모의 원장 = 비움).
+// 🆕 R457(01 §8 미결 663 ㉮ · 설계 13 §8 R106 AK8) — 커밋 성공 · 깨어남 뒤 새 실전 감시 체크에 첫 성공 핑 한 번씩(체크를 켠다 —
+//    어느 체크에 보내나 · 메모 = trading_runtime `firstPingChecksFor` · `firstPingNote`) · 🔴 실패해도 확정 결과 · 글은 그대로.
 
 import 'dart:async';
 
@@ -38,9 +40,12 @@ import 'package:core_engine/core_engine.dart'
         GoldenRecordView,
         HandoverSessionCodes,
         HandoverSessionRecord,
+        JobHeartbeat,
+        JobRunEntry,
         LeaseSnapshot,
         LiveAccountProbe,
         LiveCashReading,
+        PingStatus,
         SecretVault,
         SimLedgerFate,
         SimToAutoCommitCodes,
@@ -79,6 +84,7 @@ import 'package:data_sync/data_sync.dart'
         SimToAutoCommitOutcome,
         SqliteHandoverSessionStore,
         SqliteHandoverWizardSource,
+        SqliteJobRunLog,
         SqliteLeaseGate,
         SqliteSimLedgerFateStore,
         SqliteSimToAutoCommitStore,
@@ -101,7 +107,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show watchdogCheckSpecsFor;
+    show firstPingChecksFor, firstPingNote, watchdogCheckSpecsFor;
 
 import '../engine/kis_sessions.dart'
     show LiveAccountKey, kisCredentialsWithProduct, liveAccountKeyOf;
@@ -499,7 +505,44 @@ class OperatorHandover {
     // 🆕 R457(미결 638 ⓒ) — «확인하지 못했습니다»(커밋 콜백이 던짐)로 돌아와도 실제로는 적혔을 수 있다 → 똑같이 깨워 기동 판정이
     //    사실을 다시 읽게 한다(적혔으면 모의를 마저 닫고 화면 상태 = 실전 · 안 적혔으면 여느 깨어남과 같다 — 모의 그대로).
     if (r.committed || r.code == kSimToAutoCommitUnknown) await _rt.wakeNow();
+    // 🆕 R457(미결 663 ㉮) — 확정이 끝난 것을 알 때만 · 깨어남 뒤에(화면 상태를 실전으로 바꾸는 일을 핑이 늦추지 않게).
+    if (r.committed) await _firstPings(live!);
     return _done(id, r.committed ? null : r.code, r.headline);
+  }
+
+  /// 🆕 R457(01 §8 미결 663 ㉮ · 설계 13 §8 R106 AK8) — 실전 확정 직후 새 실전 감시 체크에 첫 성공 핑을 한 번씩 보낸다.
+  ///
+  /// 한 번도 못 받은 체크는 바깥이 알리지 않는다 — 이 핑이 체크를 켜서, 확정 뒤 그 잡이 한 번도 못 돌아도(폰이 꺼짐 · 엔진이 못 뜸) 첫
+  /// 예정 시각 + 유예에 바깥 알림이 온다. 어느 체크에 보내도 되는가(거짓 경보 0)와 메모 = trading_runtime(`kFirstPingJobs`).
+  /// 🔴 확정 결과를 바꾸지 않는다(던지지 않는다 · 결과 글에 보태지 않는다) — 창구 없음 · 실패 = 그 체크는 지금까지처럼 제 잡이 처음 돌 때
+  ///    켜진다. 첫 실패에서 그친다(같은 망 · 같은 키라 나머지도 같다 — 핑 하나가 다시 해 보기까지 30초 남짓 «확정»을 붙잡는다).
+  /// 🔴 그 잡이 실전에서 이미 돈 기록이 있으면 보내지 않는다(위 깨어남이 돌린 회차 — 제 핑이 이미 갔다 · 실패 핑을 성공으로 덮지 않는다).
+  /// 🔴 옛(모의) 체크에는 보내지 않는다 — 이름을 실전 × 자동 매매 축으로만 짓는다.
+  Future<void> _firstPings(Database live) async {
+    final JobHeartbeat? beat = _rt.watchdogHeartbeat;
+    if (beat == null) return;
+    try {
+      final SqliteJobRunLog runs = SqliteJobRunLog(live);
+      // 잡 → 체크 이름(잡 표 순).
+      final Map<String, String> checks = firstPingChecksFor(
+        RunMode.live,
+        OperatingMode.autoTrade,
+      );
+      for (final MapEntry<String, String> c in checks.entries) {
+        if (runs
+            .entriesOf(c.key)
+            .any((JobRunEntry e) => e.checkName == c.value)) {
+          continue;
+        }
+        await beat.ping(
+          c.value,
+          PingStatus.success,
+          note: firstPingNote(_rt.clock.nowUtc()),
+        );
+      }
+    } on Object {
+      // 첫 핑 실패 = 확정은 그대로 — 못 켠 체크는 제 잡이 처음 돌 때 켜진다.
+    }
   }
 
   /// 🆕 R202(207 ⓖ) — 대응표 계좌마다 실전 조회(별칭 → 세트 · 연금저축 = 🔵 R387 제 세트 · 상품코드 22 · 같은 앱키 = 같은 토큰 저장소 — 1분 1회 발급) ·
