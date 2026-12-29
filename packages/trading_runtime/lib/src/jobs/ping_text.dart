@@ -42,6 +42,10 @@ abstract final class PingText {
 
   /// 잔고 대조 — 못 읽은 계좌가 있음.
   static const String reconUnavailable = '잔고를 읽지 못한 계좌가 있어 대조를 마치지 못했습니다.';
+
+  /// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 감시 체크를 켜는 첫 신호(작업이 돈 것이 아니다 — 그렇게 읽히지 않게 적는다).
+  static const String firstPing =
+      '실전으로 옮긴 직후 감시를 켜려고 보낸 첫 신호입니다. 이 작업은 실전에서 아직 실행되지 않았습니다.';
 }
 
 final RegExp _hangul = RegExp('[가-힣]');
@@ -77,3 +81,7 @@ String pingStamped(DateTime startUtc, String text) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '[${k.month}월 ${k.day}일 ${two(k.hour)}:${two(k.minute)}] $text';
 }
+
+/// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 신호의 메모([sentUtc] = 보낸 때 · 다른 메모와 같은 꼴).
+String firstPingNote(DateTime sentUtc) =>
+    pingStamped(sentUtc, PingText.firstPing);

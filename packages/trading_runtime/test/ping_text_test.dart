@@ -48,6 +48,14 @@ void main() {
     expect(long, endsWith('…'));
   });
 
+  test('🆕 R457(미결 663 ㉮) — 첫 신호 메모 = 보낸 때 + «아직 실행 전»(작업이 끝났다는 글이 아니다)', () {
+    expect(
+      firstPingNote(DateTime.utc(2027, 1, 25, 5)),
+      '[1월 25일 14:00] 실전으로 옮긴 직후 감시를 켜려고 보낸 첫 신호입니다. 이 작업은 실전에서 아직 실행되지 않았습니다.',
+    );
+    expect(PingText.firstPing, isNot(contains('마쳤')));
+  });
+
   test('실패 메모 = 한 문장 + 줄 바꿔 이유', () {
     expect(
       pingFailureText(PingText.failed, StateError('시세를 받지 못했습니다.')),

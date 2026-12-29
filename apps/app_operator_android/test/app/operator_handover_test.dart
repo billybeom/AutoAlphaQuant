@@ -22,6 +22,8 @@ import 'package:app_operator_android/engine/job_runners.dart'
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operator_engine.dart'
     show EngineWakeReport;
+import 'package:app_operator_android/engine/wake_plan.dart'
+    show WakePlan, planWake;
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:broker_gateway/broker_gateway.dart'
     show
@@ -40,6 +42,7 @@ import 'package:core_engine/core_engine.dart'
         DailyQuoteFeed,
         HandoverSessionCodes,
         HandoverWizardTexts,
+        JobHeartbeat,
         JobRunEntry,
         JobRunStatus,
         LiveCredentialTexts,
@@ -50,10 +53,13 @@ import 'package:core_engine/core_engine.dart'
         P0sHumanInputs,
         P0sOpsConfig,
         P0sStrategyIds,
+        PingStatus,
         PriceAdjust,
         QuoteFeedDown,
         QuoteFetch,
         QuoteKind,
+        RemoteCheck,
+        RemoteCheckStatus,
         RuleChangeType,
         SecretId,
         SimToAutoCodes,
@@ -61,6 +67,7 @@ import 'package:core_engine/core_engine.dart'
         TaxAccountType,
         TierBCard,
         TrustedClock,
+        WatchdogCheckSpec,
         WatchdogRemote,
         kHandoverCancelledHeadline,
         kNoApprovedConfig,
@@ -97,7 +104,18 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show JobCalendars, JobRun, JobStatus, jobSpecOf, occurrenceOn;
+    show
+        JobCalendars,
+        JobOccurrence,
+        JobRun,
+        JobSpec,
+        JobStatus,
+        firstPingNote,
+        jobSpecOf,
+        kFirstPingJobs,
+        nextOccurrence,
+        occurrenceOn,
+        watchdogCheckSpecsFor;
 
 import '../engine/support.dart';
 import 'handover_screen.dart';
@@ -123,6 +141,27 @@ class _Trusted implements TrustedClock {
   DateTime? at;
   @override
   DateTime? trustedNowUtc() => at;
+}
+
+/// 🆕 R457(미결 663 ㉮) — [failFrom] 번째 핑부터 던지는 핑 창구(망 끊김 · 키 없음 흉내) · [sent] = 받은 슬러그 · [attempts] = 불린 횟수.
+class _FailingHeartbeat implements JobHeartbeat {
+  _FailingHeartbeat({required this.failFrom});
+
+  final int failFrom;
+  final List<String> sent = <String>[];
+  int attempts = 0;
+
+  @override
+  Future<void> ping(
+    String check,
+    PingStatus status, {
+    String? note,
+    String? rid,
+  }) async {
+    attempts++;
+    if (attempts >= failFrom) throw StateError('핑 실패(시험)');
+    sent.add(check);
+  }
 }
 
 /// 한국 시각 → UTC.
@@ -339,6 +378,7 @@ void main() {
     String? device = 'dev-1',
     MemorySecretVault? vault,
     WatchdogRemote? remote,
+    JobHeartbeat? heartbeat,
     P0sHumanDecision? human,
   }) {
     final OperatorRuntime r = OperatorRuntime(
@@ -349,6 +389,7 @@ void main() {
       deviceId: device,
       vault: vault,
       watchdogRemote: remote,
+      watchdogHeartbeat: heartbeat,
       biometricSign: noBio ? null : (bio ?? (_) async => BiometricOutcome.ok),
       liveObservation: observation
           ? LiveObservationConfig(requiredTradingDays: 2)
@@ -944,10 +985,12 @@ void main() {
       bool approve = true,
       bool withRemote = true,
       bool show = true,
+      JobHeartbeat? heartbeat,
     }) async {
       final OperatorRuntime r = rt(
         vault: vault,
         remote: withRemote ? remote : null,
+        heartbeat: heartbeat,
         human: P0sHumanDecision(
           inputs: inputs,
           accountLabels: const <String, String>{
@@ -1388,6 +1431,36 @@ void main() {
         expect(rows(files.sim, "axis = 'CLOSE'"), 0);
         expect(identical(r.view.value?.db, files.sim), isTrue);
       });
+
+      test('🆕 R457(미결 663 ㉮) — «확인하지 못했습니다»(커밋 콜백이 던짐)로 돌아오면 첫 핑 0 — 확정이 끝난 것을 알 때만 켠다', () async {
+        final RecordingHeartbeat beat = RecordingHeartbeat();
+        final (OperatorRuntime r, _, String sid) = await openedRt(
+          heartbeat: beat,
+        );
+        bool committing = false;
+        final OperatorHandover h = OperatorHandover(
+          r,
+          goldenPassed: () => true,
+          liveKeysVerified: () => true,
+          clientOf: (KisCredentials c, KisTokenStore t) {
+            if (committing && place.existsSync()) place.deleteSync();
+            return client(c, t);
+          },
+        );
+        await openHandoverScreen(r, h);
+        committing = true;
+        final ActionResult c = await h.run(
+          SettingsActionId.handoverCommit,
+          <String, String>{'handover_session_id': sid},
+        );
+        expect(c.reasonCode, kSimToAutoCommitUnknown);
+        // 새 체크는 만들어졌지만(준비 단계) 한 번도 못 받은 채로 둔다.
+        expect(
+          remote.calls.where((String x) => x.startsWith('ensure:live-auto-')),
+          hasLength(8),
+        );
+        expect(beat.pings, isEmpty);
+      });
     });
 
     test('🆕 R261 — 커밋 거부 = 깨어남 0 · 화면 상태 그대로(모의 원장 · 닫히지 않음)', () async {
@@ -1555,6 +1628,243 @@ void main() {
       expect(r.reasonCode, kSimToAutoWatchdogPrepareFailed);
       expect(liveRuns(), 0);
       expect(calls, 0, reason: '오케스트레이터가 커밋하지 않았다 = 전이 아님');
+    });
+
+    group('🔴 🆕 R457(미결 663 ㉮) — 확정 직후 새 실전 감시 체크에 첫 핑', () {
+      Future<ActionResult> commit(OperatorHandover h, String sid) => h.run(
+        SettingsActionId.handoverCommit,
+        <String, String>{'handover_session_id': sid},
+      );
+
+      /// 새 실전 체크의 스펙(잡 표 차례 — 확정이 만드는 것과 같은 목록).
+      List<String> liveSpecSlugs() => <String>[
+        for (final WatchdogCheckSpec s in watchdogCheckSpecsFor(
+          RunMode.live,
+          OperatingMode.autoTrade,
+        ))
+          s.slug,
+      ];
+
+      /// 모의 운영 중 켜져 있던 옛 체크(잡 여덟 · 엔진 생존) — 확정이 멈춘다.
+      void seedSimChecks() {
+        for (final String job in <String>[...kFirstPingJobs, 'engine_alive']) {
+          remote.store['sim-auto-$job'] = RemoteCheck(
+            slug: 'sim-auto-$job',
+            status: RemoteCheckStatus.up,
+          );
+        }
+      }
+
+      test(
+        '확정 성공 = 고른 새 슬러그마다 성공 핑 정확히 1(깨어남 뒤) · 옛(sim-auto-) 체크 = 0 · 결과 글 그대로',
+        () async {
+          seedSimChecks();
+          final RecordingHeartbeat beat = RecordingHeartbeat();
+          final (OperatorRuntime r, OperatorHandover h, String sid) =
+              await openedRt(heartbeat: beat);
+          int pingsAtWake = -1;
+          r.attachWake(() async {
+            pingsAtWake = beat.pings.length;
+            r.onWake(
+              EngineWakeReport(boot: await bootEngine(files, clock: clock)),
+            );
+          });
+          final ActionResult c = await commit(h, sid);
+          expect(
+            (c.reasonCode, c.level),
+            (null, UiLevel.ok),
+            reason: c.headline,
+          );
+          expect(liveRuns(), 1);
+          // 🔴 슬러그마다 정확히 한 번(잡 표 차례) — 고른 잡 = 새 실전 체크 여덟 전부.
+          final List<String> pinged = <String>[
+            for (final Ping p in beat.pings) p.check,
+          ];
+          expect(pinged, liveSpecSlugs());
+          expect(pinged, hasLength(8));
+          expect(pinged.toSet(), <String>{
+            for (final String job in kFirstPingJobs) 'live-auto-$job',
+          });
+          for (final Ping p in beat.pings) {
+            // 메모 = 보낸 때 + «아직 실행 전»(비우지 않는다 — 바깥 알림에 그대로 실린다) · rid 없음(잡 실행이 아니다).
+            expect(
+              (p.status, p.note, p.rid),
+              (PingStatus.success, firstPingNote(clock.now), null),
+              reason: p.check,
+            );
+          }
+          // 🔴 옛(모의) 체크 = 멈췄고 핑 0 · 시험 체크 · 엔진 생존 · 월말 잡 같은 다른 슬러그도 0.
+          expect(pinged.where((String s) => s.startsWith('sim-')), isEmpty);
+          for (final String job in kFirstPingJobs) {
+            expect(
+              remote.store['sim-auto-$job']!.status,
+              RemoteCheckStatus.paused,
+              reason: job,
+            );
+          }
+          // 화면 상태를 실전으로 바꾸는 깨어남이 먼저다(핑이 늦어도 화면은 이미 실전).
+          expect(pingsAtWake, 0);
+          expect(r.view.value!.flags.runMode, RunMode.live);
+          // 결과 글 = 엔진 글 그대로(핑 이야기를 보태지 않는다).
+          expect(
+            c.headline,
+            simToAutoCommitHeadline(
+              null,
+              cash: const <String, int>{'general': 1000000, 'pension': 1000000},
+            ),
+          );
+        },
+      );
+
+      test('🔴 핑이 던져도 확정 결과는 그대로 성공 · 첫 실패 뒤 나머지는 보내지 않는다(기다림만 는다)', () async {
+        // 셋째 핑부터 던진다 — 앞 둘은 켜졌고, 셋째에서 멈춘다.
+        final _FailingHeartbeat beat = _FailingHeartbeat(failFrom: 3);
+        final (OperatorRuntime r, OperatorHandover h, String sid) =
+            await openedRt(heartbeat: beat);
+        int wakes = 0;
+        r.attachWake(() async {
+          wakes++;
+          r.onWake(
+            EngineWakeReport(boot: await bootEngine(files, clock: clock)),
+          );
+        });
+        final ActionResult c = await commit(h, sid);
+        expect(
+          (c.reasonCode, c.level, c.handoffRoute),
+          (null, UiLevel.ok, AppRoutes.settingsOperations),
+          reason: c.headline,
+        );
+        expect(
+          c.headline,
+          simToAutoCommitHeadline(
+            null,
+            cash: const <String, int>{'general': 1000000, 'pension': 1000000},
+          ),
+        );
+        // 확정은 끝까지 갔다 — 실전 모드 행 · 모의 CLOSE · 깨어남 한 번 · 화면 = 실전.
+        expect(liveRuns(), 1);
+        expect(
+          files.sim
+              .select(
+                "SELECT COUNT(*) AS n FROM mode_transition WHERE axis = 'CLOSE'",
+              )
+              .first['n'],
+          1,
+        );
+        expect(wakes, 1);
+        expect(r.view.value!.flags.runMode, RunMode.live);
+        expect(beat.sent, liveSpecSlugs().take(2).toList());
+        expect(beat.attempts, 3, reason: '실패한 뒤로는 부르지 않는다');
+      });
+
+      test('🔴 첫 핑부터 던져도(키 없음 · 망 끊김) 확정 결과는 그대로 성공', () async {
+        final _FailingHeartbeat beat = _FailingHeartbeat(failFrom: 1);
+        final (_, OperatorHandover h, String sid) = await openedRt(
+          heartbeat: beat,
+        );
+        final ActionResult c = await commit(h, sid);
+        expect((c.reasonCode, c.level), (null, UiLevel.ok), reason: c.headline);
+        expect(liveRuns(), 1);
+        expect(beat.sent, isEmpty);
+        expect(beat.attempts, 1);
+      });
+
+      test(
+        '🔴 깨어남이 이미 돌린 잡(실전 실행 기록이 있다)에는 보내지 않는다 — 제 핑이 갔고, 실패 핑을 성공으로 덮지 않는다',
+        () async {
+          final RecordingHeartbeat beat = RecordingHeartbeat();
+          final (OperatorRuntime r, OperatorHandover h, String sid) =
+              await openedRt(heartbeat: beat);
+          // 확정이 15:45 직전이었다고 하자 — 확정 뒤 깨어남이 «체결 확인» 회차를 돌렸고 실패했다.
+          r.attachWake(() async {
+            await SqliteJobRunLog(files.liveIfExists()!).record(
+              JobRunEntry(
+                rid: 'live-auto-kr_order_close-2027-01-08-FAILED',
+                checkName: 'live-auto-kr_order_close',
+                sessionDay: TradeDate('2027-01-08'),
+                startedAtUtc: clock.now,
+                finishedAtUtc: clock.now,
+                status: JobRunStatus.failed,
+              ),
+            );
+            r.onWake(
+              EngineWakeReport(boot: await bootEngine(files, clock: clock)),
+            );
+          });
+          final ActionResult c = await commit(h, sid);
+          expect(c.reasonCode, isNull, reason: c.headline);
+          final List<String> pinged = <String>[
+            for (final Ping p in beat.pings) p.check,
+          ];
+          expect(pinged, isNot(contains('live-auto-kr_order_close')));
+          expect(pinged, hasLength(7));
+          expect(
+            pinged,
+            liveSpecSlugs()
+                .where((String s) => s != 'live-auto-kr_order_close')
+                .toList(),
+          );
+        },
+      );
+
+      test('🔴 확정이 거절이면 핑 0 — 관문 거부(실전 계좌에 보유)', () async {
+        holdings = 1;
+        final RecordingHeartbeat beat = RecordingHeartbeat();
+        final (_, OperatorHandover h, String sid) = await openedRt(
+          heartbeat: beat,
+        );
+        final ActionResult c = await commit(h, sid);
+        expect(c.reasonCode, SimToAutoCommitCodes.holdingsNotZero);
+        expect(liveRuns(), 0);
+        expect(beat.pings, isEmpty);
+      });
+
+      test('🔴 확정이 실패면 핑 0 — 바깥 감시 준비 실패(커밋 0)', () async {
+        remote.failOn[('ensure', '*')] = Exception('down');
+        final RecordingHeartbeat beat = RecordingHeartbeat();
+        final (_, OperatorHandover h, String sid) = await openedRt(
+          heartbeat: beat,
+        );
+        final ActionResult c = await commit(h, sid);
+        expect(c.reasonCode, kSimToAutoWatchdogPrepareFailed);
+        expect(liveRuns(), 0);
+        expect(beat.pings, isEmpty);
+      });
+
+      test(
+        '🔴 거짓 경보 0 — 첫 핑 뒤 바깥이 기다리는 첫 예정 시각은 실전 엔진도 돌리는 회차다(확정 시각을 바꿔 가며)',
+        () {
+          final JobCalendars cals = calendars();
+          // 01-25(월) 14:00 = 절차서의 확정 시각 · 15:44 = 마감 확인 1분 앞 · 01-22(금) 21:00 = 주말 앞 · 01-23(토) 10:00 = 주말.
+          for (final DateTime committed in <DateTime>[
+            _k('2027-01-25', 14),
+            _k('2027-01-25', 15, 44),
+            _k('2027-01-22', 21),
+            _k('2027-01-23', 10),
+          ]) {
+            // 첫 핑은 커밋보다 뒤에 간다(마감 · 옛 체크 멈춤 · 깨어남 다음).
+            final DateTime pinged = committed.add(const Duration(seconds: 5));
+            for (final String job in kFirstPingJobs) {
+              final JobSpec spec = jobSpecOf(job);
+              // 바깥(cron = 잡 표의 발화 날 · 시각)이 핑 뒤 처음 기다리는 회차.
+              final JobOccurrence first = nextOccurrence(spec, cals, pinged);
+              // 그 예정 시각에 깨어난 실전 엔진(회차 하한 = 실전 커밋 시각 · 실전 원장에 돈 기록 0)의 그 잡 계획.
+              final WakePlan plan = planWake(
+                nowUtc: first.scheduledUtc,
+                cals: cals,
+                specs: <JobSpec>[spec],
+                doneSessions: (String job, TradeDate from) =>
+                    const <TradeDate>[],
+                notBeforeUtc: committed,
+              );
+              final String why =
+                  '$job · 확정 ${_iso(committed)} · 바깥이 기다리는 첫 예정 $first';
+              expect(plan.runNow, <JobOccurrence>[first], reason: why);
+              expect(plan.missed, isEmpty, reason: why);
+            }
+          }
+        },
+      );
     });
 
     group('🔴 🆕 R441(미결 603) — 확정 앞에 계좌별 예수금(D+2)', () {

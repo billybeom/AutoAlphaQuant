@@ -57,10 +57,12 @@ import 'package:core_engine/core_engine.dart'
         DepositAccountAmount,
         DepositPlanSnapshot,
         ExchangeCalendar,
+        JobHeartbeat,
         LeaseVerdict,
         LiveObservationConfig,
         Market,
         OperationsConfig,
+        PingStatus,
         PlanInputs,
         PriceAdjust,
         QuoteBar,
@@ -68,6 +70,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         SimToAutoCodes,
         TrustedClock,
+        WatchdogCheckSpec,
         depositAccountSplit,
         frozenExchangeCalendar,
         kReconRecheckDelay,
@@ -96,7 +99,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
 import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'package:trading_runtime/trading_runtime.dart'
-    show JobCalendars, JobRun, JobStatus;
+    show JobCalendars, JobRun, JobStatus, firstPingNote, watchdogCheckSpecsFor;
 
 import '../app/handover_screen.dart';
 import 'support.dart';
@@ -109,6 +112,57 @@ class _Trusted implements TrustedClock {
   final Clock clock;
   @override
   DateTime? trustedNowUtc() => clock.nowUtc();
+}
+
+/// 🆕 R457(미결 663 ㉮) — 바깥 감시가 받은 신호 하나(받은 때 = 가짜 시계).
+typedef _Signal = ({
+  DateTime at,
+  String check,
+  PingStatus status,
+  String? note,
+});
+
+/// 🆕 R457(미결 663 ㉮) — 받은 때를 함께 적는 핑 기록기(엔진의 잡 핑 · 확정 직후 첫 핑이 같은 곳으로 온다 — 앱과 같다).
+class _Beat implements JobHeartbeat {
+  _Beat(this._clock);
+  final FakeClock _clock;
+  final List<_Signal> got = <_Signal>[];
+
+  @override
+  Future<void> ping(
+    String check,
+    PingStatus status, {
+    String? note,
+    String? rid,
+  }) async =>
+      got.add((at: _clock.now, check: check, status: status, note: note));
+}
+
+/// 🆕 R457(미결 663 ㉮) — 바깥 감시가 세는 cron(`분 시 * * 요일-요일` · KST)의 [afterUtc] 뒤 첫 시각.
+/// 🔴 잡 표의 발화 계산을 쓰지 않고 cron 글자만으로 따로 센다(엔진이 도는 날과 바깥이 기다리는 날이 같은지를 보려는 것이라서).
+DateTime _cronNext(String cron, DateTime afterUtc) {
+  final List<String> f = cron.split(' ');
+  if (f.length != 5 || f[2] != '*' || f[3] != '*') {
+    throw ArgumentError.value(cron, 'cron');
+  }
+  final List<int> days = f[4].split('-').map(int.parse).toList();
+  // KST 벽시계를 UTC 칸에 담아 센다.
+  final DateTime k = afterUtc.toUtc().add(const Duration(hours: 9));
+  for (int i = 0; i < 8; i++) {
+    final DateTime d = DateTime.utc(
+      k.year,
+      k.month,
+      k.day + i,
+      int.parse(f[1]),
+      int.parse(f[0]),
+    );
+    // cron 요일 = 일 0 · 월 1 … 토 6.
+    final int w = d.weekday % 7;
+    if (w >= days.first && w <= days.last && d.isAfter(k)) {
+      return d.subtract(const Duration(hours: 9));
+    }
+  }
+  throw StateError('cron $cron: 8일 안에 예정이 없다');
 }
 
 /// 🆕 R458 — 서버의 명령함(뷰어가 보낸 명령 — [rows] 그대로 · 당김마다 센다).
@@ -666,6 +720,7 @@ class _Phone {
       humanDecision: human,
       vault: vault,
       watchdogRemote: FakeWatchdogRemote(),
+      watchdogHeartbeat: heart, // 🆕 R457(미결 663 ㉮) — 앱과 같다(엔진의 잡 핑과 같은 바깥 감시).
       biometricSign: (_) async => BiometricOutcome.ok,
       liveObservation: LiveObservationConfig(requiredTradingDays: 2),
       operations: operations,
@@ -750,7 +805,7 @@ class _Phone {
   late final OperatorEngine engine;
   final JobCalendars cals = calendars();
   late final WakeRetry retry = WakeRetry(cals);
-  final RecordingHeartbeat heart = RecordingHeartbeat();
+  late final _Beat heart = _Beat(clock);
   final List<_Ran> ran = <_Ran>[];
   Future<void>? _pending;
   bool _closed = false;
@@ -1424,6 +1479,66 @@ void main() {
     expect((await p.promote()).reasonCode, isNull);
     expect(p.modes(), <String>['RUN_MODE DRY_RUN', 'EXEC_POLICY EXECUTE']);
     expect(p.kis.orderHits, isEmpty);
+  }, timeout: Timeout.none);
+
+  test('🔴 🆕 R457(미결 663 ㉮) — 확정 직후 첫 핑으로 켠 체크 여덟: 관찰 이틀 내내 예정 + 유예 안에 엔진의 신호가 빠짐없이 온다(거짓 경보 0)', () async {
+    final (:_Phone phone, :ActionResult commit, early: _) = await observed();
+    expect(commit.reasonCode, isNull, reason: commit.headline);
+    final DateTime committed = kst(2027, 1, 27, 17, 0);
+    final DateTime end = kst(2027, 1, 29, 16, 0);
+    final List<WatchdogCheckSpec> specs = watchdogCheckSpecsFor(
+      RunMode.live,
+      OperatingMode.autoTrade,
+    );
+    expect(specs, hasLength(8));
+    for (final WatchdogCheckSpec spec in specs) {
+      // 바깥이 «왔다»로 세는 신호 = 시작 신호를 뺀 것.
+      final List<_Signal> got = phone.heart.got
+          .where(
+            (_Signal p) => p.check == spec.slug && p.status != PingStatus.start,
+          )
+          .toList();
+      // 첫 신호 = 확정 직후의 첫 핑 — 정확히 한 번 · 성공.
+      final String note = firstPingNote(committed);
+      expect(
+        (got.first.at, got.first.status, got.first.note),
+        (committed, PingStatus.success, note),
+        reason: spec.slug,
+      );
+      expect(
+        got.where((_Signal p) => p.note == note),
+        hasLength(1),
+        reason: spec.slug,
+      );
+      // 그 뒤로 엔진의 신호가 왔고(첫 핑만 받고 끝난 체크 0) 실패 신호는 없다.
+      expect(got.length, greaterThan(1), reason: spec.slug);
+      expect(
+        got.where((_Signal p) => p.status == PingStatus.fail),
+        isEmpty,
+        reason: spec.slug,
+      );
+      // 🔴 바깥의 판정 그대로 — 마지막 신호 뒤 첫 예정 시각 + 유예가 지나도록 다음 신호가 없으면 down.
+      for (int i = 0; i < got.length; i++) {
+        final DateTime due = _cronNext(spec.cron!, got[i].at).add(spec.grace);
+        final DateTime next = i + 1 < got.length ? got[i + 1].at : end;
+        expect(
+          next.isAfter(due),
+          isFalse,
+          reason:
+              '${spec.slug}: ${got[i].at.toIso8601String()} 신호 뒤 '
+              '${due.toIso8601String()} 까지 다음 신호가 없다',
+        );
+      }
+    }
+    // 옛(모의) 체크에는 첫 핑이 가지 않았다.
+    expect(
+      phone.heart.got.where(
+        (_Signal p) =>
+            p.note == firstPingNote(committed) &&
+            !p.check.startsWith('live-auto-'),
+      ),
+      isEmpty,
+    );
   }, timeout: Timeout.none);
 
   test(

@@ -76,4 +76,57 @@ void main() {
       'sim-advisory-x',
     );
   });
+
+  group('🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 핑을 보낼 체크', () {
+    test('실전 감시 스펙 여덟 그대로(잡 → 체크 이름 · 잡 표 순) · 축 = 접두만 바뀐다', () {
+      final Map<String, String> live = firstPingChecksFor(
+        RunMode.live,
+        OperatingMode.autoTrade,
+      );
+      expect(live.values, <String>[
+        'live-auto-daily_reconcile',
+        'live-auto-kr_order',
+        'live-auto-kr_order_close',
+        'live-auto-daily_data',
+        'live-auto-daily_signal',
+        'live-auto-equity_snapshot',
+        'live-auto-seasonal_a',
+        'live-auto-us_data',
+      ]);
+      for (final MapEntry<String, String> e in live.entries) {
+        expect(e.value, 'live-auto-${e.key}');
+      }
+      expect(
+        firstPingChecksFor(RunMode.simBroker, OperatingMode.advisory),
+        containsPair('daily_reconcile', 'sim-advisory-daily_reconcile'),
+      );
+    });
+
+    test('🔴 감시 스펙에 잡이 늘면 여기서 멈춘다 — 첫 핑을 보낼지(예정마다 빠짐없이 핑이 가는 잡인가) 정한 뒤 목록에 넣거나 이 시험에 뺀 까닭을 적는다', () {
+      final List<String> specs = <String>[
+        for (final WatchdogCheckSpec s in watchdogCheckSpecsFor(
+          RunMode.live,
+          OperatingMode.autoTrade,
+        ))
+          s.slug,
+      ];
+      expect(
+        firstPingChecksFor(RunMode.live, OperatingMode.autoTrade).values,
+        specs,
+      );
+      // 예정마다 핑이 오지 않는 것 = 켜면 거짓 경보 — 월 1회 잡 · 핑 코드가 없는 엔진 생존 · 늘 멈춰 두는 시험 체크.
+      for (final String never in <String>[
+        'monthly_rebalance',
+        'engine_alive',
+        'onboarding_test',
+      ]) {
+        expect(kFirstPingJobs.contains(never), isFalse, reason: never);
+      }
+      // 목록의 잡은 모두 잡 표에 있고 cron 으로 쓸 수 있다(오타 · 월말 잡 = 여기서 던진다).
+      for (final String job in kFirstPingJobs) {
+        expect(() => watchdogCronOf(jobSpecOf(job)), returnsNormally);
+      }
+      expect(kFirstPingJobs, hasLength(8));
+    });
+  });
 }

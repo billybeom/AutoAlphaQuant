@@ -82,6 +82,8 @@ export 'src/jobs/operations_jobs.dart'
         operationsNextJobTextOf,
         operationsScheduleTextOf,
         operationsWhenText;
+// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 신호의 메모(다른 신호 메모는 잡 규약 안에서만 쓴다).
+export 'src/jobs/ping_text.dart' show firstPingNote;
 export 'src/jobs/watchdog_board.dart'
     show
         RemoteAuditFinding,
@@ -104,5 +106,11 @@ export 'src/jobs/watchdog_rows.dart'
         occurrenceRecordOf,
         watchdogBoardInputsFor;
 // 🆕 E15f4b1 — 잡 표 → 감시 체크 생성 꼴(설계 13 §8 R105 AJ5).
+// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 핑을 보낼 체크(`firstPingChecksFor` · `kFirstPingJobs`).
 export 'src/jobs/watchdog_specs.dart'
-    show kWatchdogSpecExcluded, watchdogCheckSpecsFor, watchdogCronOf;
+    show
+        firstPingChecksFor,
+        kFirstPingJobs,
+        kWatchdogSpecExcluded,
+        watchdogCheckSpecsFor,
+        watchdogCronOf;

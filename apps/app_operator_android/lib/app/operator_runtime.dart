@@ -15,6 +15,7 @@ import 'package:core_engine/core_engine.dart'
         BiometricOutcome,
         DeviceRiskFacts,
         ExchangeCalendar,
+        JobHeartbeat,
         LiveObservationConfig,
         Market,
         OperationsConfig,
@@ -101,6 +102,7 @@ class OperatorRuntime {
     Future<bool> Function(String url)? openExternal,
     JobCalendars? calendars,
     this.watchdogRemote,
+    this.watchdogHeartbeat,
     SecretHandoff? secrets,
     ClipboardJanitor? clipboard,
     this.vault,
@@ -178,6 +180,10 @@ class OperatorRuntime {
 
   /// 🆕 R109 — 바깥 감시 체크 목록(없음 = 보드가 «바깥을 읽지 못했습니다»).
   final WatchdogRemote? watchdogRemote;
+
+  /// 🆕 R457(01 §8 미결 663 ㉮ · 설계 13 §8 R106 AK8) — 바깥 감시에 신호를 보내는 창구(실전 확정 직후 새 체크의 첫 핑 · 엔진의 잡 핑과 같은
+  /// 포트 · 없음 = 첫 핑 0 — 확정은 그대로).
+  final JobHeartbeat? watchdogHeartbeat;
 
   static Future<void> _noSecure(bool on) async {}
   static Future<bool> _noExternal(String url) async => false;
