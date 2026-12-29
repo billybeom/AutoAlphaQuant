@@ -12,6 +12,7 @@ import 'package:app_operator_android/app/operator_command_api.dart';
 import 'package:app_operator_android/app/operator_handover.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_settings_actions.dart';
+import 'package:app_operator_android/app/operator_settings_repository.dart';
 import 'package:app_operator_android/app/operator_view.dart';
 import 'package:app_operator_android/engine/data_job_runners.dart'
     show JobParts;
@@ -30,6 +31,7 @@ import 'package:broker_gateway/broker_gateway.dart'
         KisRateGate,
         KisRestClient,
         KisTokenStore,
+        MemoryKisTokenStore,
         deleteKisCredentials,
         storeKisCredentials;
 import 'package:core_engine/core_engine.dart'
@@ -40,6 +42,7 @@ import 'package:core_engine/core_engine.dart'
         HandoverWizardTexts,
         JobRunEntry,
         JobRunStatus,
+        LiveCredentialTexts,
         LiveObservationConfig,
         LiveObservationReport,
         Market,
@@ -52,6 +55,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteFetch,
         QuoteKind,
         RuleChangeType,
+        SecretId,
         SimToAutoCodes,
         SimToAutoCommitCodes,
         TaxAccountType,
@@ -172,7 +176,22 @@ void main() {
   late _Trusted trusted;
   late String hash;
 
+  /// 🆕 R464 — 지금 시험의 사람 값(기본 [_inputs] · 계좌 대응을 바꾸는 시험 = [useAccounts]).
+  late P0sHumanInputs inputs;
+
   Database sim() => files.sim;
+
+  /// 🆕 R464 — 계좌 대응표를 바꾼다(설정 판 · 지문도 그 값으로).
+  void useAccounts(Map<String, String> accountByStrategy) {
+    inputs = P0sHumanInputs(
+      aSymbol: '229200',
+      accountByStrategy: accountByStrategy,
+    );
+    hash = SqliteConfigVersionStore(
+      files.sim,
+      clock: clock,
+    ).register(P0sOpsConfig.of(inputs).content());
+  }
 
   /// SAF-405 첫 승인(규칙 변경 요청 → 냉각 30일 → 승인 · 엔진 저장) — 신뢰 시각을 돌려 놓는다.
   void approveConfig() {
@@ -241,7 +260,7 @@ void main() {
                 deviceId: 'dev-1',
               ),
             ),
-            accountByStrategy: _accounts,
+            accountByStrategy: inputs.accountByStrategy,
             configHash: hash,
           )
           .ok,
@@ -301,6 +320,7 @@ void main() {
     clock = FakeClock(_now);
     files = openFiles(tempLedgerDir(), clock);
     trusted = _Trusted(_now);
+    inputs = _inputs;
     hash = SqliteConfigVersionStore(
       files.sim,
       clock: clock,
@@ -826,9 +846,12 @@ void main() {
     late Map<String, int> cash;
     late Set<String> down;
 
-    http.Response json(Object body) => http.Response.bytes(
+    /// 🆕 R464 — 재발급으로 죽은 앱키(토큰을 거절한다).
+    late Set<String> dead;
+
+    http.Response json(Object body, [int status = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),
-      200,
+      status,
       headers: <String, String>{
         'content-type': 'application/json; charset=utf-8',
       },
@@ -838,6 +861,12 @@ void main() {
       MockClient((http.Request r) async {
         reqs.add(r);
         if (r.url.path == '/oauth2/tokenP') {
+          if (dead.any(r.body.contains)) {
+            return json(<String, Object>{
+              'error_code': 'EGW00103',
+              'error_description': '유효하지 않은 AppKey입니다.',
+            }, 403);
+          }
           return json(<String, Object>{
             'access_token': 'eyFAKE-TOKEN',
             'token_type': 'Bearer',
@@ -877,6 +906,7 @@ void main() {
       holdings = 0;
       cash = <String, int>{_general: 1000000, _pension: 1000000};
       down = <String>{};
+      dead = <String>{};
       await storeKisCredentials(
         vault,
         KisKeySet.live,
@@ -919,8 +949,9 @@ void main() {
         vault: vault,
         remote: withRemote ? remote : null,
         human: P0sHumanDecision(
-          inputs: _inputs,
+          inputs: inputs,
           accountLabels: const <String, String>{
+            'isa': 'ISA',
             'general': '일반 위탁',
             'pension': '연금저축',
           },
@@ -1721,5 +1752,272 @@ void main() {
         },
       );
     });
+
+    group('🔴 🆕 R464(미결 691) — 모의에서 통과한 실전 키를 확정 전에 바꾼다', () {
+      const String isa = '55443322';
+      KisCredentials key(int n, String account, {String product = '01'}) =>
+          KisCredentials(
+            environment: KisEnvironment.live,
+            appKey: 'PSTESTAPPKEY000000000000$n',
+            appSecret: 'TESTSECRETVALUEabcdefghijklmnop000$n',
+            accountNo: account,
+            productCode: product,
+          );
+      final KisCredentials generalKey = key(1, _general);
+      final KisCredentials pensionKey = key(2, _pension, product: '22');
+      final KisCredentials isaKey = key(3, isa);
+      late OperatorRuntime r;
+      late OperatorHandover h;
+      late String sid;
+      late SecretHandoff secrets;
+      late OperatorSettingsActions acts;
+
+      Future<CredentialCardVm> cardOf(KisKeySet set) async =>
+          (await OperatorSettingsRepository(r).credentials()).cards.singleWhere(
+            (CredentialCardVm c) => c.kind == set.wire,
+          );
+
+      /// 사람이 하는 일 그대로 — 그 카드에 보이는 칸에 붙여넣고 그 카드의 검증 단추를 누른다(칸이나 단추가 없으면 여기서 실패).
+      Future<ActionResult> put(KisKeySet set, KisCredentials value) async {
+        final CredentialCardVm c = await cardOf(set);
+        final String? slot = c.change?.credentialSlotId ?? c.credentialSlotId;
+        final SettingsActionCall? call =
+            c.change?.verifyAction ?? c.verifyAction;
+        expect(slot, isNotNull, reason: '${set.wire} 카드 — 키를 넣을 칸이 없다');
+        expect(call, isNotNull, reason: '${set.wire} 카드 — 검증 단추가 없다');
+        expect(kisKeySetOfSlot(slot!), set);
+        final _Pasted src = _Pasted(value);
+        secrets.attach(set, src);
+        final ActionResult out = await acts.run(call!.id, args: call.args);
+        secrets.detach(set, src);
+        return out;
+      }
+
+      /// 처음 넣기 — 세 벌(지금 카드가 «미등록» 이라 칸이 열려 있다).
+      Future<void> enter({
+        required KisCredentials live,
+        required KisCredentials inIsa,
+      }) async {
+        useAccounts(const <String, String>{
+          P0sStrategyIds.sleeveA: 'isa',
+          P0sStrategyIds.sleeveB: 'pension',
+          P0sStrategyIds.sleeveC: 'general',
+          P0sStrategyIds.pot: 'isa',
+        });
+        cash = <String, int>{
+          _general: 1100000,
+          _pension: 2200000,
+          isa: 3300000,
+        };
+        for (final KisKeySet s in <KisKeySet>[
+          KisKeySet.live,
+          KisKeySet.isa,
+          KisKeySet.pension,
+        ]) {
+          await deleteKisCredentials(vault, s);
+        }
+        r = rt(vault: vault);
+        secrets = SecretHandoff();
+        acts = OperatorSettingsActions(
+          runMode: () => RunMode.simInternal,
+          secrets: secrets,
+          vault: vault,
+          clientOf: (KisCredentials c) => client(c, MemoryKisTokenStore()),
+          clock: clock,
+          sim: files.sim,
+          ledger: () => files.sim,
+        );
+        expect((await put(KisKeySet.pension, pensionKey)).level, UiLevel.ok);
+        for (final (KisKeySet s, KisCredentials c)
+            in <(KisKeySet, KisCredentials)>[
+              (KisKeySet.live, live),
+              (KisKeySet.isa, inIsa),
+            ]) {
+          expect((await put(s, c)).reasonCode, isNull);
+        }
+        for (final KisKeySet s in <KisKeySet>[
+          KisKeySet.live,
+          KisKeySet.isa,
+          KisKeySet.pension,
+        ]) {
+          expect((await cardOf(s)).healthCode, 'OK', reason: s.wire);
+        }
+      }
+
+      Future<ActionResult> commit() => h.run(
+        SettingsActionId.handoverCommit,
+        <String, String>{'handover_session_id': sid},
+      );
+
+      /// 실전 원장의 계좌별 시작 예수금.
+      Map<String, String> openings() => <String, String>{
+        for (final Map<String, Object?> row in files.liveIfExists()!.select(
+          'SELECT account_alias, amount FROM cash_flow ORDER BY account_alias',
+        ))
+          row['account_alias']! as String: '${row['amount']}',
+      };
+
+      test('㉮ ISA 키를 위탁 카드에도 넣었다 → 확정 거부(같은 계좌) → 위탁 카드에서 바꾼다 → 확정', () async {
+        await enter(live: isaKey, inIsa: isaKey);
+        (r, h, sid) = await openedRt();
+        expect(
+          (await commit()).reasonCode,
+          SimToAutoCommitCodes.accountDuplicate,
+        );
+        expect(liveRuns(), 0);
+
+        final ActionResult fixed = await put(KisKeySet.live, generalKey);
+        expect((fixed.level, fixed.reasonCode), (UiLevel.ok, null));
+        await openHandoverScreen(r, h);
+        ActionResult done = await commit();
+        if (done.reasonCode == SimToAutoCommitCodes.snapshotStale) {
+          done = await commit();
+        }
+        expect(done.reasonCode, isNull, reason: done.headline);
+        expect(liveRuns(), 1);
+        expect(openings().keys, <String>['general', 'isa', 'pension']);
+        expect(openings()['general'], startsWith('1100000'));
+        expect(openings()['isa'], startsWith('3300000'));
+      });
+
+      test(
+        '㉯ 위탁과 ISA 를 맞바꿔 넣었다 → 하나씩 바꿔도 첫 저장이 거절되지 않는다 → 확정(제 계좌로)',
+        () async {
+          await enter(live: isaKey, inIsa: generalKey);
+          (r, h, sid) = await openedRt();
+
+          // 첫 카드를 바로잡는 순간 두 카드가 같은 계좌다 — 저장은 되고 남은 카드를 바꾸라고 말한다.
+          final ActionResult first = await put(KisKeySet.live, generalKey);
+          expect((first.level, first.reasonCode), (UiLevel.watch, null));
+          expect(first.headline, contains('ISA 중개형'));
+          expect((await cardOf(KisKeySet.live)).healthCode, 'OK');
+          // 여기서 멈추면 확정은 거부된다(돈이 엉뚱한 계좌로 가지 않는다).
+          await openHandoverScreen(r, h);
+          expect(
+            (await commit()).reasonCode,
+            SimToAutoCommitCodes.accountDuplicate,
+          );
+
+          final ActionResult second = await put(KisKeySet.isa, isaKey);
+          expect((second.level, second.reasonCode), (UiLevel.ok, null));
+          ActionResult done = await commit();
+          if (done.reasonCode == SimToAutoCommitCodes.snapshotStale) {
+            done = await commit();
+          }
+          expect(done.reasonCode, isNull, reason: done.headline);
+          expect(openings()['general'], startsWith('1100000'));
+          expect(openings()['isa'], startsWith('3300000'));
+        },
+      );
+
+      test('㉰ 넣은 뒤 재발급해 죽은 키 → 확정 거부(조회 못 함) → 새 키로 바꾼다 → 확정', () async {
+        await enter(live: generalKey, inIsa: isaKey);
+        dead.add(generalKey.appKey);
+        (r, h, sid) = await openedRt(show: false);
+        await openHandoverScreen(r, h);
+        expect((await commit()).reasonCode, SimToAutoCommitCodes.probeMissing);
+        // 카드는 아직 «정상» — 검증 기록은 재발급을 모른다.
+        expect((await cardOf(KisKeySet.live)).healthCode, 'OK');
+
+        final ActionResult fixed = await put(KisKeySet.live, key(4, _general));
+        expect((fixed.level, fixed.reasonCode), (UiLevel.ok, null));
+        ActionResult done = await commit();
+        if (done.reasonCode == SimToAutoCommitCodes.snapshotStale) {
+          done = await commit();
+        }
+        expect(done.reasonCode, isNull, reason: done.headline);
+        expect(called(), contains('PSTESTAPPKEY0000000000004 $_general-01'));
+      });
+
+      test(
+        '저장 도중 앱이 꺼져 키가 반만 남았다 → 카드 = 미등록 · 칸이 바로 열린다 → 다시 넣으면 확정까지 간다',
+        () async {
+          await enter(live: generalKey, inIsa: isaKey);
+          // «넷 다 지우고 쓰기» 의 한가운데 — 앱키만 써졌다.
+          await vault.delete(SecretId('kis.live.app_secret'));
+          final CredentialCardVm cut = await cardOf(KisKeySet.live);
+          expect(
+            (cut.healthCode, cut.credentialSlotId, cut.change, cut.accountText),
+            ('NOT_REGISTERED', SettingsSlotIds.secretKisLive, null, null),
+          );
+          // 다른 두 카드는 그대로다.
+          for (final KisKeySet s in <KisKeySet>[
+            KisKeySet.isa,
+            KisKeySet.pension,
+          ]) {
+            expect((await cardOf(s)).healthCode, 'OK', reason: s.wire);
+          }
+          (r, h, sid) = await openedRt(show: false);
+          await openHandoverScreen(r, h);
+          expect((await commit()).reasonCode, isNotNull);
+          expect(liveRuns(), 0);
+          expect((await put(KisKeySet.live, generalKey)).level, UiLevel.ok);
+          await openHandoverScreen(r, h);
+          ActionResult done = await commit();
+          if (done.reasonCode == SimToAutoCommitCodes.snapshotStale) {
+            done = await commit();
+          }
+          expect(done.reasonCode, isNull, reason: done.headline);
+          expect(liveRuns(), 1);
+        },
+      );
+
+      test('🔴 주문 봉인 그대로 — 바꾸는 동안 나간 요청 = 토큰 · 잔고 조회뿐 · 카드의 봉인 글자도 그대로 · 끝 4자리는 새 계좌로', () async {
+        await enter(live: isaKey, inIsa: isaKey);
+        final CredentialCardVm before = await cardOf(KisKeySet.live);
+        expect(before.accountText, LiveCredentialTexts.account('****3322'));
+        reqs.clear();
+        await put(KisKeySet.live, generalKey);
+        expect(
+          <String>{for (final http.Request q in reqs) q.url.path},
+          <String>{
+            '/oauth2/tokenP',
+            '/uapi/domestic-stock/v1/trading/inquire-balance',
+          },
+        );
+        expect(
+          <String>{for (final http.Request q in reqs) ?q.headers['tr_id']},
+          <String>{'TTTC8434R'},
+        );
+        final CredentialCardVm after = await cardOf(KisKeySet.live);
+        expect(
+          (before.sealLabel, after.sealLabel),
+          (LiveCredentialTexts.seal, LiveCredentialTexts.seal),
+        );
+        expect(
+          after.accountText,
+          LiveCredentialTexts.account(
+            '****${_general.substring(_general.length - 4)}',
+          ),
+        );
+        // 카드 어디에도 전체 번호 · 키 값이 없다.
+        final String all = jsonEncode(
+          (await OperatorSettingsRepository(r).credentials()).toJson(),
+        );
+        for (final KisCredentials k in <KisCredentials>[
+          generalKey,
+          isaKey,
+          pensionKey,
+        ]) {
+          for (final String bad in <String>[
+            k.accountNo,
+            k.appKey,
+            k.appSecret,
+          ]) {
+            expect(all, isNot(contains(bad)));
+          }
+        }
+      });
+    });
   });
+}
+
+/// 🆕 R464 — 붙여넣은 값(칸 흉내).
+class _Pasted implements KisDraftSource {
+  _Pasted(this.value);
+  KisCredentials? value;
+  @override
+  KisCredentials? current() => value;
+  @override
+  void clear() => value = null;
 }

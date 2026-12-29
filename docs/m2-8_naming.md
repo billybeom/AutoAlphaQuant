@@ -1208,7 +1208,7 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 
 ## BR. 🆕 계약 v1.66 (2026-12-29 · 운영 권한이 없어 주문을 못 내면 말한다) — 이름 5
 
-`contractVersion` = **`1.66.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R458). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §74 · 13 §8 R458 · 01 §8 미결 644 ⓐ).
+`contractVersion` = **`1.66.0`**. 상태 = ✅ 병합 앱 PR [#531](https://github.com/billybeom/AutoAlphaQuant/pull/531) squash `525fbdfd`(R458). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §74 · 13 §8 R458 · 01 §8 미결 644 ⓐ).
 
 | # | 이름 | 뜻 · 위치 |
 |---|---|---|
@@ -1217,3 +1217,19 @@ R9 🔀 3분할(K104)의 세 장(R9a `S09` · R9b `S10` · R9c `S12`)이 읽는 
 | BR-3 | 🆕 엔진 `LeaseRpcResult.authFailure?` | data_sync `supabase/supabase_lease.dart` · `notSignedIn` 의 진짜 까닭(망 끊김 ≠ 로그인 풀림) |
 | BR-4 | 🆕 엔진 `leaseNeedsHand` | 운영 앱 `engine/lease_wiring.dart` · 리스를 모르는 까닭이 사람 몫인가 |
 | BR-5 | 🆕 픽스처 도구 `gen_v166_operator_lease_alert_fixtures.py` | `packages/domain_contracts/tool/` |
+
+## BS. 🆕 계약 v1.67 (2026-12-29 · 모의에서 통과한 실전 키를 바꾸는 길 · 틀린 안내 글 셋) — 이름 9
+
+`contractVersion` = **`1.67.0`**. 상태 = ⬜ 앱 PR 아직 안 엶(R464). 결정 = 발주자 위임 2026-11-14 — 권고대로(정본 = 설계 01 §75 · 13 §8 R464 · 01 §8 미결 691).
+
+| # | 이름 | 뜻 · 위치 |
+|---|---|---|
+| BS-1 | 🆕 `CredentialChangeVm`(`openLabel` · `noticeText` · `credentialSlotId` · `verifyAction`) | `dto/settings.dart` · 통과한 카드의 키를 바꾸는 자리(단추 → 안내 + 칸 + 검증) |
+| BS-2 | 🆕 `CredentialCardVm.change?` | 모의 중 통과한 실전 카드만 · 그 밖 = null |
+| BS-3 | 🆕 `CredentialCardVm.accountText?` · `.accountWarnText?` | 계좌 끝 4자리 한 줄 · 다른 카드와 같은 계좌라는 한 줄(번호 0) |
+| BS-4 | 🆕 엔진 `sameAccountCardsOf` · `LiveCredentialFacts.accountText?` · `.accountMark?` | core `onboarding/credential_list.dart` · 표지는 견주기만 하고 뷰모델에 싣지 않는다 |
+| BS-5 | 🆕 엔진 `KillSwitchScreenTexts.scopeKeep` · `.scopeLiquidate` | core `safety/kill_switch_screen.dart` · 5번 선택지 글자(저장 값은 그대로) |
+| BS-6 | 🆕 엔진 `readLiveAccounts` | 운영 앱 `app/operator_live_accounts.dart` · 실전 키 세 벌의 사실을 읽는 한 곳 |
+| BS-7 | 🆕 화면 키 `m9s02-change-{n}` · `-open-` · `-slot-` · `-verify-` · `-cancel-` | `ui_settings` `credentials.dart` |
+| BS-8 | 🆕 `FixturePaths.m9CredentialsSimSameAccount` | `fixtures/fixture_paths.dart` · `m9/credentials_sim_same_account.json` |
+| BS-9 | 🆕 픽스처 도구 `gen_v167_live_key_change_fixtures.py` | `packages/domain_contracts/tool/` |

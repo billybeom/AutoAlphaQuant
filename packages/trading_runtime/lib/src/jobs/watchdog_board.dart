@@ -13,9 +13,10 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'job_contract.dart' show kstDateOf;
 import 'watchdog_judge.dart';
 
-/// 하단 한계 고지(늘 싣는다 · 04 §7 «한계·이력»).
+/// 하단 한계 고지(늘 싣는다 · 04 §7 «한계·이력») — 🔵 R464(01 §75 K579) 텔레그램도 이메일도 healthchecks.io 가 보낸다(앱에 메일 발송 0) →
+/// 그 서비스가 죽으면 둘 다 안 온다.
 const String kWatchdogLimitNotice =
-    'healthchecks.io에 장애가 나면 경보가 오지 않을 수 있습니다. 이때는 이메일로 받습니다.';
+    'healthchecks.io에 장애가 나면 텔레그램과 이메일 경보가 모두 오지 않을 수 있습니다. 그런 날은 이 화면에서 직접 확인하세요.';
 
 /// 휴장일 고지(휴장일만).
 const String kWatchdogHolidayNotice = '휴장일에 쉬는 것은 문제가 아닙니다.';

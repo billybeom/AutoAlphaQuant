@@ -1057,6 +1057,10 @@ abstract final class FixturePaths {
   static const String m9CredentialsSimPension =
       'm9/credentials_sim_pension.json';
 
+  /// 🆕 v1.67(01 §75 · R464) — `S02` SIM · 실전 · ISA 카드가 한 계좌를 가리킴(경고 줄 · WATCH · «키 바꾸기»).
+  static const String m9CredentialsSimSameAccount =
+      'm9/credentials_sim_same_account.json';
+
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
@@ -1687,6 +1691,7 @@ abstract final class FixturePaths {
     m9CredentialsAdvisory,
     m9CredentialsLocked,
     m9CredentialsSimPension,
+    m9CredentialsSimSameAccount,
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,

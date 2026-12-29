@@ -358,6 +358,18 @@ void main() {
       expect(h, contains(w));
     }
     expect(h, isNot(contains('12345678')));
+    // 🔴 R464(미결 691) — 고칠 길 = 카드에 실제로 있는 단추 이름 · 계좌 끝 4자리(번호 재확인만 말하면 할 수 있는 일이 없다).
+    for (final String code in <String>[
+      SimToAutoCommitCodes.accountDuplicate,
+      SimToAutoCommitCodes.probeMissing,
+    ]) {
+      expect(
+        simToAutoCommitHeadline(code),
+        contains('«${LiveCredentialTexts.change}»'),
+        reason: code,
+      );
+    }
+    expect(h, contains('끝 4자리'));
   });
 
   test(

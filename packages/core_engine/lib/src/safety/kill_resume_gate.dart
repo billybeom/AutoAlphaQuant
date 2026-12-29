@@ -43,7 +43,8 @@ import 'kill_switch.dart'
         kP0sKillSwitchConfig,
         killSwitchViewOf,
         resumeReadinessOf;
-import 'kill_switch_screen.dart' show kKillSwitchStaleAfter;
+import 'kill_switch_screen.dart'
+    show KillSwitchScreenTexts, kKillSwitchStaleAfter;
 
 /// 발동 뒤 기록 원문(재생 원천 — `decision_journal.signal_value`).
 class KillActivationReplay {
@@ -129,7 +130,7 @@ abstract final class KillResumeGateTexts {
     3 => '그때 고른 시나리오: ${r.scenario?.trim() ?? '해당 없음'}',
     4 => '그때 적은 재개 조건: ${r.resumeCondition.trim()}',
     5 =>
-      '그때 고른 범위: ${r.scope == KillScope.liquidateAll ? '전량 청산' : '새 매수만 막기'}',
+      '그때 고른 범위: ${r.scope == KillScope.liquidateAll ? KillSwitchScreenTexts.scopeLiquidate : KillSwitchScreenTexts.scopeKeep}',
     6 => confirmed,
     _ => null,
   };

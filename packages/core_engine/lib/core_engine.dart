@@ -442,7 +442,8 @@ export 'src/onboarding/credential_list.dart'
         LiveCredentialTexts,
         PaperCredentialFacts,
         credentialListVmOf,
-        kCredentialListStaleAfter;
+        kCredentialListStaleAfter,
+        sameAccountCardsOf;
 export 'src/onboarding/onboarding_choice.dart'
     show
         kOnboardingModeCommittedText,

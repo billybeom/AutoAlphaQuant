@@ -399,7 +399,7 @@ void main() {
       expect(day.holidayNotice, isNull);
       expect(
         day.limitNotice,
-        'healthchecks.io에 장애가 나면 경보가 오지 않을 수 있습니다. 이때는 이메일로 받습니다.',
+        'healthchecks.io에 장애가 나면 텔레그램과 이메일 경보가 모두 오지 않을 수 있습니다. 그런 날은 이 화면에서 직접 확인하세요.',
       );
       expect(day.asOf.tradeDate.yyyyMmDd, '2026-11-05');
       expect(day.asOf.label, '작업 감시 기준 2026-11-05');

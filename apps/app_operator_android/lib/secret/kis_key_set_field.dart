@@ -95,7 +95,7 @@ class KisKeySetField extends StatefulWidget {
 }
 
 class _KisKeySetFieldState extends State<KisKeySetField>
-    implements KisDraftSource {
+    implements KisDraftSource, KisDraftProgress {
   String? _appKey;
   String? _appSecret;
   String? _account;
@@ -132,6 +132,14 @@ class _KisKeySetFieldState extends State<KisKeySetField>
     _product = null;
     _notes.clear();
   }
+
+  /// 🆕 R464 — 붙여넣기를 시작했나(거부된 붙여넣기도 센다).
+  @override
+  bool get started =>
+      _appKey != null ||
+      _appSecret != null ||
+      _account != null ||
+      _notes.isNotEmpty;
 
   @override
   KisCredentials? current() {

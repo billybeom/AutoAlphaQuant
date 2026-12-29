@@ -1,4 +1,4 @@
-// test/golden/m9s02_golden_test.dart -- M9 S02 credentials golden (4 names x light/dark = 8 PNG).
+// test/golden/m9s02_golden_test.dart -- M9 S02 credentials golden (6 names x light/dark = 12 PNG).
 //
 // --update-goldens targets this file only:
 //   flutter test --update-goldens test/golden/m9s02_golden_test.dart
@@ -15,6 +15,9 @@ import 'golden_support.dart';
 
 const Size _kM9s02Tall = Size(390, 960);
 
+/// SIM scenes: the change button (or the open change place) makes the cards taller.
+const Size _kM9s02Sim = Size(390, 1240);
+
 class _Flow {
   const _Flow({
     required this.name,
@@ -22,6 +25,7 @@ class _Flow {
     required this.bottom,
     required this.head,
     required this.steps,
+    this.size = _kM9s02Tall,
   });
 
   final String name;
@@ -29,6 +33,7 @@ class _Flow {
   final Key bottom;
   final Key head;
   final Future<void> Function(WidgetTester tester) steps;
+  final Size size;
 }
 
 void main() {
@@ -38,6 +43,10 @@ void main() {
   );
   final CredentialListVm simSealed = singleFixture(
     FixturePaths.m9CredentialsSimSealed,
+    CredentialListVm.fromJson,
+  );
+  final CredentialListVm simSame = singleFixture(
+    FixturePaths.m9CredentialsSimSameAccount,
     CredentialListVm.fromJson,
   );
   final CredentialListVm advisory = singleFixture(
@@ -59,10 +68,32 @@ void main() {
     ),
     _Flow(
       name: 'm9s02_sim_sealed',
+      size: _kM9s02Sim,
       vm: simSealed,
       bottom: const Key('m9s02-asof'),
       head: const Key('m9s02-notice'),
       steps: (WidgetTester t) async {},
+    ),
+    // Contract v1.67: two cards on one account (warn lines, WATCH).
+    _Flow(
+      name: 'm9s02_sim_same_account',
+      size: _kM9s02Sim,
+      vm: simSame,
+      bottom: const Key('m9s02-asof'),
+      head: const Key('m9s02-notice'),
+      steps: (WidgetTester t) async {},
+    ),
+    // Contract v1.67: the change place of card 0 is open.
+    _Flow(
+      name: 'm9s02_change_open',
+      size: _kM9s02Sim,
+      vm: simSealed,
+      bottom: const Key('m9s02-asof'),
+      head: const Key('m9s02-notice'),
+      steps: (WidgetTester t) async {
+        await t.tap(find.byKey(const ValueKey<String>('m9s02-change-0')));
+        await t.pump();
+      },
     ),
     _Flow(
       name: 'm9s02_advisory',
@@ -89,7 +120,7 @@ void main() {
           tester,
           const Credentials(),
           brightness: b,
-          logicalSize: _kM9s02Tall,
+          logicalSize: flow.size,
           wrapApp: (Widget app) => ProviderScope(
             overrides: credentialsOverrides(
               repo: FakeSettingsCredentialsRepository(
@@ -109,7 +140,7 @@ void main() {
 
         expect(
           tester.getBottomLeft(find.byKey(flow.bottom)).dy,
-          lessThan(_kM9s02Tall.height),
+          lessThan(flow.size.height),
         );
         expect(tester.getTopLeft(find.byKey(flow.head)).dy, 0.0);
 

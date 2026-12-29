@@ -24,7 +24,10 @@ import 'package:core_engine/core_engine.dart'
     show
         CredentialHealthRecord,
         OnboardingStepFact,
+        LiveCredentialTexts,
         P0sHumanInputs,
+        SecretId,
+        SecretVaultError,
         kOnboardingDryRunRolledBackText,
         kOnboardingDryRunStartedText,
         kOnboardingModeCommittedText,
@@ -42,8 +45,10 @@ import 'package:domain_contracts/domain_contracts.dart'
         BrokerRawCodes,
         CommandReceipt,
         CommandState,
+        CredentialKindCodes,
         OnboardingResultCodes,
         OperatingMode,
+        RunMode,
         SelfReportInput,
         SelfReportPurpose,
         SelfReportSubmission,
@@ -69,6 +74,27 @@ class _Src implements KisDraftSource {
   void clear() {
     cleared++;
     value = null;
+  }
+}
+
+/// 🆕 R464 — 칸을 일부만 채운 화면.
+class _HalfSrc extends _Src implements KisDraftProgress {
+  @override
+  bool started = true;
+}
+
+/// 🆕 R464 — 한 번만 쓰기에 실패하는 금고(그 뒤 = 정상) · [broken] = 계속 실패.
+class _OnceVault extends MemorySecretVault {
+  String? failOnce;
+  bool broken = false;
+  @override
+  Future<void> write(SecretId id, String value) {
+    if (broken) throw SecretVaultError('${id.value}: 쓰기 실패');
+    if (id.value == failOnce) {
+      failOnce = null;
+      throw SecretVaultError('${id.value}: 쓰기 실패(한 번)');
+    }
+    return super.write(id, value);
   }
 }
 
@@ -643,12 +669,15 @@ void main() {
     late _Src liveSrc;
     late OperatorSettingsActions withLedger;
     late bool ledgerOn;
+    late RunMode mode;
+    late KisRestClient Function(KisCredentials c) liveClient;
 
     setUp(() {
       files = openFiles(tempLedgerDir(), FakeClock(kst(2026, 12, 22, 9, 30)));
       urls = <Uri>[];
       trs = <String?>[];
       ledgerOn = true;
+      mode = RunMode.simInternal;
       liveSrc = _Src()
         ..value = KisCredentials(
           environment: KisEnvironment.live,
@@ -663,18 +692,20 @@ void main() {
         trs.add(r.headers['tr_id']);
         return r.url.path == '/oauth2/tokenP' ? token() : balance();
       });
+      liveClient = (KisCredentials c) => KisRestClient(
+        net,
+        c,
+        environment: c.environment,
+        sleep: (_) async {},
+        gate: KisRateGate(Duration.zero, sleep: (_) async {}),
+      );
       withLedger = OperatorSettingsActions(
         secrets: handoff,
         vault: vault,
-        clientOf: (KisCredentials c) => KisRestClient(
-          net,
-          c,
-          environment: c.environment,
-          sleep: (_) async {},
-          gate: KisRateGate(Duration.zero, sleep: (_) async {}),
-        ),
+        clientOf: liveClient,
         clock: FakeClock(kst(2026, 12, 22, 9, 30)),
         ledger: () => ledgerOn ? files.sim : null,
+        runMode: () => mode,
       );
     });
     tearDown(() => files.close());
@@ -970,6 +1001,200 @@ void main() {
       }, 403);
       expect((await live()).headline, CredentialVerifyText.keyRejected);
       expect(registry(), <String>['KIS_LIVE:OK']);
+    });
+
+    group('🔴 🆕 R464(미결 691) — 통과한 키를 다른 키로 바꾼다', () {
+      test('칸을 일부만 채우고 누르면 = 다 붙이라고 말한다(금고 키를 대신 검증하고 «바뀐 내용 없음»이라 하지 않는다) · 서버 0 · 저장 0', () async {
+        expect((await live()).headline, CredentialVerifyText.saved);
+        handoff.attach(KisKeySet.live, _HalfSrc());
+        urls.clear();
+        final ActionResult half = await live();
+        expect(
+          (half.level, half.headline),
+          (UiLevel.act, CredentialVerifyText.incomplete),
+        );
+        expect(urls, isEmpty);
+        expect(await vaultKey(), _key);
+        // 하나도 안 붙였으면 전과 같다(금고 키 «다시 검증»).
+        handoff.attach(KisKeySet.live, _HalfSrc()..started = false);
+        expect((await live()).headline, CredentialVerifyText.reverified);
+      });
+
+      test('새 키를 저장하다 실패하면 = 앞의 키로 되돌려 놓는다 · 기록 OK 그대로', () async {
+        final _OnceVault once = _OnceVault();
+        final OperatorSettingsActions a = OperatorSettingsActions(
+          secrets: handoff,
+          vault: once,
+          clientOf: liveClient,
+          clock: FakeClock(kst(2026, 12, 22, 9, 30)),
+          ledger: () => files.sim,
+          runMode: () => mode,
+        );
+        Future<ActionResult> press() => a.run(
+          SettingsActionId.credentialVerify,
+          args: const <String, String>{'kind': 'KIS_LIVE'},
+        );
+        expect((await press()).headline, CredentialVerifyText.saved);
+        liveSrc.value = other();
+        once.failOnce = 'kis.live.app_secret';
+        final ActionResult r = await press();
+        expect(
+          (r.headline, r.retryable),
+          (CredentialVerifyText.saveFailed, true),
+        );
+        final KisCredentialRead back = await readKisCredentials(
+          once,
+          KisKeySet.live,
+        );
+        expect((back as KisCredentialsStored).credentials.appKey, _key);
+        expect(registry(), <String>['KIS_LIVE:OK']);
+        // 붙여넣은 값은 칸에 남아 있다 → 다시 누르면 새 키로 바뀐다.
+        expect((await press()).headline, CredentialVerifyText.saved);
+        final KisCredentialRead now = await readKisCredentials(
+          once,
+          KisKeySet.live,
+        );
+        expect(
+          (now as KisCredentialsStored).credentials.appKey,
+          other().appKey,
+        );
+      });
+
+      test('되돌리기까지 실패하면(금고 고장) = 저장 실패로 말한다 · 반쪽 키를 «있는 키»로 읽지 않는다 → 금고가 돌아오면 그대로 다시 저장', () async {
+        final _OnceVault bad = _OnceVault();
+        final OperatorSettingsActions a = OperatorSettingsActions(
+          secrets: handoff,
+          vault: bad,
+          clientOf: liveClient,
+          clock: FakeClock(kst(2026, 12, 22, 9, 30)),
+          ledger: () => files.sim,
+          runMode: () => mode,
+        );
+        Future<ActionResult> press() => a.run(
+          SettingsActionId.credentialVerify,
+          args: const <String, String>{'kind': 'KIS_LIVE'},
+        );
+        expect((await press()).headline, CredentialVerifyText.saved);
+        liveSrc.value = other();
+        bad.broken = true;
+        expect((await press()).headline, CredentialVerifyText.saveFailed);
+        expect(
+          await readKisCredentials(bad, KisKeySet.live),
+          isNot(isA<KisCredentialsStored>()),
+        );
+        bad.broken = false;
+        expect((await press()).headline, CredentialVerifyText.saved);
+        expect(
+          await readKisCredentials(bad, KisKeySet.live),
+          isA<KisCredentialsStored>(),
+        );
+      });
+
+      // 새 키의 검증이 어떻게 실패하든 앞의 키와 기록은 그대로다.
+      http.Response goodToken() => _json(<String, Object>{
+        'access_token': 'eyFAKE-TOKEN',
+        'token_type': 'Bearer',
+        'expires_in': 86400,
+      });
+      final Map<
+        String,
+        ({
+          http.Response Function() token,
+          http.Response Function()? balance,
+          String headline,
+        })
+      >
+      failures =
+          <
+            String,
+            ({
+              http.Response Function() token,
+              http.Response Function()? balance,
+              String headline,
+            })
+          >{
+            '앱키 거절': (
+              token: () => _json(<String, String>{
+                'error_description': '유효하지 않은 AppKey입니다.',
+                'error_code': 'EGW00103',
+              }, 403),
+              balance: null,
+              headline: CredentialVerifyText.keyRejected,
+            ),
+            '계좌 거절': (
+              token: goodToken,
+              balance: () => _json(<String, String>{
+                'rt_cd': '1',
+                'msg_cd': 'OPSQ2000',
+                'msg1': 'ERROR : INPUT_FIELD_NAME CANO',
+              }),
+              headline: CredentialVerifyText.accountRejectedLive,
+            ),
+            '연결 실패': (
+              token: () => throw http.ClientException('연결 실패'),
+              balance: null,
+              headline: CredentialVerifyText.unreachableLive,
+            ),
+            '잔고를 읽지 못함': (
+              token: goodToken,
+              balance: () =>
+                  _json(<String, Object>{'rt_cd': '0', 'output1': <Object>[]}),
+              headline: CredentialVerifyText.unreadableLive,
+            ),
+          };
+      for (final MapEntry<
+            String,
+            ({
+              http.Response Function() token,
+              http.Response Function()? balance,
+              String headline,
+            })
+          >
+          f
+          in failures.entries) {
+        test('새 키가 ${f.key} = 앞의 키 · 기록 OK 그대로 · 붙여넣은 값도 칸에 남는다', () async {
+          expect((await live()).headline, CredentialVerifyText.saved);
+          final int cleared = liveSrc.cleared;
+          liveSrc.value = other();
+          token = f.value.token;
+          balance = f.value.balance ?? balance;
+          expect((await live()).headline, f.value.headline);
+          expect(await vaultKey(), _key);
+          expect(registry(), <String>['KIS_LIVE:OK']);
+          expect(liveSrc.cleared, cleared);
+        });
+      }
+
+      test('다른 카드와 같은 계좌 = 저장한다(거절하지 않는다) · 그 카드 이름을 WATCH 로 말한다 · 실전 모드 = 전과 같은 글', () async {
+        expect((await live()).headline, CredentialVerifyText.saved);
+        final _Src isa = _Src();
+        handoff.attach(KisKeySet.isa, isa);
+        KisCredentials same() => KisCredentials(
+          environment: KisEnvironment.live,
+          appKey: _key,
+          appSecret: _secret,
+          accountNo: '87654321',
+          productCode: '01',
+        );
+        isa.value = same();
+        final ActionResult r = await live('KIS_ISA');
+        expect((r.level, r.reasonCode), (UiLevel.watch, null));
+        expect(
+          r.headline,
+          CredentialVerifyText.savedSameAccount(<String>[
+            LiveCredentialTexts.kindLabel(CredentialKindCodes.kisLive),
+          ]),
+        );
+        expect(isa.cleared, 1);
+        expect(registry(), <String>['KIS_ISA:OK', 'KIS_LIVE:OK']);
+        // 번호 · 키는 결과 글에 없다.
+        for (final String bad in <String>['87654321', _key, _secret]) {
+          expect(r.headline, isNot(contains(bad)));
+        }
+        mode = RunMode.live;
+        isa.value = same();
+        expect((await live('KIS_ISA')).headline, CredentialVerifyText.saved);
+      });
     });
   });
 }

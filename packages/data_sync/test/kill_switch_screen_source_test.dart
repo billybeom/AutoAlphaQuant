@@ -199,7 +199,7 @@ void main() {
       expect(g.items[1].replayText, '그때: 규칙에 따른 것이라고 적음');
       expect(g.items[2].replayText, '그때 고른 시나리오: W3');
       expect(g.items[3].replayText, '그때 적은 재개 조건: 체결 오류 0');
-      expect(g.items[4].replayText, '그때 고른 범위: 새 매수만 막기');
+      expect(g.items[4].replayText, '그때 고른 범위: 보유 종목은 그대로 두기');
       expect(g.items[5].replayText, '체크리스트 확인 12-23 10:20');
       expect(g.items[6].replayText, isNull);
     },

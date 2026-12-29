@@ -1148,6 +1148,8 @@ final Map<String, FixtureBinding> fixtureBindings = <String, FixtureBinding>{
   FixturePaths.m9CredentialsSimUnregistered: FixtureBinding(_credentialListVm),
   // 🆕 v1.58(01 §66 · R387) — SIM 연금저축만 미등록.
   FixturePaths.m9CredentialsSimPension: FixtureBinding(_credentialListVm),
+  // 🆕 v1.67(01 §75 · R464) — SIM 두 카드가 한 계좌.
+  FixturePaths.m9CredentialsSimSameAccount: FixtureBinding(_credentialListVm),
   FixturePaths.m9DeviceAccess: FixtureBinding(_deviceAccessVm),
   // 🆕 v1.54(01 §62 K507 · 미결 438 ⓑ) — QR 연결 결과 머리.
   FixturePaths.m9DeviceAccessClaimed: FixtureBinding(_deviceAccessVm),

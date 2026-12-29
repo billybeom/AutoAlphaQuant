@@ -2,7 +2,7 @@
 // (🆕 계약 v1.66 · 발주자 위임 2026-11-14 — 권고대로 · K571~ · 01 §8 미결 644 ⓐ · 13 §8 R458).
 //
 // 정의: 「서버가 이 폰의 운영 권한을 거부해 주문을 낼 수 없으면 그날 한 번 말한다 — 까닭은 셋이지만 할 일이 같아 코드는 하나」.
-//   ① 판 · 표본(1.66.0 · 431 · 신설 0) ② 알림 하나(묶음 · 전량 49 · 사전 `alert_code` 하나 · 이웃 묶음 · 서버 거부 코드와 글자 겹침 0)
+//   ① 판 · 표본(1.66.0 이상 · 431 이상 · 신설 0) ② 알림 하나(묶음 · 전량 49 · 사전 `alert_code` 하나 · 이웃 묶음 · 서버 거부 코드와 글자 겹침 0)
 //   ③ 원천 주석 · 판 이력.
 // 🔴 이 판 = 계약 + core 등급 · 글자 + data_sync · 운영 앱 발행 한 PR — DTO · 창구 · 라우트 · `ui_*` · 뷰어 · DDL 0줄.
 
@@ -21,10 +21,11 @@ String _lib(String rel) => File('${libDir.path}/src/$rel').readAsStringSync();
 
 void main() {
   group('C-98 계약 v1.66 (01 §74)', () {
-    test('C-98 ① 판 · 표본 — 1.66.0 · 431(신설 0 · 버전 줄만) · 봉투 판 = 계약 판', () {
-      expect(contractVersion, '1.66.0');
-      expect(FixturePaths.all, hasLength(431));
-      expect(allFixtureFilesOnDisk(), hasLength(431));
+    // 🔵 v1.67(01 §75) — 판 글자 · 수 고정 = 최신 창 시험(C-99 ①)만.
+    test('C-98 ① 판 · 표본 — 1.66.0 이상 · 431 이상(신설 0) · 봉투 판 = 계약 판', () {
+      expect(contractVersion.compareTo('1.66.0'), greaterThanOrEqualTo(0));
+      expect(FixturePaths.all.length, greaterThanOrEqualTo(431));
+      expect(allFixtureFilesOnDisk(), hasLength(FixturePaths.all.length));
       for (final String path in FixturePaths.all) {
         final Map<String, Object?> meta =
             _env(path)['meta']! as Map<String, Object?>;

@@ -55,10 +55,10 @@ abstract final class KillSwitchScreenTexts {
   /// 발동 버튼.
   static const String activate = '킬스위치 켜기: 신규 주문을 바로 막습니다';
 
-  /// 3중 경로 안내(차례).
+  /// 3중 경로 안내(차례) — 🔵 R464(01 §75 K577) 둘째 = v1 뷰어에는 켜는 단추가 없다(01 §8 미결 412) → 없다고 말한다.
   static const List<String> paths = <String>[
     '이 폰: 이 버튼을 누르면 인터넷 연결과 상관없이 바로 막습니다',
-    '다른 기기: 조회 기기나 웹의 킬스위치를 누르면 서버를 거쳐 막습니다',
+    '다른 기기: 이 판에서는 조회 기기나 웹에서 킬스위치를 켤 수 없습니다',
     '기기를 쓸 수 없을 때: 긴급 정지 카드 절차를 따릅니다',
   ];
 
@@ -121,10 +121,16 @@ abstract final class KillSwitchScreenTexts {
     '일지 작성 완료',
   ];
 
-  /// 3번 · 5번 보탬 줄(종이 카드 원문 · K148).
+  /// 3번 · 5번 보탬 줄(종이 카드 원문 · K148) · 🔵 R464(01 §75 K578) 5번 = 고른 범위는 기록일 뿐이고 막는 것은 늘 매수와 매도 전부다
+  /// (`executeIntent` 1단계 — 매수 · 매도를 가르기 전).
   static const String hint3 =
       '해당하는 시나리오가 없다면, 상황이 새로운 것이 아니라 감정이 새로운 경우가 많습니다.';
-  static const String hint5 = '전량 청산은 두 번 확인하고 기다려야 합니다. 보통은 새 매수만 막습니다.';
+  static const String hint5 =
+      '전량 청산은 두 번 확인하고 기다려야 합니다. 무엇을 고르든 킬스위치가 켜져 있는 동안 앱은 매수와 매도 주문을 모두 내지 않습니다.';
+
+  /// 🆕 R464(K578) — 5번 선택지(기록 `NEW_ENTRIES_ONLY` · `LIQUIDATE_ALL` — 저장 글자는 그대로).
+  static const String scopeKeep = '보유 종목은 그대로 두기';
+  static const String scopeLiquidate = '전량 청산';
 }
 
 String _mdHm(DateTime utc) {
@@ -191,11 +197,11 @@ KillActivationFormVm killActivationFormVm() => KillActivationFormVm(
           ],
           5 => const <KillActivationChoice>[
             KillActivationChoice(
-              label: '새 매수만 막기',
+              label: KillSwitchScreenTexts.scopeKeep,
               scope: KillActivationScope.newEntriesOnly,
             ),
             KillActivationChoice(
-              label: '전량 청산',
+              label: KillSwitchScreenTexts.scopeLiquidate,
               scope: KillActivationScope.liquidateAll,
             ),
           ],

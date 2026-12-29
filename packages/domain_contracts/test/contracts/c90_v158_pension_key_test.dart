@@ -31,6 +31,7 @@ const List<String> _s02 = <String>[
   FixturePaths.m9CredentialsAdvisory,
   FixturePaths.m9CredentialsLocked,
   FixturePaths.m9CredentialsSimPension,
+  FixturePaths.m9CredentialsSimSameAccount,
   FixturePaths.m9CredentialsSimSealed,
   FixturePaths.m9CredentialsSimUnregistered,
 ];
