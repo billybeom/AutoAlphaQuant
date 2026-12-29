@@ -9,10 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_shell/src/theme/aaq_theme.dart';
 import 'package:ui_shell/ui_shell.dart';
 
 import 'golden/golden_support.dart';
+import 'kill_lead_fake.dart';
 import 'shell_fakes.dart';
 
 /// 엔진이 지금 내는 글자(core `safety/kill_switch.dart` `killSwitchViewOf`) — 가장 긴 줄바꿈을 본다.
@@ -35,6 +35,7 @@ Future<RecordingLinkOpener> _pump(
   Size size = const Size(390, 2400),
   double textScale = 1,
   ThemeData? theme,
+  bool wired = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -45,11 +46,15 @@ Future<RecordingLinkOpener> _pump(
   final RecordingLinkOpener opener = RecordingLinkOpener();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: holdHomeOverrides(
-        inputs: holdHomeInputs(),
-        safety: (int call) => one(safety),
-        opener: opener,
-      ),
+      overrides: <Override>[
+        ...holdHomeOverrides(
+          inputs: holdHomeInputs(),
+          safety: (int call) => one(safety),
+          opener: opener,
+        ),
+        if (wired)
+          shellStatusLeadBuilderProvider.overrideWithValue(fakeKillLead),
+      ],
       child: MaterialApp(
         theme: theme ?? AaqTheme.light(),
         home: const Scaffold(body: OpsHome()),
@@ -120,6 +125,14 @@ void main() {
       });
     });
   }
+
+  testWidgets('글자를 이어 주지 않은 조립(뷰어) = 지금까지와 같다 — 셸이 스스로 읽지 않는다(C-7)', (
+    WidgetTester tester,
+  ) async {
+    final SafetyState s = _on(0);
+    await _pump(tester, s, wired: false);
+    expect(shownTexts(tester, find.byKey(_kCard)), <String>[s.breakerLabel]);
+  });
 
   testWidgets('누르면 지금처럼 차단 현황으로 간다', (WidgetTester tester) async {
     final RecordingLinkOpener opener = await _pump(tester, _on(0));

@@ -32,6 +32,8 @@ class _Repo implements KillSwitchGateRepository {
   final StreamController<KillSwitchScreenVm> c =
       StreamController<KillSwitchScreenVm>();
 
+  Future<void> close() => c.close();
+
   @override
   Stream<KillSwitchScreenVm> watchKillSwitch() => c.stream;
 
@@ -73,7 +75,7 @@ Future<_Repo> _pump(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final _Repo repo = _Repo();
-  addTearDown(repo.c.close);
+  addTearDown(repo.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[

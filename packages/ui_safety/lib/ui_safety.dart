@@ -28,6 +28,8 @@ export 'src/handover/handover_wizard_screen.dart'
         safetyHandoverRepositoryProvider,
         safetySettingsActionsProvider;
 export 'src/kill_switch/kill_resume_gate_screen.dart' show KillResumeGateScreen;
+// 🆕 R465 운영 홈 큰 카드의 킬스위치 글자(셸 = 틀만 · C-7).
+export 'src/kill_switch/kill_switch_home_lead.dart' show killSwitchHomeLead;
 export 'src/kill_switch/kill_switch_screen.dart'
     show
         KillSwitchActivateButton,

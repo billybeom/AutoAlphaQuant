@@ -209,14 +209,17 @@ class _Block1Status extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData th = Theme.of(context);
-    // 🔴 킬스위치가 켜져 있으면 그것이 먼저다 — 낙폭 단계만 읽으면 모든 주문이 막힌 동안에도 «정상»이라고 말한다(R465).
-    final bool killed = safety.killSwitch.active;
-    final IconData icon = killed
+    // 🔴 모든 주문이 막혔으면 그 말이 먼저다 — 낙폭 단계만 읽으면 막힌 동안에도 «정상»이라고 말한다(R465).
+    //    무엇 때문인지와 그 글자 = 조립 앱이 이은 `ui_safety` 위젯(셸은 안전 원본을 읽지 않는다 · C-7).
+    final Widget? lead = ref
+        .watch(shellStatusLeadBuilderProvider)
+        ?.call(safety);
+    final IconData icon = lead != null
         ? Icons.power_settings_new_rounded
         : _breakerIcon(safety.breakerLevel);
     final AaqHeroTone look = _breakerTone(
       th,
-      killed ? BreakerLevel.stopped : safety.breakerLevel,
+      lead != null ? BreakerLevel.stopped : safety.breakerLevel,
     );
     final Color ink = look.ink;
     // 화면의 기억점 하나 — 앱을 열자마자 «괜찮은가»를 색으로 답한다. 카드 전체가 안전 상태의 색이다.
@@ -265,13 +268,13 @@ class _Block1Status extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    if (killed) ...<Widget>[
+                    if (lead != null) ...<Widget>[
                       // 엔진 글자가 한 문장이라 단계 글자보다 작게 — 자르지 않고 줄을 바꾼다.
-                      Text(
-                        safety.killSwitch.stateLabel,
+                      DefaultTextStyle.merge(
                         style: th.textTheme.headlineMedium?.copyWith(
                           color: ink,
                         ),
+                        child: lead,
                       ),
                       // 낙폭 단계도 나쁘면 가리지 않는다(정상 = 보탤 말이 없다).
                       if (safety.breakerLevel != BreakerLevel.normal)

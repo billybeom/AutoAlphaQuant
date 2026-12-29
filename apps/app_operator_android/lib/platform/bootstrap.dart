@@ -525,6 +525,8 @@ Future<OperatorEngine> _assemble(
     ledgerRefused: ledgerRefused,
     wakeFailed: wakeFailed,
     ledgerOpened: ledgerOpened,
+    // 🆕 R465 — 첫 회차 앞에 화면 상태를 세운다(묶음 없음 = 화면 없음).
+    onBoot: runtime?.onBoot,
     fgsClear: fgsClear,
     // 🆕 E11m-a(R274) — 회차 앞 뷰어 명령 소비(실행 묶음의 당김 · ack 포트 · 원격 리스 원천 — 없으면 소비 0).
     // 🆕 R309(01 §8 미결 239) — 그 뒤 킬스위치 이어서(실계좌 ∧ 켜짐 — 아직 안 부른 취소 · 원장 맞춤).
