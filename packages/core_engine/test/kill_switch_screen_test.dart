@@ -47,6 +47,26 @@ const KillCancelReport _three = KillCancelReport(<KillCancelItem>[
 ]);
 
 void main() {
+  test('🔴 R464(M1-01 · M1-02) — 없는 길 · 틀린 범위를 말하지 않는다(뷰어 발동 = v1 0 · 막는 것 = 매수와 매도 전부)', () {
+    // 다른 기기로 켤 수 있다고 말하지 않는다(미결 412 — 뷰어에 켜는 단추 0).
+    final String other = KillSwitchScreenTexts.paths.singleWhere(
+      (String p) => p.contains('조회 기기'),
+    );
+    expect(other, contains('켤 수 없습니다'));
+    final RunbookVm leak = runbookVmOf('secret-leak');
+    expect(leak.steps.first.text, isNot(contains('다른 기기')));
+    expect(leak.steps.first.text, contains('긴급 정지 카드'));
+    // 켜져 있으면 매도도 나가지 않는다(`executeIntent` 1단계 = 매수 · 매도를 가르기 전).
+    final KillActivationItemRow five = killActivationFormVm().items[4];
+    for (final String t in <String>[
+      five.hintText!,
+      for (final KillActivationChoice c in five.choices) c.label,
+    ]) {
+      expect(t, isNot(contains('새 매수만')));
+    }
+    expect(five.hintText, contains('매수와 매도 주문을 모두 내지 않습니다'));
+  });
+
   test('꺼짐 = 표본 kill_switch_off(머리 · 수준 · 버튼 · 경로 3 · 나머지 부재)', () {
     final KillSwitchScreenVm vm = _vm();
     final KillSwitchScreenVm fx = KillSwitchScreenVm.fromJson(

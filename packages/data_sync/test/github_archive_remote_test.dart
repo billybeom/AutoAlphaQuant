@@ -25,6 +25,7 @@ import 'package:test/test.dart';
 
 import 'support/intervention_seed.dart';
 import 'support/ledger_golden.dart';
+import 'support/tls_cut.dart';
 
 const String _token = 'github_pat_TEST0123456789abcdefTEST0123456789abcdef';
 
@@ -171,6 +172,8 @@ class _Git {
       final Object next = f.value.removeAt(0);
       if (next == 'net') throw http.ClientException('망 끊김(주입)');
       if (next == 'hang') return Completer<http.Response>().future;
+      if (next is CutTlsServer) return next.cut(req.method);
+      if (next is Exception) throw next;
       if (next is http.Response) return next;
       if (next is int) return http.Response('', next);
       if (next is Duration) {
@@ -875,6 +878,53 @@ void main() {
       }, message: 'm');
       expect(git.commits[git.head]!.parents, <String>[before]);
       expect(git.filesAtHead()['a.txt'], _b('a'));
+    });
+
+    test(
+      '🔴 R463(미결 628) 보안 연결을 맺다가 끊기면 다시 — 쓰기 네 걸음이 다 끊겨도 커밋 하나 · 머리 한 칸',
+      () async {
+        final CutTlsServer cut = await CutTlsServer.start();
+        addTearDown(cut.close);
+        final String before = git.head!;
+        final int commits = git.commits.length;
+        for (final String step in <String>[
+          'POST /repos/own/arc/git/blobs',
+          'POST /repos/own/arc/git/trees',
+          'POST /repos/own/arc/git/commits',
+          'PATCH ',
+        ]) {
+          git.faults[step] = <Object>[cut];
+        }
+        await remoteOf().commit(<String, Uint8List>{
+          'a.txt': _b('a'),
+        }, message: 'm');
+        expect(cut.cuts, 4);
+        expect(git.commits, hasLength(commits + 1));
+        expect(git.commits[git.head]!.parents, <String>[before]);
+        expect(git.filesAtHead()['a.txt'], _b('a'));
+        expect(git.patches, hasLength(1));
+        expect(slept, List<Duration>.filled(4, const Duration(seconds: 1)));
+
+        slept.clear();
+        git.faults['GET /repos/own/arc/contents'] = <Object>[cut, cut, cut];
+        final GithubArchiveError e = await failure(
+          remoteOf().read('README.md'),
+        );
+        expect((e.kind, e.attempts), (GithubArchiveErrorKind.network, 3));
+      },
+    );
+
+    test('🔴 인증서가 틀린 것은 되풀이하지 않는다 — 한 번에 network · 토큰은 오류 글자에 없다', () async {
+      for (final Exception bad in kBadCertificates) {
+        slept.clear();
+        git.faults['GET /repos/own/arc/contents'] = <Object>[bad];
+        final GithubArchiveError e = await failure(
+          remoteOf().read('README.md'),
+        );
+        expect((e.kind, e.attempts), (GithubArchiveErrorKind.network, 1));
+        expect(slept, isEmpty);
+        expect('$e', isNot(contains(_token)));
+      }
     });
 
     test('그 밖의 상태 · 응답 꼴 = badResponse', () async {

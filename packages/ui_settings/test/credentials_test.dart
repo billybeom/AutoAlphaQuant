@@ -37,6 +37,10 @@ void main() {
     FixturePaths.m9CredentialsSimSealed,
     CredentialListVm.fromJson,
   );
+  final CredentialListVm simSame = singleFixture(
+    FixturePaths.m9CredentialsSimSameAccount,
+    CredentialListVm.fromJson,
+  );
   final CredentialListVm advisory = singleFixture(
     FixturePaths.m9CredentialsAdvisory,
     CredentialListVm.fromJson,
@@ -126,7 +130,8 @@ void main() {
 
   for (final c in <({String name, CredentialListVm v, Matcher buttons})>[
     (name: 'live', v: live, buttons: findsNWidgets(3)),
-    (name: 'sim_sealed', v: simSealed, buttons: findsNWidgets(1)),
+    (name: 'sim_sealed', v: simSealed, buttons: findsNWidgets(3)),
+    (name: 'sim_same', v: simSame, buttons: findsNWidgets(3)),
     (name: 'advisory', v: advisory, buttons: findsNWidgets(3)),
     (name: 'locked', v: locked, buttons: findsNothing),
   ]) {
@@ -620,6 +625,212 @@ void main() {
       expect(find.text(SettingsLabels.retry), findsNothing); // ⓡ
     });
   }
+
+  // -- M9S02-15 change place (contract v1.67): closed -> open -> run ----------
+
+  group('M9S02-15 change place', () {
+    const Key open0 = ValueKey<String>('m9s02-change-0');
+    const Key open1 = ValueKey<String>('m9s02-change-1');
+    const Key run0 = ValueKey<String>('m9s02-change-verify-0');
+    const Key cancel0 = ValueKey<String>('m9s02-change-cancel-0');
+    const Key place0 = ValueKey<String>('m9s02-change-slot-0');
+    const Key place1 = ValueKey<String>('m9s02-change-slot-1');
+    final CredentialChangeVm change = simSealed.cards[0].change!;
+
+    Future<(FakeSettingsActions, FakeSettingsSlotRecorder)> open(
+      WidgetTester tester, {
+      required Future<ActionResult> Function(int call) result,
+      Stream<CredentialListVm>? source,
+    }) async {
+      final FakeSettingsActions actions = FakeSettingsActions(result: result);
+      final FakeSettingsSlotRecorder slots = FakeSettingsSlotRecorder();
+      await pumpCredentials(
+        tester,
+        overrides: credentialsOverrides(
+          repo: FakeSettingsCredentialsRepository(
+            credentials: (int call) => source ?? one(simSealed),
+          ),
+          actions: actions,
+          slots: slots.build,
+          opener: RecordingLinkOpener(),
+          clock: FixedClock(kGoldenNowUtc),
+        ),
+      );
+      expect(slots.slotIds, credentialSlotIds(simSealed)); // closed = no place
+      expect(find.byKey(place0), findsNothing);
+      expect(find.byKey(run0), findsNothing);
+      await tester.tap(find.byKey(open0));
+      await tester.pump();
+      return (actions, slots);
+    }
+
+    testWidgets('open = notice, place, verify, cancel; action 0', (
+      WidgetTester tester,
+    ) async {
+      final (
+        FakeSettingsActions actions,
+        FakeSettingsSlotRecorder slots,
+      ) = await open(
+        tester,
+        result: (int call) => Future<ActionResult>.value(results[0]),
+      );
+      expect(slots.slotIds.last, simSealed.cards.last.credentialSlotId);
+      expect(slots.slotIds, contains(change.credentialSlotId));
+      expect(find.byKey(place0), findsOneWidget);
+      expect(find.byKey(open0), findsNothing);
+      expect(
+        shownTexts(tester, find.byKey(const Key('m9s02-change-open-0'))),
+        <String?>[
+          change.noticeText,
+          change.verifyAction.label,
+          SettingsLabels.cancel,
+        ],
+      );
+      expect(actions.ids, <SettingsActionId>[]);
+      // seal line stays while open.
+      expect(
+        find.byKey(const ValueKey<String>('m9s02-seal-0')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('one at a time; cancel closes; action 0', (
+      WidgetTester tester,
+    ) async {
+      final (FakeSettingsActions actions, _) = await open(
+        tester,
+        result: (int call) => Future<ActionResult>.value(results[0]),
+      );
+      await tester.tap(find.byKey(open1));
+      await tester.pump();
+      expect(find.byKey(place0), findsNothing);
+      expect(find.byKey(place1), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('m9s02-change-cancel-1')),
+      );
+      await tester.pump();
+      expect(find.byKey(place1), findsNothing);
+      expect(find.byKey(open0), findsOneWidget);
+      expect(find.byKey(open1), findsOneWidget);
+      expect(actions.ids, <SettingsActionId>[]);
+    });
+
+    for (final (String name, int row, bool closes) in <(String, int, bool)>[
+      ('saved', 0, true),
+      ('saved_same_account', 6, true),
+      ('nothing_changed', 1, false),
+      ('wrong_set', 3, false),
+      ('rejected', 4, false),
+    ]) {
+      testWidgets('run once -> $name -> closes=$closes', (
+        WidgetTester tester,
+      ) async {
+        final (FakeSettingsActions actions, _) = await open(
+          tester,
+          result: (int call) => Future<ActionResult>.value(results[row]),
+        );
+        await tester.tap(find.byKey(run0));
+        await tester.pump();
+        await tester.pump();
+        expect(actions.ids, <SettingsActionId>[
+          SettingsActionId.credentialVerify,
+        ]);
+        expect(actions.argsSeen, <Map<String, String>>[
+          change.verifyAction.args,
+        ]);
+        expect(
+          shownTexts(tester, find.byKey(const Key('m9s02-result'))),
+          <String?>[results[row].headline, ?results[row].reasonCode],
+        );
+        expect(find.byKey(place0), closes ? findsNothing : findsOneWidget);
+        expect(find.byKey(open0), closes ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('not accepted = stays open', (WidgetTester tester) async {
+      await open(
+        tester,
+        result: (int call) => Future<ActionResult>.error(StateError('x')),
+      );
+      await tester.tap(find.byKey(run0));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('m9s02-not-accepted')), findsOneWidget);
+      expect(find.byKey(place0), findsOneWidget);
+    });
+
+    testWidgets('while waiting: verify, cancel, other cards do nothing', (
+      WidgetTester tester,
+    ) async {
+      final Completer<ActionResult> gate = Completer<ActionResult>();
+      final (FakeSettingsActions actions, _) = await open(
+        tester,
+        result: (int call) => gate.future,
+      );
+      await tester.tap(find.byKey(run0));
+      await tester.pump();
+      await tester.tap(find.byKey(run0));
+      await tester.tap(find.byKey(cancel0));
+      await tester.tap(find.byKey(open1));
+      await tester.pump();
+      expect(actions.ids, hasLength(1));
+      expect(find.byKey(place0), findsOneWidget);
+      expect(find.byKey(place1), findsNothing);
+      gate.complete(results[0]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(place0), findsNothing);
+    });
+
+    testWidgets('new list while open: same place kept; place gone = closed', (
+      WidgetTester tester,
+    ) async {
+      final StreamController<CredentialListVm> src =
+          StreamController<CredentialListVm>();
+      addTearDown(src.close);
+      src.add(simSealed);
+      await open(
+        tester,
+        result: (int call) => Future<ActionResult>.value(results[4]),
+        source: src.stream,
+      );
+      src.add(simSame);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(place0), findsOneWidget);
+      src.add(live);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(place0), findsNothing);
+      src.add(simSealed);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(place0), findsNothing); // does not reopen by itself
+      expect(find.byKey(open0), findsOneWidget);
+    });
+
+    for (final (String name, bool act, bool slot) in <(String, bool, bool)>[
+      ('no_actions', false, true),
+      ('no_slots', true, false),
+    ]) {
+      testWidgets('absent when $name', (WidgetTester tester) async {
+        await pumpCredentials(
+          tester,
+          overrides: credentialsOverrides(
+            repo: FakeSettingsCredentialsRepository(
+              credentials: (int call) => one(simSealed),
+            ),
+            actions: act ? okActions() : noActions(),
+            slots: slot ? recordSlots() : noSlots(),
+            opener: RecordingLinkOpener(),
+            clock: FixedClock(kGoldenNowUtc),
+          ),
+        );
+        expect(find.byKey(open0), findsNothing);
+        expect(find.byKey(open1), findsNothing);
+      });
+    }
+  });
 
   // -- M9S02-10 locked line plus received as-is two cases ---------------------
 

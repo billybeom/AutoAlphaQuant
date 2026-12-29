@@ -1242,6 +1242,53 @@ void main() {
       expect((r.created, r.monthEnd), (true, '2026-08-31'));
     });
 
+    test(
+      '🔴 R463(미결 661) — 월말이 미국 휴장이면 그 앞 미국 세션 값이 있어야 계획이 선다(05-31 ← 05-28)',
+      () async {
+        const TradeDate may = TradeDate('2027-05-31');
+        void gspc(String from, String to) => SqliteMarketStore(db).insertBars(
+          'US',
+          MarketSymbols.gspc,
+          <PriceBar>[
+            for (String d = from; d.compareTo(to) <= 0; d = plusDays(d, 1))
+              if (_us.isSession(TradeDate(d)))
+                PriceBar(
+                  tradeDate: d,
+                  open: 6000,
+                  high: 6000,
+                  low: 6000,
+                  close: 6000,
+                  volume: 1,
+                ),
+          ],
+          source: MarketDataSource.kis,
+          fetchedAt: _seedAt,
+        );
+        for (final String s in plan) {
+          _bar(db, s, '2027-05-31', monthEndClose(s));
+        }
+        // 금요일(05-28) 값만 못 받았다 — 월요일(05-31)은 미국이 쉬어 새 값이 오지 않는다.
+        gspc('2026-08-15', '2027-05-27');
+        await expectLater(
+          job(refill: _Refill()).run(may),
+          gap('월말 국면 준비 안 됨: 2027-05-31'),
+        );
+        for (final String t in <String>[
+          'plan_snapshot',
+          'rebalance_event',
+          'decision_log',
+          'planned_work',
+        ]) {
+          expect(_count(db, t), 0, reason: t);
+        }
+        final MonthlyRebalanceReport r = await job(
+          refill: _Refill(onUs: () => gspc('2027-05-28', '2027-05-28')),
+        ).run(may);
+        expect((r.created, r.monthEnd), (true, '2027-05-31'));
+        expect(monthEndRegimeAt(db, '2027-05-31').$2, '2027-05-28');
+      },
+    );
+
     test('이미 있는 계획 · STOPPED = 받으러 가지 않는다', () async {
       await job().run(_me);
       final _Refill refill = _Refill();

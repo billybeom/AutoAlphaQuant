@@ -32,6 +32,7 @@ export 'src/data/data_checks.dart'
         DataIssue,
         KrBar,
         KrDayVerdict,
+        isMonthEndRegimeDay,
         judgeKrPlanDay,
         monthEndRegimeReady;
 export 'src/data/dated_series.dart'
@@ -442,7 +443,8 @@ export 'src/onboarding/credential_list.dart'
         LiveCredentialTexts,
         PaperCredentialFacts,
         credentialListVmOf,
-        kCredentialListStaleAfter;
+        kCredentialListStaleAfter,
+        sameAccountCardsOf;
 export 'src/onboarding/onboarding_choice.dart'
     show
         kOnboardingModeCommittedText,

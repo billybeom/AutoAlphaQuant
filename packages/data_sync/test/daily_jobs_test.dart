@@ -1,7 +1,7 @@
 // 아침 · 저녁 잡 본체 넷(설계 13 §8 R47 F2~F9 · 🆕 06 M1-28).
 //
 // 🔵 잡는 것: ① daily_data = KR 대상만(KQ11 + 계획 종목) · 수집 실패는 잡을 멈추지 않고 P1 코드 · KR 하루 판정 → data_gap
-//    ② us_data = US 대상만 · 매크로 실패 = P1 코드 ③ daily_signal = 시드에서 국면 계산 · 덧붙이기(다시 = 0)
+//    ② us_data = US 대상만 · 매크로 실패 = P1 코드 · 🆕 R463 받았다는데 이어서 비면 P1 코드 ③ daily_signal = 시드에서 국면 계산 · 덧붙이기(다시 = 0)
 //    ④ equity_snapshot = 원가 종가 × 보유 + D+2 현금 · 모드 칸 · 같은 날 덮어쓰기 · HWM 은 앞 날로 · 🔴 실패 = 쓰지 않음.
 
 import 'dart:io';
@@ -136,6 +136,66 @@ void _regime(Database db, String day, String state, double score) => db.execute(
   "VALUES (?, 'OK', ?, ?, 'cfg')",
   <Object?>[day, score, state],
 );
+
+/// 🆕 R463 — 미국 넷의 시드(마지막 저장일 = [day]).
+void _seedUs(Database db, String day) {
+  final SqliteMarketStore s = SqliteMarketStore(db);
+  for (final String sym in <String>[MarketSymbols.gspc, MarketSymbols.spy]) {
+    s.insertBars(
+      'US',
+      sym,
+      <PriceBar>[
+        PriceBar(
+          tradeDate: day,
+          open: 10,
+          high: 11,
+          low: 9,
+          close: 10,
+          volume: 1000,
+        ),
+      ],
+      source: MarketDataSource.seedBundle,
+      fetchedAt: _seedAt,
+    );
+  }
+  for (final String id in <String>[
+    MarketSeriesIds.spyAdjClose,
+    MarketSeriesIds.rspAdjClose,
+  ]) {
+    s.insertSeries(
+      id,
+      <SeriesObs>[SeriesObs(day, 10)],
+      source: MarketDataSource.seedBundle,
+      fetchedAt: _seedAt,
+    );
+  }
+}
+
+const List<(String, PriceAdjust)> _usFour = <(String, PriceAdjust)>[
+  (MarketSymbols.gspc, PriceAdjust.raw),
+  (MarketSymbols.spy, PriceAdjust.raw),
+  (MarketSymbols.spy, PriceAdjust.adjusted),
+  ('RSP', PriceAdjust.adjusted),
+];
+
+/// 미국 넷의 원천 이력 = [days].
+void _usHistory(_Feed f, List<String> days) {
+  for (final (String, PriceAdjust) k in _usFour) {
+    f.history[k] = <QuoteBar>[for (final String d in days) _bar(d, 10)];
+  }
+}
+
+/// 매크로는 잠잠하다 — 시세가 낸 알림만 본다.
+class _QuietMacro implements MacroCollector {
+  @override
+  Future<List<SeriesCollectResult>> collect({
+    required String asOf,
+    bool withStandIns = false,
+  }) async => const <SeriesCollectResult>[];
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 void main() {
   late Directory dir;
@@ -383,6 +443,276 @@ void main() {
       expect(r.quotes.where((QuoteCollectResult q) => q.failed), isEmpty);
       expect(r.seriesFailed, isTrue);
       expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+    });
+  });
+
+  group('🆕 R463(미결 661) 받았다는데 그날 줄이 없다 — 이틀 이어지거나 월말 계획에 쓰일 날이면 말한다', () {
+    UsDataJob us() => UsDataJob(collector: collector(), macro: _QuietMacro());
+
+    /// KST [at] 아침에 돈다(세션일 = 앞 날).
+    Future<UsDataReport> runAt(DateTime kst) {
+      clock.t = kst.subtract(const Duration(hours: 9));
+      return us().run(
+        TradeDate(minusOneDay(kst.toIso8601String().substring(0, 10))),
+      );
+    }
+
+    test(
+      '하루만 비면 조용하다(원천이 하루 늦는 것과 못 가른다) → 이틀째도 비면 P1 → 채워지면 다시 조용하다',
+      () async {
+        _seedUs(db, '2026-10-26');
+        _usHistory(feed, <String>['2026-10-26']);
+        final UsDataReport first = await runAt(
+          DateTime.utc(2026, 10, 28, 7, 30),
+        );
+        expect(
+          first.quotes.map((QuoteCollectResult q) => q.outcome).toSet(),
+          <FetchOutcome>{FetchOutcome.empty},
+        );
+        expect(first.quotes.first.behind, <String>['2026-10-27']);
+        expect(first.alerts, isEmpty);
+        expect(SqliteGapStore(db).all(), hasLength(4), reason: '빠진 날은 적는다');
+
+        final UsDataReport second = await runAt(
+          DateTime.utc(2026, 10, 29, 7, 30),
+        );
+        expect(
+          second.quotes.where((QuoteCollectResult q) => q.failed),
+          isEmpty,
+        );
+        expect(second.quotes.first.behind, <String>[
+          '2026-10-27',
+          '2026-10-28',
+        ]);
+        expect(second.alerts, <String>{AlertCodes.dataSourceDown});
+
+        _usHistory(feed, <String>[
+          '2026-10-26',
+          '2026-10-27',
+          '2026-10-28',
+          '2026-10-29',
+        ]);
+        final UsDataReport healed = await runAt(
+          DateTime.utc(2026, 10, 30, 7, 30),
+        );
+        expect(healed.quotes.first.behind, isEmpty);
+        expect(healed.alerts, isEmpty);
+      },
+    );
+
+    for (final (int i, (String, PriceAdjust) k) in _usFour.indexed) {
+      final String key = kRegimeQuoteTargets[i].key;
+      test('🔴 넷 가운데 $key 하나만 이틀 비어도 P1', () async {
+        _seedUs(db, '2026-10-26');
+        _usHistory(feed, <String>['2026-10-26', '2026-10-27', '2026-10-28']);
+        feed.history[k] = <QuoteBar>[_bar('2026-10-26', 10)];
+        final UsDataReport r = await runAt(DateTime.utc(2026, 10, 29, 7, 30));
+        expect(
+          <String>[
+            for (final QuoteCollectResult q in r.quotes)
+              if (q.behind.isNotEmpty) q.key,
+          ],
+          <String>[key],
+        );
+        expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+      });
+    }
+
+    test('원천이 날마다 하루씩 늦으면(어제 줄은 오고 오늘 줄은 없다) 울리지 않는다', () async {
+      _seedUs(db, '2026-10-19');
+      for (final (int day, String had) in <(int, String)>[
+        (21, '2026-10-19'),
+        (22, '2026-10-20'),
+        (23, '2026-10-21'),
+        (24, '2026-10-22'),
+        (27, '2026-10-23'),
+        (28, '2026-10-26'),
+        (29, '2026-10-27'),
+      ]) {
+        _usHistory(feed, <String>[
+          for (
+            String d = '2026-10-19';
+            d.compareTo(had) <= 0;
+            d = plusDays(d, 1)
+          )
+            if (_us.isSession(TradeDate(d))) d,
+        ]);
+        final UsDataReport r = await runAt(DateTime.utc(2026, 10, day, 7, 30));
+        expect(r.quotes.first.behind, hasLength(1), reason: '$day');
+        expect(r.alerts, isEmpty, reason: '$day');
+      }
+    });
+
+    test(
+      '🔴 01-29(금) = 1월 월말 계획의 국면 — 하루만 비어도 토요일 아침에 말한다(계획은 02-01 08:00)',
+      () async {
+        for (final (int i, (String, PriceAdjust) k) in _usFour.indexed) {
+          final Database one = openLocalLedger(
+            (Directory('${dir.path}/$i')..createSync()).path,
+            RunMode.live,
+          );
+          addTearDown(one.close);
+          _seedUs(one, '2027-01-28');
+          _usHistory(feed, <String>['2027-01-28', '2027-01-29']);
+          feed.history[k] = <QuoteBar>[_bar('2027-01-28', 10)];
+          clock.t = DateTime.utc(2027, 1, 29, 22, 30); // 01-30(토) 07:30 KST
+          final UsDataReport r = await UsDataJob(
+            collector: QuoteCollector(
+              one,
+              feed: feed,
+              clock: clock,
+              kr: _kr,
+              us: _us,
+            ),
+            macro: _QuietMacro(),
+          ).run(const TradeDate('2027-01-29'));
+          expect(r.alerts, <String>{AlertCodes.dataSourceDown}, reason: '$k');
+        }
+      },
+    );
+
+    test(
+      '월말에 쓰일 날만 특별하다 — 그 앞날(01-28) · 한국 월말 뒤의 미국 날(12-31)은 하루로는 조용하다',
+      () async {
+        _seedUs(db, '2026-12-29');
+        _usHistory(feed, <String>['2026-12-29']);
+        // 한국 12월 마지막 세션 = 12-30 → 미국 12-30 이 쓰인다.
+        expect(
+          (await runAt(DateTime.utc(2026, 12, 31, 7, 30))).alerts,
+          <String>{AlertCodes.dataSourceDown},
+        );
+        _usHistory(feed, <String>['2026-12-29', '2026-12-30']);
+        final UsDataReport after = await runAt(DateTime.utc(2027, 1, 1, 7, 30));
+        expect(after.quotes.first.behind, <String>['2026-12-31']);
+        expect(after.alerts, isEmpty);
+
+        _usHistory(feed, <String>[
+          for (String d = '2026-12-29'; d != '2027-01-28'; d = plusDays(d, 1))
+            if (_us.isSession(TradeDate(d))) d,
+        ]);
+        final UsDataReport eve = await runAt(DateTime.utc(2027, 1, 29, 7, 30));
+        expect(eve.quotes.first.behind, <String>['2027-01-28']);
+        expect(eve.alerts, isEmpty);
+      },
+    );
+
+    test(
+      '🔴 월말에 쓰일 날(12-30)이 비고 뒷날(12-31) 줄만 와도 말한다 — 한 번만(다시 묻는 창이 지나갔다)',
+      () async {
+        _seedUs(db, '2026-12-29');
+        _usHistory(feed, <String>['2026-12-29', '2026-12-31']);
+        final UsDataReport r = await runAt(DateTime.utc(2027, 1, 1, 7, 30));
+        expect(r.quotes.first.behind, isEmpty);
+        expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+        _usHistory(feed, <String>['2026-12-31', '2027-01-04']);
+        expect((await runAt(DateTime.utc(2027, 1, 5, 7, 30))).alerts, isEmpty);
+      },
+    );
+
+    test('🔴 월말이 미국 휴장(05-31)이면 그 앞 세션(05-28)이 쓰일 날이다', () async {
+      _seedUs(db, '2027-05-27');
+      _usHistory(feed, <String>['2027-05-27']);
+      expect((await runAt(DateTime.utc(2027, 5, 29, 7, 30))).alerts, <String>{
+        AlertCodes.dataSourceDown,
+      });
+    });
+
+    test(
+      '쉬는 날은 세지 않는다(11-26 추수감사절 + 11-27 하루 = 하루) · 이미 가진 날은 묻지도 않는다',
+      () async {
+        _seedUs(db, '2026-11-25');
+        _usHistory(feed, <String>['2026-11-25']);
+        expect(
+          (await runAt(DateTime.utc(2026, 11, 27, 7, 30))).alerts,
+          isEmpty,
+          reason: '미국이 쉰 아침',
+        );
+        expect(feed.calls, isEmpty);
+        final UsDataReport r = await runAt(DateTime.utc(2026, 11, 28, 7, 30));
+        expect(r.quotes.first.behind, <String>['2026-11-27']);
+        expect(r.alerts, isEmpty);
+      },
+    );
+
+    test('가운데 하루가 빠졌어도 뒷날 줄이 왔으면 «이어 빈 것»이 아니다(적기만 한다)', () async {
+      _seedUs(db, '2026-10-26');
+      _usHistory(feed, <String>['2026-10-26', '2026-10-28']);
+      final UsDataReport r = await runAt(DateTime.utc(2026, 10, 29, 7, 30));
+      expect(r.quotes.first.gapIds, hasLength(1));
+      expect(r.quotes.first.behind, isEmpty);
+      expect(r.alerts, isEmpty);
+    });
+
+    test('줄은 왔는데 값이 모자라 버린 날도 빈 날이다', () async {
+      _seedUs(db, '2026-10-26');
+      _usHistory(feed, <String>['2026-10-26', '2026-10-27', '2026-10-28']);
+      feed.history[_usFour.first] = <QuoteBar>[
+        for (final String d in <String>['2026-10-27', '2026-10-28'])
+          QuoteBar(date: d, close: 10),
+      ];
+      final UsDataReport r = await runAt(DateTime.utc(2026, 10, 29, 7, 30));
+      expect(r.quotes.first.write!.rejected, hasLength(2));
+      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+    });
+
+    test('KQ11(계획 종목이 아니라 하루 판정이 못 본다) — 하루 = 조용 · 이틀 = P1', () async {
+      const List<String> plan = <String>['133690', '411060'];
+      _seedKq(db);
+      _krHistory(feed, plan);
+      feed.history[(MarketSymbols.kosdaq, PriceAdjust.raw)] = <QuoteBar>[
+        _bar('2026-10-27', 10),
+      ];
+      Future<DailyDataReport> on(int day) {
+        clock.t = _kst(10, day, 18, 30);
+        return DailyDataJob(
+          db,
+          collector: collector(),
+          kr: _kr,
+          clock: clock,
+          krSymbols: plan,
+        ).run(TradeDate('2026-10-$day'));
+      }
+
+      final DailyDataReport first = await on(28);
+      expect(first.results.first.behind, <String>['2026-10-28']);
+      expect(first.verdict.proceed, isTrue);
+      expect(first.alerts, isEmpty);
+      final DailyDataReport second = await on(29);
+      expect(second.failedKeys, isEmpty);
+      expect(second.verdict.proceed, isTrue);
+      expect(second.alerts, <String>{AlertCodes.dataSourceDown});
+    });
+
+    test('KQ11 은 월말(10-30)이라도 하루로는 조용하다 — 월말 계획의 국면이 아니다', () async {
+      const List<String> plan = <String>['133690', '411060'];
+      _seedKq(db);
+      for (final String s in plan) {
+        for (final PriceAdjust a in PriceAdjust.values) {
+          feed.history[(s, a)] = <QuoteBar>[
+            _bar('2026-10-29', 100),
+            _bar('2026-10-30', 100),
+          ];
+        }
+      }
+      feed.history[(MarketSymbols.kosdaq, PriceAdjust.raw)] = <QuoteBar>[
+        for (final String d in <String>[
+          '2026-10-27',
+          '2026-10-28',
+          '2026-10-29',
+        ])
+          _bar(d, 10),
+      ];
+      clock.t = _kst(10, 30, 18, 30);
+      final DailyDataReport r = await DailyDataJob(
+        db,
+        collector: collector(),
+        kr: _kr,
+        clock: clock,
+        krSymbols: plan,
+      ).run(const TradeDate('2026-10-30'));
+      expect(r.results.first.behind, <String>['2026-10-30']);
+      expect(r.verdict.proceed, isTrue);
+      expect(r.alerts, isEmpty);
     });
   });
 

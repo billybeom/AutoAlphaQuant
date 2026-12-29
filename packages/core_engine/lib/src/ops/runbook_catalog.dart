@@ -238,7 +238,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
       steps: <RunbookStep>[
         RunbookStep(
           orderText: '1.',
-          text: '앱의 킬스위치를 먼저 켭니다. 이 폰을 쓸 수 없으면 다른 기기의 킬스위치나 긴급 정지 카드 절차를 씁니다.',
+          text: '앱의 킬스위치를 먼저 켭니다. 이 폰을 쓸 수 없으면 긴급 정지 카드 절차를 씁니다.',
         ),
         RunbookStep(
           orderText: '2.',

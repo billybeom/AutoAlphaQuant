@@ -7,6 +7,7 @@
 // 🔴 핑 URL · 키 · 체크 uuid 는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다 — 알면 «살아있음»을 위조할 수 있다.
 // 🔴 키는 부를 때마다 금고에서 읽는다(E11d 회전이 재기동 없이 먹게).
 // 🔵 재시도 = 망 · 시간 초과 · 429 · 5xx 만(같은 핑을 두 번 보내도 해가 없다 — 성공 둘 = 성공 · start 둘 = 시간만 다시 잰다).
+//    🆕 R463(미결 628) — 보안 연결을 맺다가 끊긴 것도 망이다(시도 수는 그대로) · 인증서가 틀린 것은 한 번에 끝낸다(종류는 같은 `network`).
 // 🆕 E15f4b1(R105 AJ3 · 문서 2026-11-14 확인) — 생성 `POST /api/v3/checks/` · `unique: ["slug"]`(같은 슬러그 = 고침 ·
 //    재시도해도 하나) · 201 = 새로 · 200 = 고침 · 403 = 체크 상한 · 새 체크엔 연동이 안 붙으므로 `channels: "*"`.
 // 🆕 R307(계약 v1.48 01 §56 K454 · K456) — 실패 종류의 와이어 글자(`wire` = 계약 `HealthchecksResultCodes` 1:1 · 이름 ≠ 엔진) ·
@@ -14,11 +15,14 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show TlsException;
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show HealthchecksResultCodes;
 import 'package:http/http.dart' as http;
+
+import '../market/tls_failure.dart';
 
 /// 실패 종류(R45 C2) · 🆕 R307 [wire] = 계약 `HealthchecksResultCodes`(01 §56 K456 · 1:1).
 enum HealthchecksErrorKind {
@@ -180,6 +184,9 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
       } on TimeoutException {
         r = null;
       } on http.ClientException {
+        r = null;
+      } on TlsException catch (e) {
+        if (isBadCertificate(e)) return (null, attempt);
         r = null;
       }
       final bool again = r == null || _retryable(r.statusCode);

@@ -101,6 +101,7 @@ import 'package:trading_runtime/trading_runtime.dart'
     show operationsJobRowsOf, operationsNextJobTextOf;
 
 import 'operator_golden.dart' show GoldenPrepared, OperatorGolden;
+import 'operator_live_accounts.dart' show readLiveAccounts;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
 import 'operator_rule_change.dart' show operatorRuleChangeGateSourceOf;
 import 'operator_runtime.dart';
@@ -182,34 +183,8 @@ class OperatorSettingsRepository implements SettingsRepository {
     final List<CredentialHealthRecord> records = db == null
         ? const <CredentialHealthRecord>[]
         : credentialRecordsOf(db);
-    final List<LiveAccountFacts> out = <LiveAccountFacts>[];
-    // 🔵 R387(01 §66) — 카드 차례 = 표본 그대로(실전 → ISA → 연금저축).
-    for (final KisKeySet set in <KisKeySet>[
-      KisKeySet.live,
-      KisKeySet.isa,
-      KisKeySet.pension,
-    ]) {
-      final KisCredentialRead? read = vault == null
-          ? null
-          : await readKisCredentials(vault, set);
-      CredentialHealthRecord? last;
-      for (final CredentialHealthRecord r in records) {
-        if (r.kind == set.wire) last = r;
-      }
-      out.add(
-        LiveAccountFacts(
-          key: LiveCredentialFacts(
-            kind: set.wire,
-            stored: read is KisCredentialsStored,
-            record: last,
-          ),
-          accountNo: read is KisCredentialsStored
-              ? read.credentials.accountNo
-              : null,
-        ),
-      );
-    }
-    return out;
+    // 🔵 R464 — 카드 차례 · 계좌 표지 = [readLiveAccounts](저장 뒤 «같은 계좌» 확인과 같은 읽기).
+    return readLiveAccounts(vault, records: records);
   }
 
   /// 🆕 R151 — 모의 계좌 사실(금고의 모의 키 세트 번호 · 마지막 검증 통과 = 모의 서버 잔고 조회).

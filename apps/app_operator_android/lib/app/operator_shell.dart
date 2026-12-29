@@ -69,6 +69,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         OnboardingSlotIds,
         OpsSlotIds,
         X1SlotIds,
+        RunMode,
         RunModeIsSim,
         SettingsActions,
         SettingsSlotIds,
@@ -616,6 +617,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
         sim: rt.files.sim,
         // 🆕 R412(미결 531) — X1 복구 화면이 «없는 키»를 곧바로 다시 센다.
         keysStored: () => rt.kisKeysStored.value++,
+        // 🆕 R464(미결 691) — 모의 중 저장 뒤 «다른 카드와 같은 계좌»를 말한다(카드의 줄과 같은 모드 판정).
+        runMode: () => rt.view.value?.flags.runMode ?? RunMode.simInternal,
         // 🆕 R160 — S10 무결성 자가진단 = 지금 화면이 읽는 원장.
         ledger: () => rt.view.value?.db,
         // 🆕 R167 — S10 골든벡터 셀프테스트(같은 원장에 기록).

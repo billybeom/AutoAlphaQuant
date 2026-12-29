@@ -22,12 +22,13 @@ import 'package:test/test.dart';
 
 import 'c00_support.dart';
 
-/// S02 `CredentialListVm` 4벌 · 🆕 v1.28 K208 +1 = 5벌 · 🆕 v1.58(01 §66) +1 = 6벌.
+/// S02 `CredentialListVm` 4벌 · 🆕 v1.28 K208 +1 = 5벌 · 🆕 v1.58(01 §66) +1 = 6벌 · 🆕 v1.67(01 §75) +1 = 7벌.
 const List<String> _s02 = <String>[
   FixturePaths.m9Credentials,
   FixturePaths.m9CredentialsSimSealed,
   FixturePaths.m9CredentialsSimUnregistered,
   FixturePaths.m9CredentialsSimPension,
+  FixturePaths.m9CredentialsSimSameAccount,
   FixturePaths.m9CredentialsAdvisory,
   FixturePaths.m9CredentialsLocked,
 ];
@@ -551,18 +552,21 @@ void main() {
         }
         if (path != FixturePaths.m9CredentialsSimSealed &&
             path != FixturePaths.m9CredentialsSimUnregistered &&
-            path != FixturePaths.m9CredentialsSimPension) {
+            path != FixturePaths.m9CredentialsSimPension &&
+            path != FixturePaths.m9CredentialsSimSameAccount) {
           expect(vm.modeNotice, isNull, reason: path);
         }
       }
       expect(levels, _allLevels);
-      // 🔵 v1.28 K208 — SIM 봉인 = 주문 경로만: 실전 · ISA 카드 = 봉인 글자 · 회전 0 · 통과(OK) = 동작 0 ·
+      // 🔵 v1.28 K208 — SIM 봉인 = 주문 경로만: 실전 · ISA 카드 = 봉인 글자 · 회전 0 · 통과(OK) = 바로 보이는 동작 0
+      //    (🔵 v1.67 01 §75 — «키 바꾸기» 자리 하나 · 같은 조회 검증) ·
       //    미등록 · 실패 = 칸 + 조회 검증(`credentialVerify{kind}` · 토큰 + 잔고 1회 · 주문 0).
       int openCards = 0;
       for (final String path in <String>[
         FixturePaths.m9CredentialsSimSealed,
         FixturePaths.m9CredentialsSimUnregistered,
         FixturePaths.m9CredentialsSimPension,
+        FixturePaths.m9CredentialsSimSameAccount,
       ]) {
         final CredentialListVm sim = _cred(path);
         expect(sim.modeNotice, isNotNull, reason: path);
@@ -575,8 +579,10 @@ void main() {
             if (c.healthCode == 'OK') {
               expect(c.credentialSlotId, isNull, reason: c.alias);
               expect(c.verifyAction, isNull, reason: c.alias);
+              expect(c.change, isNotNull, reason: c.alias);
             } else {
               openCards++;
+              expect(c.change, isNull, reason: c.alias);
               expect(c.credentialSlotId, isNotNull, reason: c.alias);
               expect(c.verifyAction?.id, SettingsActionId.credentialVerify);
               expect(c.verifyAction?.args, <String, String>{'kind': c.kind});
@@ -611,6 +617,7 @@ void main() {
         expect(c.credentialSlotId, isNull, reason: c.alias);
         expect(c.verifyAction, isNull, reason: c.alias);
         expect(c.rotateLink, isNull, reason: c.alias);
+        expect(c.change, isNull, reason: c.alias);
       }
       bool drop(String k) => const <String>{
         'credential_slot_id',
@@ -895,7 +902,7 @@ void main() {
 
     test('C-54 ⑮ 동작 결과 — 행 수 · 레벨 5값 · id 전수 · 사전 · 넘김·재시도 0', () {
       const Map<String, int> counts = <String, int>{
-        FixturePaths.m9CredentialActionResults: 6,
+        FixturePaths.m9CredentialActionResults: 7,
         FixturePaths.m9DeviceActionResults: 6,
         FixturePaths.m9AccountMappingActionResults: 8,
       };

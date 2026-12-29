@@ -169,7 +169,7 @@ const List<String> _specItems = <String>[
 /// ⑤ 03 §7-4 종이 카드 원문 보탬 줄(3·5번만 — K148).
 const Map<int, String> _hints = <int, String>{
   3: '해당하는 시나리오가 없다면, 상황이 새로운 것이 아니라 감정이 새로운 경우가 많습니다.',
-  5: '전량 청산은 두 번 확인하고 기다려야 합니다. 보통은 새 매수만 막습니다.',
+  5: '전량 청산은 두 번 확인하고 기다려야 합니다. 무엇을 고르든 킬스위치가 켜져 있는 동안 앱은 매수와 매도 주문을 모두 내지 않습니다.',
 };
 
 /// ⑤ core `safety/kill_checklist.dart:86` · :89 · :92 · :95 `KillAckAnswers` 주석 원문.

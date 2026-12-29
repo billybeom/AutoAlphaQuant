@@ -93,7 +93,9 @@
 | 이름 | 장수 | 테스트 파일 | 입력 · 동작 주입 · 슬롯 · 크기 · 위치 전제(맨 아래 · 머리) |
 |---|---|---|---|
 | `m9s02_live` | 2 | `test/golden/m9s02_golden_test.dart` | `credentials.json` · operator(`UnimplementedSettingsActions`) · 슬롯 = `FakeSettingsSlotRecorder().build`(테두리 상자) · 390×960(`_kM9s02Tall` · 카드 확정값) · 맨 아래 `Key('m9s02-asof')` dy **824** < 960 · 머리 `ValueKey('m9s02-card-0')` dy 0.0 |
-| `m9s02_sim_sealed` | 2 | 〃 | `credentials_sim_sealed.json` · operator · 슬롯 같음 · 390×960 · `m9s02-asof` dy **824** < 960 · 머리 `Key('m9s02-notice')` 0.0 |
+| `m9s02_sim_sealed` | 2 | 〃 | `credentials_sim_sealed.json` · operator · 슬롯 같음 · ~~390×960 · `m9s02-asof` dy **824** < 960~~ 🔵 v1.67 390×1240(`_kM9s02Sim` · «키 바꾸기» 단추 둘) · 머리 `Key('m9s02-notice')` 0.0 |
+| 🆕 `m9s02_sim_same_account` | 2 | 〃 | v1.67(01 §75 · R464) `credentials_sim_same_account.json` · 390×1240 · 두 카드의 경고 줄 · WATCH · 머리 같음 |
+| 🆕 `m9s02_change_open` | 2 | 〃 | v1.67(01 §75 · R464) `credentials_sim_sealed.json` 에서 카드 0 의 «키 바꾸기»를 누른 모습(안내 · 칸 · 검증 · 취소) · 390×1240 · 머리 같음 |
 | `m9s02_advisory` | 2 | 〃 | `credentials_advisory.json` · operator · 슬롯 같음 · 390×960 · `m9s02-asof` dy **848** < 960 · 머리 `m9s02-card-0` 0.0 |
 | `m9s02_locked` | 2 | 〃 | `credentials_locked.json` · operator · 슬롯 같음 · 390×960 · `m9s02-asof` dy **616** < 960 · 머리 `Key('m9s02-locked')` 0.0 |
 

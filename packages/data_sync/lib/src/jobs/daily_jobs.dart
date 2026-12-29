@@ -3,6 +3,7 @@
 // 🔴 본체만이다 — 핑 · 휴장 · 예외 → fail 핑은 trading_runtime `runJob` 이 한다. 조립 앱이 `runJob(body: (d) => job.run(d))` 로
 //    감싸고 보고의 [DailyJobReport.alerts] 를 `JobBody` 알림으로 넘긴다(trading_runtime ↛ data_sync — R42 S2).
 // 🔴 수집 실패는 잡을 실패시키지 않는다 — 나머지를 모으고 P1 `DATA_SOURCE_DOWN` 코드를 싣는다(결측은 `data_gap` 이 말한다).
+//    🆕 R463(미결 661) — 실패는 아닌데 줄이 이어서 비는 것도 같은 코드로 말한다([QuoteCollectResult.quietGap] · 하루만 비면 말하지 않는다).
 // 🔴 `equity_snapshot` 은 소급 불가라 **틀린 값을 쓰지 않는다** — 종가 · 현금을 못 얻으면 쓰지 않고 던진다(늦은 끝까지 재시도).
 //    🆕 R404(01 §8 미결 504) — 산 것 · 판 것을 아직 모르면 그것도 쓰지 않는다(현금은 움직였는데 보유는 그대로라 평가가 꺼지거나 부푼다 ·
 //    브레이커는 저장된 행을 처음부터 다시 읽어 한 번 굳은 거짓 정지가 풀리지 않는다).
@@ -46,7 +47,10 @@ class DailyDataReport implements DailyJobReport {
 
   @override
   Set<String> get alerts => <String>{
-    if (failedKeys.isNotEmpty || !verdict.proceed) AlertCodes.dataSourceDown,
+    if (failedKeys.isNotEmpty ||
+        !verdict.proceed ||
+        results.any((QuoteCollectResult r) => r.quietGap))
+      AlertCodes.dataSourceDown,
   };
 
   @override
@@ -177,7 +181,7 @@ class UsDataReport implements DailyJobReport {
   @override
   Set<String> get alerts => <String>{
     if (seriesFailed ||
-        quotes.any((QuoteCollectResult r) => r.failed) ||
+        quotes.any((QuoteCollectResult r) => r.failed || r.quietGap) ||
         series.any((SeriesCollectResult r) => r.outcome == FetchOutcome.failed))
       AlertCodes.dataSourceDown,
   };

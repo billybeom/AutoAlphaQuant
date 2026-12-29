@@ -154,10 +154,18 @@ void main() {
       live: live,
       operatingMode: op,
     );
-    LiveCredentialFacts ok(String kind) => LiveCredentialFacts(
+    // 🔵 R464 — 끝 4자리 = 표본의 그 계좌(`m9/account_mapping`).
+    LiveCredentialFacts ok(
+      String kind, {
+      String? tail,
+      String? mark,
+    }) => LiveCredentialFacts(
       kind: kind,
       stored: true,
       record: rec(kind, CredentialHealthCodes.ok),
+      accountText:
+          '****${tail ?? (kind == CredentialKindCodes.kisLive ? '4821' : '7730')}',
+      accountMark: mark ?? 'mark-$kind',
     );
 
     test('실전 모드 통과 = 표본 `credentials` 실전 카드(만료 = 원천 0 · 비교 밖) · 차례 = 실전 → ISA → 모의', () {
@@ -210,6 +218,122 @@ void main() {
         );
       },
     );
+
+    test('🔴 R464(미결 691) — SIM 통과 카드에도 다른 키를 넣을 자리가 있다(실전 셋 · 봉인 글자 그대로 · 바로 보이는 동작 0)', () {
+      for (final (String kind, String slot) in <(String, String)>[
+        (CredentialKindCodes.kisLive, SettingsSlotIds.secretKisLive),
+        (CredentialKindCodes.kisIsa, SettingsSlotIds.secretKisIsa),
+        (CredentialKindCodes.kisPension, SettingsSlotIds.secretKisPension),
+      ]) {
+        final CredentialCardVm c = list(
+          RunMode.simInternal,
+          <LiveCredentialFacts>[ok(kind)],
+        ).cards.first;
+        expect(c.change?.credentialSlotId, slot, reason: kind);
+        expect(
+          c.change?.verifyAction.id,
+          SettingsActionId.credentialVerify,
+          reason: kind,
+        );
+        expect(c.change?.verifyAction.args, <String, String>{'kind': kind});
+        expect((c.credentialSlotId, c.verifyAction), (null, null));
+        expect(c.sealLabel, LiveCredentialTexts.seal);
+        // 실전 모드의 같은 카드 = 전과 같다(바꾸는 자리 없음 · «다시 검증»).
+        final CredentialCardVm live = list(RunMode.live, <LiveCredentialFacts>[
+          ok(kind),
+        ]).cards.first;
+        expect(live.change, isNull, reason: kind);
+        expect(live.verifyAction?.label, '다시 검증', reason: kind);
+      }
+    });
+
+    test('🔴 R464 — 바꾸는 자리는 통과 카드만: 미등록 · 실패 · 기록 없음 카드와 모의투자 카드에는 없다', () {
+      final CredentialListVm vm = list(
+        RunMode.simInternal,
+        <LiveCredentialFacts>[
+          const LiveCredentialFacts(
+            kind: CredentialKindCodes.kisLive,
+            stored: false,
+          ),
+          LiveCredentialFacts(
+            kind: CredentialKindCodes.kisIsa,
+            stored: true,
+            record: rec(
+              CredentialKindCodes.kisIsa,
+              CredentialHealthCodes.invalid,
+            ),
+          ),
+          const LiveCredentialFacts(
+            kind: CredentialKindCodes.kisPension,
+            stored: true,
+          ),
+        ],
+      );
+      for (final CredentialCardVm c in vm.cards) {
+        expect(c.change, isNull, reason: c.alias);
+        expect(c.verifyAction, isNotNull, reason: c.alias);
+      }
+      // 통과 기록이 남아 있어도 금고에 키가 없으면 = 미등록 → 칸이 바로 열린다(저장 도중 끊긴 경우의 길).
+      final CredentialCardVm cut = list(
+        RunMode.simInternal,
+        <LiveCredentialFacts>[
+          LiveCredentialFacts(
+            kind: CredentialKindCodes.kisLive,
+            stored: false,
+            record: rec(CredentialKindCodes.kisLive, CredentialHealthCodes.ok),
+          ),
+        ],
+      ).cards.first;
+      expect(
+        (cut.healthCode, cut.credentialSlotId),
+        ('NOT_REGISTERED', SettingsSlotIds.secretKisLive),
+      );
+      expect((cut.accountText, cut.change), (null, null));
+    });
+
+    test('🔴 R464 — 두 카드가 한 계좌 = 표본 `credentials_sim_same_account`(서로를 말한다 · WATCH) · 실전 모드 = 말하지 않는다 · 표지는 VM 에 없다', () {
+      final List<LiveCredentialFacts> same = <LiveCredentialFacts>[
+        ok(CredentialKindCodes.kisLive, tail: '7730', mark: 'mark-one'),
+        ok(CredentialKindCodes.kisIsa, mark: 'mark-one'),
+        ok(CredentialKindCodes.kisPension, tail: '7730', mark: 'mark-two'),
+      ];
+      final CredentialListVm vm = list(RunMode.simInternal, same);
+      for (final (int i, String kind) in <(int, String)>[
+        (0, CredentialKindCodes.kisLive),
+        (1, CredentialKindCodes.kisIsa),
+      ]) {
+        final CredentialCardVm want = cardOf(
+          'credentials_sim_same_account',
+          kind,
+        );
+        expect(
+          vm.cards[i],
+          want.copyWith(
+            expiresText: null,
+            lastVerifiedText: vm.cards[i].lastVerifiedText,
+          ),
+        );
+      }
+      // 끝 4자리가 같아도 계좌가 다르면(표지 다름) 말하지 않는다.
+      expect(vm.cards[2].accountWarnText, isNull);
+      expect(vm.cards[2].level, UiLevel.info);
+      expect(jsonEncode(vm.toJson()), isNot(contains('mark-')));
+      for (final CredentialCardVm c in list(RunMode.live, same).cards) {
+        expect(c.accountWarnText, isNull, reason: c.alias);
+      }
+      // 표지를 모르면(저장 없음) 같은 계좌라고 하지 않는다.
+      const LiveCredentialFacts none = LiveCredentialFacts(
+        kind: CredentialKindCodes.kisLive,
+        stored: false,
+      );
+      expect(
+        sameAccountCardsOf(none, const <LiveCredentialFacts>[
+          none,
+          LiveCredentialFacts(kind: CredentialKindCodes.kisIsa, stored: false),
+        ]),
+        isEmpty,
+      );
+    });
 
     test(
       '안내 모드 미등록 = 표본 `credentials_advisory` 실전 카드(선택 · 한 줄 · 칸 + «검증 후 저장»)',

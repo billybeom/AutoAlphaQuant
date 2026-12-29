@@ -267,4 +267,117 @@ void main() {
       expect(writes, isEmpty);
     });
   });
+
+  group('🔴 🆕 R464(L2-02) — 같은 화면이 두 장 겹쳤다가 위 장이 닫히면 아래 장의 칸이 다시 이어진다', () {
+    test('KIS 키 칸 — 위 장이 이긴다 → 닫히면 아래 장 · 저장 뒤 = 두 장 다 비운다', () {
+      final SecretHandoff h = SecretHandoff();
+      final KisCredentials a = _creds('12345678'), b = _creds('87654321');
+      final _Src below = _Src()..value = a, above = _Src()..value = b;
+      h.attach(KisKeySet.isa, below);
+      h.attach(KisKeySet.isa, above);
+      expect(h.draftOf(KisKeySet.isa), same(b));
+      h.detach(KisKeySet.isa, above);
+      expect(h.isOnScreen(KisKeySet.isa), isTrue);
+      expect(h.draftOf(KisKeySet.isa), same(a));
+      h.attach(KisKeySet.isa, above);
+      h.clearAfterSave(KisKeySet.isa);
+      expect((below.cleared, above.cleared), (1, 1));
+      h.detach(KisKeySet.isa, above);
+      h.detach(KisKeySet.isa, below);
+      expect(h.isOnScreen(KisKeySet.isa), isFalse);
+      expect(h.draftOf(KisKeySet.isa), isNull);
+    });
+
+    test('나머지 칸 다섯도 같다', () {
+      final SecretHandoff h = SecretHandoff();
+      final _Other below = _Other('아래'), above = _Other('위');
+      h.attachSupabase(below.supabase);
+      h.attachSupabase(above.supabase);
+      h.detachSupabase(above.supabase);
+      expect(h.supabaseDraft()?.url, '아래');
+      h.attachSupabaseLogin(below.login);
+      h.attachSupabaseLogin(above.login);
+      h.detachSupabaseLogin(above.login);
+      expect(h.supabaseLoginDraft()?.email, '아래');
+      h.attachHealthchecks(below.healthchecks);
+      h.attachHealthchecks(above.healthchecks);
+      h.detachHealthchecks(above.healthchecks);
+      expect(h.healthchecksDraft()?.apiKey, '아래');
+      h.attachGithubArchive(below.github);
+      h.attachGithubArchive(above.github);
+      h.detachGithubArchive(above.github);
+      expect(h.githubArchiveDraft()?.repo, '아래');
+      h.attachX1RecoveryCode(below.x1);
+      h.attachX1RecoveryCode(above.x1);
+      h.detachX1RecoveryCode(above.x1);
+      expect(h.x1RecoveryCodeDraft(), '아래');
+    });
+  });
+}
+
+KisCredentials _creds(String account) => KisCredentials(
+  environment: KisEnvironment.live,
+  appKey: _key,
+  appSecret: 'TESTSECRETVALUEabcdefghijklmnop9876',
+  accountNo: account,
+);
+
+/// 칸 다섯의 흉내 — 값 = 어느 장인지 말하는 글자.
+class _Other {
+  _Other(String who)
+    : supabase = _Supabase(who),
+      login = _Login(who),
+      healthchecks = _Healthchecks(who),
+      github = _Github(who),
+      x1 = _X1(who);
+  final _Supabase supabase;
+  final _Login login;
+  final _Healthchecks healthchecks;
+  final _Github github;
+  final _X1 x1;
+}
+
+class _Supabase implements SupabaseDraftSource {
+  _Supabase(this.who);
+  final String who;
+  @override
+  ({String? key, String? url}) current() => (key: null, url: who);
+  @override
+  void clear() {}
+}
+
+class _Login implements SupabaseLoginDraftSource {
+  _Login(this.who);
+  final String who;
+  @override
+  ({String? email, String? password}) current() => (email: who, password: null);
+  @override
+  void clear() {}
+}
+
+class _Healthchecks implements HealthchecksDraftSource {
+  _Healthchecks(this.who);
+  final String who;
+  @override
+  ({String? apiKey, String? pingKey}) current() => (apiKey: who, pingKey: null);
+  @override
+  void clear() {}
+}
+
+class _Github implements GithubArchiveDraftSource {
+  _Github(this.who);
+  final String who;
+  @override
+  ({String? repo, String? token}) current() => (repo: who, token: null);
+  @override
+  void clear() {}
+}
+
+class _X1 implements X1SecretDraftSource {
+  _X1(this.who);
+  final String who;
+  @override
+  String? current() => who;
+  @override
+  void clear() {}
 }

@@ -13,6 +13,8 @@
 //    오류 · 기록)에도 나오지 않는다. 저장소 이름은 금고에 두지 않고 만들 때 받는다 — 금고 값은 백업 시크릿 스캔의 정확 값이 된다(R336).
 // 🔵 다시 하기 = 망 · 시간 초과 · 5xx 만([backoff]) — 과속은 기다려도 바로 풀리지 않으니 곧장 [GithubArchiveErrorKind.rateLimited].
 //    blob · tree · commit 은 내용 주소라 같은 것을 두 번 만들어도 같은 sha · 머리 이동을 다시 보내도 같은 sha 면 그대로다.
+//    🆕 R463(미결 628) — 보안 연결을 맺다가 끊긴 것도 망이다(요청은 아직 나가지 않았다). commit 은 만든 시각이 달라 다른 sha 가 될 수 있지만
+//    머리는 마지막에 받은 sha 로 한 번만 옮긴다 = 브랜치에는 하나만 선다. 인증서가 틀린 것은 되풀이하지 않는다.
 // 🟡 오류 종류 9 = 계약 1.48(R304 · PR #409 · 미병합) `GithubArchiveResultCodes` 와 1:1(연결 시험 o_08 = R308 이 잇는다) ·
 //    [GithubArchiveErrorKind.missingToken] · [GithubArchiveErrorKind.nonFastForward] = 엔진만.
 // 🟡 부르는 곳(일일 아카이브 커밋 D9c · S09 «지금 백업» D9d · 옛 폰 4단계 D9e · 새 폰 받기 D9f · 비상 복원 D9g · o_08 연결 시험 R308)
@@ -22,11 +24,13 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show TlsException;
 import 'dart:typed_data';
 
 import 'package:core_engine/core_engine.dart';
 import 'package:http/http.dart' as http;
 
+import '../market/tls_failure.dart';
 import 'ledger_backup_remote.dart' show ArchiveRemote, ArchiveRemoteReplace;
 
 /// GitHub 아카이브 실패 종류.
@@ -212,6 +216,9 @@ class GithubArchiveRemote implements ArchiveRemoteReplace {
       } on TimeoutException {
         r = null;
       } on http.ClientException {
+        r = null;
+      } on TlsException catch (e) {
+        if (isBadCertificate(e)) return (null, attempt);
         r = null;
       }
       final bool again = r == null || r.statusCode >= 500;
