@@ -59,7 +59,11 @@ import 'package:broker_gateway/broker_gateway.dart'
         storeKisCredentials;
 import 'package:core_engine/core_engine.dart'
     show
+        LiveAccountFacts,
+        LiveCredentialFacts,
+        LiveCredentialTexts,
         SecretVault,
+        sameAccountCardsOf,
         WatchdogCheckSpec,
         contributionUpdateResultOf,
         kLiveKeyRegistryAlias,
@@ -112,6 +116,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         OnboardingResultCodes,
         OperatingMode,
         RunMode,
+        RunModeIsSim,
         SettingsActionId,
         SettingsActions,
         StepState,
@@ -125,6 +130,7 @@ import 'operator_backup.dart' show OperatorBackup;
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_handover.dart' show OperatorHandover, kOperatorHandoverActions;
 import 'operator_ledger_gate.dart' show operatorLedgerClosed;
+import 'operator_live_accounts.dart' show readLiveAccounts;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
 import 'operator_pairing.dart' show OperatorPairing;
 
@@ -132,6 +138,10 @@ import 'operator_pairing.dart' show OperatorPairing;
 abstract final class CredentialVerifyText {
   /// 통과 · 저장.
   static const String saved = '키를 확인하고 저장했습니다. 다음 주문부터 이 키를 씁니다.';
+
+  /// 🆕 R464(미결 691) — 저장했지만 다른 카드와 같은 계좌다([others] = 그 카드 이름 · 번호 0 · 저장은 막지 않는다).
+  static String savedSameAccount(List<String> others) =>
+      '키를 확인하고 저장했습니다. 그런데 ${LiveCredentialTexts.sameAccount(others)}';
 
   /// 🆕 R129 — 금고 키 다시 검증 통과(표본 `m9/credential_action_results` ar_s02_02).
   static const String reverified = '다시 확인했습니다. 바뀐 내용은 없습니다.';
@@ -216,10 +226,14 @@ class OperatorSettingsActions implements SettingsActions {
     this.github,
     this.githubRepo,
     this.keysStored,
+    this.runMode,
   });
 
   /// 🆕 R412(01 §69 · 미결 531) — 증권사 키를 금고에 저장한 뒤 한 번(X1 복구 화면이 다시 센다 · 없음 = 알림 0).
   final void Function()? keysStored;
+
+  /// 🆕 R464 — 지금 실행 모드(모의 중에만 저장 뒤 «같은 계좌»를 말한다 · 없음 = 말하지 않는다).
+  final RunMode Function()? runMode;
 
   /// 🆕 R307 — o_10 · o_09 healthchecks 흐름(없음 = 구현 없음).
   final HealthchecksOnboarding? healthchecks;
@@ -897,6 +911,10 @@ class OperatorSettingsActions implements SettingsActions {
   Future<ActionResult> _verify(KisKeySet set) async {
     const SettingsActionId id = SettingsActionId.credentialVerify;
     final KisCredentials? draft = secrets.draftOf(set);
+    // 🆕 R464 — 채우다 만 칸 = 다 붙이라고 말한다(금고의 앞 키를 대신 검증하고 «바뀐 내용 없음»이라 하면 바뀐 줄 안다) · 서버 0.
+    if (draft == null && secrets.isHalfFilled(set)) {
+      return _result(id, UiLevel.act, CredentialVerifyText.incomplete);
+    }
     // 🆕 E11p3d-5d(R129) — 새로 붙여넣은 값이 없으면 금고의 키를 «다시 검증»(저장 없음 · S02 OK 카드).
     final KisCredentials? creds = draft ?? await _stored(set);
     if (creds == null) {
@@ -966,9 +984,19 @@ class OperatorSettingsActions implements SettingsActions {
       _progress(set, StepState.verified, null);
       return _result(id, UiLevel.info, CredentialVerifyText.reverified);
     }
+    // 🔴 🆕 R464 — 덮기 전에 앞의 키를 쥔다: 저장은 «넷 다 지우고 쓰기»라 도중에 실패하면 앞의 키까지 없어진다 → 되돌려 놓는다
+    //    (되돌리기도 안 되거나 앱이 꺼지면 = «없음» → 미등록 카드 = 칸이 열린다 · 막다른 길 아님).
+    final KisCredentials? before = await _stored(set);
     try {
       await storeKisCredentials(vault, set, draft);
     } on Object {
+      if (before != null) {
+        try {
+          await storeKisCredentials(vault, set, before);
+        } on Object {
+          // 금고가 계속 거부한다 — 카드가 «미등록»으로 말한다.
+        }
+      }
       return _result(
         id,
         UiLevel.blocked,
@@ -979,7 +1007,32 @@ class OperatorSettingsActions implements SettingsActions {
     secrets.clearAfterSave(set);
     _progress(set, StepState.verified, null);
     keysStored?.call();
+    final List<String> same = await _sameAccount(set);
+    if (same.isNotEmpty) {
+      return _result(
+        id,
+        UiLevel.watch,
+        CredentialVerifyText.savedSameAccount(same),
+      );
+    }
     return _result(id, UiLevel.ok, CredentialVerifyText.saved);
+  }
+
+  /// 🆕 R464(미결 691) — 방금 저장한 [set] 과 같은 계좌를 가리키는 다른 실전 카드의 이름(모의 중만 · 못 읽음 = 빈 목록).
+  /// 🔴 저장을 막지 않는다 — 막으면 맞바꿔 넣은 두 벌을 하나씩 고칠 때 첫 저장이 거절돼 영영 못 고친다(확정 관문이 막는다).
+  Future<List<String>> _sameAccount(KisKeySet set) async {
+    if (runMode?.call().isSim != true) return const <String>[];
+    try {
+      final List<LiveCredentialFacts> live = <LiveCredentialFacts>[
+        for (final LiveAccountFacts a in await readLiveAccounts(vault)) a.key,
+      ];
+      for (final LiveCredentialFacts f in live) {
+        if (f.kind == set.wire) return sameAccountCardsOf(f, live);
+      }
+      return const <String>[];
+    } on Object {
+      return const <String>[];
+    }
   }
 
   /// 🆕 R129 — 금고에 저장된 그 세트의 키(없음 · 꼴 틀림 · 금고 오류 = null — 값은 검증 요청에만 쓰고 쥐지 않는다).

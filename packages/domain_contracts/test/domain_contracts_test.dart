@@ -120,7 +120,9 @@ void main() {
     //    core · data_sync · ui_safety · 운영 앱 한 PR.
     // 🔵 '1.66.0'(운영 권한이 없어 주문을 못 내면 말한다 · 01 §74) — 알림 +1(49) · 픽스처 431(버전 줄만) · C-98 · core 등급 · 글자 ·
     //    data_sync · 운영 앱 발행 한 PR.
-    expect(contractVersion, '1.66.0');
+    // 🔵 '1.67.0'(모의에서 통과한 실전 키를 확정 전에 바꾸는 길 · 01 §75) — 키 카드 칸 +3 · DTO +1 · 틀린 안내 글 셋 · 픽스처 432
+    //    (신설 1 · 개정 21) · C-99 · 창구 · 라우트 · 동작 id · 사전 · DDL 0 · 배포 0.
+    expect(contractVersion, '1.67.0');
     expect(schemaVersion, 1);
     expect(hashFormatVersion, 1);
     // 🔴 draft 표식이 남아 있으면 화면이 «필드명을 굳혀도 되는가»를 판단할 수 없다.

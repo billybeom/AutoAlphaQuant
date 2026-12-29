@@ -727,7 +727,7 @@ void main() {
         }
 
         await tapKey('m51-choice-2-규칙');
-        await tapKey('m51-choice-5-새 매수만 막기');
+        await tapKey('m51-choice-5-보유 종목은 그대로 두기');
         for (final String k in <String>[
           'm51-ack-queried',
           'm51-ack-cancelled',

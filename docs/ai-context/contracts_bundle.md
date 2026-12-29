@@ -7,7 +7,7 @@
 > (`*.freezed.dart`·`*.g.dart`는 `build_runner` 산출물이라 뺐습니다 — 필요하면 저장소에서 생성합니다).
 > 담지 않은 것 = 픽스처 JSON · 계약 테스트 · DDL · 엔진 명세 · 청사진 HTML.
 >
-> 파일 148개 · 계약 v1.66.0 · 조립일 2026-12-29(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
+> 파일 148개 · 계약 v1.67.0 · 조립일 2026-12-29(`python tool/make_contracts_bundle.py`). 각 절의 제목이 저장소 기준 파일 경로입니다.
 
 
 ---
@@ -715,7 +715,14 @@ export 'commands/viewer_command_ttl.dart'; // 🆕 v1.41 뷰어 명령 4종 TTL(
 //    로그인 · 연결이 풀려 리스를 모르면 이미 있는 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 알림 0 · 🆕 C-98 ·
 //    픽스처 431 → 431(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v166_operator_lease_alert_fixtures.py.
 //    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
-const String contractVersion = '1.66.0';
+// 🆕 '1.67.0'(모의에서 통과한 실전 키를 확정 전에 바꾸는 길 · 틀린 안내 글 셋 · 01 §75 · 13 §8 R464 · 발주자 위임 2026-11-14 — 권고대로 ·
+//    K574~) — 미결 691 한 창(계약 + core · trading_runtime · `ui_settings` · 운영 앱 한 PR): `CredentialCardVm` += `accountText?` ·
+//    `accountWarnText?` · `change?` · 🆕 `CredentialChangeVm`(단추 · 안내 · 자리 · `credentialVerify{kind}`) — 모의 중 통과한 실전 카드만 ·
+//    주문 봉인 그대로(조회만) · 글자 = 킬스위치 화면 셋 · 재개 되보기 · 작업 감시 판 한계 고지(엔진 동작 0줄) · 🆕 C-99 ·
+//    픽스처 431 → 432(신설 1 = `m9/credentials_sim_same_account` · 개정 21 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v167_live_key_change_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL · 뷰어 · 실전 모드의 카드 동작 · 새 의존 · 한도 수치 0.
+const String contractVersion = '1.67.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값
@@ -10895,13 +10902,48 @@ abstract class CredentialCardVm with _$CredentialCardVm {
 
     /// 🆕 v1.20 — 키 회전 마법사 진입(`AppRoutes.m4KeyRotation` · 🔒 06 `M4-4` · K12). null = 링크 부재.
     LinkAction? rotateLink,
+
+    /// 🆕 v1.67(01 §75 · K575) — 저장된 키의 계좌 끝 4자리 한 줄(«계좌 ****4821») — 엔진(`maskAccount` · S03 과 같은 꼴 · SAF-906).
+    /// 🔴 전체 번호 · 키 조각은 오지 않는다. null = 줄 없음(미등록 · 못 읽음).
+    String? accountText,
+
+    /// 🆕 v1.67(01 §75 · K576) — 다른 카드와 같은 계좌라는 한 줄 — 엔진(저장은 막지 않는다 · 확정 관문이 막는다). null = 줄 없음.
+    String? accountWarnText,
+
+    /// 🆕 v1.67(01 §75 · K574) — 이미 통과한 키를 다른 키로 바꾸는 자리(모의 중 실전 세트만). null = 자리 부재(실전 모드 · 잠김 · 칸이 이미 열린 카드).
+    CredentialChangeVm? change,
   }) = _CredentialCardVm;
 
   factory CredentialCardVm.fromJson(Map<String, dynamic> json) =>
       _$CredentialCardVmFromJson(json);
 }
 // JSON 키: alias · kind · kind_label · health_code · health_label · usage · usage_label · expires_text · level ·
-//          last_verified_text · requirement_label · why_line · seal_label · credential_slot_id · verify_action · rotate_link
+//          last_verified_text · requirement_label · why_line · seal_label · credential_slot_id · verify_action · rotate_link ·
+//          account_text · account_warn_text · change
+
+/// 🆕 v1.67(01 §75 · 미결 691 · K574) — 통과한 키를 다른 키로 바꾸는 자리 — 화면은 [openLabel] 단추만 보이다가 누르면 [noticeText] ·
+/// 입력 칸 · [verifyAction] 을 편다(펴고 접기 = 화면 상태 · 동작 호출 0).
+/// 🔴 주문 봉인과 무관하다 — 부르는 것은 `credentialVerify{kind}`(토큰 + 잔고 1회 · 주문 0) 하나다. 확인이 통과한 뒤에만 앞의 키를 덮는다.
+@freezed
+abstract class CredentialChangeVm with _$CredentialChangeVm {
+  const factory CredentialChangeVm({
+    /// «키 바꾸기».
+    required String openLabel,
+
+    /// 편 자리의 한 줄 — 엔진(«새 키를 확인한 뒤에만 바꿉니다 …»).
+    required String noticeText,
+
+    /// 시크릿 입력 자리 이름([CredentialCardVm.credentialSlotId] 와 같은 축 · 화면 = 슬롯 빌더에 그대로).
+    required String credentialSlotId,
+
+    /// `credentialVerify{kind}` — 카드의 [CredentialCardVm.verifyAction] 과 같은 동작.
+    required SettingsActionCall verifyAction,
+  }) = _CredentialChangeVm;
+
+  factory CredentialChangeVm.fromJson(Map<String, dynamic> json) =>
+      _$CredentialChangeVmFromJson(json);
+}
+// JSON 키: open_label · notice_text · credential_slot_id · verify_action
 ```
 
 ---
@@ -14281,6 +14323,10 @@ abstract final class FixturePaths {
   static const String m9CredentialsSimPension =
       'm9/credentials_sim_pension.json';
 
+  /// 🆕 v1.67(01 §75 · R464) — `S02` SIM · 실전 · ISA 카드가 한 계좌를 가리킴(경고 줄 · WATCH · «키 바꾸기»).
+  static const String m9CredentialsSimSameAccount =
+      'm9/credentials_sim_same_account.json';
+
   /// 🆕 v1.20 — `S06` 정상(이 폰 + viewer 3 · 리스 유효 · X1 링크 · 발급 버튼).
   static const String m9DeviceAccess = 'm9/device_access.json';
 
@@ -14911,6 +14957,7 @@ abstract final class FixturePaths {
     m9CredentialsAdvisory,
     m9CredentialsLocked,
     m9CredentialsSimPension,
+    m9CredentialsSimSameAccount,
     m9CredentialsSimSealed,
     m9CredentialsSimUnregistered,
     m9DeviceAccess,

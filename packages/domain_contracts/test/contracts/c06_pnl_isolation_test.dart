@@ -155,6 +155,8 @@ void main() {
         FixturePaths.m9CredentialsSimUnregistered,
         // 🆕 v1.58(01 §66 · R387).
         FixturePaths.m9CredentialsSimPension,
+        // 🆕 v1.67(01 §75 · R464).
+        FixturePaths.m9CredentialsSimSameAccount,
         FixturePaths.m9CredentialsAdvisory,
         FixturePaths.m9CredentialsLocked,
         FixturePaths.m9CredentialActionResults,

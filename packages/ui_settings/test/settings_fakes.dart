@@ -452,10 +452,12 @@ List<String?> credentialViewerTexts(CredentialCardVm k) => <String?>[
   k.kindLabel,
   k.healthLabel,
   k.usageLabel,
+  ?k.accountText,
   ?k.expiresText,
   ?k.lastVerifiedText,
   ?k.requirementLabel,
   ?k.whyLine,
+  ?k.accountWarnText,
   ?k.sealLabel,
   ?k.rotateLink?.label,
 ];
@@ -464,12 +466,15 @@ List<String?> credentialOperatorTexts(CredentialCardVm k) => <String?>[
   k.kindLabel,
   k.healthLabel,
   k.usageLabel,
+  ?k.accountText,
   ?k.expiresText,
   ?k.lastVerifiedText,
   ?k.requirementLabel,
   ?k.whyLine,
+  ?k.accountWarnText,
   ?k.sealLabel,
   ?k.verifyAction?.label,
+  ?k.change?.openLabel,
   ?k.rotateLink?.label,
 ];
 
@@ -484,10 +489,12 @@ Set<String> credentialsAllowed(CredentialListVm v) => <String>{
     k.kindLabel,
     k.healthLabel,
     k.usageLabel,
+    ?k.accountText,
     ?k.expiresText,
     ?k.lastVerifiedText,
     ?k.requirementLabel,
     ?k.whyLine,
+    ?k.accountWarnText,
     ?k.sealLabel,
     ?k.rotateLink?.label,
   ],
@@ -497,7 +504,10 @@ Set<String> credentialsAllowed(CredentialListVm v) => <String>{
 };
 
 Set<String> credentialsControlTexts(CredentialListVm v) => <String>{
-  for (final CredentialCardVm k in v.cards) ?k.verifyAction?.label,
+  for (final CredentialCardVm k in v.cards) ...<String>[
+    ?k.verifyAction?.label,
+    ?k.change?.openLabel,
+  ],
 };
 
 // ── R7b — M9 S06 fakes ──

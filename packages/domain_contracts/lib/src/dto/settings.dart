@@ -284,10 +284,45 @@ abstract class CredentialCardVm with _$CredentialCardVm {
 
     /// 🆕 v1.20 — 키 회전 마법사 진입(`AppRoutes.m4KeyRotation` · 🔒 06 `M4-4` · K12). null = 링크 부재.
     LinkAction? rotateLink,
+
+    /// 🆕 v1.67(01 §75 · K575) — 저장된 키의 계좌 끝 4자리 한 줄(«계좌 ****4821») — 엔진(`maskAccount` · S03 과 같은 꼴 · SAF-906).
+    /// 🔴 전체 번호 · 키 조각은 오지 않는다. null = 줄 없음(미등록 · 못 읽음).
+    String? accountText,
+
+    /// 🆕 v1.67(01 §75 · K576) — 다른 카드와 같은 계좌라는 한 줄 — 엔진(저장은 막지 않는다 · 확정 관문이 막는다). null = 줄 없음.
+    String? accountWarnText,
+
+    /// 🆕 v1.67(01 §75 · K574) — 이미 통과한 키를 다른 키로 바꾸는 자리(모의 중 실전 세트만). null = 자리 부재(실전 모드 · 잠김 · 칸이 이미 열린 카드).
+    CredentialChangeVm? change,
   }) = _CredentialCardVm;
 
   factory CredentialCardVm.fromJson(Map<String, dynamic> json) =>
       _$CredentialCardVmFromJson(json);
 }
 // JSON 키: alias · kind · kind_label · health_code · health_label · usage · usage_label · expires_text · level ·
-//          last_verified_text · requirement_label · why_line · seal_label · credential_slot_id · verify_action · rotate_link
+//          last_verified_text · requirement_label · why_line · seal_label · credential_slot_id · verify_action · rotate_link ·
+//          account_text · account_warn_text · change
+
+/// 🆕 v1.67(01 §75 · 미결 691 · K574) — 통과한 키를 다른 키로 바꾸는 자리 — 화면은 [openLabel] 단추만 보이다가 누르면 [noticeText] ·
+/// 입력 칸 · [verifyAction] 을 편다(펴고 접기 = 화면 상태 · 동작 호출 0).
+/// 🔴 주문 봉인과 무관하다 — 부르는 것은 `credentialVerify{kind}`(토큰 + 잔고 1회 · 주문 0) 하나다. 확인이 통과한 뒤에만 앞의 키를 덮는다.
+@freezed
+abstract class CredentialChangeVm with _$CredentialChangeVm {
+  const factory CredentialChangeVm({
+    /// «키 바꾸기».
+    required String openLabel,
+
+    /// 편 자리의 한 줄 — 엔진(«새 키를 확인한 뒤에만 바꿉니다 …»).
+    required String noticeText,
+
+    /// 시크릿 입력 자리 이름([CredentialCardVm.credentialSlotId] 와 같은 축 · 화면 = 슬롯 빌더에 그대로).
+    required String credentialSlotId,
+
+    /// `credentialVerify{kind}` — 카드의 [CredentialCardVm.verifyAction] 과 같은 동작.
+    required SettingsActionCall verifyAction,
+  }) = _CredentialChangeVm;
+
+  factory CredentialChangeVm.fromJson(Map<String, dynamic> json) =>
+      _$CredentialChangeVmFromJson(json);
+}
+// JSON 키: open_label · notice_text · credential_slot_id · verify_action

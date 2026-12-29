@@ -35,6 +35,12 @@ abstract interface class KisDraftSource {
   void clear();
 }
 
+/// 🆕 R464 — 칸을 채우기 시작했는지 아는 원천 — «하나도 안 붙임»(금고 키 다시 검증)과 «덜 붙임»(다 붙이라고 말한다)을 가른다.
+abstract interface class KisDraftProgress {
+  /// 붙여넣은 값이 하나라도 있나.
+  bool get started;
+}
+
 /// 🆕 E11k-c(R206) — o_07 ② Supabase 연결 칸의 원천(값 = 위젯 상태에만 · 꼴 검사를 지난 값만 쥔다).
 abstract interface class SupabaseDraftSource {
   /// 지금 값 — 빈 칸 = null.
@@ -80,104 +86,157 @@ abstract interface class X1SecretDraftSource {
   void clear();
 }
 
+/// 🆕 R464(L2-02) — 같은 자리에 붙어 있는 칸들(나중 것이 이긴다 · 위 화면이 닫히면 아래 화면의 칸이 다시 이긴다).
+class _Fields<S extends Object> {
+  final List<S> _all = <S>[];
+
+  /// 지금 화면의 칸(없음 = null).
+  S? get top => _all.isEmpty ? null : _all.last;
+
+  void attach(S source) {
+    detach(source);
+    _all.add(source);
+  }
+
+  void detach(S source) => _all.removeWhere((S s) => identical(s, source));
+
+  /// 붙어 있는 칸 모두 — 비울 때 쓴다(가려진 화면에 값이 남으면 그 화면으로 돌아가 옛 값을 다시 저장할 수 있다).
+  List<S> get all => List<S>.of(_all);
+}
+
 /// 🔴 위젯 ↔ 검증 동작 사이의 넘김(조립 앱 내부 · 계약 칸 0 · 01 §29 K5).
 class SecretHandoff {
-  final Map<KisKeySet, KisDraftSource> _live = <KisKeySet, KisDraftSource>{};
-  SupabaseDraftSource? _supabase;
-  HealthchecksDraftSource? _healthchecks;
-  GithubArchiveDraftSource? _github;
-  SupabaseLoginDraftSource? _login;
-  X1SecretDraftSource? _x1Code;
+  final Map<KisKeySet, _Fields<KisDraftSource>> _live =
+      <KisKeySet, _Fields<KisDraftSource>>{};
+  final _Fields<SupabaseDraftSource> _supabase = _Fields<SupabaseDraftSource>();
+  final _Fields<HealthchecksDraftSource> _healthchecks =
+      _Fields<HealthchecksDraftSource>();
+  final _Fields<GithubArchiveDraftSource> _github =
+      _Fields<GithubArchiveDraftSource>();
+  final _Fields<SupabaseLoginDraftSource> _login =
+      _Fields<SupabaseLoginDraftSource>();
+  final _Fields<X1SecretDraftSource> _x1Code = _Fields<X1SecretDraftSource>();
 
   /// 🆕 E16t3c — X1 비상 «옛 종이의 복구 코드» 칸이 설 때 붙는다(나중 것이 이긴다).
-  void attachX1RecoveryCode(X1SecretDraftSource source) => _x1Code = source;
+  void attachX1RecoveryCode(X1SecretDraftSource source) =>
+      _x1Code.attach(source);
 
   /// 🆕 E16t3c — 그 칸이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detachX1RecoveryCode(X1SecretDraftSource source) {
-    if (identical(_x1Code, source)) _x1Code = null;
-  }
+  void detachX1RecoveryCode(X1SecretDraftSource source) =>
+      _x1Code.detach(source);
 
   /// 🆕 E16t3c — 비상 시작 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
-  String? x1RecoveryCodeDraft() => _x1Code?.current();
+  String? x1RecoveryCodeDraft() => _x1Code.top?.current();
 
   /// 🆕 E16t3c — 비상 시작 뒤 — 칸을 비운다(통과 · 거부 모두 — 평문을 오래 쥐지 않는다).
-  void clearX1RecoveryCode() => _x1Code?.clear();
+  void clearX1RecoveryCode() {
+    for (final X1SecretDraftSource s in _x1Code.all) {
+      s.clear();
+    }
+  }
 
   /// 🆕 R216 — 로그인 칸이 설 때 붙는다(나중 것이 이긴다).
-  void attachSupabaseLogin(SupabaseLoginDraftSource source) => _login = source;
+  void attachSupabaseLogin(SupabaseLoginDraftSource source) =>
+      _login.attach(source);
 
   /// 🆕 R216 — 로그인 칸이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detachSupabaseLogin(SupabaseLoginDraftSource source) {
-    if (identical(_login, source)) _login = null;
-  }
+  void detachSupabaseLogin(SupabaseLoginDraftSource source) =>
+      _login.detach(source);
 
   /// 🆕 R216 — 로그인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
   ({String? email, String? password})? supabaseLoginDraft() =>
-      _login?.current();
+      _login.top?.current();
 
   /// 🆕 R216 — 로그인 뒤 — 칸을 비운다(통과 · 실패 모두 — 비밀번호를 오래 쥐지 않는다).
-  void clearSupabaseLogin() => _login?.clear();
+  void clearSupabaseLogin() {
+    for (final SupabaseLoginDraftSource s in _login.all) {
+      s.clear();
+    }
+  }
 
   /// 🆕 R307 — healthchecks 칸이 설 때 붙는다(나중 것이 이긴다).
   void attachHealthchecks(HealthchecksDraftSource source) =>
-      _healthchecks = source;
+      _healthchecks.attach(source);
 
   /// 🆕 R307 — healthchecks 칸이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detachHealthchecks(HealthchecksDraftSource source) {
-    if (identical(_healthchecks, source)) _healthchecks = null;
-  }
+  void detachHealthchecks(HealthchecksDraftSource source) =>
+      _healthchecks.detach(source);
 
   /// 🆕 R307 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
   ({String? apiKey, String? pingKey})? healthchecksDraft() =>
-      _healthchecks?.current();
+      _healthchecks.top?.current();
 
   /// 🆕 R307 — 저장 뒤 — 칸을 비운다.
-  void clearHealthchecksAfterSave() => _healthchecks?.clear();
+  void clearHealthchecksAfterSave() {
+    for (final HealthchecksDraftSource s in _healthchecks.all) {
+      s.clear();
+    }
+  }
 
   /// 🆕 R308 — GitHub 칸이 설 때 붙는다(나중 것이 이긴다).
-  void attachGithubArchive(GithubArchiveDraftSource source) => _github = source;
+  void attachGithubArchive(GithubArchiveDraftSource source) =>
+      _github.attach(source);
 
   /// 🆕 R308 — GitHub 칸이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detachGithubArchive(GithubArchiveDraftSource source) {
-    if (identical(_github, source)) _github = null;
-  }
+  void detachGithubArchive(GithubArchiveDraftSource source) =>
+      _github.detach(source);
 
   /// 🆕 R308 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
-  ({String? repo, String? token})? githubArchiveDraft() => _github?.current();
+  ({String? repo, String? token})? githubArchiveDraft() =>
+      _github.top?.current();
 
   /// 🆕 R308 — 저장 뒤 — 칸을 비운다.
-  void clearGithubArchiveAfterSave() => _github?.clear();
+  void clearGithubArchiveAfterSave() {
+    for (final GithubArchiveDraftSource s in _github.all) {
+      s.clear();
+    }
+  }
 
   /// 🆕 R206 — Supabase 칸이 설 때 붙는다(나중 것이 이긴다).
-  void attachSupabase(SupabaseDraftSource source) => _supabase = source;
+  void attachSupabase(SupabaseDraftSource source) => _supabase.attach(source);
 
   /// 🆕 R206 — Supabase 칸이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detachSupabase(SupabaseDraftSource source) {
-    if (identical(_supabase, source)) _supabase = null;
-  }
+  void detachSupabase(SupabaseDraftSource source) => _supabase.detach(source);
 
   /// 🆕 R206 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
-  ({String? url, String? key})? supabaseDraft() => _supabase?.current();
+  ({String? url, String? key})? supabaseDraft() => _supabase.top?.current();
 
   /// 🆕 R206 — 저장 뒤 — 칸을 비운다.
-  void clearSupabaseAfterSave() => _supabase?.clear();
-
-  /// 위젯이 설 때 붙는다(같은 세트 = 나중 것이 이긴다).
-  void attach(KisKeySet set, KisDraftSource source) => _live[set] = source;
-
-  /// 위젯이 내려갈 때 떨어진다(자기 자리일 때만).
-  void detach(KisKeySet set, KisDraftSource source) {
-    if (identical(_live[set], source)) _live.remove(set);
+  void clearSupabaseAfterSave() {
+    for (final SupabaseDraftSource s in _supabase.all) {
+      s.clear();
+    }
   }
 
+  /// 위젯이 설 때 붙는다(같은 세트 = 나중 것이 이긴다).
+  void attach(KisKeySet set, KisDraftSource source) =>
+      (_live[set] ??= _Fields<KisDraftSource>()).attach(source);
+
+  /// 위젯이 내려갈 때 떨어진다(자기 자리일 때만).
+  void detach(KisKeySet set, KisDraftSource source) =>
+      _live[set]?.detach(source);
+
   /// 그 세트의 칸이 화면에 있나 — 검증 동작이 «칸 없음» 과 «덜 참» 을 다른 문구로 말하게(조치가 다르다).
-  bool isOnScreen(KisKeySet set) => _live.containsKey(set);
+  bool isOnScreen(KisKeySet set) => _live[set]?.top != null;
 
   /// 검증 직전 — 지금 붙어 있는 위젯의 값(없음 · 덜 참 = null) · 🔴 복사해 두지 않는다.
-  KisCredentials? draftOf(KisKeySet set) => _live[set]?.current();
+  KisCredentials? draftOf(KisKeySet set) => _live[set]?.top?.current();
+
+  /// 🆕 R464 — 지금 칸을 채우다 말았나(붙여넣은 값이 있는데 [draftOf] 가 없다 — 금고의 키를 대신 검증하지 않게).
+  bool isHalfFilled(KisKeySet set) {
+    final KisDraftSource? s = _live[set]?.top;
+    return s is KisDraftProgress &&
+        (s! as KisDraftProgress).started &&
+        s.current() == null;
+  }
 
   /// 저장 뒤 — 위젯의 값을 비운다.
-  void clearAfterSave(KisKeySet set) => _live[set]?.clear();
+  void clearAfterSave(KisKeySet set) {
+    for (final KisDraftSource s
+        in _live[set]?.all ?? const <KisDraftSource>[]) {
+      s.clear();
+    }
+  }
 }
 
 /// 🔴 클립보드 정리(원칙 1) — 붙여넣은 뒤 [after] 에 비운다 · 값 대신 지문만 쥔다.

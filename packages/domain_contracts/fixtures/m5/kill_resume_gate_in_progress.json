@@ -1,7 +1,7 @@
 {
   "meta": {
     "fixture_version": "0.1.0-draft",
-    "contract_version": "1.66.0",
+    "contract_version": "1.67.0",
     "generated_at": "2026-11-15T09:00:00Z",
     "mode": "LIVE",
     "config_hash": "cfg_fake_0000000000000000",
@@ -61,7 +61,7 @@
         {
           "item_no": 5,
           "label": "킬스위치가 켜져 있는 동안 생긴 일(미체결 취소 결과, 체결, 결과를 모르는 주문)을 확인했습니다",
-          "replay_text": "그때 고른 범위: 새 매수만 막기",
+          "replay_text": "그때 고른 범위: 보유 종목은 그대로 두기",
           "answered_text": null,
           "level": "INFO",
           "choices": []

@@ -495,7 +495,14 @@
 //    로그인 · 연결이 풀려 리스를 모르면 이미 있는 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 알림 0 · 🆕 C-98 ·
 //    픽스처 431 → 431(신설 0 · 개정 0 · 버전 줄만) — 🆕 tool/gen_v166_operator_lease_alert_fixtures.py.
 //    🔴 뺀 것 = DTO 칸 · 창구 · 라우트 · 동작 id · 다른 코드 사전 · DDL · 화면 · 뷰어 · 새 의존 · 한도 수치 0.
-const String contractVersion = '1.66.0';
+// 🆕 '1.67.0'(모의에서 통과한 실전 키를 확정 전에 바꾸는 길 · 틀린 안내 글 셋 · 01 §75 · 13 §8 R464 · 발주자 위임 2026-11-14 — 권고대로 ·
+//    K574~) — 미결 691 한 창(계약 + core · trading_runtime · `ui_settings` · 운영 앱 한 PR): `CredentialCardVm` += `accountText?` ·
+//    `accountWarnText?` · `change?` · 🆕 `CredentialChangeVm`(단추 · 안내 · 자리 · `credentialVerify{kind}`) — 모의 중 통과한 실전 카드만 ·
+//    주문 봉인 그대로(조회만) · 글자 = 킬스위치 화면 셋 · 재개 되보기 · 작업 감시 판 한계 고지(엔진 동작 0줄) · 🆕 C-99 ·
+//    픽스처 431 → 432(신설 1 = `m9/credentials_sim_same_account` · 개정 21 · 나머지 버전 줄만) —
+//    🆕 tool/gen_v167_live_key_change_fixtures.py.
+//    🔴 뺀 것 = 창구 · 라우트 · 동작 id · 코드 사전 · DDL · 뷰어 · 실전 모드의 카드 동작 · 새 의존 · 한도 수치 0.
+const String contractVersion = '1.67.0';
 
 // ════════════════════════════════════════════════════════════════════════════
 // G-36 버전 스탬프 3필드 — `rm_config_view` 가 push 때마다 함께 갱신하는 값

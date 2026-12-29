@@ -6,6 +6,8 @@
 // 🔴 Card count and order = received as-is. No sorting, filtering, counting.
 // 🔴 Received strings are drawn as-is. Slot name goes only to the injected builder.
 // 🔴 Write = SettingsActions action called once per tap (_run). Links open once (_open).
+// 🔵 v1.67 (01 §75) — a card may bring a «change» place. Closed = one button (no slot, no call); open = notice +
+//    slot + verify + cancel. One open at a time. Closed again only when the key was stored (OK / WATCH) or the place is gone.
 
 import 'dart:async';
 
@@ -39,7 +41,14 @@ class _CredentialsState extends ConsumerState<Credentials> {
   bool _failed = false;
   ActionResult? _result;
 
-  Future<void> _run(SettingsActions a, SettingsActionCall call) async {
+  /// Card index whose change place is open (null = none).
+  int? _changing;
+
+  Future<void> _run(
+    SettingsActions a,
+    SettingsActionCall call, {
+    bool change = false,
+  }) async {
     setState(() => _busy = true);
     try {
       final ActionResult r = await a.run(call.id, args: call.args);
@@ -48,6 +57,10 @@ class _CredentialsState extends ConsumerState<Credentials> {
         _busy = false;
         _failed = false;
         _result = r;
+        // Stored → close. Refused or nothing changed → keep it open with what was pasted.
+        if (change && (r.level == UiLevel.ok || r.level == UiLevel.watch)) {
+          _changing = null;
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -59,12 +72,26 @@ class _CredentialsState extends ConsumerState<Credentials> {
     }
   }
 
+  void _setChanging(int? i) {
+    setState(() => _changing = i);
+  }
+
   void _open(LinkAction link) {
     ref.read(settingsLinkOpenerProvider).open(link.deepLink);
   }
 
   @override
   Widget build(BuildContext context) {
+    // The open place left the list (e.g. that key was found dead → its card has its own slot) → do not reopen by itself.
+    ref.listen(_credentialsProvider, (
+      AsyncValue<CredentialListVm>? before,
+      AsyncValue<CredentialListVm> now,
+    ) {
+      final int? i = _changing;
+      final List<CredentialCardVm>? cards = now.valueOrNull?.cards;
+      if (i == null || cards == null) return;
+      if (i >= cards.length || cards[i].change == null) _setChanging(null);
+    });
     final AsyncValue<CredentialListVm> data = ref.watch(_credentialsProvider);
 
     if (data.hasError) {
@@ -154,7 +181,11 @@ class _CredentialsState extends ConsumerState<Credentials> {
             actions: actions,
             slot: slot,
             busy: _busy,
+            changing: _changing == i,
             onRun: _run,
+            onRunChange: (SettingsActions a, SettingsActionCall call) =>
+                _run(a, call, change: true),
+            onChanging: (bool open) => _setChanging(open ? i : null),
             onOpen: _open,
           ),
         if (runbook != null)
@@ -195,7 +226,10 @@ class _CredentialCard extends StatelessWidget {
     required this.actions,
     required this.slot,
     required this.busy,
+    required this.changing,
     required this.onRun,
+    required this.onRunChange,
+    required this.onChanging,
     required this.onOpen,
   });
 
@@ -205,7 +239,11 @@ class _CredentialCard extends StatelessWidget {
   final SettingsActions? actions;
   final SettingsSlotBuilder? slot;
   final bool busy;
+  final bool changing;
   final Future<void> Function(SettingsActions a, SettingsActionCall call) onRun;
+  final Future<void> Function(SettingsActions a, SettingsActionCall call)
+  onRunChange;
+  final void Function(bool open) onChanging;
   final void Function(LinkAction link) onOpen;
 
   @override
@@ -220,6 +258,9 @@ class _CredentialCard extends StatelessWidget {
     final String? verified = card.lastVerifiedText;
     final String? requirement = card.requirementLabel;
     final String? why = card.whyLine;
+    final String? account = card.accountText;
+    final String? accountWarn = card.accountWarnText;
+    final CredentialChangeVm? change = card.change;
 
     return SettingsPanel(
       child: Column(
@@ -242,6 +283,8 @@ class _CredentialCard extends StatelessWidget {
                     Text(card.kindLabel, style: settingsTitleStyle(context)),
                     Text(card.healthLabel),
                     Text(card.usageLabel, style: settingsQuietStyle(context)),
+                    if (account != null)
+                      Text(account, style: settingsQuietStyle(context)),
                     if (expires != null)
                       Text(expires, style: settingsQuietStyle(context)),
                     if (verified != null)
@@ -250,6 +293,7 @@ class _CredentialCard extends StatelessWidget {
                       Text(requirement, style: settingsQuietStyle(context)),
                     if (why != null)
                       Text(why, style: settingsQuietStyle(context)),
+                    if (accountWarn != null) Text(accountWarn),
                   ],
                 ),
               ),
@@ -278,6 +322,60 @@ class _CredentialCard extends StatelessWidget {
                         unawaited(onRun(a, verify));
                       },
                 child: Text(verify.label),
+              ),
+            ),
+          if (a != null && place != null && change != null && !changing)
+            Padding(
+              padding: const EdgeInsets.only(left: 36, top: 8),
+              child: OutlinedButton(
+                key: ValueKey<String>('m9s02-change-$index'),
+                onPressed: busy
+                    ? null
+                    : () {
+                        onChanging(true);
+                      },
+                child: Text(change.openLabel),
+              ),
+            ),
+          if (a != null && place != null && change != null && changing)
+            Padding(
+              key: ValueKey<String>('m9s02-change-open-$index'),
+              padding: const EdgeInsets.only(left: 36, top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(change.noticeText),
+                  Padding(
+                    key: ValueKey<String>('m9s02-change-slot-$index'),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: place(change.credentialSlotId),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      OutlinedButton(
+                        key: ValueKey<String>('m9s02-change-verify-$index'),
+                        onPressed: busy
+                            ? null
+                            : () {
+                                unawaited(onRunChange(a, change.verifyAction));
+                              },
+                        child: Text(change.verifyAction.label),
+                      ),
+                      TextButton(
+                        key: ValueKey<String>('m9s02-change-cancel-$index'),
+                        onPressed: busy
+                            ? null
+                            : () {
+                                onChanging(false);
+                              },
+                        child: Text(SettingsLabels.cancel),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           if (rotate != null)
