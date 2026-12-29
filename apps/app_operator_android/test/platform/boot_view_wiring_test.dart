@@ -31,8 +31,8 @@ void main() {
   late int pushes;
   late List<EngineWakeReport?> reports;
 
-  /// `postFgs` 가 올 때마다 (화면 상태가 서 있나 · 올리기 · 보고 수).
-  late List<(bool, int, int)> atPost;
+  /// 채널 부름마다 (이름 · 화면 상태가 서 있나 · 올리기 · 보고 수).
+  late List<(String, bool, int, int)> calls;
 
   void install(Future<Object?> Function(MethodCall)? h) =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -50,11 +50,9 @@ void main() {
     pushes = 0;
     rt.attachReadModelPush(() async => pushes++);
     reports = <EngineWakeReport?>[];
-    atPost = <(bool, int, int)>[];
+    calls = <(String, bool, int, int)>[];
     install((MethodCall c) async {
-      if (c.method == 'postFgs') {
-        atPost.add((rt.view.value != null, pushes, reports.length));
-      }
+      calls.add((c.method, rt.view.value != null, pushes, reports.length));
       return null;
     });
     writeSimMode(files.sim, clock, committed: OperatingMode.autoTrade);
@@ -78,7 +76,10 @@ void main() {
     await handler()(alarm());
     await pumpEventQueue();
     // 보고 1 = 처음의 «모름»(null)뿐 — 진짜 보고는 아직이다.
-    expect(atPost, <(bool, int, int)>[(true, 0, 1)]);
+    expect(
+      calls.where(((String, bool, int, int) c) => c.$1 == 'postFgs'),
+      <(String, bool, int, int)>[('postFgs', true, 0, 1)],
+    );
     expect(pushes, 1);
     expect(reports, hasLength(2));
     expect(reports.first, isNull);
