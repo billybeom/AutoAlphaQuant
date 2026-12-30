@@ -524,6 +524,48 @@ void main() {
     );
   });
 
+  test(
+    '🆕 R469 🔴 매매일지 = 정정 뒤 값(미결 669) — 장부가 쓴 행을 그대로 읽는다 · 전부 무효 = «취소됨»',
+    () async {
+      await boughtFive();
+      (String, String, String, String) row() {
+        final TradeJournalEntry e =
+            SqliteJournalSource(
+                  db,
+                  clock: clock,
+                  kr: frozenExchangeCalendar(Market.kr),
+                  runMode: RunMode.live,
+                  accountLabels: const <String, String>{'pension': '연금저축'},
+                  hasBody: (String _) => true,
+                )
+                .timeline(
+                  range: const DateRange(
+                    from: TradeDate('2026-11-01'),
+                    to: TradeDate('2026-11-30'),
+                  ),
+                )
+                .rows
+                .single;
+        return (e.quantityText, e.priceText, e.commissionText, e.statusLabel);
+      }
+
+      // 3주 @ 174,180(523원) + 2주 @ 175,000(350원).
+      expect(row(), ('5주', '174,508원', '873원', '체결'));
+      openDiff('d-1');
+      correct(
+        '$_o1#3',
+        to: FillRestatement(quantity: 2, price: 174000, commission: 10, tax: 0),
+      );
+      expect(row(), ('4주', '174,500원', '360원', '체결'));
+      openDiff('d-2');
+      correct('$_o1#3|RST', repairId: 'rp-2', diffId: 'd-2');
+      expect(row(), ('2주', '175,000원', '350원', '체결'));
+      openDiff('d-3');
+      correct('$_o1#5', repairId: 'rp-3', diffId: 'd-3');
+      expect(row(), ('0주', '174,180원', '0원', '취소됨'));
+    },
+  );
+
   test('🔴 앞 정정을 못 찾으면 되돌림(지어내지 않는다)', () async {
     await boughtFive();
     openDiff('d-1');

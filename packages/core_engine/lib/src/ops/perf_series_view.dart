@@ -10,6 +10,8 @@
 // 🔴 기하 = 표본에서 거꾸로 맞춘 규칙: 가로 = i ÷ (n−1)(1점 = 0.5) · 세로 = 0 을 품는 눈금 범위(간격 = 1 · 2 · 5 × 10^k 중
 //    네 칸 이하가 되는 가장 작은 것) · 띠 = 덮는 점의 앞뒤 반 칸(0~1 로 자름) · 띠 시작 = 그 점이 덮는 기간의 첫날(앞 점 다음 세션 ·
 //    첫 점 = 일별 그날 · 월별 · 연도별 = 첫 스냅숏 날).
+// 🆕 R469(01 §8 미결 679 M2b-N1) — 기록 길이 줄 = 월간 리포트 G1 과 같게: 첫 ~ 마지막 스냅숏이 한 달(30.4375일) 미만이면 월별 ·
+//    연도별도 거래일 수(9거래일을 «2개월분»이라 하지 않는다) · 한 달부터 = 걸친 달 · 해의 수 그대로(표본 «24개월분» — 미결 700).
 // 🔴 빈 시리즈(점 0 · 문장 카드 1장 · C-36 ⑤) = 원장 무결성 점검 중(가림) · 금액가중(🆕 산출 방식 미정 — 지어내지 않는다) ·
 //    스냅숏 0 · 구간 전체 결측. 벤치마크 = 지수 시세 원천 0 → null · 세후 = 연 1회(`S7-7`) → null.
 
@@ -31,6 +33,9 @@ import 'package:domain_contracts/domain_contracts.dart'
 
 import 'ledger_views.dart' show kstDateText;
 import 'tier_b.dart' show EquityPoint, twrIndex;
+
+/// 한 달(일) — 월간 리포트 G1 · C2 와 같은 환산(`MonthlyReportTexts.monthDays` · 서로 부르는 고리를 만들지 않으려고 따로 둔다).
+const double _kMonthDays = 30.4375;
 
 /// 성과 기준 유효 시간(표본 93600초 = 26시간).
 const Duration kPerfSeriesStaleAfter = Duration(hours: 26);
@@ -252,8 +257,14 @@ PerformanceSeries performanceSeriesOf({
       granularity == PerfGranularity.yearly && pts.last.text.contains('(')
       ? int.parse(pts.last.date.substring(5, 7))
       : null;
+  final bool underMonth =
+      DateTime.parse('${last}T00:00:00Z')
+          .difference(DateTime.parse('${first}T00:00:00Z'))
+          .inDays <
+      _kMonthDays;
   final String sample = switch (granularity) {
     PerfGranularity.daily => PerfSeriesTexts.sampleDaily(n),
+    _ when underMonth => PerfSeriesTexts.sampleDaily(eq.length),
     PerfGranularity.monthly => PerfSeriesTexts.sampleMonthly(n),
     _ => PerfSeriesTexts.sampleYearly(n, lastMonth),
   };

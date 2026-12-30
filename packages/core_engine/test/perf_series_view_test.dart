@@ -280,6 +280,52 @@ void main() {
       );
     });
 
+    test('🆕 R469 🔴 기록 길이(미결 679 M2b-N1) — 한 달 미만 = 월별 · 연도별도 거래일 수(월간 리포트 G1 과 같은 셈)', () {
+      const List<String> days = <String>[
+        '2026-12-23',
+        '2026-12-24',
+        '2026-12-28',
+        '2026-12-29',
+        '2026-12-30',
+        '2027-01-04',
+        '2027-01-05',
+        '2027-01-06',
+        '2027-01-07',
+      ];
+      String line(PerfGranularity g, List<String> ds, DateTime now) => _series(
+        equity: <EquityPoint>[for (final String d in ds) EquityPoint(d, 100)],
+        g: g,
+        now: now,
+      ).disclosure.sampleSizeLine;
+      final DateTime now = DateTime.utc(2027, 1, 7, 9);
+      for (final PerfGranularity g in <PerfGranularity>[
+        PerfGranularity.monthly,
+        PerfGranularity.yearly,
+      ]) {
+        expect(
+          line(g, days, now),
+          '기록이 9거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.',
+          reason: g.name,
+        );
+      }
+      // 경계 = 30.4375일 — 30일 = 거래일 수 · 31일 = 달(표본 «24개월분»이 묶은 셈 그대로 — 미결 700).
+      expect(
+        line(PerfGranularity.monthly, <String>[
+          ...days,
+          '2027-01-22',
+        ], DateTime.utc(2027, 1, 22, 9)),
+        '기록이 10거래일분입니다. 이 기간으로는 아무것도 판단할 수 없습니다.',
+      );
+      expect(
+        line(PerfGranularity.monthly, <String>[
+          '2026-12-22',
+          ...days,
+          '2027-01-22',
+        ], DateTime.utc(2027, 1, 22, 9)),
+        '기록이 2개월분입니다. 이 기간으로는 규칙이 좋은지 나쁜지 판단할 수 없습니다.',
+      );
+    });
+
     test('일별 기본 구간 = 이번 달(첫 스냅숏 앞은 뺀다) · 누적 기준 = 첫 점', () {
       final PerformanceSeries s = _series(
         equity: const <EquityPoint>[
