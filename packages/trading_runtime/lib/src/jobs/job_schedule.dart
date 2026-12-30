@@ -285,19 +285,28 @@ TradeDate fireDayOfSession(
 /// 🆕 E14c1(R73 K5) — `wakeDecisions` 의 `ran` 원천: 잡 → «돈» 세션일(`job_run` SUCCESS · LATE · HOLIDAY) → 회차.
 ///
 /// 잡 표에 없는 잡 · 발화 날이 아닌 세션 = ArgumentError(지어내지 않는다).
+/// 🆕 R471(01 §8 미결 676 · I2-N2) [onStray] = 그 잡이 도는 날이 아닌 (잡 · 세션일) 줄을 받는 곳 — 있으면 그 줄만 «돈 회차»에서 빼고 나머지를
+/// 그대로 돌려준다(잘못 적힌 한 줄 때문에 깨어남이 통째로 멈추지 않게) · 잡 표에 없는 잡은 그대로 던진다.
 Set<JobOccurrence> ranOccurrences({
   required JobCalendars cals,
   required Map<String, Iterable<TradeDate>> doneSessionsByJob,
-}) => <JobOccurrence>{
+  void Function(String job, TradeDate session)? onStray,
+}) {
+  final Set<JobOccurrence> out = <JobOccurrence>{};
   for (final MapEntry<String, Iterable<TradeDate>> e
-      in doneSessionsByJob.entries)
-    for (final TradeDate d in e.value)
-      occurrenceOn(
-        jobSpecOf(e.key),
-        fireDayOfSession(jobSpecOf(e.key), d, cals),
-        cals,
-      ),
-};
+      in doneSessionsByJob.entries) {
+    final JobSpec spec = jobSpecOf(e.key);
+    for (final TradeDate d in e.value) {
+      final TradeDate fireDay = fireDayOfSession(spec, d, cals);
+      if (onStray != null && !_fires(spec, fireDay, cals)) {
+        onStray(e.key, d);
+        continue;
+      }
+      out.add(occurrenceOn(spec, fireDay, cals));
+    }
+  }
+  return out;
+}
 
 /// [fireDay] 의 회차 — 발화 날이 아니면 ArgumentError · 달력 범위 밖 = StateError.
 JobOccurrence occurrenceOn(JobSpec spec, TradeDate fireDay, JobCalendars cals) {

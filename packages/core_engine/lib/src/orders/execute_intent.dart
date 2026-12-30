@@ -138,15 +138,20 @@ const List<String> _temporaryBlockPrefixes = <String>[
   'UNKNOWN_UNRESOLVED: ',
   'RISK_UNAVAILABLE: ',
   _notSentPrefix,
+  _turnedAwayPrefix,
 ];
 // 🆕 R433(01 §8 미결 583 ⓐ) — 접속 토큰을 못 받아 보내지 못한 주문(브로커 거절이 아니다).
 const String _notSentPrefix = '${AlertCodes.brokerAuthFailed}: ';
+// 🆕 R471(01 §8 미결 640 ⓙ) — 증권사가 접수하지 않고 되돌려 보낸 주문(유량 초과 · 새 토큰도 무효). 🔴 `BROKER: `(접수 단계의 거절 — 하루 건수에
+// 센다 · 다시 내지 않는다)와 다른 글자다.
+const String _turnedAwayPrefix = 'BROKER_REJECTED: ';
 const String _limitViolationSuffix = ': 한도 위반';
 const Set<String> _dayBoundLimits = <String>{'SAF-401', 'SAF-403'};
 
 /// 🆕 R384(01 §8 미결 488) — 브로커에 닿기 전에 막힌 사유([message] = `order_intents.error_message`)가 시간이 지나거나 사람이
 /// 풀면 없어지는 **일시적 막힘**인가: 리스 무효 · 킬스위치(거부 · 직전 건너뜀) · 차단 플래그 · 미해소 UNKNOWN · 확인 불가 ·
-/// 하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실) · 🆕 R433 접속 토큰을 못 받아 보내지 못함.
+/// 하루짜리 한도(SAF-401 건수 · SAF-403 당일 손실) · 🆕 R433 접속 토큰을 못 받아 보내지 못함 · 🆕 R471 증권사가 접수하지 않고 되돌려
+/// 보냄(유량 초과 · 새 토큰도 무효).
 ///
 /// 🔴 아니다 = 날이 바뀌어도 같은 거부(금액 · 비중 한도 · 전략 미등록 · 주문유형 · SAF-309 — 다시 내면 날마다 같은 거부가 쌓인다) ·
 /// `BREAKER_STOPPED`(04 §2 «기존 규칙 그대로 재개 불허» — 사람 결정) · 브로커 거절 · 결과 불명 · DRY_RUN · 수량 0.
@@ -163,11 +168,14 @@ bool isTemporaryOrderBlock(String? message) {
 
 /// 🆕 R433(01 §8 미결 574) — 리스가 유효한가. 답을 못 받았으면(모름) **한 번만** 더 묻는다 — 연결이 한 번 끊긴 것만으로 그 달 주문이 빠지지
 /// 않게. 🔴 무효는 서버의 답이다(다시 묻지 않는다) · 두 번 다 모름 = 막는다(fail-closed 그대로).
-Future<bool> _leaseValid(LeaseGate gate) async {
+/// 🆕 R471(미결 651 ①) — 주문 회차(trading_runtime)도 첫 주문 앞에서 같은 규칙으로 묻는다.
+Future<LeaseVerdict> confirmLease(LeaseGate gate) async {
   final LeaseVerdict v = await readLease(gate);
-  return (v == LeaseVerdict.unknown ? await readLease(gate) : v) ==
-      LeaseVerdict.valid;
+  return v == LeaseVerdict.unknown ? await readLease(gate) : v;
 }
+
+Future<bool> _leaseValid(LeaseGate gate) async =>
+    await confirmLease(gate) == LeaseVerdict.valid;
 
 /// 원장 읽기 실패 — 거부로 바꾼다(fail-closed).
 class _LedgerUnavailable implements Exception {
@@ -457,8 +465,14 @@ Future<ExecutionOutcome> executeIntent(
       :final String code,
       :final String message,
       :final bool notSent,
+      :final bool turnedAway,
     ):
-      final String text = '${notSent ? _notSentPrefix : ''}$code: $message';
+      final String head = turnedAway
+          ? _turnedAwayPrefix
+          : notSent
+          ? _notSentPrefix
+          : '';
+      final String text = '$head$code: $message';
       try {
         await (notSent
             ? ledger.markNotSent(intentId, text)

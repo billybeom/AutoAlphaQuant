@@ -7,6 +7,8 @@
 //    실패한 회차는 «돈» 이 아니므로 늦은 끝 안이면 다음 깨어남에 다시 돈다(엔진 규칙 그대로).
 // 🆕 미결 620(설계 13 §8 R451) — 09:10 에 계획이 서지 않은 채 끝난 주문 회차는 «낼 것 없음 = 성공»으로 적힌다. 그 뒤에 계획이 서면 그 회차를
 //    한 번 더 돈다([orderRoundToRedo] · 깨우는 것은 `platform/wake_retry.dart`).
+// 🆕 R471(01 §8 미결 676) — 그 잡이 도는 날이 아닌 `job_run` 줄은 «돈 회차»에서 빼고 `stray` 로 돌려준다(그 한 줄이 최대 28일 동안 모든 깨어남을
+//    멈추지 않게 · 알리는 곳 = `operator_engine.dart`) · 앞 잡이 오래 걸려 늦은 끝을 넘긴 회차는 돌리지 않고 `missed` 로 옮긴다([WakePlan.withLate]).
 // 🔴 앱에 든 거래일 달력이 끝나 다음 회차를 못 정한 잡이 있어도 나머지 회차는 돈다(미결 485 ⓑ · 설계 13 §8 R386) — 그 잡은 `unplanned`.
 
 import 'package:domain_contracts/domain_contracts.dart' show TradeDate;
@@ -43,6 +45,7 @@ class WakePlan {
     required this.missed,
     required this.done,
     this.unplanned = const <String>[],
+    this.stray = const <(String, TradeDate)>[],
   });
 
   /// 지금 돌릴 회차(예정 차례).
@@ -58,12 +61,28 @@ class WakePlan {
   /// 말하는 곳은 재무장이다(같은 판정 = `alarmPlanFor` → 상시 알림 · 감시 보드 · R380) — 여기서 따로 알리지 않는다.
   final List<String> unplanned;
 
+  /// 🆕 R471(I2-N2) — 그 잡이 도는 날이 아닌데 «돌았다»고 적힌 (잡 · 세션일) 줄 — 판정에서 뺐다.
+  final List<(String, TradeDate)> stray;
+
   /// 🆕 미결 620 — [o] 를 맨 뒤에 더 돌린 계획(돌린 회차 결과와 차례를 맞춘다).
   WakePlan withRun(JobOccurrence o) => WakePlan(
     runNow: <JobOccurrence>[...runNow, o],
     missed: missed,
     done: done,
     unplanned: unplanned,
+    stray: stray,
+  );
+
+  /// 🆕 R471(I2-N3) — 앞 잡을 돌리는 사이 늦은 끝을 넘긴 [o] 를 «놓침»으로 옮긴 계획.
+  WakePlan withLate(JobOccurrence o) => WakePlan(
+    runNow: <JobOccurrence>[
+      for (final JobOccurrence r in runNow)
+        if (r != o) r,
+    ],
+    missed: <JobOccurrence>[...missed, o],
+    done: done,
+    unplanned: unplanned,
+    stray: stray,
   );
 }
 
@@ -83,8 +102,10 @@ WakePlan planWake({
       : window;
   // 세션일은 발화 날보다 앞설 수 있다(US = 앞 날 · 월말 잡 = 월말) → 한 구간 더 앞에서부터 읽는다.
   final TradeDate from = kstDateOf(since.subtract(lookback));
+  final List<(String, TradeDate)> stray = <(String, TradeDate)>[];
   final Set<JobOccurrence> ran = ranOccurrences(
     cals: cals,
+    onStray: (String job, TradeDate session) => stray.add((job, session)),
     doneSessionsByJob: <String, Iterable<TradeDate>>{
       for (final JobSpec s in specs) s.job: doneSessions(s.job, from),
     },
@@ -115,6 +136,7 @@ WakePlan planWake({
     missed: missed,
     done: done,
     unplanned: unplanned,
+    stray: stray,
   );
 }
 

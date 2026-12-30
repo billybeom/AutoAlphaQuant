@@ -332,6 +332,8 @@ class KisRestClient {
   /// 판정 순서 = 전송 예외 → 본문 JSON 여부 → 본문 코드(유량 · 토큰 무효 먼저) → HTTP 상태.
   /// 🔴 결과 불명(전송 예외 · 5xx · 200 비JSON)은 다시 보내지 않는다 — 허용 재시도(유량 1→2→4s · 토큰 1회) 중에 불명이
   ///    나와도 즉시 [KisOrderUnknown] 이다(F-14b S10). 관측점은 전송된 요청 수 — 이 함수 밖에 재시도를 두지 않는다.
+  /// 🆕 R471(미결 640 ⓙ) — 허용 재시도를 다 쓴 유량 · 토큰 무효는 «나가지 않음»이다([KisOrderRefused.turnedAway]). 앞서 보낸 같은 주문도
+  ///    모두 같은 답을 받았다(다른 답이면 그 자리에서 끝난다). 🔴 그 밖 4xx · `rt_cd ≠ 0` 은 그대로 최종 거절이다(HTTP 429 포함 — 실측 0).
   Future<KisOrderPost> postOrder(
     String path,
     String trId,
@@ -380,7 +382,9 @@ class KisRestClient {
       final Map<String, Object?>? b = _json(r.bodyBytes);
       if (b == null) {
         if (status == 401) {
-          if (refreshed) return KisOrderRefused('HTTP_401', '토큰 무효', attempts);
+          if (refreshed) {
+            return KisOrderRefused.turnedAway('HTTP_401', '토큰 무효', attempts);
+          }
           _tokens.clear(tokenKey);
           refreshed = true;
           continue;
@@ -395,14 +399,18 @@ class KisRestClient {
       if (code != null && kKisRateCodes.contains(code)) {
         // 접수 안 됨 확인 — 재시도는 의무(FR-405 · F-14b S08 · S09).
         if (rateRetries >= kKisGetBackoff.length) {
-          return KisOrderRefused(code, res.msg1 ?? '', attempts);
+          return KisOrderRefused.turnedAway(code, res.msg1 ?? '', attempts);
         }
         await _sleep(kKisGetBackoff[rateRetries++]);
         continue;
       }
       if (status == 401 || kKisTokenInvalidCodes.contains(code)) {
         if (refreshed) {
-          return KisOrderRefused(code ?? 'HTTP_401', res.msg1 ?? '', attempts);
+          return KisOrderRefused.turnedAway(
+            code ?? 'HTTP_401',
+            res.msg1 ?? '',
+            attempts,
+          );
         }
         _tokens.clear(tokenKey);
         refreshed = true;
@@ -459,7 +467,14 @@ final class KisOrderRefused extends KisOrderPost {
     this.message,
     int attempts, {
     this.notSent = false,
-  }) : super(attempts);
+  }) : turnedAway = false,
+       super(attempts);
+
+  /// 🆕 R471(01 §8 미결 640 ⓙ) — 증권사까지 갔다가 접수되지 않고 되돌아왔다(유량 초과를 끝까지 이어 받음 · 새 토큰도 무효).
+  const KisOrderRefused.turnedAway(this.code, this.message, int attempts)
+    : notSent = true,
+      turnedAway = true,
+      super(attempts);
 
   /// 브로커 코드(`msg_cd`) 또는 `TOKEN` · `HTTP_4xx` 등.
   final String code;
@@ -467,8 +482,11 @@ final class KisOrderRefused extends KisOrderPost {
   /// 브로커 문구(키 · 토큰 · 계좌번호 없음).
   final String message;
 
-  /// 🆕 R433(01 §8 미결 583 ⓐ) — 브로커가 거절한 것이 아니라 접속 토큰을 못 받아 보내지 못했다.
+  /// 🆕 R433(01 §8 미결 583 ⓐ) — 브로커가 거절한 것이 아니라 접속 토큰을 못 받아 보내지 못했다 · 🆕 R471 되돌아온 것([turnedAway]) 포함.
   final bool notSent;
+
+  /// 🆕 R471 — [notSent] 가운데 증권사까지 갔다가 되돌아온 것.
+  final bool turnedAway;
 }
 
 /// 결과 불명 — 🔴 나갔는지 모른다(재주문 금지 · NR-2).

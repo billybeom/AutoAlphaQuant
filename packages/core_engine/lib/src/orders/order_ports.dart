@@ -122,7 +122,8 @@ final class BrokerRejected extends BrokerSubmitResult {
     required this.code,
     required this.message,
     this.notSent = false,
-  });
+    this.turnedAway = false,
+  }) : assert(notSent || !turnedAway, '되돌아온 주문은 «나가지 않음»이다');
 
   /// 브로커 코드(예 `40580000`).
   final String code;
@@ -133,6 +134,10 @@ final class BrokerRejected extends BrokerSubmitResult {
   /// 🆕 R433(01 §8 미결 583 ⓐ) — 브로커가 거절한 것이 아니라 **보내지 못했다**(접속 토큰을 못 받음 · 보낸 요청이 모두 «토큰 무효» · 유량 초과로
   /// 되돌아온 뒤 포함 — 어느 쪽이든 접수 안 됨이 확실하다).
   final bool notSent;
+
+  /// 🆕 R471(01 §8 미결 640 ⓙ) — [notSent] 가운데 **증권사까지 갔다가 접수되지 않고 되돌아온 것**(유량 초과를 끝까지 이어 받음 · 새 토큰으로도
+  /// «토큰 무효» — 04 §3-3 v2.38 «접수 안 됨 확인»). 접속 토큰을 아예 못 받은 것과 원장 글을 가르려고 둔다.
+  final bool turnedAway;
 }
 
 /// 브로커 포트 — 계좌 하나에 한 벌(R33 D18 · R35 V2).

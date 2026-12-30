@@ -192,6 +192,17 @@ class _LimitInputsUnread implements Exception {
       '주문 한도 계산에 필요한 계좌 정보를 확인하지 못했습니다. 주문을 하나도 내지 않고 다음 작업으로 미룹니다.';
 }
 
+/// 🆕 R471(01 §8 미결 651 ①) — 첫 주문 앞에서 «이 기기가 주문해도 되는가»를 서버가 답하지 않았다: 이대로 배치를 돌면 주문이 모두 거부로 적혀 그날은
+/// 다시 낼 수 없다(적힌 주문은 같은 날 다시 내지 않는다) → 하나도 적지 않고 회차를 실패로 끝낸다(발주 상한 전 다음 깨어남이 다시 돈다).
+/// 🔴 «무효»(다른 기기가 쥠)는 서버의 답이다 — 미루지 않고 순서기가 거부한다.
+class _LeaseUnread implements Exception {
+  const _LeaseUnread();
+
+  @override
+  String toString() =>
+      '이 폰의 주문 권한을 서버에서 확인하지 못했습니다. 이번에는 주문을 내지 않고 다음 작업으로 미룹니다.';
+}
+
 /// 🆕 R397 — 2.5단계(04 §3-1 ④)만 넓힌 원장: 지난 날 결과를 아직 모르는 주문이 있는 (시장 · 종목 · 전략)도 «미해소»로 답한다.
 /// 나머지는 그대로 넘긴다(쓰기 포함).
 class _UnsettledPastDays implements OrderLedger {
@@ -365,11 +376,15 @@ class KrOrderJobs {
   String checkOf(String job) =>
       watchdogCheckName(config.runMode, config.operatingMode, job);
 
+  /// 🆕 R471(I2-N1) — [sessionDay] = 부르는 쪽이 고른 회차의 세션일(없으면 지금 KST 날). 🔴 여기서 시계를 다시 읽어 정하면 조립하는 사이 자정이
+  /// 지난 마감 확인이 다음 날의 것으로 적혀, 그날은 확인이 빠지고 다음 날은 «이미 돎»이 된다.
   Future<JobRun<T>> _run<T>(
     String job,
+    TradeDate? sessionDay,
     Future<JobBody<T>> Function(TradeDate today) body,
   ) {
     final DateTime start = nowUtc();
+    final TradeDate day = sessionDay ?? kstDateOf(start);
     return runJob<T>(
       check: checkOf(job),
       heartbeat: heartbeat,
@@ -380,7 +395,8 @@ class KrOrderJobs {
       runLog: runLog,
       clockUtc: nowUtc,
       // 🆕 E14c1(R73 K4) — 유예 끝 = 잡 표(예정 + 유예 · 잠정값) · 넘긴 성공 = LATE.
-      deadlineUtc: jobDeadlineUtc(jobSpecOf(job), kstDateOf(start)),
+      deadlineUtc: jobDeadlineUtc(jobSpecOf(job), day),
+      sessionDayOf: (DateTime _) => day,
       modeGuard: (TradeDate _) => _modeGuard(job),
       preGuard: preGuard,
     );
@@ -451,8 +467,11 @@ class KrOrderJobs {
   }
 
   /// 오전 배치(09:10 · R42 S4).
-  Future<JobRun<KrOrderOpenReport>>
-  runOpen() => _run<KrOrderOpenReport>(KrJobs.order, (TradeDate today) async {
+  Future<JobRun<KrOrderOpenReport>> runOpen({
+    TradeDate? sessionDay,
+  }) => _run<KrOrderOpenReport>(KrJobs.order, sessionDay, (
+    TradeDate today,
+  ) async {
     final DateTime now = nowUtc();
     final Duration at = kstTimeOfDay(now);
     if (at < kKrOrderEarliestKst) {
@@ -535,6 +554,10 @@ class KrOrderJobs {
       } on Object {
         await hold(const _LimitInputsUnread());
       }
+      // 🆕 R471(미결 651 ①) — 첫 주문에 가장 가까운 자리에서 한 번 묻는다. 🔴 첫 주문이 나간 뒤에 끊기는 것은 그대로다(그 주문만 거부).
+      if (await confirmLease(lease) == LeaseVerdict.unknown) {
+        await hold(const _LeaseUnread());
+      }
     }
     final BatchOutcome batch = await runOrderBatch(
       draft.drafts,
@@ -582,8 +605,10 @@ class KrOrderJobs {
   });
 
   /// 일 마감 확인(15:40 뒤 · R42 S5).
-  Future<JobRun<KrOrderCloseReport>> runClose() =>
-      _run<KrOrderCloseReport>(KrJobs.orderClose, (TradeDate today) async {
+  Future<JobRun<KrOrderCloseReport>> runClose({TradeDate? sessionDay}) =>
+      _run<KrOrderCloseReport>(KrJobs.orderClose, sessionDay, (
+        TradeDate today,
+      ) async {
         final DateTime now = nowUtc();
         final UnknownResolutionReport unknowns = await resolveUnknownOrders(
           ledger: ledger,
@@ -628,8 +653,8 @@ class KrOrderJobs {
       });
 
   /// 장 시작 전 대사(07:00 · R42 S6).
-  Future<JobRun<ReconReport>> runDailyReconcile() =>
-      _run<ReconReport>(KrJobs.reconcile, (TradeDate today) async {
+  Future<JobRun<ReconReport>> runDailyReconcile({TradeDate? sessionDay}) =>
+      _run<ReconReport>(KrJobs.reconcile, sessionDay, (TradeDate today) async {
         final ReconReport r = await _reconcile(today);
         return JobBody<ReconReport>(
           r,

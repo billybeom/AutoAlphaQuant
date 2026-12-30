@@ -6,13 +6,14 @@ import 'package:app_operator_android/engine/engine_boot.dart';
 import 'package:app_operator_android/engine/job_runners.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/engine/operator_engine.dart';
-import 'package:core_engine/core_engine.dart' show JobRunStatus, kSaf405;
+import 'package:core_engine/core_engine.dart'
+    show JobRunEntry, JobRunStatus, kSaf405;
 import 'package:data_sync/data_sync.dart'
     show SeedFile, SqliteJobRunLog, kSeedFiles, seedBundleImported;
 import 'package:domain_contracts/domain_contracts.dart'
-    show OperatingMode, UiLevel;
+    show OperatingMode, TradeDate, UiLevel;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'package:trading_runtime/trading_runtime.dart'
     show FgsStatus, JobOccurrence, JobRun, JobStatus, buildFgsNotice;
 
@@ -109,6 +110,85 @@ void main() {
     clock.now = clock.now.add(const Duration(minutes: 10));
     final EngineWakeReport again = await e.wake();
     expect(again.runs.length, first);
+  });
+
+  test(
+    '🔴 R471(I2-N2) — 잡이 도는 날이 아닌 `job_run` 한 줄은 빼고 나머지 회차를 돌린다 · 한 번만 알린다',
+    () async {
+      final OperatorEngine e = engine();
+      await e.wake();
+      commitEarly(e);
+      final Database db = e.files!.sim;
+      // 토요일(11-28)로 적힌 마감 확인 한 줄.
+      await SqliteJobRunLog(db).record(
+        JobRunEntry(
+          rid: 'stray-1',
+          checkName: 'sim-auto-kr_order_close',
+          sessionDay: const TradeDate('2026-11-28'),
+          startedAtUtc: kst(2026, 11, 28, 0, 0),
+          finishedAtUtc: kst(2026, 11, 28, 0, 0),
+          status: JobRunStatus.holiday,
+        ),
+      );
+      List<String> said() => <String>[
+        for (final Row r in db.select(
+          'SELECT source, code FROM alert_event ORDER BY raised_at',
+        ))
+          '${r['source']} ${r['code']}',
+      ];
+
+      final EngineWakeReport r = await e.wake();
+      expect(r.plan!.stray, <(String, TradeDate)>[
+        ('kr_order_close', const TradeDate('2026-11-28')),
+      ]);
+      expect(r.runs, hasLength(r.plan!.runNow.length));
+      expect(
+        r.runs.map((JobRun<Object?> x) => x.check),
+        contains('sim-auto-daily_reconcile'),
+      );
+      const String line = 'sim-auto-kr_order_close WATCHDOG_LATE';
+      expect(said().where((String s) => s == line), hasLength(1));
+
+      // 다음 날에도 회차는 돌고 같은 말을 되풀이하지 않는다.
+      clock.now = kst(2026, 12, 2, 7, 10);
+      final EngineWakeReport next = await e.wake();
+      expect(next.plan!.stray, hasLength(1));
+      expect(next.runs, isNotEmpty);
+      expect(said().where((String s) => s == line), hasLength(1));
+    },
+  );
+
+  test('🔴 R471(I2-N3) — 앞 잡이 오래 걸려 늦은 끝을 넘긴 회차는 돌리지 않고 «놓침»으로 남긴다', () async {
+    final List<String> ran = <String>[];
+    final OperatorEngine e = engine(
+      runners: (JobContext c) => <String, JobRunner>{
+        for (final MapEntry<String, JobRunner>(:String key, :JobRunner value)
+            in composeJobRunners(c).entries)
+          key: (JobOccurrence o) {
+            // 첫 잡이 09:06 까지 걸렸다 — 대사 · 계절 판정의 늦은 끝(09:05)이 지났다.
+            if (ran.isEmpty) clock.now = kst(2026, 12, 1, 9, 6);
+            ran.add(key);
+            return value(o);
+          },
+      },
+    );
+    await e.wake();
+    commitEarly(e);
+    final EngineWakeReport r = await e.wake();
+    expect(ran, isNot(contains('daily_reconcile')));
+    expect(ran, isNot(contains('seasonal_a')));
+    expect(ran, containsAll(<String>['us_data', 'monthly_rebalance']));
+    expect(r.plan!.runNow.map((JobOccurrence o) => o.spec.job), ran);
+    expect(r.runs, hasLength(ran.length));
+    expect(
+      r.plan!.missed.map((JobOccurrence o) => '$o'),
+      containsAll(<String>[
+        'daily_reconcile@2026-12-01',
+        'seasonal_a@2026-12-01',
+      ]),
+    );
+    final SqliteJobRunLog log = SqliteJobRunLog(e.files!.sim);
+    expect(log.entriesOf('daily_reconcile'), isEmpty);
   });
 
   test('🔴 원장은 처음 한 번만 연다 · 열기 실패 = 그 깨어남 실패 → 다음에 다시', () async {

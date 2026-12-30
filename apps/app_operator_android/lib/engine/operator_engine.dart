@@ -22,10 +22,12 @@
 
 import 'package:core_engine/core_engine.dart'
     show
+        AlertSink,
         JobHeartbeat,
         OperationsConfig,
         WatchdogRemote,
         pauseLeftoverSimChecks,
+        watchdogCheckName,
         watchdogCheckPrefix;
 import 'package:data_sync/data_sync.dart'
     show
@@ -40,7 +42,7 @@ import 'package:data_sync/data_sync.dart'
         seedBundleImported;
 import 'package:data_sync/data_sync.dart' show MigrationBootCodes;
 import 'package:domain_contracts/domain_contracts.dart'
-    show Clock, LedgerFile, OperatingMode, RunMode, TradeDate;
+    show AlertCodes, Clock, LedgerFile, OperatingMode, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show FgsStatus, JobCalendars, JobOccurrence, JobRun, JobSpec, kJobTable;
@@ -343,6 +345,8 @@ class OperatorEngine {
           log.doneSessions(job, from: from),
       notBeforeUtc: modeStartedAtUtc(ready.db),
     );
+    // 🆕 R471(I2-N2) — 판정에서 뺀 기록이 있으면 한 번 말한다(못 적어도 회차는 돈다).
+    await _quietly(() => _tellStray(ready, ctx.alerts, plan.stray));
     final List<JobRun<Object?>> runs = <JobRun<Object?>>[];
     Future<void> runOne(JobOccurrence o) async {
       final JobRunner? run = table[o.spec.job];
@@ -354,6 +358,11 @@ class OperatorEngine {
     }
 
     for (final JobOccurrence o in plan.runNow) {
+      // 🆕 R471(I2-N3) — 앞 잡이 오래 걸려 늦은 끝을 넘겼으면 돌리지 않는다(처음부터 늦게 깨어난 것과 같다).
+      if (!_clock.nowUtc().isBefore(o.lateUntilUtc)) {
+        plan = plan.withLate(o);
+        continue;
+      }
       await runOne(o);
     }
     // 🆕 미결 620(R451) — 계획이 없어 «낼 것 없음»으로 끝난 오늘 주문 회차가 있고 이제 계획이 섰으면 한 번 더 돈다.
@@ -392,6 +401,33 @@ class OperatorEngine {
       oldPausesPending: old.pending,
       oldPausesError: old.error,
     );
+  }
+
+  /// 🆕 R471(01 §8 미결 676 · I2-N2) — 도는 날이 아닌 기록 [stray] 을 그 잡의 «제때 실행되지 않음»으로 한 번 알린다(그 줄이 맡았어야 할 회차는 돌지
+  /// 않은 것이다). 🔴 줄마다 한 번 — 그 날짜 뒤로 같은 잡이 이미 말했으면 되풀이하지 않는다(줄은 최대 28일 동안 읽힌다).
+  Future<void> _tellStray(
+    EngineReady ready,
+    AlertSink alerts,
+    List<(String, TradeDate)> stray,
+  ) async {
+    for (final (String job, TradeDate session) in stray) {
+      final String check = watchdogCheckName(
+        ready.runMode,
+        ready.operatingMode,
+        job,
+      );
+      final bool said = ready.db.select(
+        'SELECT 1 FROM alert_event WHERE code = ? AND source = ? AND raised_at >= ? LIMIT 1',
+        <Object?>[
+          AlertCodes.watchdogLate,
+          check,
+          DateTime.parse('${session.yyyyMmDd}T00:00:00+09:00')
+              .toUtc()
+              .toIso8601String(),
+        ],
+      ).isNotEmpty;
+      if (!said) await alerts.emit(check, <String>{AlertCodes.watchdogLate});
+    }
   }
 
   /// 🆕 R437(01 §8 미결 583 ⓓ) — 확정 때 멈추지 못한 옛 모의 감시를 마저 멈춘다(전환 결과가 «다음 시작 때 다시 멈춥니다»라고 한 그 일).

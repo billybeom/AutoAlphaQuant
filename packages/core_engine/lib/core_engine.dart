@@ -1382,6 +1382,7 @@ export 'src/orders/execute_intent.dart'
         ExecutionContext,
         ExecutionOutcome,
         ExecutionStatus,
+        confirmLease, // 🆕 R471 — 리스 판정(모름이면 한 번 더 · 미결 651)
         executeIntent,
         isTemporaryOrderBlock; // 🆕 R384 — 풀리면 다시 낼 막힘인가(미결 488)
 export 'src/orders/fill_sync.dart'

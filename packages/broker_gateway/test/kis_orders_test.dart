@@ -438,6 +438,126 @@ void main() {
       );
     });
 
+    group('🆕 R471(미결 640 ⓙ) — 받지 않은 것이 분명한 답만 «나가지 않음»이다', () {
+      Future<BrokerRejected> refused(
+        Future<http.Response> Function(int i) answer,
+      ) async =>
+          (await _Rig((http.Request r, int i) => answer(i)).broker
+                  .submit(_buyAt('138655')))
+              as BrokerRejected;
+
+      for (final (
+            String what,
+            String code,
+            Future<http.Response> Function(int) answer,
+          )
+          in <(String, String, Future<http.Response> Function(int))>[
+            (
+              '유량 초과를 네 번 이어 받음(EGW00201)',
+              'EGW00201',
+              (int i) async => _json(_codeBody('EGW00201'), 500),
+            ),
+            (
+              '유량 초과를 네 번 이어 받음(EGW00215 · HTTP 200)',
+              'EGW00215',
+              (int i) async => _json(_codeBody('EGW00215')),
+            ),
+            (
+              '새 토큰도 401(JSON)',
+              'EGW00121',
+              (int i) async => _json(_codeBody('EGW00121'), 401),
+            ),
+            (
+              '새 토큰도 무효(HTTP 500 · EGW00123)',
+              'EGW00123',
+              (int i) async => _json(_codeBody('EGW00123'), 500),
+            ),
+            (
+              '새 토큰도 401(비JSON)',
+              'HTTP_401',
+              (int i) async => http.Response('unauthorized', 401),
+            ),
+            (
+              '토큰 무효와 유량 초과가 섞임',
+              'EGW00215',
+              (int i) async => i == 1
+                  ? _json(_codeBody('EGW00121'), 401)
+                  : _json(_codeBody('EGW00215'), 500),
+            ),
+          ]) {
+        test('🔴 $what = 나가지 않음 · 증권사가 되돌려 보냄', () async {
+          final BrokerRejected b = await refused(answer);
+          expect((b.code, b.notSent, b.turnedAway), (code, true, true));
+        });
+      }
+
+      test('토큰을 한 번 되돌려 받고 새 토큰을 못 받으면 까닭은 «토큰»이다', () async {
+        int tokens = 0;
+        final KisRestClient client = KisRestClient(
+          MockClient((http.Request r) async {
+            if (r.url.path != '/oauth2/tokenP') {
+              return _json(_codeBody('EGW00121'), 401);
+            }
+            return ++tokens == 1
+                ? _json(_tokenBody(1))
+                : _json(<String, String>{
+                    'error_code': 'EGW00133',
+                    'error_description': '1분 1회',
+                  }, 403);
+          }),
+          _keys(),
+          environment: KisEnvironment.mock,
+          gate: KisRateGate(Duration.zero, sleep: (Duration d) async {}),
+        );
+        final BrokerRejected b = await KisOrderBroker(
+          client,
+        ).submit(_buyAt('138655')) as BrokerRejected;
+        expect((b.code, b.notSent, b.turnedAway), ('TOKEN', true, false));
+      });
+
+      test(
+        '🔴 증권사가 주문을 보고 거절한 것 · 서버에 없는 TR · 그 밖 4xx 는 아니다(다시 내지 않는다)',
+        () async {
+          for (final http.Response answer in <http.Response>[
+            _json(_codeBody('40580000')),
+            _json(_codeBody('APBK0919'), 400),
+            _json(_codeBody('EGW02006'), 500),
+            http.Response('nope', 403),
+            http.Response('slow down', 429),
+          ]) {
+            final BrokerRejected b = await refused((int i) async => answer);
+            expect(
+              (b.notSent, b.turnedAway),
+              (false, false),
+              reason: '${answer.statusCode} ${answer.body}',
+            );
+          }
+        },
+      );
+
+      test('🔴 유량 초과 뒤 한 번이라도 모르는 답이 오면 «모름»이다', () async {
+        for (final Future<http.Response> Function() unknown
+            in <Future<http.Response> Function()>[
+              () async => throw TimeoutException('시간 초과'),
+              () async => throw http.ClientException('끊김'),
+              () async => http.Response('', 502),
+              () async => _json(_codeBody('IGW99999'), 500),
+              () async => http.Response('접수?', 200),
+            ]) {
+          final _Rig rig = _Rig(
+            (http.Request r, int i) => i < 3
+                ? Future<http.Response>.value(_json(_codeBody('EGW00215'), 500))
+                : unknown(),
+          );
+          await expectLater(
+            rig.broker.submit(_buyAt('138655')),
+            throwsA(isA<OrderOutcomeUnknown>()),
+          );
+          expect(rig.posts, hasLength(4));
+        }
+      });
+    });
+
     test('4xx 비JSON = 거절 HTTP_4xx · 401 비JSON = 토큰 재발급 1회 뒤 거절', () async {
       _Rig rig = _Rig(
         (http.Request r, int i) async => http.Response('nope', 403),
