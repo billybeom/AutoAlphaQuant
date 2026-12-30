@@ -128,6 +128,7 @@ void main() {
     uploadEnabled: enabled,
     lease: lease,
     archiveStatus: archiveStatus,
+    scratch: scratch,
   );
 
   group('자리 · 글자', () {
@@ -327,12 +328,17 @@ void main() {
       final BackupRemoteFiles f = backupRemoteFilesOf(
         leaked,
         secretValues: const <String>[],
+        scratch: scratch,
       );
       expect(f.rejectCode, BackupRemoteCodes.secretBlocked);
       expect(f.files, isNull);
       // 골든 원장 그대로 = 통과(스키마 · 표본 글자가 오탐하지 않는다).
       expect(
-        backupRemoteFilesOf(point, secretValues: const <String>[]).rejectCode,
+        backupRemoteFilesOf(
+          point,
+          secretValues: const <String>[],
+          scratch: scratch,
+        ).rejectCode,
         isNull,
       );
       // 매니페스트에만 있는 글자(만든 기기 id — 원장 바이트에는 없다)도 본다.
@@ -352,7 +358,11 @@ void main() {
         isNot(contains('dev-only-in-manifest-77')),
       );
       expect(
-        backupRemoteFilesOf(byId, secretValues: const <String>[]).rejectCode,
+        backupRemoteFilesOf(
+          byId,
+          secretValues: const <String>[],
+          scratch: scratch,
+        ).rejectCode,
         isNull,
         reason: '토큰 행을 걷은 판은 금고 값 없이 통과해야 한다',
       );
@@ -360,9 +370,53 @@ void main() {
         backupRemoteFilesOf(
           byId,
           secretValues: const <String>['dev-only-in-manifest-77'],
+          scratch: scratch,
         ).rejectCode,
         BackupRemoteCodes.secretBlocked,
       );
+    });
+
+    test('🔴 🆕 R475 바이트가 «우연»이라 넘긴 숫자 값 = 칸으로 다시 본다 — 칸에서도 우연 = 통과 · 사본을 못 엶 = 막음', () {
+      const String account = '87654321';
+      LedgerSnapshot take(int minute) => takeLedgerBackup(
+        db,
+        dir: backups,
+        scratch: scratch,
+        archive: writer.readCheckpoint(),
+        deviceId: 'dev-old',
+        operatorEpoch: 0,
+        nowUtc: _t0.add(Duration(minutes: minute)),
+      ).snapshot!;
+      BackupRemoteFiles of(LedgerSnapshot p, {Directory? copy}) =>
+          backupRemoteFilesOf(
+            p,
+            secretValues: const <String>[account],
+            scratch: copy ?? scratch,
+          );
+      db.execute(
+        'INSERT INTO alert_event (alert_id, raised_at, code, level, source, dedupe_key) '
+        "VALUES ('scan-2', '2026-11-04T00:00:00Z', 'X', 'P2', 's', ?)",
+        <Object?>['ab${account}cd'],
+      );
+      final LedgerSnapshot chance = take(1);
+      expect(of(chance).rejectCode, isNull);
+      expect(of(chance).files, isNotNull);
+      // 사본 자리가 폴더가 아니다(만들 수 없다) = 우연인지 확인하지 못했다 → 닫힌 쪽.
+      final File notDir = File('${dir.path}/not_a_dir')..writeAsStringSync('x');
+      final BackupRemoteFiles blind = of(chance, copy: Directory(notDir.path));
+      expect(blind.rejectCode, BackupRemoteCodes.secretBlocked);
+      expect(blind.secretFindings, greaterThan(0));
+      expect(blind.secretPlaces, isEmpty);
+      // 칸 하나가 통째로 계좌번호 = 막고 · 표 · 날(한국 날)을 남긴다.
+      db.execute(
+        "UPDATE alert_event SET dedupe_key = ? WHERE alert_id = 'scan-2'",
+        <Object?>[account],
+      );
+      final BackupRemoteFiles real = of(take(2));
+      expect(real.rejectCode, BackupRemoteCodes.secretBlocked);
+      expect(real.secretPlaces, <SecretPlace>[
+        (table: 'alert_event', day: '2026-11-04'),
+      ]);
     });
 
     test('🔴 크기 = 상한까지 통과 · 넘으면 거부', () {
@@ -371,6 +425,7 @@ void main() {
         backupRemoteFilesOf(
           point,
           secretValues: const <String>[],
+          scratch: scratch,
           maxBytes: n,
         ).files,
         isNotNull,
@@ -379,6 +434,7 @@ void main() {
         backupRemoteFilesOf(
           point,
           secretValues: const <String>[],
+          scratch: scratch,
           maxBytes: n - 1,
         ).rejectCode,
         BackupRemoteCodes.tooLarge,

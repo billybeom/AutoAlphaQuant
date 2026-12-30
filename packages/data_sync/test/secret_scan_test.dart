@@ -3,6 +3,8 @@
 // 🔴 토큰 꼴 문자열은 파일에 그대로 두지 않고 시험 안에서 이어 붙여 만든다 — 저장소에 토큰 꼴이 남으면
 //    GitHub 쪽 검사 · 우리 스캐너가 저장소 자체를 막는다.
 
+import 'dart:convert';
+
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:data_sync/data_sync.dart';
@@ -71,6 +73,91 @@ void main() {
         exactValues: await readAllSecretValues(v),
       );
       expect(r.findings.single.fingerprint, secretFingerprint(_appKey));
+    });
+  });
+
+  // 🆕 R475(01 §8 미결 665) — 숫자뿐인 금고 값(계좌번호 8자리)은 해시 · 더 긴 숫자 속 우연한 일치를 세지 않는다.
+  group('🆕 R475 숫자뿐인 값의 우연한 일치', () {
+    bool blocked(String text, [List<String>? values]) =>
+        scanForSecrets(text, exactValues: values ?? <String>[_account]).blocked;
+
+    test('16진 해시 · 더 긴 숫자 속의 같은 8자리 = 통과', () {
+      for (final String text in <String>[
+        '{"chain_hash":"ab${_account}cd${_rep('0f', 26)}"}',
+        '{"chain_hash":"$_account${_rep('a1', 28)}"}',
+        '{"chain_hash":"${_rep('a1', 28)}$_account"}',
+        '{"amount":${_account}000}',
+        '{"odno":"00$_account"}',
+        '{"at_ms":"1$_account"}',
+      ]) {
+        expect(blocked(text), isFalse, reason: text);
+      }
+    });
+
+    test(
+      '🔴 진짜로 적힌 계좌번호 = 지금처럼 막음(따옴표 · 쉼표 · 공백 · 하이픈 · 한글 · 글자 옆 · 줄 처음과 끝)',
+      () {
+        for (final String text in <String>[
+          _account,
+          '{"CANO":"$_account","ACNT_PRDT_CD":"01"}',
+          'CANO=$_account&ACNT_PRDT_CD=01',
+          '계좌 $_account 확인',
+          '계좌$_account번',
+          '$_account-01',
+          '$_account,87',
+          'a,$_account,b',
+          '($_account)',
+          'acct_$_account',
+          'CANO$_account',
+          'KIS${_account}X',
+        ]) {
+          expect(blocked(text), isTrue, reason: text);
+        }
+      },
+    );
+
+    test(
+      '🔴 상품코드 두 자리가 바로 붙은 10자리 = 막음 · 앞에 다른 숫자가 있거나 세 자리가 붙으면 = 더 긴 숫자',
+      () {
+        expect(blocked('"${_account}01"'), isTrue);
+        expect(blocked('계좌 ${_account}22 입니다'), isTrue);
+        expect(blocked('"${_account}01a"'), isFalse);
+        expect(blocked('"${_account}012"'), isFalse);
+        expect(blocked('"9${_account}01"'), isFalse);
+      },
+    );
+
+    test('🔴 JSON 이 바꿔 적은 줄바꿈 · 탭 · 제어 글자 바로 뒤의 계좌번호 = 막음', () {
+      for (final String before in <String>[
+        '\n',
+        '\r',
+        '\t',
+        '\b',
+        '\f',
+        '\u0001',
+        '\u001f',
+      ]) {
+        final String json = jsonEncode(<String, String>{
+          'note': '메모$before$_account',
+        });
+        expect(blocked(json), isTrue, reason: json);
+      }
+    });
+
+    test('같은 글에 우연한 일치와 진짜가 같이 있으면 진짜만 센다', () {
+      final String text = '{"h":"ab${_account}cd","CANO":"$_account"}';
+      final SecretScanResult r = scanForSecrets(
+        text,
+        exactValues: <String>[_account],
+      );
+      expect(r.findings, hasLength(1));
+      expect(r.findings.single.column, text.lastIndexOf(_account) + 1);
+    });
+
+    test('🔴 글자가 섞인 값(키 · 토큰)은 어디에 붙어 있어도 막음 — 16진 글자뿐인 값도', () {
+      final String hexKey = _rep('9f0a', 8);
+      expect(blocked('ab${hexKey}cd', <String>[hexKey]), isTrue);
+      expect(blocked('0${_appKey}9', <String>[_appKey]), isTrue);
     });
   });
 

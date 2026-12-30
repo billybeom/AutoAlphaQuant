@@ -3,7 +3,8 @@
 // 🔵 잡는 것: ① 빈 원격 = 처음부터 · 뒤처진 원격 = 다음 날부터(빈 날 포함) · 원격 최신 = 커밋 0 · 리스 묻지 않음 · OK 다시 적음
 //    ② 망 0 으로 건너뜀(리스 없음 · FORK · 봉인 · 로컬 체크포인트 없음) ③ 리스 아님 = 미룸 ④ 원격 FORK(epoch 앞섬 · 갈라짐) =
 //    기록 + P0 한 번 · 다음엔 상태로 건너뜀 ⑤ REBASED 원격 = 건너뜀 ⑥ 로컬 파일 · 체크포인트가 스탬프와 다르면 0
-//    ⑦ 시크릿 = 0 · 건수만 ⑧ 스냅숏 = 설정 꺼짐 · 원장 판정 거부 · 시크릿 · 같은 이름 다른 글자 → 아카이브만 올림 + 까닭
+//    ⑦ 시크릿 = 0 · 건수만 ⑧ 스냅숏 = 설정 꺼짐 → 아카이브만 올림 · 🔴 🆕 R475 원장 판정 거부 · 시크릿 · 같은 이름 다른 글자 →
+//    커밋 0 + 까닭(바깥의 마지막 «지점 + 체크포인트» 짝을 지킨다)
 //    ⑨ 커밋 실패 = 던짐 · sync_state 0 · 다시 하면 올라감 ⑩ 🔴 옛 폰 → 원격 → 새 폰: 마지막 커밋의 스냅숏 + 원격 체크포인트 = 복원 통과 ·
 //    앞 커밋의 스냅숏 = RESTORE_ROLLBACK(원격 체크포인트가 앞섰다) ⑪ 스냅숏 칸 = 돌 때마다 비우고 끝나면 지움 · 칸 밖은 그대로
 //    ⑫ 하루 상한 = GITHUB 재생성 셈(오늘만) ⑬ 모의 = `sim/` 아카이브만 ⑭ 같은 매니페스트 = 다시 싣지 않음 · 한 글자 다름 = 충돌.
@@ -26,7 +27,8 @@ import 'dart:typed_data';
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart';
-import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
+import 'package:domain_contracts/domain_contracts.dart'
+    hide BreakerLevel, scanForSecrets;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -213,7 +215,7 @@ void main() {
 
   /// 원격 [name] 을 새 폰에 받아 복원(원격 체크포인트로) — 거부 코드(null = 통과).
   Future<String?> restoreReject(String name) async {
-    final Directory phone = Directory('${dir.path}/phone_$name')..createSync();
+    final Directory phone = dir.createTempSync('phone_');
     final RemoteBackupFetchResult got = await fetchRemoteBackup(
       remote,
       name,
@@ -687,7 +689,7 @@ void main() {
     });
   });
 
-  group('🔵 스냅숏이 못 실리면 아카이브만', () {
+  group('🔴 스냅숏이 못 실리면 — 설정 꺼짐 = 아카이브만 · 거부 = 커밋 0', () {
     test(
       '설정 꺼짐(false · null) = BACKUP_UPLOAD_OFF · 스냅숏 0 · 아카이브는 올림',
       () async {
@@ -710,19 +712,22 @@ void main() {
       },
     );
 
-    test('로컬 아카이브가 정본보다 뒤 = 스냅숏 원장 판정 거부 → 아카이브만(그 날까지)', () async {
-      stampAndArchive('2026-11-02');
-      clock.at = _t2;
-      LedgerHashStamper(db, clock: clock).stampThrough('2026-11-04');
-      final ArchivePushReport r = await run();
-      expect(r.pushedDays, <String>['2026-11-02']);
-      expect(r.snapshotName, isNull);
-      expect(r.snapshotReject, isNotNull);
-      expect(backupFiles(), isEmpty);
-      expect(github().single['status'], 'OK');
-    });
+    test(
+      '🔴 로컬 아카이브가 정본보다 뒤 = 스냅숏 원장 판정 거부 → 커밋 0(R475) · sync_state 0',
+      () async {
+        stampAndArchive('2026-11-02');
+        clock.at = _t2;
+        LedgerHashStamper(db, clock: clock).stampThrough('2026-11-04');
+        final ArchivePushReport r = await run();
+        expect(r.pushedDays, isEmpty);
+        expect(r.snapshotName, isNull);
+        expect(r.snapshotReject, isNotNull);
+        expect(remote.commits, 0);
+        expect(github(), isEmpty);
+      },
+    );
 
-    test('🔴 스냅숏에만 있는 토큰 꼴 = BACKUP_SECRET_BLOCKED(건수) · 아카이브는 올림', () async {
+    test('🔴 스냅숏에만 있는 토큰 꼴 = BACKUP_SECRET_BLOCKED(건수 · 표) · 커밋 0(R475)', () async {
       stampAndArchive('2026-11-02');
       db.execute(
         'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
@@ -730,30 +735,237 @@ void main() {
         <Object?>['ghp_${'a' * 36}'],
       );
       final ArchivePushReport r = await run();
-      expect(r.committed, isTrue);
+      expect(r.committed, isFalse);
       expect(r.snapshotReject, BackupRemoteCodes.secretBlocked);
       expect(r.secretFindings, greaterThan(0));
-      expect(backupFiles(), isEmpty);
+      expect(r.secretPlaces, <SecretPlace>[
+        (table: 'read_model_push', day: null),
+      ]);
+      expect(
+        r.toString(),
+        allOf(
+          contains(
+            '올리지 않음 · 스냅숏 ${BackupRemoteCodes.secretBlocked} · read_model_push@-',
+          ),
+          isNot(contains('ghp_')),
+        ),
+      );
+      expect(remote.commits, 0);
+    });
+
+    test('🔴 같은 이름 · 다른 매니페스트가 원격에 = BACKUP_REMOTE_CONFLICT · 덮지 않음 · 커밋 0(R475) → 다음 분 = 새 이름으로 올라감', () async {
+      stampAndArchive('2026-11-02');
+      final String name = backupSnapshotNameOf(_t1);
+      remote.files[backupRemoteManifestPath(name)] = _b('{"other":true}\n');
+      final ArchivePushReport r = await run();
+      expect(r.committed, isFalse);
+      expect(r.snapshotReject, BackupRemoteCodes.remoteConflict);
+      expect(r.snapshotName, isNull);
+      expect(remote.commits, 0);
+      expect(
+        utf8.decode(remote.files[backupRemoteManifestPath(name)]!),
+        '{"other":true}\n',
+      );
+      expect(remote.files.containsKey(backupRemoteSnapshotPath(name)), isFalse);
+      clock.at = _t1.add(const Duration(minutes: 1));
+      final ArchivePushReport next = await run();
+      expect(next.pushedDays, <String>['2026-11-02']);
+      expect(next.snapshotReject, isNull);
+      expect(await restoreReject(next.snapshotName!), isNull);
+    });
+  });
+
+  // 🆕 R475(01 §8 미결 665 · 667 ⓐ) — 바깥 백업이 우연이나 거부 한 번으로 못 쓰게 되지 않게.
+  group('🆕 R475', () {
+    const String account = '87654321';
+    void plant(String table, String key) => db.execute(
+      'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+      "VALUES (?, ?, NULL, 0, 'OK')",
+      <Object?>[table, key],
+    );
+    void unplant(String table) => db.execute(
+      'DELETE FROM read_model_push WHERE table_name = ?',
+      <Object?>[table],
+    );
+    void useAccount() => vault = MemorySecretVault(<String, String>{
+      'kis.live.app_key': 'not-in-the-ledger-0123456789',
+      'kis.live.account_no': account,
+    });
+
+    test('665 해시 속에 계좌번호와 같은 8자리가 든 장부 = 그대로 올라가고 새 폰이 복원한다', () async {
+      useAccount();
+      db.execute(
+        'INSERT INTO decision_log (decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, config_hash) '
+        "VALUES ('d-665', '2026-11-02T01:00:00.000Z', '2026-11-02', 'LIVE', 'MANUAL', 'P0S', '우연', ?, ?)",
+        <Object?>[
+          DecisionReasonCodes.openingBalance,
+          'ab${account}cd${'0f' * 26}',
+        ],
+      );
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport r = await run();
+      expect(r.skipped, isNull);
+      expect(r.snapshotReject, isNull);
+      expect(r.pushedDays, <String>['2026-11-02']);
+      expect(await restoreReject(r.snapshotName!), isNull);
+    });
+
+    test('667 ⓐ 스냅숏이 거부된 날 = 커밋 0 → 어제 지점으로 새 폰 복원이 그대로 된다', () async {
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport ok = await run();
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      plant('x', 'ghp_${'a' * 36}');
+      final ArchivePushReport r = await run();
+      expect(r.snapshotReject, BackupRemoteCodes.secretBlocked);
+      expect(await restoreReject(ok.snapshotName!), isNull);
+      expect(r.committed, isFalse);
+      expect(r.pushedDays, isEmpty);
+      expect(remote.commits, 1);
     });
 
     test(
-      '같은 이름 · 다른 매니페스트가 원격에 = BACKUP_REMOTE_CONFLICT · 덮지 않음 · 아카이브는 올림',
+      '🔴 667 ⓐ 며칠 이어 거부 → 풀린 날 = 밀린 날 모두 + 지점 한 커밋 · 거부되는 동안도 풀린 뒤도 새 폰 복원 통과',
       () async {
         stampAndArchive('2026-11-02');
-        final String name = backupSnapshotNameOf(_t1);
-        remote.files[backupRemoteManifestPath(name)] = _b('{"other":true}\n');
+        final ArchivePushReport ok = await run(keep: backupDir());
+        final Object? okAt = github().single['last_ok_at'];
+        plant('x', 'ghp_${'a' * 36}');
+        for (int i = 1; i <= 3; i++) {
+          clock.at = _t1.add(Duration(days: i));
+          stampAndArchive('2026-11-0${2 + i}');
+          final ArchivePushReport r = await run(keep: backupDir());
+          expect(r.relation, DerivedRelation.behind);
+          expect(r.snapshotReject, BackupRemoteCodes.secretBlocked);
+          expect(r.remotePoint, isNull);
+          expect(remote.commits, 1);
+          expect(github().single['last_ok_at'], okAt);
+          expect(remoteBackupPointOf(backupDir()), ok.snapshotName);
+          expect(await restoreReject(ok.snapshotName!), isNull, reason: '$i일째');
+        }
+        // 같은 날 뒤 깨어남 — 고쳤다.
+        unplant('x');
+        clock.at = clock.at.add(const Duration(hours: 2));
+        final ArchivePushReport back = await run(keep: backupDir());
+        expect(back.pushedDays, <String>[
+          '2026-11-03',
+          '2026-11-04',
+          '2026-11-05',
+        ]);
+        expect(back.snapshotReject, isNull);
+        expect(remote.commits, 2);
+        expect(
+          remote.commitsMade.last.keys,
+          containsAll(<String>[
+            'archive/checkpoint.json',
+            backupRemoteSnapshotPath(back.snapshotName!),
+            backupRemoteManifestPath(back.snapshotName!),
+          ]),
+        );
+        expect(remoteBackupPointOf(backupDir()), back.snapshotName);
+        expect(github().single['last_ok_at'], clock.at.toIso8601String());
+        expect(await restoreReject(back.snapshotName!), isNull);
+        expect(
+          remote.files['archive/checkpoint.json'],
+          _b(local('archive/checkpoint.json')),
+        );
+        expect((await run(keep: backupDir())).inSync, isTrue);
+      },
+    );
+
+    test('667 ⓐ «지금 백업»이 거부돼도(원격 뒤) 밀린 날만 올리지 않는다 → 앞 지점 복원 그대로', () async {
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport ok = await run();
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      plant('x', 'ghp_${'a' * 36}');
+      final BackupNowResult now = await backupNow();
+      expect(now.push!.relation, DerivedRelation.behind);
+      expect(now.push!.committed, isFalse);
+      expect(
+        backupUploadStepOf(now, backupUpload: true),
+        BackupUploadStep.secretBlocked,
+      );
+      expect(remote.commits, 1);
+      expect(await restoreReject(ok.snapshotName!), isNull);
+    });
+
+    test('667 ⓐ 바깥에 지점이 하나도 없을 때(처음)도 거부 = 커밋 0 → 풀리면 처음부터 한 커밋', () async {
+      stampAndArchive('2026-11-02');
+      plant('x', 'ghp_${'a' * 36}');
+      final ArchivePushReport r = await run();
+      expect(r.relation, DerivedRelation.empty);
+      expect(r.snapshotReject, BackupRemoteCodes.secretBlocked);
+      expect(remote.files, isEmpty);
+      unplant('x');
+      final ArchivePushReport next = await run();
+      expect(next.pushedDays, <String>['2026-11-02']);
+      expect(await restoreReject(next.snapshotName!), isNull);
+    });
+
+    test(
+      '🔴 665 계좌번호만 든 칸 — 옆 칸 글자(16진 · 숫자)와 붙어 있어도 막고 · 어느 표인지 남긴다',
+      () async {
+        useAccount();
+        stampAndArchive('2026-11-02');
+        for (final String table in <String>['abc', '20261102']) {
+          plant(table, account);
+          // 이 시험이 보려는 꼴 그대로인가 — 파일에는 앞 칸의 끝 글자와 구분 없이 이어져 있다.
+          final LedgerSnapshot point = takeLedgerBackup(
+            db,
+            dir: backupDir(),
+            scratch: scratch,
+            archive: ArchiveCheckpoint.parse(local('archive/checkpoint.json')),
+            deviceId: _dev,
+            operatorEpoch: _epoch,
+            nowUtc: clock.at,
+          ).snapshot!;
+          final String bytes = point.file.readAsStringSync(encoding: latin1);
+          expect(bytes, contains('$table$account'));
+          expect(
+            scanForSecrets(bytes, exactValues: const <String>[account]).blocked,
+            isFalse,
+            reason: '바이트만으로는 우연과 구별되지 않는다',
+          );
+          final ArchivePushReport r = await run();
+          expect(r.snapshotReject, BackupRemoteCodes.secretBlocked);
+          expect(r.secretFindings, 1);
+          expect(r.secretPlaces, <SecretPlace>[
+            (table: 'read_model_push', day: null),
+          ]);
+          expect(r.toString(), isNot(contains(account)));
+          expect(remote.commits, 0);
+          unplant(table);
+          clock.at = clock.at.add(const Duration(minutes: 1));
+        }
+        expect((await run()).snapshotReject, isNull);
+      },
+    );
+
+    test(
+      '665 상품코드가 붙은 10자리 · 글 속(메모 · JSON) 계좌번호 = 아카이브 줄에서 막고 표 · 날을 남긴다',
+      () async {
+        useAccount();
+        insertLedgerRow(db, 'cash_flow', <String, Object?>{
+          'flow_id': 'F-665',
+          'trade_date': '2026-11-02',
+          'amount': 1.0,
+          'currency': 'KRW',
+          'kind': 'DEPOSIT',
+          'recorded_at': '2026-11-02T01:00:00.000Z',
+          'note': '계좌 ${account}01',
+        });
+        stampAndArchive('2026-11-02');
         final ArchivePushReport r = await run();
-        expect(r.committed, isTrue);
-        expect(r.snapshotReject, BackupRemoteCodes.remoteConflict);
-        expect(r.snapshotName, isNull);
+        expect(r.skipped, ArchivePushSkip.secretBlocked);
+        expect(r.secretPlaces, <SecretPlace>[
+          (table: 'cash_flow', day: '2026-11-02'),
+        ]);
         expect(
-          utf8.decode(remote.files[backupRemoteManifestPath(name)]!),
-          '{"other":true}\n',
+          r.toString(),
+          allOf(contains('cash_flow@2026-11-02'), isNot(contains(account))),
         );
-        expect(
-          remote.files.containsKey(backupRemoteSnapshotPath(name)),
-          isFalse,
-        );
+        expect(remote.commits, 0);
       },
     );
   });
@@ -838,7 +1050,7 @@ void main() {
       m[at] = m[at] == 0x30 ? 0x31 : 0x30;
       remote.files[path] = m;
       final ArchivePushReport r = await run();
-      expect(r.committed, isTrue);
+      expect(r.committed, isFalse);
       expect(r.snapshotReject, BackupRemoteCodes.remoteConflict);
       expect(remote.files[path], m);
     });
@@ -1007,7 +1219,7 @@ void main() {
       expect(same.take.snapshot, isNotNull);
     });
 
-    test('🔴 지점 머리 ≠ 로컬 체크포인트(날 · 체인 · epoch) = RESTORE_ROLLBACK — 원격 뒤 = 아카이브만 · 원격 최신 = 커밋 0', () async {
+    test('🔴 지점 머리 ≠ 로컬 체크포인트(날 · 체인 · epoch) = RESTORE_ROLLBACK · 커밋 0(원격 뒤 · 원격 최신)', () async {
       stampAndArchive('2026-11-02');
       final LedgerSnapshot old = takeLedgerBackup(
         db,
@@ -1046,34 +1258,38 @@ void main() {
           BackupResultCodes.rollback,
         );
       }
-      expect(backupFiles(), isEmpty);
+      expect(remote.commits, 0);
       clock.at = _t2;
       stampAndArchive('2026-11-04');
       final ArchivePushReport a = await run(point: old);
-      expect(a.pushedDays, <String>['2026-11-03', '2026-11-04']);
+      expect(a.pushedDays, isEmpty);
       expect(a.snapshotReject, BackupResultCodes.rollback);
       expect(a.snapshotName, isNull);
-      expect(backupFiles(), isEmpty);
+      expect(remote.commits, 0);
+      expect((await run()).committed, isTrue);
       final ArchivePushReport b = await run(point: old);
       expect(b.inSync, isTrue);
       expect(b.snapshotReject, BackupResultCodes.rollback);
-      expect(remote.commits, 2);
+      expect(remote.commits, 1);
     });
 
     test('🔴 지점에만 있는 토큰 꼴(원격 최신) = BACKUP_SECRET_BLOCKED(건수) · 커밋 0', () async {
       stampAndArchive('2026-11-02');
+      final ArchivePushReport first = await run();
       db.execute(
         'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
         "VALUES ('x', ?, NULL, 0, 'OK')",
         <Object?>['ghp_${'a' * 36}'],
       );
-      await run();
       clock.at = _t1.add(const Duration(minutes: 3));
       final BackupNowResult r = await backupNow();
+      expect(r.push!.inSync, isTrue);
       expect(r.push!.snapshotReject, BackupRemoteCodes.secretBlocked);
       expect(r.push!.secretFindings, greaterThan(0));
+      expect(r.push!.secretPlaces.single.table, 'read_model_push');
       expect(r.push!.committed, isFalse);
-      expect(backupFiles(), isEmpty);
+      expect(remote.commits, 1);
+      expect(await restoreReject(first.snapshotName!), isNull);
     });
 
     test('🔴 지점에만 있는 금고 값(원격 최신) = BACKUP_SECRET_BLOCKED · 커밋 0', () async {

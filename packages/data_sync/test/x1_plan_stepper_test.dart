@@ -392,6 +392,23 @@ void main() {
       },
     );
 
+    test('🆕 R475(667 ⓐ) 지점이 시크릿으로 막힘 = 그 코드 그대로 · 원격 커밋 0 · 들어간 채', () async {
+      final SqliteX1PlanStepper s = stepper();
+      final String run = await toReconZero(s);
+      db.execute(
+        'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+        "VALUES ('x', ?, NULL, 0, 'OK')",
+        <Object?>['ghp_${'a' * 36}'],
+      );
+      final int before = remote.commits;
+      expect(
+        await go(s, run, PlanStep.backupChecksum),
+        BackupRemoteCodes.secretBlocked,
+      );
+      expect(remote.commits, before);
+      expect(stateOf(run, PlanStep.backupChecksum), 'ENTERED');
+    });
+
     test('🔴 원격 매니페스트 다름(같은 이름) = X1_BACKUP_NOT_CONFIRMED', () async {
       final SqliteX1PlanStepper s = stepper();
       final String run = await toReconZero(s);
