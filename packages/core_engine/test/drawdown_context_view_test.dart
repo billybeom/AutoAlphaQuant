@@ -94,8 +94,29 @@ void main() {
       expect(v.maxDdText, '최대 낙폭 −5.0%');
       expect(v.tuwText, '회복까지 걸린 최장 기간 1개월 미만');
       expect(v.ddNormalized, 0);
-      expect(v.periodLabel, '최근 1개월');
+      expect(v.periodLabel, '최근 3거래일'); // 🆕 R469 — 한 달 미만 = 거래일 수
     });
+
+    test(
+      '🆕 R469 🔴 기간 이름(미결 679 M2b-N1) — 해를 넘긴 5거래일 = «2개월» 아님 · 경계 = 30.4375일',
+      () {
+        String label(List<String> days) =>
+            _vm(<EquityPoint>[for (final String d in days) EquityPoint(d, 100)])
+                .periodLabel;
+        expect(
+          label(const <String>[
+            '2026-12-29',
+            '2026-12-30',
+            '2027-01-04',
+            '2027-01-05',
+            '2027-01-06',
+          ]),
+          '최근 5거래일',
+        );
+        expect(label(const <String>['2026-12-23', '2027-01-22']), '최근 2거래일');
+        expect(label(const <String>['2026-12-22', '2027-01-22']), '최근 2개월');
+      },
+    );
 
     test('두 번 빠지면 더 긴 쪽 · 진행 중 = 마지막 점까지', () {
       final DrawdownContextVm v = _vm(const <EquityPoint>[

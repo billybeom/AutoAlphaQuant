@@ -4,7 +4,8 @@
 // 🔴 셈 = 월간 리포트 C1 · C2 와 같은 규칙(고점 허용 오차 1e-9 · 낙폭 = 지수 ÷ 그때까지의 고점 − 1 · 최장 회복 기간 = 고점 날 → 회복 날
 //    달력 일수 · 진행 중이면 마지막 점까지 · 한 달 = 30.4375일 내림) · 글자 꼴 = 표본(«현재 낙폭 −2.1%» · «최대 낙폭 −6.4%» ·
 //    «회복까지 걸린 최장 기간 3개월»).
-// 🔴 기본 구간(인자 없음) = 운용 전체(첫 스냅숏 ~ 마지막 스냅숏) · 이름 = «최근 n개월»(두 날이 걸친 달 수).
+// 🔴 기본 구간(인자 없음) = 운용 전체(첫 스냅숏 ~ 마지막 스냅숏) · 이름 = «최근 n개월»(두 날이 걸친 달 수) ·
+//    🆕 R469(01 §8 미결 679 M2b-N1) — 한 달(30.4375일) 미만 = «최근 n거래일»(스냅숏 수 — 월간 리포트 G1 과 같은 셈).
 // 🔴 결측 = 있는 스냅숏으로 잇는다(끊긴 날 안의 저점은 모른다) — 최대 낙폭 문장 끝에 «(결측 n거래일 제외)» 를 붙인다(🆕 · 발주자 위임 —
 //    권고대로 · 월간 리포트는 «그 달» 결측 = 산출 불가지만 전체 기간에 같은 규칙을 쓰면 하루 결측이 영영 산출 불가가 된다).
 // 🔴 게이지 = 현재 낙폭 ÷ 최대 낙폭(0~1 · 두 자리) — 최대 낙폭 0 = 0. 참조 구간 · 단서 = 엔진 원천 0 → null(지어내지 않는다).
@@ -25,6 +26,9 @@ const double _kPeakTolerance = 1e-9;
 abstract final class DrawdownContextTexts {
   /// 기본 구간 이름.
   static String period(int months) => '최근 $months개월';
+
+  /// 🆕 R469 — 기본 구간 이름(한 달 미만).
+  static String periodDays(int days) => '최근 $days거래일';
 
   /// 현재 낙폭.
   static String current(String pct) => '현재 낙폭 $pct';
@@ -129,7 +133,9 @@ DrawdownContextVm drawdownContextVmOf({
       ? 0
       : ((current / mdd).clamp(0.0, 1.0) * 100).round() / 100;
   return DrawdownContextVm(
-    periodLabel: DrawdownContextTexts.period(months),
+    periodLabel: _daysBetween(first, last) < MonthlyReportTexts.monthDays
+        ? DrawdownContextTexts.periodDays(equity.length)
+        : DrawdownContextTexts.period(months),
     currentDdText: DrawdownContextTexts.current(_ddPct1(current)),
     maxDdText: DrawdownContextTexts.max(_ddPct1(mdd), missing),
     tuwText: DrawdownContextTexts.tuw(longest),

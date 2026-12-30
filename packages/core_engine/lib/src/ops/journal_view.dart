@@ -17,6 +17,10 @@
 //    모의 배지를 말한다. `watchTimeline(mode:)` 인자는 J-1 이 넘기지 않는다(01 §8 미결 89) → 조립 앱이 원장 축을 따른다.
 // 🆕 E11q-j4 — J-4 blind 리뷰 대상(`blindReviewTargetsOf` · 06 M1-25 ② ③ · 01 §16 K3 ⓐ ⓑ ⓓ · K4 · K24) · J-1 «리뷰 대기 n건» 배지
 //    (n = 대상 수 · 0 = 배지 부재). 카드 · 큐 VM = `blind_review_view.dart`.
+// 🆕 R469(01 §8 미결 669) — 정정(무효 · 다시 적기)한 주문 = **되돌려지지 않은 체결만** 센다([_liveFills]) — 수량 · 평균가 · 비용 ·
+//    횟수 · 마지막 체결. 정정 행은 원 행의 값을 양수로 베끼므로 그냥 더하면 비용이 두 배가 된다. 전부 되돌린 `FILLED` 주문 =
+//    «취소됨»(0주 · 주문가 · 비용 0) · 정정한 `FILLED` 주문의 계획 수량 = 정정 뒤 수량(더 살 것이 없다 — [_orderedQty]).
+//    정정이 없는 주문의 값 · 글자 = 그대로. J-2 체결 줄 = 되돌려진 줄 «취소됨» · 취소 기록 줄의 수량 · 비용 = 음수(계약 C-22).
 
 import 'dart:convert';
 
@@ -389,6 +393,14 @@ abstract final class JournalStepTexts {
 
   /// 원장 반영.
   static const String settledLine = '장부 반영 · 확정';
+
+  /// 🆕 R469 — 정정 행 수(표본 `decision_detail_amended` 글자 · 다시 적은 기록 0 = 취소 기록만).
+  static String corrected(int reversals, int restatements) => restatements > 0
+      ? '취소 기록 $reversals행 + 다시 적은 기록 $restatements행'
+      : '취소 기록 $reversals행';
+
+  /// 🆕 R469 — 정정한 주문의 장부 수량(표본 `decision_detail_amended` 글자).
+  static String afterCorrection(int qty) => '정정 반영 뒤 $qty주';
 
   /// 다음 배치 반영.
   static const String nextBatch = '다음 작업 때 장부에 반영됩니다';
@@ -1131,7 +1143,7 @@ DecisionDetailVm decisionDetailVmOf(JournalFacts f, String routeDecisionId) {
   ];
   final int ordered = mine.fold(
     0,
-    (int a, JournalIntentFact i) => a + i.quantity,
+    (int a, JournalIntentFact i) => a + _orderedQty(i),
   );
   final int filled = mine.fold(
     0,
@@ -1562,21 +1574,23 @@ class _Book {
       for (final JournalFillFact x in fills)
         if (x.kindWire == FillKind.original.wire) x,
     ];
-    final int qty = originals.isEmpty ? i.quantity : _filledQty(i);
-    final Decimal price = originals.isEmpty
+    // 🆕 R469 — 값 = 되돌려지지 않은 체결만(전부 되돌렸으면 0주 · 주문가 · 비용 0).
+    final List<JournalFillFact> live = _liveFills(i);
+    final int qty = fills.isEmpty ? i.quantity : _filledQty(i);
+    final Decimal price = live.isEmpty
         ? _dec(i.limitPriceText ?? '0', 'limit_price')
-        : _avgPrice(originals);
+        : _avgPrice(live);
     final Decimal commission = _sum(
-      fills,
+      live,
       (JournalFillFact x) => x.commissionText,
     );
-    final Decimal tax = _sum(fills, (JournalFillFact x) => x.taxText);
+    final Decimal tax = _sum(live, (JournalFillFact x) => x.taxText);
     final JournalStatus status = _status(i);
-    final JournalFillFact? last = fills.isEmpty ? null : fills.last;
+    final JournalFillFact? last = _lastFill(i);
     final FillOrigin origin = originals.isEmpty
         ? _defaultOrigin()
         : _originOf(originals.first.originWire);
-    final CostSource cost = _costOf(fills);
+    final CostSource cost = _costOf(live.isEmpty ? fills : live);
     final String? eventId = eventIdOf(i);
     final JournalDecisionFact? src = sourceOf(i);
     final JournalFillFact? first = originals.isEmpty ? null : originals.first;
@@ -1599,7 +1613,7 @@ class _Book {
       tax: tax,
       quantityText: _qtyText('$qty주'),
       priceText: _hide(
-        originals.isEmpty && i.limitPriceText == null
+        live.isEmpty && i.limitPriceText == null
             ? '시장가'
             : commaWonText(price.round()),
       ),
@@ -1652,17 +1666,23 @@ class _Book {
     final FillKind kind = _kindOf(x.kindWire);
     final FillOrigin origin = _originOf(x.originWire);
     final CostSource cost = _costOf(<JournalFillFact>[x]);
+    // 🆕 R469 — 되돌려진 줄(원 체결 · 앞 정정 행) = «취소됨» · 취소 기록 줄의 비용 = 수량처럼 음수(표본 `manual_fills_8` ·
+    // 계약 C-22 — 줄을 그대로 더하면 정정 뒤 값이 된다).
+    final bool undone = _undoneFillIds(i).contains(x.executionId);
+    final bool isReversal = kind == FillKind.reversal;
     final Decimal price = _dec(x.priceText, 'price');
-    final Decimal commission = _dec(x.commissionText, 'commission');
-    final Decimal tax = _dec(x.taxText, 'tax');
-    final JournalStatus status = switch (kind) {
-      FillKind.original => base.status,
-      FillKind.reversal => JournalStatus.reversed,
-      FillKind.restatement => JournalStatus.restated,
-    };
-    final String qty = kind == FillKind.reversal
-        ? '−${x.quantity}주'
-        : '${x.quantity}주';
+    final Decimal rawCommission = _dec(x.commissionText, 'commission');
+    final Decimal rawTax = _dec(x.taxText, 'tax');
+    final Decimal commission = isReversal ? -rawCommission : rawCommission;
+    final Decimal tax = isReversal ? -rawTax : rawTax;
+    final JournalStatus status = undone
+        ? JournalStatus.reversed
+        : switch (kind) {
+            FillKind.original => base.status,
+            FillKind.reversal => JournalStatus.reversed,
+            FillKind.restatement => JournalStatus.restated,
+          };
+    final String qty = isReversal ? '−${x.quantity}주' : '${x.quantity}주';
     return base.copyWith(
       entryId: x.executionId,
       executedAt: x.executedAt.toUtc(),
@@ -1671,21 +1691,23 @@ class _Book {
         FillKind.reversal => JournalTexts.reversal,
         FillKind.restatement => JournalTexts.restatement,
       },
-      quantity: x.quantity,
+      quantity: isReversal ? -x.quantity : x.quantity,
       price: price,
       commission: commission,
       tax: tax,
       quantityText: _qtyText(qty),
       priceText: _hide(commaWonText(price.round())),
-      commissionText: _hide(commaWonText(commission.round())),
-      taxText: _hide(commaWonText(tax.round())),
+      commissionText: _hide(_signedWonText(commission)),
+      taxText: _hide(_signedWonText(tax)),
       status: status,
-      statusLabel: switch (kind) {
-        FillKind.original => base.statusLabel,
-        FillKind.reversal => JournalTexts.reversed,
-        FillKind.restatement => JournalTexts.restated,
-      },
-      statusTone: kind == FillKind.original
+      statusLabel: undone
+          ? JournalTexts.reversed
+          : switch (kind) {
+              FillKind.original => base.statusLabel,
+              FillKind.reversal => JournalTexts.reversed,
+              FillKind.restatement => JournalTexts.restated,
+            },
+      statusTone: kind == FillKind.original && !undone
           ? base.statusTone
           : ChipTone.neutral,
       decision: base.decision.copyWith(
@@ -1757,9 +1779,24 @@ class _Book {
     final List<JournalFillFact> fills = <JournalFillFact>[
       for (final (JournalIntentFact _, JournalFillFact x) in fillsOf(mine)) x,
     ];
-    final int ordered = mine.fold(
+    // 🆕 R469 — 횟수 · 시각 · 잔여 = 되돌려지지 않은 체결만 · 계획 수량 = 정정한 끝난 주문은 정정 뒤 수량.
+    final Set<String> undone = <String>{
+      for (final JournalIntentFact i in mine) ..._undoneFillIds(i),
+    };
+    final List<JournalFillFact> live = <JournalFillFact>[
+      for (final JournalFillFact x in fills)
+        if (_isLive(x, undone)) x,
+    ];
+    int rowsOf(FillKind k) =>
+        fills.where((JournalFillFact x) => x.kindWire == k.wire).length;
+    final int reversals = rowsOf(FillKind.reversal);
+    final int planned = mine.fold(
       0,
       (int a, JournalIntentFact i) => a + i.quantity,
+    );
+    final int ordered = mine.fold(
+      0,
+      (int a, JournalIntentFact i) => a + _orderedQty(i),
     );
     final int filled = mine.fold(
       0,
@@ -1777,6 +1814,10 @@ class _Book {
     final bool partial =
         st.contains('PARTIAL') || (filled > 0 && filled < ordered);
     final bool allFilled = filled > 0 && filled >= ordered;
+    // 전부 되돌렸고 더 기다릴 주문도 없다 = 끝난 결정(«대기» 아님).
+    final bool voided =
+        fills.isNotEmpty && live.isEmpty && !unknown && !_inFlight(st);
+    final bool filledInOne = live.length == 1 && allFilled && filled >= planned;
     final ReasonChip? why = _statusChip(head);
     String? at(DateTime? t) => t == null ? null : kstMinuteText(t).substring(5);
 
@@ -1864,13 +1905,15 @@ class _Book {
           ? JournalTexts.cancelled
           : st.contains('REJECTED')
           ? JournalStepTexts.rejected
+          : voided
+          ? JournalTexts.reversed
           : JournalStepTexts.waiting,
       tone: unknown || (partial && !allFilled)
           ? ChipTone.caution
           : (st.contains('REJECTED') && !rejectedBefore
                 ? ChipTone.blocked
                 : ChipTone.neutral),
-      occurredAtText: fills.isEmpty ? null : at(fills.last.executedAt),
+      occurredAtText: live.isEmpty ? null : at(live.last.executedAt),
       detailLines: <String>[
         if (unknown)
           mine.any(
@@ -1881,13 +1924,14 @@ class _Book {
               : UnknownBoardTexts.closeUnconfirmedWhy,
         // 마감 전에 확인한 체결은 그대로 말한다 — 남은 수량이 «미체결»인지는 모르므로 말하지 않는다.
         if (unknown &&
-            fills.isNotEmpty &&
+            live.isNotEmpty &&
             mine.any((JournalIntentFact i) => i.closeUnconfirmed))
-          JournalStepTexts.filledTimes(fills.length, filled),
-        if (!unknown && fills.length == 1 && allFilled)
-          JournalStepTexts.allFilled(filled),
-        if (!unknown && (fills.length > 1 || (fills.isNotEmpty && !allFilled)))
-          JournalStepTexts.filledTimes(fills.length, filled),
+          JournalStepTexts.filledTimes(live.length, filled),
+        if (!unknown && filledInOne) JournalStepTexts.allFilled(filled),
+        if (!unknown && live.isNotEmpty && !filledInOne)
+          JournalStepTexts.filledTimes(live.length, filled),
+        if (reversals > 0)
+          JournalStepTexts.corrected(reversals, rowsOf(FillKind.restatement)),
         if (!unknown && partial && ordered > filled)
           JournalTexts.remaining(ordered - filled),
         if (!rejectedBefore && why != null && !unknown) why.label,
@@ -1900,12 +1944,17 @@ class _Book {
           ? JournalStepTexts.done
           : partial
           ? JournalTexts.pendingBatch
+          : voided
+          ? JournalStepTexts.done
           : (rejectedBefore || fills.isEmpty) && !unknown && !_inFlight(st)
           ? JournalStepTexts.notRun
           : JournalStepTexts.waiting,
       tone: partial && !allFilled ? ChipTone.caution : ChipTone.neutral,
       detailLines: <String>[
-        if (allFilled) JournalStepTexts.settledLine,
+        if (allFilled || voided)
+          reversals > 0
+              ? JournalStepTexts.afterCorrection(filled)
+              : JournalStepTexts.settledLine,
         if (partial && !allFilled) JournalStepTexts.nextBatch,
       ],
     );
@@ -1923,7 +1972,7 @@ class _Book {
             stateLabel: JournalStepTexts.notTarget,
             tone: ChipTone.neutral,
             detailLines: <String>[
-              if (fills.isNotEmpty)
+              if (live.isNotEmpty)
                 JournalStepTexts.ruleFilled
               else if (rejectedBefore ||
                   st.every((String s) => !_sentStatuses.contains(s)))
@@ -1952,9 +2001,7 @@ class _Book {
         brokerOrderNo: head.orders.isEmpty
             ? null
             : head.orders.last.brokerOrderNo,
-        executionId: head.fills.isEmpty
-            ? null
-            : _sortedFills(head).last.executionId,
+        executionId: _lastFill(head)?.executionId,
         configHash: head.configHash,
       ),
       tradeDate: src.tradeDate,
@@ -2018,6 +2065,9 @@ bool _inFlight(Set<String> st) =>
     st.contains('SUBMITTED');
 
 JournalStatus _status(JournalIntentFact i) => switch (i.statusWire) {
+  // 🆕 R469 — 다 체결된 주문의 체결을 전부 되돌렸다 = «취소됨»(원장의 의도 상태는 정정해도 그대로다).
+  'FILLED' when i.fills.isNotEmpty && _liveFills(i).isEmpty =>
+    JournalStatus.reversed,
   'FILLED' => JournalStatus.filled,
   'PARTIAL' => JournalStatus.partial,
   'CANCELLED' => JournalStatus.cancelled,
@@ -2270,12 +2320,42 @@ List<JournalFillFact> _sortedFills(JournalIntentFact i) =>
       return c != 0 ? c : a.executionId.compareTo(b.executionId);
     });
 
-/// 체결 수량 합(원 체결 − 역분개 + 재기재).
-int _filledQty(JournalIntentFact i) => i.fills.fold(
-  0,
-  (int a, JournalFillFact x) =>
-      a + (x.kindWire == FillKind.reversal.wire ? -x.quantity : x.quantity),
-);
+/// 🆕 R469 — 되돌려진 체결 id(원 체결 · 앞 정정 행). 되돌린 대상을 모르는 취소 기록 = 실패(지어내지 않는다).
+Set<String> _undoneFillIds(JournalIntentFact i) => <String>{
+  for (final JournalFillFact x in i.fills)
+    if (x.kindWire == FillKind.reversal.wire)
+      x.reversesFillId ??
+          (throw StateError('되돌린 체결을 모르는 취소 기록: ${x.executionId}')),
+};
+
+bool _isLive(JournalFillFact x, Set<String> undone) =>
+    x.kindWire != FillKind.reversal.wire && !undone.contains(x.executionId);
+
+/// 🆕 R469 — 되돌려지지 않은 체결(원 체결 · 다시 적은 기록 · 시각 순). 정정이 없으면 체결 전부.
+List<JournalFillFact> _liveFills(JournalIntentFact i) {
+  final Set<String> undone = _undoneFillIds(i);
+  return <JournalFillFact>[
+    for (final JournalFillFact x in _sortedFills(i))
+      if (_isLive(x, undone)) x,
+  ];
+}
+
+/// 마지막 체결 — 되돌려지지 않은 것 가운데 마지막(전부 되돌렸으면 남은 기록의 마지막 · 체결 0 = null).
+JournalFillFact? _lastFill(JournalIntentFact i) {
+  if (i.fills.isEmpty) return null;
+  final List<JournalFillFact> live = _liveFills(i);
+  return live.isEmpty ? _sortedFills(i).last : live.last;
+}
+
+/// 체결 수량 합(되돌려지지 않은 체결만).
+int _filledQty(JournalIntentFact i) =>
+    _liveFills(i).fold(0, (int a, JournalFillFact x) => a + x.quantity);
+
+/// 🆕 R469 — 계획 수량. 다 체결된(`FILLED`) 주문을 정정했으면 정정 뒤 수량 = 더 체결될 것이 없다(그 밖 = 주문 수량).
+int _orderedQty(JournalIntentFact i) =>
+    i.statusWire == 'FILLED' && _undoneFillIds(i).isNotEmpty
+    ? _filledQty(i)
+    : i.quantity;
 
 Decimal _avgPrice(List<JournalFillFact> fills) {
   int q = 0;
@@ -2295,6 +2375,12 @@ Decimal _sum(
   Decimal.zero,
   (Decimal a, JournalFillFact x) => a + _dec(of(x), 'cost'),
 );
+
+/// 🆕 R469 — 부호 있는 원 글자(취소 기록 줄 «−15원» · 0 = «0원»).
+String _signedWonText(Decimal amount) {
+  final Decimal won = amount.round();
+  return won < Decimal.zero ? '−${commaWonText(-won)}' : commaWonText(won);
+}
 
 Decimal _dec(String text, String what) {
   final Decimal? d = Decimal.tryParse(text);

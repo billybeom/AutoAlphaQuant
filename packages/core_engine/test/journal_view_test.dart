@@ -54,6 +54,7 @@ JournalFillFact _fill(
   String kind = 'ORIGINAL',
   String cost = 'BROKER',
   String? order,
+  String? reverses,
 }) => JournalFillFact(
   executionId: id,
   brokerOrderNo: order,
@@ -65,6 +66,7 @@ JournalFillFact _fill(
   originWire: origin,
   kindWire: kind,
   costSourceWire: cost,
+  reversesFillId: reverses,
 );
 
 JournalIntentFact _intent(
@@ -1199,6 +1201,464 @@ void main() {
       expect(journalKeyOf(raw), routeParamKeyOf(raw));
     }
     expect(journalKeyOf('%E3%81%82'), 'あ');
+  });
+
+  group('🆕 R469 정정한 주문(01 §8 미결 669) — 되돌려지지 않은 체결만 센다', () {
+    const String at = '2026-08-04T01:00:00Z';
+    const String dec = 'D-1@2026-08-04';
+
+    /// 원 체결 10주 @ 10,000 · 수수료 15(정정 행의 id 꼴 = `ledger_repair_store` 그대로).
+    JournalFillFact original({
+      String id = 'X#1',
+      int qty = 10,
+      String price = '10000',
+      String commission = '15',
+      String tax = '0',
+      String when = at,
+    }) => _fill(
+      id,
+      qty: qty,
+      price: price,
+      commission: commission,
+      tax: tax,
+      at: when,
+    );
+
+    /// 되돌림 — 원 행의 값을 양수 그대로 베낀다.
+    JournalFillFact reversal(JournalFillFact x) => _fill(
+      '${x.executionId}|REV',
+      qty: x.quantity,
+      price: x.priceText,
+      commission: x.commissionText,
+      tax: x.taxText,
+      at: x.executedAt.toIso8601String(),
+      kind: 'REVERSAL',
+      reverses: x.executionId,
+    );
+
+    JournalFillFact restated(
+      JournalFillFact x, {
+      required int qty,
+      required String price,
+      required String commission,
+      String tax = '0',
+    }) => _fill(
+      '${x.executionId}|RST',
+      qty: qty,
+      price: price,
+      commission: commission,
+      tax: tax,
+      at: x.executedAt.toIso8601String(),
+      kind: 'RESTATEMENT',
+      cost: 'USER_ENTERED',
+    );
+
+    JournalIntentFact order(
+      List<JournalFillFact> fills, {
+      String id = 'i_1',
+      String status = 'FILLED',
+      String side = 'BUY',
+      int qty = 10,
+    }) => _intent(
+      id,
+      decision: dec,
+      status: status,
+      side: side,
+      qty: qty,
+      limit: '10100',
+      orders: <JournalOrderFact>[_order('B-$id', '2026-08-04T00:10:00Z')],
+      fills: fills,
+    );
+
+    JournalFacts facts(List<JournalIntentFact> intents) => _facts(
+      intents: intents,
+      decisions: <JournalDecisionFact>[_decision(dec)],
+    );
+
+    (String, String, String, String, String) texts(TradeJournalEntry e) => (
+      e.quantityText,
+      e.priceText,
+      e.commissionText,
+      e.taxText,
+      e.statusLabel,
+    );
+
+    TradeJournalEntry row(JournalIntentFact i) => journalTimelineOf(
+      facts(<JournalIntentFact>[i]),
+      range: _all,
+    ).rows.single;
+
+    DecisionDetailVm detail(List<JournalIntentFact> intents) =>
+        decisionDetailVmOf(facts(intents), dec);
+
+    DecisionChainStep step(DecisionDetailVm d, String code) =>
+        d.steps.singleWhere((DecisionChainStep s) => s.stageCode == code);
+
+    test(
+      '🔴 다시 적기(10주 @ 10,000 · 15원 → 8주 @ 10,050 · 12원) = 8주 · 10,050원 · 12원',
+      () {
+        final JournalFillFact x = original();
+        final TradeJournalEntry e = row(
+          order(<JournalFillFact>[
+            x,
+            reversal(x),
+            restated(x, qty: 8, price: '10050', commission: '12'),
+          ]),
+        );
+        expect(texts(e), ('8주', '10,050원', '12원', '0원', '체결'));
+        expect(
+          (e.quantity, '${e.price}', '${e.commission}'),
+          (8, '10050', '12'),
+        );
+        expect(e.costSourceLabel, '직접 입력');
+        expect(e.decision.executionId, 'X#1|RST');
+        expect(e.fillKind, FillKind.original);
+      },
+    );
+
+    test('🔴 무효 = 0주 · 주문가 · 비용 0 · «취소됨» · 상태 조건도 «취소됨»으로 찾는다', () {
+      final JournalFillFact x = original(tax: '3');
+      final JournalIntentFact i = order(<JournalFillFact>[x, reversal(x)]);
+      final TradeJournalEntry e = row(i);
+      expect(texts(e), ('0주', '10,100원', '0원', '0원', '취소됨'));
+      expect(
+        (e.status, e.statusTone),
+        (JournalStatus.reversed, ChipTone.neutral),
+      );
+      expect(e.visibilityLabel, '확정');
+      expect(e.costSourceLabel, '증권사 기록');
+      int found(JournalStatus s) => journalTimelineOf(
+        facts(<JournalIntentFact>[i]),
+        range: _all,
+        status: s,
+      ).rows.length;
+      expect(
+        (found(JournalStatus.reversed), found(JournalStatus.filled)),
+        (1, 0),
+      );
+    });
+
+    test('🔴 두 번 다시 적기 = 마지막으로 적은 값만(앞 정정 행도 되돌려졌다)', () {
+      final JournalFillFact x = original();
+      final JournalFillFact r1 = restated(
+        x,
+        qty: 8,
+        price: '10050',
+        commission: '12',
+      );
+      final JournalFillFact r2 = restated(
+        r1,
+        qty: 9,
+        price: '10020',
+        commission: '13',
+        tax: '2',
+      );
+      final List<JournalFillFact> fills = <JournalFillFact>[
+        x,
+        reversal(x),
+        r1,
+        reversal(r1),
+        r2,
+      ];
+      expect(texts(row(order(fills))), ('9주', '10,020원', '13원', '2원', '체결'));
+      expect(
+        texts(row(order(<JournalFillFact>[x, reversal(x), r1, reversal(r1)]))),
+        ('0주', '10,100원', '0원', '0원', '취소됨'),
+      );
+    });
+
+    test('🔴 일부만 정정 — 남은 체결 + 다시 적은 체결의 평균 · 합(매도 세금도)', () {
+      final JournalFillFact a = original(
+        id: 'X#6',
+        qty: 6,
+        commission: '9',
+        tax: '30',
+      );
+      final JournalFillFact b = original(
+        id: 'X#10',
+        qty: 4,
+        price: '10100',
+        commission: '6',
+        tax: '20',
+        when: '2026-08-04T02:00:00Z',
+      );
+      expect(
+        texts(
+          row(
+            order(<JournalFillFact>[
+              a,
+              b,
+              reversal(b),
+              restated(b, qty: 3, price: '10200', commission: '5', tax: '15'),
+            ], side: 'SELL'),
+          ),
+        ),
+        // (6 × 10,000 + 3 × 10,200) ÷ 9 = 10,066.67
+        ('9주', '10,067원', '14원', '45원', '체결'),
+      );
+      final TradeJournalEntry one = row(
+        order(<JournalFillFact>[a, b, reversal(b)], side: 'SELL'),
+      );
+      expect(texts(one), ('6주', '10,000원', '9원', '30원', '체결'));
+      expect((one.decision.executionId, one.executedAt), ('X#6', a.executedAt));
+    });
+
+    test('정정 없는 주문 = 예전 그대로(두 번 체결 — 평균 · 합 · 단계 글)', () {
+      final JournalFillFact a = original(id: 'X#6', qty: 6, commission: '9');
+      final JournalFillFact b = original(
+        id: 'X#10',
+        qty: 4,
+        price: '10100',
+        commission: '6',
+        when: '2026-08-04T02:00:00Z',
+      );
+      final JournalIntentFact i = order(<JournalFillFact>[a, b]);
+      expect(texts(row(i)), ('10주', '10,040원', '15원', '0원', '체결'));
+      final DecisionDetailVm d = detail(<JournalIntentFact>[i]);
+      final DecisionChainStep x = step(d, DecisionChainStageCodes.execution);
+      expect((x.stateLabel, x.occurredAtText), ('완료', '08-04 11:00'));
+      expect(x.detailLines, <String>['2회에 걸쳐 10주 체결']);
+      final DecisionChainStep t = step(d, DecisionChainStageCodes.trade);
+      expect(t.stateLabel, '완료');
+      expect(t.detailLines, <String>['장부 반영 · 확정']);
+      expect(
+        <String>[for (final TradeJournalEntry e in d.fills) e.statusLabel],
+        <String>['체결', '체결'],
+      );
+    });
+
+    test('🔴 단계 줄 — 수량을 줄여 다시 적어도 끝난 주문(«부분 체결 · 다음 작업» 아님) · 횟수 = 산 체결', () {
+      final JournalFillFact x = original();
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(<JournalFillFact>[
+          x,
+          reversal(x),
+          restated(x, qty: 8, price: '10050', commission: '12'),
+        ]),
+      ]);
+      final DecisionChainStep e = step(d, DecisionChainStageCodes.execution);
+      expect((e.stateLabel, e.tone), ('완료', ChipTone.neutral));
+      expect(e.detailLines, <String>['1회에 걸쳐 8주 체결', '취소 기록 1행 + 다시 적은 기록 1행']);
+      final DecisionChainStep t = step(d, DecisionChainStageCodes.trade);
+      expect((t.stateLabel, t.tone), ('완료', ChipTone.neutral));
+      expect(t.detailLines, <String>['정정 반영 뒤 8주']);
+      expect(d.remainingText, isNull);
+    });
+
+    test('🔴 단계 줄 — 무효 = «대기» 아님 · 체결 = «취소됨» · 거래 = 정정 반영 뒤 0주', () {
+      final JournalFillFact x = original();
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(<JournalFillFact>[x, reversal(x)]),
+      ]);
+      final DecisionChainStep e = step(d, DecisionChainStageCodes.execution);
+      expect((e.stateLabel, e.tone), ('취소됨', ChipTone.neutral));
+      expect(e.detailLines, <String>['취소 기록 1행']);
+      expect(e.occurredAtText, isNull);
+      final DecisionChainStep t = step(d, DecisionChainStageCodes.trade);
+      expect(t.stateLabel, '완료');
+      expect(t.detailLines, <String>['정정 반영 뒤 0주']);
+      expect(step(d, DecisionChainStageCodes.brokerOrder).stateLabel, '완료');
+      expect(step(d, DecisionChainStageCodes.journal).detailLines, <String>[
+        '규칙대로 나간 주문입니다',
+      ]);
+    });
+
+    test('🔴 만료된 주문의 정정 — 주문이 끝난 까닭은 그대로 · 잔여 = 산 체결로', () {
+      final JournalFillFact x = original();
+      final TradeJournalEntry e = row(
+        order(<JournalFillFact>[x, reversal(x)], status: 'EXPIRED', qty: 20),
+      );
+      expect((e.quantityText, e.commissionText), ('0주', '0원'));
+      expect(e.status, JournalStatus.expired);
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(
+          <JournalFillFact>[
+            x,
+            reversal(x),
+            restated(x, qty: 8, price: '10050', commission: '12'),
+          ],
+          status: 'EXPIRED',
+          qty: 20,
+        ),
+      ]);
+      expect(
+        step(d, DecisionChainStageCodes.execution).detailLines,
+        containsAll(<String>['1회에 걸쳐 8주 체결', '잔여 12주 미체결']),
+      );
+    });
+
+    test('🔴 한 결정의 두 주문 — 정정한 끝난 주문이 다른 주문의 잔여를 늘리지 않는다', () {
+      final JournalFillFact x = original();
+      final JournalFillFact y = original(
+        id: 'Y#5',
+        qty: 5,
+        when: '2026-08-04T02:00:00Z',
+      );
+      final DecisionDetailVm d = decisionDetailVmOf(
+        _facts(
+          now: _t('2026-08-04T03:00:00Z'), // 그날 마감 확인 전
+          intents: <JournalIntentFact>[
+            order(<JournalFillFact>[
+              x,
+              reversal(x),
+              restated(x, qty: 8, price: '10050', commission: '12'),
+            ]),
+            order(<JournalFillFact>[y], id: 'i_2', status: 'PARTIAL'),
+          ],
+          decisions: <JournalDecisionFact>[_decision(dec)],
+        ),
+        dec,
+      );
+      expect(d.remainingText, '잔여 5주 미체결');
+    });
+
+    test('🔴 J-2 체결 줄 — 되돌려진 줄 = «취소됨» · 되돌림 줄의 비용 = 음수(표본 `manual_fills_8`) · 줄 합 = 일지 행', () {
+      final JournalFillFact x = original(tax: '3');
+      final JournalFillFact r1 = restated(
+        x,
+        qty: 8,
+        price: '10050',
+        commission: '12',
+      );
+      final JournalFillFact r2 = restated(
+        r1,
+        qty: 9,
+        price: '10020',
+        commission: '13',
+        tax: '2',
+      );
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(<JournalFillFact>[x, reversal(x), r1, reversal(r1), r2]),
+      ]);
+      expect(
+        <(String, String, String, String, String)>[
+          for (final TradeJournalEntry e in d.fills)
+            (
+              e.sideLabel,
+              e.quantityText,
+              e.commissionText,
+              e.taxText,
+              e.statusLabel,
+            ),
+        ],
+        <(String, String, String, String, String)>[
+          ('매수', '10주', '15원', '3원', '취소됨'),
+          ('취소 기록', '−10주', '−15원', '−3원', '취소됨'),
+          ('다시 적은 기록', '8주', '12원', '0원', '취소됨'),
+          ('취소 기록', '−8주', '−12원', '0원', '취소됨'),
+          ('다시 적은 기록', '9주', '13원', '2원', '다시 적음'),
+        ],
+      );
+      // 계약 C-22 — 거르지 않은 단순 합 = 정정 뒤 값.
+      expect(
+        (
+          d.fills.fold(0, (int a, TradeJournalEntry e) => a + e.quantity),
+          '${d.fills.map((TradeJournalEntry e) => e.commission).reduce((Decimal a, Decimal b) => a + b)}',
+          '${d.fills.map((TradeJournalEntry e) => e.tax).reduce((Decimal a, Decimal b) => a + b)}',
+        ),
+        (d.entry.quantity, '${d.entry.commission}', '${d.entry.tax}'),
+      );
+      expect(d.entry.quantity, 9);
+    });
+
+    test('무효 — 시장가 주문 = «시장가» · 상세의 스냅숏도 남은 기록의 체결 id', () {
+      final JournalFillFact x = original();
+      final JournalIntentFact i = _intent(
+        'i_1',
+        decision: dec,
+        qty: 10,
+        limit: null,
+        orders: <JournalOrderFact>[_order('B-1', '2026-08-04T00:10:00Z')],
+        fills: <JournalFillFact>[x, reversal(x)],
+      );
+      expect(texts(row(i)), ('0주', '시장가', '0원', '0원', '취소됨'));
+      final JournalFillFact y = original(
+        id: 'Y#2',
+        qty: 2,
+        when: '2026-08-04T02:00:00Z',
+      );
+      // 마지막 체결을 되돌렸으면 그 앞의 산 체결이 «마지막 체결»이다.
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(<JournalFillFact>[x, y, reversal(y)]),
+      ]);
+      expect(d.snapshot!.ref.executionId, 'X#1');
+      expect(
+        step(d, DecisionChainStageCodes.execution).occurredAtText,
+        '08-04 10:00',
+      );
+    });
+
+    test('비용 출처 = 되돌려지지 않은 체결로 — 추정치를 직접 적은 값으로 바꾸면 «직접 입력»', () {
+      final JournalFillFact x = _fill(
+        'X#1',
+        qty: 10,
+        price: '10000',
+        commission: '15',
+        at: at,
+        origin: 'SIMULATED',
+        cost: 'ESTIMATED',
+      );
+      final TradeJournalEntry e = row(
+        order(<JournalFillFact>[
+          x,
+          reversal(x),
+          restated(x, qty: 8, price: '10050', commission: '12'),
+        ]),
+      );
+      expect(
+        (e.costSource, e.costSourceLabel),
+        (CostSource.userEntered, '직접 입력'),
+      );
+      expect(row(order(<JournalFillFact>[x])).costSource, CostSource.estimated);
+    });
+
+    test('결과를 모르는 주문이 섞인 결정 — 확인한 체결 횟수도 산 체결만', () {
+      final JournalFillFact x = original();
+      final DecisionDetailVm d = detail(<JournalIntentFact>[
+        order(<JournalFillFact>[
+          x,
+          reversal(x),
+          restated(x, qty: 8, price: '10050', commission: '12'),
+        ]),
+        order(
+          <JournalFillFact>[
+            original(id: 'Y#5', qty: 5, when: '2026-08-04T02:00:00Z'),
+          ],
+          id: 'i_2',
+          status: 'PARTIAL', // 마감 확인 시각이 지났다 = 화면은 «결과 모름»
+        ),
+      ]);
+      final DecisionChainStep e = step(d, DecisionChainStageCodes.execution);
+      expect(e.stateLabel, '확인 중');
+      expect(e.detailLines, contains('2회에 걸쳐 13주 체결'));
+    });
+
+    test('가림 — 정정한 주문도 «숨김» · 끝 «?»', () {
+      final JournalFillFact x = original();
+      final List<JournalIntentFact> i = <JournalIntentFact>[
+        order(<JournalFillFact>[x, reversal(x)]),
+      ];
+      expect(
+        texts(journalEntriesOf(_facts(intents: i, integrity: true)).single),
+        ('숨김', '숨김', '숨김', '숨김', '취소됨'),
+      );
+      expect(
+        journalEntriesOf(_facts(intents: i, recon: true)).single.quantityText,
+        '0주?',
+      );
+    });
+
+    test('되돌린 대상을 모르는 취소 기록 = 실패(지어내지 않는다)', () {
+      expect(
+        () => row(
+          order(<JournalFillFact>[
+            original(),
+            _fill('X#1|REV', qty: 10, price: '10000', at: at, kind: 'REVERSAL'),
+          ]),
+        ),
+        throwsStateError,
+      );
+    });
   });
 
   group('🆕 E11q-q4b J-5 미해소 보드', () {

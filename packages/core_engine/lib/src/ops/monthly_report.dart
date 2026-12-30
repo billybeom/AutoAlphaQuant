@@ -31,6 +31,8 @@
 // 🆕 R238(E11q-q5d) — 목표 줄 · 「목표 경로 보기」 = 목표 경로 판정([GoalVerdict] · `goalPathOf` 와 같은 셈 — 읽기 경로가 준다):
 //    유보 = 표본 `m7_monthly_gap` · 앞섬 = `_2026_08` · 유지 · 이탈 = 목표 경로 판정 문장 · 판정 없음(null) = 유보 줄 · 링크 0.
 //    링크 = 판정이 있고 본문이 있을 때 · 대사 어긋남(DRIFTING)이면 부재(표본 `_masked_recon` — 가림 달 = 버튼 부재).
+// 🆕 R469(01 §8 미결 671) — D4 의 «그 달» = 달력 달: 끝 · 롤링 12개월의 기준일 = 그 달 **달력 말일**(마지막 거래일 뒤 주말에 쓴
+//    것도 그 달 · 다음 달과 겹치지 않는다). 평가 네 칸 · G1 · D2 의 기준일 = 월말 세션 그대로.
 
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart'
@@ -303,12 +305,16 @@ class MonthlyStrategyFacts {
 
 final RegExp _ymd = RegExp(r'^\d{4}-\d\d-\d\d$');
 
-/// 🔴 D4 (값 · 메모) — 사용 날(한국 날 · 조정 + X7 예산 사건 = 한 목록 D24) 중 월말까지만 · 월말 기준 롤링 12개월.
-(String, String?) _discretionItemOf(
-  List<String> useDates,
-  String yyyyMm,
-  String monthEnd,
-) {
+/// [yyyyMm] 의 달력 말일(«2027-01» → «2027-01-31»).
+String _calendarLastDay(String yyyyMm) => DateTime.utc(
+  int.parse(yyyyMm.substring(0, 4)),
+  int.parse(yyyyMm.substring(5, 7)) + 1,
+  0,
+).toIso8601String().substring(0, 10);
+
+/// 🔴 D4 (값 · 메모) — 사용 날(한국 날 · 조정 + X7 예산 사건 = 한 목록 D24) 중 달력 말일까지만 · 말일 기준 롤링 12개월(🆕 R469).
+(String, String?) _discretionItemOf(List<String> useDates, String yyyyMm) {
+  final String lastDay = _calendarLastDay(yyyyMm);
   for (final String d in useDates) {
     if (!_ymd.hasMatch(d)) {
       throw ArgumentError.value(d, 'discretionUseDates', 'YYYY-MM-DD 가 아니다');
@@ -316,9 +322,9 @@ final RegExp _ymd = RegExp(r'^\d{4}-\d\d-\d\d$');
   }
   final List<String> upTo = <String>[
     for (final String d in useDates)
-      if (d.compareTo(monthEnd) <= 0) d,
+      if (d.compareTo(lastDay) <= 0) d,
   ];
-  final DiscretionBudget b = discretionBudgetOf(upTo, monthEnd);
+  final DiscretionBudget b = discretionBudgetOf(upTo, lastDay);
   final int thisMonth = upTo
       .where((String d) => d.startsWith('$yyyyMm-'))
       .length;
@@ -808,7 +814,6 @@ MonthlyReport monthlyReportOf({
           MonthlyReportSlot.discretionBudget: _discretionItemOf(
             discretionUseDates,
             yyyyMm,
-            end,
           ),
         if (strategy != null)
           MonthlyReportSlot.strategyState: _strategyItemOf(strategy),
