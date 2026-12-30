@@ -4,15 +4,18 @@
 # 사람의 기억이 아니라 «빌드 실패»로 강제한다. 화면 담당 AI의 PR은 여기를
 # 통과하지 못하면 검수 대화 자체를 시작하지 않는다(07 §9 기계적 검사 1·2·4·5).
 #
-# 잡 3개로 나눈 이유: SDK가 필요 없는 검사(boundaries·golden)를 build와 **동시에**
+# 잡을 나눈 이유: SDK가 필요 없는 검사(boundaries·golden)를 build와 **동시에**
 # 돌려 「10분 기다렸다가 pubspec 한 줄 때문에 실패」를 피한다.
-#   🔴 셋은 `needs:`로 묶여 있지 않다 = 병렬이다. 일부러 그렇게 뒀다 — 직렬로 묶으면
+#   🔴 셋은 서로 `needs:`로 묶여 있지 않다 = 병렬이다. 일부러 그렇게 뒀다 — 직렬로 묶으면
 #      한 번에 한 가지 실패만 보이고, 세 게이트 전부 통과해야 병합된다는 사실은
 #      브랜치 보호의 required checks가 강제한다(docs/SETUP.md §5-1).
+#      build 가 기다리는 same-tree 는 PR 에서는 돌지 않으므로 PR 을 늦추지 않는다.
 #   실행 순서 자체는 build 잡 안에서 bootstrap → build:gen → format → analyze → test다.
 #
 # 🔴 «모르면 통과»를 두지 않는다(미결 670 · 설계 13 §8 R470) — 패키지를 덜 찾거나 정답지 비교를 못 하면 실패다.
 # 🔵 오래 걸리는 시험(한 해 모의 · 무작위 고장)과 안드로이드 빌드는 `weekly.yml` 이 따로 돈다.
+# 🔵 병합 뒤 main 에서는 똑같은 트리가 PR 에서 이미 통과했을 때만 build 를 건너뛴다(미결 701 · 설계 13 §8 R480).
+#    다르거나 모르면 다 돈다. 손으로 열면(Actions → CI → Run workflow) 언제나 다 돈다.
 
 name: CI
 
@@ -56,6 +59,7 @@ jobs:
           bash tool/check_boundaries_selftest.sh
           bash tool/check_goldens_selftest.sh
           bash tool/check_style_selftest.sh
+          python3 tool/ci_same_tree_selftest.py
 
   # ── 2. 골든(화면 그림 · 매매 규칙 정답지) 위조 방지 — SDK 불필요 ──────────
   # 규칙(01 §7 · 07 §9-4): 신규 골든의 «추가»는 정상, 기존 골든의 «수정»은 실패.
@@ -81,9 +85,35 @@ jobs:
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'golden:approved') }}
         run: bash tool/check_goldens.sh "$BASE_SHA" "$HEAD_SHA" "$APPROVED"
 
-  # ── 3. 빌드·분석·테스트 ───────────────────────────────────────────────────
+  # ── 3. 이미 통과한 트리인가 — main 에 병합됐을 때만, SDK 불필요 ───────────
+  # 판정과 그 까닭 = `tool/ci_same_tree.py`. 까닭은 실행 화면의 요약에도 남는다.
+  same-tree:
+    name: 이미 통과한 트리인지 확인
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # PR 실행의 결과를 읽는다
+    outputs:
+      skip: ${{ steps.judge.outputs.skip }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # 바로 앞 커밋과 견준다
+      - name: PR 이 통과시킨 트리와 견주기
+        id: judge
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tool/ci_same_tree.py
+
+  # ── 4. 빌드·분석·테스트 ───────────────────────────────────────────────────
   build:
     name: 분석 · 테스트 (melos)
+    needs: same-tree
+    # 🔴 «true 가 아니면 돈다» — PR 에서는 same-tree 가 없고, 판정이 죽으면 값이 비기 때문이다.
+    if: ${{ !cancelled() && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     # 2026-12 말에 31 ~ 59분 걸렸다 — 멈춘 시험이 6시간을 쓰지 않게 하는 끝이지 빠르기 기준이 아니다.
     timeout-minutes: 150
@@ -115,3 +145,12 @@ jobs:
 
       - name: 테스트 (계약 회귀 C-1~C-16 포함)
         run: melos run test
+
+      - name: 시험한 트리 값
+        id: tree
+        run: echo "value=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      # 🔴 늘 맨 끝에 둔다 — 이 이름이 «여기까지 다 통과했다»는 기록이고, 병합 뒤 same-tree 가 이것을 찾는다.
+      - name: "통과한 트리 ${{ steps.tree.outputs.value }} · PR ${{ github.event.pull_request.number }}"
+        if: github.event_name == 'pull_request'
+        run: echo "병합된 트리가 이것과 같으면 main 은 이 잡을 건너뛴다."
