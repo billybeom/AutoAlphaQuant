@@ -116,7 +116,7 @@ void main() {
       expect(sent.first, buildFgsNotice(ok));
     });
 
-    test('와이어 = 채널 id · 완성 문자열 · 레벨 글자 · 링크(조립 0)', () async {
+    test('와이어 = 채널 id · 완성 문자열 · 레벨 글자 · 링크 · 🆕 R476 울리는 까닭(조립 0)', () async {
       final FgsNotice n = buildFgsNotice(
         const FgsStatus(
           runMode: RunMode.live,
@@ -124,6 +124,7 @@ void main() {
           level: UiLevel.blocked,
           headline: '킬스위치',
           p0AlertId: 'a1',
+          openP0Ids: <String>['a1', 'a2'],
         ),
       );
       await AndroidOps().postFgs(n);
@@ -132,7 +133,9 @@ void main() {
         'text': n.text,
         'level': 'BLOCKED',
         'link': n.link,
+        'rings': n.rings,
       });
+      expect(n.rings, containsAll(<String>['a1', 'a2']));
     });
   });
 

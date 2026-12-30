@@ -99,6 +99,19 @@ void main() {
         groupedCount: 1,
       );
       expect(earliestOpenP0(<AlertItem>[a]), same(a));
+      expect(openP0sOf(<AlertItem>[a]), <AlertItem>[a]);
+    });
+
+    test('R476 — 열린 P0 전부 = 확인한 것 · 낮은 등급을 뺀 나머지', () {
+      expect(
+        openP0sOf(<AlertItem>[
+          _alert('p1', AlertLevel.p1, t),
+          _alert('p0-b', AlertLevel.p0, t.add(const Duration(hours: 1))),
+          _alert('p0-acked', AlertLevel.p0, t, acked: true),
+          _alert('p0-a', AlertLevel.p0, t),
+        ]).map((AlertItem a) => a.alertId),
+        <String>['p0-b', 'p0-a'],
+      );
     });
   });
 
@@ -155,7 +168,36 @@ void main() {
       expect(s.level.index, greaterThanOrEqualTo(UiLevel.act.index));
       expect(s.p0AlertId, isNotNull);
       expect(buildFgsNotice(s).channel, FgsChannel.opsP0);
+      expect(s.openP0Ids, <String>[s.p0AlertId!]);
     });
+
+    test(
+      '🔴 R476 — 첫 긴급을 확인하기 전에 생긴 둘째 긴급 = 뜨는 글 · 링크는 그대로 · 까닭에 둘 다(그래서 울린다)',
+      () async {
+        final SqliteAlertSink sink = SqliteAlertSink(files.sim, clock: clock);
+        Future<FgsStatus> now() async => fgsStatusForReady(
+          await ready(),
+          calendars: calendars(),
+          clock: clock,
+        );
+        await sink.emit('sim-auto-daily_reconcile', <String>{
+          AlertCodes.reconMismatch,
+        });
+        final FgsStatus one = await now();
+        clock.now = clock.now.add(const Duration(minutes: 5));
+        await sink.emit('sim-auto-kr_order', <String>{
+          AlertCodes.reconMismatch,
+        });
+        final FgsStatus two = await now();
+        expect(two.p0AlertId, one.p0AlertId);
+        expect(two.openP0Ids, hasLength(2));
+        final FgsNotice before = buildFgsNotice(one);
+        final FgsNotice after = buildFgsNotice(two);
+        expect((after.text, after.link), (before.text, before.link));
+        expect(before.rings.toSet().containsAll(after.rings), isFalse);
+        expect(after.rings.toSet().containsAll(before.rings), isTrue);
+      },
+    );
 
     group('🆕 리뷰 3차 H1-4(R261) — hold = 화면(H-01)과 같은 재료', () {
       EngineReady liveReady(

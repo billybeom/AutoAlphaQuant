@@ -173,6 +173,7 @@ void main() {
     'text': '$head${EngineWakeText.stale}',
     'level': UiLevel.act.wire,
     'link': AppRoutes.opsWatchdog,
+    'rings': const <String>[],
   };
   final Map<Object?, Object?> unknownStale = staleNotice('모드 모름 · ');
 

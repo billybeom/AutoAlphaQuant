@@ -133,6 +133,7 @@ void main() {
     'text': text,
     'level': UiLevel.blocked.wire,
     'link': AppRoutes.alertsInbox,
+    'rings': const <String>[],
   };
 
   // [spoil] = 다른 계열 → 종류 «이 앱의 원장이 아님».

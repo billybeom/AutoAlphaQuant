@@ -4,6 +4,8 @@
 //     -n com.billybeom.autoalphaquant.operator.debug/com.billybeom.autoalphaquant.operator.ops.ProbeReceiver
 //
 // 엔진 알람 계획(요청 코드 0..n)과 겹치지 않는 요청 코드를 쓰고 · 같은 AlarmReceiver 로 울린다(꼬리표 `probe`).
+// R476 — `--ez plain true` = 알람 대신 지금 서비스를 «보통 시작»한다: 앱이 뒤에 있으면 OS 가 앞에 세우기(`startForeground`)를 막는다(미결 676
+// `I1-N1` 의 막힘을 일으키는 길 · `tool/measure_p0_ring.sh`).
 // release 빌드에는 이 파일 · 이 수신기 선언이 없다(src/debug 소스 세트).
 
 package com.billybeom.autoalphaquant.operator.ops
@@ -16,6 +18,10 @@ import android.content.Intent
 
 class ProbeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getBooleanExtra("plain", false)) {
+            context.startService(Intent(context, EngineService::class.java).setAction("com.billybeom.autoalphaquant.operator.WAKE"))
+            return
+        }
         val at = System.currentTimeMillis() + intent.getLongExtra("delayMs", 70_000L)
         val i = Intent(context, AlarmReceiver::class.java).setAction(AlarmPlanner.ACTION_ALARM)
             .putExtra(AlarmReceiver.EXTRA_TAG, "probe")
