@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/state_panels.dart';
 import '../pledge/pledge_panel.dart'
     show safetyActionsProvider, safetyPledgeRepositoryProvider;
 import 'kill_switch_screen.dart' show safetyKillSwitchGateRepositoryProvider;
@@ -221,11 +222,9 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
     final KillResumeGateVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
-          ? const Center(
-              child: Text(
-                SafetyLabels.resumeGateReadFailed,
-                key: Key('m52-read-failed'),
-              ),
+          ? const SafetyReadFailed(
+              SafetyLabels.resumeGateReadFailed,
+              textKey: Key('m52-read-failed'),
             )
           : const Center(
               child: CircularProgressIndicator(key: Key('m52-loading')),

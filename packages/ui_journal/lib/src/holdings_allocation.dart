@@ -205,6 +205,7 @@ class _HoldingsAllocationState extends ConsumerState<HoldingsAllocation> {
                 key: ValueKey<String>('h63-bar-$i'),
                 height: 10,
                 child: ClipRRect(
+                  // style-ok: 비중 막대
                   borderRadius: const BorderRadius.all(Radius.circular(5)),
                   child: LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints c) => Row(
@@ -339,6 +340,7 @@ class _GaugePainter extends CustomPainter {
     double x(double v) => size.width * v.clamp(0.0, 1.0);
     final double mid = size.height / 2;
     RRect lane(double l, double r) =>
+        // style-ok: 비중 막대
         RRect.fromLTRBR(l, mid - 5, r, mid + 5, const Radius.circular(5));
     canvas.drawRRect(
       lane(0, size.width),

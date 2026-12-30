@@ -115,10 +115,8 @@ class DisclosureGateView extends ConsumerWidget {
                 Text(
                   AnalyticsLabels.recordNotAccepted,
                   key: const Key('s72g-record-not-accepted'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
               ],
               const SizedBox(height: 12),
@@ -133,52 +131,34 @@ class DisclosureGateView extends ConsumerWidget {
   // ── 카드 ─────────────────────────────────────────────────────────────────
 
   Widget _buildCard(BuildContext context, DisclosureGateVm vm) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final ThemeData theme = Theme.of(context);
+    final TextStyle? quiet = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Card(
       key: const Key('s72g-card'),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
               vm.headline,
               key: const Key('s72g-headline'),
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            Text(
-              vm.viewCountText,
-              key: const Key('s72g-count'),
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
+            Text(vm.viewCountText, key: const Key('s72g-count'), style: quiet),
             if (vm.frictionLine != null) ...<Widget>[
               const SizedBox(height: 6),
               Text(
                 vm.frictionLine!,
                 key: const Key('s72g-friction'),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
+                style: quiet,
               ),
             ],
             const SizedBox(height: 8),
-            Text(
-              vm.asOf.label,
-              key: const Key('s72g-asof'),
-              style: TextStyle(fontSize: 11, color: colorScheme.outline),
-            ),
+            Text(vm.asOf.label, key: const Key('s72g-asof'), style: quiet),
           ],
         ),
       ),

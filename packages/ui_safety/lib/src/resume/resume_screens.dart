@@ -11,7 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -35,7 +37,7 @@ final AutoDisposeStreamProvider<ResumeGateVm> _gateProvider =
 
 Widget _loadingOr(AsyncValue<Object?> data, String failed, String key) =>
     data.hasError
-    ? Center(child: Text(failed, key: Key('$key-read-failed')))
+    ? SafetyReadFailed(failed, textKey: Key('$key-read-failed'))
     : Center(child: CircularProgressIndicator(key: Key('$key-loading')));
 
 Widget _asOf(BuildContext context, AsOf asOf, String key) => Padding(
@@ -234,33 +236,39 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(vm.lockedLabel!, key: const Key('x2g-locked')),
           ),
-        if (vm.releaseText != null) ...<Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(vm.releaseText!, key: const Key('x2g-release-text')),
-          ),
-          if (canRun && vm.release != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton(
-                  key: const Key('x2g-release'),
-                  onPressed: _pending.contains(_releaseSlot)
-                      ? null
-                      : () => _run(_releaseSlot, vm.release!),
-                  child: Text(vm.release!.label),
-                ),
+        if (vm.releaseText != null)
+          Card(
+            key: const Key('x2g-release-card'),
+            margin: const EdgeInsets.only(top: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(vm.releaseText!, key: const Key('x2g-release-text')),
+                  if (canRun && vm.release != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: safetyActionButton(
+                        key: const Key('x2g-release'),
+                        forward: true,
+                        onPressed: _pending.contains(_releaseSlot)
+                            ? null
+                            : () => _run(_releaseSlot, vm.release!),
+                        label: vm.release!.label,
+                      ),
+                    ),
+                  // 확인이 받아들여지면 문단이 같은 말을 하므로 두 번 적지 않는다.
+                  if (_results[_releaseSlot]?.headline != vm.releaseText)
+                    ..._resultLines(
+                      _releaseSlot,
+                      hasResult: _results.containsKey(_releaseSlot),
+                      result: _results[_releaseSlot],
+                    ),
+                ],
               ),
             ),
-          // 확인이 받아들여지면 문단이 같은 말을 하므로 두 번 적지 않는다.
-          if (_results[_releaseSlot]?.headline != vm.releaseText)
-            ..._resultLines(
-              _releaseSlot,
-              hasResult: _results.containsKey(_releaseSlot),
-              result: _results[_releaseSlot],
-            ),
-        ],
+          ),
         for (final ResumeGateRow r in vm.rows)
           _GateRow(
             row: r,

@@ -36,6 +36,8 @@ coverage/
 test/.test_coverage.dart
 failures/
 **/test/**/failures/
+# 미리보기 도구(tool/preview_screens.py)가 잠깐 쓰는 자리
+**/test/zz_preview/
 
 # ── Android ─────────────────────────────────────────────────────────────────
 **/android/**/gradle-wrapper.jar

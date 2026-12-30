@@ -64,6 +64,7 @@ class PerfChart extends StatelessWidget {
                         maxLines: 1,
                         softWrap: false,
                         style: TextStyle(
+                          // style-ok: 그래프 눈금 — 좁은 칸에 한 줄로
                           fontSize: 11,
                           color: colorScheme.onSurfaceVariant,
                         ),

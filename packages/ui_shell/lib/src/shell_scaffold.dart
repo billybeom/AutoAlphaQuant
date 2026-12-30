@@ -546,6 +546,7 @@ class ShellBandOverlay extends ConsumerWidget {
         // 🔴 R395 — 띠가 시계 · 배터리 자리를 덮으므로 그 글자색도 띠가 정한다. 없으면 창만 닫혔다 다시 열릴 때(엔진은 FGS 가
         //    살려 둔다) 새 창에 아무도 색을 보내지 않아, 옅은 띠 위에 흰 글자가 남는다(에뮬레이터 실측 2026-12-24).
         AnnotatedRegion<SystemUiOverlayStyle>(
+          // style-ok: 시계 · 배터리 글자색은 시스템 창이 색 역할을 모른다(R395)
           value: cs.brightness == Brightness.dark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,

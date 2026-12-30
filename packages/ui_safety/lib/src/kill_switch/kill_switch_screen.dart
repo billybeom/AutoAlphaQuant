@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/state_panels.dart';
 
 /// 킬스위치 화면 읽기 창구 — 조립 앱이 공급한다(🔴 throw 기본값 · 규칙 10).
 final Provider<KillSwitchGateRepository>
@@ -508,28 +509,17 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
         );
       }
       // 🔴 R465 — 상태를 못 읽어도 발동은 할 수 있다(인자 0). 켜졌는지는 말하지 않고 접수증 글자만 옮긴다.
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: <Widget>[
-              const Text(
-                SafetyLabels.killSwitchReadFailed,
-                key: Key('m51-read-failed'),
-                textAlign: TextAlign.center,
-              ),
-              KillSwitchActivateButton(
-                label: SafetyLabels.killSwitchActivateUnread,
-                onStart: _onActivateStart,
-                onReceipt: (CommandReceipt? r) =>
-                    _onActivateReceipt(r, releases),
-              ),
-              ..._activationLines(),
-            ],
+      return SafetyReadFailed(
+        SafetyLabels.killSwitchReadFailed,
+        textKey: const Key('m51-read-failed'),
+        actions: <Widget>[
+          KillSwitchActivateButton(
+            label: SafetyLabels.killSwitchActivateUnread,
+            onStart: _onActivateStart,
+            onReceipt: (CommandReceipt? r) => _onActivateReceipt(r, releases),
           ),
-        ),
+          ..._activationLines(),
+        ],
       );
     }
     final ColorScheme cs = Theme.of(context).colorScheme;

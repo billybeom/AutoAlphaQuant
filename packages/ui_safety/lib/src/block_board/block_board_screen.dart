@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -117,21 +118,16 @@ class _BlockBoardScreenState extends ConsumerState<BlockBoardScreen> {
           child: CircularProgressIndicator(key: Key('m55-loading')),
         );
       }
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Text(
-              SafetyLabels.blockBoardReadFailed,
-              key: Key('m55-read-failed'),
-            ),
-            TextButton(
-              key: const Key('m55-kill-fallback'),
-              onPressed: () => open(AppRoutes.m5KillSwitch),
-              child: const Text(SafetyLabels.blockBoardKillFallback),
-            ),
-          ],
-        ),
+      return SafetyReadFailed(
+        SafetyLabels.blockBoardReadFailed,
+        textKey: const Key('m55-read-failed'),
+        actions: <Widget>[
+          OutlinedButton(
+            key: const Key('m55-kill-fallback'),
+            onPressed: () => open(AppRoutes.m5KillSwitch),
+            child: const Text(SafetyLabels.blockBoardKillFallback),
+          ),
+        ],
       );
     }
     final ThemeData theme = Theme.of(context);

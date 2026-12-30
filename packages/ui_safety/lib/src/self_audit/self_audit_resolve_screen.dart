@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -84,14 +85,14 @@ class _SelfAuditResolveScreenState
     final SelfAuditResolveVm? vm = data.valueOrNull;
     void open(String link) => ref.read(safetyLinkOpenerProvider).open(link);
     if (vm == null) {
-      return Center(
-        child: data.hasError
-            ? const Text(
-                SafetyLabels.selfAuditResolveReadFailed,
-                key: Key('m513-read-failed'),
-              )
-            : const CircularProgressIndicator(key: Key('m513-loading')),
-      );
+      return data.hasError
+          ? const SafetyReadFailed(
+              SafetyLabels.selfAuditResolveReadFailed,
+              textKey: Key('m513-read-failed'),
+            )
+          : const Center(
+              child: CircularProgressIndicator(key: Key('m513-loading')),
+            );
     }
     final ThemeData theme = Theme.of(context);
     final (IconData icon, Color tone) = safetyLevelLook(

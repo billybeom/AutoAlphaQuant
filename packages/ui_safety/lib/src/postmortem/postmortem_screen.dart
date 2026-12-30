@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -176,9 +177,6 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
                 child: Text(
                   r.writtenText!,
                   key: Key('m54-written-${r.incidentId}'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontStyle: FontStyle.italic,
-                  ),
                 ),
               ),
             if (form != null && canRun) ...<Widget>[
@@ -245,11 +243,9 @@ class _PostmortemScreenState extends ConsumerState<PostmortemScreen> {
     final PostmortemListVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
-          ? const Center(
-              child: Text(
-                SafetyLabels.postmortemReadFailed,
-                key: Key('m54-read-failed'),
-              ),
+          ? const SafetyReadFailed(
+              SafetyLabels.postmortemReadFailed,
+              textKey: Key('m54-read-failed'),
             )
           : const Center(
               child: CircularProgressIndicator(key: Key('m54-loading')),

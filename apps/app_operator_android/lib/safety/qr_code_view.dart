@@ -83,9 +83,11 @@ class QrModulesPainter extends CustomPainter {
     final double cell = side / total;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, side, side),
+      // style-ok: QR 은 카메라가 읽는 흑백 — 어두운 모드에서도 뒤집지 않는다
       Paint()..color = const Color(0xFFFFFFFF),
     );
     final Paint dark = Paint()
+      // style-ok: QR 은 카메라가 읽는 흑백 — 어두운 모드에서도 뒤집지 않는다
       ..color = const Color(0xFF000000)
       ..isAntiAlias = false;
     for (int r = 0; r < n; r++) {

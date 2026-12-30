@@ -429,7 +429,7 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: Text(snap.trigger.summary),
           ),
-          // configHash — monospace, 1 line, ellipsis; long-press copies
+          // configHash — 1 line, ellipsis; long-press copies
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: GestureDetector(
@@ -447,7 +447,6 @@ class _SnapshotSectionState extends ConsumerState<_SnapshotSection> {
                 snap.ref.configHash,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: 'monospace'),
               ),
             ),
           ),
@@ -569,10 +568,7 @@ class _RejectTraceSectionState extends State<_RejectTraceSection> {
                   ),
                   Text(trace.reasonLabel),
                   // SAF 원문 — 받은 그대로(01 §11-10 «SAF 원문 = 명시적 예외» · 02 §3-2 ⓔ)
-                  Text(
-                    trace.reasonCode,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                  ),
+                  Text(trace.reasonCode),
                   if (trace.occurredAtText != null)
                     Text(
                       trace.occurredAtText!,

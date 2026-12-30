@@ -213,6 +213,7 @@ void main() {
           vm.lockedLabel == null ? findsNothing : findsOneWidget,
         );
         expect(_cards(t), <String>[
+          if (vm.releaseText != null) 'x2g-release-card',
           for (final ResumeGateRow r in vm.rows) 'x2g-row-${r.workId}',
         ]);
         int buttons = 0;

@@ -62,5 +62,37 @@ void main() {
         await expectGolden('m59_$f', b);
       });
     }
+
+    testWidgets('M5-9 요청 취소 되묻기 · ${brightnessSuffix(b)}', (
+      WidgetTester t,
+    ) async {
+      final RuleChangeGateVm vm = singleFixture(
+        'm5/rule_change_gate_cooling.json',
+        RuleChangeGateVm.fromJson,
+      );
+      await pumpForGolden(
+        t,
+        ProviderScope(
+          overrides: <Override>[
+            safetyRuleChangeGateRepositoryProvider.overrideWithValue(_Repo(vm)),
+            safetyActionsProvider.overrideWithValue(
+              UnimplementedSafetyActions(),
+            ),
+          ],
+          child: const RuleChangeGateScreen(),
+        ),
+        brightness: b,
+        logicalSize: _kTallPhone,
+      );
+      await t.pump();
+      final String id = vm.rows
+          .firstWhere((RuleChangeQueueRow r) => r.cancel != null)
+          .requestId;
+      await t.tap(find.byKey(Key('m59-cancel-$id')));
+      await t.pumpAndSettle();
+      expect(find.byKey(Key('m59-cancel-keep-$id')), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      await expectGolden('m59_cancel_confirm', b);
+    });
   }
 }

@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -146,11 +147,9 @@ class _RepairWizardScreenState extends ConsumerState<RepairWizardScreen> {
     final RepairWizardVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
-          ? const Center(
-              child: Text(
-                SafetyLabels.repairReadFailed,
-                key: Key('x5-read-failed'),
-              ),
+          ? const SafetyReadFailed(
+              SafetyLabels.repairReadFailed,
+              textKey: Key('x5-read-failed'),
             )
           : const Center(
               child: CircularProgressIndicator(key: Key('x5-loading')),
