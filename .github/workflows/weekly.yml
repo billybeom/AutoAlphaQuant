@@ -1,0 +1,90 @@
+# AutoAlphaQuant — 주 1회 긴 시험 · 안드로이드 빌드(🆕 설계 13 §8 R470 · 미결 670 ⓑ · 리뷰 6차 O1-N6)
+#
+# 이 파일이 하는 일: PR 마다 돌리기에는 너무 긴 시험과, `ci.yml` 이 보지 않는 안드로이드 쪽을 따로 돈다.
+#   ① 긴 시험 — 한 해 전체 모의(방어 단계가 걸리고 풀리는 길 · 밴드 매도 · 계절 A)와 무작위 고장 여러 씨앗.
+#      `ci.yml` 에서는 늘 «건너뜀»이고, 건너뜀은 초록으로 보인다.
+#   ② 안드로이드 디버그 빌드 — Kotlin · Gradle · 매니페스트가 지금 판으로 만들어지는가. 서명 키는 쓰지 않는다.
+#
+# 언제: 일요일 03:17(한국 시각) · 손으로(Actions → «주 1회 긴 시험» → Run workflow) ·
+#      ②는 안드로이드 파일이나 의존이 바뀐 PR 에서도 돈다.
+# 🔵 손으로 여는 단추와 주 1회는 이 파일이 main 에 있어야 생긴다.
+# 🔵 실패 메일은 GitHub 가 이 일정을 마지막으로 고친 사람에게 보낸다. 공개 저장소는 60일 동안 아무 일이 없으면
+#    GitHub 가 주 1회 일정을 스스로 끈다.
+
+name: 주 1회 긴 시험
+
+on:
+  schedule:
+    - cron: "17 18 * * 6" # UTC 토 18:17 = 한국 일 03:17
+  workflow_dispatch:
+    inputs:
+      live_seeds:
+        description: "무작위 고장 씨앗 — 실전(예: 1-60 · 3,7,20-30)"
+        default: "1-60"
+      sim_seeds:
+        description: "무작위 고장 씨앗 — 모의"
+        default: "1-20"
+  pull_request:
+    paths:
+      - "apps/app_operator_android/android/**"
+      # 의존은 잠금 파일 하나로 본다 — 패키지 쪽 의존이 바뀌어도 여기에 적힌다(ci.yml «잠금 파일 확인»).
+      - "apps/app_operator_android/pubspec.yaml"
+      - "apps/app_operator_android/pubspec.lock"
+      - ".github/actions/setup/**"
+      - ".github/workflows/weekly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LANG: C.UTF-8
+
+jobs:
+  long:
+    name: 한 해 모의 · 무작위 고장
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+
+      - name: 긴 시험 둘
+        working-directory: apps/app_operator_android
+        env:
+          AAQ_SIM_FULL_YEAR: "1"
+          # 씨앗마다 고장이 01-27 ~ 04-15 에 흩어진다 — 이 목록은 3월 «팔고 사는 달»을 지난다.
+          AAQ_FAULT_SEEDS: ${{ inputs.live_seeds || '1-60' }}
+          AAQ_FAULT_SIM_SEEDS: ${{ inputs.sim_seeds || '1-20' }}
+        run: |
+          flutter test --no-pub -j 2 --reporter expanded --file-reporter "json:$RUNNER_TEMP/long.json" \
+            test/engine/sim_full_year_test.dart test/engine/live_random_faults_test.dart
+
+      # 🔴 환경 변수 이름이 바뀌면 이 시험들은 다시 «건너뜀 = 초록»이 된다 — 건너뛴 것이 «한 일정»(진단 도구) 하나뿐인지 본다.
+      - name: 정말 돌았는지 확인
+        run: |
+          SKIPPED=$(grep -c '"skipped":true' "$RUNNER_TEMP/long.json" || true)
+          echo "건너뛴 시험 $SKIPPED 개(기대 1 = «한 일정(AAQ_FAULT_PLAN)»)"
+          if [ "$SKIPPED" -ne 1 ]; then
+            echo "❌ 건너뛴 시험 수가 다르다 — 켜는 환경 변수 이름이 시험 파일과 맞는지 본다."
+            exit 1
+          fi
+
+  android:
+    name: 안드로이드 디버그 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+
+      # 서명 키가 없어도 된다 — release 만 서명 파일을 요구한다(android/app/build.gradle.kts). 만든 APK 는 어디에도 올리지 않는다.
+      - name: flutter build apk --debug
+        working-directory: apps/app_operator_android
+        run: |
+          flutter build apk --debug --no-pub
+          ls -l build/app/outputs/flutter-apk/app-debug.apk
