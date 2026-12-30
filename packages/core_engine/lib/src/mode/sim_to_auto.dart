@@ -334,11 +334,12 @@ SimToAutoStepResult _port(
   null => SimToAutoStepResult(s, GateState.unknown, '아직 확인 전'),
 };
 
-/// 🆕 R459(미결 650) — 안전 막힘 머리: 킬스위치와 차단 표시를 가르고, 걸린 표시를 이름으로 말한다.
-String _safetyHeadline(SimToAutoFacts f) {
-  if (f.blockingFlags.isEmpty) return '킬스위치가 켜져 있어 확정하지 않습니다';
+/// 🆕 R459(미결 650) — 안전 막힘 머리: 킬스위치와 차단 표시를 가르고, 걸린 표시를 이름으로 말한다 · 🆕 R468(미결 653) [tail] = 하지 않은 일
+/// (확정 화면 «확정하지 않습니다» · 시작 거절 «전환을 시작하지 않았습니다»).
+String simToAutoSafetyHeadline(SimToAutoFacts f, {String tail = '확정하지 않습니다'}) {
+  if (f.blockingFlags.isEmpty) return '킬스위치가 켜져 있어 $tail';
   final String kill = f.killSwitchActive ? '킬스위치가 켜져 있고 ' : '';
-  return '$kill주문 차단 표시 ${f.blockingFlags.length}개가 있어 확정하지 않습니다: '
+  return '$kill주문 차단 표시 ${f.blockingFlags.length}개가 있어 $tail: '
       '${blockingFlagNames(f.blockingFlags)}';
 }
 
@@ -513,7 +514,7 @@ SimToAutoReport judgeSimToAuto(
   final String headline = code == null
       ? '확정할 수 있습니다. 확정하면 먼저 주문 없이 실전 계좌를 관찰합니다.'
       : code == SimToAutoCodes.safetyBlock
-      ? _safetyHeadline(f)
+      ? simToAutoSafetyHeadline(f)
       : code == SimToAutoCodes.commitWindow
       ? window!.label
       : firstOpen != null

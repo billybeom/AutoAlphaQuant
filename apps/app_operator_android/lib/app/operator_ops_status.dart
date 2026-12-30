@@ -44,6 +44,7 @@ import 'package:core_engine/core_engine.dart'
         SecretId,
         SecretVault,
         WatchdogRemote,
+        watchdogCheckPrefix,
         annualReviewIndexVmOf,
         backupVmOf,
         connectionsVmOf,
@@ -62,6 +63,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteOnboardingProgressStore,
         SupabaseSecretIds,
         ViewerDevice,
+        maintenancePauseExpectedOf,
         modeStartedAtUtc,
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -72,6 +74,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         DeviceAccessVm,
         DeviceRiskVm,
         DiagnosticsVm,
+        FeatureFlags,
         OpsStatusRepository,
         RunMode,
         TradeDate,
@@ -133,12 +136,24 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   DateTime? _remoteAt;
   Object? _remoteError;
 
+  /// 읽을 때의 모드 접두(화면 상태 없음 = null).
+  String? _remotePrefix;
+
   /// 🔴 바깥 체크 목록(없음 · 실패 = null — 보드가 «읽지 못했습니다»).
   Future<List<RemoteCheck>?> _remoteChecks(DateTime now) async {
     final WatchdogRemote? r = _rt.watchdogRemote;
     if (r == null) return null;
+    // 🆕 R468(미결 672 ⓑ) — 모드가 바뀌면 옛 목록을 버린다: 확정 직후 모의 때 목록으로 «지금 모드의 감시 항목이 없다»고 하지 않게.
+    final FeatureFlags? f = _rt.view.value?.flags;
+    final String? prefix = f == null
+        ? null
+        : watchdogCheckPrefix(f.runMode, f.operatingMode);
     final DateTime? at = _remoteAt;
-    if (at != null && now.difference(at) < remoteTtl) return _remote;
+    if (at != null &&
+        prefix == _remotePrefix &&
+        now.difference(at) < remoteTtl) {
+      return _remote;
+    }
     List<RemoteCheck>? got;
     Object? error;
     try {
@@ -150,6 +165,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     _remote = got;
     _remoteError = error;
     _remoteAt = now;
+    _remotePrefix = prefix;
     return got;
   }
 
@@ -196,14 +212,15 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   Future<ConnectionsVm> connections() async {
     final DateTime now = _rt.clock.nowUtc();
     final OperatorSettingsRepository keys = OperatorSettingsRepository(_rt);
-    final RunMode run = _rt.view.value?.flags.runMode ?? RunMode.simInternal;
+    final OperatorView? v = _rt.view.value;
+    final RunMode run = v?.flags.runMode ?? RunMode.simInternal;
     final (HealthchecksReach reach, List<RemoteCheck> checks) = await _reach(
       now,
     );
     return connectionsVmOf(
       ConnectionsFacts(
         runMode: run,
-        operatingMode: _rt.view.value?.flags.operatingMode,
+        operatingMode: v?.flags.operatingMode,
         kis: await keys.paperFacts(),
         live: run == RunMode.live
             ? await keys.liveFacts()
@@ -224,6 +241,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
         ),
         healthchecks: reach,
         checks: checks,
+        maintenanceOpen: v != null && maintenancePauseExpectedOf(v.db),
         hasBody: hasBody,
       ),
       nowUtc: now,

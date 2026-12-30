@@ -201,11 +201,12 @@ final Map<String, Map<String, String>> _leftovers =
         '모의 서버 잔고 확인 12-23 12:46': '모의 계좌 행',
       },
       'SettingsRepository.watchHome': <String, String>{
-        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
+        // 🆕 R468(672 ⓐ) — 이 훑기는 실전 장부에서 자가 검사를 돌리지 않는다 → 꼬리 = «아직 실행하지 않았습니다»(보류가 아니다).
+        '실전 · 자동 주문 중 · 계산 자가 검사: 아직 실행하지 않았습니다': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
         '실전 · 자동 주문 중': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
       },
       'SettingsRepository.watchOperations': <String, String>{
-        '실전 · 자동 주문 중 · 계산 검사 판정 보류': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
+        '실전 · 자동 주문 중 · 계산 자가 검사: 아직 실행하지 않았습니다': '승격 뒤 = 맞는 말(관찰 중 = 아래 확인)',
       },
       'SettingsRepository.watchCredentials': <String, String>{
         '모의투자': '모의 키 카드',
@@ -953,7 +954,7 @@ void main() {
         final Set<String> said = _strings(g[i].value).toSet();
         expect(
           (
-            said.contains('실전 · 관찰 중 · 계산 검사 판정 보류'),
+            said.contains('실전 · 관찰 중 · 계산 자가 검사: 아직 실행하지 않았습니다'),
             said.contains('실전 · 관찰 중'),
             said.any((String s) => s.contains('자동 주문 중')),
           ),

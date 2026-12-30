@@ -26,6 +26,7 @@ import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentialRead, KisCredentialsStored, KisKeySet, readKisCredentials;
 import 'package:core_engine/core_engine.dart'
     show
+        AccountConfigGap,
         AccountMappingFacts,
         CredentialHealthRecord,
         DiagnosticsScreenFacts,
@@ -41,6 +42,7 @@ import 'package:core_engine/core_engine.dart'
         SettingsHomeFacts,
         StoredLedgerDiff,
         accountMappingVmOf,
+        allOrdersStoppedOf,
         allocationEditorVmOfConfig,
         contributionKstDay,
         contributionSettingOf,
@@ -57,6 +59,7 @@ import 'package:data_sync/data_sync.dart'
     show
         LedgerDiagnosticsSource,
         OnboardingProgressRecord,
+        OpsConfigCodes,
         OpsConfigRead,
         OpsConfigReady,
         OpsConfigUnavailable,
@@ -68,6 +71,7 @@ import 'package:data_sync/data_sync.dart'
         SqliteSimTrialFacts,
         SqliteOnboardingProgressStore,
         SqliteRuleChangeGateSource,
+        SqliteSafetyRepository,
         contributionRowsOf,
         credentialRecordsOf,
         currentP0sOpsConfig,
@@ -105,6 +109,7 @@ import 'operator_live_accounts.dart' show readLiveAccounts;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
 import 'operator_rule_change.dart' show operatorRuleChangeGateSourceOf;
 import 'operator_runtime.dart';
+import 'operator_safety.dart' show OperatorSafetyRepository;
 import 'operator_self_report.dart' show OperatorSelfReport;
 import 'operator_view.dart';
 
@@ -234,9 +239,70 @@ class OperatorSettingsRepository implements SettingsRepository {
         decidedByStrategy: _rt.humanDecision?.inputs.accountByStrategy,
         accountLabels:
             _rt.humanDecision?.accountLabels ?? const <String, String>{},
+        // 🆕 R468(미결 672 ⓒ) — 못 읽은 까닭(«시작 전»은 정말 시작 전일 때만).
+        configGap: _configGapOf(cfg, v.flags.runMode),
       ),
       nowUtc: _rt.clock.nowUtc(),
     );
+  }
+
+  /// 🆕 R468 — 지금 운영 설정을 못 얻은 까닭 → 엔진 갈래(모르는 코드 = «읽지 못함» — «시작 전»으로 지어내지 않는다).
+  static AccountConfigGap _configGapOf(OpsConfigRead cfg, RunMode run) =>
+      switch (cfg) {
+        OpsConfigUnavailable(code: OpsConfigCodes.noOpening) =>
+          run == RunMode.live
+              ? AccountConfigGap.liveOpeningMissing
+              : AccountConfigGap.simNotOpened,
+        OpsConfigUnavailable(code: OpsConfigCodes.drift) =>
+          AccountConfigGap.drift,
+        OpsConfigUnavailable() => AccountConfigGap.unreadable,
+        OpsConfigReady() => AccountConfigGap.simNotOpened, // 읽히지 않는다.
+      };
+
+  /// 🆕 R468 — 이 원장의 계산 자가 검사 사실(S10 카드 · S01 · S05 칩이 같은 것을 읽는다 · 자산을 못 읽음 = 판정 보류).
+  Future<GoldenCardFacts> _golden(Database db) async {
+    // 🆕 R167 — 골든 자산(처음 한 번 · 못 읽으면 «판정 보류»).
+    final OperatorGolden? g = _rt.golden;
+    GoldenPrepared? prep;
+    if (g != null) {
+      try {
+        prep = await g.prepare();
+      } on Object {
+        prep = null;
+      }
+    }
+    // 🆕 R167 — 실행기 «전량» · 자산 지문 · 이 원장의 마지막 기록 · 실행 중.
+    return GoldenCardFacts(
+      ready: kDeviceGoldenSuite.complete && prep != null,
+      currentDigest: prep?.digest,
+      last: OperatorGolden.lastRecord(db),
+      running: g?.running.value ?? false,
+      canRun: g != null && _rt.vault != null && _rt.kisHttp != null,
+    );
+  }
+
+  /// 🆕 R468 — 상태 칩의 사실 둘(S01 · S05 가 같은 값을 쓴다 · 실전만 — 모의 칩에는 판정 칸이 없다) · 🔴 못 읽음 = 판정 보류 · «막힘» 쪽
+  /// (초록으로 지어내지 않는다 · 칩 때문에 화면 전체를 막지 않는다).
+  Future<({GoldenCardFacts golden, bool ordersStopped})> _chipFacts(
+    OperatorView v,
+  ) async {
+    if (v.flags.runMode != RunMode.live) {
+      return (golden: const GoldenCardFacts.pending(), ordersStopped: false);
+    }
+    GoldenCardFacts golden;
+    try {
+      // 자산 준비가 늦으면 기다리지 않는다 — 설정 홈은 장애 때 런북으로 가는 길이다(R301 · 다음 [tick] 에 다시 읽는다).
+      golden = await _golden(v.db).timeout(const Duration(seconds: 3));
+    } on Object {
+      golden = const GoldenCardFacts.pending();
+    }
+    bool stopped;
+    try {
+      stopped = allOrdersStoppedOf(OperatorSafetyRepository(_rt).state());
+    } on Object {
+      stopped = true;
+    }
+    return (golden: golden, ordersStopped: stopped);
   }
 
   /// 🆕 E11q-s04a — S04 배분 첫 판(보기 전용) = 지금 운영 설정 판으로 엔진 VM.
@@ -337,6 +403,7 @@ class OperatorSettingsRepository implements SettingsRepository {
       throw StateError('설정 홈: 화면 상태 없음(온보딩 전)');
     }
     final CredentialListVm? creds = await _homeCredentials();
+    final chip = await _chipFacts(v);
     final DateTime now = _rt.clock.nowUtc();
     return settingsHomeVmOf(
       SettingsHomeFacts(
@@ -353,20 +420,25 @@ class OperatorSettingsRepository implements SettingsRepository {
         observing: _dryRunOf(v),
         // 🆕 R295(미결 283) — «규칙» 묶음의 규칙 변경 게이트 카드(M5-9 로 가는 길).
         ruleChange: _ruleChangeOf(v),
+        golden: chip.golden,
+        ordersStopped: chip.ordersStopped,
       ),
       nowUtc: now,
     );
   }
 
   /// 🆕 R295 — 설정 홈 다시 읽는 표(월 납입 + 규칙 변경 게이트 · 🆕 R423 모드 행 — 칩이 관찰 → 승격을 바로 따라간다).
-  static const Set<String> homeTables = <String>{
+  /// 🆕 R468 — + 상태 칩의 원천(계산 자가 검사 기록 · 막음).
+  static final Set<String> homeTables = <String>{
     'operating_param_log',
     'mode_transition',
     ...SqliteRuleChangeGateSource.watchedTables,
+    ...SqliteSafetyRepository.watchedTables,
   };
 
   @override
-  Stream<SettingsHomeVm> watchHome() => _follow(home, viewTables: homeTables);
+  Stream<SettingsHomeVm> watchHome() =>
+      _follow(home, viewTables: homeTables, also: _rt.golden?.running);
 
   /// 표가 바뀔 때마다 한 번(값 = 매번 새 표지 — «바뀐 값만» 감시라 같은 값을 내지 않게) · 구독 첫 값은 건너뛴다.
   static Stream<Object> _touches(Database db, Set<String> tables) =>
@@ -458,6 +530,7 @@ class OperatorSettingsRepository implements SettingsRepository {
     'kill_switch_state',
     'reconciliation_log',
     ...SqliteLedgerTrustSource.watchedTables,
+    ...SqliteSafetyRepository.watchedTables,
   };
 
   /// 🆕 R252 — 지금 운용 관리(화면 상태 없음 = 오류).
@@ -466,6 +539,7 @@ class OperatorSettingsRepository implements SettingsRepository {
     if (v == null) {
       throw StateError('운용 관리: 화면 상태 없음(온보딩 전)');
     }
+    final chip = await _chipFacts(v);
     final DateTime now = _rt.clock.nowUtc();
     final bool live = v.flags.runMode == RunMode.live;
     final Row? ramp = v.db
@@ -501,14 +575,19 @@ class OperatorSettingsRepository implements SettingsRepository {
         canRequestSwitch: canAct && hasBody(AppRoutes.m5HandoverWizard),
         canPromote: canAct && OperatorLivePromotion.availableIn(_rt),
         nowUtc: now,
+        golden: chip.golden,
+        ordersStopped: chip.ordersStopped,
       ),
     );
   }
 
   /// 🆕 E11q-s05(R252) — M9 S05 운용 관리 = [operations](엔진 VM · 폰 전용).
   @override
-  Stream<OperationsVm> watchOperations() =>
-      _follow(operations, viewTables: operationsTables);
+  Stream<OperationsVm> watchOperations() => _follow(
+    operations,
+    viewTables: operationsTables,
+    also: _rt.golden?.running,
+  );
 
   /// 🆕 계약 v1.28(01 §37 · K199) — S04 첫 판 · ✅ E11q-s04a = [allocationEditor](운영 설정 판 · 못 읽으면 오류 — K206) ·
   /// 다시 읽음 = S03 매핑과 같은 원천 표(모의 개시 판이 바뀌면).
@@ -569,16 +648,7 @@ class OperatorSettingsRepository implements SettingsRepository {
       throw StateError('진단: 화면 상태 없음(온보딩 전)');
     }
     final Database db = v.db;
-    // 🆕 R167 — 골든 자산(처음 한 번 · 못 읽으면 «판정 보류»).
-    final OperatorGolden? g = _rt.golden;
-    GoldenPrepared? prep;
-    if (g != null) {
-      try {
-        prep = await g.prepare();
-      } on Object {
-        prep = null;
-      }
-    }
+    final GoldenCardFacts golden = await _golden(db);
     final Row? ok = db.select(
       'SELECT run_at FROM reconciliation_log WHERE action_taken = ? '
       'ORDER BY run_at DESC LIMIT 1',
@@ -603,14 +673,7 @@ class OperatorSettingsRepository implements SettingsRepository {
         ),
         canRun: _rt.vault != null && _rt.kisHttp != null,
         nowUtc: _rt.clock.nowUtc(),
-        // 🆕 R167 — 골든 카드(실행기 «전량» · 자산 지문 · 이 원장의 마지막 기록 · 실행 중).
-        golden: GoldenCardFacts(
-          ready: kDeviceGoldenSuite.complete && prep != null,
-          currentDigest: prep?.digest,
-          last: OperatorGolden.lastRecord(db),
-          running: g?.running.value ?? false,
-          canRun: g != null && _rt.vault != null && _rt.kisHttp != null,
-        ),
+        golden: golden,
       ),
     );
   }

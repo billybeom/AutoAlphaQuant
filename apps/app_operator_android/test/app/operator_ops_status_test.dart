@@ -437,8 +437,8 @@ void main() {
       vm.rows.singleWhere((ConnectionRow r) => r.target == target);
 
   test('🔴 연결 = 증권사 · Supabase · GitHub · 생존 신호 · 금고 없음 = 증권사 연결 안 됨(모의 = 할 일) · 링크 = 본문 있을 때만', () async {
-    remote.store['kr_order'] = RemoteCheck(
-      slug: 'kr_order',
+    remote.store['sim-auto-kr_order'] = RemoteCheck(
+      slug: 'sim-auto-kr_order',
       status: RemoteCheckStatus.up,
       lastPingUtc: clock.nowUtc().subtract(const Duration(minutes: 2)),
     );

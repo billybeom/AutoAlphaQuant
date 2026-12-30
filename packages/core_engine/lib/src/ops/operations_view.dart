@@ -32,6 +32,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate,
         UiLevel;
 
+import '../golden/golden_record.dart' show GoldenCardFacts;
 import '../mode/handover_wizard.dart' show simTrialCardOf;
 import '../mode/live_observation.dart'
     show LiveObservationBlock, LiveObservationReport;
@@ -120,6 +121,8 @@ class OperationsFacts {
     this.nextJobText,
     this.canRequestSwitch = false,
     this.canPromote = false,
+    this.golden = const GoldenCardFacts.pending(),
+    this.ordersStopped = false,
   });
 
   /// 지금 실행 모드(화면 상태).
@@ -166,6 +169,12 @@ class OperationsFacts {
 
   /// 지금(기기 시계 — 읽기).
   final DateTime nowUtc;
+
+  /// 🆕 R468 — 계산 자가 검사 사실(S01 · S10 과 같은 것 · 없음 · 못 읽음 = 판정 보류).
+  final GoldenCardFacts golden;
+
+  /// 🆕 R468 — 모든 주문이 막혀 있나(`allOrdersStoppedOf` · 칩 색에만 쓴다).
+  final bool ordersStopped;
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -344,6 +353,8 @@ OperationsVm operationsVmOf(OperationsFacts f) {
       f.operatingMode,
       observing: _observingOf(f),
       promotionLabel: _observing(f) ? f.observation?.promotionLabel : null,
+      golden: f.golden,
+      ordersStopped: f.ordersStopped,
     ),
     mode: _modeCard(f, hold),
     operatingMode: _operatingMode(f),

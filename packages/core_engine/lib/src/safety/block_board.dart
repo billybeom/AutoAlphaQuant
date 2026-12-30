@@ -110,6 +110,29 @@ abstract final class BlockBoardTexts {
   };
 }
 
+/// 🆕 R468(미결 693 ⓐ) — 모든 주문이 막힌 까닭 한 줄(홈 큰 카드의 큰 글자) — 없으면 null.
+///
+/// 🔴 킬스위치는 보지 않는다 — 그 글자는 `ui_safety` 몫이고 언제나 먼저다(조립 앱이 차례를 정한다).
+/// 🔴 낙폭 «정지»면 null — 카드가 이미 그 단계를 큰 글자로 말하므로 더 무거운 말을 이것이 밀어내지 않는다.
+/// 🔵 차례 = 전 주문 차단 표시([BlockBundles.allOrders] · 카드를 누르면 열리는 이 보드의 머리와 같은 말) → hold 짝 문장(첫째).
+String? allOrdersStoppedLineOf(SafetyState s) {
+  if (s.breakerLevel == c.BreakerLevel.stopped) return null;
+  final List<String> names = <String>[
+    for (final BlockFlag f in s.activeFlags)
+      if (BlockBundles.allOrders.contains(f.flagId))
+        BlockBoardTexts.flagShort[f.flagId] ?? f.label,
+  ];
+  if (names.isNotEmpty) return BlockBoardTexts.rowsHeadline(names, null);
+  return s.holdLabels.firstOrNull;
+}
+
+/// 🆕 R468 — 지금 모든 주문이 막혀 있나(킬스위치 · 낙폭 정지 · [allOrdersStoppedLineOf]) — 🔴 화면 색에만 쓴다(주문을 막는 판정은
+/// 엔진의 게이트가 따로 한다).
+bool allOrdersStoppedOf(SafetyState s) =>
+    s.killSwitch.active ||
+    s.breakerLevel == c.BreakerLevel.stopped ||
+    allOrdersStoppedLineOf(s) != null;
+
 /// 엔진 목적지(구체 링크) → 계약 라우트 패턴(`:이름` 칸 = 빈 아닌 한 마디) · 없으면 null.
 String? routePatternOf(String link) {
   final List<String> want = link.split('/');

@@ -121,22 +121,138 @@ void main() {
     );
   });
 
-  test('🔴 상태 칩 — 실전 = 골든벡터 셀프테스트 원천 없음 → «판정 보류» WATCH(«통과»를 지어내지 않는다)', () {
-    expect(
-      settingsStatusChipOf(
-        RunMode.live,
-        OperatingMode.autoTrade,
-        observing: false,
-      ),
-      const EngineStatusChip(
-        label: '실전 · 자동 주문 중 · 계산 검사 판정 보류',
-        level: UiLevel.watch,
-      ),
+  test(
+    '🔴 상태 칩 — 실전 · 계산 자가 검사 사실을 못 읽음(기본값) → «판정 보류» WATCH(«통과»를 지어내지 않는다)',
+    () {
+      expect(
+        settingsStatusChipOf(
+          RunMode.live,
+          OperatingMode.autoTrade,
+          observing: false,
+        ),
+        const EngineStatusChip(
+          label: '실전 · 자동 주문 중 · 계산 검사 판정 보류',
+          level: UiLevel.watch,
+        ),
+      );
+      expect(
+        settingsStatusChipOf(RunMode.live, OperatingMode.advisory).label,
+        '실전 · 투자 안내 · 계산 검사 판정 보류',
+      );
+    },
+  );
+
+  group('🔴 R468(미결 672 ⓐ) — 실전 칩의 꼬리 = S10 카드와 같은 검사 결과', () {
+    GoldenCardFacts golden({
+      bool? ok,
+      String digest = 'now',
+      bool running = false,
+    }) => GoldenCardFacts(
+      ready: true,
+      currentDigest: 'now',
+      last: ok == null
+          ? null
+          : GoldenRecordView(
+              runAtUtc: _now,
+              ok: ok,
+              digest: digest,
+              passed: ok ? 10 : 9,
+              total: 10,
+            ),
+      running: running,
+      canRun: true,
     );
-    expect(
-      settingsStatusChipOf(RunMode.live, OperatingMode.advisory).label,
-      '실전 · 투자 안내 · 계산 검사 판정 보류',
+    EngineStatusChip chip(
+      GoldenCardFacts g, {
+      OperatingMode op = OperatingMode.autoTrade,
+      bool? observing = false,
+      bool stopped = false,
+    }) => settingsStatusChipOf(
+      RunMode.live,
+      op,
+      observing: observing,
+      golden: g,
+      ordersStopped: stopped,
     );
+    EngineStatusChip fixture(String name) => EngineStatusChip.fromJson(
+      _row(name)['status_chip']! as Map<String, Object?>,
+    );
+
+    test('통과 = 표본 그대로(자동 주문 중 · 투자 안내 = OK · 관찰 중 = WATCH)', () {
+      final GoldenCardFacts pass = golden(ok: true);
+      expect(chip(pass), fixture('settings_home_no_review'));
+      expect(
+        chip(pass, op: OperatingMode.advisory, observing: null),
+        fixture('operations_advisory'),
+      );
+      final EngineStatusChip observe = fixture('operations_live_observe');
+      expect(
+        settingsStatusChipOf(
+          RunMode.live,
+          OperatingMode.autoTrade,
+          observing: true,
+          promotionLabel: observe.promotionLabel,
+          golden: pass,
+        ),
+        observe,
+      );
+    });
+
+    test('결과마다 다른 말 · 색 = S10 카드 그대로(실패 = ACT — 판정 보류보다 무겁다)', () {
+      for (final (GoldenCardFacts g, String tail, UiLevel level)
+          in <(GoldenCardFacts, String, UiLevel)>[
+            (golden(ok: false), '계산 자가 검사 불일치', UiLevel.act),
+            (golden(), '계산 자가 검사: 아직 실행하지 않았습니다', UiLevel.watch),
+            (
+              golden(ok: true, digest: 'old'),
+              '계산 자가 검사: 앱이 바뀌어 다시 돌려야 합니다',
+              UiLevel.watch,
+            ),
+            (golden(ok: true, running: true), '계산 자가 검사 실행 중', UiLevel.info),
+            (const GoldenCardFacts.pending(), '계산 검사 판정 보류', UiLevel.watch),
+          ]) {
+        expect((chip(g).label, chip(g).level), ('실전 · 자동 주문 중 · $tail', level));
+        expect(goldenSelfTestCardOf(g).level, level, reason: tail);
+      }
+    });
+
+    test('검사를 통과했어도 주문이 나가지 않는 때(관찰인지 모름 · 모두 막힘)는 초록이 아니다 · 실패는 그대로 ACT', () {
+      final GoldenCardFacts pass = golden(ok: true);
+      expect(chip(pass, observing: null).level, UiLevel.watch);
+      expect(chip(pass, stopped: true).level, UiLevel.watch);
+      expect(
+        chip(golden(ok: true, running: true), stopped: true).level,
+        UiLevel.watch,
+      );
+      expect(chip(golden(ok: false), stopped: true).level, UiLevel.act);
+    });
+
+    test('모의 칩은 검사 결과를 말하지 않는다 · 설정 홈이 사실을 칩에 넘긴다', () {
+      expect(
+        settingsStatusChipOf(
+          RunMode.simInternal,
+          OperatingMode.autoTrade,
+          golden: golden(ok: false),
+          ordersStopped: true,
+        ),
+        settingsStatusChipOf(RunMode.simInternal, OperatingMode.autoTrade),
+      );
+      EngineStatusChip home({bool stopped = false}) => settingsHomeVmOf(
+        SettingsHomeFacts(
+          runMode: RunMode.live,
+          operatingMode: OperatingMode.autoTrade,
+          credentials: null,
+          opsConfigReady: true,
+          observing: false,
+          golden: golden(ok: true),
+          ordersStopped: stopped,
+          hasBody: _none,
+        ),
+        nowUtc: _now,
+      ).statusChip;
+      expect(home(), chip(golden(ok: true)));
+      expect(home(stopped: true).level, UiLevel.watch);
+    });
   });
 
   test('🔴 R423(미결 552) — 실전 관찰 중 = 칩 · 운용 관리 카드 «실전 · 관찰 중»(표본 `operations_live_observe` 와 같은 앞머리)', () {

@@ -62,6 +62,9 @@ abstract final class DiagnosticsScreenTexts {
 
   /// 무결성 어긋남 앞머리(뒤 = 사유).
   static const String integrityBlocked = '장부 자가 진단에서 이상이 나와 새 주문을 막았습니다: ';
+
+  /// 🆕 R468(M3-N4) — 막혀 있는 동안의 요약(상태 줄은 «마지막 검증 …»이라 막힘을 말하지 않는다).
+  static const String integrityBlockedNow = '이상이 나와 새 주문을 막고 있습니다';
 }
 
 /// 사유 → 쉬운 말(표본 글자).
@@ -126,6 +129,9 @@ DiagnosticsScreenVm diagnosticsScreenVmOf(DiagnosticsScreenFacts f) {
           : ok == null
           ? UiLevel.watch
           : UiLevel.ok,
+      summaryText: f.integrityBlocked
+          ? DiagnosticsScreenTexts.integrityBlockedNow
+          : null,
       runAction: f.canRun
           ? const SettingsActionCall(
               id: SettingsActionId.selftestIntegrityRun,
