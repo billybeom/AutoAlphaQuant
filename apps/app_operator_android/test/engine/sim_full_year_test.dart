@@ -44,6 +44,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteKind,
         TrustedClock,
         frozenExchangeCalendar,
+        kSellUnfilledPrefix,
         p0sRegimeConfigHash;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
@@ -74,6 +75,12 @@ final Object _skipFull = Platform.environment[_fullEnv] == '1'
 const Timeout _long = Timeout(Duration(minutes: 5));
 
 const String _dev = '3f2b8c1e-9a4d-4b6f-8e2a-1c5d7f9b0a3e';
+
+/// 매도 대금이 아직 안 들어와 다음 거래일로 넘긴 매수의 줄(R435 · SQL 조건) — 낸 주문이 아니다.
+/// 🔴 다른 까닭의 `SKIPPED` 는 여기 들지 않는다(말없이 빠진 주문을 놓치지 않게) · 넘긴 몫을 정말 샀는지는 `audit` ② 가 본다.
+const String _carriedBuy =
+    "(status = 'SKIPPED' AND substr(COALESCE(error_message, ''), 1, "
+    "${kSellUnfilledPrefix.length}) = '$kSellUnfilledPrefix')";
 
 /// 기기 시계 = 서버 시각(시각 확인이 된 폰).
 class _Trusted implements TrustedClock {
@@ -584,14 +591,33 @@ void main() {
       bad.add('① 계획 $plans ≠ $wanted');
     }
 
-    // ② 같은 대상을 두 번 내지 않는다(논리 id · 종목 · 방향 — 계절 분할만 사흘).
+    // ② 같은 대상을 두 번 내지 않는다(논리 id · 종목 · 방향 — 계절 분할만 사흘 · 다음 날로 넘긴 줄은 낸 것이 아니다).
+    const String id = "substr(decision_id, 1, instr(decision_id, '@') - 1)";
     for (final Row r in p.q(
-      "SELECT substr(decision_id, 1, instr(decision_id, '@') - 1) AS id, symbol, side, COUNT(*) AS n "
-      "FROM order_intents WHERE status <> 'REJECTED' GROUP BY 1, 2, 3 HAVING COUNT(*) > 1",
+      'SELECT $id AS id, symbol, side, COUNT(*) AS n FROM order_intents '
+      "WHERE status <> 'REJECTED' AND NOT $_carriedBuy GROUP BY 1, 2, 3 HAVING COUNT(*) > 1",
     )) {
       final bool split = (r['id']! as String).startsWith('SEAS-A-');
       if (!split || (r['n']! as int) > 3) bad.add('② 두 번 낸 주문 ${r.values}');
     }
+    // 넘긴 줄마다 바로 다음 거래일에 같은 계좌 · 종목 · 수량의 매수가 한 번 체결됐다(R435 · 미결 702).
+    String nextOf(Row r) =>
+        kr.nextSession(TradeDate(r['trade_date']! as String)).yyyyMmDd;
+    int boughtNext(Row r) => p.count(
+      "order_intents WHERE status = 'FILLED' AND side = 'BUY' AND trade_date = '${nextOf(r)}' "
+      "AND account = '${r['account']}' AND strategy_id = '${r['strategy_id']}' AND symbol = '${r['symbol']}' "
+      "AND quantity = ${r['quantity']} AND $id = '${r['id']}'",
+    );
+    bad.addAll(<String>[
+      for (final Row r
+          in p
+              .q(
+                'SELECT trade_date, account, strategy_id, symbol, side, quantity, $id AS id '
+                'FROM order_intents WHERE $_carriedBuy',
+              )
+              .where((Row r) => boughtNext(r) != 1))
+        '② 넘긴 매수 ${r.values} — ${nextOf(r)} 체결 ${boughtNext(r)}번',
+    ]);
 
     // ③ 돈 — 체결만으로 다시 센 계좌별 현금 · 보유 = 마지막 평가.
     final Map<String, double> cash = <String, double>{};
@@ -1152,7 +1178,7 @@ void main() {
         p.orders("strategy_id = 'P0S_A'").map((String o) => o.split(' ').first),
         <String>['2027-10-27', '2027-10-28', '2027-10-29'],
       );
-      expect(p.orders("status <> 'FILLED'"), isEmpty);
+      expect(p.orders("status <> 'FILLED' AND NOT $_carriedBuy"), isEmpty);
       expect(alerts(p), <String, int>{
         '2026-12 DEFENSIVE_FLOOR_BREACHED': 1,
         '2027-10 KRW_LIQUIDITY_LOW': 1,
@@ -1211,7 +1237,7 @@ void main() {
           '2027-10-29 P0S_A BUY',
         },
       );
-      expect(p.orders("status <> 'FILLED'"), isEmpty);
+      expect(p.orders("status <> 'FILLED' AND NOT $_carriedBuy"), isEmpty);
       expect(alerts(p), <String, int>{
         '2026-09 DEFENSIVE_FLOOR_BREACHED': 1,
         '2027-10 KRW_LIQUIDITY_LOW': 1,
@@ -1387,9 +1413,11 @@ void main() {
           '2027-08-31 9 B 0.420 A 0.000',
         ],
       );
+      // 8월 = 매도 대금이 들어오기 전이라 사려던 6주를 그대로 다음 거래일로 넘겨 산다(R435).
       expect(p.orders("trade_date > '2027-06-30'"), <String>[
         '2027-08-02 pension P0S_B 133690 SELL 5 FILLED',
-        '2027-08-03 pension P0S_B 411060 BUY 5 FILLED',
+        '2027-08-02 pension P0S_B 411060 BUY 6 SKIPPED',
+        '2027-08-03 pension P0S_B 411060 BUY 6 FILLED',
         '2027-09-01 pension P0S_B 133690 SELL 5 FILLED',
         '2027-09-01 pension P0S_B 411060 BUY 6 FILLED',
       ]);
