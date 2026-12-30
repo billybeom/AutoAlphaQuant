@@ -1887,6 +1887,136 @@ void main() {
     }
   });
 
+  // 🆕 R474(미결 705 ㉮ · 634 · 발주자 2026-12-30 «주문하게 바꿔») — 고치기 전에는 (킬스위치 말고) 모두 0건이었다(09:10 점검이 08:00 에 막 세운 계획을 접었다).
+  group('🆕 R474(미결 705 ㉮) — 저녁 평가를 사흘(01-27 · 28 · 29) 놓치고 02-01 을 맞아도 그날 산다', () {
+    /// 저녁 평가의 마지막 성공 = 01-26 인 폰 — 01-29 저녁은 증권사가 답하지 않는다.
+    Future<_Phone> missed() async {
+      final _Phone p = await launched();
+      p.live.execute(
+        "DELETE FROM job_run WHERE check_name LIKE '%equity_snapshot' AND session_day > '2027-01-27'",
+      );
+      p.live.execute(
+        "UPDATE job_run SET session_day = '2027-01-26' WHERE check_name LIKE '%equity_snapshot'",
+      );
+      expect(
+        p
+            .q(
+              "SELECT MAX(session_day) AS d FROM job_run WHERE check_name LIKE '%equity_snapshot'",
+            )
+            .single['d'],
+        '2027-01-26',
+      );
+      p.kis.down = (_, _) =>
+          !p.clock.now.isBefore(kst(2027, 1, 29, 20, 0)) &&
+          p.clock.now.isBefore(kst(2027, 1, 30, 0, 0));
+      return p;
+    }
+
+    /// 02-01 을 세 거래일 쉰 «보수»로 맞았고, 그날 한 벌만 나갔고, 그 뒤 사흘 동안 더 내지도 · 빠졌다고 말하지도 않는다.
+    Future<void> oneSet(_Phone p) async {
+      expect(p.kis.booked, _firstBooked);
+      await p.alarmsUntil(kst(2027, 2, 4, 21, 0));
+      expect(
+        p
+            .q(
+              "SELECT DISTINCT mode, gap_trading_days FROM resume_run WHERE resume_run_id LIKE 'RR-2027-02-01%'",
+            )
+            .map((Row r) => r.values),
+        <Object>[
+          <Object?>[ResumeMode.conservative.wire, 3],
+        ],
+      );
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.count('plan_snapshot'), 1);
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons().last, 'MATCHED');
+      expect(p.flags(), isEmpty);
+      expect(
+        p.alerts(from: '2027-02-01'),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+    }
+
+    test('🔴 폰은 켜져 있었는데 평가만 세 번 실패했다(634) → 09:10 에 한 벌', () async {
+      final _Phone p = await missed();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
+      await oneSet(p);
+    }, timeout: Timeout.none);
+
+    for (final (int hour, int minute) in <(int, int)>[(6, 30), (12, 0)]) {
+      final String at = '$hour:${'$minute'.padLeft(2, '0')}';
+      test('🔴 꺼져 있던 폰을 02-01 $at 에 켰다 → 그날 한 벌', () async {
+        final _Phone p = await missed();
+        await p.offUntil(kst(2027, 2, 1, hour, minute));
+        await p.alarmsUntil(kst(2027, 2, 1, 14, 59));
+        await oneSet(p);
+      }, timeout: Timeout.none);
+    }
+
+    test('🔴 주문 뒤(09:30) 꺼졌다가 그날 13:00 에 다시 켜도 두 번 사지 않는다', () async {
+      final _Phone p = await missed();
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 30));
+      await p.offUntil(kst(2027, 2, 1, 13, 0));
+      await p.wake();
+      await oneSet(p);
+    }, timeout: Timeout.none);
+
+    test('🔴 09시대에 끊겨 10:30 에 다시 하는 회차도 한 벌이다', () async {
+      final _Phone p = await missed();
+      final bool Function(_KisAccount, String) evening = p.kis.down;
+      p.kis.down = (_KisAccount a, String path) =>
+          evening(a, path) ||
+          !p.clock.now.isBefore(kst(2027, 2, 1, 9, 0)) &&
+              p.clock.now.isBefore(kst(2027, 2, 1, 10, 0));
+      await p.alarmsUntil(kst(2027, 2, 1, 10, 0));
+      expect(p.kis.orderHits, isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 1, 10, 31));
+      await oneSet(p);
+    }, timeout: Timeout.none);
+
+    test('🔴 그날 한 종목이 안 사지고 저녁 평가까지 또 실패해도 다음 날 그 몫만 산다(두 번 사지 않는다)', () async {
+      final _Phone p = await missed();
+      p.kis.down = (_, _) =>
+          p.clock.now.isAfter(kst(2027, 1, 29, 20, 0)) &&
+          _kstOf(p.clock.now).hour >= 20 &&
+          p.clock.now.isBefore(kst(2027, 2, 2, 0, 0));
+      p.kis.cap = (_KisOrder o) =>
+          o.symbol == '133690' && p.clock.now.isBefore(kst(2027, 2, 2, 0, 0))
+          ? 0
+          : o.qty;
+      await p.alarmsUntil(kst(2027, 2, 4, 21, 0));
+      expect(p.kis.booked, <String>[
+        ..._firstBooked,
+        '2027-02-02 pension 133690 BUY 6 161280',
+      ]);
+      expect(p.holdings(), <String, int>{
+        'general 0085P0': 629,
+        'general 411060': 32,
+        'pension 133690': 6,
+        'pension 411060': 10,
+      });
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.flags(), isEmpty);
+      expect(
+        p.alerts(from: '2027-02-01'),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+    }, timeout: Timeout.none);
+
+    test('🔴 킬스위치가 눌려 있으면 그날도 0건이다', () async {
+      final _Phone p = await missed();
+      await p.alarmsUntil(kst(2027, 2, 1, 8, 30));
+      final CommandReceipt on = await OperatorCommandApi(p.rt)
+          .activateKillSwitch();
+      expect(on.state, CommandState.executed, reason: on.stateLabel);
+      await p._pending;
+      await p.alarmsUntil(kst(2027, 2, 3, 16, 0));
+      expect(p.kis.orderHits, isEmpty);
+    }, timeout: Timeout.none);
+  });
+
   group('한 계좌만 KIS 오류', () {
     bool within(_Phone p, DateTime a, DateTime b) =>
         !p.clock.now.isBefore(a) && p.clock.now.isBefore(b);
