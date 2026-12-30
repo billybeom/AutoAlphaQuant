@@ -2408,20 +2408,20 @@ void main() {
       // 둘째 문 — 우리 기록(설계 04 §3-3)이 틀려 증권사가 «유량 초과»라고 답하고도 주문을 받았다면: 다음 날 아침 대사가 먼저 멈춘다.
       test('🔴 «유량 초과»라고 답하고도 실제로는 받았다면 — 대사가 먼저 멈춰 두 번 사지 않는다', () async {
         final _Phone p = await launched();
+        final Set<String> taken = <String>{};
         p.kis.turnAway = (_KisAccount a, String symbol) {
           if (!within(p, from, to)) return null;
-          if (a.orders.every((_KisOrder o) => o.symbol != symbol)) {
-            a.orders.add(
-              _KisOrder(
-                at: p.clock.now,
-                odno: '9${a.cano}${a.orders.length}',
-                symbol: symbol,
-                buy: true,
-                qty: 1,
-                price: 10000,
-              ),
-            );
-          }
+          if (!taken.add('${a.cano} $symbol')) return 'EGW00215';
+          a.orders.add(
+            _KisOrder(
+              at: p.clock.now,
+              odno: '9${a.cano}${a.orders.length}',
+              symbol: symbol,
+              buy: true,
+              qty: 1,
+              price: 10000,
+            ),
+          );
           return 'EGW00215';
         };
         await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
