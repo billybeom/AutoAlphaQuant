@@ -256,6 +256,53 @@ void main() {
   });
 
   test(
+    '🔴 R468(672 ⓑ) — «일부러 멈춘 때»는 창이 열려 있는 동안만: 닫힘 · 재개 실패 · 넘김이면 아니다',
+    () async {
+      expect(maintenancePauseExpectedOf(db), isFalse, reason: '창 없음');
+      await openWindow();
+      expect(maintenancePauseExpectedOf(db), isTrue);
+      await bootWake();
+      expect(maintenancePauseExpectedOf(db), isFalse, reason: '닫힘');
+
+      trusted.at = _t0.add(const Duration(days: 1));
+      await openWindow();
+      expect(
+        maintenancePauseExpectedOf(db),
+        isTrue,
+        reason: '닫힌 옛 창은 새 창을 가리지 않는다',
+      );
+      hc.resumeFaults[_kr] = <Object>[503, 503, 503];
+      trusted.at = _t0.add(const Duration(days: 1, hours: 2));
+      await runner().onWake(
+        overdueAfter: const Duration(hours: 72),
+        booting: true,
+        bootId: 'b9',
+      );
+      expect(resumeFailedRows(), 1);
+      expect(maintenancePauseExpectedOf(db), isFalse, reason: '재개 실패');
+      hc.resumeFaults.clear();
+      trusted.at = _t0.add(const Duration(days: 1, hours: 3));
+      await runner().onWake(
+        overdueAfter: const Duration(hours: 72),
+        booting: true,
+        bootId: 'b10',
+      );
+
+      trusted.at = _t0.add(const Duration(days: 2));
+      await openWindow();
+      expect(maintenancePauseExpectedOf(db), isTrue);
+      trusted.at = _t0.add(const Duration(days: 6));
+      await runner().onWake(
+        overdueAfter: const Duration(hours: 72),
+        booting: false,
+        bootId: 'b11',
+      );
+      expect(alertCodes(), contains(AlertCodes.maintenanceWindowOverdue));
+      expect(maintenancePauseExpectedOf(db), isFalse, reason: '넘김');
+    },
+  );
+
+  test(
     '🔴 체크가 사라짐(대시보드에서 지움) · API 키 없음 = 던짐 → RESUME_FAILED(고칠 것이 있다)',
     () async {
       await openWindow();

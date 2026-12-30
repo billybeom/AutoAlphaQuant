@@ -17,6 +17,9 @@
 // 🆕 R238(E11q-q5d) — `S7-9` 목표 경로 원천([ledgerGoalPathOutcomeOf] · [ledgerGoalPathOnRead]) = 같은 마감 평가 시리즈
 //    (`tierBSeries`) + 월 납입 설정 기록(`operating_param_log` · [contributionRowsOf]) + KR 달력 → 엔진 `goalPathOf` ·
 //    월간 리포트 목표 줄 · 「목표 경로 보기」 = 같은 판정(리포트를 지을 때 한 번 — 두 벌로 갈리지 않는다).
+// 🆕 R469(01 §8 미결 671) — «그 달» 두 가지: 사람이 쓴 것 · 국면(D3 재량 저널 수 · D1) = **달력 달**(마지막 거래일 뒤 주말 · 12-31
+//    도 그 달 — 어느 달에도 안 세거나 두 달에 겹치지 않는다) · 평가 · 월말 회차 · 노출 집계 · 규칙 결정 = 그 달 KR 세션까지 그대로.
+//    말일 전에 열어도 아직 오지 않은 날의 행은 없으므로 값이 흔들리지 않는다(그날 기록이 생기면 그때 1 는다).
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
@@ -240,6 +243,8 @@ class SqliteMonthlyReportSource {
     final TradeDate monthEnd = krMonthEndOf(_kr, yyyyMm);
     final String end = monthEnd.yyyyMmDd;
     final String first = '$yyyyMm-01';
+    // `YYYY-MM-DD` 글자 비교의 달 끝 — 30일 · 28일 달에도 그 달만 잡힌다.
+    final String calendarEnd = '$yyyyMm-31';
     final List<EquityPoint> series = tierBSeries(_db, end);
     final P0sWarnSetup? setup = _exposure;
     return MonthlyReportInputs(
@@ -277,11 +282,11 @@ class SqliteMonthlyReportSource {
             _db.select(
                   'SELECT COUNT(*) AS n FROM decision_journal WHERE is_deviation = 1 '
                   'AND trade_date >= ? AND trade_date <= ?',
-                  <Object?>[first, end],
+                  <Object?>[first, calendarEnd],
                 ).first['n']
                 as int,
       ),
-      regime: _regime(first, end),
+      regime: _regime(first, calendarEnd),
     );
   }
 

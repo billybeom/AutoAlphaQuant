@@ -341,6 +341,96 @@ void main() {
       expect(i.regime!.monthStates, <String?>['BEAR']);
     });
 
+    test(
+      '🆕 R469 🔴 재량 기록 = 달력 달(미결 671) — 마지막 거래일 뒤 주말도 그 달 · 두 달에 겹치지 않는다',
+      () async {
+        // 2027-01 마지막 거래일 = 01-29(금) · 30 · 31 = 주말.
+        journal('2026-12-31', 1);
+        journal('2027-01-01', 1);
+        journal('2027-01-30', 1);
+        journal('2027-01-30', 0); // 규칙대로 = 안 센다
+        journal('2027-01-31', 1);
+        journal('2027-02-01', 1);
+        Future<int> n(String month) async =>
+            (await src().inputs(month)).execution.deviationJournals;
+        expect(
+          <int>[await n('2026-12'), await n('2027-01'), await n('2027-02')],
+          <int>[1, 3, 1],
+        );
+        expect(
+          (await src().inputs('2027-01')).monthEnd,
+          const TradeDate('2027-01-29'),
+        );
+        final MonthlyReport r = await src(uses: const <String>['2027-01-30'])
+            .monthlyReport(
+              '2027-01',
+              generatedAtUtc: DateTime.utc(2027, 2, 1),
+              configHash: 'cfg_t',
+              trust: _trust,
+              disclosureViewCount: 0,
+            );
+        expect(item(r, 'D3_EXECUTION').valueText, '규칙대로 0건 · 재량 3건 · 이행률 0%');
+        expect(
+          item(r, 'D4_DISCRETION_BUDGET').noteText,
+          startsWith('이번 달 1회 사용'),
+        );
+      },
+    );
+
+    test(
+      '🆕 R469 🔴 국면 = 달력 달 — 12-31(한국 휴장 · 미국 개장)의 전환은 12월에 한 번만',
+      () async {
+        regime('2026-11-30', 'BULL');
+        regime('2026-12-30', 'BULL');
+        Future<(String?, String?)> d1(String month) async {
+          final ReportItem i = item(
+            await src().monthlyReport(
+              month,
+              generatedAtUtc: DateTime.utc(2027, 2, 1),
+              configHash: 'cfg_t',
+              trust: _trust,
+              disclosureViewCount: 0,
+            ),
+            'D1_REGIME_SWITCHES',
+          );
+          return (i.valueText, i.noteText);
+        }
+
+        // 리포트가 열리는 12-31 아침 — 12-31 줄은 아직 없다.
+        expect(await d1('2026-12'), ('이번 달 0회', null));
+        regime('2026-12-31', 'NEUTRAL');
+        regime('2027-01-04', 'NEUTRAL');
+        expect(await d1('2026-12'), ('이번 달 1회', null));
+        expect(await d1('2027-01'), ('이번 달 0회', null));
+      },
+    );
+
+    test('R469 — 평가 · 월말 회차 · 규칙 결정의 끝 = 마지막 거래일 그대로', () async {
+      String weights({required double b, required double c}) =>
+          jsonEncode(<Map<String, Object?>>[
+            for (final (String s, double w) in <(String, double)>[
+              ('A', 0.0),
+              ('POT', 0.0),
+              ('B', b),
+              ('C', c),
+            ])
+              <String, Object?>{'sleeve': s, 'weight': w},
+          ]);
+      snap('2027-01-28', 100);
+      snap('2027-01-29', 101);
+      event('M-01', '2027-01-29', before: weights(b: 1.0, c: 0.0));
+      event('LATE', '2027-01-31', before: weights(b: 0.0, c: 1.0));
+      final MonthlyReportInputs i = await src().inputs('2027-01');
+      expect(i.equity!.series.last.date, '2027-01-29');
+      expect(i.equity!.monthSessions.last, '2027-01-29');
+      expect(
+        i.allocation!
+            .singleWhere((SleeveWeight w) => w.sleeve == SleeveId.b)
+            .weight,
+        1.0,
+      );
+    });
+
     test('🔴 D2 메모 = 월 잡과 같은 집계 함수(설정 줄 때만)', () async {
       final List<String> july = krMonthSessionsOf(
         _kr,

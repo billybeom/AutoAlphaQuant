@@ -32,7 +32,7 @@ PaperCredentialFacts _kis({
 );
 
 RemoteCheck _check(RemoteCheckStatus s, {DateTime? ping}) =>
-    RemoteCheck(slug: 'x', status: s, lastPingUtc: ping);
+    RemoteCheck(slug: 'sim-auto-recon', status: s, lastPingUtc: ping);
 
 ConnectionsVm _vm({
   PaperCredentialFacts? kis,
@@ -507,7 +507,7 @@ void main() {
     expect(late.lastOkText, '2분 전에 수신');
     final ConnectionRow waiting = at(<RemoteCheck>[
       _check(RemoteCheckStatus.fresh),
-      _check(RemoteCheckStatus.unknown),
+      _check(RemoteCheckStatus.fresh),
       _check(RemoteCheckStatus.up, ping: twoMin),
     ]);
     expect(
@@ -523,13 +523,7 @@ void main() {
       (ok.statusCode, ok.statusLabel, ok.level, ok.detailLine),
       ('OK', '정상', UiLevel.ok, '체크 2개 모두 정상'),
     );
-    expect(
-      at(<RemoteCheck>[
-        _check(RemoteCheckStatus.up, ping: twoMin),
-        _check(RemoteCheckStatus.paused),
-      ]).detailLine,
-      '체크 2개 정상 · 1개 일시정지',
-    );
+    // 멈춤 · 모르는 상태 · 지금 모드 거르기 = `connections_watch_truth_test`(R468).
     expect(
       at(<RemoteCheck>[_check(RemoteCheckStatus.fresh)]).lastOkText,
       '받은 적 없음',

@@ -473,4 +473,74 @@ void main() {
       }
     },
   );
+
+  test('🔴 R468(미결 693 ⓐ) — 홈 큰 카드의 «모든 주문이 막힌 까닭»: 전 주문 차단 표시 → hold · 낙폭 정지면 비킨다 · 매수만 막음 = 없음', () {
+    final DateTime at = DateTime.utc(2026, 11, 1);
+    SafetyState flags(
+      List<String> ids, {
+      BreakerLevel level = BreakerLevel.normal,
+    }) => _state(
+      level: level,
+      flags: <StoredBlockFlag>[
+        for (final String id in ids) StoredBlockFlag(id, at),
+      ],
+    );
+    final String hold = kSafetyHoldLabels[SafetyHoldCodes.liveAwaitingKeys]!;
+    SafetyState held(SafetyState s) => s.copyWith(
+      holds: <String>[SafetyHoldCodes.liveAwaitingKeys],
+      holdLabels: <String>[hold],
+    );
+
+    expect(allOrdersStoppedLineOf(_state()), isNull);
+    expect(allOrdersStoppedOf(_state()), isFalse);
+    for (final (String id, String name) in <(String, String)>[
+      (FlagIds.ledgerIntegrity, '장부 이상'),
+      (FlagIds.reconMismatch, '잔고 불일치'),
+      (FlagIds.resumeIncomplete, '재개 점검'),
+    ]) {
+      expect(allOrdersStoppedLineOf(flags(<String>[id])), '막힌 것 1: $name');
+      expect(allOrdersStoppedOf(flags(<String>[id])), isTrue);
+    }
+    // 매수만 막는 것 · 표식은 «모든 주문»이 아니다 — 섞여 있으면 세지 않는다.
+    final List<String> partial = <String>[
+      FlagIds.journalMissing,
+      FlagIds.tierBUnjudged,
+      FlagIds.ledgerFix,
+      FlagIds.dstWeek,
+    ];
+    expect(allOrdersStoppedLineOf(flags(partial)), isNull);
+    expect(allOrdersStoppedOf(flags(partial)), isFalse);
+    expect(
+      allOrdersStoppedLineOf(
+        flags(<String>[...partial, FlagIds.reconMismatch]),
+      ),
+      '막힌 것 1: 잔고 불일치',
+    );
+    // hold = 짝 문장 · 차단 표시가 있으면 그것이 먼저.
+    expect(allOrdersStoppedLineOf(held(_state())), hold);
+    expect(allOrdersStoppedOf(held(_state())), isTrue);
+    expect(
+      allOrdersStoppedLineOf(held(flags(<String>[FlagIds.reconMismatch]))),
+      '막힌 것 1: 잔고 불일치',
+    );
+    // 낙폭 «정지» = 카드가 이미 그 단계를 큰 글자로 말한다 · 그보다 가벼우면 막음이 먼저.
+    final SafetyState stopped = flags(<String>[
+      FlagIds.reconMismatch,
+    ], level: BreakerLevel.stopped);
+    expect(allOrdersStoppedLineOf(stopped), isNull);
+    expect(allOrdersStoppedOf(_state(level: BreakerLevel.stopped)), isTrue);
+    expect(
+      allOrdersStoppedLineOf(
+        flags(<String>[FlagIds.reconMismatch], level: BreakerLevel.halted),
+      ),
+      '막힌 것 1: 잔고 불일치',
+    );
+    expect(allOrdersStoppedOf(_state(level: BreakerLevel.halted)), isFalse);
+    // 킬스위치 글자는 여기서 짓지 않는다(`ui_safety` 몫) — 막힘 판정에는 든다.
+    final SafetyState kill = _state(ks: KillSwitchRecord(activatedAtUtc: at));
+    expect(allOrdersStoppedLineOf(kill), isNull);
+    expect(allOrdersStoppedOf(kill), isTrue);
+    // 🔴 «모든 주문을 막는 표시»마다 짧은 이름이 있다(없으면 긴 문장이 큰 글자가 된다).
+    expect(BlockBoardTexts.flagShort.keys, containsAll(BlockBundles.allOrders));
+  });
 }

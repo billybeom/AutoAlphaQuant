@@ -4,9 +4,9 @@
 // 🔴 카드 = 원천 있는 상태 한 줄이 있거나 조립 앱에 본문이 등록된 화면만 — 둘 다 없으면 싣지 않는다(지어내지 않는다) ·
 //    빈 묶음 = 뺀다(계약 «빈 묶음 = 엔진이 뺀다»).
 // 🔴 링크 = 본문이 등록된 화면만([SettingsHomeFacts.hasBody]) — 없는 화면으로 보내지 않는다(05 S01 «route null = 탭 부재»).
-// 🔵 상태 칩 = 실행 모드 × 운영 방식(표본 `operations_sim_*` 글자) · 골든벡터 셀프테스트(S10) 원천 없음 →
-//    실전은 «골든벡터 판정 보류»(WATCH) · 모의는 판정 칸 없이 INFO(표본 그대로) · 승격 줄 = 🆕 R252 실전 관찰 판정(관찰 중일 때만 ·
-//    `S05` 와 같은 값 — 조립 앱이 넘긴다).
+// 🔵 상태 칩 = 실행 모드 × 운영 방식(표본 `operations_sim_*` 글자) · 🆕 R468(미결 672 ⓐ) 실전은 계산 자가 검사의 마지막 결과를 S10 과
+//    같은 판정으로 붙인다(`goldenChipTailOf` · 못 읽음 = 판정 보류 WATCH — «통과»로 지어내지 않는다) · 모의는 판정 칸 없이 INFO(표본
+//    그대로) · 승격 줄 = 🆕 R252 실전 관찰 판정(관찰 중일 때만 · `S05` 와 같은 값 — 조립 앱이 넘긴다).
 // 🔵 운영 묶음 머리 = «운영»(생체 가드 M5 전 — «들어갈 때 생체 인증»을 약속하지 않는다).
 // 🔴 🆕 R295(미결 283) — «규칙» 묶음 끝 «규칙 변경 게이트» 카드 = `M5-9`(SAF-405 첫 승인 요청 · 승인)로 가는 앱의 하나뿐인 길 —
 //    본문이 등록되면 늘 선다(게이트를 읽지 못해도 길은 남는다) · 상태 줄 · 색 = 게이트 머리 그대로(`ruleChangeGateVmOf` 하나가 짓는다).
@@ -35,6 +35,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate,
         UiLevel;
 
+import '../golden/golden_record.dart' show GoldenCardFacts, goldenChipTailOf;
 import 'annual_review_index.dart' show annualReviewHomeLinkOf;
 import 'ledger_event.dart' show LedgerEventTexts;
 import 'ledger_views.dart' show kstDateText;
@@ -131,7 +132,15 @@ class SettingsHomeFacts {
     this.promotionLabel,
     this.observing,
     this.ruleChange,
+    this.golden = const GoldenCardFacts.pending(),
+    this.ordersStopped = false,
   });
+
+  /// 🆕 R468 — 계산 자가 검사 사실(S10 과 같은 것 · 없음 · 못 읽음 = 판정 보류).
+  final GoldenCardFacts golden;
+
+  /// 🆕 R468 — 모든 주문이 막혀 있나(`allOrdersStoppedOf` · 칩 색에만 쓴다).
+  final bool ordersStopped;
 
   /// 🆕 R295(미결 283) — 규칙 변경 게이트(`M5-9` 와 같은 VM · 읽지 못함 = null).
   final RuleChangeGateVm? ruleChange;
@@ -182,21 +191,32 @@ String _operatingLabel(RunMode r, OperatingMode m, bool? observing) {
 
 /// 상태 칩 — 실행 모드 × 운영 방식 · 🆕 E11q-s05(R252) [promotionLabel] = 실전 관찰 판정의 칩 문구(관찰 중일 때만 ·
 /// `S01` · `S05` 가 같은 값을 넘긴다 — v1.18 K-o 생산 하나) · 🆕 R423 [observing] = 실전 관찰 중인가(모름 = null).
+///
+/// 🆕 R468(미결 672 ⓐ) — 실전 꼬리 · 색 = 계산 자가 검사 결과([golden]) · 🔴 관찰 중 · 관찰인지 모름 · 모든 주문이 막힘([ordersStopped])
+/// 이면 검사를 통과했어도 초록이 아니다(WATCH — 표본 «실전 · 관찰 중 · 계산 자가 검사 통과»와 같은 색). 검사가 더 무거우면 그 색.
 EngineStatusChip settingsStatusChipOf(
   RunMode run,
   OperatingMode op, {
   bool? observing,
   String? promotionLabel,
+  GoldenCardFacts golden = const GoldenCardFacts.pending(),
+  bool ordersStopped = false,
 }) {
   final String head =
       '${_runLabel(run)} · ${_operatingLabel(run, op, observing)}';
-  return run == RunMode.live
-      ? EngineStatusChip(
-          label: '$head · 계산 검사 판정 보류',
-          level: UiLevel.watch,
-          promotionLabel: promotionLabel,
-        )
-      : EngineStatusChip(label: head, level: UiLevel.info);
+  if (run != RunMode.live) {
+    return EngineStatusChip(label: head, level: UiLevel.info);
+  }
+  final ({String label, UiLevel level}) tail = goldenChipTailOf(golden);
+  final bool notTrading =
+      ordersStopped || (observing ?? op == OperatingMode.autoTrade);
+  return EngineStatusChip(
+    label: '$head · ${tail.label}',
+    level: notTrading && _rank(tail.level) < _rank(UiLevel.watch)
+        ? UiLevel.watch
+        : tail.level,
+    promotionLabel: promotionLabel,
+  );
 }
 
 /// 운용 관리 카드 한 줄(모의/실전 · 운영 방식 · 🆕 R423 실전 관찰).
@@ -425,6 +445,8 @@ SettingsHomeVm settingsHomeVmOf(
       f.operatingMode,
       observing: f.observing,
       promotionLabel: f.promotionLabel,
+      golden: f.golden,
+      ordersStopped: f.ordersStopped,
     ),
     annualReviewLink: annualReviewHomeLinkOf(
       trustedNowUtc: f.trustedNowUtc,

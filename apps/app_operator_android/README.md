@@ -94,7 +94,7 @@
 melos bootstrap                 # 저장소 루트에서 1회
 melos run analyze               # 경고 0이 병합 조건
 cd apps/app_operator_android
-flutter build apk --debug       # Kotlin 컴파일 확인(CI 는 Gradle 을 돌리지 않는다)
+flutter build apk --debug       # Kotlin 컴파일 확인(CI 는 안드로이드 · 의존 파일이 바뀐 PR 과 주 1회만 돌린다)
 flutter test                    # 채널 계약 · 글자 대조(CI 와 같은 범위)
 flutter test integration_test/keystore_test.dart -d <기기>   # 실 Keystore(에뮬레이터 — 🔴 운영 폰 금지 · 아래)
 flutter test integration_test/engine_test.dart -d <기기>     # 🆕 E11p3a 조립(원장 폴더 · 기동 판정)

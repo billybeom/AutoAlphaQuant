@@ -287,6 +287,22 @@ SelfTestCard goldenSelfTestCardOf(GoldenCardFacts f) {
         );
 }
 
+/// 🆕 R468(미결 672 ⓐ) — 상태 칩(`S01` · `S05`)에 붙는 말과 색 — 🔴 판정 = S10 카드([goldenSelfTestCardOf]) 그대로(두 화면이
+/// 어긋나지 않게 · 판정 보류는 전처럼 «계산 검사 판정 보류»).
+({String label, UiLevel level}) goldenChipTailOf(GoldenCardFacts f) {
+  final SelfTestCard card = goldenSelfTestCardOf(f);
+  final String s = card.statusLabel;
+  return (
+    label: switch (s) {
+      GoldenSelfTestTexts.pending => s,
+      GoldenSelfTestTexts.never ||
+      GoldenSelfTestTexts.stale => '${GoldenSelfTestTexts.title}: $s',
+      _ => '${GoldenSelfTestTexts.title} $s',
+    },
+    level: card.level,
+  );
+}
+
 /// 🔴 O-04 ④ 사실 — 지금 지문(앱 판 지문 · [goldenRunDigestOf])과 같은 마지막 기록의 (통과, 전체) · 없으면 (0, 전체) ·
 /// 지문 · 전체를 모르면 null(원천 없음).
 (int, int)? goldenSelftestFactOf({

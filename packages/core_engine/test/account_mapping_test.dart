@@ -373,4 +373,52 @@ void main() {
       first(first(fx, 'mappings'), 'options').keys.toSet(),
     );
   });
+
+  test('🔴 R468(미결 672 ⓒ) — «모의투자 시작 전»은 정말 시작 전일 때만: 어긋남 · 읽지 못함 · 실전 시작 기록 없음 = 까닭 + ACT', () {
+    List<(String?, UiLevel)> lines(
+      AccountConfigGap gap, {
+      bool decided = true,
+      Map<String, String>? active,
+    }) => accountMappingVmOf(
+      AccountMappingFacts(
+        paper: const PaperAccountFacts(),
+        accountByStrategy: active,
+        decidedByStrategy: decided ? _map : null,
+        configGap: gap,
+      ),
+      nowUtc: _now,
+    ).mappings.map((SleeveMappingRow m) => (m.statusLine, m.level)).toList();
+
+    expect(
+      lines(AccountConfigGap.simNotOpened),
+      everyElement((kSleevePendingLine, UiLevel.info)),
+    );
+    expect(
+      lines(AccountConfigGap.simNotOpened, decided: false),
+      everyElement((kSleeveUnmappedLine, UiLevel.act)),
+    );
+    for (final (AccountConfigGap gap, String why)
+        in <(AccountConfigGap, String)>[
+          (AccountConfigGap.drift, '앱의 매매 설정이 장부에 적힌 것과 다릅니다.'),
+          (AccountConfigGap.unreadable, '장부에서 매매 설정을 읽지 못했습니다.'),
+          (AccountConfigGap.liveOpeningMissing, '실전을 시작한 기록을 장부에서 찾지 못했습니다.'),
+        ]) {
+      expect(
+        lines(gap),
+        everyElement((
+          '$why 이 계좌는 앱에 들어 있는 값이며, 이 슬리브의 주문은 내지 않습니다.',
+          UiLevel.act,
+        )),
+      );
+      expect(
+        lines(gap, decided: false),
+        everyElement(('$why 이 슬리브의 주문은 내지 않습니다.', UiLevel.act)),
+      );
+    }
+    // 설정을 읽었으면 까닭 칸은 쓰이지 않는다.
+    expect(
+      lines(AccountConfigGap.drift, active: _map),
+      everyElement((null, UiLevel.ok)),
+    );
+  });
 }

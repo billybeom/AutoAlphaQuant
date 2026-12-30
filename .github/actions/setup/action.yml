@@ -1,0 +1,51 @@
+# Flutter 준비 — CI 의 «분석 · 테스트» 잡과 주 1회 잡이 함께 쓴다(🆕 설계 13 §8 R470).
+#
+# 한곳에 둔 이유: Flutter · melos 판 번호가 잡마다 따로 적히면 한쪽만 올라가 «PR 은 초록인데 주 1회는 다른 판»이 된다.
+# 부르기 전에 actions/checkout 이 먼저 돌아야 한다(이 파일도 저장소 안에 있다).
+name: Flutter 준비
+description: Flutter · melos 설치 → 의존 받기 → 잠금 파일 확인 → 코드 생성
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        channel: stable
+        # 🔴 판 고정(2026-11-13 · E14a PR #136 Auto-fix) — 고정 없이 stable 을 따라가면 Flutter 3.50.0(Dart 3.14.0)이
+        #    `package:flutter/material.dart` 를 폐기 예고해 UI 패키지 전부가 «경고 0» 분석에서 떨어졌다(main 4db3ddf 부터).
+        #    마지막 초록 = 3.47.9(Dart 3.13.7 · 2026-11-06). 올리려면 `material_ui` 이주를 먼저 한다(infra PR #23 analyzer 고정 선례).
+        flutter-version: 3.47.9
+        cache: true
+
+    - name: melos 설치
+      shell: bash
+      run: |
+        # 루트 pubspec.yaml 의 판과 같은 수 — 적지 않으면 그날의 최신 판(예: 8.x)이 깔린다.
+        dart pub global activate melos 6.3.3
+        echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+    - name: 버전 기록
+      shell: bash
+      run: |
+        flutter --version
+        dart --version
+        melos --version
+
+    - name: bootstrap
+      shell: bash
+      run: melos bootstrap
+
+    # 폰에 까는 앱의 의존 판이 저장소에 적힌 것과 같은가(미결 615 · 설계 13 §8 R447).
+    - name: 잠금 파일 확인
+      shell: bash
+      run: |
+        if ! git diff --exit-code -- apps/app_operator_android/pubspec.lock; then
+          echo "❌ 의존을 받은 뒤 apps/app_operator_android/pubspec.lock 이 달라졌다."
+          echo "   의존을 바꾼 PR 이면 그 폴더에서 flutter pub get 을 하고 이 파일도 함께 커밋한다."
+          exit 1
+        fi
+
+    # 생성 코드(*.g.dart·*.freezed.dart)는 커밋하지 않으므로 여기서 만든다.
+    - name: 코드 생성
+      shell: bash
+      run: melos run build:gen

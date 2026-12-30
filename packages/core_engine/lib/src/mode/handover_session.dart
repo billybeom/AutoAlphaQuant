@@ -13,11 +13,13 @@ import '../ops/ledger_views.dart' show kstMinuteText;
 import 'sim_to_auto.dart'
     show
         SimToAutoCodes,
+        SimToAutoFacts,
         SimToAutoReport,
         SimToAutoStep,
         SimToAutoStepResult,
         kHandoverCommitWindow,
-        kHandoverCooling;
+        kHandoverCooling,
+        simToAutoSafetyHeadline;
 
 /// 세션 수명 = 냉각 24h + 확정 기한 24h(AF4 · 연장 0).
 const Duration kHandoverSessionTtl = Duration(hours: 48);
@@ -190,8 +192,12 @@ Set<String> handoverCoolingAlertCodes(
 /// 취소 문구(AF6).
 const String kHandoverCancelledHeadline = '전환을 취소했습니다. 지금 모드 그대로입니다.';
 
-/// 열기 · 거부 문구(엔진 문자열 · 화면은 그대로 그린다).
-String handoverSessionHeadline(String? code, {DateTime? openedAtUtc}) {
+/// 열기 · 거부 문구(엔진 문자열 · 화면은 그대로 그린다) — 🆕 R468(미결 653) [facts] 가 있으면 안전 막힘을 이름으로 말한다.
+String handoverSessionHeadline(
+  String? code, {
+  DateTime? openedAtUtc,
+  SimToAutoFacts? facts,
+}) {
   if (code == null) {
     final DateTime? o = openedAtUtc;
     if (o == null) return '전환 절차를 시작했습니다.';
@@ -208,7 +214,10 @@ String handoverSessionHeadline(String? code, {DateTime? openedAtUtc}) {
     HandoverSessionCodes.sessionInvalid => '진행 중인 전환 절차가 아닙니다.',
     HandoverSessionCodes.rolledBack => '저장에 실패해 아무것도 바꾸지 않았습니다.',
     SimToAutoCodes.notSimAuto => '모의투자 자동 매매 중일 때만 실전으로 옮길 수 있습니다.',
-    SimToAutoCodes.safetyBlock => '킬스위치나 주문 차단이 켜져 있어 전환을 시작하지 않았습니다.',
+    SimToAutoCodes.safetyBlock =>
+      facts == null
+          ? '킬스위치나 주문 차단이 켜져 있어 전환을 시작하지 않았습니다.'
+          : simToAutoSafetyHeadline(facts, tail: '전환을 시작하지 않았습니다'),
     _ => '앞 단계(1~5)를 모두 마친 뒤 생체 인증을 할 수 있습니다.',
   };
 }

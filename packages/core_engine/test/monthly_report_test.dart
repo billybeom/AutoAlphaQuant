@@ -734,6 +734,44 @@ void main() {
       expect(endDay.noteText, '이번 달 1회 사용 · 다음 회복 2027-09-01');
     });
 
+    test(
+      '🆕 R469 🔴 D4 의 끝 = 달력 말일(미결 671) — 마지막 거래일 뒤 주말에 쓴 것도 그 달 · 다음 달 것은 뺌',
+      () {
+        ReportItem jan(List<String> uses) => item(
+          _report(
+            yyyyMm: '2027-01',
+            monthEnd: const TradeDate('2027-01-29'), // 금 — 30 · 31 = 주말
+            generatedAtUtc: DateTime.utc(2027, 1, 30, 1),
+            noTally: true,
+            discretionUseDates: uses,
+          ),
+          'D4_DISCRETION_BUDGET',
+        );
+        for (final (String day, String back) in <(String, String)>[
+          ('2027-01-30', '2028-01-31'),
+          ('2027-01-31', '2028-02-01'),
+        ]) {
+          final ReportItem a = jan(<String>[day]);
+          expect(a.valueText, '12개월 4회 중 1회 사용', reason: day);
+          expect(a.noteText, '이번 달 1회 사용 · 다음 회복 $back', reason: day);
+        }
+        final ReportItem next = jan(const <String>['2027-02-01']);
+        expect(next.valueText, '12개월 4회 중 0회 사용');
+        expect(next.noteText, isNull);
+        // 창도 말일 기준 — 01-30 에 돌아온 몫을 그날 다시 써도 «5회 · 소진»이 아니다.
+        expect(
+          jan(const <String>[
+            '2026-01-29',
+            '2026-05-20',
+            '2026-08-03',
+            '2026-09-10',
+            '2027-01-30',
+          ]).valueText,
+          '소진: 12개월 4회 중 4회 사용',
+        );
+      },
+    );
+
     test('D4 소진 · X7 예산 사건으로 상한 넘음', () {
       final ReportItem a = item(
         d4(const <String>[

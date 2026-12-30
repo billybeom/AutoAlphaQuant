@@ -281,4 +281,41 @@ void main() {
       expect(t.contains('DRY_RUN'), isFalse);
     }
   });
+
+  test(
+    '🔴 R468(미결 653) — 시작 거절이 무엇에 걸렸는지 이름으로 말한다(확정 화면과 같은 말 · 사실 없음 = 전처럼)',
+    () {
+      String say({bool kill = false, List<String> flags = const <String>[]}) =>
+          handoverSessionHeadline(
+            SimToAutoCodes.safetyBlock,
+            facts: SimToAutoFacts(
+              trustedNowUtc: _now,
+              simRunMode: RunMode.simInternal,
+              simClosed: false,
+              operatingMode: OperatingMode.autoTrade,
+              trial: _done,
+              goldenVectorPassed: null,
+              liveKeysVerified: null,
+              accountByStrategy: const <String, String>{},
+              fate: null,
+              sessionOpenedAtUtc: null,
+              killSwitchActive: kill,
+              blockingFlags: flags,
+            ),
+          );
+      expect(say(kill: true), '킬스위치가 켜져 있어 전환을 시작하지 않았습니다');
+      expect(
+        say(flags: <String>[FlagIds.reconMismatch]),
+        '주문 차단 표시 1개가 있어 전환을 시작하지 않았습니다: 증권사 기록과 어긋납니다',
+      );
+      expect(
+        say(kill: true, flags: <String>[FlagIds.journalMissing]),
+        startsWith('킬스위치가 켜져 있고 주문 차단 표시 1개가 있어 전환을 시작하지 않았습니다: '),
+      );
+      expect(
+        handoverSessionHeadline(SimToAutoCodes.safetyBlock),
+        '킬스위치나 주문 차단이 켜져 있어 전환을 시작하지 않았습니다.',
+      );
+    },
+  );
 }

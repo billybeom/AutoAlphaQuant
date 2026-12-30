@@ -182,7 +182,10 @@ class SqliteHandoverSessionStore {
       report: report,
     );
     if (reject != null) {
-      return HandoverSessionOutcome.no(reject, handoverSessionHeadline(reject));
+      return HandoverSessionOutcome.no(
+        reject,
+        handoverSessionHeadline(reject, facts: facts),
+      );
     }
     final DateTime at = now!;
     final String id = handoverSessionIdOf(at);
