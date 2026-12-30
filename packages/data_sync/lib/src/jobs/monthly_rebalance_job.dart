@@ -367,17 +367,32 @@ bool planExpiredOn(Database db, String decisionId, TradeDate session) {
 
 /// 🆕 R409 — [decisionId] 의 월말 계획이 [today] 에 [today] 금액으로 세운 것인가(놓친 계획을 늦게 세운 것 · 재개 child).
 /// 그날 안에는 다시 계산하지 않는다 — 아침에 낸 주문의 체결이 아직 원장에 없어 같은 매수를 또 계산한다(R389 와 같은 까닭).
-bool planPricedOn(Database db, String decisionId, TradeDate today) {
+bool planPricedOn(Database db, String decisionId, TradeDate today) =>
+    _planFirstDueOn(db, decisionId, today)?['valuation_day'] != null;
+
+/// 🆕 R474(01 §8 미결 705 ㉮) — [decisionId] 의 월말 계획이 [today] 아침에 제때 세운 것인가(집행 첫날 = 오늘 · 금액 = 어제 종가 = 월말 종가).
+/// 늦게 세운 것 · 재개 child 는 [planPricedOn] 이다.
+bool planMadeOnTime(Database db, String decisionId, TradeDate today) {
+  final Map<String, Object?>? o = _planFirstDueOn(db, decisionId, today);
+  return o != null && o['valuation_day'] == null;
+}
+
+// [decisionId] 의 월말 계획 가운데 집행 첫날이 [today] 인 것의 출력(아니면 null).
+Map<String, Object?>? _planFirstDueOn(
+  Database db,
+  String decisionId,
+  TradeDate today,
+) {
   final String? planId = rebalancePlanIdOfDecision(decisionId);
-  if (planId == null) return false;
+  if (planId == null) return null;
   final ResultSet rs = db.select(
     "SELECT outputs FROM plan_snapshot WHERE plan_id = ? AND kind = 'REBALANCE'",
     <Object?>[planId],
   );
-  if (rs.isEmpty) return false;
+  if (rs.isEmpty) return null;
   final Map<String, Object?> o =
       jsonDecode(rs.first['outputs'] as String) as Map<String, Object?>;
-  return o['valuation_day'] != null && o['execution_day'] == today.yyyyMmDd;
+  return o['execution_day'] == today.yyyyMmDd ? o : null;
 }
 
 /// 🆕 E14c2(R74 M4) — 계획의 대상 가운데 아직 낸 적 없는 것(`StoredPlanTargetSource` · 평시 정리가 같은 축).

@@ -233,7 +233,11 @@ void main() {
       db.select('SELECT state FROM planned_work').single['state'],
       'BLOCKED',
     );
-    expect(r.items.single.reevaluatedLine, '지금은 관찰만 하므로 다음 회차에 다시 판정합니다');
+    // 🆕 R474(미결 705) — 관찰 뒤의 회차는 월말 계획을 다시 판정하지 않고 넘긴다.
+    expect(
+      r.items.single.reevaluatedLine,
+      '지금은 관찰만 하므로 주문하지 않습니다. 이 계획은 다음 정기 회차로 넘깁니다',
+    );
     expect(
       (r.flagReleased, flag(), r.haltReason),
       (false, true, ResumeReasonCodes.observing),

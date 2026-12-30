@@ -19,6 +19,8 @@
 //    비었다) · 앱이 취소하지 않았는데 «취소됨»으로 끝난 주문.
 // 🆕 R434(미결 581) — 4월에 다 팔지 못한 계절 A 는 기한이 지나도 닫지 않는다: 재개할 것이 없는 날에도 다시 판정해 다음 주문에 넘기고
 //    말한다([ResumeJob._seasonalRound]). 매수 · 월말 계획은 지금처럼 기한에 닫힌다.
+// 🆕 R474(미결 705 ㉮ · 634 · 발주자 2026-12-30) — 사흘 넘게 쉬었어도(보수) 그날 아침 제때 세운 월말 계획은 접지 않고 그날 낸다
+//    ([ResumeJob._keepsTodaysPlan] · 늦은 계획과 같은 규칙). 앞날에 세운 계획 · 관찰 날 · 안전 정지는 그대로다.
 // 🟡 E14d1 판 밖 = 재판정 실물 · child 대상 원천 · R5 수집 · 소급 불가 `data_gap` · 선행 가드(E14d2).
 
 import 'package:core_engine/core_engine.dart';
@@ -51,6 +53,7 @@ import 'monthly_rebalance_job.dart'
         planDecisionIdOf,
         planExpiredOn,
         planFullyIssued,
+        planMadeOnTime,
         planPricedOn;
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
@@ -762,9 +765,10 @@ class ResumeJob {
       for (final ResumeWorkItem item in work) {
         // 🔴 R389(미결 490) — 오늘 만든 재판정 계획은 아직 낼 차례가 안 왔을 뿐이다 — 또 갈음하면 주문이 0 이 된다(멈출 사유가
         //    있으면 아래 플래그가 막는다).
-        //    🆕 R409 — 놓친 계획을 오늘 늦게 세운 것도 같다.
+        //    🆕 R409 — 놓친 계획을 오늘 늦게 세운 것도 같다 · 🆕 R474 — 보수 회차에서는 오늘 제때 세운 것도 같다.
         if (isResumeChildOfDay(item.workId, today) ||
-            _pricedToday(item, today)) {
+            _pricedToday(item, today) ||
+            _keepsTodaysPlan(item, mode, today)) {
           continue;
         }
         final ResumeItemStep step = judgeResumeItem(
@@ -840,6 +844,13 @@ class ResumeJob {
       gapSessions: r.gapTradingDays,
       counts: counts,
       haltReason: halt,
+      keepsTodaysPlan: planned.rows(state: PlannedWorkState.planned).any((
+        PlannedWorkRow w,
+      ) {
+        final ResumeWorkItem? i = _itemOf(w);
+        return i != null &&
+            (_pricedToday(i, today) || _keepsTodaysPlan(i, mode, today));
+      }),
     );
     store.finishRun(id, counts: counts, headline: headline);
     final bool released = !store.flagActive();
@@ -1165,6 +1176,26 @@ class ResumeJob {
   bool _pricedToday(ResumeWorkItem item, TradeDate today) {
     final String? decision = _parentOf(item.workId);
     return decision != null && planPricedOn(_db, decision, today);
+  }
+
+  // 🆕 R474(01 §8 미결 705 ㉮ · 634) — 보수 회차가 접지 않을 계획인가: 오늘 아침 제때 세워 아직 예정인 월말 계획.
+  //
+  // 🔴 다시 계산하지도 않는다 — 아침에 낸 주문의 체결이 아직 원장에 없어 같은 매수를 또 계산한다(R389 · R409 와 같은 까닭).
+  // 🔴 안전 정지를 확인해 푼 달은 접는다 — 확인 화면이 «밀린 월말 계획은 새로 주문하지 않는다»고 말했다(R446 OD4 ⓒ).
+  // 🔵 전제(대사 · 결과 모르는 주문)가 안 되면 멈춤 표시가 주문을 막는다 — 그날 안에 풀리면 그날 나가고, 못 풀면 이튿날 묵은 계획으로 접힌다.
+  bool _keepsTodaysPlan(ResumeWorkItem item, ResumeMode mode, TradeDate today) {
+    if (_advisory ||
+        mode != ResumeMode.conservative ||
+        item.state != PlannedWorkState.planned) {
+      return false;
+    }
+    final String? decision = _parentOf(item.workId);
+    final String? monthEnd = decision == null
+        ? null
+        : monthEndOfDecision(decision);
+    return monthEnd != null &&
+        planMadeOnTime(_db, decision!, today) &&
+        !_releasedAfter(TradeDate(monthEnd));
   }
 
   // 판정 적용 — 전이(같은 상태면 0) + child 결정 행(위임일 때만) + [record](그 까닭) = 한 트랜잭션.
