@@ -15,6 +15,9 @@
 //    🆕 R425(미결 557) 화면에 그릴 이름은 `accountLabel`(`WhatIfAccounts.labels`)로 따로 싣는다 — 별칭은 바뀌지 않는다.
 // 🔴 🆕 R432(미결 577) — «현재 평가»의 B 에는 연금저축에서, A 에는 ISA 에서 노는 돈이 들어 있다(`WhatIfState.beforeDeposit` · 입금 배분만).
 //    계좌마다의 현금을 모르면 옛 뜻(노는 돈 = C)대로 나누고 경고 한 줄로 말한다 — 막지 않는다(그 줄이 있는 한 풀 길이 없다).
+// 🔴 🆕 R477(미결 706 · 112) — 실전을 시작한 해에는 연금 한도 계산에서 빠진 돈(개시 때 연금저축에 있던 돈 · 다른 금융사 연금)을 경고 한 줄로
+//    말한다(`WhatIfState.pensionOpeningThisYear`). 셈 · 배분 · 한도 카드의 숫자는 그대로다. 2단계와 3단계에 다 나오므로 홀로 읽히게 쓴다.
+//    ⏸ 시스템 밖 신고값(미결 112)이 생기면 «다른 금융사 연금에 넣은 돈»을 그 값에 맞춰 고친다.
 // 🔴 계획 id · 계산 시각은 받는다 — 스냅샷 저장·조회·만료 재판정은 E7a2-3 몫이다.
 
 import 'package:decimal/decimal.dart';
@@ -44,6 +47,18 @@ abstract final class DepositPlanTexts {
   static const String pending = '직전 주문 1건이 체결 확인 중이라 수량이 바뀔 수 있습니다.';
   static const String idleCashUnknown =
       '장부만으로는 계좌마다 남은 현금이 얼마인지 알 수 없어, 연금저축과 ISA에 이미 있는 돈은 계산에 넣지 않고 나눴습니다. 입금하기 전에 계좌별 금액을 확인하세요.';
+
+  /// 🆕 R477 — [opening] = 개시 때 연금저축에 있던 돈(글자). 합쳐도 납입한도 안.
+  static String pensionMissing(String opening) =>
+      '${_pensionMissingHead(opening)} 있습니다. 남은 한도는 증권사 앱에서 확인하세요.';
+
+  /// 🆕 R477 — 이번 입금까지 합치면 납입한도를 넘는다(«모두 썼습니다» 옆에서 «남은 한도»를 말하지 않게 따로 둔다).
+  /// 🔴 «넘습니다»가 아니라 «넘을 수 있습니다» — 그 돈을 언제 넣었는지(올해 납입인지) 장부는 모른다.
+  static String pensionMissingOver(String opening) =>
+      '${_pensionMissingHead(opening)} 있어, 실제로는 올해 납입한도를 넘을 수 있습니다. 입금하기 전에 증권사 앱에서 남은 한도를 확인하세요.';
+
+  static String _pensionMissingHead(String opening) =>
+      '연금 한도 계산에는 실전을 시작할 때 연금저축에 있던 $opening과 다른 금융사 연금에 넣은 돈이 빠져';
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
   static const String reasonLink = 'handbook://plan/deposit';
@@ -190,6 +205,7 @@ DepositPlan buildDepositPlan(
   }
 
   final Decimal consumed = s.pensionUsedThisYear + bShare;
+  final Decimal opening = s.pensionOpeningThisYear ?? Decimal.zero;
   return DepositPlan(
     planId: planId,
     computedAt: computedAt,
@@ -242,6 +258,10 @@ DepositPlan buildDepositPlan(
       ...gate.warningLines,
       if (s.accountCash == null) DepositPlanTexts.idleCashUnknown,
       if (quotaBlocksB) DepositPlanTexts.quotaExhausted,
+      if (opening > Decimal.zero)
+        consumed + opening > cfg.pensionAnnualLimit
+            ? DepositPlanTexts.pensionMissingOver(wonText(opening))
+            : DepositPlanTexts.pensionMissing(wonText(opening)),
     ],
     registerBlockedText: gate.registerBlockedText,
   );

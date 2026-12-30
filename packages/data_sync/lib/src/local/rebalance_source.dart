@@ -106,9 +106,11 @@ class SqliteRebalanceSource {
         .lastBefore(judged);
     final SqliteMarketStore market = SqliteMarketStore(_db);
     final String month = day.substring(0, 7);
+    final SqliteDepositLedger deposits = SqliteDepositLedger(_db);
     return whatIfStateFromLedger(
       facts: facts,
-      pensionRows: SqliteDepositLedger(_db).cashRows(cfg.pensionAlias),
+      pensionRows: deposits.cashRows(cfg.pensionAlias),
+      pensionOpeningRows: deposits.liveOpeningRows(cfg.pensionAlias),
       monthIndex: prev == null ? 1 : (prev.$2['month_index']! as int) + 1,
       regimeState: monthEndRegimeAt(_db, day).$1,
       monthlyCloses: <String, List<double>>{

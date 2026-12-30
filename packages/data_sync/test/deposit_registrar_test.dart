@@ -284,7 +284,7 @@ void main() {
               .amount,
           _d(share),
         );
-        // 화면은 840만 원을 빼고 말하고, 다른 금융사에 넣은 돈도 세어야 한다는 말은 없다.
+        // 카드는 840만 원을 뺀 셈을 말한다. 빠졌다는 말은 경고 줄이 한다(R477 · deposit_pension_opening_test.dart).
         expect(
           p.pensionLimit!.annualLimitText,
           '올해 연금 합산 납입한도 1,800만원 가운데 $text을 썼습니다(이번 입금 포함).',

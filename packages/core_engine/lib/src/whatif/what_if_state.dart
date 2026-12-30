@@ -57,6 +57,7 @@ class WhatIfState {
     required this.recovery,
     required this.accounts,
     required this.pensionUsedThisYear,
+    this.pensionOpeningThisYear,
     required this.observedAt,
     required this.source,
     required this.sleeveValues,
@@ -83,6 +84,10 @@ class WhatIfState {
 
   /// 올해 연금 합산 납입 누계(원 · 이번 입금 전).
   final Decimal pensionUsedThisYear;
+
+  /// 🆕 R477(미결 706) — 올해 실전을 시작할 때 연금 계좌에 있던 돈(원). null · 0 = 말할 것이 없다(모의 장부 · 개시한 해가 아님).
+  /// 🔴 글에만 쓴다 — [pensionUsedThisYear] 에 들지 않고(SPEC v2.44 · R85 AA5) 배분도 바꾸지 않는다.
+  final Decimal? pensionOpeningThisYear;
 
   /// 기준 데이터가 만들어진 시각(UTC · `AsOf.observedAt`).
   final DateTime observedAt;
@@ -132,6 +137,7 @@ class WhatIfState {
       recovery: recovery,
       accounts: accounts,
       pensionUsedThisYear: pensionUsedThisYear,
+      pensionOpeningThisYear: pensionOpeningThisYear,
       observedAt: observedAt,
       source: source,
       sleeveValues: <SleeveId, Decimal>{
