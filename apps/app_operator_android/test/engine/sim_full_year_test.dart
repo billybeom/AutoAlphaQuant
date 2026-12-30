@@ -1129,8 +1129,13 @@ void main() {
       expect(day.orders("trade_date > '2027-02-01'"), isEmpty);
 
       // 갈래 둘 — 2월 마지막 사흘 종가가 비었다가 휴일에 되살아남 · 같은 사흘 폰이 꺼짐.
-      // 계획은 03-02 에 서지만 재개가 «신중하게»(세션 3~5)라 그 달 주문은 다음 월말로 넘어간다(R72 J5) — 미결 515.
+      // 재개는 «신중하게»(세션 3~5)지만 03-02 아침 그날 가격으로 막 세운 계획이라 접지 않는다(R474 · 미결 705) = 쉬지 않은 폰과 같은 주문.
       await months(p, kst(2027, 2, 23, 21, 0));
+      final _Phone steady = p.fork();
+      await steady.alarmsUntil(kst(2027, 3, 4, 21, 0));
+      final List<String> march = steady.orders("trade_date > '2027-02-01'");
+      expect(march, isNotEmpty);
+      expect(march, everyElement(startsWith('2027-03-02 ')));
       final _Phone blank = p.fork();
       blank.market.down = (DateTime k, Market x) =>
           x == Market.kr && k.isBefore(DateTime.utc(2027, 2, 28));
@@ -1139,8 +1144,8 @@ void main() {
       for (final _Phone f in <_Phone>[blank, off]) {
         await f.alarmsUntil(kst(2027, 3, 4, 21, 0));
         expect(f.weights().last, startsWith('2027-02-26 3 '));
-        expect(f.work().last, 'MONTHLY_PLAN SUPERSEDED');
-        expect(f.orders("trade_date > '2027-02-01'"), isEmpty);
+        expect(f.work().last, steady.work().last);
+        expect(f.orders("trade_date > '2027-02-01'"), march);
         expect(alerts(f)['2027-03 RESUME_COMPLETED'], 1);
       }
 
