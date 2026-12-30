@@ -27,10 +27,12 @@ import 'what_if_state.dart';
 
 /// 원장 사실 → 미리보기 상태 — [facts] = 보유 현황 장부(현금 포함) · [pensionOutsideText] = 시스템 밖 연금 납입 신고(원 · 글자).
 /// 귀속 · 종가 · 현금 실패 = `MonthEndInputError`(Future 에러 = «계산을 못 했다»).
+/// 🆕 R477 [pensionOpeningRows] = 실전 개시 행(계획의 글에만 쓴다 · 모의 장부 = 빈 목록 — 가상 초기금은 납입이 아니다).
 /// 🆕 R432 [accountCashTexts] = 계좌 별칭 → 그 계좌의 현금(원 · 글자) · null = 모른다 · [potAlias] = POT 이 서는 계좌(그 현금은 이미 A 몫).
 WhatIfState whatIfStateFromLedger({
   required HoldingsOverviewFacts facts,
   required Iterable<LedgerCashRow> pensionRows,
+  Iterable<LedgerCashRow> pensionOpeningRows = const <LedgerCashRow>[],
   required int monthIndex,
   required DirectionState? regimeState,
   required Map<String, List<double>> monthlyCloses,
@@ -52,12 +54,13 @@ WhatIfState whatIfStateFromLedger({
     throw ArgumentError.value(pensionOutsideText, 'pensionOutsideText');
   }
   final String? pension = accounts.pensionAlias;
+  final int year = int.parse(facts.closeDate.yyyyMmDd.substring(0, 4));
   final Decimal used = pension == null
       ? outside
       : pensionUsedInYear(
           pensionRows,
           pensionAlias: pension,
-          year: int.parse(facts.closeDate.yyyyMmDd.substring(0, 4)),
+          year: year,
           declaredOutside: outside,
         );
   final MonthEndState st = monthEndStateFromLedger(
@@ -85,6 +88,15 @@ WhatIfState whatIfStateFromLedger({
     recovery: recovery,
     accounts: accounts,
     pensionUsedThisYear: used,
+    // 누계와 같은 자(그해 · 연금 계좌만)로 잰다 — 누계에는 더하지 않는다.
+    pensionOpeningThisYear: pension == null
+        ? null
+        : pensionUsedInYear(
+            pensionOpeningRows,
+            pensionAlias: pension,
+            year: year,
+            declaredOutside: Decimal.zero,
+          ),
     observedAt: facts.nowUtc.toUtc(),
     source: AsOfSource.localSqlite,
     sleeveValues: accountingSleeveValuesOf(st),
