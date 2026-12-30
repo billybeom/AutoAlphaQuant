@@ -223,49 +223,35 @@ List<ReconDiff> reconcileAccount({
   final Map<String, LedgerOrderFill> byNo = <String, LedgerOrderFill>{
     for (final LedgerOrderFill f in fills) f.brokerOrderNo: f,
   };
-  final Set<String> seen = <String>{};
-  final List<DailyFillRow> originals =
-      rows.where((DailyFillRow r) => !r.isCancelRow).toList()..sort(
-        (DailyFillRow a, DailyFillRow b) =>
-            a.brokerOrderNo.compareTo(b.brokerOrderNo),
-      );
-  for (final DailyFillRow r in originals) {
-    final String no = r.brokerOrderNo;
-    if (!seen.add(no)) {
-      throw StateError('체결조회에 같은 원주문 행이 둘이다: $no');
+  // 🆕 R479(01 §8 미결 637) — 같은 번호의 줄이 둘이어도 던지지 않는다(전에는 다른 계좌까지 견주지 못했다): 하나라도 장부와 다르면 어긋남 한 건.
+  final Map<String, List<int>> brokerCums = <String, List<int>>{};
+  for (final DailyFillRow r in rows) {
+    if (!r.isCancelRow) {
+      (brokerCums[r.brokerOrderNo] ??= <int>[]).add(r.cumFilledQty);
     }
+  }
+  for (final String no in brokerCums.keys.toList()..sort()) {
     final LedgerOrderFill? f = byNo[no];
-    if (f == null) {
-      if (r.cumFilledQty > 0) {
-        out.add(
-          ReconDiff(
-            account: account,
-            kind: ReconKind.unknownOrder,
-            key: no,
-            ledger: 0,
-            broker: r.cumFilledQty,
-          ),
-        );
-      }
-      continue;
-    }
-    if (f.filledQty != r.cumFilledQty) {
-      out.add(
-        ReconDiff(
-          account: account,
-          kind: ReconKind.fillCount,
-          key: no,
-          ledger: f.filledQty,
-          broker: r.cumFilledQty,
-        ),
-      );
-    }
+    final int ledger = f?.filledQty ?? 0;
+    final List<int> differing =
+        brokerCums[no]!.where((int cum) => cum != ledger).toList()..sort();
+    // 줄 차례가 바뀌어도 같은 값을 고른다 — 재확인 앞뒤가 같은 어긋남이어야 막는다.
+    if (differing.isEmpty || (f == null && differing.last < 0)) continue;
+    out.add(
+      ReconDiff(
+        account: account,
+        kind: f == null ? ReconKind.unknownOrder : ReconKind.fillCount,
+        key: no,
+        ledger: ledger,
+        broker: differing.last,
+      ),
+    );
   }
   final List<LedgerOrderFill> ledgerOnly =
       fills
           .where(
             (LedgerOrderFill f) =>
-                f.filledQty > 0 && !seen.contains(f.brokerOrderNo),
+                f.filledQty > 0 && !brokerCums.containsKey(f.brokerOrderNo),
           )
           .toList()
         ..sort(

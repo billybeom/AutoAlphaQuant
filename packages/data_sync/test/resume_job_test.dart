@@ -1407,6 +1407,114 @@ void main() {
       expect(r.alerts, isEmpty);
     });
 
+    // 🆕 R479(01 §8 미결 637) — 전에는 그 줄이 바뀌지 않는 한 07:05 · 09:10 · 15:45 가 날마다 여기서 던져 주문이 0이었다.
+    group('🔴 R479 지난 날 체결 줄 하나가 이상해도 재개는 끝까지 돈다(미결 637)', () {
+      tearDown(() => clockAt = null);
+
+      const TradeDate next = TradeDate('2026-11-16'); // 다음 거래일(월)
+
+      // 이틀 전 주문의 줄이 이상하다 · 어제 주문은 멀쩡하다.
+      Future<void> odd() async {
+        await lastSuccess(d1.yyyyMmDd);
+        sent(d0, '1', filled: 9); // 3주를 냈는데 9주 체결이라고 온다.
+        sent(d1, '2');
+      }
+
+      Future<Set<String>> wake(TradeDate day, int hour) async {
+        clockAt = DateTime.parse('${day.yyyyMmDd}T00:00:00Z')
+            .add(Duration(hours: hour - 9));
+        final Set<String> alerts = (await job().run(day)).alerts;
+        await SqliteAlertSink(
+          db,
+          clock: _Clock(),
+        ).emit(kResumeAlertSource, alerts);
+        return alerts;
+      }
+
+      String? why(String odno) =>
+          db.select(
+                'SELECT error_message FROM order_intents WHERE intent_id = ?',
+                <Object?>['i$odno'],
+              ).single['error_message']
+              as String?;
+
+      test('그 주문만 결과 모름(까닭을 적는다) · 다음 날 주문은 마저 마감한다', () async {
+        await odd();
+        expect(await wake(_today, 9), <String>{AlertCodes.orderOutcomeUnknown});
+        expect((status('1'), status('2')), ('UNKNOWN', 'FILLED'));
+        expect(why('1'), startsWith('FILL_ROW_INVALID: '));
+        expect((held(), count('executions')), (3, 1));
+      });
+
+      test('🔴 알림은 한 번 — 줄이 그대로면 뒤의 회차 · 다음 날은 조용하고 닫지도 않는다', () async {
+        await odd();
+        await wake(_today, 9);
+        for (final (TradeDate day, int hour) in <(TradeDate, int)>[
+          (_today, 10),
+          (_today, 16),
+          (next, 7),
+          (next, 9),
+          (next, 16),
+        ]) {
+          expect(
+            await wake(day, hour),
+            isNot(contains(AlertCodes.orderOutcomeUnknown)),
+            reason: '${day.yyyyMmDd} $hour시',
+          );
+        }
+        expect(status('1'), 'UNKNOWN');
+        expect(count('executions'), 1);
+      });
+
+      test('15:45 마감이 이미 말했으면 다음 날 아침 재개는 다시 말하지 않는다', () async {
+        await odd();
+        clockAt = DateTime.utc(2026, 11, 12, 6, 45);
+        await runFillSync(
+          ledger: ledger,
+          brokers: brokers,
+          tradeDate: d0,
+          nowUtc: clockAt!,
+          dayEnd: true,
+          costs: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
+          keepOpenOnFailure: true,
+        );
+        expect(status('1'), 'UNKNOWN');
+        clockAt = clockAt!.add(const Duration(seconds: 2));
+        await SqliteAlertSink(db, clock: _Clock()).emit(
+          'live-auto-kr_order_close',
+          <String>{AlertCodes.orderOutcomeUnknown},
+        );
+        expect(await wake(_today, 7), isEmpty);
+        expect(status('2'), 'FILLED');
+      });
+
+      test('줄이 바로잡히면 그 회차가 적고 끝낸다', () async {
+        await odd();
+        await wake(_today, 9);
+        broker.fills[d0.yyyyMmDd] = <DailyFillRow>[row(d0, '1', filled: 3)];
+        expect(await wake(_today, 10), isEmpty);
+        expect((status('1'), held()), ('FILLED', 6));
+      });
+
+      test('조회에 없던 주문의 줄이 이상한 꼴로 나왔다 = 까닭을 바꿔 적고 한 번 더 말한다 · 닫지 않는다', () async {
+        await lastSuccess(d1.yyyyMmDd);
+        sent(d1, '1', filled: null);
+        await wake(_today, 9); // 조회에 없다 → 놓침 1
+        expect(status('1'), 'UNKNOWN');
+        broker.fills[d1.yyyyMmDd] = <DailyFillRow>[
+          row(d1, '1', filled: 3),
+          row(d1, '1', filled: 3),
+        ];
+        expect(await wake(_today, 10), <String>{
+          AlertCodes.orderOutcomeUnknown,
+        });
+        expect(why('1'), startsWith('FILL_ROW_INVALID: '));
+        await wake(_today, 11);
+        expect(status('1'), 'UNKNOWN');
+        expect(count('executions'), 0);
+      });
+    });
+
     test('마감 알림은 재개 회차 알림에 얹힌다(회차 알림을 지우지 않는다)', () async {
       await lastSuccess(d0.yyyyMmDd);
       sent(d1, '1', filled: null);
@@ -2108,6 +2216,62 @@ void main() {
         expect(count('trading_block WHERE cleared_at IS NULL'), 0);
       },
     );
+
+    // 🆕 R479(01 §8 미결 708) — 저녁 평가를 놓친 다음 날, 증권사가 접수한 바로 그 순간 앱이 죽었다가 다시 켜졌다.
+    group('🔴 R479 재개의 대사는 오늘 접수 도중 끊긴 주문부터 잇는다(미결 708)', () {
+      const Duration back = Duration(minutes: 40); // 09:40
+      List<Object?> blocks() => <Object?>[
+        for (final Row r in db.select(
+          'SELECT flag_id FROM trading_block WHERE cleared_at IS NULL ORDER BY flag_id',
+        ))
+          r['flag_id'],
+      ];
+
+      test('🔴 산 주문이다 = 연결하고 체결까지 적은 뒤 견준다(거짓 불일치 0 · 재개가 풀린다)', () async {
+        await lastSuccess('2026-11-11'); // 갭 1
+        intent('t', 'SUBMITTING', day: _today);
+        filledAtBroker('9', day: _today);
+        final ResumeJobReport r = await later(back);
+        expect((state('t').$1, count('executions')), ('FILLED', 1));
+        expect(blocks(), isEmpty);
+        expect((r.haltReason, r.flagReleased), (null, true));
+        expect(r.alerts, isNot(contains(AlertCodes.orderOutcomeUnknown)));
+        expect(broker.submitCount, 0);
+      });
+
+      test('🔴 진짜 불일치는 지금처럼 멈춘다 — 산 것이 보유에 있는데 맞는 줄이 없다', () async {
+        await lastSuccess('2026-11-11');
+        intent('t', 'SUBMITTING', day: _today);
+        broker.holdings['0085P0'] = 3;
+        final ResumeJobReport r = await later(back);
+        expect(state('t').$1, 'UNKNOWN');
+        expect(blocks(), contains('RECON_MISMATCH'));
+        expect(r.flagReleased, isFalse);
+        expect(r.alerts, contains(AlertCodes.orderOutcomeUnknown));
+      });
+
+      test('🔴 이 주문과 상관없는 다른 종목의 불일치도 그대로 멈춘다', () async {
+        await lastSuccess('2026-11-11');
+        intent('t', 'SUBMITTING', day: _today);
+        filledAtBroker('9', day: _today);
+        broker.holdings['411060'] = 7;
+        await later(back);
+        expect(state('t').$1, 'FILLED');
+        expect(blocks(), contains('RECON_MISMATCH'));
+      });
+
+      test('접수되지 않았다 = 결과 모름으로 두고 말한다 · 그날은 닫지 않는다(또 내지 않는다)', () async {
+        await lastSuccess('2026-11-11');
+        intent('t', 'SUBMITTING', day: _today);
+        final ResumeJobReport r = await later(back);
+        expect(state('t').$1, 'UNKNOWN');
+        expect(blocks(), <Object?>['RESUME_INCOMPLETE']);
+        expect(r.alerts, contains(AlertCodes.orderOutcomeUnknown));
+        await later(back + kUnknownMissGap * 2);
+        expect(state('t').$1, 'UNKNOWN');
+        expect(broker.submitCount, 0);
+      });
+    });
 
     test('🔴 오늘 의도는 건드리지 않는다(지금 돌고 있는 배치일 수 있다)', () async {
       intent('r', 'RESERVED', day: _today);

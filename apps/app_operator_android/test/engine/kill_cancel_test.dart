@@ -348,7 +348,19 @@ void main() {
       final KillFollowUpReport twice = (await followUp(
         (RunMode _) => <String, OrderBroker>{'pension': broker},
       )(ready()))!;
-      expect(twice.fillError, isStateError);
+      // 🆕 R479 — 겹친 줄은 던지지 않는다: 그 주문만 열린 채로 두고 보고한다.
+      expect(twice.fillError, isNull);
+      expect(twice.fills!.unreadable.single.intentId, b);
+      expect(status(b), 'SUBMITTED');
+      // 진짜로 던지는 것(적어 둔 누적의 꼴이 깨졌다)도 여기서 멈춘다.
+      live.execute(
+        "UPDATE broker_orders SET raw_response = '{}' WHERE intent_id = ?",
+        <Object?>[b],
+      );
+      final KillFollowUpReport broken = (await followUp(
+        (RunMode _) => <String, OrderBroker>{'pension': broker},
+      )(ready()))!;
+      expect(broken.fillError, isStateError);
       expect(status(b), 'SUBMITTED');
     });
 

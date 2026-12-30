@@ -904,38 +904,37 @@ void main() {
       },
     );
 
-    test(
-      '매도로 0주 = 포지션 행을 지운다 · 보유를 넘는 매도는 StateError + 롤백(아무것도 안 쓴다)',
-      () async {
-        db.execute(
-          'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
-          "VALUES ('KR', '133690', 'P0S_B', 2, 170000, '2026-10-01', 't')",
-        );
-        final FakeOrderBroker broker = FakeOrderBroker();
-        final OrderIntentDraft sell = _draft(
-          side: OrderSide.sell,
-          logical: 'BAND-B-2026-10-30',
-        );
-        await executeIntent(sell, _ok, ctx(broker));
-        broker.fills['2026-11-02'] = <DailyFillRow>[
-          fill(5, '870900', side: OrderSide.sell),
-        ];
-        await expectLater(sync(broker, dayEnd: false), throwsStateError);
-        expect(db.select('SELECT 1 FROM executions'), isEmpty);
-        expect(brokerOrder()['filled_qty'], 0);
-        expect(
-          intentRow(db, intentIdFor(sell.idempotencyKey))['status'],
-          'SUBMITTED',
-        );
-        expect(positions().single['quantity'], 2);
-        expect(db.autocommit, isTrue);
+    test('매도로 0주 = 포지션 행을 지운다 · 보유를 넘는 매도는 롤백(아무것도 안 쓴다) · 🆕 R479 그 주문만 «읽을 수 없음»', () async {
+      db.execute(
+        'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+        "VALUES ('KR', '133690', 'P0S_B', 2, 170000, '2026-10-01', 't')",
+      );
+      final FakeOrderBroker broker = FakeOrderBroker();
+      final OrderIntentDraft sell = _draft(
+        side: OrderSide.sell,
+        logical: 'BAND-B-2026-10-30',
+      );
+      await executeIntent(sell, _ok, ctx(broker));
+      broker.fills['2026-11-02'] = <DailyFillRow>[
+        fill(5, '870900', side: OrderSide.sell),
+      ];
+      final FillSyncReport over = await sync(broker, dayEnd: false);
+      expect(over.unreadable.single.symbol, '133690');
+      expect(over.applied, isEmpty);
+      expect(db.select('SELECT 1 FROM executions'), isEmpty);
+      expect(brokerOrder()['filled_qty'], 0);
+      expect(
+        intentRow(db, intentIdFor(sell.idempotencyKey))['status'],
+        'SUBMITTED',
+      );
+      expect(positions().single['quantity'], 2);
+      expect(db.autocommit, isTrue);
 
-        db.execute("UPDATE positions SET quantity = 5 WHERE symbol = '133690'");
-        final FillSyncReport r = await sync(broker, dayEnd: false);
-        expect(r.applied.single.status, IntentStatus.filled);
-        expect(positions(), isEmpty);
-      },
-    );
+      db.execute("UPDATE positions SET quantity = 5 WHERE symbol = '133690'");
+      final FillSyncReport r = await sync(broker, dayEnd: false);
+      expect(r.applied.single.status, IntentStatus.filled);
+      expect(positions(), isEmpty);
+    });
 
     test('일 마감 조회 실패 = UNKNOWN(DAY_END_UNAVAILABLE) · 열린 의도가 아니면 markUnresolved 는 StateError', () async {
       final FakeOrderBroker broker = FakeOrderBroker();

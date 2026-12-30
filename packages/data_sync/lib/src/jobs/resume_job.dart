@@ -494,9 +494,28 @@ class ResumeJob {
       await planned.settle(d);
     }
     return <String>{
-      if (r.kept.isNotEmpty || r.unavailableAccounts.isNotEmpty)
+      if (r.kept.isNotEmpty ||
+          r.unavailableAccounts.isNotEmpty ||
+          r.unreadable.any(_outcomeUntold))
         AlertCodes.orderOutcomeUnknown,
     };
+  }
+
+  // 🆕 R479(01 §8 미결 637) — [i] 가 지금 까닭으로 «결과 모름»이 된 뒤 주문 결과 알림이 나간 적이 없나(낸 곳 무관 — 15:45 마감도 말한다).
+  // 줄이 바뀌지 않는 한 조치도 그대로라 날마다 울리지 않는다 · 까닭이 바뀌면(그때 `updated_at` 을 새로 적는다) 한 번 더 말한다.
+  bool _outcomeUntold(OpenIntent i) {
+    DateTime at(Object? iso) => DateTime.parse(iso! as String);
+    final DateTime since = at(
+      _db.select(
+        'SELECT updated_at FROM order_intents WHERE intent_id = ?',
+        <Object?>[i.intentId],
+      ).single['updated_at'],
+    );
+    return !_db
+        .select('SELECT raised_at FROM alert_event WHERE code = ?', <Object?>[
+          AlertCodes.orderOutcomeUnknown,
+        ])
+        .any((Row r) => !at(r['raised_at']).isBefore(since));
   }
 
   // 🆕 R409(01 §8 미결 502 · 13 §8 R409) — 계획 날(월말 다음 세션) 하루를 통째로 놓쳤거나 그날 계획이 끝내 실패해 이번 달 계획이
@@ -698,9 +717,11 @@ class ResumeJob {
     if (due(ResumePhase.r2)) commit(ResumePhase.r2);
     // R3 · R4 — 대사 · UNKNOWN 해소(simInternal = 자동 충족 · 실패해도 단계는 끝난다).
     // 🆕 R408(01 §8 미결 501) — 15:45 회차는 이 대사부터 돈다: 오늘 아침 체결을 먼저 적고 견준다(장중 동기화).
+    bool cutToday = false;
     if (due(ResumePhase.r3)) {
       if (!_sim) {
         try {
+          cutToday = (await _ledger.submittingOn(today)).isNotEmpty;
           await runReconciliation(
             ledger: _ledger,
             brokers: _brokers,
@@ -717,6 +738,9 @@ class ResumeJob {
               today: today,
               nowUtc: _clock.nowUtc,
               costs: _fillCosts,
+              // 🆕 R479(01 §8 미결 708) — 오늘 접수되는 순간 앱이 죽어 남은 주문도 잇는다. 🔴 재개는 배치 앞에서만 돈다(깨어남은 한 줄) —
+              //    지금 보내는 중인 주문이 아니다.
+              interrupted: true,
             ),
           );
         } on Object {
@@ -739,6 +763,12 @@ class ResumeJob {
       }
       commit(ResumePhase.r4);
     }
+    // 🆕 R479 — 끊긴 주문을 잇지 못했으면 이 회차가 말한다: 이제 «접수 도중»이 아니라 그냥 결과 모름이라 내일 재개에게는 보이지 않는다.
+    final bool unsureToday =
+        cutToday &&
+        (await _ledger.unknownIntents()).any(
+          (UnknownIntent i) => i.tradeDate == today,
+        );
     // R5 — 수집은 정기 잡이 증분으로 메운다 · 🆕 E14d2b(R77 S1) 소급 불가 `equity_snapshot` 공백 기록.
     if (due(ResumePhase.r5)) {
       _recordUnrecoverable(id, today);
@@ -867,7 +897,10 @@ class ResumeJob {
       haltReason: halt,
       flagReleased: released,
       reevaluationFailures: failures,
-      alerts: _bundleOf(store, id, flagReleased: released),
+      alerts: <String>{
+        ..._bundleOf(store, id, flagReleased: released),
+        if (unsureToday) AlertCodes.orderOutcomeUnknown,
+      },
     );
   }
 

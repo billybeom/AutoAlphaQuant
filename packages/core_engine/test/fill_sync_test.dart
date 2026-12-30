@@ -163,20 +163,34 @@ void main() {
       expect(withCancel.single.status, IntentStatus.filled);
     });
 
-    test('누적이 주문 수량을 넘거나 원주문 행이 둘이면 StateError', () {
-      expect(
-        () => _one(_row(cum: 6, amount: '1045080', remaining: 0)),
-        throwsStateError,
-      );
-      expect(
-        () => reconcileFills(
-          intents: <OpenIntent>[_open()],
-          rows: <DailyFillRow>[_row(), _row()],
-          recorded: const <String, RecordedFill>{},
-          dayEnd: true,
-        ),
-        throwsStateError,
-      );
+    test('🆕 R479 — 누적이 주문 수량을 넘거나 원주문 행이 둘이면 «읽을 수 없음»(마감 = UNKNOWN · 장중 = 상태 그대로 · 쓸 것 없음)', () {
+      for (final (List<DailyFillRow> rows, String why)
+          in <(List<DailyFillRow>, String)>[
+            (
+              <DailyFillRow>[_row(cum: 6, amount: '1045080', remaining: 0)],
+              '누적 체결 6주가 주문 5주를 넘는다',
+            ),
+            (<DailyFillRow>[_row(), _row()], '같은 주문번호의 줄이 2개다'),
+          ]) {
+        for (final bool dayEnd in <bool>[true, false]) {
+          final FillVerdict v = reconcileFills(
+            intents: <OpenIntent>[_open()],
+            rows: rows,
+            recorded: const <String, RecordedFill>{},
+            dayEnd: dayEnd,
+          ).single;
+          expect((v.unreadable, v.row), (true, null));
+          expect(v.deltas, isEmpty);
+          expect(
+            v.status,
+            dayEnd ? IntentStatus.unknown : IntentStatus.submitted,
+          );
+          expect(v.changed, dayEnd);
+          expect(v.message, 'FILL_ROW_INVALID: $why(2026-11-02:0000000001)');
+        }
+      }
+      // «조회에 없다»는 읽을 수 없는 것이 아니다.
+      expect(_one(null).unreadable, isFalse);
     });
   });
 
@@ -404,7 +418,7 @@ void main() {
       expect(ledger.records.values.single.status, IntentStatus.unknown);
     });
 
-    test('매도가 보유를 넘으면 StateError(원장이 틀렸다 — 쓰지 않는다)', () async {
+    test('매도가 보유를 넘으면 쓰지 않는다(원장이 틀렸다) — 🆕 R479 장중에는 열린 채로 두고 보고한다', () async {
       final FakeOrderLedger ledger = ledgerOf();
       final FakeOrderBroker broker = FakeOrderBroker();
       await executeIntent(
@@ -421,12 +435,198 @@ void main() {
           side: OrderSide.sell,
         ),
       ];
-      await expectLater(
-        sync(ledger, <String, OrderBroker>{'pension': broker}, dayEnd: false),
-        throwsStateError,
-      );
+      final FillSyncReport r = await sync(ledger, <String, OrderBroker>{
+        'pension': broker,
+      }, dayEnd: false);
+      expect(r.unreadable, hasLength(1));
+      expect(r.applied, isEmpty);
+      expect(r.unresolved, isEmpty);
       expect(ledger.executions, isEmpty);
       expect(ledger.records.values.single.status, IntentStatus.submitted);
+    });
+  });
+
+  // 🆕 R479(01 §8 미결 637) — 앞뒤가 안 맞는 체결 줄 하나는 그 주문만 «결과 모름»으로 만든다. 전에는 거기서 던져 뒤의 주문 · 계좌를 적지 못했다.
+  group('🔴 R479 이상한 체결 줄은 그 주문에만 머문다(미결 637)', () {
+    late FakeOrderLedger ledger;
+    late FakeOrderBroker isa;
+    late FakeOrderBroker pension;
+    const String dayKey = '2026-11-02';
+    const String isaNo = '0000000101';
+
+    // 계좌 둘 · 주문 셋 — ISA 하나(차례가 먼저다) · 연금 둘. 이상한 줄은 ISA 의 것과 연금의 첫 주문 것이다.
+    setUp(() async {
+      ledger = ledgerOf();
+      // 주문번호는 계좌가 달라도 겹치지 않는다(원장의 기본 키).
+      isa = FakeOrderBroker(
+        script: <FakeSubmitStep>[const FakeAccept(odno: isaNo)],
+      );
+      pension = FakeOrderBroker();
+      await executeIntent(
+        draftOf(
+          account: 'isa',
+          strategyId: P0sStrategyIds.pot,
+          logical: 'POT-1',
+          symbol: '069500',
+        ),
+        portfolioOk(),
+        ctxOf(ledger, isa),
+      );
+      await executeIntent(draftOf(), portfolioOk(), ctxOf(ledger, pension));
+      await executeIntent(
+        draftOf(
+          strategyId: P0sStrategyIds.sleeveC,
+          logical: 'C-REBAL-2026-10-30',
+          symbol: '0085P0',
+        ),
+        portfolioOk(),
+        ctxOf(ledger, pension),
+      );
+      expect(ledger.records, hasLength(3));
+    });
+
+    FakeIntentRecord of(String symbol) => ledger.records.values.singleWhere(
+      (FakeIntentRecord r) => r.row.symbol == symbol,
+    );
+
+    Future<FillSyncReport> sync({required bool dayEnd}) => runFillSync(
+      ledger: ledger,
+      brokers: <String, OrderBroker>{'isa': isa, 'pension': pension},
+      tradeDate: _day,
+      nowUtc: dayEnd ? _afterClose : _intraday,
+      dayEnd: dayEnd,
+      costs: _rates,
+      keepOpenOnFailure: true,
+    );
+
+    DailyFillRow full({String odno = '0000000001'}) =>
+        _row(odno: odno, cum: 5, amount: '870900', remaining: 0);
+
+    for (final (String name, List<DailyFillRow> Function(String) odd)
+        in <(String, List<DailyFillRow> Function(String))>[
+          (
+            '누적이 주문 수량을 넘는다',
+            (String no) => <DailyFillRow>[
+              _row(odno: no, cum: 6, amount: '1045080', remaining: 0),
+            ],
+          ),
+          (
+            '원주문 줄이 둘이다',
+            (String no) => <DailyFillRow>[full(odno: no), full(odno: no)],
+          ),
+          (
+            '원주문 줄 둘의 값이 다르다',
+            (String no) => <DailyFillRow>[
+              _row(odno: no, cum: 2, amount: '348360', remaining: 3),
+              _row(odno: no, cum: 3, amount: '522540', remaining: 2),
+            ],
+          ),
+          ('누적이 음수다', (String no) => <DailyFillRow>[_row(odno: no, cum: -1)]),
+          (
+            '수량은 늘었는데 금액이 0이다',
+            (String no) => <DailyFillRow>[_row(odno: no, cum: 5, remaining: 0)],
+          ),
+        ]) {
+      test('$name — 다른 주문 · 다른 계좌는 그대로 적는다(장중 = 열린 채 · 마감 = 결과 모름)', () async {
+        isa.fills[dayKey] = odd(isaNo);
+        pension.fills[dayKey] = <DailyFillRow>[
+          ...odd('0000000001'),
+          full(odno: '0000000002'),
+        ];
+
+        final FillSyncReport open = await sync(dayEnd: false);
+        expect(open.unreadable, hasLength(2));
+        expect(open.unresolved, isEmpty);
+        expect(of('0085P0').status, IntentStatus.filled);
+        expect(of('069500').status, IntentStatus.submitted);
+        expect(of('133690').status, IntentStatus.submitted);
+
+        final FillSyncReport close = await sync(dayEnd: true);
+        expect(of('069500').status, IntentStatus.unknown);
+        expect(of('133690').status, IntentStatus.unknown);
+        expect(of('133690').errorMessage, startsWith('FILL_ROW_INVALID: '));
+        expect(close.unresolved, hasLength(2));
+        expect(close.unreadable, hasLength(2));
+        // 🔴 실효가 아니다 — 이월(다음 날 다시 사기)이 없다.
+        expect(close.expired, isEmpty);
+        expect(await ledger.expiredIntents(_day), isEmpty);
+        expect(ledger.executions, hasLength(1));
+        expect(ledger.positions, <(String, String), int>{
+          (P0sStrategyIds.sleeveC, '0085P0'): 5,
+        });
+      });
+    }
+
+    test('🔴 이미 적은 누적보다 줄었다 — 낮은 누적으로 덮어써 산 몫까지 다시 사지 않는다', () async {
+      pension.fills[dayKey] = <DailyFillRow>[
+        _row(cum: 3, amount: '522540', remaining: 2),
+        full(odno: '0000000002'),
+      ];
+      isa.fills[dayKey] = <DailyFillRow>[full(odno: isaNo)];
+      await sync(dayEnd: false);
+      expect(of('133690').status, IntentStatus.partial);
+
+      pension.fills[dayKey] = <DailyFillRow>[
+        _row(cum: 1, amount: '174180', remaining: 4),
+        full(odno: '0000000002'),
+      ];
+      final FillSyncReport close = await sync(dayEnd: true);
+      expect(of('133690').status, IntentStatus.unknown);
+      expect(close.unresolved.single.$1.symbol, '133690');
+      expect(await ledger.expiredIntents(_day), isEmpty);
+      expect(ledger.recordedFills['$dayKey:0000000001']!.quantity, 3);
+      expect(ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 3);
+    });
+
+    test('줄이 바로잡히면 그대로 적는다 · 우리 주문이 아닌 번호의 겹친 줄은 보지 않는다', () async {
+      isa.fills[dayKey] = <DailyFillRow>[full(odno: isaNo), full(odno: isaNo)];
+      pension.fills[dayKey] = <DailyFillRow>[
+        full(),
+        full(odno: '0000000002'),
+        _row(odno: '0000000099'),
+        _row(odno: '0000000099'),
+      ];
+      await sync(dayEnd: false);
+      expect(of('133690').status, IntentStatus.filled);
+      expect(of('0085P0').status, IntentStatus.filled);
+      expect(of('069500').status, IntentStatus.submitted);
+
+      isa.fills[dayKey] = <DailyFillRow>[full(odno: isaNo)];
+      final FillSyncReport close = await sync(dayEnd: true);
+      expect(of('069500').status, IntentStatus.filled);
+      expect(close.unresolved, isEmpty);
+      expect(ledger.executions, hasLength(3));
+    });
+
+    test('매도가 장부 보유를 넘는다 — 적지 않고 그 주문만 결과 모름 · 다른 주문은 적는다', () async {
+      await executeIntent(
+        draftOf(side: OrderSide.sell, quantity: 2, logical: 'B-SELL'),
+        portfolioOk(),
+        ctxOf(ledger, pension),
+      );
+      final FakeIntentRecord sell = ledger.records.values.last;
+      expect(sell.row.side, OrderSide.sell);
+      isa.fills[dayKey] = <DailyFillRow>[full(odno: isaNo)];
+      pension.fills[dayKey] = <DailyFillRow>[
+        _row(), // 사지 못했다 = 장부 보유 0.
+        full(odno: '0000000002'),
+        _row(
+          odno: '0000000003',
+          cum: 2,
+          amount: '344900',
+          remaining: 0,
+          qty: 2,
+          side: OrderSide.sell,
+        ),
+      ];
+      await sync(dayEnd: false);
+      expect(sell.status, IntentStatus.submitted);
+      await sync(dayEnd: true);
+      expect(sell.status, IntentStatus.unknown);
+      expect(sell.errorMessage, startsWith('FILL_NOT_APPLIED: '));
+      expect(of('0085P0').status, IntentStatus.filled);
+      expect(of('069500').status, IntentStatus.filled);
+      expect(ledger.executions, hasLength(2));
     });
   });
 

@@ -301,8 +301,38 @@ void main() {
       await missing();
       broker.fills['2026-11-02'] = <DailyFillRow>[row(cum: 6)];
       final MissingOrderReport r = await ask(_kst(_d2, 7, 5));
-      expect(r.kept, hasLength(1));
+      expect(r.unreadable, hasLength(1));
+      expect(<OpenIntent>[...r.kept, ...r.waiting], isEmpty);
       expect(rec().status, IntentStatus.unknown);
+      expect(rec().errorMessage, startsWith('FILL_ROW_INVALID: '));
+      expect(ledger.executions, isEmpty);
+    });
+
+    test('🔴 🆕 R479 읽을 수 없는 줄은 «조회에 없다»가 아니다 — 보유가 장부와 같아도 닫지 않는다 · 까닭은 바뀐 때만 새로 적는다', () async {
+      await missing();
+      broker.fills['2026-11-02'] = <DailyFillRow>[row(cum: 5), row(cum: 5)];
+      for (final (int h, int m) in <(int, int)>[(7, 5), (9, 10), (15, 45)]) {
+        final MissingOrderReport r = await ask(_kst(_d2, h, m));
+        expect(r.unreadable, hasLength(1), reason: '$h:$m');
+      }
+      expect((await ask(_kst(_d3, 9, 10), today: _d3)).closed, isEmpty);
+      expect(rec().status, IntentStatus.unknown);
+      expect(
+        ledger.calls.where((String c) => c == 'noteUnknownMiss'),
+        hasLength(1),
+      );
+      expect(await ledger.expiredIntents(_d1), isEmpty);
+    });
+
+    test('🆕 R479 매도가 장부 보유를 넘는다 = 적지도 닫지도 않는다', () async {
+      await missing(side: OrderSide.sell);
+      broker.fills['2026-11-02'] = <DailyFillRow>[
+        row(cum: 5, side: OrderSide.sell),
+      ];
+      final MissingOrderReport r = await ask(_kst(_d2, 7, 5));
+      expect(r.unreadable, hasLength(1));
+      expect(rec().status, IntentStatus.unknown);
+      expect(rec().errorMessage, startsWith('FILL_NOT_APPLIED: '));
       expect(ledger.executions, isEmpty);
     });
   });

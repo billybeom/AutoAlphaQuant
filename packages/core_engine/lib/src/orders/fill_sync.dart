@@ -7,6 +7,8 @@
 // 🔴 일 마감 조회가 실패하면 이월하지 않는다 — 열린 채로 두고 다음 회차가 다시 묻는다(04 §3-1 ③ ⑥ · 🆕 R397 = 잡은 늘
 //    `keepOpenOnFailure` 로 부른다). 접수했는데 조회에 원주문 행이 없으면 UNKNOWN 이다(조용히 넘기지 않는다 · 🆕 R410 = 다음 날부터
 //    `resolveMissingOrders` 가 다시 묻고 끝낸다).
+// 🔴 🆕 R479(01 §8 미결 637) — 앞뒤가 안 맞는 줄 하나(누적 > 주문 · 같은 번호의 줄 둘 · 누적이 줄었다 …)는 **그 주문만** 결과 모름이다.
+//    장중 = 열린 채(다음 조회가 다시 본다) · 마감 = UNKNOWN + 까닭. 나머지 주문 · 계좌는 그대로 적는다. 추정해 고치지 않는다.
 // 🔵 이월(다음 날 의도) · UNKNOWN 해소는 E10e2 몫이다 — 여기는 실효 목록을 돌려줄 뿐이다.
 
 import 'package:decimal/decimal.dart';
@@ -97,12 +99,13 @@ class FillVerdict {
     required this.status,
     required this.expiredQty,
     required this.message,
+    this.unreadable = false,
   });
 
   /// 의도.
   final OpenIntent intent;
 
-  /// 원주문 행(없으면 null — [status] = UNKNOWN).
+  /// 원주문 행(없거나 읽을 수 없으면 null — 원장에 적을 것이 없다).
   final DailyFillRow? row;
 
   /// 새 체결 행.
@@ -117,31 +120,53 @@ class FillVerdict {
   /// 사유(EXPIRED · CANCELLED · UNKNOWN).
   final String? message;
 
+  /// 🆕 R479 — 줄은 있는데 앞뒤가 안 맞는다(까닭 = [message]). 🔴 «조회에 없다»와 다르다 — 증권사가 아는 주문이라 «접수 안 됨»으로 닫지 않는다.
+  final bool unreadable;
+
   /// 원장에 쓸 것이 있는가.
   bool get changed => deltas.isNotEmpty || status != intent.status;
 }
 
+/// 🆕 R479 — 앞뒤가 안 맞는 체결 줄의 사유 접두.
+const String kFillRowInvalidPrefix = 'FILL_ROW_INVALID: ';
+
+/// 🆕 R479 — 줄은 읽었는데 장부에 적을 수 없었다(매도가 장부 보유를 넘는다)의 사유 접두.
+const String kFillNotAppliedPrefix = 'FILL_NOT_APPLIED: ';
+
+// 🆕 R479 — [found](그 주문번호의 원주문 줄 · 하나 이상)를 판정에 쓸 수 없는 까닭(쓸 수 있으면 null).
+String? _oddRowOf(
+  OpenIntent it,
+  List<DailyFillRow> found,
+  RecordedFill? before,
+) {
+  final int cum = found.first.cumFilledQty;
+  if (found.length > 1) return '같은 주문번호의 줄이 ${found.length}개다';
+  if (cum > it.quantity) return '누적 체결 $cum주가 주문 ${it.quantity}주를 넘는다';
+  // 🔴 낮은 누적을 그대로 적으면 남은 수량이 커져 다음 날 이월이 이미 산 몫까지 또 산다.
+  if (before != null && cum < before.quantity) {
+    return '누적 체결 $cum주가 이미 적은 ${before.quantity}주보다 적다';
+  }
+  return null;
+}
+
 /// 체결조회 행 + 열린 의도 + 기록된 누적 → 판정(R38 Z3 · 순수).
 ///
-/// [dayEnd] = 일 마감(실효를 쓴다) · false = 장중 동기화. 🔴 누적이 주문 수량을 넘으면 StateError(앞뒤가 안 맞는 응답).
+/// [dayEnd] = 일 마감(실효를 쓴다) · false = 장중 동기화. 🆕 R479 — 앞뒤가 안 맞는 줄은 던지지 않고 그 주문의 [FillVerdict.unreadable] 로
+/// 낸다(장중 = 상태 그대로 · 마감 = UNKNOWN).
 List<FillVerdict> reconcileFills({
   required List<OpenIntent> intents,
   required List<DailyFillRow> rows,
   required Map<String, RecordedFill> recorded,
   required bool dayEnd,
 }) {
-  final Map<String, DailyFillRow> byNo = <String, DailyFillRow>{};
+  final Map<String, List<DailyFillRow>> byNo = <String, List<DailyFillRow>>{};
   for (final DailyFillRow r in rows) {
-    if (r.isCancelRow) continue;
-    if (byNo.containsKey(r.brokerOrderNo)) {
-      throw StateError('같은 주문번호 원주문 행이 둘이다: ${r.brokerOrderNo}');
-    }
-    byNo[r.brokerOrderNo] = r;
+    if (!r.isCancelRow) (byNo[r.brokerOrderNo] ??= <DailyFillRow>[]).add(r);
   }
   final List<FillVerdict> out = <FillVerdict>[];
   for (final OpenIntent it in intents) {
-    final DailyFillRow? row = byNo[it.brokerOrderNo];
-    if (row == null) {
+    final List<DailyFillRow>? found = byNo[it.brokerOrderNo];
+    if (found == null) {
       // 장중에는 조회 지연일 수 있다 — 일 마감에만 결과 불명으로 본다.
       if (dayEnd) {
         out.add(
@@ -157,16 +182,33 @@ List<FillVerdict> reconcileFills({
       }
       continue;
     }
-    if (row.cumFilledQty > it.quantity) {
-      throw StateError('누적 체결이 주문 수량을 넘는다: ${it.brokerOrderNo}');
+    final RecordedFill? before = recorded[it.brokerOrderNo];
+    String? odd = _oddRowOf(it, found, before);
+    List<FillDelta> deltas = const <FillDelta>[];
+    if (odd == null) {
+      try {
+        deltas = fillDeltas(found, <String, RecordedFill>{
+          it.brokerOrderNo: ?before,
+        });
+      } on StateError catch (e) {
+        odd = e.message;
+      }
     }
-    final List<FillDelta> deltas = fillDeltas(
-      <DailyFillRow>[row],
-      <String, RecordedFill>{
-        if (recorded[it.brokerOrderNo] case final RecordedFill r)
-          it.brokerOrderNo: r,
-      },
-    );
+    if (odd != null) {
+      out.add(
+        FillVerdict(
+          intent: it,
+          row: null,
+          deltas: const <FillDelta>[],
+          status: dayEnd ? IntentStatus.unknown : it.status,
+          expiredQty: 0,
+          message: '$kFillRowInvalidPrefix$odd(${it.brokerOrderNo})',
+          unreadable: true,
+        ),
+      );
+      continue;
+    }
+    final DailyFillRow row = found.single;
     final int cum = row.cumFilledQty;
     IntentStatus status = it.status;
     int expired = 0;
@@ -231,10 +273,10 @@ abstract interface class FillLedger {
   /// 그 주문에 대해 기록한 누적(아직 없으면 null).
   Future<RecordedFill?> recordedFill(String brokerOrderNo);
 
-  /// 체결 행 · 브로커 주문 누적 · 포지션 · 의도 상태를 **한 트랜잭션**으로 쓴다.
+  /// 체결 행 · 브로커 주문 누적 · 포지션 · 의도 상태를 **한 트랜잭션**으로 쓴다(적을 수 없는 체결 = StateError · 아무것도 남지 않는다).
   Future<void> applyFill(FillApplication application);
 
-  /// 열린 의도를 UNKNOWN 으로(일 마감 조회 실패 · 원주문 행 없음).
+  /// 열린 의도를 UNKNOWN 으로(일 마감 조회 실패 · 원주문 행 없음 · 🆕 R479 읽을 수 없는 줄).
   Future<void> markUnresolved(String intentId, String message);
 }
 
@@ -245,6 +287,7 @@ class FillSyncReport {
     required this.applied,
     required this.unresolved,
     required this.unavailableAccounts,
+    this.unreadable = const <OpenIntent>[],
   });
 
   /// 원장에 쓴 판정.
@@ -255,6 +298,9 @@ class FillSyncReport {
 
   /// 체결조회를 못 한 계좌(별칭).
   final List<String> unavailableAccounts;
+
+  /// 🆕 R479 — 줄은 있는데 적지 못한 의도(장중 = 열린 채 · 마감 = [unresolved] 에도 있다).
+  final List<OpenIntent> unreadable;
 
   /// 실효된 의도(이월 입력 — E10e2).
   List<FillVerdict> get expired => <FillVerdict>[
@@ -294,6 +340,7 @@ Future<FillSyncReport> runFillSync({
   final List<FillVerdict> applied = <FillVerdict>[];
   final List<(OpenIntent, String)> unresolved = <(OpenIntent, String)>[];
   final List<String> unavailable = <String>[];
+  final List<OpenIntent> unreadable = <OpenIntent>[];
   final List<String> accounts = byAccount.keys.toList()..sort();
   for (final String account in accounts) {
     final List<OpenIntent> intents = byAccount[account]!;
@@ -332,28 +379,38 @@ Future<FillSyncReport> runFillSync({
       recorded: recorded,
       dayEnd: dayEnd,
     )) {
-      if (v.row == null) {
-        await ledger.markUnresolved(v.intent.intentId, v.message!);
-        unresolved.add((v.intent, v.message!));
-        continue;
+      String why = v.message ?? '';
+      bool odd = v.unreadable;
+      if (v.row != null) {
+        if (!v.changed) continue;
+        try {
+          await ledger.applyFill(
+            FillApplication(
+              verdict: v,
+              costs: <({Decimal commission, Decimal tax})>[
+                for (final FillDelta d in v.deltas) estimateFillCost(d, costs),
+              ],
+              seenAtUtc: nowUtc.toUtc(),
+            ),
+          );
+          applied.add(v);
+          continue;
+        } on StateError catch (e) {
+          why = '$kFillNotAppliedPrefix${e.message}';
+          odd = true;
+        }
       }
-      if (!v.changed) continue;
-      await ledger.applyFill(
-        FillApplication(
-          verdict: v,
-          costs: <({Decimal commission, Decimal tax})>[
-            for (final FillDelta d in v.deltas) estimateFillCost(d, costs),
-          ],
-          seenAtUtc: nowUtc.toUtc(),
-        ),
-      );
-      applied.add(v);
+      if (odd) unreadable.add(v.intent);
+      if (!dayEnd) continue;
+      await ledger.markUnresolved(v.intent.intentId, why);
+      unresolved.add((v.intent, why));
     }
   }
   return FillSyncReport(
     applied: applied,
     unresolved: unresolved,
     unavailableAccounts: unavailable,
+    unreadable: unreadable,
   );
 }
 

@@ -253,11 +253,11 @@ abstract interface class UnknownLedger {
   /// 거절 — UNKNOWN → REJECTED(`UNKNOWN_NOT_FOUND: …`).
   Future<void> rejectUnknown(String intentId, String message);
 
-  /// «놓침» 표시를 사유에 남긴다(UNKNOWN 그대로).
+  /// «놓침» 표시(🆕 R479 읽을 수 없는 줄의 까닭도)를 사유에 남긴다(UNKNOWN 그대로).
   Future<void> noteUnknownMiss(String intentId, String message);
 }
 
-/// 접수 도중 앱이 멈춘 의도(SUBMITTING)를 UNKNOWN 으로 돌릴 때의 사유(R410 · 🆕 R417 같은 날 다시 도는 배치도 쓴다).
+/// 접수 도중 앱이 멈춘 의도(SUBMITTING)를 UNKNOWN 으로 돌릴 때의 사유(R410 · 🆕 R417 같은 날 다시 도는 배치 · 🆕 R479 재개의 대사도 쓴다).
 const String kSubmitInterruptedMessage = 'SUBMIT_INTERRUPTED: 접수 도중 앱이 멈췄다';
 
 /// UNKNOWN 해소의 거절 사유 접두(orders_today 에 센다 — 7단계를 지났다).

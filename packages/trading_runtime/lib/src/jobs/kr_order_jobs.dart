@@ -544,7 +544,9 @@ class KrOrderJobs {
     }
 
     if (draft.drafts.isNotEmpty) {
+      // 🆕 R479 — 오늘 낸 주문의 체결 줄을 읽을 수 없는 것도 같다(산 것이 장부에 없으면 남은 주문이 하루 손실 한도에 거짓으로 걸린다).
       if (earlier.unavailableAccounts.isNotEmpty ||
+          earlier.unreadable.isNotEmpty ||
           await _boughtUnseen(today) ||
           await _buysStillOpen(draft.drafts, today)) {
         await hold(const _EarlierOrdersUnread());
