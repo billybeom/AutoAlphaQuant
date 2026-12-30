@@ -2283,10 +2283,37 @@ void main() {
 
       test('🔴 «주문 권한»을 못 물어 전부 막힌 날', () async {
         final _Phone p = await half();
-        p.lease.verdict = LeaseVerdict.unknown;
+        p.lease
+          ..script.add(LeaseVerdict.valid) // 🆕 R471 회차 앞 확인
+          ..verdict = LeaseVerdict.unknown;
         await p.alarmsUntil(kst(2027, 2, 2, 9, 11));
         p.lease.verdict = LeaseVerdict.valid;
         await p.wake();
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        third(p);
+      }, timeout: Timeout.none);
+
+      test('🔴 R471 — 첫 주문 앞에서 «주문 권한»을 못 물었으면 그날 안에 남은 몫이 한 번 나간다', () async {
+        final _Phone p = await half();
+        p.lease.verdict = LeaseVerdict.unknown;
+        await p.alarmsUntil(kst(2027, 2, 2, 9, 11));
+        expect(on(p, '2027-02-02'), isEmpty);
+        p.lease.verdict = LeaseVerdict.valid;
+        await p.wake();
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        expect(on(p, '2027-02-02'), hasLength(4));
+        expect(on(p, '2027-02-03'), isEmpty);
+        expect(p.kis.orderHits, hasLength(8));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+        expect(missed(p), isEmpty);
+      }, timeout: Timeout.none);
+
+      test('🔴 R471 — 이월하는 날 종일 «주문 권한»을 못 물어도 셋째 세션에 남은 몫이 나간다', () async {
+        final _Phone p = await half();
+        p.lease.verdict = LeaseVerdict.unknown;
+        await p.alarmsUntil(kst(2027, 2, 2, 21, 0));
+        p.lease.verdict = LeaseVerdict.valid;
         await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
         third(p);
       }, timeout: Timeout.none);
