@@ -429,6 +429,9 @@ class _KisAccount {
   int cash;
   final Map<String, int> holdings = <String, int>{};
   final List<_KisOrder> orders = <_KisOrder>[];
+
+  /// 🆕 R478 — 팔렸는데 예수금에 아직 안 보이는 돈(보이는 때 · 원).
+  final List<(DateTime, int)> late = <(DateTime, int)>[];
 }
 
 /// 가짜 KIS 가 받은 요청 한 줄.
@@ -476,6 +479,27 @@ class _Kis {
 
   /// 주문이 체결되기까지(기본 = 5분 — 주문 직후 대사 뒤).
   Duration fillAfter = const Duration(minutes: 5);
+
+  /// 🆕 R478 — 판 돈이 예수금에 보이기까지(체결부터).
+  Duration payAfter = Duration.zero;
+
+  /// 🆕 R478 — 요청을 받을 때마다 먼저 부른다(폰이 이 순간 죽는 연습).
+  Future<void> Function(_KisAccount a, String path)? onRequest;
+
+  /// 🆕 R478 — 다른 폰이 쓰던 증권사 계좌를 그대로 잇는다(폰만 다시 켰다).
+  void adopt(_Kis from) {
+    for (final (int i, _KisAccount a) in accounts.indexed) {
+      final _KisAccount b = from.accounts[i];
+      a
+        ..cash = b.cash
+        ..holdings.addAll(b.holdings)
+        ..orders.addAll(b.orders)
+        ..late.addAll(b.late);
+    }
+    _odno = from._odno;
+    fillAfter = from.fillAfter;
+    payAfter = from.payAfter;
+  }
 
   /// 이 요청에 장애를 낸다(HTTP 500 빈 본문 · 재시도해도 같다).
   bool Function(_KisAccount a, String path) down = (_, _) => false;
@@ -550,9 +574,18 @@ class _Kis {
         o.filled = true;
         o.done = cap(o);
         final int n = o.buy ? o.done : -o.done;
-        a.cash -= n * o.price;
         a.holdings[o.symbol] = (a.holdings[o.symbol] ?? 0) + n;
+        if (o.buy) {
+          a.cash -= n * o.price;
+        } else {
+          a.late.add((o.at.add(fillAfter + payAfter), o.done * o.price));
+        }
       }
+      a.late.removeWhere(((DateTime, int) x) {
+        if (clock.now.isBefore(x.$1)) return false;
+        a.cash += x.$2;
+        return true;
+      });
     }
   }
 
@@ -611,6 +644,7 @@ class _Kis {
     );
     if (mine.isEmpty) return _refuse('ACCOUNT');
     final _KisAccount a = mine.single;
+    await onRequest?.call(a, r.url.path);
     if (down(a, r.url.path)) return http.Response('', 500);
     if (r.url.path == orderPath && tokenDead()) {
       return _json(<String, Object>{'rt_cd': '1', 'msg_cd': 'EGW00123'}, 401);
@@ -816,6 +850,24 @@ class _Phone {
   Future<void>? _pending;
   bool _closed = false;
 
+  /// 🆕 R478 — 폰이 회차 도중에 죽은 그 순간의 원장([dieWhen]).
+  Directory? ledgerAtDeath;
+  final Completer<void> _died = Completer<void>();
+
+  /// 🆕 R478 — 증권사에 물으려는 순간 [when] 이면 죽는다: 그때까지 적은 원장만 남고, 그 뒤로는 아무것도 하지 않는다.
+  void dieWhen(bool Function(_KisAccount a, String path) when) =>
+      kis.onRequest = (_KisAccount a, String path) async {
+        if (!when(a, path)) return;
+        final Directory left = tempLedgerDir();
+        for (final File f in dir.listSync().whereType<File>()) {
+          final String name = f.uri.pathSegments.last;
+          if (!name.endsWith('-shm')) f.copySync('${left.path}/$name');
+        }
+        ledgerAtDeath = left;
+        _died.complete();
+        await Completer<void>().future;
+      };
+
   void _close() {
     if (!_closed) {
       _closed = true;
@@ -850,7 +902,9 @@ class _Phone {
   /// 깨어남 하나(앱의 `OperatorHost` 가 하는 순서 — 엔진 → 화면 되비침).
   ///
   /// 재대사 앞 기다림(30초) · 매도 체결 기다림(5초씩 · R435)은 실제로 기다리지 않고 가짜 시계를 그만큼 돌린다.
-  Future<void> wake() => runZoned(
+  Future<void> wake() => Future.any(<Future<void>>[_wake(), _died.future]);
+
+  Future<void> _wake() => runZoned(
     () async {
       retry.onWake(null);
       final EngineWakeReport r = await engine.wake();
@@ -891,6 +945,7 @@ class _Phone {
     for (DateTime at = next(); !at.isAfter(end); at = next()) {
       clock.now = at.add(const Duration(seconds: 5));
       await wake();
+      if (ledgerAtDeath != null) return;
     }
     clock.now = end;
   }
@@ -2296,6 +2351,148 @@ void main() {
       },
       timeout: Timeout.none,
     );
+
+    group('🆕 R478(미결 619) — 판 돈이 예수금에 늦게 보여도 못 산 몫이 그달에서 빠지지 않는다', () {
+      // 03-01 밤까지 온 폰 하나를 시험마다 베껴 쓴다.
+      ({Directory dir, _Phone phone})? eve;
+      Future<_Phone> revive(_Phone old, Directory src, DateTime at) async {
+        final Directory copy = tempLedgerDir();
+        for (final File f in src.listSync().whereType<File>()) {
+          f.copySync('${copy.path}/${f.uri.pathSegments.last}');
+        }
+        final _Phone p = _Phone(ops, human, at, ledger: copy);
+        p.market.jump.addAll(old.market.jump);
+        p.kis.adopt(old.kis);
+        await p.registerLiveKeys();
+        await p.wake();
+        return p;
+      }
+
+      /// 매도는 1초 만에 팔리고, 판 돈은 [pay] 뒤에 보인다.
+      Future<_Phone> ready(Duration pay) async {
+        if (eve == null) {
+          final _Phone p = await march();
+          eve = (dir: p.seal(), phone: p);
+        }
+        final _Phone p = await revive(
+          eve!.phone,
+          eve!.dir,
+          kst(2027, 3, 1, 21, 0),
+        );
+        p.kis
+          ..fillAfter = const Duration(seconds: 1)
+          ..payAfter = pay;
+        return p;
+      }
+
+      /// 일반 계좌의 매도만 내고 죽는다 → 09:14 에 다시 켠다.
+      Future<_Phone> killed(Duration pay) async {
+        final _Phone p = await ready(pay);
+        p.dieWhen(
+          (_KisAccount a, String path) =>
+              a.name == 'general' &&
+              path == _Kis.fillsPath &&
+              a.orders.any((_KisOrder o) => _iso(_kstOf(o.at)) == '2027-03-02'),
+        );
+        await p.alarmsUntil(kst(2027, 3, 2, 9, 13));
+        expect(marchBooked(p), <String>[
+          '2027-03-02 general 411060 SELL 14 107785',
+        ]);
+        return revive(p, p.ledgerAtDeath!, kst(2027, 3, 2, 9, 14));
+      }
+
+      /// 나간 것 · 장부 = 증권사 · 멈춤 0 · «주문이 빠졌다» 0 — 이월이 끝나는 사흘 뒤까지 본다.
+      Future<void> settled(_Phone p, List<String> booked) async {
+        await p.alarmsUntil(kst(2027, 3, 8, 21, 0));
+        expect(marchBooked(p), booked);
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.recons().last, 'MATCHED');
+        expect(p.flags(), isEmpty);
+        expect(missed(p), isEmpty);
+      }
+
+      const List<String> sameDay = <String>[
+        '2027-03-02 general 0085P0 BUY 139 10880',
+        ...others,
+      ];
+      const Duration allDay = Duration(hours: 8);
+
+      test(
+        '🔴 ⓐ 매도 앞 예수금 조회가 한 번 실패 — 돈이 늦으면 못 산 138주는 다음 날 · 제때 보이면 그날 다 산다',
+        () async {
+          for (final (Duration pay, List<String> booked)
+              in <(Duration, List<String>)>[
+                (
+                  allDay,
+                  <String>[
+                    '2027-03-02 general 0085P0 BUY 1 10880',
+                    ...others,
+                    '2027-03-03 general 0085P0 BUY 138 10810',
+                  ],
+                ),
+                (Duration.zero, sameDay),
+              ]) {
+            final _Phone p = await ready(pay);
+            await p.alarmsUntil(kst(2027, 3, 2, 9, 9));
+            // 일반 계좌의 첫 주문 바로 앞(체결 조회 다음)에 읽는 예수금만 재시도까지 모두 실패한다.
+            int failed = 0;
+            String last = '';
+            p.kis.down = (_KisAccount a, String path) {
+              if (a.name != 'general') return false;
+              final bool miss =
+                  path == _Kis.balancePath &&
+                  last == _Kis.fillsPath &&
+                  failed < 4;
+              if (miss) {
+                failed++;
+              } else {
+                last = path;
+              }
+              return miss;
+            };
+            await p.alarmsUntil(kst(2027, 3, 2, 9, 12));
+            expect(failed, 4);
+            expect(
+              marchBooked(p),
+              contains('2027-03-02 general 411060 SELL 14 107785'),
+            );
+            await settled(p, booked);
+          }
+        },
+        timeout: Timeout.none,
+      );
+
+      test('🔴 ⓑ 매도만 내고 꺼짐 · 돈이 한 시간 늦음 — 거부되지 않고 미뤘다가 10:30 에 다 산다', () async {
+        final _Phone p = await killed(const Duration(hours: 1));
+        expect(marchBooked(p), hasLength(1));
+        expect(
+          p.alerts(from: '2027-03-02'),
+          contains('2027-03-02 ${AlertCodes.staleOrdersHeld}'),
+        );
+        await settled(p, sameDay);
+      }, timeout: Timeout.none);
+
+      test(
+        '🔴 ⓑ 매도만 내고 꺼짐 · 돈이 그날 안 보임 — 남은 주문이 모두 다음 날 나간다(연금 몫도 잃지 않는다)',
+        () async {
+          final _Phone p = await killed(allDay);
+          // 손셈: 남은 13,380 + 판 돈 1,508,990 = 1,522,370원 → 그날 값 10,810원으로 140주.
+          await settled(p, <String>[
+            '2027-03-02 general 411060 SELL 14 107785',
+            '2027-03-03 general 0085P0 BUY 140 10810',
+            '2027-03-03 pension 133690 BUY 10 162215',
+            '2027-03-03 pension 411060 SELL 3 107075',
+          ]);
+        },
+        timeout: Timeout.none,
+      );
+
+      test('🔴 ⓑ 매도만 내고 꺼졌어도 돈이 와 있으면 켜자마자 다 산다 · 산 몫을 또 넘기지 않는다', () async {
+        final _Phone p = await killed(Duration.zero);
+        expect(marchBooked(p), sameDay);
+        await settled(p, sameDay);
+      }, timeout: Timeout.none);
+    });
   });
 
   test(

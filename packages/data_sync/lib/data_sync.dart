@@ -97,6 +97,7 @@ export 'src/local/mode_store.dart';
 export 'src/local/monthly_report_source.dart';
 export 'src/local/onboarding_progress_store.dart';
 export 'src/local/onboarding_store.dart';
+export 'src/local/opening_cash_facts.dart';
 export 'src/local/operating_param_store.dart';
 export 'src/local/operations_config_source.dart';
 export 'src/local/ops_config_source.dart';

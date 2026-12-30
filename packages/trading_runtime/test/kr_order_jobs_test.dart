@@ -149,15 +149,30 @@ class _SellingBroker extends FakeOrderBroker {
   final int sold;
   final int soldAt;
 
+  /// 🆕 R478 — 판 돈이 예수금에 아직 안 보인다([pay] 를 부르면 보인다).
+  bool cashLags = false;
+  Decimal _late = Decimal.zero;
+
+  void pay() {
+    cashKrw += _late;
+    _late = Decimal.zero;
+  }
+
   List<DailyFillRow> get _rows =>
       fills[orderDate.yyyyMmDd] ??= <DailyFillRow>[];
 
+  /// 🆕 R478 — 이 번째 체결조회만 실패한다(0 = 없음).
+  int failRead = 0;
+
   @override
-  Future<List<DailyFillRow>> dailyFills(TradeDate day) {
+  Future<List<DailyFillRow>> dailyFills(TradeDate day) async {
     if (day == orderDate && sold > 0 && fillReads + 1 == soldAt) {
       fillSells(sold);
     }
-    return super.dailyFills(day);
+    final int read = fillReads + 1;
+    final List<DailyFillRow> rows = await super.dailyFills(day);
+    if (read == failRead) throw StateError('조회 실패');
+    return rows;
   }
 
   @override
@@ -206,7 +221,11 @@ class _SellingBroker extends FakeOrderBroker {
         r.cumFilledQty + more,
         r.orderPrice!,
       );
-      cashKrw += side == OrderSide.sell ? money : -money;
+      if (side == OrderSide.sell && cashLags) {
+        _late += money;
+      } else {
+        cashKrw += side == OrderSide.sell ? money : -money;
+      }
       holdings[r.symbol] =
           (holdings[r.symbol] ?? 0) + (side == OrderSide.sell ? -more : more);
     }
@@ -328,7 +347,7 @@ class _Rig {
           0,
           (int a, int b) => a + b,
         );
-        return _ok;
+        return limitOf?.call(d) ?? _ok;
       },
       heartbeat: beat,
       alerts: alerts,
@@ -338,13 +357,21 @@ class _Rig {
       plannedWork: plannedWork,
       modeFacts: modeFacts,
       preGuard: preGuard,
+      openingCash: (TradeDate day) => openingCash(day),
       sleep: (Duration d) async => sleeps.add(d),
     );
   }
 
+  /// 🆕 R478 — 오늘 첫 주문 앞의 계좌별 예수금(없으면 = 모른다).
+  OpeningCash Function(TradeDate day) openingCash = (TradeDate _) =>
+      <String, Decimal>{};
+
   /// 🆕 R433 — 한도 원재료를 모은 (날 · 그때까지 낸 주문 수) · 모으기 실패.
   final List<(TradeDate, int)> collected = <(TradeDate, int)>[];
   Error? limitInputsError;
+
+  /// 🆕 R478 — 한도 입력(없으면 [_ok]).
+  LimitState Function(OrderIntentDraft d)? limitOf;
 
   /// 🆕 R417 — 종목마다 한도를 볼 때 장부 보유 합(주).
   final Map<String, int> heldAtLimit = <String, int>{};
@@ -2314,6 +2341,207 @@ void main() {
         expect(held(rig), 10);
       },
     );
+
+    group('🆕 R478(미결 619 ⓑ) — 매도만 내고 꺼졌다 켜졌는데 판 돈이 아직 예수금에 안 보인다', () {
+      // 09:10 매도만 내고 꺼짐 → 다 팔림(돈은 [late] 면 아직) → 09:20 다시.
+      // [before] = 전일 평가. 한도 입력은 모을 때의 장부 보유 · 예수금으로 센다(`LimitInputsCollector` 와 같은 셈).
+      Future<(_Rig, _SellingBroker)> killed({
+        RunMode run = RunMode.live,
+        bool late = true,
+        String? before = '2133150',
+      }) async {
+        final _Rig rig = rigOf(run: run);
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[sellGold()];
+        final _SellingBroker b = open(rig, _d1, cash: '400000')
+          ..cashLags = late;
+        if (before != null) {
+          int seen = 0;
+          late LimitInputs inputs;
+          rig.limitOf = (OrderIntentDraft d) {
+            if (seen != rig.collected.length) {
+              seen = rig.collected.length;
+              inputs = LimitInputs(
+                holdings: <LedgerHolding>[
+                  for (final MapEntry<(String, String), int> e
+                      in rig.ledger.positions.entries)
+                    LedgerHolding(e.key.$1, e.key.$2, e.value),
+                ],
+                prices: <String, Decimal>{
+                  for (final String s in <String>[gold, '133690'])
+                    s: _d('173315'),
+                },
+                cashKrw: rig.broker.cashKrw,
+                previousEquity: _d(before),
+                flowsToday: Decimal.zero,
+                riskSymbols: const <String>{},
+              );
+            }
+            return limitStateOf(inputs, d);
+          };
+        }
+        await rig.jobs.runOpen();
+        expect(b.submitted.single.side, OrderSide.sell);
+        b.fillSells(10);
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+          sellGold(),
+          _target(10),
+        ];
+        rig.alerts.sent.clear();
+        rig.at(_d1, 9, 20);
+        return (rig, b);
+      }
+
+      List<String?> rejected(_Rig rig) => <String?>[
+        for (final FakeIntentRecord r in rig.ledger.records.values)
+          if (r.status == IntentStatus.rejected) r.errorMessage,
+      ];
+
+      test('🔴 하루 손실로 잘못 보이면 거부하지 않고 미룬다 → 돈이 보이는 09:30 에 다 산다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed();
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect(rejected(rig), isEmpty);
+        expect(r.status, JobStatus.failed);
+        expect(rig.alerts.sent.single.$2, <String>{AlertCodes.staleOrdersHeld});
+        // 🔴 바깥으로 나가는 핑 글자에 계좌 별칭을 싣지 않는다.
+        expect(rig.beat.pings.last.$3, contains('판 돈'));
+        expect(rig.beat.pings.last.$3, isNot(contains('pension')));
+        expect((bought(rig), rig.ledger.records.length), (0, 1));
+
+        b.pay();
+        rig.at(_d1, 9, 30);
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect((bought(rig), rejected(rig).length), (10, 0));
+        rig.at(_d1, 10, 30);
+        await rig.jobs.runOpen();
+        expect(bought(rig), 10);
+      });
+
+      test('🔴 그날 끝까지 안 보이면 다음 날 산다 · 거부로 적히지 않는다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed();
+        for (final (int h, int m) in <(int, int)>[(9, 20), (9, 30), (10, 30)]) {
+          rig.at(_d1, h, m);
+          expect((await rig.jobs.runOpen()).status, JobStatus.failed);
+        }
+        expect((bought(rig), rejected(rig).length), (0, 0));
+        b.pay();
+        final Decimal cash = await close(rig, _d1);
+        // 행이 없는 대상은 월말 계획이 이튿날 다시 낸다.
+        rig.targets.byDay[_d2.yyyyMmDd] = <OrderTarget>[_target(10)];
+        open(rig, _d2, cash: '$cash');
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(bought(rig), 10);
+      });
+
+      test('🔴 하루 손실이 진짜면 전과 같이 거부한다 — 판 돈을 더해도 한도 밖이다', () async {
+        final (_Rig rig, _SellingBroker _) = await killed(before: '2250000');
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(bought(rig), 0);
+        expect(rejected(rig).single, startsWith('SAF-403'));
+      });
+
+      test('사람이 손으로 판 돈은 손실에서 빼 주지 않는다 — 전과 같이 거부한다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed(before: '2250000');
+        b.fills[_d1.yyyyMmDd]!.add(
+          DailyFillRow(
+            orderDate: _d1,
+            odno: '9000000001',
+            isCancelRow: false,
+            symbol: gold,
+            side: OrderSide.sell,
+            orderQty: 10,
+            orderPrice: _d('10000'),
+            cumFilledQty: 10,
+            cumFilledAmount: _d('100000'),
+            remainingQty: 0,
+          ),
+        );
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(rejected(rig).single, startsWith('SAF-403'));
+      });
+
+      test('모의투자는 전과 같다 — 미루지 않는다', () async {
+        final (_Rig rig, _SellingBroker _) = await killed(
+          run: RunMode.simInternal,
+        );
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(rejected(rig).single, startsWith('SAF-403'));
+      });
+
+      test('🔴 돈이 이미 들어와 있으면 미루지 않고 바로 산다 · 더 묻지 않는다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed(late: false);
+        final int reads = b.fillReads;
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(bought(rig), 10);
+        // 앞서 낸 주문 확인 1 · 첫 주문 앞 1 · 매도 확인 1 · 배치 뒤 대사 2.
+        expect(b.fillReads - reads, 5);
+      });
+
+      test('오늘 판 것이 없으면 하루 손실은 전과 같이 거부한다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed(before: '2300000');
+        rig.ledger.positions[(P0sStrategyIds.sleeveB, gold)] = 10;
+        rig.targets.byDay[_d2.yyyyMmDd] = <OrderTarget>[_target(1)];
+        b.pay();
+        open(rig, _d2, cash: '400000');
+        await rig.jobs.runOpen();
+        expect(rejected(rig).single, startsWith('SAF-403'));
+        expect(
+          rig.alerts.sent.last.$2,
+          isNot(contains(AlertCodes.staleOrdersHeld)),
+        );
+      });
+
+      test('🔴 판 돈을 확인하려는 체결조회가 막히면 미룬다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed();
+        final int reads = b.fillReads;
+        b.failRead = reads + 2; // 1 = 앞서 낸 주문 확인 · 2 = 판 돈 확인.
+        expect((await rig.jobs.runOpen()).status, JobStatus.failed);
+        expect((bought(rig), rejected(rig).length), (0, 0));
+      });
+
+      test('손실 한도에 안 걸리는 만큼이면 가진 돈만큼 사고 나머지를 다음 날로 넘긴다', () async {
+        final (_Rig rig, _SellingBroker b) = await killed(before: null);
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect((r.status, r.note!.contains('넘김 1')), (JobStatus.success, true));
+        expect((bought(rig), wait5(rig)), (2, 0));
+        b.pay();
+        final Decimal cash = await close(rig, _d1);
+        open(rig, _d2, cash: '$cash');
+        await rig.jobs.runOpen();
+        expect(bought(rig), 8);
+      });
+
+      test(
+        '🔴 계획이 돈보다 큰 달 — 아침 예수금을 알면 돈이 들어온 날은 넘기지 않는다 · 모르면 넘기는 쪽',
+        () async {
+          for (final (OpeningCash Function(TradeDate) opening, int deferred)
+              in <(OpeningCash Function(TradeDate), int)>[
+                (
+                  (TradeDate _) => <String, Decimal>{'pension': _d('400000')},
+                  0,
+                ),
+                (
+                  (TradeDate _) => <String, Decimal>{'general': _d('400000')},
+                  1,
+                ),
+                ((TradeDate _) => throw StateError('못 읽음'), 1),
+              ]) {
+            final (_Rig rig, _SellingBroker _) = await killed(
+              before: null,
+              late: false,
+            );
+            rig.openingCash = opening;
+            rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+              sellGold(),
+              _target(30),
+            ];
+            final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+            expect(r.status, JobStatus.success);
+            expect(bought(rig), 12);
+            expect(r.report!.batch!.deferred, hasLength(deferred));
+          }
+        },
+      );
+    });
 
     test('모의 — 가상 체결은 15:40 뒤에만 난다 = 기다리지 않고 바로 넘긴다 · 다음 날 산다', () async {
       final _Rig rig = rigOf(run: RunMode.simInternal);

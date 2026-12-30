@@ -1499,9 +1499,9 @@ export 'src/orders/reconcile.dart'
         ledgerDiffIdOf,
         reconcileAccount,
         runReconciliation;
-// 🆕 R435 — 매도 뒤 매수의 기다림(01 §8 미결 578).
+// 🆕 R435 — 매도 뒤 매수의 기다림(01 §8 미결 578) · 🆕 R478 — 첫 주문 앞 예수금(미결 619).
 export 'src/orders/sell_wait.dart'
-    show SellWait, kSellWaitAttempts, kSellWaitInterval;
+    show OpeningCash, SellWait, kSellWaitAttempts, kSellWaitInterval;
 export 'src/orders/split_execution.dart'
     show SplitDay, seasonalExecutionDays, splitDay;
 // 🆕 E11f2 — 오늘의 주문 대상 포트(trading_runtime 에서 옮김) · 대상 직렬화(설계 13 §8 R48 P2 · P9).

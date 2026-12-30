@@ -694,6 +694,31 @@ void main() {
       expect(made, hasLength(2));
     });
 
+    test('🆕 R478(미결 619) — 아침 대사가 읽은 계좌별 예수금을 그날 주문 잡이 받는다', () async {
+      verify('KIS_LIVE', 'kis.live');
+      verify('KIS_ISA', 'kis.isa');
+      verify('KIS_PENSION', 'kis.pension');
+      const TradeDate day = TradeDate('2026-12-22');
+      final JobParts p = parts(
+        live: (String alias) async => FakeOrderBroker(
+          cashKrw: Decimal.fromInt(alias == 'general' ? 1300000 : 700000),
+        ),
+      );
+      Map<String, Decimal> known() => orderJobsOf(
+        liveCtx(),
+        p,
+        'kr_order',
+        accountTypes: const <String, TaxAccountType>{},
+      ).openingCash!(day);
+      clock.now = kst(2026, 12, 22, 7, 10);
+      expect(known(), isEmpty);
+      await run('daily_reconcile', '2026-12-22', c: liveCtx(), p: p);
+      expect(known(), <String, Decimal>{
+        'general': Decimal.fromInt(1300000),
+        'pension': Decimal.fromInt(700000),
+      });
+    });
+
     group('🆕 R342 SAF-309 POT 계좌(01 §8 미결 304)', () {
       setUp(() {
         verify('KIS_LIVE', 'kis.live');
