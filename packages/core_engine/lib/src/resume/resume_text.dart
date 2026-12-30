@@ -14,7 +14,11 @@ import 'package:domain_contracts/domain_contracts.dart'
         VerdictCodes;
 
 import 'resume_judge.dart'
-    show ResumeItemJudgement, ResumeReasonCodes, ResumeWorkItem;
+    show
+        ResumeItemJudgement,
+        ResumeReasonCodes,
+        ResumeWorkItem,
+        ResumeWorkKinds;
 
 /// 모드 이름(사용자 말).
 String resumeModeName(ResumeMode mode) => switch (mode) {
@@ -42,14 +46,19 @@ String resumeVerdictLabel(String verdictCode) => switch (verdictCode) {
 String resumePlannedLine(TradeDate plannedOn) => '${_monthDay(plannedOn)} 계획됨';
 
 /// 재판정 한 줄 — 사유별. 모르는 사유 = [ArgumentError].
+///
+/// 🆕 R474(미결 705) [monthlyPlan] = 월말 계획인가 — 관찰 날 뒤의 회차는 월말 계획을 다시 판정하지 않고 늘 넘긴다(그림 10-3).
 String resumeReevaluatedLine({
   required String reasonCode,
   required TradeDate dueBy,
   required TradeDate today,
+  bool monthlyPlan = false,
 }) => switch (reasonCode) {
   ResumeReasonCodes.duePassed => '유효기한(${_monthDay(dueBy)})이 지났습니다',
   ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다',
   ResumeReasonCodes.safetyStop => '안전 정지: 기기와 장부 검증이 먼저입니다',
+  ResumeReasonCodes.observing when monthlyPlan =>
+    '지금은 관찰만 하므로 주문하지 않습니다. 이 계획은 다음 정기 회차로 넘깁니다',
   ResumeReasonCodes.observing => '지금은 관찰만 하므로 다음 회차에 다시 판정합니다',
   ResumeReasonCodes.reconMismatch => '잔고 불일치가 남아 있어 미뤄 둡니다',
   ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 남아 있어 미뤄 둡니다',
@@ -80,6 +89,7 @@ ResumeItem resumeItemOf({
     reasonCode: judgement.reasonCode,
     dueBy: item.dueBy,
     today: today,
+    monthlyPlan: item.kind == ResumeWorkKinds.monthlyPlan,
   ),
   verdictCode: judgement.verdictCode,
   verdictLabel: resumeVerdictLabel(judgement.verdictCode),
@@ -114,31 +124,36 @@ ResumeCounts resumeCountsOf({
 /// `ResumeReport.headline` — 집계 한 줄 + 모드 꼬리 한 문장.
 ///
 /// [haltReason] = 매매를 멈춰 둔 사유(`resumeHaltReason`) · null = 해제.
+/// 🆕 R474(미결 705) [keepsTodaysPlan] = 오늘 세운 월말 계획을 접지 않고 그대로 두었나(그날 주문이 나간다).
 String resumeHeadline({
   required int gapSessions,
   required ResumeCounts counts,
   required String? haltReason,
+  bool keepsTodaysPlan = false,
 }) =>
     '$gapSessions거래일 미실행: 재판정 ${counts.executed} / 만료 '
     '${counts.expired} / 대체 ${counts.superseded} / 차단 '
     '${counts.blocked} / 복구할 수 없음 ${counts.unrecoverable}. '
-    '${_tail(haltReason, counts)}';
+    '${_tail(haltReason, counts, keepsTodaysPlan)}';
 
 /// 🆕 R446(미결 579 · B5) — 끝나지 못하고 날이 바뀐 회차의 머리말(그 뒤는 새 회차가 공백을 다시 재어 맡는다).
 const String resumeInterruptedHeadline =
     '재개 점검이 끝나기 전에 앱이 멈췄습니다. 날이 바뀌어 처음부터 다시 점검했습니다.';
 
-String _tail(String? haltReason, ResumeCounts counts) => switch (haltReason) {
-  null => counts.executed > 0 ? '주문은 다음 주문 시간에 나갑니다.' : '새로 낼 주문은 없습니다.',
-  ResumeReasonCodes.observing => '지금은 관찰만 하므로 주문하지 않습니다.',
-  ResumeReasonCodes.safetyStop => '안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.',
-  ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다.',
-  ResumeReasonCodes.reconMismatch => '잔고 불일치가 풀릴 때까지 매매를 멈춰 둡니다.',
-  ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 확인될 때까지 매매를 멈춰 둡니다.',
-  ResumeReasonCodes.residualOrders => '처리 중인 주문이 풀릴 때까지 매매를 멈춰 둡니다.',
-  ResumeReasonCodes.reevaluationFailed => '재판정을 마치지 못해 매매를 멈춰 둡니다.',
-  _ => throw ArgumentError.value(haltReason, 'haltReason', '모르는 정지 사유'),
-};
+String _tail(String? haltReason, ResumeCounts counts, bool keepsTodaysPlan) =>
+    switch (haltReason) {
+      null when counts.executed > 0 => '주문은 다음 주문 시간에 나갑니다.',
+      null when keepsTodaysPlan => '오늘 새로 세운 월말 계획대로 주문합니다.',
+      null => '새로 낼 주문은 없습니다.',
+      ResumeReasonCodes.observing => '지금은 관찰만 하므로 주문하지 않습니다.',
+      ResumeReasonCodes.safetyStop => '안전 정지: 매매하지 않습니다. 재개 화면에서 직접 확인해야 풀립니다.',
+      ResumeReasonCodes.advisoryPending => '투자 안내 모드의 재개 조건이 정해지기를 기다립니다.',
+      ResumeReasonCodes.reconMismatch => '잔고 불일치가 풀릴 때까지 매매를 멈춰 둡니다.',
+      ResumeReasonCodes.unknownOrders => '체결됐는지 모르는 주문이 확인될 때까지 매매를 멈춰 둡니다.',
+      ResumeReasonCodes.residualOrders => '처리 중인 주문이 풀릴 때까지 매매를 멈춰 둡니다.',
+      ResumeReasonCodes.reevaluationFailed => '재판정을 마치지 못해 매매를 멈춰 둡니다.',
+      _ => throw ArgumentError.value(haltReason, 'haltReason', '모르는 정지 사유'),
+    };
 
 /// 홈 «X2 한 줄»(04M8 §4-2) — «마지막 성공 거래일 D+n · 대기 작업 없음 / n건». 기준 없음 = null(블록 부재).
 String? resumeLineText({required int? gapSessions, required int pendingWork}) {

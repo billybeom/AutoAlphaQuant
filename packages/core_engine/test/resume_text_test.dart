@@ -163,6 +163,41 @@ void main() {
       );
     });
 
+    test('🆕 R474 관찰 날의 한 줄 — 월말 계획은 다시 판정하지 않고 넘긴다고 말한다 · 그 밖은 «다음 회차에»', () {
+      ResumeItem of(String kind, ResumeDirection d) => resumeItemOf(
+        item: ResumeWorkItem(
+          workId: 'pw_1',
+          kind: kind,
+          oneLine: '-',
+          state: PlannedWorkState.planned,
+          plannedOn: _due,
+          dueBy: _today,
+          direction: d,
+          sell: d == ResumeDirection.defensive,
+        ),
+        judgement: const ResumeItemJudgement(
+          nextState: PlannedWorkState.blocked,
+          verdictCode: VerdictCodes.blocked,
+          reasonCode: ResumeReasonCodes.observing,
+        ),
+        today: _today,
+      );
+      expect(
+        of(
+          ResumeWorkKinds.monthlyPlan,
+          ResumeDirection.rebalance,
+        ).reevaluatedLine,
+        '지금은 관찰만 하므로 주문하지 않습니다. 이 계획은 다음 정기 회차로 넘깁니다',
+      );
+      expect(
+        of(
+          ResumeWorkKinds.seasonalWindow,
+          ResumeDirection.defensive,
+        ).reevaluatedLine,
+        '지금은 관찰만 하므로 다음 회차에 다시 판정합니다',
+      );
+    });
+
     test('집계 — verdict 마다 · 복구 불가 = 항목 + 공백 · 모르는 코드 · 음수', () {
       expect(
         resumeCountsOf(
@@ -206,6 +241,21 @@ void main() {
         '시간에 나갑니다.',
       );
       expect(h(_c(x: 1), null), endsWith('. 새로 낼 주문은 없습니다.'));
+      // 🆕 R474(미결 705 ㉮) — 오늘 세운 월말 계획을 그대로 내는 날에는 «없다»고 하지 않는다(멈춰 있으면 멈춘 까닭이 먼저).
+      String kept(ResumeCounts c, String? halt) => resumeHeadline(
+        gapSessions: 4,
+        counts: c,
+        haltReason: halt,
+        keepsTodaysPlan: true,
+      );
+      expect(kept(_c(), null), endsWith('. 오늘 새로 세운 월말 계획대로 주문합니다.'));
+      expect(kept(_c(e: 1), null), endsWith('. 주문은 다음 주문 시간에 나갑니다.'));
+      for (final String? r in _halts.where((String? r) => r != null)) {
+        expect(
+          kept(_c(), r),
+          resumeHeadline(gapSessions: 4, counts: _c(), haltReason: r),
+        );
+      }
       expect(
         h(_c(b: 5), ResumeReasonCodes.observing),
         '7거래일 미실행: 재판정 0 / 만료 0 / 대체 0 / 차단 5 / 복구할 수 없음 0. 지금은 관찰만 '

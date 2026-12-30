@@ -1085,10 +1085,14 @@ void main() {
       },
     );
 
-    // 🔎 R472(미결 640 ⓐ · 705) — 고칠 것을 정하기 전의 «지금 동작»이다. 바꾸기로 하면 이 셋의 기대를 같이 바꾼다.
-    group('미결 640 ⓐ · 705 — 사흘 넘게 쉰 폰을 켠 날에 따라 그 달 주문이 갈린다(지금 동작)', () {
+    // 🆕 R474(미결 705 ㉮ · 634 · 발주자 2026-12-30 «주문하게 바꿔») — 며칠 쉬었든 그날 아침에 막 세운 월말 계획은 낸다(늦은 계획과 같은 규칙).
+    // 🔴 그대로인 것 — 관찰 날 0건 · 안전 정지 · 앞날에 세운 묵은 계획은 접는다.
+    group('🆕 R474(미결 705 ㉮) — 사흘 넘게 쉰 폰을 계획하는 날 켜도 막 세운 계획은 접지 않는다', () {
       const TradeDate planDay = TradeDate('2026-08-03');
       const TradeDate dayAfter = TradeDate('2026-08-04');
+      const String kept = '오늘 새로 세운 월말 계획대로 주문합니다.';
+      late FakeResumeReevaluator reeval;
+      setUp(() => reeval = FakeResumeReevaluator());
 
       // 그날 저녁 평가가 성공했다(쉰 날을 세는 기준).
       Future<void> evening(TradeDate day) {
@@ -1105,7 +1109,7 @@ void main() {
         );
       }
 
-      // [planDay] 까지 거래일 [gap] 일을 쉬었다.
+      // [planDay] 까지 거래일 [gap] 일을 쉬었다(폰이 꺼졌든 저녁 평가만 실패했든 재개는 똑같이 센다 — 미결 634).
       Future<void> offUntilPlanDay(int gap) {
         for (final Row b in db.select(
           "SELECT symbol, close FROM daily_prices WHERE trade_date = '2026-07-31' AND market = 'KR'",
@@ -1115,11 +1119,14 @@ void main() {
         return evening(_kr.nthSessionBefore(planDay, gap + 1));
       }
 
-      // 주문 잡 앞의 재개 점검 한 번(07:05 · 09:10 이 저마다 돈다).
-      Future<ResumeJobReport> resume(TradeDate today) => ResumeJob(
+      // 주문 잡 앞의 재개 점검 한 번(07:05 · 09:10 · 15:45 이 저마다 돈다).
+      Future<ResumeJobReport> resume(
+        TradeDate today, {
+        OperatingMode op = OperatingMode.autoTrade,
+      }) => ResumeJob(
         db,
         runMode: RunMode.live,
-        operatingMode: OperatingMode.autoTrade,
+        operatingMode: op,
         kr: _kr,
         clock: _Clock(),
         ledger: SqliteOrderLedger(
@@ -1132,7 +1139,7 @@ void main() {
         accountByStrategy: const <String, String>{},
         fillCosts: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
         lease: FakeLeaseGate(),
-        reevaluator: FakeResumeReevaluator(),
+        reevaluator: reeval,
         ladder: ResumeLadder.defaults,
         planMissedMonthEnd: (TradeDate m, TradeDate t) async {
           await jh().run(m, executionDay: t);
@@ -1142,59 +1149,210 @@ void main() {
         sleep: (Duration d) async {},
       ).run(today);
 
+      String? confirm(TradeDate day) => SqliteResumeRelease(
+        db,
+        runMode: RunMode.live,
+        clock: _Clock(),
+      ).confirm(decisionId: 'RSM-1', today: day);
+
       // 마지막 점검이 적은 까닭.
       Object? why() => db
           .select('SELECT reason_code FROM resume_item ORDER BY rowid')
           .last['reason_code'];
       String state() =>
           db.select('SELECT state FROM planned_work').single['state'] as String;
+      bool halted() => SqliteResumeStore(db, clock: _Clock()).flagActive();
       Future<int> orders(TradeDate day) async =>
           (await StoredPlanTargetSource(db).targetsFor(day)).length;
 
-      test(
-        '🔴 사흘 쉬고 계획하는 날 아침에 켜면 = 08:00 에 막 세운 계획을 09:10 점검이 접는다(그날 말한다)',
-        () async {
-          await offUntilPlanDay(3);
+      for (final int gap in <int>[3, 5]) {
+        test('🔴 $gap거래일 쉬고 계획하는 날 아침에 켜면 = 08:00 에 막 세운 계획을 그날 낸다', () async {
+          await offUntilPlanDay(gap);
           final ResumeJobReport early = await resume(planDay);
           expect(
             (early.mode, early.gapTradingDays, early.flagReleased),
-            (ResumeMode.conservative, 3, true),
+            (ResumeMode.conservative, gap, true),
           );
+          expect(early.headline, endsWith('새로 낼 주문은 없습니다.'));
           await jh().run(_me);
-          expect((state(), await orders(planDay) > 0), ('PLANNED', true));
-          final ResumeJobReport r = await resume(planDay);
-          expect(why(), ResumeReasonCodes.conservativeDefer);
-          expect(r.alerts, contains(AlertCodes.plannedOrdersMissed));
-          expect((state(), await orders(planDay)), ('SUPERSEDED', 0));
-        },
-      );
+          final int all = await orders(planDay);
+          expect((state(), all > 0), ('PLANNED', true));
+          // 09:10 · 09:30(다시 하는 회차) · 15:45 — 몇 번을 봐도 접지도 · 다시 세우지도 않는다(다시 세우면 나간 주문을 또 산다).
+          for (int i = 0; i < 3; i++) {
+            final ResumeJobReport r = await resume(planDay);
+            expect(
+              (r.mode, r.items.length, r.haltReason, r.flagReleased),
+              (ResumeMode.conservative, 0, null, true),
+            );
+            expect(r.headline, endsWith(kept));
+            expect(r.alerts, isNot(contains(AlertCodes.plannedOrdersMissed)));
+            expect((state(), await orders(planDay)), ('PLANNED', all));
+          }
+          expect(reeval.calls, isEmpty);
+          expect(
+            (_count(db, 'plan_snapshot'), _count(db, 'planned_work')),
+            (1, 1),
+          );
+        });
+      }
 
-      test('🔴 같은 폰을 하루 늦게 켜면 = 더 오래 쉬었는데도 그날 금액으로 나간다', () async {
+      test('같은 폰을 하루 늦게 켜도 = 그날 세운 늦은 계획을 그날 낸다(지금까지와 같다)', () async {
         await offUntilPlanDay(3);
         final ResumeJobReport early = await resume(dayAfter);
         expect(
           (early.mode, early.gapTradingDays),
           (ResumeMode.conservative, 4),
         );
-        expect((await resume(dayAfter)).items, isEmpty);
+        final ResumeJobReport r = await resume(dayAfter);
+        expect(r.items, isEmpty);
+        expect(r.headline, endsWith(kept));
         expect((state(), await orders(dayAfter) > 0), ('PLANNED', true));
       });
 
-      test('엿새를 쉬고 계획하는 날 켜면 = 그날 글은 «다음 회차에 다시 판정»인데 다음 날은 늘 접는다', () async {
-        await offUntilPlanDay(6);
-        expect((await resume(planDay)).mode, ResumeMode.recoveryDry);
+      test('🔴 앞날에 세운 묵은 계획은 지금처럼 접는다(그날 말한다)', () async {
+        await offUntilPlanDay(3);
         await jh().run(_me);
-        final ResumeJobReport first = await resume(planDay);
-        expect(why(), ResumeReasonCodes.observing);
-        expect(first.items.single.reevaluatedLine, contains('다음 회차에 다시 판정'));
-        expect(first.alerts, isNot(contains(AlertCodes.plannedOrdersMissed)));
-        await evening(planDay);
+        await resume(planDay);
+        expect(state(), 'PLANNED');
+        // 그날 주문이 못 나가고 저녁 평가도 실패했다 → 이튿날 이 계획은 전날 가격의 것이다.
         final ResumeJobReport next = await resume(dayAfter);
-        expect(next.mode, ResumeMode.conservative);
+        expect((next.mode, next.gapTradingDays), (ResumeMode.conservative, 4));
         expect(why(), ResumeReasonCodes.conservativeDefer);
         expect(next.alerts, contains(AlertCodes.plannedOrdersMissed));
         expect((state(), await orders(dayAfter)), ('SUPERSEDED', 0));
+        expect(reeval.calls, isEmpty);
       });
+
+      for (final int gap in <int>[6, 10]) {
+        test(
+          '🔴 $gap거래일을 쉬었으면 = 켠 날은 관찰만(0건) · 이튿날은 전날 가격의 계획이라 접는다',
+          () async {
+            await offUntilPlanDay(gap);
+            expect((await resume(planDay)).mode, ResumeMode.recoveryDry);
+            await jh().run(_me);
+            final ResumeJobReport first = await resume(planDay);
+            expect(why(), ResumeReasonCodes.observing);
+            expect(
+              first.items.single.reevaluatedLine,
+              '지금은 관찰만 하므로 주문하지 않습니다. 이 계획은 다음 정기 회차로 넘깁니다',
+            );
+            expect(
+              first.alerts,
+              isNot(contains(AlertCodes.plannedOrdersMissed)),
+            );
+            expect(
+              (state(), await orders(planDay), halted()),
+              ('BLOCKED', 0, true),
+            );
+            await evening(planDay);
+            final ResumeJobReport next = await resume(dayAfter);
+            expect(next.mode, ResumeMode.conservative);
+            expect(why(), ResumeReasonCodes.conservativeDefer);
+            expect(next.alerts, contains(AlertCodes.plannedOrdersMissed));
+            expect((state(), await orders(dayAfter)), ('SUPERSEDED', 0));
+          },
+        );
+      }
+
+      test('관찰 하루(6거래일)를 전날 마쳤으면 = 계획하는 날은 보수로 잇고, 그날 막 세운 계획은 낸다', () async {
+        await offUntilPlanDay(7);
+        final ResumeJobReport dry = await resume(_me);
+        expect((dry.mode, dry.gapTradingDays), (ResumeMode.recoveryDry, 6));
+        await evening(_me);
+        await jh().run(_me);
+        expect(halted(), isTrue);
+        final ResumeJobReport r = await resume(planDay);
+        expect(
+          (r.mode, r.items.length, halted()),
+          (ResumeMode.conservative, 0, false),
+        );
+        expect(r.headline, endsWith(kept));
+        expect((state(), await orders(planDay) > 0), ('PLANNED', true));
+      });
+
+      for (final bool planFirst in <bool>[true, false]) {
+        test(
+          '🔴 11거래일을 쉬어 안전 정지 = 그날 확인해도(계획 ${planFirst ? '뒤' : '앞'}) 그달 계획은 접는다',
+          () async {
+            await offUntilPlanDay(11);
+            expect((await resume(planDay)).mode, ResumeMode.recoveryFull);
+            if (planFirst) {
+              await jh().run(_me);
+              await resume(planDay);
+              expect(
+                (state(), await orders(planDay), halted()),
+                ('BLOCKED', 0, true),
+              );
+            }
+            expect(confirm(planDay), isNull);
+            if (!planFirst) await jh().run(_me);
+            final ResumeJobReport r = await resume(planDay);
+            expect((r.mode, r.flagReleased), (ResumeMode.conservative, true));
+            expect(why(), ResumeReasonCodes.conservativeDefer);
+            expect(r.alerts, contains(AlertCodes.plannedOrdersMissed));
+            expect((state(), await orders(planDay)), ('SUPERSEDED', 0));
+          },
+        );
+      }
+
+      void mismatch({required bool on}) => db.execute(
+        on
+            ? "INSERT INTO trading_block(flag_id, set_at, reason) VALUES ('RECON_MISMATCH', 'x', 'y')"
+            : "UPDATE trading_block SET cleared_at = 'z', cleared_by = 'human' WHERE flag_id = 'RECON_MISMATCH'",
+      );
+
+      test('🔴 그날 잔고가 안 맞으면 멈춘 채 두고, 그날 안에 풀리면 그날 낸다', () async {
+        await offUntilPlanDay(3);
+        await jh().run(_me);
+        mismatch(on: true);
+        final ResumeJobReport stop = await resume(planDay);
+        expect(
+          (stop.haltReason, stop.flagReleased, halted()),
+          (ResumeReasonCodes.reconMismatch, false, true),
+        );
+        expect(stop.headline, isNot(endsWith(kept)));
+        mismatch(on: false);
+        final ResumeJobReport r = await resume(planDay);
+        expect((r.haltReason, halted()), (null, false));
+        expect(r.headline, endsWith(kept));
+        expect((state(), await orders(planDay) > 0), ('PLANNED', true));
+      });
+
+      test('🔴 잔고가 이튿날에야 풀리면 전날 가격의 계획이라 접는다', () async {
+        await offUntilPlanDay(3);
+        await jh().run(_me);
+        mismatch(on: true);
+        await resume(planDay);
+        await evening(planDay);
+        mismatch(on: false);
+        final ResumeJobReport r = await resume(dayAfter);
+        expect(r.mode, ResumeMode.conservative);
+        expect((state(), await orders(dayAfter)), ('SUPERSEDED', 0));
+        expect(r.alerts, contains(AlertCodes.plannedOrdersMissed));
+      });
+
+      test('투자 안내 모드는 지금처럼 막아 둔다', () async {
+        await offUntilPlanDay(3);
+        await jh().run(_me);
+        final ResumeJobReport r = await resume(
+          planDay,
+          op: OperatingMode.advisory,
+        );
+        expect(r.haltReason, ResumeReasonCodes.advisoryPending);
+        expect((state(), await orders(planDay)), ('BLOCKED', 0));
+        // 그날 자동매매로 바꿔도 막아 둔 계획을 되살리지 않는다(지금까지와 같다).
+        expect((await resume(planDay)).mode, ResumeMode.conservative);
+        expect((state(), await orders(planDay)), ('SUPERSEDED', 0));
+      });
+
+      for (final int gap in <int>[1, 2]) {
+        test('$gap거래일만 쉬었으면 = 지금처럼 그날 다시 판정한다', () async {
+          await offUntilPlanDay(gap);
+          await jh().run(_me);
+          expect((await resume(planDay)).mode, ResumeMode.normal);
+          expect(reeval.calls, hasLength(1));
+        });
+      }
     });
 
     test('🔴 T 앞 세션 종가가 없으면 실패(시세) · 아무것도 안 씀', () async {
