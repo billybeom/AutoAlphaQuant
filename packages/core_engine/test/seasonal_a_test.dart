@@ -100,6 +100,18 @@ void main() {
       expect(_go(score: 60).outcome, SeasonalAOutcome.enter);
     });
 
+    // 🔎 R472(미결 640 ⓕ) — 참조 엔진 `backtest.py` 와 같은 «지금 동작» · 설계 03 §5-3-1b 의 글은 10월도 보류다(발주자가 정할 것).
+    test('미결 640 ⓕ — 점수가 없으면 10월은 사고, 미룬 뒤의 11월은 또 미룬다(지금 동작)', () {
+      expect(_go(score: null).outcome, SeasonalAOutcome.enter);
+      expect(
+        (
+          _go(month: 11, defer: 1, score: null).outcome,
+          _go(month: 11, defer: 1, score: null).deferCountAfter,
+        ),
+        (SeasonalAOutcome.defer, 2),
+      );
+    });
+
     test('🔴 10월 HALTED · STOPPED = 문턱 안 보고 POT 만 청산 · 사지 않음', () {
       for (final BreakerLevel l in <BreakerLevel>[
         BreakerLevel.halted,

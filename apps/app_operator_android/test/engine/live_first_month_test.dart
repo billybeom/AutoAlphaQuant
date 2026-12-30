@@ -1314,6 +1314,14 @@ const List<String> _nextDayBooked = <String>[
   '2027-02-02 pension 411060 BUY 10 26875',
 ];
 
+/// 이틀 늦어 02-03 에 그날 가격으로 계산한 주문 넷.
+const List<String> _thirdDayBooked = <String>[
+  '2027-02-03 general 0085P0 BUY 623 10795',
+  '2027-02-03 general 411060 BUY 32 26995',
+  '2027-02-03 pension 133690 BUY 6 161985',
+  '2027-02-03 pension 411060 BUY 10 26995',
+];
+
 /// 하루치 잡 — 월말 다음 첫 거래일에만 `monthly_rebalance` 가 더 돈다.
 const String _tradingDay =
     'daily_reconcile+ us_data+ seasonal_a+ kr_order+ kr_order_close+ '
@@ -1845,6 +1853,32 @@ void main() {
       },
       timeout: Timeout.none,
     );
+
+    // 🔎 R472(미결 640 ⓐ · 705) — 1월 끝에 폰을 꺼 두었을 때의 경계(지금 동작 · 고치기로 하면 기대를 같이 바꾼다).
+    for (final (String back, int day, List<String> want, List<String> late)
+        in <(String, int, List<String>, List<String>)>[
+          ('02-03 아침 = 그날 금액으로 한 벌이 나간다', 3, _thirdDayBooked, <String>[]),
+          (
+            '02-04 아침 = 그 달은 사지 않고 한 번 말한다',
+            4,
+            <String>[],
+            <String>['2027-02-04 ${AlertCodes.watchdogLate}'],
+          ),
+        ]) {
+      test('미결 640 ⓐ — 01-29 낮에 꺼서 $back', () async {
+        final _Phone p = await launched();
+        await p.offUntil(kst(2027, 2, day, 6, 30));
+        await p.alarmsUntil(kst(2027, 2, 5, 16, 0));
+        expect(p.kis.booked, want);
+        expect(
+          p
+              .alerts(from: '2027-02-01')
+              .where((String a) => a.endsWith(AlertCodes.watchdogLate)),
+          late,
+        );
+        expect(p.flags(), isEmpty);
+      }, timeout: Timeout.none);
+    }
   });
 
   group('한 계좌만 KIS 오류', () {

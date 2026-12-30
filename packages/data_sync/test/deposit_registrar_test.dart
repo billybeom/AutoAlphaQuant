@@ -244,6 +244,61 @@ void main() {
     expect(db.select('SELECT * FROM order_intents'), isEmpty);
   });
 
+  // 🔎 R472(미결 640 ⓔ · 706) — 고칠 것을 정하기 전의 «지금 동작»이다.
+  test(
+    '미결 640 ⓔ · 706 — 2027년에 개시하며 연금저축에 넣은 840만 원은 올해 납입에 들지 않는다(지금 동작)',
+    () async {
+      final Database db = open(RunMode.live);
+      db.execute(
+        'INSERT INTO cash_flow (flow_id, trade_date, amount, currency, kind, note, recorded_at, account_alias) '
+        "VALUES ('OPEN-pension', '2027-01-25', 8400000, 'KRW', 'DEPOSIT', ?, '2027-01-25T08:00:00.000Z', '연금저축')",
+        <Object?>[DecisionReasonCodes.openingBalance],
+      );
+      Decimal usedIn2027() => pensionUsedInYear(
+        SqliteDepositLedger(db).cashRows('연금저축'),
+        pensionAlias: '연금저축',
+        year: 2027,
+        declaredOutside: Decimal.zero,
+      );
+      expect(usedIn2027(), Decimal.zero);
+
+      // 손셈(2천만 원 = A 400 · B 840 · C 760만): D 를 더 넣으면 연금 몫 = (2천만 + D) × 42% − 840만 = D × 42%.
+      for (final (String deposit, String share, String text)
+          in <(String, String, String)>[
+            ('1000000', '420000', '42만원'),
+            (
+              '23000000',
+              '9660000',
+              '966만원',
+            ), // 진짜 납입 = 840 + 966 = 1,806만 > 1,800만
+          ]) {
+        final DateTime at = DateTime.utc(2027, 6, 1, 1);
+        final DepositPlan p = (await EngineWhatIfApi(
+          source: _Source(_state(used: usedIn2027())),
+          store: SqlitePlanSnapshotStore(db),
+          clock: _Clock(at),
+        ).simulateDeposit(amountInput: deposit)).plan!;
+        expect(
+          p.allocations
+              .singleWhere((SleeveAllocation a) => a.sleeve == SleeveId.b)
+              .amount,
+          _d(share),
+        );
+        // 화면은 840만 원을 빼고 말하고, 다른 금융사에 넣은 돈도 세어야 한다는 말은 없다.
+        expect(
+          p.pensionLimit!.annualLimitText,
+          '올해 연금 합산 납입한도 1,800만원 가운데 $text을 썼습니다(이번 입금 포함).',
+        );
+        expect(
+          p.pensionLimit!.taxCreditText,
+          startsWith(
+            deposit == '1000000' ? '세액공제 대상 구간 900만원 가운데 $text을' : '세액공제',
+          ),
+        );
+      }
+    },
+  );
+
   test('두 번째 등록은 거부(감사 1행만) · 같은 명령 재전달은 같은 결과 · 새 행 0', () async {
     final Database db = open(RunMode.live);
     final DepositPlan p = await plan(db);

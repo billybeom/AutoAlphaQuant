@@ -783,6 +783,35 @@ void main() {
       expect(flag(), isFalse);
     });
 
+    // 🔎 R472(미결 640 ⓑ) — 드문 일이라 고치지 않고 «지금 동작»만 적어 둔다.
+    test(
+      '미결 640 ⓑ — 앞선 시계로 누른 확인은, 그 날짜가 지난 뒤 처음 켰을 때의 긴 공백을 짧게 센다(지금 동작)',
+      () async {
+        for (final (bool wrong, ResumeMode want, int days)
+            in <(bool, ResumeMode, int)>[
+              (false, ResumeMode.recoveryFull, 14),
+              (true, ResumeMode.conservative, 4),
+            ]) {
+          db.close();
+          dir.deleteSync(recursive: true);
+          dir = Directory.systemTemp.createTempSync('aaq_stop_');
+          open(RunMode.simInternal);
+          await offFor(0, day0);
+          if (wrong) {
+            // 시계가 30거래일 앞선 폰 = 가짜 안전 정지 → 그 날짜로 확인한다.
+            expect((await go(ahead)).mode, ResumeMode.recoveryFull);
+            expect(await confirm(ahead), isNull);
+            expect((await go(ahead)).flagReleased, isTrue);
+          }
+          // 시계를 바로잡고 평소대로 지내다가, 진짜로 14거래일을 쉬고 그 날짜 뒤에 켰다.
+          final TradeDate back = later(ahead, 4);
+          await offFor(14, back);
+          final ResumeJobReport r = await go(back);
+          expect((r.mode, r.gapTradingDays), (want, days), reason: '$wrong');
+        }
+      },
+    );
+
     test('재개 화면 · 미리보기 · 재개 리포트도 같은 회차를 본다', () async {
       aheadNormalRun();
       await offFor(14, day0);

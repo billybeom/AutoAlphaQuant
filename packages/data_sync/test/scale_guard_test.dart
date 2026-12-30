@@ -986,6 +986,75 @@ void main() {
       }
     }
 
+    // 🆕 R472(미결 640 ⓒ — 아니다): 눈금이 어긋난 채권 · 파킹도 계획에 들지만, 금액은 모두 실제 종가로 센다.
+    for (final (String s, int qty) in <(String, int)>[
+      (_bond, 300),
+      (_park, 30),
+    ]) {
+      test(
+        '미결 640 ⓒ — $s 의 수정 종가가 실제 종가의 두 배로 남아 있어도 저녁 평가와 계획은 실제 종가 × 수량이다(손셈)',
+        () async {
+          final double last = days.indexOf(monthEnd).toDouble();
+          // 손셈: 1:2 로 나뉜 뒤의 실제 종가 × 두 배가 된 수량 + 금 40주 + 현금 1천만.
+          final double raw = (starts[s]! + 20 * last) / 2;
+          final double gold = starts[_gold]! + 20 * last;
+          final double c = raw * qty * 2 + gold * 40;
+          const double cash = 10000000;
+
+          quotes(symbol: s, ratio: 0.5);
+          final String id = fill('P0S_C', s, qty, day: '2026-02-02');
+          fill('P0S_C', _gold, 40, day: '2026-02-02');
+          await evenings(<String>[before], p0sKrPlanSymbols());
+          broker.noHistory.add(s); // 이력을 다시 못 받는다 = 새 날도 옛 눈금(실제의 두 배)으로 적힌다.
+          await evenings(<String>[exDay, monthEnd], p0sKrPlanSymbols());
+          correct(id, qty * 2, when: _kst(monthEnd, 21));
+          final PriceBar b = bars(s).last;
+          expect((b.tradeDate, b.closeUnadj), (monthEnd, raw));
+          expect(b.close, closeTo(raw * 2, 2), reason: '두 값이 정말로 다르다');
+
+          final EquitySnapshotReport e = await EquitySnapshotJob(
+            db,
+            cash: <String, AccountBroker>{
+              'main': FakeOrderBroker(cashKrw: Decimal.parse('10000000')),
+            },
+            accountByStrategy: const <String, String>{'P0S_C': 'main'},
+            mode: RunMode.live,
+            holdings: () async => held(),
+            clock: clock,
+          ).run(const TradeDate(monthEnd));
+          expect((e.row.positionsValue, e.row.cashKrw), (c, cash));
+
+          at(planDay, 8);
+          expect((await plan()).created, isTrue);
+          final Map<String, Object?> after =
+              (jsonDecode(
+                    db
+                            .select('SELECT outputs FROM plan_snapshot')
+                            .single['outputs']
+                        as String,
+                  ) as Map<String, Object?>)['after']!
+                  as Map<String, Object?>;
+          expect(after['total_equity'], '${(c + cash).toInt()}');
+          expect(after['c_gold'], '${(gold * 40).toInt()}');
+          // 첫 달 = B 7%(42% ÷ 6) · C = 남은 93% · C 로 다시 센 파킹을 뺀 것의 65% 가 채권 목표 · 가진 채권만큼 덜 산다.
+          final double own = raw * qty * 2;
+          final double bond = s == _bond
+              ? (c + cash) * 0.93 * 0.65 - own
+              : ((c + cash) * 0.93 - own) * 0.65;
+          final Map<String, Object?> buy = targets()
+              .cast<Map<String, Object?>>()
+              .singleWhere((Map<String, Object?> t) => t['symbol'] == _bond);
+          expect(buy['side'], 'BUY');
+          expect(
+            double.parse(
+              (buy['sizing']! as Map<String, Object?>)['krw']! as String,
+            ),
+            closeTo(bond, 1),
+          );
+        },
+      );
+    }
+
     test('ⓐ 추세 종목의 눈금이 끊긴 채면 계획 0 그대로', () async {
       for (final String s in <String>[_ndx, _gold]) {
         fresh();
