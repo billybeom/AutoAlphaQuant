@@ -328,7 +328,9 @@ class OperatorHandover {
       trustedNowUtc: now,
       report: _judge(f),
     );
-    if (pre != null) return _done(id, pre, handoverSessionHeadline(pre));
+    if (pre != null) {
+      return _done(id, pre, handoverSessionHeadline(pre, facts: f));
+    }
     final String? device = _rt.deviceId;
     if (device == null) throw StateError('전환 시작: 이 기기 id 없음');
     // 사전 판정 통과 = 모의 자동 매매 현재 행 있음(전제).

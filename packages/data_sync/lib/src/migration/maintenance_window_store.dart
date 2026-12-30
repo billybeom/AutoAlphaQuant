@@ -46,6 +46,20 @@ List<WindowEventRow> windowEventRowsOf(Database db, String windowId) =>
         ),
     ];
 
+/// 🆕 R468(미결 672 ⓑ) — 감시를 일부러 멈춰 둔 점검 창이 지금 열려 있나(이 원장).
+///
+/// 🔴 넘김(OVERDUE) · 재개 실패(RESUME_FAILED)가 난 창은 세지 않는다 — 더는 «잠깐»이 아니라 사람이 볼 일이다. 읽기만 한다.
+bool maintenancePauseExpectedOf(Database db) => db.select(
+  'SELECT 1 FROM maintenance_window o WHERE o.event = ? AND NOT EXISTS ('
+  'SELECT 1 FROM maintenance_window x WHERE x.window_id = o.window_id AND x.event IN (?, ?, ?)) LIMIT 1',
+  <Object?>[
+    WindowEvent.opened.wire,
+    WindowEvent.closed.wire,
+    WindowEvent.overdue.wire,
+    WindowEvent.resumeFailed.wire,
+  ],
+).isNotEmpty;
+
 /// 🔴 [at] 을 열린 시각 아래로 내려가지 않게.
 DateTime _notBefore(DateTime at, DateTime opened) =>
     at.isBefore(opened) ? opened : at;

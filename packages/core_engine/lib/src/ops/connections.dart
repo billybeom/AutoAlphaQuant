@@ -8,6 +8,8 @@
 // 🆕 R423(미결 551) — 증권사 = 모의면 모의 키 · 실전이면 실전 키 세 벌을 한 줄로(대상은 한 화면에 하나 · 나쁜 것이 먼저) ·
 //    Supabase · GitHub = 온보딩의 연결 확인 기록(o_07 · o_08) + 이 폰의 저장 여부 — 말하는 것은 «그때 확인 통과» 까지다(지금 바깥을
 //    부르지 않는다) · 한 번도 연결하지 않음 = 전처럼 «연결 안 됨» INFO(모의 체험에는 필요 없다 — 경보로 만들지 않는다).
+// 🆕 R468(미결 672 ⓑ) — 생존 신호 = 지금 모드의 체크만 센다(멈춰 둔 옛 모드 체크가 «정상» 수를 부풀리지 않게) · 멈춘 체크가 하나라도
+//    있으면 정상이 아니다(WATCH) — 다만 일부러 멈춘 것(점검 창 · 온보딩 시험 체크)은 경보로 만들지 않는다.
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -31,7 +33,14 @@ import '../onboarding/credential_list.dart'
         LiveCredentialTexts,
         PaperCredentialFacts;
 import 'ledger_views.dart' show kstDateText;
-import 'watchdog_ports.dart' show RemoteCheck, RemoteCheckStatus;
+import 'watchdog_ports.dart'
+    show
+        PauseReason,
+        RemoteCheck,
+        RemoteCheckStatus,
+        pausePermitted,
+        watchdogCheckPrefix,
+        watchdogPrefixOf;
 
 /// 연결 화면 신선도(표본 93600초 = 26시간).
 const Duration kConnectionsStaleAfter = Duration(hours: 26);
@@ -61,6 +70,12 @@ abstract final class ConnectionStatusCodes {
 
   /// 첫 신호 대기.
   static const String waiting = 'WAITING';
+
+  /// 🆕 R468 — 감시가 멈춰 있음(일시정지).
+  static const String paused = 'PAUSED';
+
+  /// 🆕 R468 — 이 앱이 모르는 상태.
+  static const String stateUnknown = 'STATE_UNKNOWN';
 }
 
 /// healthchecks 에 닿았나.
@@ -115,6 +130,7 @@ class ConnectionsFacts {
     this.live = const <LiveCredentialFacts>[],
     this.supabase = const LinkCheckFacts(stored: false),
     this.github = const LinkCheckFacts(stored: false),
+    this.maintenanceOpen = false,
   });
 
   /// 지금 실행 모드.
@@ -140,6 +156,9 @@ class ConnectionsFacts {
 
   /// 읽은 체크([healthchecks] == read 일 때만).
   final List<RemoteCheck> checks;
+
+  /// 🆕 R468 — 감시를 일부러 멈춰 둔 점검 창이 열려 있나(넘김 · 재개 실패가 난 창 = 거짓 — 더는 «잠깐»이 아니다).
+  final bool maintenanceOpen;
 
   /// 조립 앱에 이 라우트의 본문이 있나(없으면 링크를 싣지 않는다).
   final bool Function(String route) hasBody;
@@ -381,13 +400,32 @@ ConnectionRow connectionLinkRowOf(
   }
 }
 
+/// 🆕 R468 — 생존 신호 줄이 세는 체크 — 지금 모드([prefix] · 모르면 거르지 않는다)의 것 ∖ 멈춰 둔 온보딩 시험 체크(신호를 받은 뒤
+/// 늘 멈춰 둔다 = 감시가 아니다 · 🔴 멈추지 않은 시험 체크는 센다 — 끊기면 실제로 알림이 온다).
+List<RemoteCheck> _watchedChecksOf(
+  List<RemoteCheck> checks, {
+  required String? prefix,
+}) => <RemoteCheck>[
+  for (final RemoteCheck c in checks)
+    if ((prefix == null || watchdogPrefixOf(c.slug) == prefix) &&
+        !(c.status == RemoteCheckStatus.paused &&
+            pausePermitted(c.slug, PauseReason.onboardingTest)))
+      c,
+];
+
 /// 생존 신호 행 — 바깥 체크 목록 요약(목록 = `W-01`).
+///
+/// 🆕 R468 — [all] 가운데 [prefix](지금 모드 접두)의 체크만 센다 · 차례 = 끊김 → 늦음 → 멈춤 → 모르는 상태 → 점검 창의 멈춤 →
+/// 첫 신호 전 → 정상 · [maintenanceOpen] = 일부러 멈춘 점검 창이 열려 있음(그때의 멈춤 = INFO).
 ConnectionRow connectionHealthchecksRowOf(
   HealthchecksReach reach,
-  List<RemoteCheck> checks, {
+  List<RemoteCheck> all, {
   required DateTime nowUtc,
+  String? prefix,
+  bool maintenanceOpen = false,
   String? route,
 }) {
+  final List<RemoteCheck> checks = _watchedChecksOf(all, prefix: prefix);
   const String label = '생존 신호(healthchecks)';
   ConnectionRow row(
     String code,
@@ -431,17 +469,21 @@ ConnectionRow connectionHealthchecksRowOf(
       '체크 없음',
       '받은 적 없음',
       UiLevel.watch,
-      'healthchecks.io에 감시 항목을 아직 만들지 않았습니다',
+      all.isEmpty
+          ? 'healthchecks.io에 감시 항목을 아직 만들지 않았습니다'
+          : 'healthchecks.io에 지금 모드의 감시 항목이 없습니다',
     );
   }
   int count(RemoteCheckStatus s) =>
       checks.where((RemoteCheck c) => c.status == s).length;
   final int down = count(RemoteCheckStatus.down);
   final int grace = count(RemoteCheckStatus.grace);
-  final int fresh =
-      count(RemoteCheckStatus.fresh) + count(RemoteCheckStatus.unknown);
+  final int fresh = count(RemoteCheckStatus.fresh);
+  final int unknown = count(RemoteCheckStatus.unknown);
   final int paused = count(RemoteCheckStatus.paused);
   final int n = checks.length;
+  // 더 무거운 말이 앞설 때도 멈춘 수는 그 줄에 남긴다.
+  final String andPaused = paused > 0 ? ' · $paused개 멈춤' : '';
   DateTime? last;
   for (final RemoteCheck c in checks) {
     final DateTime? p = c.lastPingUtc;
@@ -456,7 +498,7 @@ ConnectionRow connectionHealthchecksRowOf(
       '신호 끊김',
       ago,
       UiLevel.blocked,
-      '감시 항목 $n개 중 $down개 신호 끊김',
+      '감시 항목 $n개 중 $down개 신호 끊김$andPaused',
     );
   }
   if (grace > 0) {
@@ -465,7 +507,36 @@ ConnectionRow connectionHealthchecksRowOf(
       '늦음',
       ago,
       UiLevel.watch,
-      '감시 항목 $n개 중 $grace개 기다리는 중',
+      '감시 항목 $n개 중 $grace개 기다리는 중$andPaused',
+    );
+  }
+  if (paused > 0 && !maintenanceOpen) {
+    return row(
+      ConnectionStatusCodes.paused,
+      paused == n ? '감시 멈춤' : '일부 멈춤',
+      ago,
+      UiLevel.watch,
+      '감시 항목 $n개 중 $paused개 멈춤: 그 작업이 서도 알림이 오지 않습니다',
+    );
+  }
+  if (unknown > 0) {
+    // 🔴 «첫 신호 전»으로 세지 않는다 — 저절로 풀린다는 보장이 없다.
+    return row(
+      ConnectionStatusCodes.stateUnknown,
+      '상태를 읽지 못함',
+      ago,
+      UiLevel.watch,
+      '감시 항목 $n개 중 $unknown개의 상태를 이 앱이 모릅니다. healthchecks.io에서 확인하세요',
+    );
+  }
+  if (paused > 0) {
+    // 점검 창이 일부러 멈췄다 — 창이 끝나면 다시 켜진다(안 켜지면 창이 «넘김» · «재개 실패»가 되어 위로 간다).
+    return row(
+      ConnectionStatusCodes.paused,
+      '유지보수로 일시정지',
+      ago,
+      UiLevel.info,
+      '유지보수 시간이 끝나면 다시 봅니다',
     );
   }
   if (fresh > 0) {
@@ -478,19 +549,14 @@ ConnectionRow connectionHealthchecksRowOf(
       '체크 $n개 중 $fresh개 첫 신호 전',
     );
   }
-  return row(
-    ConnectionStatusCodes.ok,
-    '정상',
-    ago,
-    UiLevel.ok,
-    paused > 0 ? '체크 $n개 정상 · $paused개 일시정지' : '체크 $n개 모두 정상',
-  );
+  return row(ConnectionStatusCodes.ok, '정상', ago, UiLevel.ok, '체크 $n개 모두 정상');
 }
 
 /// 🔴 `S07` 연결 관리.
 ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
   String? link(String route) => f.hasBody(route) ? route : null;
   final DateTime k = nowUtc.toUtc().add(const Duration(hours: 9));
+  final OperatingMode? op = f.operatingMode;
   return ConnectionsVm(
     rows: <ConnectionRow>[
       if (f.runMode == RunMode.live)
@@ -523,6 +589,8 @@ ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
         f.healthchecks,
         f.checks,
         nowUtc: nowUtc,
+        prefix: op == null ? null : watchdogCheckPrefix(f.runMode, op),
+        maintenanceOpen: f.maintenanceOpen,
         route: link(AppRoutes.opsWatchdog),
       ),
     ],

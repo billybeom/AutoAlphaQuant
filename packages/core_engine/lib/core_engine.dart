@@ -99,6 +99,7 @@ export 'src/golden/golden_record.dart'
         GoldenCardFacts,
         GoldenRecordView,
         GoldenSelfTestTexts,
+        goldenChipTailOf,
         goldenCountText,
         goldenDiscrepanciesJson,
         goldenLastRunText,
@@ -509,6 +510,7 @@ export 'src/onboarding/survival_probe.dart'
 // 🆕 E11p3d-5i — M9 S03 계좌 · 슬리브 매핑(설계 13 §8 R151).
 export 'src/ops/account_mapping.dart'
     show
+        AccountConfigGap,
         AccountMappingFacts,
         LiveAccountFacts,
         PaperAccountFacts,
@@ -1804,7 +1806,13 @@ export 'src/safety/alert_text.dart'
         kAlertWindowDays;
 // 🆕 E11q-b3 — M5-5 차단 보드 VM(설계 13 §8 R185 · 01 §34 K154 · K155).
 export 'src/safety/block_board.dart'
-    show BlockBoardTexts, blockBoardVmOf, breakerLadderVmOf, routePatternOf;
+    show
+        BlockBoardTexts,
+        allOrdersStoppedLineOf,
+        allOrdersStoppedOf,
+        blockBoardVmOf,
+        breakerLadderVmOf,
+        routePatternOf;
 // 🆕 E13e2 — 브레이커 사다리 원천(M5-4 · 설계 13 §8 R63 V4).
 export 'src/safety/breaker_ladder.dart'
     show BreakerLadderStep, breakerLadderOf, ladderPercent;

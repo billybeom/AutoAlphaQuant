@@ -44,7 +44,11 @@ import 'dart:async' show unawaited;
 import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisKeySet, KisRestClient;
 import 'package:core_engine/core_engine.dart'
-    show ReissueItem, contributionDefaultRange, kX1EmergencyRestoreOpen;
+    show
+        ReissueItem,
+        allOrdersStoppedLineOf,
+        contributionDefaultRange,
+        kX1EmergencyRestoreOpen;
 import 'package:data_sync/data_sync.dart'
     show
         ContributionSettingSource,
@@ -71,6 +75,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         X1SlotIds,
         RunMode,
         RunModeIsSim,
+        SafetyState,
         SettingsActions,
         SettingsSlotIds,
         StepState;
@@ -893,6 +898,15 @@ Widget operatorOpsSlot(String slotId) {
   return const SizedBox.shrink(key: Key('m8-slot-absent'));
 }
 
+/// 🆕 R468(미결 693 ⓐ) — 홈 큰 카드의 큰 글자: 킬스위치(늘 먼저 · `ui_safety` 글자) → 모든 주문이 막힌 까닭(엔진 글자 —
+/// 잔고 불일치 · 재개 점검 · 장부 이상 · hold) → 없으면 null(카드 = 낙폭 단계). 막지는 않는다 — 말할 뿐이다.
+Widget? operatorHomeLead(SafetyState safety) {
+  final Widget? kill = killSwitchHomeLead(safety);
+  if (kill != null) return kill;
+  final String? line = allOrdersStoppedLineOf(safety);
+  return line == null ? null : Text(line);
+}
+
 /// 🆕 R125 — 온보딩 읽기 모델(한 인스턴스 — 실측 캐시를 같이 쓴다).
 final Provider<OperatorOnboardingRepository> operatorOnboardingProvider =
     Provider<OperatorOnboardingRepository>(
@@ -1389,8 +1403,8 @@ List<Override> operatorShellOverrides(
   ),
   // 🆕 R182 — M8 운영 슬롯 빌더(셸 킬스위치 자리 = `ui_safety` 발동 버튼 · 켜짐 칩 — 위 R178 주입을 그대로 쓴다).
   shellOpsSlotBuilderProvider.overrideWithValue(operatorOpsSlot),
-  // 🆕 R465 — 홈 큰 카드 = 킬스위치가 켜져 있으면 그 글자가 먼저(글자 = `ui_safety` · 틀 = 셸).
-  shellStatusLeadBuilderProvider.overrideWithValue(killSwitchHomeLead),
+  // 🆕 R465 — 홈 큰 카드 = 킬스위치가 켜져 있으면 그 글자가 먼저(글자 = `ui_safety` · 틀 = 셸) · 🆕 R468 그 밖에 모든 주문이 막힌 까닭.
+  shellStatusLeadBuilderProvider.overrideWithValue(operatorHomeLead),
   // 🆕 E11q-d1 — M8 런북 · 긴급 카드 · 핸드북(🔴 M4-12 ① 핸드북 override 의무 · ② 런북 주입 — 엔진 원고 번들).
   shellRunbookRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorRunbookProvider),

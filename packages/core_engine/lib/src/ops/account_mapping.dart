@@ -10,6 +10,8 @@
 // 🔴 선택 · 전체 검증 버튼 = operator 동작 구현 전 + 실전 키 전 → 없음(누르면 실패하는 버튼을 만들지 않는다) · 잠김 = 생체 가드 전 → 없음.
 // 🆕 E11p4e(R154) — 발주자가 정한 대응표(사람 값 자산 · R153)가 있고 운영 설정(모의 개시 판)이 아직 없으면 = 그 별칭을 싣되
 //    «모의 개시 전» 한 줄 · INFO(정한 값 ≠ 지금 설정 — 주문은 아직 그 판으로 나가지 않는다) · 별칭 → 표시 글자(«isa» → «ISA»).
+// 🆕 R468(미결 672 ⓒ) — 못 읽은 까닭([AccountConfigGap])을 가른다: 설정 어긋남 · 내용 깨짐 · 실전 시작 기록 없음은 «시작 전»이 아니라
+//    이상이다(ACT · 새 앱의 매매 설정 지문이 잘못 바뀌었을 때 여기서 먼저 보인다).
 
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -37,6 +39,33 @@ const String kSleeveUnmappedLine = '계좌를 정하지 않았습니다. 이 슬
 
 /// 🆕 R154 — 정한 대응표만 있고 모의 개시 판이 아직 없을 때의 한 줄.
 const String kSleevePendingLine = '모의투자 시작 전입니다. 시작하면 이 계좌로 운영합니다.';
+
+/// 🆕 R468(미결 672 ⓒ) — 지금 운영 설정을 장부에서 얻지 못한 까닭(화면 글만 가른다 — 주문은 어느 쪽이든 나가지 않는다).
+enum AccountConfigGap {
+  /// 모의투자를 아직 시작하지 않았다.
+  simNotOpened(null),
+
+  /// 실전 장부에 시작 기록이 없다(실전은 확정할 때 시작 기록을 함께 쓴다 → 없으면 이상이다).
+  liveOpeningMissing('실전을 시작한 기록을 장부에서 찾지 못했습니다.'),
+
+  /// 시작 기록이 가리키는 매매 설정이 장부에 없거나 내용이 깨졌다.
+  unreadable('장부에서 매매 설정을 읽지 못했습니다.'),
+
+  /// 장부에 적힌 매매 설정이 지금 앱의 것과 다르다.
+  drift('앱의 매매 설정이 장부에 적힌 것과 다릅니다.');
+
+  const AccountConfigGap(this.reason);
+
+  /// 까닭 문장(시작 전 = 없음 — 이상이 아니다).
+  final String? reason;
+
+  /// 슬리브 한 줄 — [decided] = 보이는 계좌가 앱에 들어 있는 대응표에서 온 것인가.
+  String? line({required bool decided}) => reason == null
+      ? (decided ? kSleevePendingLine : null)
+      : decided
+      ? '$reason 이 계좌는 앱에 들어 있는 값이며, 이 슬리브의 주문은 내지 않습니다.'
+      : '$reason 이 슬리브의 주문은 내지 않습니다.';
+}
 
 /// 모의 계좌 사실(금고의 모의 키 세트 · 마지막 검증).
 class PaperAccountFacts {
@@ -78,6 +107,7 @@ class AccountMappingFacts {
     this.accountByStrategy,
     this.decidedByStrategy,
     this.accountLabels = const <String, String>{},
+    this.configGap = AccountConfigGap.simNotOpened,
   });
 
   /// 모의 계좌.
@@ -94,6 +124,9 @@ class AccountMappingFacts {
 
   /// 🆕 R154 — 별칭 → 화면 글자(없는 별칭 = 별칭 그대로).
   final Map<String, String> accountLabels;
+
+  /// 🆕 R468 — [accountByStrategy] 가 없는 까닭(있으면 읽지 않는다).
+  final AccountConfigGap configGap;
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -169,6 +202,11 @@ AccountMappingVm accountMappingVmOf(
   final Map<String, String>? map = f.accountByStrategy ?? f.decidedByStrategy;
   final bool pending =
       f.accountByStrategy == null && f.decidedByStrategy != null;
+  // 🆕 R468 — 못 읽은 까닭 = «시작 전»은 정말 시작 전일 때만(그 밖 = 이상 = 할 일 색).
+  final String? gapLine = f.accountByStrategy == null
+      ? f.configGap.line(decided: pending)
+      : null;
+  final bool broken = f.accountByStrategy == null && f.configGap.reason != null;
   String labelOf(String alias) => f.accountLabels[alias] ?? alias;
   LiveAccountFacts? liveOf(String alias) {
     final String? kind = kP0sLiveKeyKindOfAlias[alias.trim()];
@@ -200,8 +238,12 @@ AccountMappingVm accountMappingVmOf(
               id == P0sStrategyIds.sleeveA && map![P0sStrategyIds.pot] == alias
               ? 'POT(슬리브 A가 쉬는 동안 굴리는 돈)도 이 계좌에서 운용합니다.'
               : null,
-          statusLine: pending ? kSleevePendingLine : null,
-          level: pending ? UiLevel.info : UiLevel.ok,
+          statusLine: gapLine,
+          level: broken
+              ? UiLevel.act
+              : pending
+              ? UiLevel.info
+              : UiLevel.ok,
           options: <AccountMappingOption>[
             AccountMappingOption(label: labelOf(alias), selected: true),
           ],
@@ -209,7 +251,7 @@ AccountMappingVm accountMappingVmOf(
       else
         SleeveMappingRow(
           sleeveLabel: label,
-          statusLine: kSleeveUnmappedLine,
+          statusLine: map == null && broken ? gapLine : kSleeveUnmappedLine,
           level: UiLevel.act,
           options: const <AccountMappingOption>[],
         ),

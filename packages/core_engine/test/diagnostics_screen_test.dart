@@ -79,6 +79,13 @@ void main() {
     expect(vm(ok: _lastOk, blocked: true).integrity.level, UiLevel.blocked);
     expect(vm(blocked: true).integrity.level, UiLevel.blocked);
     expect(vm(ok: _lastOk).integrity.level, UiLevel.ok);
+    // 🆕 R468(M3-N4) — 막혀 있으면 그 까닭을 말한다(«마지막 검증 …»만으로는 왜 빨간지 알 수 없다).
+    expect(
+      vm(ok: _lastOk, blocked: true).integrity.summaryText,
+      '이상이 나와 새 주문을 막고 있습니다',
+    );
+    expect(vm(ok: _lastOk).integrity.summaryText, isNull);
+    expect(vm().integrity.summaryText, isNull);
   });
 
   test(
