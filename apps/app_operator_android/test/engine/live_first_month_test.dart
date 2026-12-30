@@ -856,17 +856,19 @@ class _Phone {
 
   /// 🆕 R478 — 증권사에 물으려는 순간 [when] 이면 죽는다: 그때까지 적은 원장만 남고, 그 뒤로는 아무것도 하지 않는다.
   void dieWhen(bool Function(_KisAccount a, String path) when) =>
-      kis.onRequest = (_KisAccount a, String path) async {
-        if (!when(a, path)) return;
-        final Directory left = tempLedgerDir();
-        for (final File f in dir.listSync().whereType<File>()) {
-          final String name = f.uri.pathSegments.last;
-          if (!name.endsWith('-shm')) f.copySync('${left.path}/$name');
-        }
-        ledgerAtDeath = left;
-        _died.complete();
-        await Completer<void>().future;
-      };
+      kis.onRequest = (_KisAccount a, String path) =>
+          when(a, path) ? _die() : Future<void>.value();
+
+  Future<void> _die() {
+    final Directory left = tempLedgerDir();
+    for (final File f in dir.listSync().whereType<File>()) {
+      final String name = f.uri.pathSegments.last;
+      if (!name.endsWith('-shm')) f.copySync('${left.path}/$name');
+    }
+    ledgerAtDeath = left;
+    _died.complete();
+    return Completer<void>().future;
+  }
 
   void _close() {
     if (!_closed) {
@@ -942,10 +944,13 @@ class _Phone {
       alarmPlanFor(nowUtc: clock.now, calendars: cals).items.first.atUtc,
       for (final AlarmItem i in retry.alarms(clock.now)) i.atUtc,
     ].reduce((DateTime a, DateTime b) => b.isBefore(a) ? b : a);
-    for (DateTime at = next(); !at.isAfter(end); at = next()) {
+    for (
+      DateTime at = next();
+      !at.isAfter(end) && ledgerAtDeath == null;
+      at = next()
+    ) {
       clock.now = at.add(const Duration(seconds: 5));
       await wake();
-      if (ledgerAtDeath != null) return;
     }
     clock.now = end;
   }
