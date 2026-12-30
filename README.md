@@ -33,10 +33,13 @@ AutoAlphaQuant/
 ├─ analysis_options.yaml      전 패키지 공통 분석 규칙 (각 패키지·앱이 include 한 줄로 참조)
 ├─ CODEOWNERS                 소유 경계를 «파일 경로»로 못 박음
 ├─ tool/check_boundaries.sh   경계 규칙 기계 검사(C-3·C-5)
+├─ tool/check_style.sh        화면 스타일 기계 검사(두 모드 · 규칙 = docs/UI_STYLE.md)
+├─ tool/preview_screens.py    화면을 실제 테마로 밝음·어둠 두 벌 그려 보기
 ├─ .github/workflows/ci.yml   경계·골든·분석·테스트 게이트(PR · main)
 ├─ .github/workflows/weekly.yml   주 1회 긴 시험(한 해 모의 · 무작위 고장) · 안드로이드 디버그 빌드
 ├─ docs/SETUP.md              🔴 빌드 전제 — SDK 설치와 첫 검증 순서
 ├─ docs/DECISIONS.md          확정된 결정(D1 + 청사진 결정 1~9)과 그 근거 위치
+├─ docs/UI_STYLE.md           🔴 화면을 만들거나 고치기 전에 — 색·글자·단추·상태 화면의 규칙 한 장
 ├─ docs/TARGETS.md            타깃×패키지 의존 매트릭스 — «여기 없는 것은 컴파일되지 않는다»
 │
 ├─ packages/
@@ -65,6 +68,7 @@ AutoAlphaQuant/
 | ③ 안전 화면은 「불편이 사양」 | 킬스위치 48h 대기·체크리스트가 「UX 개선」으로 침식되는 것 | M5·X1·X5 화면은 `ui_safety`(Claude 소유) + CODEOWNERS |
 
 - `ui_*`는 **`domain_contracts` + Flutter + Riverpod만** 의존합니다.
+- 화면의 모양은 [`docs/UI_STYLE.md`](docs/UI_STYLE.md) 한 장을 따릅니다 — 테마 밖 색·글자 크기, 한쪽 모드만 있는 화면은 `tool/check_style.sh`가 CI에서 막습니다.
 - 정적 UI 라벨(「닫기」·「기간」)은 각 `ui_*`의 **`lib/l10n/labels.dart` 한 파일**에만 둡니다. 상태를 설명하는 문장은 전부 엔진이 만듭니다.
 - 근거 조문: `11_앱설계/01_M2_도메인계약_초안.md` §1-1·§1-5·§7, `00_README_개발착수패키지.md` §5.
 

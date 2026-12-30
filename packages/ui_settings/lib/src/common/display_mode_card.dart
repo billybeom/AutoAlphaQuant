@@ -177,7 +177,9 @@ class _MiniScreen extends StatelessWidget {
     final ColorScheme cs = theme.colorScheme;
     // 홈의 상태 카드와 같은 꼴 — 깊은 바탕 위에 살아 있는 점 하나.
     final (Color hero, Color mark) = switch (theme.brightness) {
+      // style-ok: 화면 모드 고르는 카드 — 두 모드의 미리보기를 그린다
       Brightness.light => (cs.onPrimaryContainer, cs.primaryContainer),
+      // style-ok: 화면 모드 고르는 카드 — 두 모드의 미리보기를 그린다
       Brightness.dark => (cs.primaryContainer, cs.primary),
     };
     Widget bar(Color color, double width) => FractionallySizedBox(
@@ -186,6 +188,7 @@ class _MiniScreen extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: color,
+          // style-ok: 미리보기 그림의 막대
           borderRadius: const BorderRadius.all(Radius.circular(3)),
         ),
         child: const SizedBox(height: 5),
@@ -205,6 +208,7 @@ class _MiniScreen extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: hero,
+                    // style-ok: 미리보기 그림의 작은 카드
                     borderRadius: const BorderRadius.all(Radius.circular(7)),
                   ),
                   child: Align(
@@ -227,6 +231,7 @@ class _MiniScreen extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: theme.cardTheme.color ?? cs.surfaceContainerLow,
+                    // style-ok: 미리보기 그림의 작은 카드
                     borderRadius: const BorderRadius.all(Radius.circular(7)),
                   ),
                   child: Padding(

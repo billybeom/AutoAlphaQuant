@@ -99,6 +99,7 @@ bash tool/check_boundaries.sh
 - Git Bash가 필요합니다(Git for Windows에 포함).
 - 기대: `✅ 경계 규칙 통과`.
 - 이 검사는 「`ui_*`가 엔진·DB를 의존하는가」를 봅니다. **실패하면 그것은 취향 문제가 아니라 분업 경계가 뚫린 것입니다.**
+- 화면을 만들거나 고쳤으면 `bash tool/check_style.sh`도 돌립니다(규칙 = [`UI_STYLE.md`](UI_STYLE.md)).
 
 ### 4-3. 코드 생성
 

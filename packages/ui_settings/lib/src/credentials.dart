@@ -293,7 +293,28 @@ class _CredentialCard extends StatelessWidget {
                       Text(requirement, style: settingsQuietStyle(context)),
                     if (why != null)
                       Text(why, style: settingsQuietStyle(context)),
-                    if (accountWarn != null) Text(accountWarn),
+                    if (accountWarn != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: cs.tertiaryContainer,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(12),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Text(
+                              accountWarn,
+                              style: TextStyle(color: cs.onTertiaryContainer),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

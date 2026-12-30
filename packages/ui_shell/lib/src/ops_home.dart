@@ -720,6 +720,7 @@ class _BandGaugePainter extends CustomPainter {
     double x(double v) => size.width * v.clamp(0.0, 1.0);
     final double mid = size.height / 2;
     RRect lane(double l, double r) =>
+        // style-ok: 비중 막대
         RRect.fromLTRBR(l, mid - 5, r, mid + 5, const Radius.circular(5));
     canvas.drawRRect(lane(0, size.width), Paint()..color = track);
     canvas.drawRRect(
@@ -883,6 +884,7 @@ class _Block7Today extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Center(
+                        // style-ok: 세 칸으로 나눈 오늘 줄의 한 칸
                         child: Text(
                           text,
                           textAlign: TextAlign.center,

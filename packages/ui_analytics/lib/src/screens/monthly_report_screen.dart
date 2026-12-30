@@ -252,16 +252,14 @@ class MonthlyReportScreen extends ConsumerWidget {
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           visualDensity: VisualDensity.compact,
+                          textStyle: Theme.of(context).textTheme.labelMedium,
                         ),
                         onPressed: () {
                           ref
                               .read(analyticsLinkOpenerProvider)
                               .open(item.detailDeepLink!);
                         },
-                        child: const Text(
-                          AnalyticsLabels.detailButton,
-                          style: TextStyle(fontSize: 12),
-                        ),
+                        child: const Text(AnalyticsLabels.detailButton),
                       ),
                     ],
                   ],

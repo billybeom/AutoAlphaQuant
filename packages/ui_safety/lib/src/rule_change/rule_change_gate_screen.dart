@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
 /// M5-9 읽기 창구(조립 앱이 주입).
@@ -349,36 +350,26 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
                   ],
                 ),
               ),
-            if (canRun &&
-                r.cancel != null &&
-                _open == _cancelKey(r.requestId)) ...<Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  SafetyLabels.ruleChangeCancelWarn,
-                  key: Key('m59-cancel-warn-${r.requestId}'),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: <Widget>[
-                    FilledButton(
-                      key: Key('m59-cancel-keep-${r.requestId}'),
-                      onPressed: () => _toggle(_cancelKey(r.requestId)),
-                      child: const Text(SafetyLabels.ruleChangeCancelKeep),
+            if (canRun && r.cancel != null && _open == _cancelKey(r.requestId))
+              SafetyAskPanel(
+                text: SafetyLabels.ruleChangeCancelWarn,
+                textKey: Key('m59-cancel-warn-${r.requestId}'),
+                actions: <Widget>[
+                  FilledButton(
+                    key: Key('m59-cancel-keep-${r.requestId}'),
+                    onPressed: () => _toggle(_cancelKey(r.requestId)),
+                    child: const Text(SafetyLabels.ruleChangeCancelKeep),
+                  ),
+                  TextButton(
+                    key: Key('m59-cancel-confirm-${r.requestId}'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
                     ),
-                    TextButton(
-                      key: Key('m59-cancel-confirm-${r.requestId}'),
-                      onPressed: _busy ? null : () => _cancel(r),
-                      child: const Text(SafetyLabels.ruleChangeCancelConfirm),
-                    ),
-                  ],
-                ),
+                    onPressed: _busy ? null : () => _cancel(r),
+                    child: const Text(SafetyLabels.ruleChangeCancelConfirm),
+                  ),
+                ],
               ),
-            ],
             if (canRun && open && r.approveLabel != null) ...<Widget>[
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -455,11 +446,9 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
     final RuleChangeGateVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
-          ? const Center(
-              child: Text(
-                SafetyLabels.ruleChangeReadFailed,
-                key: Key('m59-read-failed'),
-              ),
+          ? const SafetyReadFailed(
+              SafetyLabels.ruleChangeReadFailed,
+              textKey: Key('m59-read-failed'),
             )
           : const Center(
               child: CircularProgressIndicator(key: Key('m59-loading')),

@@ -47,11 +47,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: check_boundaries.sh
         run: bash tool/check_boundaries.sh
+      # 새 화면도 밝은 · 어두운 모드에서 같은 모양을 따르게 — 규칙 = docs/UI_STYLE.md.
+      - name: check_style.sh
+        run: bash tool/check_style.sh
       # 검사 도구가 «늘 통과»로 망가지면 여기서 드러난다(리뷰 6차 O1-N5).
       - name: 검사 도구 자가 시험
         run: |
           bash tool/check_boundaries_selftest.sh
           bash tool/check_goldens_selftest.sh
+          bash tool/check_style_selftest.sh
 
   # ── 2. 골든(화면 그림 · 매매 규칙 정답지) 위조 방지 — SDK 불필요 ──────────
   # 규칙(01 §7 · 07 §9-4): 신규 골든의 «추가»는 정상, 기존 골든의 «수정»은 실패.

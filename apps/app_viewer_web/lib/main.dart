@@ -21,8 +21,10 @@ class AutoAlphaQuantWebViewerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // style-ok: 아직 화면이 없는 빈 껍데기 앱
     return MaterialApp(
       title: 'AutoAlphaQuant',
+      // style-ok: 아직 화면이 없는 빈 껍데기 앱
       theme: ThemeData(useMaterial3: true),
       home: const _ScaffoldStub(),
     );
@@ -36,6 +38,7 @@ class _ScaffoldStub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
+      // style-ok: 아직 화면이 없는 빈 껍데기 앱
       body: Center(child: Text('AutoAlphaQuant / viewer (web) — stub')),
     );
   }

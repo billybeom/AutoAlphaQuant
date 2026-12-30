@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 
 /// M5-11 위저드 읽기 창구(조립 앱이 주입 · 🔴 throw 기본값).
@@ -97,11 +98,9 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
     final HandoverWizardVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
-          ? const Center(
-              child: Text(
-                SafetyLabels.handoverWizardReadFailed,
-                key: Key('m511-read-failed'),
-              ),
+          ? const SafetyReadFailed(
+              SafetyLabels.handoverWizardReadFailed,
+              textKey: Key('m511-read-failed'),
             )
           : const Center(
               child: CircularProgressIndicator(key: Key('m511-loading')),

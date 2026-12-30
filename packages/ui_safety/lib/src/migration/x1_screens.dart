@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -55,8 +56,9 @@ final AutoDisposeStreamProvider<X1RecoveryVm> _emergencyProvider =
     );
 
 Widget _loadingOr(AsyncValue<Object?> data, String key) => data.hasError
-    ? Center(
-        child: Text(SafetyLabels.x1ReadFailed, key: Key('$key-read-failed')),
+    ? SafetyReadFailed(
+        SafetyLabels.x1ReadFailed,
+        textKey: Key('$key-read-failed'),
       )
     : Center(child: CircularProgressIndicator(key: Key('$key-loading')));
 

@@ -115,12 +115,12 @@ class RebalanceTimelineScreen extends ConsumerWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: colorScheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(99),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                      horizontal: 10,
+                      vertical: 3,
                     ),
                     child: Text(
                       e.modeLabel!,

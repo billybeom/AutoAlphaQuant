@@ -81,6 +81,13 @@ scripts:
       import하면 실패한다(C-3). 한글 리터럴은 경고만 낸다(C-5 보조).
     run: bash tool/check_boundaries.sh
 
+  check:style:
+    description: >
+      화면 스타일 검사(docs/UI_STYLE.md). 테마 밖 색 · 직접 적은 글자 크기 · 옛 단추 ·
+      밝기 직접 가르기 · 정한 단계 밖 모서리 · 한가운데 맨 글자 · 두 모드 사진이 없는
+      화면이 있으면 실패한다. 새 패키지 · 앱도 저절로 대상이다.
+    run: bash tool/check_style.sh
+
   check:labels:
     description: >
       C-5 보조 스캐너(01 §1-5 · §7 C-5). ui_* 전 파일에서 한글 문자열 리터럴과
@@ -103,7 +110,7 @@ scripts:
     description: >
       계약 회귀 테스트 C-1~C-32(01 §7). 07 §9 병합 검사의 {{SNAPSHOT_CMD}}가
       이 스크립트다.
-    run: melos run check:boundaries && melos run check:labels && melos run golden:verify
+    run: melos run check:boundaries && melos run check:style && melos run check:labels && melos run golden:verify
     # ✅ 실측(2026-09-08 · G3 확정): C-1~C-32 가 **전부 이 스크립트로 돈다** —
     #    golden:verify 가 test:dart 를 부르고, 거기서 domain_contracts/test/contracts/
     #    34파일이 실행된다(204 케이스 = 170 통과 · 34 skip · 0 실패).
