@@ -5,6 +5,9 @@
 // 🔴 갱신은 Dart 가 «전이 때만» 부른다(`shouldRepostFgs`) — 여기는 받은 대로 띄울 뿐 주기 재발행을 하지 않는다.
 // 🔴 엔진이 아직 아무것도 보내지 않은 첫 기동(콜드 스타트)에는 마지막으로 받은 알림을 다시 띄우고, 그것도 없으면
 //    앱 이름만 띄운다 — Kotlin 이 한국어 상태 문장을 지어내지 않는다.
+// 🔴 R476(01 §8 미결 664 ⓐ) — 긴급(P0)은 새로 생겼거나 내용이 바뀌었을 때만 울린다: 알림에 울리는 까닭(Dart `FgsNotice.rings`)을 함께 싣고,
+//    떠 있는 알림이 그것을 모두 담고 있으면 조용히 고쳐 올린다. 서비스가 깨어남마다 다시 올리는 자리도, Dart 가 올리는 자리도 같은 규칙이다.
+//    떠 있는 것이 없으면(다시 켜짐 · 업데이트 · 되살림 · 사람이 걷어 냄) 한 번 울린다 — 걷어 낸 것은 확인이 아니다.
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -17,6 +20,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import com.billybeom.autoalphaquant.operator.MainActivity
 import com.billybeom.autoalphaquant.operator.R
 
@@ -32,8 +36,11 @@ internal object OpsNotifications {
 
     private const val PREFS = "aaq_ops"
 
-    /** 받은 알림 한 벌(Dart `FgsNotice` 의 와이어). */
-    data class Notice(val channel: String, val text: String, val level: String, val link: String)
+    /** 알림에 함께 싣는 울리는 까닭(R476 · 화면에는 보이지 않는다). */
+    private const val X_RINGS = "aaq.rings"
+
+    /** 받은 알림 한 벌(Dart `FgsNotice` 의 와이어) — [rings] = 울리는 까닭(P0 만 · 모르면 빈 것 = 울린다). */
+    data class Notice(val channel: String, val text: String, val level: String, val link: String, val rings: Set<String>)
 
     /**
      * 🔴 FGS 를 올리기 직전에 부른다 — 채널이 없으면 `startForeground` 가 «Bad notification» 으로 앱을 죽인다
@@ -80,6 +87,7 @@ internal object OpsNotifications {
             .putString("fgs_text", n.text)
             .putString("fgs_level", n.level)
             .putString("fgs_link", n.link)
+            .putStringSet("fgs_rings", n.rings)
             .apply()
     }
 
@@ -91,6 +99,7 @@ internal object OpsNotifications {
             .remove("fgs_text")
             .remove("fgs_level")
             .remove("fgs_link")
+            .remove("fgs_rings")
             .apply()
         return true
     }
@@ -104,7 +113,19 @@ internal object OpsNotifications {
             p.getString("fgs_text", null) ?: return null,
             p.getString("fgs_level", null) ?: return null,
             p.getString("fgs_link", null) ?: return null,
+            p.getStringSet("fgs_rings", null)?.toSet() ?: emptySet(),
         )
+    }
+
+    /** R476 — [n] 이 울릴 까닭이 이미 떠 있는 알림에 다 들어 있나(= 사람이 이미 들었다). 읽지 못하면 «아니오» = 울린다. */
+    private fun alreadyUp(ctx: Context, n: Notice): Boolean {
+        if (n.rings.isEmpty()) return false
+        val up = try {
+            ctx.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == FGS_ID }
+        } catch (_: RuntimeException) {
+            null
+        }
+        return up?.notification?.extras?.getStringArray(X_RINGS)?.toSet()?.containsAll(n.rings) == true
     }
 
     /** 띄울 Notification 을 만든다 — [n] 이 null 이면 앱 이름만. */
@@ -119,13 +140,14 @@ internal object OpsNotifications {
         b.setSmallIcon(if (n == null || n.level == "OK" || n.level == "INFO") R.drawable.ic_stat_ok else R.drawable.ic_stat_alert)
             .setContentTitle(ctx.applicationInfo.loadLabel(ctx.packageManager))
             .setOngoing(true)
-            .setOnlyAlertOnce(channel == STATUS)
+            .setOnlyAlertOnce(channel == STATUS || (n != null && alreadyUp(ctx, n)))
             .setShowWhen(false)
             .setCategory(if (channel == P0) Notification.CATEGORY_ALARM else Notification.CATEGORY_SERVICE)
             .setContentIntent(tapIntent(ctx, n?.link))
         levelColor(n?.level)?.let { b.setColor(it) }
         if (n != null) {
             b.setContentText(n.text).setStyle(Notification.BigTextStyle().bigText(n.text))
+                .addExtras(Bundle().apply { putStringArray(X_RINGS, n.rings.toTypedArray()) })
         }
         if (Build.VERSION.SDK_INT >= 31) {
             b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

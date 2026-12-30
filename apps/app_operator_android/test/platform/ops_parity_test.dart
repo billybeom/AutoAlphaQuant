@@ -110,14 +110,14 @@ void main() {
     }
   });
 
-  test('🔴 미결 275(R299) — clearFgs = 기억한 알림 네 칸을 다 지운다(채널 이름은 남긴다) · 지운 것이 있을 때만 앱 이름으로', () {
+  test('🔴 미결 275(R299) — clearFgs = 기억한 알림 다섯 칸(🆕 R476 울리는 까닭까지)을 다 지운다(채널 이름은 남긴다) · 지운 것이 있을 때만 앱 이름으로', () {
     final String n = _read('$_kt/ops/OpsNotifications.kt');
-    final RegExp put = RegExp(r'putString\("(fgs_\w+)"');
+    final RegExp put = RegExp(r'putString(?:Set)?\("(fgs_\w+)"');
     final RegExp gone = RegExp(r'\.remove\("(\w+)"\)');
     final Set<String> remembered = <String>{
       for (final RegExpMatch m in put.allMatches(n)) m.group(1)!,
     };
-    expect(remembered, hasLength(4));
+    expect(remembered, hasLength(5));
     expect(<String>{
       for (final RegExpMatch m in gone.allMatches(n)) m.group(1)!,
     }, remembered);
@@ -234,7 +234,8 @@ void main() {
       );
       expect(
         _between(c, '"idle" ->', '\n}'),
-        '"idle" -> {\nWakeHold.end(ctx)\nr.success(null)',
+        '"idle" -> {\nWakeHold.end(ctx)\nEngineService.settle()\n'
+        'r.success(null)',
       );
       expect(
         _between(c, 'fun register(', '\nfun '),
@@ -266,6 +267,111 @@ void main() {
         got.indexOf('WakeHold.started()'),
         greaterThan(got.lastIndexOf('OpsChannel.deliverWake(')),
       );
+    });
+  });
+
+  group('🔴 R476(미결 664 ⓐ) 긴급은 새로 생겼거나 내용이 바뀌었을 때만 울린다 — 울림 수는 기기에서(`tool/measure_p0_ring.sh`)', () {
+    final String n = _code(_read('$_kt/ops/OpsNotifications.kt'));
+    final String c = _code(_read('$_kt/ops/OpsChannel.kt'));
+    final String s = _code(_read('$_kt/ops/EngineService.kt'));
+
+    test(
+      '조용한 것 = 상시 채널 · 떠 있는 알림이 울릴 까닭을 모두 담은 긴급 — 까닭을 모르거나 떠 있는 것을 못 읽으면 울린다',
+      () {
+        expect('setOnlyAlertOnce('.allMatches(n), hasLength(1));
+        expect(
+          n,
+          contains(
+            '.setOnlyAlertOnce(channel == STATUS || '
+            '(n != null && alreadyUp(ctx, n)))',
+          ),
+        );
+        final String up = _between(n, 'private fun alreadyUp(', '\nfun build(');
+        expect(up, contains('if (n.rings.isEmpty()) return false'));
+        expect(
+          up,
+          contains('.activeNotifications.firstOrNull { it.id == FGS_ID }'),
+        );
+        expect(up, contains('catch (_: RuntimeException) {\nnull'));
+        expect(
+          up,
+          contains(
+            'getStringArray(X_RINGS)?.toSet()?.containsAll(n.rings) == true',
+          ),
+        );
+        expect(n, contains('putStringArray(X_RINGS, n.rings.toTypedArray())'));
+      },
+    );
+
+    test(
+      '까닭은 Dart 가 준 그대로 싣고 기억한다 — 서비스가 다시 올리는 것과 Dart 가 올리는 것이 같은 규칙을 쓴다',
+      () {
+        expect(
+          c,
+          contains(
+            'rings = call.argument<List<String>>("rings")?.toSet() '
+            '?: emptySet(),',
+          ),
+        );
+        expect(n, contains('.putStringSet("fgs_rings", n.rings)'));
+        expect(n, contains('p.getStringSet("fgs_rings", null)?.toSet()'));
+        expect(
+          s,
+          contains('OpsNotifications.build(this, OpsNotifications.last(this))'),
+        );
+        expect(c, contains('OpsNotifications.build(ctx, n)'));
+      },
+    );
+
+    test('🔴 postFgs — 서비스가 없고 시작도 막히면 서비스 없이 올린다(새 긴급이 묻히지 않게)', () {
+      final String post = _between(c, '"postFgs" ->', '"clearFgs" ->');
+      expect(
+        post,
+        contains(
+          'if (EngineService.running || !EngineService.wake(ctx, '
+          'Wake(Wake.START, null, null, System.currentTimeMillis()))) {\n'
+          'ctx.getSystemService(NotificationManager::class.java)\n'
+          '.notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, n))',
+        ),
+      );
+    });
+  });
+
+  group('🔴 R476(미결 676 I1-N1) 앞에 세우기가 막혀도 프로세스가 죽지 않고 깨어남은 돈다', () {
+    final String s = _code(_read('$_kt/ops/EngineService.kt'));
+
+    test('잡고 · 한 서비스에 한 번 세고 · 알림은 서비스 없이 올린다 · 앞에 서면 풀린다', () {
+      final String fg = _between(s, 'private fun goForeground()', 'companion');
+      final int stop = fg.indexOf('} catch (e: IllegalStateException) {');
+      expect(stop, greaterThan(fg.lastIndexOf('startForeground(')));
+      expect(fg.indexOf('behind = null'), lessThan(stop));
+      final String caught = fg.substring(stop);
+      expect(
+        caught,
+        contains('if (behind == null) countDenied(this)\nbehind = this'),
+      );
+      expect(caught, contains('.notify(OpsNotifications.FGS_ID, n)'));
+      // 🔴 여기서 내리지 않는다 — 깨어남을 건네기 전에 내리면 그날 회차가 빠질 수 있다.
+      expect(fg, isNot(contains('stopSelf')));
+    });
+
+    test('🔴 깨어남은 막혔든 아니든 건넨다(onStartCommand 에 되돌아가는 갈래 0) · 내리는 것은 모두 끝난 뒤 · 마지막 시작 번호로만', () {
+      final String start = _between(s, 'fun onStartCommand(', 'return START_');
+      expect(start, contains('lastStart = startId\ngoForeground()'));
+      expect(start, isNot(contains('behind')));
+      expect(start, isNot(contains('return')));
+      expect(
+        _between(s, 'internal fun settle()', '\n}'),
+        'internal fun settle() {\n'
+        'val s = behind ?: return\n'
+        'if (!WakeHold.held) s.stopSelf(s.lastStart)',
+      );
+      expect('stopSelf('.allMatches(s), hasLength(1));
+      expect(
+        _between(s, 'override fun onDestroy()', '\n}'),
+        contains('behind = null'),
+      );
+      expect(s, contains('if (!running || behind != null) wake('));
     });
   });
 
@@ -372,7 +478,8 @@ void main() {
       expect(
         _code(_read('$_kt/ops/EngineService.kt')),
         contains(
-          'internal fun wake(ctx: Context, w: Wake) {\nLockedBoot.clear(ctx)\n',
+          'internal fun wake(ctx: Context, w: Wake): Boolean {\n'
+          'LockedBoot.clear(ctx)\n',
         ),
       );
     });

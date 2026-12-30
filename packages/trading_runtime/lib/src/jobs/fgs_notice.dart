@@ -4,6 +4,8 @@
 // 🔴 재발행은 상태 전이 때만(배터리 · 주의력) — 문구 · 레벨 · 채널 · 링크 중 하나라도 바뀔 때.
 // 🔴 P0 는 별도 채널 `ops_p0`(방해금지 관통) · 탭은 딥링크 직행.
 // 🔵 OS 알림 · 채널 등록은 `app_operator_android` 어댑터 몫(E11p) — 여기는 무엇을 띄울지만 정한다.
+// 🔴 R476(01 §8 미결 664 ⓐ) — 긴급(P0) 알림은 무엇 때문에 울리나를 함께 싣는다([FgsNotice.rings]): 뜬 글(대조 시각 빼고) 하나 + 확인하지 않은
+//    긴급 전부의 id. 이미 떠 있는 긴급이 그것을 모두 담고 있으면 조용히 고쳐 올리고, 하나라도 새것이면 울린다(견주는 곳 = Kotlin).
 // 🆕 E15g(R110 AO2~AO6) — 모드 표지를 본문 맨 앞에: 모의 = «모의투자 실행 중 · » · 안내 = «투자 안내 실행 중 · » ·
 //    모의 × 안내 = «모의투자 · 투자 안내 실행 중 · » · 실전 × 자동 매매 = 표지 0(바이트까지 그대로) · 모드 칸 필수.
 
@@ -35,6 +37,7 @@ class FgsStatus {
     this.lastReconAtUtc,
     this.nextRebalanceInSessions,
     this.p0AlertId,
+    this.openP0Ids = const <String>[],
   });
 
   /// 전체 레벨.
@@ -57,6 +60,9 @@ class FgsStatus {
 
   /// 열린 P0 알림 id(있으면 `ops_p0` · 탭 = 그 알림).
   final String? p0AlertId;
+
+  /// R476 — 열린 P0 알림 전부의 id([p0AlertId] 를 확인하기 전에 생긴 새 긴급도 울리게 — 뜨는 글은 가장 이른 것 하나뿐이다).
+  final List<String> openP0Ids;
 }
 
 /// 띄울 알림.
@@ -67,6 +73,7 @@ class FgsNotice {
     required this.text,
     required this.level,
     required this.link,
+    this.rings = const <String>[],
   });
 
   /// 채널.
@@ -81,16 +88,29 @@ class FgsNotice {
   /// 탭 딥링크.
   final String link;
 
+  /// R476 — 울리는 까닭(P0 채널만 · 상시 = 빈 목록). 🔴 화면에 보이는 글이 아니다 — 떠 있는 것과 견주기만 한다.
+  final List<String> rings;
+
   @override
   bool operator ==(Object other) =>
       other is FgsNotice &&
       other.channel == channel &&
       other.text == text &&
       other.level == level &&
-      other.link == link;
+      other.link == link &&
+      _same(other.rings, rings);
 
   @override
-  int get hashCode => Object.hash(channel, text, level, link);
+  int get hashCode =>
+      Object.hash(channel, text, level, link, Object.hashAll(rings));
+
+  static bool _same(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
   String toString() => '[${channel.id} ${level.wire}] $text → $link';
@@ -133,7 +153,8 @@ FgsNotice buildFgsNotice(FgsStatus s) {
           if (d != null) d == 0 ? '오늘 리밸런싱' : '다음 리밸런싱 D-$d',
         ].join(' · ')
       : '$head · $recon';
-  final String text = '${fgsModeHead(s.runMode, s.operatingMode)}$body';
+  final String mode = fgsModeHead(s.runMode, s.operatingMode);
+  final String text = '$mode$body';
   final String? p0 = s.p0AlertId;
   final String link = p0 != null
       ? AppRoutes.alertDetail.replaceFirst(':alertId', Uri.encodeComponent(p0))
@@ -145,6 +166,13 @@ FgsNotice buildFgsNotice(FgsStatus s) {
     text: text,
     level: s.level,
     link: link,
+    // 🔴 대조 시각은 넣지 않는다 — 대조가 돌 때마다(07:00 · 09:10) 같은 긴급이 다시 울린다.
+    rings: p0 == null
+        ? const <String>[]
+        : <String>[
+            '${s.level.wire} $link $mode${head ?? ''}',
+            ...(<String>{p0, ...s.openP0Ids}.toList()..sort()),
+          ],
   );
 }
 

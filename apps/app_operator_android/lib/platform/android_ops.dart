@@ -378,13 +378,14 @@ class AndroidOps {
         'lockedBoot': kLockedBootNotice,
       });
 
-  /// FGS 알림을 띄운다 — 🔴 부르는 쪽이 «전이 때만» 부른다(`FgsPresenter`).
+  /// FGS 알림을 띄운다 — 🔴 부르는 쪽이 «전이 때만» 부른다(`FgsPresenter`) · 울릴지는 Kotlin 이 떠 있는 것과 견준다(R476 · `rings`).
   Future<void> postFgs(FgsNotice n) =>
       _ch.invokeMethod<void>('postFgs', <String, Object?>{
         'channel': n.channel.id,
         'text': n.text,
         'level': n.level.wire,
         'link': n.link,
+        'rings': n.rings,
       });
 
   /// 🆕 미결 275(설계 13 §8 R299) — 기억한 FGS 알림을 지우고 앱 이름만 남긴다(기억한 것이 없으면 아무 일 없음).

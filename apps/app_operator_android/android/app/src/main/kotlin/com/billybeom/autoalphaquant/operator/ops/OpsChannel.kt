@@ -119,15 +119,15 @@ internal object OpsChannel {
                     text = call.argument<String>("text") ?: return r.error("bad_args", null, null),
                     level = call.argument<String>("level") ?: return r.error("bad_args", null, null),
                     link = call.argument<String>("link") ?: return r.error("bad_args", null, null),
+                    rings = call.argument<List<String>>("rings")?.toSet() ?: emptySet(),
                 )
                 LockedBoot.mark(ctx, true)
                 OpsNotifications.remember(ctx, n)
                 OpsNotifications.ensureExisting(ctx)
-                if (EngineService.running) {
+                // 서비스가 없으면 세워서 올린다 · 🔴 R476 그 시작이 막히면 서비스 없이 올린다(새 긴급이 소리 없이 묻히지 않게).
+                if (EngineService.running || !EngineService.wake(ctx, Wake(Wake.START, null, null, System.currentTimeMillis()))) {
                     ctx.getSystemService(NotificationManager::class.java)
                         .notify(OpsNotifications.FGS_ID, OpsNotifications.build(ctx, n))
-                } else {
-                    EngineService.wake(ctx, Wake(Wake.START, null, null, System.currentTimeMillis()))
                 }
                 r.success(null)
             }
@@ -194,6 +194,7 @@ internal object OpsChannel {
             }
             "idle" -> {
                 WakeHold.end(ctx)
+                EngineService.settle()
                 r.success(null)
             }
             // E11p3a(Q1) — 앱 전용 폴더(엔진 원장 = noBackup 아래 · 백업 차단 이중).

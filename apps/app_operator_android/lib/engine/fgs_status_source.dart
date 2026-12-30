@@ -44,12 +44,16 @@ class UnknownTrustedClock implements TrustedClock {
   DateTime? trustedNowUtc() => null;
 }
 
+/// 🔴 **열린**(수신 확인 전) P0 전부 — 🆕 R476 하나라도 새로 생기면 상시 알림이 울린다.
+List<AlertItem> openP0sOf(Iterable<AlertItem> inbox) => <AlertItem>[
+  for (final AlertItem a in inbox)
+    if (a.level == AlertLevel.p0 && !(a.ack?.acked ?? false)) a,
+];
+
 /// 🔴 가장 이른 **열린**(수신 확인 전) P0 — 없으면 null.
 AlertItem? earliestOpenP0(Iterable<AlertItem> inbox) {
   AlertItem? best;
-  for (final AlertItem a in inbox) {
-    if (a.level != AlertLevel.p0) continue;
-    if (a.ack?.acked ?? false) continue;
+  for (final AlertItem a in openP0sOf(inbox)) {
     final AlertItem? b = best;
     if (b == null ||
         a.raisedAt.isBefore(b.raisedAt) ||
@@ -70,6 +74,13 @@ FgsStatus fgsStatusForReady(
   String? deviceId,
 }) {
   final DateTime now = clock.nowUtc();
+  final List<AlertItem> open = openP0sOf(
+    alertInboxOf(
+      rows: storedAlerts(ready.db),
+      nowUtc: now.toUtc(),
+      min: AlertLevel.p0,
+    ),
+  );
   return fgsStatusOf(
     FgsFacts(
       runMode: ready.runMode,
@@ -83,13 +94,8 @@ FgsStatus fgsStatusForReady(
         deviceId: deviceId,
         startupHolds: ready.holds,
       ).state(),
-      openP0: earliestOpenP0(
-        alertInboxOf(
-          rows: storedAlerts(ready.db),
-          nowUtc: now.toUtc(),
-          min: AlertLevel.p0,
-        ),
-      ),
+      openP0: earliestOpenP0(open),
+      openP0Ids: <String>[for (final AlertItem a in open) a.alertId],
       lastReconAtUtc: lastBrokerReconUtc(ready.db),
       nextRebalanceInSessions: sessionsUntilNextRebalance(
         calendars.kr,

@@ -26,6 +26,7 @@ class FgsFacts {
     required this.runMode,
     required this.operatingMode,
     this.openP0,
+    this.openP0Ids = const <String>[],
     this.lastReconAtUtc,
     this.nextRebalanceInSessions,
   });
@@ -41,6 +42,9 @@ class FgsFacts {
 
   /// 가장 이른 열린 P0 알림(없으면 null).
   final AlertItem? openP0;
+
+  /// R476 — 열린 P0 알림 전부의 id(울림만 정한다 — 글 · 레벨은 [openP0]).
+  final List<String> openP0Ids;
 
   /// 마지막 브로커 대사 시각.
   final DateTime? lastReconAtUtc;
@@ -111,6 +115,7 @@ FgsStatus fgsStatusOf(FgsFacts f) {
     lastReconAtUtc: f.lastReconAtUtc,
     nextRebalanceInSessions: f.nextRebalanceInSessions,
     p0AlertId: p0?.alertId,
+    openP0Ids: f.openP0Ids,
   );
 }
 
