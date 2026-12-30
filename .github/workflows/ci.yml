@@ -11,9 +11,8 @@
 #      브랜치 보호의 required checks가 강제한다(docs/SETUP.md §5-1).
 #   실행 순서 자체는 build 잡 안에서 bootstrap → build:gen → format → analyze → test다.
 #
-# ✅ 2026-09-06: 패키지 13개(packages/ 10 · apps/ 3)가 실재한다. 그래도 build 잡의
-#    「패키지 존재 확인」 가드는 남겨 둔다 — 폴더가 통째로 비는 브랜치(예: Q-D로
-#    app_viewer_web 삭제 중)에서도 CI가 죽지 않게 하는 안전판이다.
+# 🔴 «모르면 통과»를 두지 않는다(미결 670 · 설계 13 §8 R470) — 패키지를 덜 찾거나 정답지 비교를 못 하면 실패다.
+# 🔵 오래 걸리는 시험(한 해 모의 · 무작위 고장)과 안드로이드 빌드는 `weekly.yml` 이 따로 돈다.
 
 name: CI
 
@@ -22,6 +21,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+# 저장소 설정이 바뀌어도 이 파일의 잡은 읽기만 한다(리뷰 6차 J1-N4).
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -39,13 +42,20 @@ jobs:
   boundaries:
     name: 경계 규칙 (C-3 · C-5)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: check_boundaries.sh
         run: bash tool/check_boundaries.sh
+      # 검사 도구가 «늘 통과»로 망가지면 여기서 드러난다(리뷰 6차 O1-N5).
+      - name: 검사 도구 자가 시험
+        run: |
+          bash tool/check_boundaries_selftest.sh
+          bash tool/check_goldens_selftest.sh
 
-  # ── 2. 골든 스냅샷 위조 방지 — SDK 불필요 ─────────────────────────────────
+  # ── 2. 골든(화면 그림 · 매매 규칙 정답지) 위조 방지 — SDK 불필요 ──────────
   # 규칙(01 §7 · 07 §9-4): 신규 골든의 «추가»는 정상, 기존 골든의 «수정»은 실패.
+  # 무엇을 지키는지 = `tool/check_goldens.sh` 의 GUARDED 목록.
   # 픽스처가 그대로인데 스냅샷을 다시 찍는 것은 계약이 바뀐 것을 덮는 행위다.
   #
   # 🔴 정당한 갱신 경로가 있어야 규칙이 지켜진다 — 표시 계약을 의도적으로 바꿨다면
@@ -54,122 +64,50 @@ jobs:
   golden:
     name: 골든 스냅샷 (C-1 · C-2 무결성)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # 공통 조상부터 견주려면 이력이 다 있어야 한다
       - name: 수정된 골든 파일 탐지
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'golden:approved') }}
-        run: |
-          set -u
-          # 🔴 세 점(...)이다 = base와 head의 **공통 조상**부터 비교한다(07 §9-4가
-          #    지정한 형태). 두 점으로 비교하면 PR이 열린 뒤 main에 들어간 남의
-          #    골든 변경까지 이 PR의 «수정»으로 잡혀 애먼 반려가 난다.
-          #    fetch-depth: 0 이라야 공통 조상을 찾을 수 있다(위 checkout 설정).
-          # 🔴 대상은 «스냅샷 산출물»뿐이다 — 뷰모델 골든(*.golden.json)과 위젯 골든 PNG.
-          #    구 규칙 '*golden*' 은 경로에 golden 이 든 **모든 파일**(test/golden/ 의 하네스 .dart·
-          #    README 포함)을 스냅샷으로 취급해, M2 가 비교기 코드를 고친 PR 을 «골든 수정»으로
-          #    오탐했다(2026-09-17 PR #2). 고칠 수 없는 조건으로 점검을 실패시키지 않는다.
-          CHANGED=$(git diff --name-status "$BASE_SHA...$HEAD_SHA" -- '*.golden.json' '*/test/golden/*.png' '*/goldens/*' || true)
-          if [ -z "$CHANGED" ]; then
-            echo "✅ 골든 파일 변경 없음"
-            exit 0
-          fi
-          echo "── 골든 파일 변경 목록"
-          echo "$CHANGED"
-          # A = 추가(허용) / M = 수정 / D = 삭제 / R = 이름 변경 → 허용하지 않음
-          TOUCHED=$(echo "$CHANGED" | grep -E '^(M|D|R[0-9]*)' || true)
-          if [ -z "$TOUCHED" ]; then
-            echo "✅ 신규 추가만 있다 — 허용(01 §7 «최초 생성»)"
-            exit 0
-          fi
-          echo "── 수정·삭제된 골든:"
-          echo "$TOUCHED"
-          if [ "$APPROVED" = "true" ]; then
-            echo "🟡 라벨 golden:approved 가 붙어 있어 통과시킨다. PR 본문에 «무엇이 왜 바뀌었는가»가 적혀 있어야 한다."
-            exit 0
-          fi
-          echo "❌ 기존 골든 스냅샷이 수정·삭제됐다."
-          echo "   픽스처가 그대로인데 스냅샷을 다시 찍는 것은 위조다(01 §7)."
-          echo "   표시 계약을 의도적으로 바꾼 것이라면 PR에 라벨 golden:approved 를 붙이고"
-          echo "   PR 본문에 바뀐 필드와 이유를 적어라."
-          exit 1
+        run: bash tool/check_goldens.sh "$BASE_SHA" "$HEAD_SHA" "$APPROVED"
 
   # ── 3. 빌드·분석·테스트 ───────────────────────────────────────────────────
   build:
     name: 분석 · 테스트 (melos)
     runs-on: ubuntu-latest
+    # 2026-12 말에 31 ~ 59분 걸렸다 — 멈춘 시험이 6시간을 쓰지 않게 하는 끝이지 빠르기 기준이 아니다.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: 패키지 존재 확인
-        id: probe
+      # 🔴 패키지를 덜 찾으면 그만큼 시험이 빠진 채 초록이 된다(리뷰 6차 O1-N1). 패키지를 더하거나 빼면 이 수도 함께 고친다.
+      - name: 패키지 수 확인
+        env:
+          EXPECTED: 14
         run: |
-          set -u
-          # pubspec.yaml 을 가진 하위 패키지가 하나라도 있는가
-          COUNT=$(find packages apps -mindepth 2 -maxdepth 2 -name pubspec.yaml 2>/dev/null | wc -l)
-          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
-          if [ "$COUNT" -eq 0 ]; then
-            echo "ℹ️ 아직 패키지가 없다(G3·G4 이전). Dart 단계를 건너뛴다."
-          else
-            echo "패키지 $COUNT 개 발견 — 전 단계를 돈다."
-          fi
-
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        if: steps.probe.outputs.count != '0'
-        with:
-          channel: stable
-          # 🔴 판 고정(2026-11-13 · E14a PR #136 Auto-fix) — 고정 없이 stable 을 따라가면 Flutter 3.50.0(Dart 3.14.0)이
-          #    `package:flutter/material.dart` 를 폐기 예고해 UI 패키지 전부가 «경고 0» 분석에서 떨어졌다(main 4db3ddf 부터).
-          #    마지막 초록 = 3.47.9(Dart 3.13.7 · 2026-11-06). 올리려면 `material_ui` 이주를 먼저 한다(infra PR #23 analyzer 고정 선례).
-          flutter-version: 3.47.9
-          cache: true
-
-      - name: melos 설치
-        if: steps.probe.outputs.count != '0'
-        run: |
-          # 루트 pubspec.yaml 의 판과 같은 수 — 적지 않으면 그날의 최신 판(예: 8.x)이 깔린다.
-          dart pub global activate melos 6.3.3
-          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
-
-      - name: 버전 기록
-        if: steps.probe.outputs.count != '0'
-        run: |
-          flutter --version
-          dart --version
-          melos --version
-
-      - name: bootstrap
-        if: steps.probe.outputs.count != '0'
-        run: melos bootstrap
-
-      # 폰에 까는 앱의 의존 판이 저장소에 적힌 것과 같은가(미결 615 · 설계 13 §8 R447).
-      - name: 잠금 파일 확인
-        if: steps.probe.outputs.count != '0'
-        run: |
-          if ! git diff --exit-code -- apps/app_operator_android/pubspec.lock; then
-            echo "❌ 의존을 받은 뒤 apps/app_operator_android/pubspec.lock 이 달라졌다."
-            echo "   의존을 바꾼 PR 이면 그 폴더에서 flutter pub get 을 하고 이 파일도 함께 커밋한다."
+          COUNT=$(find packages apps -mindepth 2 -maxdepth 2 -name pubspec.yaml | wc -l)
+          echo "패키지 $COUNT 개(기대 $EXPECTED)"
+          if [ "$COUNT" -lt "$EXPECTED" ]; then
+            echo "❌ 패키지가 줄었다 — 일부러 뺐으면 이 단계의 EXPECTED 를 함께 고친다."
             exit 1
           fi
 
-      # 생성 코드(*.g.dart·*.freezed.dart)는 커밋하지 않으므로 여기서 만든다.
-      - name: 코드 생성
-        if: steps.probe.outputs.count != '0'
-        run: melos run build:gen
+      - uses: ./.github/actions/setup
+
+      - name: 사전검사 도구 자가 시험
+        run: bash tool/precheck_selftest.sh
 
       - name: 포맷
-        if: steps.probe.outputs.count != '0'
         run: melos run format
 
       - name: 정적 분석 (경고 0)
-        if: steps.probe.outputs.count != '0'
         run: melos run analyze
 
       - name: 테스트 (계약 회귀 C-1~C-16 포함)
-        if: steps.probe.outputs.count != '0'
         run: melos run test

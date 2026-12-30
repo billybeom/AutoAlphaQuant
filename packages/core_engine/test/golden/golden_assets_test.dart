@@ -24,11 +24,6 @@ void main() {
     for (final String n in declared) {
       expect(File('$kVectorsDir/$n').existsSync(), isTrue, reason: n);
     }
-    expect(
-      declared.where((String n) => n.endsWith('.golden.json')),
-      isEmpty,
-      reason: 'CI 골든 스냅샷 잡 이름 규칙',
-    );
   });
 
   test('caseCount = run 의 total(돌리기 전 «전체 m»)', () async {

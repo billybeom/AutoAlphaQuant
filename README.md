@@ -33,7 +33,8 @@ AutoAlphaQuant/
 ├─ analysis_options.yaml      전 패키지 공통 분석 규칙 (각 패키지·앱이 include 한 줄로 참조)
 ├─ CODEOWNERS                 소유 경계를 «파일 경로»로 못 박음
 ├─ tool/check_boundaries.sh   경계 규칙 기계 검사(C-3·C-5)
-├─ .github/workflows/ci.yml   경계·골든·분석·테스트 게이트
+├─ .github/workflows/ci.yml   경계·골든·분석·테스트 게이트(PR · main)
+├─ .github/workflows/weekly.yml   주 1회 긴 시험(한 해 모의 · 무작위 고장) · 안드로이드 디버그 빌드
 ├─ docs/SETUP.md              🔴 빌드 전제 — SDK 설치와 첫 검증 순서
 ├─ docs/DECISIONS.md          확정된 결정(D1 + 청사진 결정 1~9)과 그 근거 위치
 ├─ docs/TARGETS.md            타깃×패키지 의존 매트릭스 — «여기 없는 것은 컴파일되지 않는다»

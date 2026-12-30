@@ -25,7 +25,7 @@
 #              sqlite3 가 있는가 (🆕 설계 13 §8 R53 I3 · 지도 D1 · 01 §1-1 · docs/TARGETS.md)
 #   [9] 🔴 실패: read_model_client(뷰어 전용 읽기 패키지)의 pubspec 직접 의존 · lib/ import 에 엔진 · 주문 · 원장 ·
 #              decimal · flutter 가 있는가 (🆕 설계 13 §8 R53 I3)
-#   🔵 [6][8][9] 자가 시험 = tool/check_boundaries_selftest.sh(저장소 사본에 경우를 꾸며 돌린다 · 손으로 · R53 I6 · 🆕 R351 [6])
+#   🔵 [6][8][9] 자가 시험 = tool/check_boundaries_selftest.sh(저장소 사본에 경우를 꾸며 돌린다 · CI 경계 잡이 돌린다 · R53 I6 · 🆕 R351 [6])
 #
 # 왜 있나: 위반이 「잘못된 화면」이 아니라 「빌드 실패」로 나타나야 리뷰가
 #   병목이 되지 않는다(청사진 §9-2 · 00_README §5 · 01 §7 C-3/C-5).

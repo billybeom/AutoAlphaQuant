@@ -151,7 +151,7 @@ melos run golden:verify
    - Require a pull request before merging
    - Require status checks to pass — `경계 규칙 (C-3 · C-5)` · `골든 스냅샷 (C-1 · C-2 무결성)` · `분석 · 테스트 (melos)`
    - Require review from Code Owners (⚠️ 1인 저장소에서는 자기 PR을 자기가 승인할 수 없습니다 — 이 항목만 끄고 나머지를 켜는 것이 현실적입니다)
-2. **Settings → Labels**에 `golden:approved`를 만듭니다. 골든 스냅샷을 의도적으로 바꿀 때 쓰는 유일한 통로입니다.
+2. **Settings → Labels**에 `golden:approved`를 만듭니다. 골든(화면 그림 · 매매 규칙 정답지)을 의도적으로 바꿀 때 쓰는 유일한 통로입니다. 라벨을 붙인 뒤에는 PR을 닫았다 다시 열어야 검사가 읽습니다.
 3. Actions가 켜져 있는지 확인합니다(private 저장소는 기본 켜짐).
 
 ---
