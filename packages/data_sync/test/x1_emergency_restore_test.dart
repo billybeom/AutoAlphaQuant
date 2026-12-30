@@ -450,6 +450,39 @@ void main() {
       expect(remote.reads, reads, reason: 'live 있음 = 원격 0');
     });
 
+    test('🆕 R475(667 ⓐ) 다음 날 스냅숏만 거부되고 폰을 잃음 = 그 앞 지점으로 복원된다', () async {
+      clock.at = DateTime.utc(2026, 11, 3, 21, 30);
+      old.execute(
+        'INSERT INTO read_model_push(table_name, last_pushed_key, last_ok_at, row_version, status) '
+        "VALUES ('x', ?, NULL, 0, 'OK')",
+        <Object?>['ghp_${'a' * 36}'],
+      );
+      final DailyArchiveRunReport day =
+          await DailyArchiveRun(
+            old,
+            clock: clock,
+            root: '${dir.path}/repo',
+            mode: RunMode.live,
+            vault: MemorySecretVault(_secrets),
+            derivedResyncDailyCap: 1,
+            remote: remote,
+          ).run(
+            deviceId: _old,
+            epoch: _epoch,
+            lease: () async => LeaseVerdict.valid,
+            backupUpload: true,
+            staging: Directory('${dir.path}/staging'),
+            scratch: Directory('${dir.path}/backup_scratch'),
+            backupDir: Directory('${dir.path}/backup'),
+          );
+      expect(day.local!.archived, <String>['2026-11-03']);
+      expect(day.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
+      clock.at = _t5;
+      final X1EmergencyRestoreResult r = await restore();
+      expect(r.code, isNull);
+      expectRestored(r.runId!);
+    });
+
     test('겹쳐 누름 = 한 번(같은 결과)', () async {
       final SqliteX1EmergencyRestorer x = restorer();
       final List<X1EmergencyRestoreResult> both = await Future.wait(

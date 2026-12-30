@@ -11,9 +11,12 @@
 //    그날 스냅숏을 따로 둔 칸에 만들어 같은 커밋에(복원 «같음만» 판정이 원격 체크포인트를 본다 — R330 조사 ③) ⑫ **한 커밋**
 //    (force 0 · 실패 = 던짐 · 로컬 0 → 다음에 다시 · BEHIND 로 이어 간다) ⑬ `sync_state` GITHUB = OK + `last_ok_at`(백업 나이 →
 //    `BACKUP_STALE` 26h 의 원천 · FORK · SEALED 는 덮지 않는다).
-// 🔴 스냅숏이 거부되면(크기 · 시크릿 · 원장 판정 · 같은 이름 다른 글자) 아카이브만 올리고 거부 코드를 보고한다 — 아카이브가 스냅숏에
-//    묶여 멈추지 않게(R337 DC3). 스냅숏 칸 = [kArchiveSnapshotSlot] 하위 폴더 · 돌 때마다 비우고 끝나면 지운다(폰에 쌓이지 않는다 ·
-//    보관 개수 = 발주자 199 ⓓ).
+// 🔴 🆕 R475(01 §8 미결 667 ⓐ · R337 DC3 을 뒤집음) — 실전 ∧ 올리기 켬에 스냅숏이 거부되면(크기 · 시크릿 · 원장 판정 · 같은 이름 다른
+//    글자) 그 회차는 **커밋하지 않는다**(거부 코드만 보고 · `sync_state` 0 · 바깥 지점 기록 0). 복원은 «지점의 머리 = 바깥 체크포인트»일
+//    때만 통과한다 — 지점 없이 체크포인트만 올리면 바깥에 남은 지점이 모두 `RESTORE_ROLLBACK` 이 된다(JSONL 만으로는 장부를 되살리지
+//    못한다). 안 올린 날은 다음 회차가 바깥 체크포인트 다음 날부터 이어서 한 커밋에 싣는다(그 회차 = 다음 깨어남 — 바깥이 아직 뒤라
+//    같은 날에도 다시 해 본다). 올리기 끔 · 모의 = 지점을 만들지 않으므로 아카이브만 올린다(지금 그대로).
+// 🔵 스냅숏 칸 = [kArchiveSnapshotSlot] 하위 폴더 · 돌 때마다 비우고 끝나면 지운다(폰에 쌓이지 않는다 · 보관 개수 = 발주자 199 ⓓ).
 // 🔴 원격에 쓰는 것 = 덧붙이기 · 덮어쓰기만(같은 경로) — 지우기 0 · force 0(포트 `ArchiveRemote`).
 // 🆕 D9c ⑭(R338 D9d) «지금 백업» 지점 [ArchiveRemoteSyncJob.run] `point` — 새로 뜨지 않고 그 지점을 싣는다 · 지점 머리(날 · 체인 ·
 //    epoch) = 로컬 체크포인트일 때만(아니면 `RESTORE_ROLLBACK` — 원격에서 복원되지 않을 지점은 올리지 않는다) · 원격 아카이브가
@@ -48,6 +51,8 @@ import '../migration/ledger_backup_points.dart'
 import '../migration/ledger_backup_remote.dart';
 import '../migration/ledger_snapshot.dart'
     show LedgerSnapshot, SnapshotTakeResult;
+import '../security/ledger_secret_places.dart'
+    show SecretPlace, secretPlacesText;
 import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
 
 /// 그날 스냅숏을 만드는 칸 — 부르는 쪽이 준 폴더 아래 이 이름의 하위 폴더(돌 때마다 비우고 끝나면 지운다).
@@ -96,6 +101,7 @@ class ArchivePushReport {
     this.snapshotName,
     this.snapshotReject,
     this.secretFindings = 0,
+    this.secretPlaces = const <SecretPlace>[],
     this.mismatchDay,
     this.remotePoint,
     this.removed = const <String>[],
@@ -122,11 +128,14 @@ class ArchivePushReport {
   /// 이번 커밋에 실은 스냅숏 이름(없으면 null).
   final String? snapshotName;
 
-  /// 스냅숏을 싣지 않은 까닭 코드(실전에서 커밋했는데 스냅숏이 없을 때 · 모의 = null).
+  /// 스냅숏을 싣지 않은 까닭 코드(실전 · 모의 = null) — 🆕 R475 올리기 끔(`BACKUP_UPLOAD_OFF`)만 아카이브를 올렸고 · 그 밖은 커밋 0.
   final String? snapshotReject;
 
   /// 시크릿 스캔 건수(값 0 — [ArchivePushSkip.secretBlocked] · 스냅숏 `BACKUP_SECRET_BLOCKED` 때).
   final int secretFindings;
+
+  /// 🆕 R475(677 G2a-N2) — 시크릿이 든 자리(표 · 한국 날만 · 값과 글자 0 · 찾지 못했으면 빈 목록).
+  final List<SecretPlace> secretPlaces;
 
   /// 어긋난 날([ArchivePushSkip.localMismatch] 때).
   final String? mismatchDay;
@@ -146,15 +155,21 @@ class ArchivePushReport {
   @override
   String toString() {
     final String rel = relation?.wire ?? '-';
+    final String where = secretPlaces.isEmpty
+        ? ''
+        : ' · ${secretPlacesText(secretPlaces)}';
     if (skipped != null) {
       return 'ArchivePushReport(건너뜀 ${skipped!.label} · $rel'
-          '${secretFindings == 0 ? '' : ' · $secretFindings건'})';
+          '${secretFindings == 0 ? '' : ' · $secretFindings건'}$where)';
     }
     if (hold != null) return 'ArchivePushReport($rel · 미룸 ${hold!.wire})';
     if (inSync) {
       return 'ArchivePushReport($rel · 원격 최신'
           '${snapshotName == null ? '' : ' + 스냅숏'}'
-          '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'})';
+          '${snapshotReject == null ? '' : ' · 스냅숏 $snapshotReject'}$where)';
+    }
+    if (!committed && snapshotReject != null) {
+      return 'ArchivePushReport($rel · 올리지 않음 · 스냅숏 $snapshotReject$where)';
     }
     return 'ArchivePushReport($rel · 올림 ${pushedDays.length}'
         '${removed.isEmpty ? '' : ' · 지움 ${removed.length}'}'
@@ -206,6 +221,7 @@ typedef _SnapshotFiles = ({
   String? name,
   String? reject,
   int findings,
+  List<SecretPlace> places,
 });
 
 const _SnapshotFiles _noSnapshot = (
@@ -213,13 +229,19 @@ const _SnapshotFiles _noSnapshot = (
   name: null,
   reject: null,
   findings: 0,
+  places: <SecretPlace>[],
 );
 
-_SnapshotFiles _snapshotReject(String? code, [int findings = 0]) => (
+_SnapshotFiles _snapshotReject(
+  String? code, {
+  int findings = 0,
+  List<SecretPlace> places = const <SecretPlace>[],
+}) => (
   files: const <String, Uint8List>{},
   name: null,
   reject: code,
   findings: findings,
+  places: places,
 );
 
 /// 🆕 일일 아카이브 원격 커밋 일(D9c).
@@ -374,6 +396,7 @@ class ArchiveRemoteSyncJob {
           inSync: true,
           snapshotReject: only.reject,
           secretFindings: only.findings,
+          secretPlaces: only.places,
           remotePoint: only.name,
         );
       }
@@ -426,6 +449,7 @@ class ArchiveRemoteSyncJob {
     }
     final Map<String, Uint8List> files = <String, Uint8List>{};
     final StringBuffer outgoing = StringBuffer();
+    final List<(SecretPlace, String)> lines = <(SecretPlace, String)>[];
     for (final StoredDayStamp s in days) {
       final Map<String, Uint8List> byTable = _localDay(s.authoredDate);
       final String again;
@@ -450,8 +474,10 @@ class ArchiveRemoteSyncJob {
       }
       for (final MapEntry<String, Uint8List> e in byTable.entries) {
         files[archiveTablePath(_prefix, s.authoredDate, e.key)] = e.value;
+        final String text = utf8.decode(e.value);
+        lines.add(((table: e.key, day: s.authoredDate), text));
         outgoing
-          ..write(utf8.decode(e.value))
+          ..write(text)
           ..write('\n');
       }
     }
@@ -471,6 +497,10 @@ class ArchiveRemoteSyncJob {
         skipped: ArchivePushSkip.secretBlocked,
         relation: relation,
         secretFindings: scan.findings.length,
+        secretPlaces: <SecretPlace>[
+          for (final (SecretPlace at, String text) in lines)
+            if (scanForSecrets(text, exactValues: secrets).blocked) at,
+        ],
       );
     }
     // 🆕 R356 ⓓ ⓔ — REBASED = 그 날 원격 폴더에 남는 옛 `.jsonl`(이번에 싣지 않는 표) · 지우기를 못 하는 원격 = 건너뜀.
@@ -498,6 +528,15 @@ class ArchiveRemoteSyncJob {
         now: now,
         secrets: secrets,
       );
+      // 🔴 🆕 R475(667 ⓐ) — 지점 없는 커밋 금지: 바깥의 마지막 «지점 + 체크포인트» 짝을 그대로 둔다(머리 주석).
+      if (!mode.isSim && backupUpload == true && snap.name == null) {
+        return ArchivePushReport(
+          relation: relation,
+          snapshotReject: snap.reject,
+          secretFindings: snap.findings,
+          secretPlaces: snap.places,
+        );
+      }
       files.addAll(snap.files);
       final String? carried = snap.files.isEmpty ? null : snap.name;
       final String message =
@@ -535,7 +574,6 @@ class ArchiveRemoteSyncJob {
         ],
         snapshotName: carried,
         snapshotReject: snap.reject,
-        secretFindings: snap.findings,
         remotePoint: snap.name,
         removed: remove.toList()..sort(),
       );
@@ -634,16 +672,27 @@ class ArchiveRemoteSyncJob {
     final BackupRemoteFiles bundle = backupRemoteFilesOf(
       p,
       secretValues: secrets,
+      scratch: scratch,
     );
     final Map<String, Uint8List>? add = bundle.files;
     if (add == null) {
-      return _snapshotReject(bundle.rejectCode, bundle.secretFindings);
+      return _snapshotReject(
+        bundle.rejectCode,
+        findings: bundle.secretFindings,
+        places: bundle.secretPlaces,
+      );
     }
     final String name = _pointName(p);
     final String manifestPath = backupRemoteManifestPath(name);
     final Uint8List? already = await remote.read(manifestPath);
     if (already == null) {
-      return (files: add, name: name, reject: null, findings: 0);
+      return (
+        files: add,
+        name: name,
+        reject: null,
+        findings: 0,
+        places: const <SecretPlace>[],
+      );
     }
     // 같은 매니페스트 = 실을 것 0 · 이름은 남긴다(바깥에 있다 — 🆕 R353 지점 기록).
     return _same(already, add[manifestPath]!)
@@ -652,6 +701,7 @@ class ArchiveRemoteSyncJob {
             name: name,
             reject: null,
             findings: 0,
+            places: const <SecretPlace>[],
           )
         : _snapshotReject(BackupRemoteCodes.remoteConflict);
   }

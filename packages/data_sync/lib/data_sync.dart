@@ -171,6 +171,8 @@ export 'src/migration/x1_plan_ports.dart';
 export 'src/migration/x1_plan_receive.dart';
 export 'src/migration/x1_screen_source.dart';
 export 'src/migration/x1_startup.dart';
+// 🆕 R475 — 원장 사본에서 시크릿이 든 자리(표 · 날 · 칸 단위 · 01 §8 미결 665 · 677).
+export 'src/security/ledger_secret_places.dart';
 // 🆕 E11d — 시크릿 스캔 게이트(설계 13 §8 R44 E7 · 06 M4-6).
 export 'src/security/secret_scan.dart';
 export 'src/supabase/read_model_rows.dart'; // 🆕 E11l2b — 읽기 모델 행 빌더(13 R256 · 01 §8 미결 222 ⓒⓓ)

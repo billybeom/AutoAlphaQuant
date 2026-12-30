@@ -22,10 +22,12 @@ import 'package:core_engine/core_engine.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:domain_contracts/domain_contracts.dart'
     show BackupResultCodes, BackupUploadResultCodes, X1RestoreResultCodes;
+import 'package:sqlite3/sqlite3.dart' show Database;
 
+import '../security/ledger_secret_places.dart' show SecretPlace, secretPlacesIn;
 import '../security/secret_scan.dart' show SecretScanResult, scanForSecrets;
 import 'ledger_snapshot.dart'
-    show LedgerSnapshot, manifestFileOf, snapshotFileOf;
+    show LedgerSnapshot, manifestFileOf, readSnapshotCopy, snapshotFileOf;
 
 /// 비공개 아카이브 저장소 포트 — 🔴 실물(GitHub) = `GithubArchiveRemote`(R336) · 덧붙이기만(force 0).
 abstract interface class ArchiveRemote {
@@ -127,12 +129,25 @@ typedef BackupUploadResult = ({
   int secretFindings,
 });
 
-/// 원격 파일 묶음 — 통과 = [files](원격 경로 → 바이트) · 거부 = [rejectCode].
+/// 원격 파일 묶음 — 통과 = [files](원격 경로 → 바이트) · 거부 = [rejectCode] · 🆕 R475 시크릿 막음이면 [secretPlaces](표 · 날만 ·
+/// 사본을 못 열었거나 매니페스트에서 걸리면 빈 목록).
 typedef BackupRemoteFiles = ({
   Map<String, Uint8List>? files,
   String? rejectCode,
   int secretFindings,
+  List<SecretPlace> secretPlaces,
 });
+
+BackupRemoteFiles _refuse(
+  String code, {
+  int findings = 0,
+  List<SecretPlace> places = const <SecretPlace>[],
+}) => (
+  files: null,
+  rejectCode: code,
+  secretFindings: findings,
+  secretPlaces: places,
+);
 
 String _nameOf(LedgerSnapshot point) {
   final String base = point.manifestFile.uri.pathSegments.last;
@@ -150,9 +165,13 @@ String backupPointNameOf(LedgerSnapshot point) => _nameOf(point);
 ///
 /// 일일 아카이브 커밋(다음 조각)이 이 묶음을 JSONL · 체크포인트와 **같은 커밋**에 싣는다(복원 «같음만» 판정이 원격 체크포인트를 본다).
 /// [maxBytes] = 한 파일 상한(기본 [kBackupRemoteMaxBytes] · 경계 시험 주입).
+///
+/// 🆕 R475(01 §8 미결 665) — 바이트 스캔이 숫자뿐인 값을 «우연»(해시 · 더 긴 숫자 속)으로 넘겼으면 [scratch] 사본을 열어 칸 단위로
+/// 다시 본다: 칸에서도 우연뿐 = 지나감 · 제 글자로 든 칸이 있음 · 사본을 못 엶 = 막음(닫힌 쪽).
 BackupRemoteFiles backupRemoteFilesOf(
   LedgerSnapshot point, {
   required Iterable<String> secretValues,
+  required Directory scratch,
   int maxBytes = kBackupRemoteMaxBytes,
 }) {
   final String name = _nameOf(point);
@@ -160,26 +179,12 @@ BackupRemoteFiles backupRemoteFilesOf(
   try {
     bytes = point.file.readAsBytesSync();
   } on FileSystemException {
-    return (
-      files: null,
-      rejectCode: BackupRemoteCodes.unreadable,
-      secretFindings: 0,
-    );
+    return _refuse(BackupRemoteCodes.unreadable);
   }
   if (crypto.sha256.convert(bytes).toString() != point.manifest.sha256) {
-    return (
-      files: null,
-      rejectCode: BackupRemoteCodes.shaMismatch,
-      secretFindings: 0,
-    );
+    return _refuse(BackupRemoteCodes.shaMismatch);
   }
-  if (bytes.length > maxBytes) {
-    return (
-      files: null,
-      rejectCode: BackupRemoteCodes.tooLarge,
-      secretFindings: 0,
-    );
-  }
+  if (bytes.length > maxBytes) return _refuse(BackupRemoteCodes.tooLarge);
   final String manifest = point.manifest.toCanonicalJson();
   // 🔴 바이트 그대로 1:1 글자(latin1) — 금고 값 · 토큰 꼴은 ASCII 라 그 자리 그대로 남는다.
   final SecretScanResult scan = scanForSecrets(
@@ -187,12 +192,17 @@ BackupRemoteFiles backupRemoteFilesOf(
     exactValues: secretValues,
     source: 'backup:$name',
   );
-  if (scan.blocked) {
-    return (
-      files: null,
-      rejectCode: BackupRemoteCodes.secretBlocked,
-      secretFindings: scan.findings.length,
-    );
+  if (scan.blocked || scan.coincidences > 0) {
+    final List<SecretPlace>? places = _placesOf(point, scratch, secretValues);
+    if (scan.blocked || places == null || places.isNotEmpty) {
+      return _refuse(
+        BackupRemoteCodes.secretBlocked,
+        findings: scan.blocked
+            ? scan.findings.length
+            : places?.length ?? scan.coincidences,
+        places: places ?? const <SecretPlace>[],
+      );
+    }
   }
   return (
     files: <String, Uint8List>{
@@ -201,8 +211,23 @@ BackupRemoteFiles backupRemoteFilesOf(
     },
     rejectCode: null,
     secretFindings: 0,
+    secretPlaces: const <SecretPlace>[],
   );
 }
+
+// 지점 사본에서 시크릿이 든 자리(못 열거나 읽다가 실패 = null).
+List<SecretPlace>? _placesOf(
+  LedgerSnapshot point,
+  Directory scratch,
+  Iterable<String> secretValues,
+) => readSnapshotCopy(point, scratch, (Database? db) {
+  if (db == null) return null;
+  try {
+    return secretPlacesIn(db, exactValues: secretValues);
+  } on Exception {
+    return null;
+  }
+});
 
 BackupUploadResult _reject(String code, [int findings = 0]) =>
     (outcome: null, rejectCode: code, secretFindings: findings);
@@ -210,7 +235,8 @@ BackupUploadResult _reject(String code, [int findings = 0]) =>
 /// 🔴 로컬 백업 지점 [point] 를 비공개 아카이브 저장소에 올린다(차례 = 머리 주석).
 ///
 /// [uploadEnabled] = `OperationsConfig.backupUpload`(참일 때만) · [lease] = 지금 리스 판정 · [archiveStatus] = 아카이브 파생
-/// 상태(`SqliteDerivedSyncStore.statusOf(DerivedTarget.github)`) · 전송 실패 = 던진다(아무것도 바뀌지 않음 — 다음에 다시).
+/// 상태(`SqliteDerivedSyncStore.statusOf(DerivedTarget.github)`) · [scratch] = 시크릿을 칸 단위로 다시 볼 사본 자리 ·
+/// 전송 실패 = 던진다(아무것도 바뀌지 않음 — 다음에 다시).
 Future<BackupUploadResult> uploadLedgerBackup(
   LedgerSnapshot point, {
   required ArchiveRemote remote,
@@ -218,6 +244,7 @@ Future<BackupUploadResult> uploadLedgerBackup(
   required bool? uploadEnabled,
   required LeaseVerdict lease,
   required DerivedSyncStatus archiveStatus,
+  required Directory scratch,
 }) async {
   if (uploadEnabled != true) return _reject(BackupRemoteCodes.uploadOff);
   if (lease != LeaseVerdict.valid) {
@@ -233,6 +260,7 @@ Future<BackupUploadResult> uploadLedgerBackup(
   final BackupRemoteFiles prepared = backupRemoteFilesOf(
     point,
     secretValues: await readAllSecretValues(vault),
+    scratch: scratch,
   );
   final Map<String, Uint8List>? files = prepared.files;
   if (files == null) {

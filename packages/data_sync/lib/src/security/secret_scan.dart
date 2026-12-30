@@ -2,6 +2,9 @@
 //
 // 세 갈래로 찾는다:
 //  ① **정확 값** — 금고에 든 값 전부(8자 이상). 계좌번호 8자리는 여기서 잡는다.
+//     🆕 R475(01 §8 미결 665) 숫자뿐인 값은 짧아서 16진 해시 · 더 긴 숫자 속에 우연히 든다(장부 줄은 지워지지 않아 한 번 걸리면
+//     백업이 영영 막힌다) → 바로 앞이나 뒤가 `0-9` · `a-f` 면 우연으로 세고 막지 않는다([SecretScanResult.coincidences]).
+//     그 밖의 글자(따옴표 · 쉼표 · 하이픈 · 한글 · `g`~`z` · 대문자) 옆 · 상품코드 두 자리가 붙은 10자리 = 지금처럼 막는다.
 //  ② **접두 패턴** — `ya29.` · `1//` · `ghp_`(gho · ghu · ghs · ghr) · `github_pat_` · `Bearer ` + 20자 이상.
 //  ③ **시크릿 필드 이름**(SAF-904) — `appkey` · `appsecret` · `authorization` · `access_token` · `hashkey` ·
 //     `refresh_token` · `approval_key` 에 가림 아닌 값. KIS 키 꼴을 몰라도 응답 · 기록에 섞인 키를 잡는다.
@@ -82,13 +85,17 @@ class SecretFinding {
 /// 스캔 결과.
 class SecretScanResult {
   /// 결과를 만든다.
-  const SecretScanResult(this.source, this.findings);
+  const SecretScanResult(this.source, this.findings, {this.coincidences = 0});
 
   /// 무엇을 봤나(파일 경로 등 — 값이 아니다).
   final String source;
 
   /// 찾은 것(위치 순).
   final List<SecretFinding> findings;
+
+  /// 🆕 R475 — 숫자뿐인 정확 값이 해시 · 더 긴 숫자 속에 든 것(우연 · 막지 않는다). 🔴 글의 경계를 모르는 부르는 쪽(SQLite 바이트 —
+  /// 칸 사이에 구분 글자가 없다)은 이것이 0 이 아니면 칸 단위로 다시 본다(`secretPlacesIn`).
+  final int coincidences;
 
   /// 막는가 — 하나라도 찾으면. 🔴 다시 시도하지 않는다(P1).
   bool get blocked => findings.isNotEmpty;
@@ -158,6 +165,31 @@ class _Hit {
   final String? fingerprint, field;
 }
 
+final RegExp _digitsOnly = RegExp(r'^[0-9]+$');
+
+bool _isDigit(int c) => c >= 0x30 && c <= 0x39;
+
+// 해시 · 더 긴 숫자를 이루는 글자(`0-9` · `a-f` — 장부의 16진은 모두 소문자다).
+bool _isHashChar(int c) => _isDigit(c) || (c >= 0x61 && c <= 0x66);
+
+// [at] 바로 앞이 JSON 이 바꿔 적은 제어 글자(`\b` · `\f` · `\u001f`)인가 — 그 끝 글자는 해시가 아니라 글의 경계다.
+final RegExp _jsonEscapeTail = RegExp(r'\\(?:[bf]|u[0-9a-fA-F]{4})$');
+
+// 숫자뿐인 값이 제 글자로 서 있나([at] ~ [end]) — 아니면 해시 · 더 긴 숫자의 한 조각이다. 상품코드 두 자리가 붙은 꼴은 그 뒤를 본다.
+bool _standsAlone(String text, int at, int end) {
+  if (at > 0 &&
+      _isHashChar(text.codeUnitAt(at - 1)) &&
+      !_jsonEscapeTail.hasMatch(text.substring(at < 6 ? 0 : at - 6, at))) {
+    return false;
+  }
+  final bool product =
+      end + 1 < text.length &&
+      _isDigit(text.codeUnitAt(end)) &&
+      _isDigit(text.codeUnitAt(end + 1));
+  final int next = product ? end + 2 : end;
+  return next >= text.length || !_isHashChar(text.codeUnitAt(next));
+}
+
 /// [text] 를 스캔한다(R44 E7). [exactValues] = 금고의 값 전부(`readAllSecretValues`) — 8자 미만은 무시한다.
 SecretScanResult scanForSecrets(
   String text, {
@@ -165,15 +197,27 @@ SecretScanResult scanForSecrets(
   String source = '',
 }) {
   final List<_Hit> hits = <_Hit>[];
+  int coincidences = 0;
   for (final String v in exactValues.toSet()) {
     if (v.length < kMinRedactLength) continue;
-    final String fp = secretFingerprint(v);
+    final bool digits = _digitsOnly.hasMatch(v);
+    String? fp;
     int from = 0;
     while (true) {
       final int at = text.indexOf(v, from);
       if (at < 0) break;
+      if (digits && !_standsAlone(text, at, at + v.length)) {
+        coincidences++;
+        from = at + 1;
+        continue;
+      }
       hits.add(
-        _Hit(at, at + v.length, SecretFindingKind.exactValue, fingerprint: fp),
+        _Hit(
+          at,
+          at + v.length,
+          SecretFindingKind.exactValue,
+          fingerprint: fp ??= secretFingerprint(v),
+        ),
       );
       from = at + v.length;
     }
@@ -251,5 +295,9 @@ SecretScanResult scanForSecrets(
     );
   }
 
-  return SecretScanResult(source, kept.map(at).toList());
+  return SecretScanResult(
+    source,
+    kept.map(at).toList(),
+    coincidences: coincidences,
+  );
 }

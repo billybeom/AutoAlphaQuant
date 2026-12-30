@@ -143,6 +143,9 @@ void main() {
     for (final AlertText t in upload) {
       expect(t.deepLink, AppRoutes.settingsBackup);
       expect(t.body, contains('주문은 막지 않습니다'));
+      // 🆕 R475(667 ⓐ) — 거부된 회차 = 백업도 매일 기록도 올리지 않는다(앞에서는 «매일 기록은 올렸고»였다).
+      expect(t.body, contains('백업과 매일 기록을 올리지 않았'));
+      expect(t.body, isNot(contains('올렸고')));
       expect(t.action, isNot(kAlertTexts['BACKUP_STALE']!.action));
       expect(
         '${t.title}${t.body}${t.action}',
@@ -164,6 +167,21 @@ void main() {
     expect(
       kAlertTexts[AlertCodes.backupUploadConflict]!.action,
       contains('덮어쓰지 않습니다'),
+    );
+    // 🆕 R475 — 크기 · 시크릿 = 되살릴 수 있는 것이 예전 백업까지임을 말한다 · 충돌 = 다음 확인 때 저절로 다시 · 시크릿 = 계좌번호도 본다.
+    for (final String c in <String>[
+      AlertCodes.backupUploadTooLarge,
+      AlertCodes.backupUploadSecretBlocked,
+    ]) {
+      expect(kAlertTexts[c]!.body, contains('그 백업까지만 되살릴 수 있습니다'));
+    }
+    expect(
+      kAlertTexts[AlertCodes.backupUploadConflict]!.body,
+      contains('다음 확인 때 새 이름으로 다시 올립니다'),
+    );
+    expect(
+      kAlertTexts[AlertCodes.backupUploadSecretBlocked]!.action,
+      contains('계좌번호'),
     );
     // 🆕 미결 433(계약 v1.53 · 01 §61) — 뷰어 명령 소비 2 = 할 일이 달라 글 · 목적지가 다르다(받지 못함 = 연결 관리 · 처리 못 함 = 일지) ·
     //    K344 push 거부와 조치가 다르다 · 받지 못함 = 주문이 돌지 않을 수 있음을 말한다 · 처리 못 함 = 주문 말 0(v1 = 일지 · 채점) ·

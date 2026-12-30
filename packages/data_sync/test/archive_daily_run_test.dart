@@ -3,7 +3,7 @@
 // 🔵 잡는 것: ① 기기 id 없음 · 빈 id · epoch 0 = 아무것도 안 함(스탬프 · 검사 행 · 원격 0) ② 첫 깨어남 = 로컬(스탬프 → 검사 1행 →
 //    아카이브) → 원격(날 + 그날 지점) → 바깥 지점 기록 · 같은 날 다시 = 로컬 0(검사 행 그대로) · 원격 최신 · 다음 날 = 다시 로컬
 //    ③ 🔴 BACKUP_STALE = 원격 **뒤** 판정(로컬 몫 보고에는 서고 이 보고에는 없다) · 실전 ∧ 올리기 켬 = 바깥 지점 기준(지점이 못 가면
-//    아카이브가 올라가도 선다 · 기록이 새로우면 없다) ④ 연결 없음 = 로컬만 · 나이는 첫 스탬프 기준 ⑤ 전송 실패 = 보고 · 다음 깨어남에
+//    선다 · 🆕 R475 그 회차는 아카이브도 올리지 않는다 · 기록이 새로우면 없다) ④ 연결 없음 = 로컬만 · 나이는 첫 스탬프 기준 ⑤ 전송 실패 = 보고 · 다음 깨어남에
 //    다시 ⑥ 🔴 로컬 실패 = 원격 0 · 경보는 판정(조용한 실패 0) ⑦ 사람 몫 막힘(LEDGER_INTEGRITY · GITHUB FORK · 봉인) + 체크포인트 뒤 =
 //    로컬 0(검사 행이 깨어남마다 불어나지 않는다) · 풀리면 아카이브 ⑧ 무결성 불일치 = 경보 · 다음 깨어남 = 막힘으로 로컬 0
 //    ⑨ 원격 FORK = DERIVED_FORK 한 번 ⑩ 하루 상한 1 미만 = ArgumentError
@@ -224,28 +224,39 @@ void main() {
   });
 
   test(
-    '🔴 실전 ∧ 올리기 켬 = 바깥 지점 기준 — 지점이 못 가면(충돌) 아카이브가 올라가도 선다 · 새 기록이면 없다',
+    '🔴 실전 ∧ 올리기 켬 = 바깥 지점 기준 — 지점이 못 가면(충돌) 커밋 0 · 선다 · 새 기록이면 없다',
     () async {
       stampEarly();
       clock.at = _t1.add(const Duration(days: 3));
       remote.files[backupRemoteManifestPath(backupSnapshotNameOf(clock.at))] =
           _b('{"other":true}\n');
       final DailyArchiveRunReport r = await go();
-      expect(r.remote!.pushedDays, hasLength(4));
+      expect(r.remote!.pushedDays, isEmpty);
       expect(r.remote!.snapshotReject, BackupRemoteCodes.remoteConflict);
       expect(r.remote!.remotePoint, isNull);
-      expect(github().single['last_ok_at'], clock.at.toIso8601String());
+      expect(remote.commits, 0);
+      expect(github(), isEmpty);
       expect(r.alerts, contains(AlertCodes.backupStale));
       expect(r.backup!.age, const Duration(days: 3));
 
+      // 한 시간 앞 지점이 바깥에 있다 = 나이 1시간(다시 충돌해도 STALE 은 없다).
       recordRemoteBackupPoint(
         backups,
         backupSnapshotNameOf(clock.at.subtract(const Duration(hours: 1))),
       );
       final DailyArchiveRunReport again = await go();
       expect(again.localSkipped, ArchiveLocalSkip.upToDate);
-      expect(again.alerts, isEmpty);
+      expect(again.alerts, isNot(contains(AlertCodes.backupStale)));
       expect(again.backup!.age, const Duration(hours: 1));
+
+      // 🆕 R475 같은 날 다음 깨어남(분이 바뀜) = 새 이름으로 밀린 날 모두 + 지점.
+      clock.at = clock.at.add(const Duration(minutes: 15));
+      final DailyArchiveRunReport next = await go();
+      expect(next.localSkipped, ArchiveLocalSkip.upToDate);
+      expect(next.remote!.pushedDays, hasLength(4));
+      expect(next.remote!.snapshotReject, isNull);
+      expect(remoteBackupPointOf(backups), backupSnapshotNameOf(clock.at));
+      expect(next.alerts, isEmpty);
     },
   );
 
@@ -458,7 +469,7 @@ void main() {
     );
     plant('x');
     final DailyArchiveRunReport a = await go();
-    expect(a.remote!.pushedDays, <String>['2026-11-02']);
+    expect(a.remote!.pushedDays, isEmpty);
     expect(a.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
     expect(a.uploadRejectAlert, AlertCodes.backupUploadSecretBlocked);
     expect(a.alerts, <String>{AlertCodes.backupUploadSecretBlocked});
@@ -466,13 +477,21 @@ void main() {
     await sink.emit(kArchiveAlertSource, a.alerts);
     expect(raised(), 1);
 
+    // 🆕 R475 같은 날 다음 깨어남 = 다시 해 본다(바깥이 아직 뒤) · 알림은 더 없다.
+    clock.at = _t1.add(const Duration(hours: 1));
+    final DailyArchiveRunReport a2 = await go();
+    expect(a2.localSkipped, ArchiveLocalSkip.upToDate);
+    expect(a2.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
+    expect(a2.uploadRejectAlert, isNull);
+
     // 다음 날(한국 날이 바뀜 — 하루 1건 묶음으로는 못 막는다) · 같은 거부 · 바깥 지점 그대로 = 0.
     clock.at = _t1.add(const Duration(days: 1));
     final DailyArchiveRunReport b = await go();
-    expect(b.remote!.pushedDays, <String>['2026-11-03']);
+    expect(b.remote!.pushedDays, isEmpty);
     expect(b.remote!.snapshotReject, BackupRemoteCodes.secretBlocked);
     expect(b.uploadRejectAlert, isNull);
     expect(b.alerts, isEmpty);
+    expect(remote.commits, 0);
     await sink.emit(kArchiveAlertSource, b.alerts);
     expect(raised(), 1);
 
@@ -480,6 +499,11 @@ void main() {
     db.execute("DELETE FROM read_model_push WHERE table_name = 'x'");
     clock.at = _t1.add(const Duration(days: 2));
     final DailyArchiveRunReport c = await go();
+    expect(c.remote!.pushedDays, <String>[
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+    ]);
     expect(c.remote!.snapshotReject, isNull);
     expect(remoteBackupPointOf(backups), backupSnapshotNameOf(clock.at));
     expect(c.uploadRejectAlert, isNull);
@@ -495,7 +519,7 @@ void main() {
     expect(raised(), 2);
   });
 
-  test('🆕 409 충돌 = BACKUP_UPLOAD_CONFLICT(아카이브는 올림) · 26h 뒤 BACKUP_STALE 과 함께 · 다른 코드 행은 막지 않는다', () async {
+  test('🆕 409 충돌 = BACKUP_UPLOAD_CONFLICT(커밋 0 · R475) · 26h 뒤 BACKUP_STALE 과 함께 · 다른 코드 행은 막지 않는다', () async {
     stampEarly();
     // 다른 코드(크기)의 옛 행 — 충돌 알림을 막지 않는다(같은 코드만 본다).
     await SqliteAlertSink(
@@ -507,7 +531,8 @@ void main() {
       '{"other":true}\n',
     );
     final DailyArchiveRunReport r = await go();
-    expect(r.remote!.pushedDays, hasLength(4));
+    expect(r.remote!.pushedDays, isEmpty);
+    expect(remote.commits, 0);
     expect(r.remote!.snapshotReject, BackupRemoteCodes.remoteConflict);
     expect(r.uploadRejectAlert, AlertCodes.backupUploadConflict);
     expect(r.alerts, <String>{

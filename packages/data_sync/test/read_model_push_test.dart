@@ -10,7 +10,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:core_engine/core_engine.dart' show HoldingsTexts;
+import 'package:core_engine/core_engine.dart' show HoldingsTexts, SecretId;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart';
 import 'package:domain_contracts/domain_contracts.dart';
@@ -822,6 +822,35 @@ void main() {
           ReadModelPushFailure.secretBlocked,
         );
         expect(rig2.rpc, isEmpty);
+        // 🆕 R475(미결 665) — 계좌번호 8자리: 해시 속 우연 = 나간다 · 글 속 진짜(JSON 이 바꿔 적은 줄바꿈 뒤도) = 망 0.
+        Future<(ReadModelPushFailure?, int)> account(String text) async {
+          final _Rig g = _Rig()..reply = (int i) => _answer(null, 7, 1, 0);
+          await g.vault.write(SecretId('kis.live.account_no'), '87654321');
+          final ReadModelPushResult r = await g.client.push(
+            deviceId: 'd',
+            epoch: 7,
+            table: ReadModelTables.alert,
+            rows: <Map<String, Object?>>[
+              <String, Object?>{
+                ..._allRows()['rm_alert']!.single,
+                'body_text': text,
+              },
+            ],
+          );
+          return (r.failure, g.rpc.length);
+        }
+
+        expect(await account('ab87654321cd${'0f' * 26}'), (null, 1));
+        for (final String memo in <String>[
+          '87654321',
+          '메모\n87654321',
+          '계좌 8765432101',
+        ]) {
+          expect(await account(memo), (
+            ReadModelPushFailure.secretBlocked,
+            0,
+          ), reason: memo);
+        }
         final _Rig empty = _Rig();
         await empty.vault.delete(SupabaseSecretIds.projectUrl);
         empty.reply = (int i) => _answer(null, 7, 1, 0);

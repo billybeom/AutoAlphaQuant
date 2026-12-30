@@ -1071,6 +1071,7 @@ void main() {
         uploadEnabled: true,
         lease: LeaseVerdict.valid,
         archiveStatus: DerivedSyncStatus.ok,
+        scratch: Directory('${dir.path}/backup_scratch'),
       );
       final BackupUploadResult first = await up();
       expect(first.outcome, BackupUploadOutcome.uploaded);
@@ -1172,6 +1173,8 @@ void main() {
         isTrue,
       );
       writer().regenerateFrom('2026-11-02');
+      // 다음 깨어남(지점 이름 = 분 단위 시각 — 같은 분이면 이름 충돌로 그 회차는 올리지 않는다 · R475).
+      clock.at = t0.add(const Duration(minutes: 10));
       final String before = git.head!;
       final ArchivePushReport r = await run();
       expect(r.relation, DerivedRelation.rebased);
