@@ -483,6 +483,9 @@ class _Kis {
   /// 주문을 받는 순간 토큰이 죽었다고 답하고, 새 토큰도 주지 않는다(주문은 받지 않는다).
   bool Function() tokenDead = () => false;
 
+  /// 🆕 R471(미결 640 ⓙ) — 주문을 받지 않고 이 코드로 되돌려 보낸다(유량 초과 · 토큰 무효 · null = 평소).
+  String? Function(_KisAccount a, String symbol) turnAway = (_, _) => null;
+
   /// 이 주문의 응답을 잃는다 — `true` = 접수하고 잃음 · `false` = 접수도 안 됨 · `null` = 평소.
   bool? Function(_KisAccount a, String symbol) lost = (_, _) => null;
 
@@ -615,6 +618,9 @@ class _Kis {
     switch ((r.url.path, r.headers['tr_id'])) {
       case (orderPath, 'TTTC0012U' || 'TTTC0011U'):
         final String symbol = field('PDNO')!;
+        if (turnAway(a, symbol) case final String code) {
+          return _json(<String, Object>{'rt_cd': '1', 'msg_cd': code}, 500);
+        }
         final _KisOrder order = _KisOrder(
           at: clock.now,
           odno: '${++_odno}'.padLeft(10, '0'),
@@ -2172,6 +2178,7 @@ void main() {
       final _Phone p = await launched();
       await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
       p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid, // 🆕 R471 회차 앞 확인
         LeaseVerdict.valid,
         LeaseVerdict.unknown,
       ]);
@@ -2187,6 +2194,7 @@ void main() {
       final _Phone p = await launched();
       await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
       p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid, // 🆕 R471 회차 앞 확인
         LeaseVerdict.valid,
         LeaseVerdict.unknown,
         LeaseVerdict.unknown,
@@ -2206,7 +2214,10 @@ void main() {
       final _Phone p = await launched();
       await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
       p.lease
-        ..script.add(LeaseVerdict.valid)
+        ..script.addAll(<LeaseVerdict>[
+          LeaseVerdict.valid, // 🆕 R471 회차 앞 확인
+          LeaseVerdict.valid,
+        ])
         ..verdict = LeaseVerdict.unknown;
       await p.alarmsUntil(kst(2027, 2, 1, 9, 11));
       p.lease.verdict = LeaseVerdict.valid;
@@ -2322,6 +2333,104 @@ void main() {
       expect(p.holdings(), p.kis.holdings);
       expect(p.flags(), isEmpty);
     }, timeout: Timeout.none);
+
+    group('🆕 R471(미결 640 ⓙ) — 증권사가 주문을 받지 않고 되돌려 보냈다', () {
+      final DateTime from = kst(2027, 2, 1, 9, 10);
+      final DateTime to = kst(2027, 2, 1, 9, 20);
+
+      for (final (String what, String code, int sends)
+          in <(String, String, int)>[
+            ('유량 초과를 네 번 이어 받았다', 'EGW00215', 4),
+            ('새 토큰도 무효라고 한다', 'EGW00123', 2),
+          ]) {
+        test('🔴 $what → 그날은 알리고, 다음 거래일에 그날 금액으로 딱 한 벌이 나간다', () async {
+          final _Phone p = await launched();
+          p.kis.turnAway = (_, _) => within(p, from, to) ? code : null;
+          await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
+          expect(p.kis.booked, isEmpty);
+          expect(p.kis.orderHits, hasLength(4 * sends));
+          expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+          expect(
+            p.alerts(),
+            contains('2027-02-01 ${AlertCodes.orderRejected}'),
+          );
+          await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+          expect(p.kis.booked, _nextDayBooked);
+          expect(p.kis.orderHits, hasLength(4 * sends + 4));
+          expect(p.holdings(), p.kis.holdings);
+          expect(p.recons(), everyElement('MATCHED'));
+          expect(p.flags(), isEmpty);
+          expect(missed(p), isEmpty);
+        }, timeout: Timeout.none);
+      }
+
+      test('🔴 절반만 체결된 다음 날이 유량 초과로 막혀도 셋째 세션에 남은 몫이 나간다', () async {
+        final _Phone p = await launched();
+        p.kis.cap = (_KisOrder o) => o.qty ~/ 2;
+        await p.alarmsUntil(kst(2027, 2, 2, 9, 9));
+        p.kis
+          ..cap = ((_KisOrder o) => o.qty)
+          ..turnAway = (_, _) =>
+              within(p, kst(2027, 2, 2, 9, 10), kst(2027, 2, 2, 9, 20))
+              ? 'EGW00215'
+              : null;
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        List<String> on(String day) =>
+            p.kis.booked.where((String b) => b.startsWith(day)).toList();
+        expect(on('2027-02-02'), isEmpty);
+        expect(on('2027-02-03'), hasLength(4));
+        expect(p.kis.booked, hasLength(8));
+        expect(p.holdings(), p.kis.holdings);
+        expect(p.flags(), isEmpty);
+        expect(missed(p), isEmpty);
+      }, timeout: Timeout.none);
+
+      test('🔴 유량 초과 뒤에 답을 잃으면 «모름»이다 — 접수됐으면 잇고, 그달에 다시 내지 않는다', () async {
+        final _Phone p = await launched();
+        await p.alarmsUntil(kst(2027, 2, 1, 9, 9));
+        // 첫 주문: 유량 초과 두 번 → 셋째에 접수됐는데 답을 잃는다.
+        int asked = 0;
+        String? first;
+        p.kis
+          ..turnAway = (_KisAccount a, String symbol) {
+            first ??= symbol;
+            return symbol == first && ++asked <= 2 ? 'EGW00215' : null;
+          }
+          ..lost = (_KisAccount a, String symbol) =>
+              symbol == first && asked == 3 ? true : null;
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        expect(p.kis.booked, _firstBooked);
+        expect(p.kis.orderHits, hasLength(6));
+        expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+        expect(p.holdings(), p.kis.holdings);
+      }, timeout: Timeout.none);
+
+      // 둘째 문 — 우리 기록(설계 04 §3-3)이 틀려 증권사가 «유량 초과»라고 답하고도 주문을 받았다면: 다음 날 아침 대사가 먼저 멈춘다.
+      test('🔴 «유량 초과»라고 답하고도 실제로는 받았다면 — 대사가 먼저 멈춰 두 번 사지 않는다', () async {
+        final _Phone p = await launched();
+        p.kis.turnAway = (_KisAccount a, String symbol) {
+          if (!within(p, from, to)) return null;
+          if (a.orders.every((_KisOrder o) => o.symbol != symbol)) {
+            a.orders.add(
+              _KisOrder(
+                at: p.clock.now,
+                odno: '9${a.cano}${a.orders.length}',
+                symbol: symbol,
+                buy: true,
+                qty: 1,
+                price: 10000,
+              ),
+            );
+          }
+          return 'EGW00215';
+        };
+        await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+        expect(p.kis.booked, hasLength(4), reason: '몰래 받은 넷뿐');
+        expect(p.kis.booked, everyElement(startsWith('2027-02-01')));
+        expect(p.recons(), contains('BLOCKED'));
+        expect(p.flags(), isNotEmpty);
+      }, timeout: Timeout.none);
+    });
   });
 
   test(
@@ -2447,15 +2556,40 @@ void main() {
       expect(p.journal(from: '2027-02-01')['02-01'], isNot(contains('!')));
     }, timeout: Timeout.none);
 
-    // 명령 확인은 됐는데 그 뒤 몇 초 사이에 끊긴 아침 — 회차는 «성공»으로 끝나 그날 다시 하지 않는다(남은 몫 = 미결 651).
+    // 🆕 R471(미결 651 ①) — 명령 확인은 됐는데 그 뒤 몇 초 사이에 끊긴 아침: 거부로 적지 않고 그날 다시 한다.
+    test('🔴 651 ① — 명령 확인 뒤 첫 주문 앞에서 끊겨도 09:30 에 넷이 다 나간다 · 딱 한 벌', () async {
+      final _Phone p = await morning();
+      p.lease.script.add(LeaseVerdict.valid); // 명령 확인
+      await silent(p, kst(2027, 2, 1, 9, 12));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), isEmpty);
+      await p.alarmsUntil(kst(2027, 2, 1, 9, 31));
+      expect(p.kis.booked, _firstBooked);
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _firstBooked);
+      expect(p.kis.orderHits, hasLength(4));
+      expect(p.orders(), _ordersOf(_firstBooked, 'FILLED'));
+      expect(p.holdings(), p.kis.holdings);
+      expect(p.recons(), everyElement('MATCHED'));
+      expect(p.flags(), isEmpty);
+      expect(
+        p.journal(from: '2027-02-01')['02-01'],
+        contains('kr_order! kr_order+'),
+      );
+      expect(
+        p.alerts(from: '2027-02-01'),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+    }, timeout: Timeout.none);
+
     test(
-      '🔴 651 — 확인 뒤 첫 주문 앞에서 끊기면 넷이 다 막히고, 다음 날 그날 금액으로 한 벌이 나간다',
+      '🔴 651 ① — 서버가 종일 끊기면 그날은 행을 남기지 않고, 다음 날 그날 금액으로 한 벌이 나간다',
       () async {
         final _Phone p = await morning();
         p.lease.script.add(LeaseVerdict.valid); // 명령 확인
-        await silent(p, kst(2027, 2, 1, 9, 12));
+        await silent(p, kst(2027, 2, 1, 21, 0));
         expect(p.kis.orderHits, isEmpty);
-        expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+        expect(p.orders(), isEmpty);
         await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
         expect(p.kis.booked, _nextDayBooked);
         expect(p.holdings(), p.kis.holdings);
@@ -2468,10 +2602,31 @@ void main() {
       timeout: Timeout.none,
     );
 
-    test('🔴 651 — 첫 주문을 낸 뒤 끊기면 나머지 셋은 그날 «주문 거부»로 알리고 그달에서 빠진다', () async {
+    // 남은 틈 — 회차 앞 확인과 첫 주문 사이(증권사 조회 몇 초)에 끊기면 그날은 막히고 다음 날이 맡는다.
+    test('🔴 651 — 회차 앞 확인 뒤에 끊기면 넷이 다 막히고, 다음 날 그날 금액으로 한 벌이 나간다', () async {
       final _Phone p = await morning();
       p.lease.script.addAll(<LeaseVerdict>[
         LeaseVerdict.valid, // 명령 확인
+        LeaseVerdict.valid, // 회차 앞 확인
+      ]);
+      await silent(p, kst(2027, 2, 1, 9, 12));
+      expect(p.kis.orderHits, isEmpty);
+      expect(p.orders(), _ordersOf(_firstBooked, 'REJECTED'));
+      await p.alarmsUntil(kst(2027, 2, 5, 21, 0));
+      expect(p.kis.booked, _nextDayBooked);
+      expect(p.holdings(), p.kis.holdings);
+      expect(
+        p.alerts(),
+        isNot(contains(endsWith(AlertCodes.plannedOrdersMissed))),
+      );
+      expect(p.flags(), isEmpty);
+    }, timeout: Timeout.none);
+
+    test('🔴 651 ② — 첫 주문을 낸 뒤 끊기면 나머지 셋은 그날 «주문 거부»로 알리고 그달에서 빠진다', () async {
+      final _Phone p = await morning();
+      p.lease.script.addAll(<LeaseVerdict>[
+        LeaseVerdict.valid, // 명령 확인
+        LeaseVerdict.valid, // 🆕 R471 회차 앞 확인
         LeaseVerdict.valid, // 첫 주문 0단계
         LeaseVerdict.valid, // 첫 주문 접수 직전
       ]);

@@ -158,6 +158,7 @@ void main() {
     bool withOperations = true,
     bool commandsBlocked = false,
     AlertSink? alerts,
+    AccountTypesSource accountTypes = registeredAccountTypes,
   }) => JobContext(
     db: files.sim,
     runMode: mode,
@@ -170,6 +171,7 @@ void main() {
     clock: clock,
     operations: withOperations ? _ops : null,
     commandsBlocked: commandsBlocked,
+    accountTypes: accountTypes,
   );
 
   /// 설정 등재 + 모의 개시(1,000만 원) + DRY_RUN 커밋(simInternal × 자동 매매 × 집행).
@@ -540,6 +542,26 @@ void main() {
     );
     expect(close.error, isA<OrderJobCommandsUnconfirmed>());
     expect(kCommandGatedOrderJobs, <String>{'kr_order', 'kr_order_close'});
+  });
+
+  test('🔴 R471(I2-N1) — 조립하는 사이 자정이 지나도 마감 확인은 그 회차의 날로 적힌다', () async {
+    openSim();
+    clock.now = kst(2026, 12, 22, 23, 58);
+    final JobRun<Object?> r = await run(
+      'kr_order_close',
+      '2026-12-22',
+      c: ctx(
+        accountTypes: () async {
+          clock.now = kst(2026, 12, 23, 0, 0);
+          return registeredAccountTypes();
+        },
+      ),
+    );
+    expect(r.status, JobStatus.success, reason: '${r.error}');
+    expect(
+      log.entriesOf('kr_order_close').single.sessionDay,
+      const TradeDate('2026-12-22'),
+    );
   });
 
   test('🔴 회차 세션일 ≠ 오늘 = 돌리지 않고 그 회차 실패(지난 날 주문을 오늘 내지 않는다)', () async {

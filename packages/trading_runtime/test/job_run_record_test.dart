@@ -354,6 +354,34 @@ void main() {
       );
     });
 
+    test('🔴 R471(I2-N2) — 받는 곳이 있으면 잡이 도는 날이 아닌 줄만 빼고 돌려준다', () {
+      final List<(String, TradeDate)> stray = <(String, TradeDate)>[];
+      final Set<JobOccurrence> ran = ranOccurrences(
+        cals: _cals,
+        doneSessionsByJob: <String, Iterable<TradeDate>>{
+          // 11-07 = 토요일.
+          'kr_order_close': <TradeDate>[
+            const TradeDate('2026-11-05'),
+            const TradeDate('2026-11-07'),
+          ],
+          // 월말이 아닌 날.
+          'monthly_rebalance': <TradeDate>[const TradeDate('2026-11-04')],
+        },
+        onStray: (String job, TradeDate session) => stray.add((job, session)),
+      );
+      expect(ran, <JobOccurrence>{
+        occurrenceOn(
+          jobSpecOf('kr_order_close'),
+          const TradeDate('2026-11-05'),
+          _cals,
+        ),
+      });
+      expect(stray, <(String, TradeDate)>[
+        ('kr_order_close', const TradeDate('2026-11-07')),
+        ('monthly_rebalance', const TradeDate('2026-11-04')),
+      ]);
+    });
+
     test('잡 표에 없는 잡 · 발화 날이 아닌 세션 = 오류(지어내지 않는다)', () {
       expect(
         () => ranOccurrences(

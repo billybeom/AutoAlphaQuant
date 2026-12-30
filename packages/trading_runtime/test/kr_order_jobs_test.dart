@@ -536,6 +536,24 @@ void main() {
     },
   );
 
+  test('🔴 R471(I2-N1) — 자정 바로 앞에 시작한 마감 확인은 다음 날이 아니라 그 회차의 날로 적힌다', () async {
+    final _Rig rig = _Rig();
+    rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
+    await rig.jobs.runOpen(sessionDay: _d1);
+    rig.broker.fills[_d1.yyyyMmDd] = <DailyFillRow>[
+      _row(_d1, qty: 10, cum: 10),
+    ];
+    // 회차는 _d1 의 것인데 시작하는 순간 시계가 다음 날 00:00 을 넘었다.
+    rig.at(_d2, 0, 0);
+    final JobRun<KrOrderCloseReport> close = await rig.jobs.runClose(
+      sessionDay: _d1,
+    );
+    expect(close.sessionDay, _d1);
+    expect(close.status, JobStatus.success);
+    expect(rig.runLog.entries.last.sessionDay, _d1);
+    expect(rig.ledger.positions[(P0sStrategyIds.sleeveB, '133690')], 10);
+  });
+
   test('🆕 E14c1 job_run — 잡마다 1행(체크 · 세션일 · 시작) · 유예 끝(09:10 + 60분) 안 = SUCCESS · 넘김 = LATE · 휴장 = HOLIDAY(R73 K2 · K4)', () async {
     final _Rig rig = _Rig();
     rig.at(_d1, 9, 10);
@@ -1862,6 +1880,71 @@ void main() {
       });
     });
 
+    group('🆕 R471(미결 651 ①) — 첫 주문 앞에서 주문 권한을 한 번 확인한다', () {
+      _Rig two() {
+        final _Rig rig = _Rig();
+        rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[
+          _target(10),
+          _potTarget(),
+        ];
+        rig.at(_d1, 9, 10);
+        return rig;
+      }
+
+      test(
+        '🔴 서버가 답하지 않으면 하나도 내지 않고 거부로도 적지 않는다 · 회차 실패 · P1 → 다음 깨어남이 한 벌을 낸다',
+        () async {
+          final _Rig rig = two()..lease.verdict = LeaseVerdict.unknown;
+          final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+          expect(r.status, JobStatus.failed);
+          expect(rig.broker.submitCount, 0);
+          expect(rig.ledger.records, isEmpty);
+          expect(rig.alerts.sent, hasLength(1));
+          expect(rig.alerts.sent.single.$2, <String>{
+            AlertCodes.staleOrdersHeld,
+          });
+          expect(rig.beat.pings.last.$2, PingStatus.fail);
+          expect(rig.beat.pings.last.$3, contains('주문 권한'));
+
+          rig.lease.verdict = LeaseVerdict.valid;
+          rig.at(_d1, 9, 30);
+          expect((await rig.jobs.runOpen()).status, JobStatus.success);
+          expect(
+            rig.broker.submitted.map((BrokerOrderRequest q) => q.symbol),
+            unorderedEquals(<String>['133690', _potSym]),
+          );
+          expect(rig.ledger.records, hasLength(2));
+        },
+      );
+
+      test('한 번 답이 없으면 곧바로 한 번만 더 묻는다(R433 과 같은 규칙)', () async {
+        final _Rig rig = two()..lease.script.add(LeaseVerdict.unknown);
+        expect((await rig.jobs.runOpen()).status, JobStatus.success);
+        expect(rig.broker.submitCount, 2);
+        // 앞 확인 둘 + 주문마다 둘(0단계 · 접수 직전).
+        expect(rig.lease.calls, 6);
+      });
+
+      test('🔴 «무효»는 서버의 답이다 — 미루지 않고 지금처럼 거부로 적는다', () async {
+        final _Rig rig = two()..lease.verdict = LeaseVerdict.invalid;
+        final JobRun<KrOrderOpenReport> r = await rig.jobs.runOpen();
+        expect(r.status, JobStatus.success);
+        expect(rig.broker.submitCount, 0);
+        expect(
+          rig.ledger.records.values.map((FakeIntentRecord i) => i.status),
+          everyElement(IntentStatus.rejected),
+        );
+        expect(rig.ledger.records, hasLength(2));
+      });
+
+      test('낼 것이 없으면 묻지 않는다', () async {
+        final _Rig idle = _Rig()..lease.verdict = LeaseVerdict.unknown;
+        idle.at(_d1, 9, 10);
+        expect((await idle.jobs.runOpen()).status, JobStatus.success);
+        expect(idle.lease.calls, 0);
+      });
+    });
+
     test('🔴 538 — 계좌를 못 읽어 통째로 보류한 날 = P1 `STALE_ORDERS_HELD`', () async {
       final _Rig rig = _Rig();
       rig.targets.byDay[_d1.yyyyMmDd] = <OrderTarget>[_target(10)];
@@ -1934,8 +2017,12 @@ void main() {
       '🆕 R433(미결 575 ⓑ) 🔴 둘째 날 주문 권한을 못 물어 막혔으면 셋째 날 남은 4주를 낸다 · 넷째 날은 없다',
       () async {
         final _Rig rig = await first();
-        rig.lease.verdict = LeaseVerdict.unknown;
+        // 🆕 R471 — 회차 앞 확인은 됐고 그 주문을 낼 때 끊겼다(앞에서 끊기면 회차가 미뤄지고 행이 남지 않는다).
+        rig.lease
+          ..script.add(LeaseVerdict.valid)
+          ..verdict = LeaseVerdict.unknown;
         expect(await day(rig, _d2, fill: 0), isNull);
+        expect(rig.ledger.records, hasLength(2));
         rig.lease.verdict = LeaseVerdict.valid;
         expect(await day(rig, d3, fill: 4), 4);
         expect(await day(rig, d4, fill: 0), isNull);
@@ -2348,7 +2435,10 @@ void main() {
           };
       for (final MapEntry<TradeDate, (LeaseVerdict, ExecutionStatus, String?)> e
           in days.entries) {
-        rig.lease.verdict = e.value.$1;
+        // 🆕 R471 — 회차 앞 확인은 됐고 그 뒤에 모른다(앞에서 모르면 회차가 미뤄져 판정할 결과가 없다).
+        rig.lease
+          ..script.add(LeaseVerdict.valid)
+          ..verdict = e.value.$1;
         rig.targets.byDay[e.key.yyyyMmDd] = <OrderTarget>[_target(10)];
         rig.at(e.key, 9, 10);
         final JobRun<KrOrderOpenReport> open = await rig.jobs.runOpen();

@@ -524,6 +524,33 @@ void main() {
       expect(isTemporaryOrderBlock(o.message), isTrue);
     });
 
+    test('🆕 R471(미결 640 ⓙ) 🔴 증권사가 되돌려 보낸 주문(유량 초과 · 새 토큰도 무효) = 나가지 않음 — '
+        '까닭은 «토큰을 못 받음»과 다르게 남는다', () async {
+      final FakeOrderLedger ledger = ledgerOf();
+      final ExecutionOutcome o = await executeIntent(
+        draftOf(),
+        portfolioOk(),
+        ctxOf(
+          ledger,
+          FakeOrderBroker(
+            script: <FakeSubmitStep>[
+              const FakeReject.turnedAway('EGW00215', '초당 거래건수 초과'),
+            ],
+          ),
+        ),
+      );
+      final FakeIntentRecord r = ledger.records.values.single;
+      expect(o.status, ExecutionStatus.rejected);
+      expect(o.message, 'BROKER_REJECTED: EGW00215: 초당 거래건수 초과');
+      expect(o.alertCode, AlertCodes.orderRejected);
+      expect((r.status, r.errorMessage), (IntentStatus.rejected, o.message));
+      expect(r.brokerRejected, isFalse);
+      expect(await ledger.ordersToday(kExec), 0);
+      expect(isTemporaryOrderBlock(o.message), isTrue);
+      // 원장이 «증권사 거절»에 붙이는 머리(`BROKER: `)와는 다른 글이다.
+      expect(isTemporaryOrderBlock('BROKER: EGW00215: 초과'), isFalse);
+    });
+
     test('보내지 못했다는 기록이 실패해도 결과 불명으로 남는다(다시 보내지 않는다)', () async {
       final FakeOrderLedger ledger = ledgerOf()
         ..failOn = (String m) => m == 'markNotSent' ? StateError('디스크') : null;

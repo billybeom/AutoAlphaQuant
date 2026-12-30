@@ -49,6 +49,7 @@ class _Rig {
     }),
     vault,
     timeout: timeout,
+    startTimeout: const Duration(milliseconds: 20),
     sleep: (Duration d) async => slept.add(d),
   );
 }
@@ -197,6 +198,40 @@ void main() {
         }
       },
     );
+
+    test('🔴 R471(I2-N6) — 시작 핑은 짧게 한 번만 — 막힌 망이 주문 본체를 늦추지 않는다', () async {
+      for (final Future<http.Response> Function() reply
+          in <Future<http.Response> Function()>[
+            () async => http.Response('slow', 429),
+            () async => http.Response('down', 503),
+            () async => throw http.ClientException('연결 끊김'),
+          ]) {
+        final _Rig rig = _Rig((http.Request r, int i) => reply());
+        final HealthchecksError e = await _fails(
+          rig.client.ping(_slug, PingStatus.start),
+        );
+        expect(e.attempts, 1);
+        expect(rig.requests, hasLength(1));
+        expect(rig.slept, isEmpty);
+      }
+      // 답이 오지 않는 망 — 다른 핑의 상한(여기서는 1시간)이 아니라 시작 핑의 짧은 상한에서 끝난다.
+      final _Rig hung = _Rig(
+        (http.Request r, int i) => Completer<http.Response>().future,
+        timeout: const Duration(hours: 1),
+      );
+      final HealthchecksError e = await _fails(
+        hung.client.ping(_slug, PingStatus.start),
+      ).timeout(const Duration(seconds: 5));
+      expect((e.kind, e.attempts), (HealthchecksErrorKind.network, 1));
+      // 실물의 시작 핑 상한.
+      expect(
+        HealthchecksClient(
+          MockClient((http.Request r) async => _ok()),
+          MemorySecretVault(<String, String>{}),
+        ).startTimeout,
+        const Duration(seconds: 3),
+      );
+    });
 
     test('429 · 5xx · 망 실패 · 시간 초과 = 1 → 2초 기다려 두 번 더 · 끝내 실패면 시도 3', () async {
       for (final (

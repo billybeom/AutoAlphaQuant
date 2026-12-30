@@ -239,7 +239,8 @@ JobRunner _orderRunner(
   JobContext c,
   JobParts p,
   String job,
-  Future<JobRun<Object?>> Function(KrOrderJobs jobs) body,
+  // 🆕 R471(I2-N1) — 회차의 세션일을 그대로 넘긴다(본체가 시계를 다시 읽어 정하지 않게).
+  Future<JobRun<Object?>> Function(KrOrderJobs jobs, TradeDate sessionDay) body,
 ) => (JobOccurrence o) async {
   final TradeDate today = kstDateOf(c.clock.nowUtc());
   final KrOrderJobs jobs;
@@ -262,21 +263,29 @@ JobRunner _orderRunner(
       (TradeDate _) => Future<JobBody<Object?>>.error(e, st),
     );
   }
-  return body(jobs);
+  return body(jobs, o.sessionDay);
 };
 
 /// `kr_order`(09:10 KST) — 오전 배치.
-JobRunner krOrderRunner(JobContext c, JobParts p) =>
-    _orderRunner(c, p, 'kr_order', (KrOrderJobs j) => j.runOpen());
+JobRunner krOrderRunner(JobContext c, JobParts p) => _orderRunner(
+  c,
+  p,
+  'kr_order',
+  (KrOrderJobs j, TradeDate d) => j.runOpen(sessionDay: d),
+);
 
 /// `kr_order_close`(장 마감 뒤) — 마감 확인.
-JobRunner krOrderCloseRunner(JobContext c, JobParts p) =>
-    _orderRunner(c, p, 'kr_order_close', (KrOrderJobs j) => j.runClose());
+JobRunner krOrderCloseRunner(JobContext c, JobParts p) => _orderRunner(
+  c,
+  p,
+  'kr_order_close',
+  (KrOrderJobs j, TradeDate d) => j.runClose(sessionDay: d),
+);
 
 /// `daily_reconcile`(07:05 KST) — 대사.
 JobRunner dailyReconcileRunner(JobContext c, JobParts p) => _orderRunner(
   c,
   p,
   'daily_reconcile',
-  (KrOrderJobs j) => j.runDailyReconcile(),
+  (KrOrderJobs j, TradeDate d) => j.runDailyReconcile(sessionDay: d),
 );

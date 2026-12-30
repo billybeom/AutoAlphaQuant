@@ -114,6 +114,7 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
     Uri? pingBase,
     Uri? apiBase,
     this.timeout = const Duration(seconds: 10),
+    this.startTimeout = const Duration(seconds: 3),
     this.backoff = const <Duration>[Duration(seconds: 1), Duration(seconds: 2)],
     HealthchecksSleep? sleep,
   }) : pingBase = pingBase ?? Uri.parse('https://hc-ping.com'),
@@ -138,6 +139,10 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
 
   /// 시도 한 번의 상한.
   final Duration timeout;
+
+  /// 🆕 R471(01 §8 미결 676 · I2-N6) — 시작 핑의 상한(다시 보내지 않는다). 시작 핑은 잡 본체(주문) 앞에 선다 — 핑 서버만 막힌 망에서 [timeout] ·
+  /// [backoff] 를 다 쓰면 주문이 33초쯤 늦는다. 놓쳐도 잃는 것은 걸린 시간 표시뿐이고, 살아 있다는 신호는 끝 핑이 맡는다(지금대로 끝까지 다시).
+  final Duration startTimeout;
 
   /// 재시도 전 기다림(길이 = 최대 재시도 수).
   final List<Duration> backoff;
@@ -173,14 +178,15 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
 
   static bool _retryable(int code) => code == 429 || code >= 500;
 
-  /// 보내고 받는다 — 망 · 시간 초과 · 429 · 5xx 는 [backoff] 만큼 다시. 마지막 응답 또는 망 실패.
+  /// 보내고 받는다 — 망 · 시간 초과 · 429 · 5xx 는 [backoff] 만큼 다시. 마지막 응답 또는 망 실패. 🆕 R471 [once] = [startTimeout] 안에 한 번만.
   Future<(http.Response?, int)> _send(
-    Future<http.Response> Function() call,
-  ) async {
+    Future<http.Response> Function() call, {
+    bool once = false,
+  }) async {
     for (int attempt = 1; ; attempt++) {
       http.Response? r;
       try {
-        r = await call().timeout(timeout);
+        r = await call().timeout(once ? startTimeout : timeout);
       } on TimeoutException {
         r = null;
       } on http.ClientException {
@@ -190,7 +196,7 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
         r = null;
       }
       final bool again = r == null || _retryable(r.statusCode);
-      if (!again || attempt > backoff.length) return (r, attempt);
+      if (!again || once || attempt > backoff.length) return (r, attempt);
       await _sleep(backoff[attempt - 1]);
     }
   }
@@ -250,6 +256,7 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
         },
         body: utf8.encode(body),
       ),
+      once: status == PingStatus.start,
     );
     if (r != null && r.statusCode == 200) return;
     throw _errorOf(r, attempts, slugPing: true);

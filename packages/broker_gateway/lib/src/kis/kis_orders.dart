@@ -433,8 +433,14 @@ final class KisOrderBroker implements AccountBroker {
       :final String code,
       :final String message,
       :final bool notSent,
+      :final bool turnedAway,
     ) =>
-      BrokerRejected(code: code, message: message, notSent: notSent),
+      BrokerRejected(
+        code: code,
+        message: message,
+        notSent: notSent,
+        turnedAway: turnedAway,
+      ),
     KisOrderUnknown(:final String reason, :final int attempts) =>
       throw OrderOutcomeUnknown('KIS 주문 결과 불명 — $reason(전송 $attempts)'),
   };
