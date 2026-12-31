@@ -1358,6 +1358,16 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 개정 14 = 사실과 다르던 글자 값만: `m5/kill_switch_{off,locked}`(다른 기기) · `m5/kill_switch_{active_unrecorded,cancel_read_failed}`(5번 보탬 줄 · 선택지) · `m5/kill_resume_gate_*` 6(되보기) · `m8/watchdog_*` 4(한계 고지).
 - 생성기 `tool/gen_v167_live_key_change_fixtures.py`(BASE `525fbdfd` = v1.66 뒤 main · 멱등).
 
+### 🆕 정정 6파일 (2026-12-31 · R492 · 발주자 요청 «새 문구를 자연스럽게» · 계약 1.67.0 유지 · 파일 수 432 그대로)
+
+| 파일 | 무엇이 바뀌었나 |
+|---|---|
+| `m5/block_board_resume_incomplete.json` | 재개 미완의 푸는 길 글자만(«안전 정지이면» → «안전 정지라면»). 뜻 · 키 · `meta` 불변 |
+| `m5/kill_switch_locked.json` · `m5/kill_switch_off.json` | «다른 기기» 줄의 «이 판에서는» → «이 버전에서는» |
+| `x2/resume_gate_safety_stop.json` · `x2/resume_gate_safety_stop_recon.json` · `x2/resume_release_results.json` | 안전 정지의 설명과 거부 결과 글자만(«단추» → «버튼» · «확인을 받지 않았습니다» → «확인을 반영하지 않았습니다» 등) |
+
+글자의 정본 = 엔진 `resume_screens.dart` · `kill_switch_screen.dart` · `safety_text.dart`(core 시험이 견준다). 1.65 · 1.67 의 생성기 산출은 병합 때의 글자다.
+
 ## 계약 v1.66 (2026-12-29 · 운영 권한이 없어 주문을 못 내면 말한다 · 01 §74 · ✅ 병합 앱 PR [#531](https://github.com/billybeom/AutoAlphaQuant/pull/531) squash `525fbdfd`(R458))
 
 - **신설 0 · 개정 0 · 버전 줄만 431** — 계약 + core · data_sync · 운영 앱 한 PR.

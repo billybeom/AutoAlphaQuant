@@ -740,7 +740,7 @@ const HandbookManuscript kHandbookManuscript = HandbookManuscript(
         ),
         HandbookManuscriptBlock(
           HandbookBlockKinds.paragraph,
-          '그래서 앱은 세금 전 숫자가 아니라 {HONEST}을 기대치로 씁니다. 다만 계좌를 나눠서 생기는 차이는 이 값에도 들어 있지 않아서 실제로는 더 낮게 나올 수 있습니다. 계획을 세울 때 쓰는 값이지 약속은 아닙니다.',
+          '그래서 앱은 세금 전 숫자가 아니라 {HONEST}를 기대치로 씁니다. 다만 계좌를 나눠서 생기는 차이는 이 값에도 들어 있지 않아서 실제로는 더 낮게 나올 수 있습니다. 계획을 세울 때 쓰는 값이지 약속은 아닙니다.',
           deepLink: 'handbook://after-tax',
         ),
       ],

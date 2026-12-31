@@ -516,7 +516,7 @@ ConnectionRow connectionHealthchecksRowOf(
       paused == n ? '감시 멈춤' : '일부 멈춤',
       ago,
       UiLevel.watch,
-      '감시 항목 $n개 중 $paused개 멈춤: 그 작업이 서도 알림이 오지 않습니다',
+      '감시 항목 $n개 중 $paused개 멈춤: 감시하던 작업이 멈춰도 알림이 오지 않습니다',
     );
   }
   if (unknown > 0) {
@@ -526,7 +526,7 @@ ConnectionRow connectionHealthchecksRowOf(
       '상태를 읽지 못함',
       ago,
       UiLevel.watch,
-      '감시 항목 $n개 중 $unknown개의 상태를 이 앱이 모릅니다. healthchecks.io에서 확인하세요',
+      '감시 항목 $n개 중 $unknown개의 상태를 이 앱에서는 알 수 없습니다. healthchecks.io에서 확인하세요',
     );
   }
   if (paused > 0) {

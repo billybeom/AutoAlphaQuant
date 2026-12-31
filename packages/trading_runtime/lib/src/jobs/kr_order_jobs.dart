@@ -199,7 +199,8 @@ class _SaleProceedsUnseen implements Exception {
   const _SaleProceedsUnseen();
 
   @override
-  String toString() => '오늘 판 돈이 아직 예수금에 보이지 않는 것 같습니다. 남은 주문은 미루고 다음 작업에서 냅니다.';
+  String toString() =>
+      '오늘 판 금액이 아직 예수금에 반영되지 않은 것 같습니다. 남은 주문은 미루고 다음 작업에서 냅니다.';
 }
 
 /// 🆕 R471(01 §8 미결 651 ①) — 첫 주문 앞에서 «이 기기가 주문해도 되는가»를 서버가 답하지 않았다: 이대로 배치를 돌면 주문이 모두 거부로 적혀 그날은
