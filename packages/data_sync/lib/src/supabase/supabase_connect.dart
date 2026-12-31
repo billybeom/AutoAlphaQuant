@@ -223,7 +223,7 @@ const SupabaseConnectOutcome kSupabaseReconnectOk = (
 /// 다시 로그인 통과(도는 엔진과 같은 [SupabaseAuth] 가 새 세션을 쥔다).
 const SupabaseConnectOutcome kSupabaseReloginOk = (
   level: UiLevel.ok,
-  headline: '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인을 씁니다.',
+  headline: '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인이 적용됩니다.',
   reasonCode: null,
   retryable: false,
 );

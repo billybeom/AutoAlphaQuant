@@ -364,7 +364,7 @@ void main() {
           await login(tester);
           expect(calls, <String>['token password', 'settings']);
           expect(
-            find.text('다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인을 씁니다.'),
+            find.text('다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인이 적용됩니다.'),
             findsOneWidget,
           );
           expect(vault.peek('supabase.refresh_token'), _refresh);

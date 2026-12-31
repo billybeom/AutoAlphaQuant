@@ -365,7 +365,7 @@ void main() {
           final ActionResult r = await run();
           expect(
             (r.level, r.headline, r.reasonCode),
-            (UiLevel.ok, '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인을 씁니다.', null),
+            (UiLevel.ok, '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인이 적용됩니다.', null),
           );
           expect(vault.peek('supabase.refresh_token'), isNotNull);
           expect(last(), (
