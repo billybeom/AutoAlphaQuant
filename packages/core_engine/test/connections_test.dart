@@ -171,20 +171,13 @@ void main() {
   });
 
   test(
-    '🔴 Supabase · GitHub = 연결 전 → «연결 안 됨» INFO(경보 아님) · 상세 한 줄 · 링크 · 버튼 0',
+    '🔴 Supabase · GitHub = 연결 전 → «연결 안 됨» INFO(경보 아님) · 상세 한 줄 · 버튼 0',
     () {
       final ConnectionsVm vm = _vm();
       final ConnectionRow s = _row(vm, ConnectionTargetCodes.supabase);
       expect(
-        (s.label, s.statusCode, s.statusLabel, s.lastOkText, s.level, s.route),
-        (
-          '원격 사본(Supabase)',
-          'NOT_SET',
-          '연결 안 됨',
-          '연결한 적 없음',
-          UiLevel.info,
-          null,
-        ),
+        (s.label, s.statusCode, s.statusLabel, s.lastOkText, s.level),
+        ('원격 사본(Supabase)', 'NOT_SET', '연결 안 됨', '연결한 적 없음', UiLevel.info),
       );
       expect(s.detailLine, '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)');
       final ConnectionRow g = _row(vm, ConnectionTargetCodes.githubArchive);
@@ -192,6 +185,88 @@ void main() {
       expect(g.detailLine, '기록 저장소 · 접근 토큰 등록 전');
     },
   );
+
+  // 🆕 R491(미결 743) — 처음 설정이 끝난 폰에서 다시 로그인하거나 새 토큰을 넣을 길 = 이 두 줄뿐이다.
+  group('🔴 R491(미결 743) — 원격 사본 · 기록 저장소 줄 = 그 연결을 다시 하는 단계 화면을 연다', () {
+    const List<StepState?> states = <StepState?>[null, ...StepState.values];
+
+    test(
+      '어느 상태에서나 길이 있다 — Supabase = o_07 · GitHub = o_08(끊긴 줄에서만 막히지 않게)',
+      () {
+        for (final StepState? st in states) {
+          for (final bool stored in <bool>[true, false]) {
+            final LinkCheckFacts f = LinkCheckFacts(
+              stored: stored,
+              lastState: st,
+              lastAtUtc: st == null ? null : _now,
+            );
+            for (final RunMode run in RunMode.values) {
+              final ConnectionsVm vm = _vm(run: run, supabase: f, github: f);
+              final String why = '${st?.name} · 저장 $stored · ${run.name}';
+              expect(
+                _row(vm, ConnectionTargetCodes.supabase).route,
+                'aaq://onboarding/o_07',
+                reason: why,
+              );
+              expect(
+                _row(vm, ConnectionTargetCodes.githubArchive).route,
+                'aaq://onboarding/o_08',
+                reason: why,
+              );
+            }
+          }
+        }
+      },
+    );
+
+    test('단계 화면 본문이 없는 조립 = 길 없음(눌러도 안 열리는 줄을 만들지 않는다)', () {
+      final ConnectionsVm vm = _vm(
+        hasBody: (String r) => r != AppRoutes.onboardingStep,
+      );
+      expect(_row(vm, ConnectionTargetCodes.supabase).route, isNull);
+      expect(_row(vm, ConnectionTargetCodes.githubArchive).route, isNull);
+      expect(_row(vm, ConnectionTargetCodes.brokerKis).route, isNotNull);
+    });
+
+    test(
+      '연결 값은 있는데 로그인만 없음 = «로그인 풀림» ACT · 할 일을 말한다(«연결 정보가 없다»고 하지 않는다)',
+      () {
+        // null = X1 로 넘겨받은 새 폰(이 폰의 처음 설정 기록이 없다).
+        for (final StepState? st in <StepState?>[
+          null,
+          StepState.notStarted,
+          StepState.inProgress,
+          StepState.verified,
+          StepState.expired,
+        ]) {
+          final ConnectionRow r = _row(
+            _vm(
+              run: RunMode.live,
+              supabase: LinkCheckFacts(
+                stored: false,
+                signedOut: true,
+                lastState: st,
+                lastAtUtc: DateTime.utc(2026, 11, 30, 4, 10),
+              ),
+            ),
+            ConnectionTargetCodes.supabase,
+          );
+          expect(
+            (r.statusCode, r.statusLabel, r.level, r.detailLine),
+            ('NOT_SET', '로그인 풀림', UiLevel.act, '이 폰의 로그인이 풀렸습니다. 다시 로그인하세요'),
+            reason: '${st?.name}',
+          );
+          expect(
+            r.lastOkText,
+            st == StepState.verified || st == StepState.expired
+                ? '11-30 13:10 확인됨'
+                : '확인에 성공한 기록 없음',
+            reason: '${st?.name}',
+          );
+        }
+      },
+    );
+  });
 
   group('🔴 R423(미결 551 ⓑ) — 실전의 증권사 줄 = 실전 키 세 벌(모의 키를 보지 않는다)', () {
     LiveCredentialFacts key(

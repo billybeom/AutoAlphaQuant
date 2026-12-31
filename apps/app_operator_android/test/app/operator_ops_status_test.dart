@@ -674,12 +674,16 @@ void main() {
       ('연결 안 됨', '12-22 09:30 확인됨'),
       ('연결 안 됨', '12-22 09:30 확인됨'),
     ]);
-    for (final String id in <String>[
-      'supabase.project_url',
-      'supabase.publishable_key',
-      'supabase.refresh_token',
+    // 🆕 R491(미결 743) — 주소 · 공개 키가 있는데 로그인만 없음 = «로그인 풀림»(할 일 = 다시 로그인).
+    for (final (String id, String before) in <(String, String)>[
+      ('supabase.project_url', '연결 안 됨'),
+      ('supabase.publishable_key', '연결 안 됨'),
+      ('supabase.refresh_token', '로그인 풀림'),
     ]) {
-      expect((await both()).first.$1, '연결 안 됨', reason: '$id 앞 = 셋이 다 있어야');
+      expect((await both()).first, (
+        before,
+        '12-22 09:30 확인됨',
+      ), reason: '$id 앞 = 셋이 다 있어야');
       await vault.write(SecretId(id), 'TEST-$id');
     }
     await vault.write(GithubArchiveRemote.tokenId, 'TEST-TOKEN');

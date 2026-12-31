@@ -86,11 +86,15 @@ class _Phase {
     required this.howText,
     required this.verify,
     required this.secretSlotId,
+    this.settledHowText,
   });
   final String whereText;
   final String howText;
   final OnboardingAction verify;
   final String secretSlotId;
+
+  /// 🆕 R491 — 처음 설정이 끝난 뒤의 «어떻게 확인하나»(없음 = [howText]).
+  final String? settledHowText;
 }
 
 /// 방식 하나에서의 자리(필수도 · 차례).
@@ -124,6 +128,7 @@ class _Spec {
     this.hasDetail = true,
     this.whereText,
     this.howText,
+    this.settledHowText,
     this.verify,
     this.secretSlotId,
     this.failureTexts = const <String, String>{},
@@ -155,6 +160,9 @@ class _Spec {
   final bool hasDetail;
   final String? whereText;
   final String? howText;
+
+  /// 🆕 R491 — 처음 설정이 끝난 뒤에도 다시 할 수 있는 단계의 «어떻게 확인하나»(없음 = 끝난 뒤에도 같은 상세).
+  final String? settledHowText;
   final OnboardingAction? verify;
   final String? secretSlotId;
   final Map<String, String> failureTexts;
@@ -261,6 +269,8 @@ const List<_Spec> _catalogue = <_Spec>[
     inProgressLabel: '서버 시각 확인됨: 로그인과 SQL 단계가 남았습니다',
     whereText: 'Supabase 프로젝트 설정의 API Keys 화면에서 프로젝트 주소와 publishable 키를 복사합니다. 비밀 키와 service_role 키는 넣지 않습니다.',
     howText: '서버 시각을 한 번 읽어 연결을 확인합니다. 로그인과 SQL 실행은 다음 단계에서 합니다.',
+    // 🆕 R491(미결 743) — 처음 설정이 끝난 폰(«연결»에서 엶)에는 SQL 단계가 없다.
+    settledHowText: '서버 시각을 한 번 읽어 연결을 확인합니다. 확인되면 이 화면에서 이어서 로그인합니다.',
     verify: OnboardingAction(
       id: SettingsActionId.connectionTest,
       args: <String, String>{'target': ConnectionTargetCodes.supabase},
@@ -283,6 +293,7 @@ const List<_Spec> _catalogue = <_Spec>[
     inProgressPhase: _Phase(
       whereText: 'Supabase 프로젝트의 Authentication 화면에서 만든 계정의 이메일과 비밀번호를 비밀번호 관리자에서 복사합니다.',
       howText: '이메일과 비밀번호로 한 번 로그인합니다. 비밀번호는 저장하지 않고 로그인 상태만 이 기기에 둡니다. SQL 실행은 다음 단계에서 합니다.',
+      settledHowText: '이메일과 비밀번호로 한 번 로그인합니다. 비밀번호는 저장하지 않고 로그인 상태만 이 기기에 둡니다.',
       verify: OnboardingAction(
         id: SettingsActionId.supabaseSignIn,
         args: <String, String>{},
@@ -577,11 +588,13 @@ OnboardingStep _stepOf(
               kOnboardingFailureFallback
         : null,
     gate: gate,
-    detailDeepLink: s.hasDetail
-        ? AppRoutes.onboardingStep.replaceFirst(':stepId', s.id)
-        : null,
+    detailDeepLink: s.hasDetail ? onboardingStepLink(s.id) : null,
   );
 }
+
+/// 단계 상세 화면의 길([stepId] · 🆕 R491 «연결»의 원격 사본 · 기록 저장소 줄도 같은 길).
+String onboardingStepLink(String stepId) =>
+    AppRoutes.onboardingStep.replaceFirst(':stepId', stepId);
 
 /// 🔴 `O-01` 단계 목록 — [mode] = `onboarding_choice`(null = 고르기 전 → 행 0 + 빈 문장).
 OnboardingStepsVm onboardingStepsVmOf({
@@ -623,11 +636,15 @@ OnboardingStepsVm onboardingStepsVmOf({
 }
 
 /// 🔴 `O-02`·`O-03` 단계 상세 — 목록과 같은 객체 · 목록에 없는 id = 빈 문장만(K18).
+///
+/// 🆕 R491(미결 743) — [settled] = 처음 설정이 끝난 폰(«연결»에서 엶). o_07 만 다르다: 끝난 단계는 VERIFIED 로 굳어 진행 중에만
+/// 서는 로그인 칸이 나올 수 없었다 → 로그인 칸이 먼저 선다. 주소 · 공개 키 칸 = 서버가 그 값을 거절했을 때(FAILED)만.
 OnboardingStepDetailVm onboardingStepDetailVmOf({
   required String stepId,
   required OperatingMode? mode,
   required Map<String, OnboardingStepFact> facts,
   required DateTime nowUtc,
+  bool settled = false,
 }) {
   final OnboardingStepsVm list = onboardingStepsVmOf(
     mode: mode,
@@ -645,14 +662,20 @@ OnboardingStepDetailVm onboardingStepDetailVmOf({
   }
   final _Spec s = _catalogue.singleWhere((_Spec x) => x.id == stepId);
   final bool blocked = step.gate?.state == GateState.block;
+  // 🆕 R491 — 끝난 뒤에 다시 하는 단계(글이 따로 있는 단계만).
+  final bool again = settled && s.settledHowText != null;
   // 🆕 R216 — 진행 중이면 그 단계의 진행 중 상세(K241 · 사실 = 상태 하나).
-  final _Phase? phase = step.state == StepState.inProgress
-      ? s.inProgressPhase
+  final bool inPhase = again
+      ? step.state != StepState.failed
+      : step.state == StepState.inProgress;
+  final _Phase? phase = inPhase ? s.inProgressPhase : null;
+  final String? settledHow = again
+      ? (phase == null ? s.settledHowText : phase.settledHowText)
       : null;
   return OnboardingStepDetailVm(
     step: step,
     whereText: phase?.whereText ?? s.whereText,
-    howText: phase?.howText ?? s.howText,
+    howText: settledHow ?? phase?.howText ?? s.howText,
     verify: blocked ? null : (phase?.verify ?? s.verify),
     secretSlotId: blocked ? null : (phase?.secretSlotId ?? s.secretSlotId),
   );

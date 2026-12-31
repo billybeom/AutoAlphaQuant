@@ -324,6 +324,61 @@ void main() {
     }
   });
 
+  // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 «다시 로그인» 결과(표본 밖 — 그 화면에는 SQL 단계가 없다).
+  group('🆕 R491 다시 로그인 결과', () {
+    test('통과 글자 = 남은 단계를 말하지 않는다(SQL 0)', () {
+      for (final SupabaseConnectOutcome o in <SupabaseConnectOutcome>[
+        kSupabaseReconnectOk,
+        kSupabaseReloginOk,
+      ]) {
+        expect((o.level, o.reasonCode, o.retryable), (UiLevel.ok, null, false));
+        expect(o.headline, isNot(contains('SQL')));
+      }
+      expect(kSupabaseReconnectOk.headline, contains('로그인하세요'));
+    });
+
+    for (final SupabaseAuthFailure f in SupabaseAuthFailure.values) {
+      final bool noConfig =
+          f == SupabaseAuthFailure.notConfigured ||
+          f == SupabaseAuthFailure.badConfig;
+      final bool impossible =
+          f == SupabaseAuthFailure.notSignedIn ||
+          f == SupabaseAuthFailure.sessionLost;
+      test(
+        '${f.name} = ${noConfig
+            ? '연결 값부터 넣으라고 말한다'
+            : impossible
+            ? '로그인에서 나올 수 없음'
+            : '처음 로그인과 같은 글자'}',
+        () {
+          if (impossible) {
+            expect(() => supabaseReloginOutcome(f), throwsStateError);
+            return;
+          }
+          final SupabaseConnectOutcome o = supabaseReloginOutcome(f);
+          expect(o.reasonCode, f.wire);
+          if (noConfig) {
+            expect((o.level, o.retryable), (UiLevel.blocked, false));
+            expect(o.headline, contains('주소와 키를 먼저'));
+          } else {
+            expect(o, supabaseSignInOutcome(f));
+          }
+        },
+      );
+    }
+
+    test('연결 값을 다시 넣어야 하는 실패 = 셋뿐(비밀번호 틀림 · 망은 로그인 칸 그대로)', () {
+      expect(
+        SupabaseAuthFailure.values.where(supabaseConnectionRejected).toSet(),
+        <SupabaseAuthFailure>{
+          SupabaseAuthFailure.notConfigured,
+          SupabaseAuthFailure.badConfig,
+          SupabaseAuthFailure.unauthorized,
+        },
+      );
+    });
+  });
+
   // 🆕 미결 243 ⓔ(설계 13 §8 R276 · 계약 v1.39 K349 ④) — 로그인 통과 뒤 공개 가입 확인 결과.
   group('🆕 R276 공개 가입 확인 결과', () {
     test('🔴 닫힘 = 로그인 통과 글자 · 열림 = SUPABASE_SIGNUP_OPEN(막힘 · 다시 해 볼 만함 · 할 일 = 가입 끄기)', () {

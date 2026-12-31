@@ -436,6 +436,77 @@ void main() {
       expect(got.step!.whyLine, want.step!.whyLine);
     });
 
+    // 🆕 R491(미결 743) — «연결»에서 연 o_07(처음 설정이 끝난 폰): 전에는 VERIFIED 로 굳어 로그인 칸이 나올 수 없었다.
+    group('🔴 R491 처음 설정이 끝난 뒤의 o_07 = 다시 로그인하는 화면', () {
+      OnboardingStepDetailVm of(StepState? st, {bool settled = true}) =>
+          onboardingStepDetailVmOf(
+            stepId: 'o_07',
+            mode: OperatingMode.autoTrade,
+            facts: <String, OnboardingStepFact>{
+              ...facts,
+              if (st != null) 'o_07': OnboardingStepFact(state: st),
+            },
+            nowUtc: _now,
+            settled: settled,
+          );
+
+      for (final StepState st in StepState.values) {
+        final bool broken = st == StepState.failed;
+        test(
+          '${st.name} = ${broken ? '주소 · 공개 키 칸(서버가 연결 값을 거절했다)' : '로그인 칸'}',
+          () {
+            final OnboardingStepDetailVm got = of(st);
+            expect(
+              (got.secretSlotId, got.verify!.id),
+              broken
+                  ? (
+                      OnboardingSlotIds.supabaseConnect,
+                      SettingsActionId.connectionTest,
+                    )
+                  : (
+                      OnboardingSlotIds.supabaseLogin,
+                      SettingsActionId.supabaseSignIn,
+                    ),
+            );
+            expect(got.missingLabel, isNull);
+            // 이미 끝난 SQL 을 «남았다»고 하지 않는다.
+            expect(got.howText, isNot(contains('SQL')));
+            expect(got.howText, isNotEmpty);
+            // 값을 어디서 받는지는 처음 설정과 같은 글이다.
+            expect(
+              got.whereText,
+              of(
+                broken ? StepState.notStarted : StepState.inProgress,
+                settled: false,
+              ).whereText,
+            );
+          },
+        );
+      }
+
+      test('처음 설정 중(settled 아님)은 그대로 — VERIFIED = 연결 칸 · 다른 단계 = 무관', () {
+        expect(
+          of(StepState.verified, settled: false).secretSlotId,
+          OnboardingSlotIds.supabaseConnect,
+        );
+        OnboardingStepDetailVm github({required bool settled}) =>
+            onboardingStepDetailVmOf(
+              stepId: 'o_08',
+              mode: OperatingMode.autoTrade,
+              facts: const <String, OnboardingStepFact>{
+                'o_08': OnboardingStepFact(state: StepState.verified),
+              },
+              nowUtc: _now,
+              settled: settled,
+            );
+        expect(github(settled: true), github(settled: false));
+        expect(
+          github(settled: true).secretSlotId,
+          OnboardingSlotIds.githubArchive,
+        );
+      });
+    });
+
     test('R216 o_07 원천 없음 · 실패 = 연결 칸 그대로(진행 중만 로그인 칸)', () {
       OnboardingStepDetailVm of(Map<String, OnboardingStepFact> f) =>
           onboardingStepDetailVmOf(

@@ -91,6 +91,10 @@ import 'package:data_sync/data_sync.dart'
         SupabaseConnectOutcome,
         SupabaseServerTime,
         checkSupabaseConnection,
+        kSupabaseReconnectOk,
+        kSupabaseReloginOk,
+        supabaseConnectionRejected,
+        supabaseReloginOutcome,
         supabaseSignInOutcome,
         supabaseSignupOutcome,
         storeSupabaseConnection,
@@ -227,7 +231,11 @@ class OperatorSettingsActions implements SettingsActions {
     this.githubRepo,
     this.keysStored,
     this.runMode,
+    this.settled,
   });
+
+  /// 🆕 R491(미결 743) — 처음 설정이 끝났나(o_07 을 «연결»에서 다시 하는 폰 · 없음 = 처음 설정 중).
+  final bool Function()? settled;
 
   /// 🆕 R412(01 §69 · 미결 531) — 증권사 키를 금고에 저장한 뒤 한 번(X1 복구 화면이 다시 센다 · 없음 = 알림 0).
   final void Function()? keysStored;
@@ -377,22 +385,35 @@ class OperatorSettingsActions implements SettingsActions {
       password: draft?.password ?? '',
     );
     secrets.clearSupabaseLogin();
+    // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 다시 로그인: SQL 은 이미 끝났다(글자가 다르다) · 연결 값부터 넣어야 하는
+    //    실패 = o_07 FAILED(같은 화면이 주소 · 공개 키 칸으로 바뀐다).
+    final bool again = settled?.call() ?? false;
     // 🆕 미결 243 ⓔ(설계 13 §8 R276 · 계약 v1.39 K349 ④) — 로그인 통과 뒤 공개 가입 확인 1회(`/auth/v1/settings`):
     //    꺼짐 = 통과 글자 · 열림 = `SUPABASE_SIGNUP_OPEN` · 못 읽음 = 전송 글자(모름 = 통과 아님) · 🔴 로그인 상태 = 금고에 둔다(o_07 진행 중).
-    final SupabaseConnectOutcome o = r.ok
+    SupabaseConnectOutcome o = r.ok
         ? supabaseSignupOutcome(await auth.readSignup())
+        : again
+        ? supabaseReloginOutcome(r.failure!)
         : supabaseSignInOutcome(r.failure!);
-    if (r.ok) {
-      final Database? db = sim;
-      if (db != null) {
-        final SqliteOnboardingProgressStore store =
-            SqliteOnboardingProgressStore(db, clock: clock);
+    final bool passed = r.ok && o.level == UiLevel.ok;
+    final Database? db = sim;
+    if (db != null) {
+      final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
+        db,
+        clock: clock,
+      );
+      if (again && passed) {
+        // 쓰기-읽기 왕복은 처음 설정에서 끝났다 — 확인 시각을 새로 적는다(«연결»의 그 줄).
+        store.record('o_07', StepState.verified);
+      } else if (again && !r.ok && supabaseConnectionRejected(r.failure!)) {
+        store.record('o_07', StepState.failed, failureReasonCode: o.reasonCode);
+      } else if (r.ok &&
+          store.lastRecord('o_07')?.state != StepState.verified) {
         // 진행 중 그대로 다시 적는다(읽기 모델이 다시 짓게) — 🔴 VERIFIED 는 내리지 않는다.
-        if (store.lastRecord('o_07')?.state != StepState.verified) {
-          store.record('o_07', StepState.inProgress);
-        }
+        store.record('o_07', StepState.inProgress);
       }
     }
+    if (again && passed) o = kSupabaseReloginOk;
     return _result(
       id,
       o.level,
@@ -406,12 +427,14 @@ class OperatorSettingsActions implements SettingsActions {
   Future<ActionResult> _supabaseConnect(SupabaseServerTime time) async {
     const SettingsActionId id = SettingsActionId.connectionTest;
     final ({String? url, String? key})? draft = secrets.supabaseDraft();
-    final SupabaseConnectOutcome o = await checkSupabaseConnection(
+    SupabaseConnectOutcome o = await checkSupabaseConnection(
       time,
       url: draft?.url,
       key: draft?.key,
     );
     if (o.level == UiLevel.ok) {
+      // 🆕 R491 — 처음 설정이 끝난 폰 = 다음은 같은 화면의 로그인(SQL 단계 없음).
+      if (settled?.call() ?? false) o = kSupabaseReconnectOk;
       try {
         await storeSupabaseConnection(vault, url: draft!.url!, key: draft.key!);
       } on Object {

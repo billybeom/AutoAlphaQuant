@@ -667,6 +667,8 @@ final Provider<SettingsActions?> operatorSettingsActionsProvider =
         refreshTrusted: rt.refreshTrusted,
         // 🆕 E11k-d2(R216) — o_07 ③ 로그인.
         supabaseAuth: rt.supabaseAuth,
+        // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 다시 로그인(글자 · 진척이 다르다).
+        settled: () => operatorOnboardingDone(rt),
         // 🆕 E11q-s05(R252) — S05 실전 전환 요청 = 위저드 본문이 있을 때만 넘김 · 승격 = 생체 · 관찰 설정이 있을 때만.
         modeSwitch: ref
             .watch(shellRouteBodiesProvider)
@@ -705,7 +707,8 @@ final Provider<OperatorSafetyActions> operatorSafetyActionsProvider =
 /// 🆕 R358 설정 S06 `PAIRING_QR_DISPLAY` 조회 기기 연결 QR 칸(처리기 없음 = 자리 부재) ·
 /// 나머지 = 자리 부재(크기 0 · 키 `m4-slot-absent`).
 ///
-/// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음).
+/// 🆕 R287 — 로그인 칸 위에 o_07 ① SQL 전문 칸(왕복이 조립된 폰만 · [bootstrapSql] = false(R-01 로그인 자리) = 없음 ·
+/// 🆕 R491 처음 설정이 끝난 폰 = 없음 — SQL 은 이미 돌았다).
 ShellSlotBuilder operatorSlotBuilder(
   OperatorRuntime rt, {
   bool bootstrapSql = true,
@@ -746,7 +749,11 @@ ShellSlotBuilder operatorSlotBuilder(
       janitor: rt.clipboard,
       secure: rt.secure,
     );
-    if (!bootstrapSql || rt.supabaseRoundTrip == null) return login;
+    if (!bootstrapSql ||
+        rt.supabaseRoundTrip == null ||
+        operatorOnboardingDone(rt)) {
+      return login;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
