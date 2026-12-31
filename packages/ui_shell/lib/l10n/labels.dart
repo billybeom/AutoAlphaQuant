@@ -53,6 +53,13 @@ abstract final class ShellLabels {
 
   // 공통
   static const String staleBannerTitle = '오래된 데이터';
+
+  // 🆕 R484 — 새 값을 못 읽음(H-01 큰 상태 카드 · 홈 탭의 알림 점)
+  static const String safetyUnread = '안전 상태를 읽지 못했습니다';
+  static const String lastReadPrefix = '마지막으로 읽은 값: ';
+  static const String aboveIsLastRead = '위는 마지막으로 읽은 값입니다. 새로 읽지 못했습니다.';
+  static const String alertsUnread = '알림을 새로 읽지 못했습니다. 긴급 알림이 있을 수 있습니다.';
+  static const String unreadMark = '?';
   static const String retry = '다시 시도';
 
   // H-02 운영 리듬 열 머리

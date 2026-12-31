@@ -1810,10 +1810,12 @@ export 'src/safety/alert_text.dart'
 export 'src/safety/block_board.dart'
     show
         BlockBoardTexts,
+        OrderStop,
         allOrdersStoppedLineOf,
         allOrdersStoppedOf,
         blockBoardVmOf,
         breakerLadderVmOf,
+        orderStopLinkOf,
         routePatternOf;
 // 🆕 E13e2 — 브레이커 사다리 원천(M5-4 · 설계 13 §8 R63 V4).
 export 'src/safety/breaker_ladder.dart'

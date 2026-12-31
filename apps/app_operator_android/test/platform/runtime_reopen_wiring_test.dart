@@ -11,7 +11,8 @@ import 'package:app_operator_android/engine/command_pull.dart'
     show CommandPullCadence;
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/platform/platform.dart';
-import 'package:core_engine/core_engine.dart' show LeaseGate, LeaseVerdict;
+import 'package:core_engine/core_engine.dart'
+    show LeaseGate, LeaseVerdict, OrderStop;
 import 'package:data_sync/data_sync.dart'
     show CommandOpenReader, CommandOpenResult, OpsPushResult, OpsPusher;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -95,8 +96,10 @@ class _Pusher implements OpsPusher {
 }
 
 class _Held implements LeaseGate {
+  LeaseVerdict verdict = LeaseVerdict.valid;
+
   @override
-  Future<LeaseVerdict> check() async => LeaseVerdict.valid;
+  Future<LeaseVerdict> check() async => verdict;
 }
 
 void main() {
@@ -245,6 +248,7 @@ void main() {
     );
     spoil();
     final _Reader reader = _Reader();
+    final _Held lease = _Held();
     int leases = 0;
     int measured = 0;
     final OperatorRuntimeSlot s = slotOf(({
@@ -263,7 +267,7 @@ void main() {
         deviceId: _device,
         leaseRemote: (_) {
           leases++;
-          return _Held();
+          return lease;
         },
         commandOpen: reader,
         opsPusher: _Pusher(),
@@ -293,6 +297,15 @@ void main() {
     await pulls.single();
     expect(reader.calls, 2, reason: '당김도 같은 묶음으로');
     expect(measured, 2, reason: '신뢰 시각을 아직 모르면 당김이 먼저 잰다');
+    // 🆕 R484(미결 693 ⓑ) — 깨어남 · 당김의 명령 확인이 홈 큰 카드가 말할 까닭을 남기고, 다시 쥐면 걷는다.
+    final OperatorRuntime rt = attached.single;
+    expect(rt.commandStop.value, isNull);
+    lease.verdict = LeaseVerdict.invalid;
+    await pulls.single();
+    expect(rt.commandStop.value, OrderStop.leaseRefused);
+    lease.verdict = LeaseVerdict.valid;
+    await h.wakeNow();
+    expect(rt.commandStop.value, isNull);
   });
 
   test('🔴 앱을 다시 앞으로(당김) — FGS 가 살아 있으면 깨어남이 오지 않는다 → 당김이 다시 연다', () async {

@@ -143,13 +143,11 @@ class _PhoneHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final int index = ref.watch(shellTabIndexProvider);
     final FeatureFlags? flags = ref.watch(shellFlagsProvider).valueOrNull;
+    final AsyncValue<List<AlertItem>> alerts = ref.watch(_shellAlertsProvider);
     final bool p0 =
-        ref
-            .watch(_shellAlertsProvider)
-            .valueOrNull
-            ?.any(
-              (AlertItem a) => a.level == AlertLevel.p0 && a.ack?.acked != true,
-            ) ??
+        alerts.valueOrNull?.any(
+          (AlertItem a) => a.level == AlertLevel.p0 && a.ack?.acked != true,
+        ) ??
         false;
     final ShellRouteBodies bodies = ref.watch(shellRouteBodiesProvider);
     final ShellSlotBuilder? place = ref.watch(shellOpsSlotBuilderProvider);
@@ -214,8 +212,18 @@ class _PhoneHome extends ConsumerWidget {
           },
           destinations: <Widget>[
             NavigationDestination(
-              icon: _dot(p0, const Icon(Icons.home_outlined)),
-              selectedIcon: _dot(p0, const Icon(Icons.home_rounded)),
+              icon: _dot(
+                th.colorScheme,
+                p0: p0,
+                unread: alerts.hasError,
+                const Icon(Icons.home_outlined),
+              ),
+              selectedIcon: _dot(
+                th.colorScheme,
+                p0: p0,
+                unread: alerts.hasError,
+                const Icon(Icons.home_rounded),
+              ),
               label: ShellLabels.tabHome,
             ),
             const NavigationDestination(
@@ -245,8 +253,27 @@ class _PhoneHome extends ConsumerWidget {
   }
 
   /// P0 가 남아 있으면 홈 아이콘에 빨간 점 — 고른 탭이든 아니든 같은 점.
-  Widget _dot(bool p0, Icon icon) =>
-      p0 ? Badge(key: const Key('s01-p0-dot'), child: icon) : icon;
+  /// 🔴 못 읽었으면 «긴급 없음»과 같아 보이지 않게 «?»(R484) — 마지막으로 읽은 값에 긴급이 있으면 빨간 점 그대로.
+  Widget _dot(
+    ColorScheme cs,
+    Icon icon, {
+    required bool p0,
+    required bool unread,
+  }) {
+    if (p0) return Badge(key: const Key('s01-p0-dot'), child: icon);
+    if (!unread) return icon;
+    return Semantics(
+      label: ShellLabels.alertsUnread,
+      excludeSemantics: true,
+      child: Badge(
+        key: const Key('s01-alerts-unread'),
+        backgroundColor: cs.tertiary,
+        textColor: cs.onTertiary,
+        label: const Text(ShellLabels.unreadMark),
+        child: icon,
+      ),
+    );
+  }
 
   Widget _homeOf(ShellRouteBodies b) {
     final WidgetBuilder? h = b.home;
