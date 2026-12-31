@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); case \"$i\" in *\"git \"*commit*|*\"git \"*push*) printf '%s' \"$i\" | python \"$CLAUDE_PROJECT_DIR/tool/korean_copy.py\" hook;; esac",
+            "timeout": 120,
+            "statusMessage": "새 한글 문구를 다듬었는지 확인합니다"
+          }
+        ]
+      }
+    ]
+  }
+}

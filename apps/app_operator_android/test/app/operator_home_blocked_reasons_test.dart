@@ -24,7 +24,7 @@ import 'package:ui_shell/ui_shell.dart' show ShellRouteBody;
 
 import '../engine/support.dart';
 
-const String _refusedText = '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 까닭을 확인하세요.';
+const String _refusedText = '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 이유를 확인하세요.';
 const String _retiredText =
     '운영을 새 폰으로 넘겨 이 폰은 주문을 내지 않습니다. 남은 단계는 기기 이전에서 확인하세요.';
 const String _leaseText = '이 폰에 운영 권한이 없어 주문을 내지 않습니다. 기기·접근에서 상태를 확인하세요.';

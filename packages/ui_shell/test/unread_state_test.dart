@@ -125,7 +125,7 @@ void main() {
       expect(_said(tester), <String>[
         s.killSwitch.stateLabel,
         s.breakerLabel,
-        '위는 마지막으로 읽은 값입니다. 새로 읽지 못했습니다.',
+        '최신 값을 읽지 못했습니다. 위는 마지막으로 읽은 값입니다.',
       ]);
       expect(_cardColor(tester), AaqHeroTones.light.stop.tone);
     });
@@ -141,7 +141,7 @@ void main() {
       await _settle(tester);
       expect(_said(tester), <String>[
         s.killSwitch.stateLabel,
-        '위는 마지막으로 읽은 값입니다. 새로 읽지 못했습니다.',
+        '최신 값을 읽지 못했습니다. 위는 마지막으로 읽은 값입니다.',
       ]);
       expect(_cardColor(tester), AaqHeroTones.light.stop.tone);
     });
@@ -159,7 +159,7 @@ void main() {
         await _settle(tester);
         expect(_said(tester), <String>[
           s.breakerLabel,
-          '위는 마지막으로 읽은 값입니다. 새로 읽지 못했습니다.',
+          '최신 값을 읽지 못했습니다. 위는 마지막으로 읽은 값입니다.',
         ]);
         expect(_cardColor(tester), before);
       });
@@ -224,7 +224,7 @@ void main() {
       await _settle(tester);
       expect(find.byKey(_kUnread), findsOneWidget);
       expect(find.byKey(_kDot), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('알림을 새로 읽지 못했습니다')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('최신 알림을 읽지 못했습니다')), findsOneWidget);
       expect(
         tester.widget<Badge>(find.byKey(_kUnread)).backgroundColor,
         isNot(Theme.of(tester.element(find.byKey(_kUnread))).colorScheme.error),

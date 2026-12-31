@@ -2535,7 +2535,7 @@ void main() {
         expect(r.status, JobStatus.failed);
         expect(rig.alerts.sent.single.$2, <String>{AlertCodes.staleOrdersHeld});
         // 🔴 바깥으로 나가는 핑 글자에 계좌 별칭을 싣지 않는다.
-        expect(rig.beat.pings.last.$3, contains('판 돈'));
+        expect(rig.beat.pings.last.$3, contains('판 금액'));
         expect(rig.beat.pings.last.$3, isNot(contains('pension')));
         expect((bought(rig), rig.ledger.records.length), (0, 1));
 
