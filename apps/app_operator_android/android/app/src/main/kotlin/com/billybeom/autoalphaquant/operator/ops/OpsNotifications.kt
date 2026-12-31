@@ -8,6 +8,9 @@
 // 🔴 R476(01 §8 미결 664 ⓐ) — 긴급(P0)은 새로 생겼거나 내용이 바뀌었을 때만 울린다: 알림에 울리는 까닭(Dart `FgsNotice.rings`)을 함께 싣고,
 //    떠 있는 알림이 그것을 모두 담고 있으면 조용히 고쳐 올린다. 서비스가 깨어남마다 다시 올리는 자리도, Dart 가 올리는 자리도 같은 규칙이다.
 //    떠 있는 것이 없으면(다시 켜짐 · 업데이트 · 되살림 · 사람이 걷어 냄) 한 번 울린다 — 걷어 낸 것은 확인이 아니다.
+// 🔴 R476b(미결 711) — 확인하지 않은 긴급은 하루 한 번 다시 울린다: 올릴 때 까닭에 오늘을 더한다([ringsNow]) → 날이 바뀐 뒤 첫 깨어남에 한 번.
+//    하루는 07:00 KST(그날 가장 이른 알람)에 넘어간다 — 자정에 넘기면 밤 깨어남에 울린다. 오늘은 Dart 가 아니라 여기서 찍는다: Dart 가 찍으면
+//    폰을 다시 켠 아침에 기억한 알림(어제) · Dart 의 알림(오늘)으로 두 번 울릴 수 있다.
 
 package com.billybeom.autoalphaquant.operator.ops
 
@@ -38,6 +41,11 @@ internal object OpsNotifications {
 
     /** 알림에 함께 싣는 울리는 까닭(R476 · 화면에는 보이지 않는다). */
     private const val X_RINGS = "aaq.rings"
+
+    private const val DAY_MS = 86_400_000L
+
+    /** 07:00 KST(= 앞날 22:00 UTC)에 날이 넘어가게 UTC 에 더하는 값(R476b). */
+    private const val RING_DAY_SHIFT_MS = 7_200_000L
 
     /** 받은 알림 한 벌(Dart `FgsNotice` 의 와이어) — [rings] = 울리는 까닭(P0 만 · 모르면 빈 것 = 울린다). */
     data class Notice(val channel: String, val text: String, val level: String, val link: String, val rings: Set<String>)
@@ -117,20 +125,25 @@ internal object OpsNotifications {
         )
     }
 
-    /** R476 — [n] 이 울릴 까닭이 이미 떠 있는 알림에 다 들어 있나(= 사람이 이미 들었다). 읽지 못하면 «아니오» = 울린다. */
-    private fun alreadyUp(ctx: Context, n: Notice): Boolean {
-        if (n.rings.isEmpty()) return false
+    /** R476b — 지금 올리는 긴급이 울리는 까닭 = 받은 것 + 오늘(하루 한 번 다시 울리게 · 기억에는 넣지 않는다) · 상시 = 빈 것. */
+    private fun ringsNow(n: Notice): Set<String> =
+        if (n.rings.isEmpty()) n.rings else n.rings + "day ${(System.currentTimeMillis() + RING_DAY_SHIFT_MS) / DAY_MS}"
+
+    /** R476 — 울릴 까닭 [rings] 가 이미 떠 있는 알림에 다 들어 있나(= 사람이 이미 들었다). 읽지 못하면 «아니오» = 울린다. */
+    private fun alreadyUp(ctx: Context, rings: Set<String>): Boolean {
+        if (rings.isEmpty()) return false
         val up = try {
             ctx.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == FGS_ID }
         } catch (_: RuntimeException) {
             null
         }
-        return up?.notification?.extras?.getStringArray(X_RINGS)?.toSet()?.containsAll(n.rings) == true
+        return up?.notification?.extras?.getStringArray(X_RINGS)?.toSet()?.containsAll(rings) == true
     }
 
     /** 띄울 Notification 을 만든다 — [n] 이 null 이면 앱 이름만. */
     fun build(ctx: Context, n: Notice?): Notification {
         val channel = if (n?.channel == P0) P0 else STATUS
+        val rings = n?.let { ringsNow(it) } ?: emptySet()
         val b = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(ctx, channel)
         } else {
@@ -140,14 +153,14 @@ internal object OpsNotifications {
         b.setSmallIcon(if (n == null || n.level == "OK" || n.level == "INFO") R.drawable.ic_stat_ok else R.drawable.ic_stat_alert)
             .setContentTitle(ctx.applicationInfo.loadLabel(ctx.packageManager))
             .setOngoing(true)
-            .setOnlyAlertOnce(channel == STATUS || (n != null && alreadyUp(ctx, n)))
+            .setOnlyAlertOnce(channel == STATUS || alreadyUp(ctx, rings))
             .setShowWhen(false)
             .setCategory(if (channel == P0) Notification.CATEGORY_ALARM else Notification.CATEGORY_SERVICE)
             .setContentIntent(tapIntent(ctx, n?.link))
         levelColor(n?.level)?.let { b.setColor(it) }
         if (n != null) {
             b.setContentText(n.text).setStyle(Notification.BigTextStyle().bigText(n.text))
-                .addExtras(Bundle().apply { putStringArray(X_RINGS, n.rings.toTypedArray()) })
+                .addExtras(Bundle().apply { putStringArray(X_RINGS, rings.toTypedArray()) })
         }
         if (Build.VERSION.SDK_INT >= 31) {
             b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

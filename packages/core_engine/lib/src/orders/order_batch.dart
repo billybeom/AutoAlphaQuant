@@ -309,7 +309,9 @@ Decimal _stillOwed(
 /// `kr_order` 2단계(R33 D10 · R35 V8). [brokers] 키 = 계좌 별칭 · [limitStateFor] = 그 초안의 한도 입력(호출자) ·
 /// 🆕 R435 [sellWait] = 살 것도 있는 계좌의 매도 체결을 얼마나 기다리나(안 넣으면 한 번만 본다 — 덜 팔린 몫을 넘기는 것은 같다) ·
 /// 🆕 R452 [carried] = 오늘 다시 내는 앞날 몫들([CarryPlan.carried]) · [unsentSells] = 시세가 비어 오늘 못 낸 매도의 값
-/// ([DraftResult.unsentSells]) · [cancelledSells] = 앞날 취소된 매도의 값([cancelledSellsOf]) — 셋 다 못 산 몫을 다음 거래일로 넘길지 가르는 데만 쓴다(사는 돈은 늘 예수금이다).
+/// ([DraftResult.unsentSells]) · [cancelledSells] = 앞날 취소된 매도의 값([cancelledSellsOf]) ·
+/// 🆕 R478 [ownOrders] = 앱이 오늘 앞 회차에서 낸 주문의 번호(`broker_order_no`) · [openingCash] = 계좌 → 오늘 첫 주문 앞의 예수금(모르면 그
+/// 계좌를 뺀다) — 다섯 다 못 산 몫을 다음 거래일로 넘길지 가르는 데만 쓴다(사는 돈은 늘 예수금이다).
 Future<BatchOutcome> runOrderBatch(
   List<OrderIntentDraft> drafts, {
   required Map<String, OrderBroker> brokers,
@@ -327,6 +329,8 @@ Future<BatchOutcome> runOrderBatch(
   List<ExpiredIntent> carried = const <ExpiredIntent>[],
   Map<String, Decimal?> unsentSells = const <String, Decimal?>{},
   Map<String, Decimal?> cancelledSells = const <String, Decimal?>{},
+  Set<String> ownOrders = const <String>{},
+  OpeningCash openingCash = const <String, Decimal>{},
 }) async {
   final bool real =
       execPolicy == ExecPolicy.execute &&
@@ -433,6 +437,9 @@ Future<BatchOutcome> runOrderBatch(
       today: today,
       before: before,
       sellCostRate: buyCostRate,
+      need: _costOf(buys, buyCostRate),
+      ownOrders: ownOrders,
+      openingCash: openingCash[account],
       cashBefore: real && sells.isNotEmpty && buys.isNotEmpty
           ? await readCash()
           : null,
