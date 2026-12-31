@@ -132,6 +132,7 @@ class _Spec {
     this.verify,
     this.secretSlotId,
     this.failureTexts = const <String, String>{},
+    this.failureInDetail = false,
   });
 
   final String id;
@@ -166,6 +167,9 @@ class _Spec {
   final OnboardingAction? verify;
   final String? secretSlotId;
   final Map<String, String> failureTexts;
+
+  /// 🆕 R501(01 §8 미결 769) — 실패 문장을 단계 화면의 «어떻게» 자리에도 싣는다(누를 동작이 없는 단계 — 거절한 사람이 그 화면에서 바로 읽는다).
+  final bool failureInDetail;
 }
 
 const String _connUnknown = '연결 상태를 확인하지 못했습니다. 확인될 때까지 진행할 수 없습니다.';
@@ -243,6 +247,7 @@ const List<_Spec> _catalogue = <_Spec>[
     failureTexts: <String, String>{
       'PERMISSION_DENIED': '알림 권한이 꺼져 있습니다. 휴대폰 설정에서 켠 뒤 다시 확인하세요.',
     },
+    failureInDetail: true,
   ),
   _Spec(
     id: 'o_06',
@@ -675,7 +680,11 @@ OnboardingStepDetailVm onboardingStepDetailVmOf({
   return OnboardingStepDetailVm(
     step: step,
     whereText: phase?.whereText ?? s.whereText,
-    howText: settledHow ?? phase?.howText ?? s.howText,
+    howText:
+        (s.failureInDetail ? step.failureText : null) ??
+        settledHow ??
+        phase?.howText ??
+        s.howText,
     verify: blocked ? null : (phase?.verify ?? s.verify),
     secretSlotId: blocked ? null : (phase?.secretSlotId ?? s.secretSlotId),
   );

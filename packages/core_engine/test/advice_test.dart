@@ -330,7 +330,15 @@ void main() {
         TradeDate('2026-12-30'),
         10000,
       );
-      ok(judge(basis: before, price: '12900', q: '1'));
+      // 🆕 R501 — 폭 안이라도 멀면 한 번 묻는다(아래 묶음).
+      ok(
+        judge(
+          basis: before,
+          price: '12900',
+          q: '1',
+          retry: <String>{AdviceRetryCodes.duplicateAck},
+        ),
+      );
       expect(
         code(judge(basis: before, price: '13100', q: '1')),
         AdviceRejectCodes.priceOutOfRange,
@@ -369,6 +377,159 @@ void main() {
         AdviceRejectCodes.duplicateSuspected,
       );
       expect(code(judge(a: full, q: '1')), AdviceRejectCodes.inputInvalid);
+    });
+
+    group('🔴 R501(미결 771) 안내와 많이 다르게 적은 기록은 한 번 되묻는다', () {
+      const Set<String> yes = <String>{AdviceRetryCodes.duplicateAck};
+      const AdvicePriceFacts before = AdvicePriceFacts.previousClose(
+        TradeDate('2026-12-30'),
+        10000,
+      );
+      AdviceRejected asks(AdviceOutcome o) {
+        final AdviceRejected r = o is AdviceRejected ? o : fail('묻지 않고 받았다');
+        expect(r.code, AdviceRejectCodes.inputInvalid);
+        expect(r.retryCode, AdviceRetryCodes.duplicateAck);
+        expect(r.retryLabel, isNotEmpty);
+        return r;
+      }
+
+      test('수량 — 안내에 남은 것보다 많으면 두 수를 같이 말하고 묻는다 · 맞다고 하면 받는다', () {
+        final AdviceRejected r = asks(judge(q: '100', cash: '9000000'));
+        expect(r.why, allOf(contains('10주'), contains('100주')));
+        final AdviceFillAccepted done = ok(
+          judge(q: '100', cash: '9000000', retry: yes),
+        );
+        expect((done.quantity, done.toStatus), (100, AdviceStatus.filled));
+        // 남은 수량이 잣대다 — 6주 적은 안내에 5주.
+        final StoredAdvice part = _a(recorded: 6, status: AdviceStatus.partial);
+        expect(
+          asks(judge(a: part, q: '5')).why,
+          allOf(contains('4주'), contains('5주')),
+        );
+        ok(judge(a: part, q: '4'));
+        // 파는 쪽도 같다.
+        asks(
+          judge(
+            a: _a(side: OrderSide.sell),
+            q: '11',
+          ),
+        );
+      });
+
+      test('값 — 그날 값을 아직 모를 때 직전 종가에서 5% 넘게 멀면 묻는다 · 그날 일봉이 있으면 그 폭이 잣대다', () {
+        for (final String far in <String>['10501', '9499', '12700']) {
+          final AdviceRejected r = asks(
+            judge(basis: before, price: far, q: '1'),
+          );
+          expect(r.why, contains('10,000원'), reason: far);
+          ok(judge(basis: before, price: far, q: '1', retry: yes));
+        }
+        for (final String close in <String>['10500', '9500', '10000']) {
+          ok(judge(basis: before, price: close, q: '1'));
+        }
+        // 근거가 없으면 안내의 기준값.
+        asks(judge(price: '12700', q: '1'));
+        // 원 아래까지 적어도 묻는다(글자를 못 만들어 던지지 않는다).
+        expect(
+          asks(judge(basis: before, price: '12700.5', q: '1')).why,
+          contains('12700.5원'),
+        );
+        ok(
+          judge(
+            basis: const AdvicePriceFacts.bar(_mon, low: 9000, high: 13000),
+            price: '12700',
+            q: '1',
+          ),
+        );
+      });
+
+      test('비용 — 거래 금액의 1% 를 넘으면 묻는다 · 파는 세금은 이익에 붙어 클 수 있어 묻지 않는다', () {
+        final AdviceRejected r = asks(judge(commission: '45000'));
+        expect(r.why, contains('45,000원'));
+        expect(ok(judge(commission: '45000', retry: yes)).commission, 45000);
+        ok(judge(commission: '1000'));
+        asks(judge(commission: '1001'));
+        asks(judge(tax: '1001'));
+        ok(
+          judge(
+            a: _a(side: OrderSide.sell),
+            tax: '5000',
+          ),
+        );
+        asks(
+          judge(
+            a: _a(side: OrderSide.sell),
+            commission: '5000',
+          ),
+        );
+      });
+
+      test('여럿이 다르면 한 번에 묻는다 — 한 번 «맞다»고 하면 끝난다', () {
+        final AdviceOutcome o = judge(
+          basis: before,
+          q: '20',
+          price: '12700',
+          commission: '45000',
+        );
+        expect(
+          asks(o).why,
+          allOf(contains('20주'), contains('12,700원'), contains('45,000원')),
+        );
+        ok(
+          judge(
+            basis: before,
+            q: '20',
+            price: '12700',
+            commission: '45000',
+            retry: yes,
+          ),
+        );
+      });
+
+      test('같은 기록이 또 온 것 같을 때도 다른 의심을 같이 말한다(확인 하나가 말하지 않은 것까지 넘기지 않게)', () {
+        final StoredAdvice part = _a(recorded: 6, status: AdviceStatus.partial);
+        final AdviceRejected r = judge(
+          a: part,
+          q: '6',
+          fills: <AdviceFillFact>[
+            AdviceFillFact(
+              tradeDate: _mon,
+              quantity: 6,
+              price: 10000,
+              authoredAtUtc: _kst(4, 9, 50),
+            ),
+          ],
+        ) as AdviceRejected;
+        expect(r.code, AdviceRejectCodes.duplicateSuspected);
+        expect(r.why, allOf(contains('24시간'), contains('4주'), contains('6주')));
+      });
+
+      test('🔴 받을 수 없는 것은 묻지 않고 거부한다 · «맞다»고 해도 받지 않는다', () {
+        for (final AdviceOutcome o in <AdviceOutcome>[
+          for (final Set<String> retry in <Set<String>>[
+            <String>{},
+            yes,
+          ]) ...<AdviceOutcome>[
+            // 돈이 모자란다 · 가진 것보다 많다 · 하루 가격 폭 밖 · 거래 금액보다 큰 비용 · 다 적은 안내.
+            judge(q: '100', cash: '100000', retry: retry),
+            judge(
+              a: _a(side: OrderSide.sell),
+              q: '101',
+              retry: retry,
+            ),
+            judge(basis: before, price: '13100', q: '1', retry: retry),
+            judge(commission: '100000', retry: retry),
+            judge(
+              a: _a(recorded: 10, status: AdviceStatus.filled),
+              q: '100',
+              retry: retry,
+            ),
+          ],
+        ]) {
+          expect(o, isA<AdviceRejected>());
+          expect((o as AdviceRejected).retryCode, isNull, reason: o.why);
+        }
+      });
     });
 
     test('🔴 가상 현금보다 많이 사거나 가진 것보다 많이 판 기록은 받지 않는다(수수료까지 센다)', () {

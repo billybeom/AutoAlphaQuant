@@ -1912,7 +1912,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 - `test/` 의 계약 회귀 ~~C-1~C-37~~ ~~C-1~C-40(🆕 v1.5 C-40 회차↔일지 링크 정합)~~ ~~C-1~C-42(🆕 v1.6 C-41 R12 표시 계약 — 이 절의 픽스처끼리 맞대는 불변식 · C-42 R12 화면 소스 스캔)~~ ~~C-1~C-43(🆕 v1.7 C-43 J-4 blind 리뷰 — 픽스처 불변식 ①~⑨ + 화면 소스 스캔 ⑩~⑰)~~ ~~C-1~C-44(🆕 v1.8 C-44 보유현황 `H6-*` — 픽스처 불변식 ①~⑪ + 화면 소스 스캔 ⑫~⑳)~~ C-1~C-47(🆕 v1.12 C-46 X7 안내·기록·실사 · C-47 원장 차이·정정·리듬·알림 등급) — 영역 F 의 다른 몫이며 이 README 의 범위가 아니다.
   C-1 골든(`*.golden.json`)도 아직 없다.
 
-## 부록 — 실제 픽스처 파일 목록 (432개, 2026-12-31 실측)
+## 부록 — 실제 픽스처 파일 목록 (432개, 2027-01-01 실측)
 
 경로 기준 `packages/domain_contracts/fixtures/`. 이 목록은 조립 시점의 실물이며, 명세가 부르는 파일명과 다르면 **실물이 맞습니다**.
 
@@ -2208,12 +2208,12 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m8/onboarding_fresh_advisory.json` | 4,681 |
 | `m8/onboarding_github_results.json` | 5,529 |
 | `m8/onboarding_healthchecks_results.json` | 4,248 |
-| `m8/onboarding_mode_advisory.json` | 2,169 |
-| `m8/onboarding_mode_auto.json` | 2,171 |
-| `m8/onboarding_mode_locked.json` | 2,266 |
-| `m8/onboarding_mode_pick.json` | 1,933 |
-| `m8/onboarding_mode_select_results.json` | 1,218 |
-| `m8/onboarding_mode_unselected.json` | 2,143 |
+| `m8/onboarding_mode_advisory.json` | 2,207 |
+| `m8/onboarding_mode_auto.json` | 2,209 |
+| `m8/onboarding_mode_locked.json` | 2,279 |
+| `m8/onboarding_mode_pick.json` | 1,971 |
+| `m8/onboarding_mode_select_results.json` | 1,162 |
+| `m8/onboarding_mode_unselected.json` | 2,181 |
 | `m8/onboarding_notify_results.json` | 2,358 |
 | `m8/onboarding_start.json` | 1,136 |
 | `m8/onboarding_start_no_viewer.json` | 959 |
@@ -2393,4 +2393,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 432개 · 1,457,131 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 432개 · 1,457,240 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
