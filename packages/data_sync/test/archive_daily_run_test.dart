@@ -37,6 +37,9 @@ class _Remote implements ArchiveRemote {
   int reads = 0;
   bool failCommit = false;
 
+  /// 🆕 R497 — 커밋은 됐는데 답만 못 받는다.
+  bool loseAnswer = false;
+
   int get commits => messages.length;
 
   @override
@@ -60,6 +63,7 @@ class _Remote implements ArchiveRemote {
     if (failCommit) throw const SocketException('망 끊김(주입)');
     files.addAll(add);
     messages.add(message);
+    if (loseAnswer) throw const SocketException('답을 못 받음(주입)');
   }
 }
 
@@ -259,6 +263,39 @@ void main() {
       expect(next.alerts, isEmpty);
     },
   );
+
+  for (final bool arrived in <bool>[true, false]) {
+    test(
+      '🔴 🆕 R497(미결 728) 이튿날 백업이 ${arrived ? '올라갔는데 답만 못 받음 → «오래됨»이 울리지 않는다' : '정말로 못 올라감 → «오래됨»이 그대로 울린다'}',
+      () async {
+        await go();
+        clock.at = _t1.add(const Duration(days: 1));
+        remote
+          ..loseAnswer = arrived
+          ..failCommit = !arrived;
+        final DailyArchiveRunReport lost = await go();
+        expect(lost.remoteFailed, isTrue);
+        expect(lost.alerts, isEmpty, reason: '어제 지점 = 24시간');
+        final String second = backupSnapshotNameOf(clock.at);
+
+        remote.loseAnswer = false; // 못 올라간 쪽은 계속 못 올라간다.
+        clock.at = clock.at.add(const Duration(hours: 3));
+        final DailyArchiveRunReport r = await go();
+        if (arrived) {
+          expect(r.remote!.inSync, isTrue);
+          expect(remoteBackupPointOf(backups), second);
+          expect(r.backup!.age, const Duration(hours: 3));
+          expect(r.alerts, isEmpty);
+          expect(remote.commits, 2);
+        } else {
+          expect(r.remoteFailed, isTrue);
+          expect(remoteBackupPointOf(backups), backupSnapshotNameOf(_t1));
+          expect(r.backup!.age, const Duration(hours: 27));
+          expect(r.alerts, <String>{AlertCodes.backupStale});
+        }
+      },
+    );
+  }
 
   test('🔴 연결 없음 = 로컬만 · 원격 0 · 나이 = 첫 스탬프 기준(26h 넘으면 BACKUP_STALE)', () async {
     final DailyArchiveRunReport a = await go(connected: false);

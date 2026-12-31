@@ -1,7 +1,8 @@
 // 아침 · 저녁 잡 본체 넷(설계 13 §8 R47 F2~F9 · 🆕 06 M1-28).
 //
 // 🔵 잡는 것: ① daily_data = KR 대상만(KQ11 + 계획 종목) · 수집 실패는 잡을 멈추지 않고 P1 코드 · KR 하루 판정 → data_gap
-//    ② us_data = US 대상만 · 매크로 실패 = P1 코드 · 🆕 R463 받았다는데 이어서 비면 P1 코드 ③ daily_signal = 시드에서 국면 계산 · 덧붙이기(다시 = 0)
+//    ② us_data = US 대상만 · 매크로 실패 = P1 코드 · 🆕 R463 받았다는데 이어서 비면 P1 코드 · 🆕 R497 응답은 정상인데 새 값이 멈춘 지표가
+//    점수에서 빠지면 그날 한 번만 P1 코드 ③ daily_signal = 시드에서 국면 계산 · 덧붙이기(다시 = 0)
 //    ④ equity_snapshot = 원가 종가 × 보유 + D+2 현금 · 모드 칸 · 같은 날 덮어쓰기 · HWM 은 앞 날로 · 🔴 실패 = 쓰지 않음.
 
 import 'dart:io';
@@ -194,7 +195,107 @@ class _QuietMacro implements MacroCollector {
   }) async => const <SeriesCollectResult>[];
 
   @override
+  List<String> recordDropped() => const <String>[];
+
+  @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// 🆕 R497 — 매크로 원천 흉내: 응답은 늘 정상이고, 발표된 관측만 준다(계열마다 관측하는 날 · 발표까지 며칠이 실제와 비슷하다).
+class _MacroWorld {
+  _MacroWorld(this.clock);
+  final _Clock clock;
+
+  /// 이 날 뒤의 관측은 나오지 않는다(원천이 갱신을 멈췄다).
+  final Map<String, String> stopped = <String, String>{};
+
+  /// (처음, 끝) 사이의 관측은 영영 나오지 않는다(원천이 그 동안을 건너뛰었다).
+  final Map<String, (String, String)> skipped = <String, (String, String)>{};
+
+  /// 평소보다 며칠 더 늦게 나온다.
+  final Map<String, int> late = <String, int>{};
+
+  /// 채권 시장만 쉬는 날(콜럼버스의 날 · 재향군인의 날) — 주식 시장은 연다.
+  static const Set<String> bondHolidays = <String>{'2026-10-12', '2026-11-11'};
+
+  static bool _session(String d) => _us.isSession(TradeDate(d));
+  static bool _monthly(String d) => d.endsWith('-01');
+
+  /// 계열 → (관측하는 날인가 · 발표까지 며칠).
+  static final Map<String, (bool Function(String), int)> _rule =
+      <String, (bool Function(String), int)>{
+        MarketSeriesIds.vix: (_session, 1),
+        MarketSeriesIds.vix3m: (_session, 1),
+        MarketSeriesIds.t10y3m: (
+          (String d) => _session(d) && !bondHolidays.contains(d),
+          1,
+        ),
+        MarketSeriesIds.ofrFsi: (_session, 3),
+        MarketSeriesIds.nfci: (
+          (String d) => DateTime.parse(d).weekday == DateTime.friday,
+          5,
+        ),
+        MarketSeriesIds.cfnaiMa3: (_monthly, 56),
+        MarketSeriesIds.sahm: (_monthly, 38),
+      };
+
+  /// 지금까지 나온 관측(2026-07-01 부터).
+  List<String> published(String id) {
+    final (bool Function(String) observed, int lag) = _rule[id]!;
+    final String today = clock.t
+        .add(const Duration(hours: 9))
+        .toIso8601String()
+        .substring(0, 10);
+    return <String>[
+      for (String d = '2026-07-01'; d.compareTo(today) <= 0; d = plusDays(d, 1))
+        if (observed(d) &&
+            plusDays(d, lag + (late[id] ?? 0)).compareTo(today) <= 0 &&
+            d.compareTo(stopped[id] ?? '9999') <= 0 &&
+            (d.compareTo(skipped[id]?.$1 ?? '9999') < 0 ||
+                d.compareTo(skipped[id]!.$2) > 0))
+          d,
+    ];
+  }
+
+  late final http.Client net = MockClient((http.Request r) async {
+    final bool ofr = r.url.host == 'www.financialresearch.gov';
+    final String id = ofr
+        ? MarketSeriesIds.ofrFsi
+        : kRegimeSeriesPlans
+              .firstWhere(
+                (SeriesPlan p) => p.feeds.any(
+                  (SeriesFeed f) => f.code == r.url.queryParameters['id'],
+                ),
+              )
+              .seriesId;
+    return http.Response(
+      <String>[
+        ofr ? 'date,OFR FSI,Credit' : 'observation_date,$id',
+        for (final String d in published(id)) ofr ? '$d,1,1' : '$d,1',
+        '',
+      ].join('\n'),
+      200,
+    );
+  });
+
+  /// 지금까지 나온 것을 시드로 넣는다.
+  void seed(Database db) {
+    for (final String id in _rule.keys) {
+      SqliteMarketStore(db).insertSeries(
+        id,
+        <SeriesObs>[for (final String d in published(id)) SeriesObs(d, 1)],
+        source: MarketDataSource.seedBundle,
+        fetchedAt: _seedAt,
+      );
+    }
+  }
+
+  MacroCollector collector(Database db) => MacroCollector(
+    db,
+    fred: FredClient(net, sleep: (Duration _) async {}),
+    ofr: OfrClient(net, sleep: (Duration _) async {}),
+    clock: clock,
+  );
 }
 
 void main() {
@@ -442,6 +543,273 @@ void main() {
       ).run(const TradeDate('2026-10-28'));
       expect(r.quotes.where((QuoteCollectResult q) => q.failed), isEmpty);
       expect(r.seriesFailed, isTrue);
+      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
+    });
+  });
+
+  group('🆕 R497(미결 730) 응답은 정상인데 새 값이 멈춘 지표 — 점수에서 빠지기 시작한 날 한 번만 말한다', () {
+    late _MacroWorld macro;
+
+    /// 끝난 미국 세션 [day] 의 이튿날 07:30(KST).
+    void morningAfter(String day) =>
+        clock.t = DateTime.parse('${plusDays(day, 1)}T07:30:00Z')
+            .subtract(const Duration(hours: 9));
+
+    Future<UsDataReport> after(String day) {
+      morningAfter(day);
+      return UsDataJob(
+        collector: collector(),
+        macro: macro.collector(db),
+      ).run(TradeDate(day));
+    }
+
+    List<String> sessions(String from, String to) => <String>[
+      for (String d = from; d.compareTo(to) <= 0; d = plusDays(d, 1))
+        if (_us.isSession(TradeDate(d))) d,
+    ];
+
+    /// [from]~[to] 의 미국 세션마다 아침에 돈다 → 말한 날과 빠진 지표.
+    Future<Map<String, List<String>>> walk(String from, String to) async {
+      final Map<String, List<String>> said = <String, List<String>>{};
+      for (final String d in sessions(from, to)) {
+        final UsDataReport r = await after(d);
+        expect(r.seriesFailed, isFalse, reason: d);
+        expect(
+          r.series.where((SeriesCollectResult x) => x.failed),
+          isEmpty,
+          reason: '$d — 응답은 늘 정상이다',
+        );
+        expect(
+          r.alerts,
+          r.dropped.isEmpty ? isEmpty : <String>{AlertCodes.dataSourceDown},
+          reason: d,
+        );
+        if (r.dropped.isNotEmpty) said[d] = r.dropped;
+      }
+      return said;
+    }
+
+    /// 저장된 것으로 계산한 [name] 의 마지막 날 원지표(상한을 건 뒤 = 국면이 쓰는 값).
+    double? used(String name) {
+      final RegimeSources s = SqliteMarketStore(db).regimeSources();
+      return applyFreshnessCaps(s, regimeRawIndicators(s))[name]!.last;
+    }
+
+    setUp(() {
+      macro = _MacroWorld(clock);
+      morningAfter('2026-09-30');
+      _seedUs(db, '2026-09-30');
+      macro.seed(db);
+      _usHistory(feed, sessions('2026-09-30', '2027-01-29'));
+    });
+
+    test(
+      '🔴 평소 넉 달(추수감사절 · 성탄 · 새해 · 채권 시장만 쉬는 날 · 한 달에 한 번 나오는 지표)은 조용하다',
+      () async {
+        expect(await walk('2026-10-01', '2027-01-28'), isEmpty);
+        expect(SqliteGapStore(db).all(), isEmpty);
+      },
+    );
+
+    for (final (
+          String id,
+          String lastObs,
+          String day,
+          List<String> names,
+          String until,
+        )
+        in <(String, String, String, List<String>, String)>[
+          // 날마다 나오는 것 = 다섯 세션까지는 앞 값을 쓰고 여섯 세션째(11-09) 빠진다.
+          (
+            MarketSeriesIds.vix,
+            '2026-10-30',
+            '2026-11-09',
+            <String>['vix_level', 'vix_term'],
+            '2026-12-04',
+          ),
+          (
+            MarketSeriesIds.vix3m,
+            '2026-10-30',
+            '2026-11-09',
+            <String>['vix_term'],
+            '2026-12-04',
+          ),
+          (
+            MarketSeriesIds.t10y3m,
+            '2026-10-30',
+            '2026-11-09',
+            <String>['yield_curve'],
+            '2026-12-04',
+          ),
+          (
+            MarketSeriesIds.ofrFsi,
+            '2026-10-30',
+            '2026-11-09',
+            <String>['ofr_fsi'],
+            '2026-12-04',
+          ),
+          // 주마다 = 발표 지연 7일 + 21일(11-27) 뒤 첫 세션.
+          (
+            MarketSeriesIds.nfci,
+            '2026-10-30',
+            '2026-11-30',
+            <String>['nfci'],
+            '2026-12-31',
+          ),
+          // 달마다 = 발표 지연(55일 · 40일) + 45일 뒤 첫 세션.
+          (
+            MarketSeriesIds.cfnaiMa3,
+            '2026-08-01',
+            '2026-11-10',
+            <String>['cfnai_ma3'],
+            '2026-12-31',
+          ),
+          (
+            MarketSeriesIds.sahm,
+            '2026-10-01',
+            '2026-12-28',
+            <String>['sahm'],
+            '2027-01-28',
+          ),
+        ]) {
+      test('🔴 $id 가 멈췄다 — $day 한 번만 P1 · 그 앞뒤는 조용하다', () async {
+        macro.stopped[id] = lastObs;
+        final List<String> before = sessions('2026-10-01', minusOneDay(day));
+        expect(await walk(before.first, before.last), isEmpty);
+        for (final String n in names) {
+          expect(used(n), isNotNull, reason: '$n — 앞날까지는 점수에 든다');
+        }
+        expect(await walk(day, day), <String, List<String>>{day: names});
+        for (final String n in names) {
+          expect(used(n), isNull, reason: '$n — 말한 날 = 점수에서 빠진 첫날');
+        }
+        expect(await walk(plusDays(day, 1), until), isEmpty);
+        expect(
+          <String>[
+            for (final StoredGap g in SqliteGapStore(db).all())
+              '${g.gapId} ~${g.toDate}',
+          ],
+          <String>[
+            for (final String n in names)
+              'regime:$n:$day:MISSING_ROW ~${sessions(day, until).last}',
+          ],
+          reason: '빠진 동안이 한 줄로 남는다',
+        );
+      });
+    }
+
+    test('값이 다시 오면 조용하고, 다시 멈추면 다시 한 번 말한다', () async {
+      macro.stopped[MarketSeriesIds.vix] = '2026-10-30';
+      final Map<String, List<String>> said = await walk(
+        '2026-10-01',
+        '2026-11-13',
+      );
+      macro.stopped.clear();
+      said.addAll(await walk('2026-11-16', '2026-11-20'));
+      macro.stopped[MarketSeriesIds.vix] = '2026-11-20';
+      said.addAll(await walk('2026-11-23', '2026-12-18'));
+      // 11-26 은 쉬는 날이라 세지 않는다(23 · 24 · 25 · 27 · 30 = 다섯).
+      expect(said.keys, <String>['2026-11-09', '2026-12-01']);
+    });
+
+    test(
+      '🔴 멈춘 동안의 값이 영영 안 채워져도 새 값이 오면 끝난 일이다 — 조용하고, 다시 멈추면 다시 말한다',
+      () async {
+        macro.skipped[MarketSeriesIds.vix] = ('2026-10-31', '2026-11-12');
+        expect(await walk('2026-11-05', '2026-11-25'), <String, List<String>>{
+          '2026-11-09': <String>['vix_level', 'vix_term'],
+        });
+        final RegimeSources s = SqliteMarketStore(db).regimeSources();
+        expect(regimeStaleDays(s)['vix_level'], <String>[
+          '2026-11-09',
+          '2026-11-10',
+          '2026-11-11',
+          '2026-11-12',
+        ], reason: '지난 빈자리는 그대로 남아 있다');
+        expect(
+          SqliteGapStore(db).all().map((StoredGap g) => g.toDate).toSet(),
+          <String>{'2026-11-12'},
+          reason: '끝난 일의 끝날은 늘지 않는다',
+        );
+        // 11-26 은 쉬는 날 — 27 · 30 · 1 · 2 · 3 = 다섯.
+        macro.stopped[MarketSeriesIds.vix] = '2026-11-25';
+        expect(await walk('2026-11-27', '2026-12-08'), <String, List<String>>{
+          '2026-12-04': <String>['vix_level', 'vix_term'],
+        });
+      },
+    );
+
+    test('🔴 날마다 엿새 넘게 늦는 원천 — 날마다 울리지 않는다(처음 한 번)', () async {
+      macro.late[MarketSeriesIds.vix] = 9;
+      final Map<String, List<String>> said = await walk(
+        '2026-10-01',
+        '2026-11-20',
+      );
+      expect(said, hasLength(1));
+      expect(used('vix_level'), isNull, reason: '그동안 늘 빠져 있다');
+    });
+
+    test('🔴 빠진 날 아침에 폰이 꺼져 있었다 — 켜진 첫 아침에 말하고 그 뒤는 조용하다', () async {
+      macro.stopped[MarketSeriesIds.t10y3m] = '2026-10-30';
+      expect(await walk('2026-10-01', '2026-11-06'), isEmpty);
+      expect(await walk('2026-11-12', '2026-11-30'), <String, List<String>>{
+        '2026-11-12': <String>['yield_curve'],
+      });
+      expect(
+        SqliteGapStore(db).all().single.gapId,
+        'regime:yield_curve:2026-11-09:MISSING_ROW',
+        reason: '적힌 첫날은 켜진 날이 아니라 빠진 날이다',
+      );
+    });
+
+    test('🔴 빠져 있는 동안 폰이 며칠 꺼졌다 켜져도 다시 말하지 않는다', () async {
+      macro.stopped[MarketSeriesIds.t10y3m] = '2026-10-30';
+      expect((await walk('2026-11-05', '2026-11-09')).keys, <String>[
+        '2026-11-09',
+      ]);
+      expect(await walk('2026-11-16', '2026-11-18'), isEmpty);
+      expect(SqliteGapStore(db).all().single.toDate, '2026-11-18');
+    });
+
+    test('다른 지표가 나중에 따로 빠지면 그것도 한 번 말한다', () async {
+      macro.stopped[MarketSeriesIds.vix3m] = '2026-10-30';
+      macro.stopped[MarketSeriesIds.t10y3m] = '2026-11-03';
+      expect(await walk('2026-11-05', '2026-11-20'), <String, List<String>>{
+        '2026-11-09': <String>['vix_term'],
+        '2026-11-12': <String>['yield_curve'],
+      });
+    });
+
+    test(
+      '🔴 그날 아침을 다시 돌면 같은 답이다(적고 나서 알리기 전에 앱이 죽어도 잃지 않는다 · 알림은 한국 날마다 하나로 묶인다)',
+      () async {
+        macro.stopped[MarketSeriesIds.vix3m] = '2026-10-30';
+        await walk('2026-10-01', '2026-11-06');
+        expect((await after('2026-11-09')).dropped, <String>['vix_term']);
+        expect((await after('2026-11-09')).dropped, <String>['vix_term']);
+        clock.t = clock.t.add(const Duration(days: 1));
+        final UsDataReport next = await UsDataJob(
+          collector: collector(),
+          macro: macro.collector(db),
+        ).run(const TradeDate('2026-11-09'));
+        expect(next.dropped, isEmpty, reason: '이튿날은 이미 말한 일이다');
+      },
+    );
+
+    test('🔴 계획 앞 다시 받기가 그날 시세를 먼저 채웠어도 다음 us_data 가 말한다', () async {
+      macro.stopped[MarketSeriesIds.vix3m] = '2026-10-30';
+      await walk('2026-10-01', '2026-11-06');
+      morningAfter('2026-11-09');
+      for (final QuoteTarget t in kRegimeQuoteTargets) {
+        if (t.market == Market.us) await collector().collectOne(t);
+      }
+      final UsDataReport r = await after('2026-11-09');
+      expect(
+        r.quotes.every((QuoteCollectResult q) => q.upToDate),
+        isTrue,
+        reason: '시세는 이미 있다',
+      );
+      expect(r.dropped, <String>['vix_term']);
       expect(r.alerts, <String>{AlertCodes.dataSourceDown});
     });
   });

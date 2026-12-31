@@ -332,6 +332,36 @@ Future<ArchiveCheckpoint?> remoteArchiveCheckpointOf(
   return ArchiveCheckpoint.parse(text);
 }
 
+/// 🆕 R497(01 §8 미결 728) — 바깥의 가장 새 지점(이름이 [nowUtc] 보다 뒤인 것은 뺀다) 하나가 바깥 체크포인트 [checkpoint] 와 짝이고
+/// 온전하면 그 이름 · 아니면 null. 쓰기 0 · 전송 실패 · 읽을 수 없는 매니페스트 = 던진다(부르는 쪽은 «확인 못 함»으로 둔다).
+///
+/// 🔴 «온전하다» = 두 파일이 다 있고 · 매니페스트를 읽을 수 있고 · 그 머리(날 · 체인 · epoch)가 체크포인트와 같고(R475 — 이 짝일 때만 복원이
+/// 통과한다) · 스냅숏 바이트의 sha 가 매니페스트와 같다. 더 옛 지점은 보지 않는다 — 바깥 체크포인트는 앞으로만 가서 짝이 될 수 없다.
+Future<String?> pairedRemoteBackupOf(
+  ArchiveRemote remote, {
+  required ArchiveCheckpoint checkpoint,
+  required DateTime nowUtc,
+}) async {
+  final String now = backupSnapshotNameOf(nowUtc);
+  final String? name = (await remoteBackupNamesOf(remote))
+      .where((String n) => n.compareTo(now) <= 0)
+      .firstOrNull;
+  if (name == null) return null;
+  final Uint8List? man = await remote.read(backupRemoteManifestPath(name));
+  if (man == null) return null;
+  final BackupManifest manifest = BackupManifest.parse(utf8.decode(man));
+  if (manifest.authoredDate != checkpoint.authoredDate ||
+      manifest.chainHash != checkpoint.chainHash ||
+      manifest.operatorEpoch != checkpoint.operatorEpoch) {
+    return null;
+  }
+  final Uint8List? bytes = await remote.read(backupRemoteSnapshotPath(name));
+  return bytes != null &&
+          crypto.sha256.convert(bytes).toString() == manifest.sha256
+      ? name
+      : null;
+}
+
 /// 받기 결과 — 통과 = [snapshot](받은 자리 · `restoreLiveLedger` 에 넣는다) · 거부 = [rejectCode].
 typedef RemoteBackupFetchResult = ({
   LedgerSnapshot? snapshot,
