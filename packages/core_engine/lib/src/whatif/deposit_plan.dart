@@ -18,11 +18,15 @@
 // 🔴 🆕 R477(미결 706 · 112) — 실전을 시작한 해에는 연금 한도 계산에서 빠진 돈(개시 때 연금저축에 있던 돈 · 다른 금융사 연금)을 경고 한 줄로
 //    말한다(`WhatIfState.pensionOpeningThisYear`). 셈 · 배분 · 한도 카드의 숫자는 그대로다. 2단계와 3단계에 다 나오므로 홀로 읽히게 쓴다.
 //    ⏸ 시스템 밖 신고값(미결 112)이 생기면 «다른 금융사 연금에 넣은 돈»을 그 값에 맞춰 고친다.
+// 🔴 🆕 R499(미결 732) — 남은 돈의 줄도 넣을 계좌를 말한다. 등록은 이 돈을 일반 계좌로 적으므로([depositAccountSplit]) 화면이 말하지 않으면
+//    다른 계좌에 넣을 수 있고, 그러면 잔고 대조가 어긋나 주문이 멈춘다. 연금 한도에 다 들어가지 않아 남은 돈이면 그 까닭도 말한다.
+// 🔴 🆕 R499(미결 733) — 연금 카드의 «올해»와 남은 날은 계산하는 날(한국 날짜)로 센다 — 기준일로 세면 새해 첫 마감까지 지난해를 말한다.
 // 🔴 계획 id · 계산 시각은 받는다 — 스냅샷 저장·조회·만료 재판정은 E7a2-3 몫이다.
 
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart';
 
+import '../ops/ledger_views.dart' show kstDateText;
 import '../portfolio/deposit.dart';
 import 'what_if_config.dart';
 import 'what_if_gates.dart';
@@ -64,6 +68,21 @@ abstract final class DepositPlanTexts {
   /// 🔴 글만이다 — 600만은 어떤 셈 · 판정 · 배분에도 쓰지 않는다. 법이 바뀌면 이 글과 `taxCreditBand` 를 함께 고친다.
   static String taxCreditNote(String band) =>
       '$band은 IRP 같은 퇴직연금까지 합친 값이고, 연금저축만 쓰면 세액공제는 600만원까지입니다.';
+
+  /// 🆕 R499(미결 732) — 슬리브에 나누고 남은 돈의 줄. [account] = 넣을 계좌의 이름(null = 계좌를 모른다 — 말하지 않는다) ·
+  /// [more] = 위의 줄에 그 계좌로 가는 돈이 이미 있다(«더») · [overQuota] = 연금 납입한도에 다 들어가지 않아 남았다.
+  static String residual(
+    String won, {
+    required String? account,
+    required bool more,
+    required bool overQuota,
+  }) {
+    if (account == null) return '$won은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).';
+    final String into = more ? '$account에 더' : '$account에';
+    return overQuota
+        ? '$won은 올해 연금 납입한도를 넘는 몫이라 $into 넣습니다. 다음 리밸런싱에 쓸 때까지 원화 현금으로 대기합니다.'
+        : '$won은 $into 넣습니다. 다음 리밸런싱에 쓸 때까지 원화 현금으로 대기합니다.';
+  }
 
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
@@ -230,9 +249,9 @@ DepositPlan buildDepositPlan(
     allocations: allocations,
     pensionLimitConsumed: consumed,
     pensionLimit: _pensionLimit(
-      s,
       consumed,
       cfg,
+      today: TradeDate(kstDateText(computedAt)),
       suggestionText: !quotaBlocksB
           ? null
           : isaShare <= Decimal.zero
@@ -243,7 +262,15 @@ DepositPlan buildDepositPlan(
     ),
     residualKrwCash: residual,
     residualKrwCashText: residual > Decimal.zero
-        ? '${wonText(residual)}은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).'
+        ? DepositPlanTexts.residual(
+            wonText(residual),
+            account: _generalAccountName(s.accounts),
+            more: allocations.any(
+              (SleeveAllocation a) => a.accountAlias == s.accounts.generalAlias,
+            ),
+            // 부족분의 합은 늘 입금액 이상이다 — 1원 넘게 남는 까닭은 B 가 한도에 걸린 것뿐이다(그 밑은 원 미만을 버린 몫).
+            overQuota: alloc.residual >= Decimal.one,
+          )
         : null,
     orderDraftsTitle: DepositPlanTexts.ordersTitle,
     orderDrafts: drafts,
@@ -273,15 +300,22 @@ DepositPlan buildDepositPlan(
   );
 }
 
+/// 🆕 R499 — 원화 대기가 가는 일반 계좌를 부르는 말(계좌 줄에 그리는 표시 이름 + «계좌») · 매핑이 없으면 null.
+String? _generalAccountName(WhatIfAccounts a) {
+  if (a.generalAlias == null) return null;
+  final String name = a.labels[a.generalAlias] ?? '일반';
+  return name.endsWith('계좌') ? name : '$name 계좌';
+}
+
 /// 수수료 = 매수액 × 수수료율 · 원 미만 버림(D-7).
 Decimal _commission(Decimal price, int qty, WhatIfConfig cfg) =>
     (price * Decimal.fromInt(qty) * cfg.commissionRate).floor();
 
 /// 연금 한도 카드 세 줄(+ 한도 소진이면 제안 한 줄 [suggestionText] — 🆕 R421 돈이 실제로 가는 계좌) — 픽스처 꼴.
 PensionLimitVm _pensionLimit(
-  WhatIfState s,
   Decimal consumed,
   WhatIfConfig cfg, {
+  required TradeDate today,
   required String? suggestionText,
 }) {
   final bool annualFull = consumed >= cfg.pensionAnnualLimit;
@@ -296,8 +330,7 @@ PensionLimitVm _pensionLimit(
         ? '올해 연금 합산 납입한도 $limit을 모두 썼습니다.'
         : '올해 연금 합산 납입한도 $limit 가운데 ${wonText(consumed)}을 썼습니다(이번 입금 포함).',
     taxCreditText: '$bandLine ${DepositPlanTexts.taxCreditNote(band)}',
-    deadlineText:
-        '올해 납입 마감(12월 31일)까지 ${daysToYearEnd(s.asOfTradeDate)}일 남았습니다.',
+    deadlineText: '올해 납입 마감(12월 31일)까지 ${daysToYearEnd(today)}일 남았습니다.',
     suggestionText: suggestionText,
   );
 }
