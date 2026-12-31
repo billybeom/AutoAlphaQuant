@@ -14,6 +14,7 @@ import 'package:core_engine/core_engine.dart'
         StoredLedgerDiff,
         heldReviewResultOf,
         kstDateText,
+        ledgerCheckModeOf,
         maskedLedgerDiffRowOf,
         selfAuditCounterLinesOf,
         selfAuditGapOf,
@@ -85,7 +86,10 @@ class OperatorSelfAuditResolveRepository implements SelfAuditResolveRepository {
     final SelfAuditResolveVm vm = selfAuditResolveVmOf(
       flagSetAtUtc: flagAt,
       counterLines: selfAuditCounterLinesOf(
-        operatingMode: v.flags.operatingMode,
+        operatingMode: ledgerCheckModeOf(
+          v.flags.runMode,
+          v.flags.operatingMode,
+        ),
         trustedKnown: trusted != null,
         unprocessed: unprocessed,
         auditGap: gap,

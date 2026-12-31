@@ -25,6 +25,7 @@ import 'package:core_engine/core_engine.dart'
 import 'package:domain_contracts/domain_contracts.dart' show MarketDataSource;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/advice_sql.dart' show kFillOwnerJoinSql;
 import '../local/fill_sign_sql.dart' show signedFillSql;
 import 'market_ids.dart';
 import 'price_scale.dart';
@@ -392,8 +393,7 @@ final class SqliteMarketStore {
       'FROM (SELECT e.fill_kind AS kind, e.authored_at, i.trade_date AS day, '
       "CASE i.side WHEN 'SELL' THEN -1 ELSE 1 END * (${signedFillSql('e', 'quantity')}) AS q "
       'FROM executions e '
-      'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
-      'JOIN order_intents i ON i.intent_id = b.intent_id '
+      '$kFillOwnerJoinSql '
       "WHERE i.market = 'KR' AND i.symbol = ?1 AND i.strategy_id = ?2)",
       <Object>[symbol, strategy, day, _kstMidnight(day)],
     ).single;

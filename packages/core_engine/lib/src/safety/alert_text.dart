@@ -130,7 +130,7 @@ const Map<String, AlertText> kAlertTexts = <String, AlertText>{
   ),
   'REBALANCE_D1': AlertText(
     '내일 월말 리밸런싱입니다',
-    '내일 정기 리밸런싱 주문이 나갑니다.',
+    '내일 오전에 정기 리밸런싱 주문이나 안내가 나갑니다.',
     '리밸런싱 미리보기를 확인하세요.',
     AppRoutes.rebalancePreview,
   ),

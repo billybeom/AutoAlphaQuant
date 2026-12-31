@@ -227,7 +227,8 @@ class ResumeJob {
   );
 
   bool get _sim => _runMode == RunMode.simInternal;
-  bool get _advisory => _operatingMode == OperatingMode.advisory;
+  // 🆕 R493 — 재개 조건이 아직 없는 것은 실계좌의 투자 안내다. 모의 안내는 자동 매매 모의와 같이 잇는다(장부가 곧 계좌).
+  bool get _advisory => !_sim && _operatingMode == OperatingMode.advisory;
 
   /// 한 번 돈다 — 지난 날 주문을 끝내고(R389 · 🆕 R410) → 열린 회차를 잇거나 새 회차를 연다(갭 > 0 ∨ 플래그) · 아니면 할 일 없음.
   Future<ResumeJobReport> run(TradeDate today) async {
@@ -261,7 +262,7 @@ class ResumeJob {
   //
   // RESERVED = 브로커를 부르기 전 → 나가지 않았다(SKIPPED). SUBMITTING = 부르는 중 → 나갔는지 모른다(UNKNOWN · 번호 없음) → 기존
   // 해소 절차가 체결조회에 맞춘다. 연결되면 바로 뒤 [_closePastDays] 가 체결을 적는다 — 대사(R3)보다 먼저라 거짓 불일치가 없다.
-  // 🔴 안내 모드의 RESERVED 는 낸 안내의 평소 상태다(`AdviceSink`) — 건드리지 않는다.
+  // 🔴 안내 모드의 RESERVED 는 낸 안내의 평소 상태다(`AdviceSink`) — 건드리지 않는다(🆕 R493 안내가 난 것은 원장이 여기에 넘기지 않는다).
   // 🔴 그날 안에는 하지 않는다 — 지금 돌고 있는 배치의 의도일 수 있다.
   Future<Set<String>> _settleInterrupted(TradeDate today) async {
     final Set<String> alerts = <String>{};

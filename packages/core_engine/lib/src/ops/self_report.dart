@@ -66,9 +66,9 @@ abstract final class SelfReportTexts {
   /// 세션이 열려 있지 않다(시작 전 · 이탈 · 앱 재시작).
   static const String sessionClosed = '잔고 점검이 중단되었습니다. 다시 시작하려면 화면을 다시 여세요.';
 
-  /// 세션을 열지 못함 — 자동 매매 운영.
+  /// 세션을 열지 못함 — 자동 매매 운영 · 🆕 R493 앱 안 모의의 안내(장부가 곧 가상 계좌라 맞춰 볼 증권사 화면이 없다).
   static const String closedAutoTrade =
-      '자동 매매 운영에서는 잔고 점검을 받지 않습니다. 투자 안내 운영에서만 잔고 점검합니다.';
+      '지금 운영 방식에서는 잔고를 점검하지 않습니다. 실제 계좌를 투자 안내로 운영할 때만 점검합니다.';
 
   /// 세션을 열지 못함 — 계좌 대응 없음.
   static const String closedNoAccounts = '전략마다 쓸 계좌가 아직 정해지지 않아 잔고 점검할 수 없습니다';
@@ -141,9 +141,9 @@ abstract final class SelfReportTexts {
   static const String held =
       '보류됨: 장부를 점검하는 중이라 요청을 보관해 두었습니다. 장부를 복구한 뒤 한꺼번에 확정할 때 처리합니다.';
 
-  /// 접수증 — 자동 매매 운영.
+  /// 접수증 — 자동 매매 운영 · 🆕 R493 앱 안 모의의 안내.
   static const String operatingModeMismatch =
-      '거부됨: 자동 매매 운영에서는 잔고 점검을 받지 않습니다. 입력값은 그대로 남아 있습니다.';
+      '거부됨: 지금 운영 방식에서는 잔고를 점검하지 않습니다. 입력값은 그대로 남아 있습니다.';
 
   /// 접수증 — 리스 봉인(B19 · 원장 재해석 계열).
   static const String leaseExpired =

@@ -48,6 +48,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/seasonal_a_job.dart' show potCashFlowsSinceLiquidation;
 import '../market/market_store.dart' show PriceBar, SqliteMarketStore;
+import 'advice_sql.dart' show kFillOwnerJoinSql;
 import 'cash_close_source.dart' show cashCloseTrailOf;
 import 'ops_config_source.dart'
     show
@@ -191,12 +192,11 @@ class SqliteHoldingsOverviewSource {
     );
   }
 
-  /// (전략, 종목) → 원 체결 건수(브로커 · 가상 체결 — 수기 체결은 주문 없음 = 세지 않는다 · REVERSAL · 정정 제외).
+  /// (전략, 종목) → 원 체결 건수(브로커 · 가상 체결 · 🆕 R493 안내를 따라 적은 체결 — 그 밖의 수기 체결 · REVERSAL · 정정 제외).
   Map<(String, String), int> _fillCounts() => <(String, String), int>{
     for (final Row r in _db.select(
       'SELECT i.strategy_id, i.symbol, COUNT(*) AS n FROM executions e '
-      'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
-      'JOIN order_intents i ON i.intent_id = b.intent_id '
+      '$kFillOwnerJoinSql '
       "WHERE i.market = 'KR' AND e.fill_kind = 'ORIGINAL' GROUP BY i.strategy_id, i.symbol",
     ))
       (r['strategy_id'] as String, r['symbol'] as String): r['n'] as int,

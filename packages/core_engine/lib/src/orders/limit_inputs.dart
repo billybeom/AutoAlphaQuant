@@ -56,6 +56,35 @@ class LimitInputs {
   /// 위험 종목.
   final Set<String> riskSymbols;
 
+  /// 🆕 R493 — 투자 안내: 아직 따르지 않은 파는 안내([sells] = 종목 → 주 수)를 따른 뒤의 모습. 판 몫을 보유에서 덜고 그 값(현재가)을 현금에
+  /// 더한다 — 총자산 · 그날 손익은 그대로다.
+  ///
+  /// 🔴 이것이 없으면 현금이 거의 없는 달에 «팔아서 사라»의 사는 쪽이 늘 비중 한도를 넘는다(판 것을 안 치고 산 것만 더한다). 자동 매매는 판
+  /// 뒤에 사므로 쓰지 않는다. 가진 것보다 많이 파는 안내는 가진 만큼만 친다.
+  LimitInputs afterSelling(Map<String, int> sells) {
+    final Map<String, int> have = _qty;
+    final List<LedgerHolding> sold = <LedgerHolding>[];
+    Decimal proceeds = Decimal.zero;
+    for (final MapEntry<String, int> e in sells.entries) {
+      final int held = have[e.key] ?? 0;
+      final int n = e.value < held ? e.value : held;
+      final Decimal? p = prices[e.key];
+      // 현재가가 없으면 [limitStateOf] 가 «잴 수 없음»으로 던진다.
+      if (n <= 0 || p == null) continue;
+      sold.add(LedgerHolding('', e.key, -n));
+      proceeds += Decimal.fromInt(n) * p;
+    }
+    if (sold.isEmpty) return this;
+    return LimitInputs(
+      holdings: <LedgerHolding>[...holdings, ...sold],
+      prices: prices,
+      cashKrw: cashKrw + proceeds,
+      previousEquity: previousEquity,
+      flowsToday: flowsToday,
+      riskSymbols: riskSymbols,
+    );
+  }
+
   Map<String, int> get _qty {
     final Map<String, int> q = <String, int>{};
     for (final LedgerHolding h in holdings) {

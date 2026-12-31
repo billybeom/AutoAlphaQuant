@@ -5,15 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../advice/advice_revision.dart';
 import '../advice_inbox.dart';
 import '../common/journal_common.dart';
 import '../timeline.dart';
 import 'journal_draft_form.dart';
 
-final _manualFillItemProvider = FutureProvider.family<AdviceItem?, String>(
-  (Ref ref, String id) =>
-      ref.watch(journalAdviceRepositoryProvider).findById(id),
-);
+final _manualFillItemProvider = FutureProvider.autoDispose
+    .family<AdviceItem?, String>((Ref ref, String id) {
+      ref.watch(adviceRevisionProvider);
+      return ref.watch(journalAdviceRepositoryProvider).findById(id);
+    });
 
 final _manualFillSpecProvider = StreamProvider<ManualFillFormSpec>(
   (Ref ref) =>
@@ -227,6 +229,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
   }
 
   void _afterExecuted() {
+    ref.read(adviceRevisionProvider.notifier).state++;
     if (_issuedHere) {
       ref.read(journalLinkOpenerProvider).open(AppNavActions.back);
     } else {
@@ -329,6 +332,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
     );
     if (!_restoreDone) return _fillLoading;
     return item.when(
+      skipLoadingOnReload: true,
       loading: () => _fillLoading,
       error: (Object e, StackTrace s) => _fillFail(
         () => ref.invalidate(_manualFillItemProvider(widget.adviceId)),

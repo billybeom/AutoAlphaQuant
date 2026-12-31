@@ -76,7 +76,7 @@ void main() {
     );
   });
 
-  test('🔴 투자 안내 = 표본 `_advisory`(⑥ 링크 = 시작 선언 · 계좌) · `_advisory_declared` · 계좌 모름 = 게이트', () {
+  test('🔴 투자 안내 = 표본 `_advisory`(⑥ 링크 = 시작 선언 · 계좌) · `_advisory_declared` · 🆕 R493 계좌 지정 없음 = 자동 매매와 같은 «가상 초기금 넣기»', () {
     expect(
       _noCardLines(onboardingFinishVmOf(_ready(mode: OperatingMode.advisory))),
       _noCardLines(_fx('onboarding_finish_advisory')),
@@ -100,9 +100,21 @@ void main() {
         recoveryCardDone: true,
       ),
     );
-    expect(noAlias.stages[5].link, isNull);
-    expect(noAlias.stages[5].action, isNull);
-    expect(noAlias.stages[5].gate?.state, GateState.unknown);
+    final OnboardingFinishVm auto = onboardingFinishVmOf(
+      const OnboardingFinishFacts(
+        mode: OperatingMode.autoTrade,
+        committed: false,
+        pledged: true,
+        openingDeclared: false,
+        biometricSigned: true,
+        selftest: (1, 1),
+        recoveryCardDone: true,
+      ),
+    );
+    expect(noAlias.stages[5].link, isNotNull);
+    expect(noAlias.stages[5].link, auto.stages[5].link);
+    expect(noAlias.stages[5].action, auto.stages[5].action);
+    expect(noAlias.stages[5].gate, auto.stages[5].gate);
   });
 
   test('🔴 끝(committed) = 전 단계 VERIFIED · 링크 · 동작 · 슬롯 0 · 끝 문장 · 점검 다섯(표본 글자 · 상태 = 원천 전 시작 전)', () {

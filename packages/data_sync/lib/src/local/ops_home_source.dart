@@ -56,6 +56,8 @@ class SqliteOpsHomeSource {
     'job_run',
     'discretion_adjustment',
     'planned_work',
+    'advice',
+    'executions',
   };
 
   String get _prefix => '${watchdogCheckPrefix(_run, _op)}-';
@@ -83,6 +85,34 @@ class SqliteOpsHomeSource {
     return v == null ? null : DateTime.parse(v as String).toUtc();
   }
 
+  bool get _simAdvice =>
+      _run == RunMode.simInternal && _op == OperatingMode.advisory;
+
+  // 🆕 R493 — 오늘(KST) 사람이 적은 체결 수(적은 날 기준 · 정정 제외).
+  int _recordsOn(TradeDate day) {
+    final DateTime start = DateTime.parse('${day.yyyyMmDd}T00:00:00Z')
+        .subtract(const Duration(hours: 9));
+    return _db.select(
+          "SELECT COUNT(*) AS n FROM executions WHERE fill_origin = 'MANUAL' AND fill_kind = 'ORIGINAL' "
+          'AND authored_at >= ? AND authored_at < ?',
+          <Object?>[
+            start.toIso8601String(),
+            start.add(const Duration(days: 1)).toIso8601String(),
+          ],
+        ).single['n']
+        as int;
+  }
+
+  // 🆕 R493 — 난 안내 · 끝까지 적은 안내(새 안내가 갈음한 것은 빼고 센다 — 따를 것이 하나로 모였다).
+  ({int issued, int filled}) _adviceCounts() {
+    final Row r = _db
+        .select(
+          "SELECT COUNT(*) AS n, COALESCE(SUM(status = 'FILLED'), 0) AS f FROM advice WHERE status <> 'SUPERSEDED'",
+        )
+        .single;
+    return (issued: r['n'] as int, filled: r['f'] as int);
+  }
+
   /// 오늘의 사실.
   OpsHomeFacts facts() {
     final TradeDate today = TradeDate(kstDateText(_clock.nowUtc()));
@@ -103,6 +133,8 @@ class SqliteOpsHomeSource {
       discretion: budget,
       lastActivityUtc: lastActivityUtc(),
       resumeLine: SqliteResumeStatus(_db, kr: _kr).resumeLine(today),
+      recordsToday: _simAdvice ? _recordsOn(today) : null,
+      advice: _simAdvice ? _adviceCounts() : null,
     );
   }
 

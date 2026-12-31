@@ -15,6 +15,8 @@
 // 🆕 E11q-j4s(SPEC v2.47 02 §3-3 ① · 13 §8 R257) — `J-4` 점수 제출 = 엔진 `SqliteBlindReviewStore`(한 트랜잭션 · 보관 · 이미 채점 ·
 //    카드 = 같은 원장에서 엔진이 다시 지은 큐 카드 · 판정 `blindReviewRejectOf` · 채점 1행 + 수신함) · 시각 = 기기 시계(신뢰 시각 비의존) ·
 //    접수증 글자 = 엔진 문구 그대로.
+// 🆕 R493 — 투자 안내의 기록 · 건너뜀 · 미룸(앱 안 모의만) = `OperatorAdvice` 의 원장 `SqliteAdviceStore`(판정 = 엔진 `advice_record` ·
+//    한 트랜잭션 = 체결 · 보유 · 안내 상태 · 전이 · 수신함) · 정정 · 취소 마법사 = 구현 전.
 // 🔴 기기 id 가 없으면 주입 자체를 하지 않는다(버튼 부재 — 셸 규약) · 화면 상태 없음(온보딩 전) = 오류.
 // 🆕 리뷰 3차 H1(설계 13 §8 R261 · 01 §8 미결 235) — 상태 전이를 낸 명령(킬스위치 발동 · 기록 확인 · 알림 확인 · 모의 개시) 뒤 엔진 깨어남
 //    한 번(`OperatorRuntime.wakeNow` · 기다리지 않는다) — FGS · 화면 상태가 다음 알람까지 옛 상태로 남지 않게.
@@ -78,6 +80,7 @@ import 'package:domain_contracts/domain_contracts.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, ResultSet;
 
 import '../engine/kill_cancel.dart' show killBrokersOrNone;
+import 'operator_advice.dart' show OperatorAdvice;
 import 'operator_ledger_event.dart' show OperatorLedgerEvent;
 import 'operator_ledger_gate.dart' show operatorLedgerClosed;
 import 'operator_ops_summary.dart' show operatorRebalanceSourceOf;
@@ -93,6 +96,7 @@ class OperatorCommandApi implements CommandApi {
     Random? random,
     this.selfReport,
     this.ledgerEvent,
+    this.advice,
   }) : _random = random ?? Random.secure();
 
   final OperatorRuntime _rt;
@@ -103,6 +107,9 @@ class OperatorCommandApi implements CommandApi {
 
   /// 🆕 R393(미결 495) — `L-4` 입출금 · 분배금 기록(없으면 구현 없음).
   final OperatorLedgerEvent? ledgerEvent;
+
+  /// 🆕 R493 — 투자 안내의 기록 · 건너뜀 · 미룸(앱 안 모의 · null = 아직 없음).
+  final OperatorAdvice? advice;
 
   /// 이 인스턴스가 낸 명령의 접수증(명령 id → 접수증).
   final Map<String, CommandReceipt> _issued = <String, CommandReceipt>{};
@@ -435,7 +442,10 @@ class OperatorCommandApi implements CommandApi {
 
   @override
   Future<CommandReceipt> recordManualFill(ManualFillSubmission submission) =>
-      _none('recordManualFill');
+      _advice(
+        CommandKind.manualFillRecord,
+        (OperatorAdvice a) => a.record(submission, random: _random),
+      );
 
   @override
   Future<CommandReceipt> amendManualFill(ManualFillAmendment amendment) =>
@@ -446,8 +456,27 @@ class OperatorCommandApi implements CommandApi {
       _none('voidManualFill');
 
   @override
-  Future<CommandReceipt> skipAdvice(AdviceSkipSubmission submission) =>
-      _none('skipAdvice');
+  Future<CommandReceipt> skipAdvice(AdviceSkipSubmission submission) => _advice(
+    CommandKind.adviceSkip,
+    (OperatorAdvice a) => a.skip(submission, random: _random),
+  );
+
+  // 🆕 R493 — 투자 안내 명령 셋의 공통 앞자리(닫힌 원장 = 쓰기 0 · 접수증 보관).
+  Future<CommandReceipt> _advice(
+    CommandKind kind,
+    CommandReceipt Function(OperatorAdvice a) run,
+  ) async {
+    final OperatorAdvice? a = advice;
+    if (a == null) return _none(kind.wire);
+    final OperatorView? v = _rt.view.value;
+    if (v == null) throw StateError('투자 안내 기록: 화면 상태 없음(온보딩 전)');
+    final String? deviceId = _rt.deviceId;
+    if (deviceId == null) throw StateError('투자 안내 기록: 기기 id 없음');
+    final CommandReceipt? closed = _ledgerClosed(v.db, kind, deviceId);
+    if (closed != null) return closed;
+    final CommandReceipt receipt = run(a);
+    return _issued[receipt.commandId] = receipt;
+  }
 
   /// 🆕 R155 — 모의 개시 가상 초기금(자동 매매 갈래) · 🆕 E11q-q6 정기 실사(`periodicAudit` · `L-3` — [selfReport]).
   @override
@@ -639,6 +668,8 @@ class OperatorCommandApi implements CommandApi {
   }
 
   @override
-  Future<CommandReceipt> deferAdviceConfirm(String adviceId) =>
-      _none('deferAdviceConfirm');
+  Future<CommandReceipt> deferAdviceConfirm(String adviceId) => _advice(
+    CommandKind.adviceDeferConfirm,
+    (OperatorAdvice a) => a.defer(adviceId, random: _random),
+  );
 }

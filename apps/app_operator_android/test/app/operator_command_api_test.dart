@@ -328,12 +328,17 @@ void main() {
       },
     );
 
-    test('🔴 투자 안내 갈래 = 엔진 거부(E18) · 정기 실사 = 바인딩 없으면 구현 없음(🆕 E11q-q6 셸 바인딩 = operator_self_report_test) · 기기 id 없음 = 오류', () async {
+    test('🆕 R493 — 투자 안내로 골라도 가상 초기금을 적는다(자동 매매와 같은 한 칸)', () async {
       choose(OperatingMode.advisory);
-      final CommandReceipt adv = await api().submitSelfReportBalance(
+      final CommandReceipt r = await api().submitSelfReportBalance(
         sub('1000000'),
       );
-      expect(adv.rejectReasonCode, SimOpeningCodes.advisoryNotReady);
+      expect(r.state, CommandState.executed, reason: r.stateLabel);
+      expect(openings(), 1);
+    });
+
+    test('🔴 정기 실사 = 바인딩 없으면 구현 없음(🆕 E11q-q6 셸 바인딩 = operator_self_report_test) · 기기 id 없음 = 오류', () async {
+      choose();
       await expectLater(
         api().submitSelfReportBalance(
           sub('1000000', purpose: SelfReportPurpose.periodicAudit),

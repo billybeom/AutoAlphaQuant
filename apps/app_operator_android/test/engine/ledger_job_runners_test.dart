@@ -63,7 +63,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sqlite3/sqlite3.dart' show Row;
+import 'package:sqlite3/sqlite3.dart' show Database, Row;
 import 'package:trading_runtime/trading_runtime.dart'
     show
         JobCalendars,
@@ -297,40 +297,47 @@ void main() {
   );
 
   test('🆕 E11q-q6c daily_data = 먼저 X7 실사 표식(투자 안내 · 신뢰 시각) — 시세 원천이 죽어도 · 신뢰 시각 모름 = 손대지 않음 · 자동 매매 = 내림', () async {
-    openSim();
-    files.sim.execute(
+    // 🆕 R493 — 이 점검은 실계좌 안내의 몫이라 실전 원장에서 본다.
+    final Database live = writeLiveMode(tempLedgerDir(), clock);
+    writeLiveOpening(live, clock, cfg);
+    live.execute(
       'INSERT INTO self_report_balance (report_id, as_of_trade_date, account_alias, session_started_at, cash_krw, '
       "declared_complete, device_id, command_id, reported_at, cash_check) VALUES ('sr-1', '2026-10-30', 'pension', "
       "'2026-11-01T00:00:00Z', 0, 1, 'dev-1', 'c-1', '2026-11-01T00:00:00Z', 'NO_TOLERANCE')",
     );
     // 🆕 R280 — 기록 없이 만료된 안내(미처리 갭 수십 거래일) — 강등 문턱 = 미결 118 ⓐ 대기(null) → `ADVICE_LEDGER_UNVERIFIED` 발동 0.
-    files.sim.execute(
+    live.execute(
       'INSERT INTO advice (advice_id, batch_id, decision_id, mode, trade_date, valid_until_date, kind, sleeve, '
       'reason, reason_code, account_alias, status, sizing_label, config_hash, created_at) '
-      "VALUES ('adv-1', 'b-1', 'd-1', 'SIM_INTERNAL', '2026-11-02', '2026-11-03', 'ENTRY', 'B', 'r', 'rc', "
+      "VALUES ('adv-1', 'b-1', 'd-1', 'LIVE', '2026-11-02', '2026-11-03', 'ENTRY', 'B', 'r', 'rc', "
       "'pension', 'EXPIRED', 's', 'cfg', '2026-11-02T00:00:00Z')",
     );
-    files.sim.execute(
+    live.execute(
       'INSERT INTO advice (advice_id, batch_id, decision_id, mode, trade_date, valid_until_date, kind, sleeve, '
       'reason, reason_code, account_alias, status, sizing_label, config_hash, created_at) '
-      "VALUES ('adv-2', 'b-1', 'd-2', 'SIM_INTERNAL', '2026-11-04', '2026-12-31', 'ENTRY', 'B', 'r', 'rc', "
+      "VALUES ('adv-2', 'b-1', 'd-2', 'LIVE', '2026-11-04', '2026-12-31', 'ENTRY', 'B', 'r', 'rc', "
       "'pension', 'OPEN', 's', 'cfg', '2026-11-04T00:00:00Z')",
     );
     clock.now = kst(2026, 12, 21, 18, 35);
-    JobContext of(OperatingMode m, TrustedClock t) => JobContext(
-      db: files.sim,
-      runMode: RunMode.simInternal,
+    // 🆕 R493 — 사람이 증권사 앱을 보고 하는 잔고 점검은 실계좌 안내의 몫이다(모의 안내 = 대사가 맡는다).
+    JobContext of(
+      OperatingMode m,
+      TrustedClock t, {
+      RunMode run = RunMode.live,
+    }) => JobContext(
+      db: live,
+      runMode: run,
       operatingMode: m,
       execPolicy: ExecPolicy.execute,
       calendars: cals,
       heartbeat: hb,
-      alerts: SqliteAlertSink(files.sim, clock: clock),
+      alerts: SqliteAlertSink(live, clock: clock),
       runLog: log,
       clock: clock,
       trusted: t,
     );
     Map<String, String> flags() => <String, String>{
-      for (final Row r in files.sim.select(
+      for (final Row r in live.select(
         'SELECT flag_id, reason FROM trading_block WHERE cleared_at IS NULL',
       ))
         r['flag_id'] as String: r['reason'] as String,
@@ -355,7 +362,7 @@ void main() {
       FlagIds.selfAuditDue: 'aaq://ledger/self-report/2026-11/pension',
     }, reason: 'R280 — 문턱 null = ADVICE_LEDGER_UNVERIFIED 발동 0');
     expect(
-      SqliteSelfAuditResolveSource(files.sim).unprocessedGap(
+      SqliteSelfAuditResolveSource(live).unprocessedGap(
         accounts: const <String>['pension'],
         today: const TradeDate('2026-12-21'),
         kr: cals.kr,
@@ -363,18 +370,26 @@ void main() {
       greaterThan(20),
     );
     expect(
-      files.sim
+      live
           .select('SELECT source FROM alert_event WHERE code = ?', <Object?>[
             AlertCodes.selfAuditDue,
           ])
           .map((Row x) => x['source']),
       <Object?>['self_audit'],
     );
-    expect(
-      refreshSelfAuditOf(of(OperatingMode.autoTrade, _Trusted(clock.now)), cfg),
-      isTrue,
-    );
-    expect(flags(), isEmpty);
+    for (final OperatingMode m in OperatingMode.values) {
+      refreshSelfAuditOf(of(OperatingMode.advisory, _Trusted(clock.now)), cfg);
+      expect(flags(), hasLength(1));
+      expect(
+        refreshSelfAuditOf(
+          of(m, _Trusted(clock.now), run: RunMode.simInternal),
+          cfg,
+        ),
+        isTrue,
+        reason: '$m',
+      );
+      expect(flags(), isEmpty, reason: '모의 $m');
+    }
   });
 
   test('🆕 v1.51(미결 321 · K23) daily_data 맨 앞 = 월간 리포트 발행 알림 — 휴장 회차 0 · 닫힌 뒤 첫 세션 1건(시세가 죽어도) · 다시 0', () async {

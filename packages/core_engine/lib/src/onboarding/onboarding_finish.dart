@@ -207,30 +207,20 @@ OnboardingFinishVm onboardingFinishVmOf(OnboardingFinishFacts f) {
         label: '모의 운영 시작',
       );
     } else {
-      switch (f.mode) {
-        case OperatingMode.autoTrade:
-          link = const LinkAction(
-            label: '가상 초기금 넣기',
-            deepLink: AppRoutes.m5SimOpeningCash,
-          );
-        case OperatingMode.advisory:
-          final String? alias = f.advisoryOpeningAlias;
-          if (alias == null) {
-            gate6 = const GateBadge(
-              code: 'OPENING_ACCOUNT',
-              label: '투자 안내 방식으로는 아직 모의 운영을 시작할 수 없습니다. 지금은 «자동으로 맡기기»로만 시작할 수 있습니다.',
-              state: GateState.unknown,
-            );
-          } else {
-            link = LinkAction(
+      final String? alias = f.advisoryOpeningAlias;
+      link = f.mode == OperatingMode.advisory && alias != null
+          ? LinkAction(
               label: '시작할 때의 보유·현금 적기',
               deepLink: AppRoutes.ledgerSimOpening.replaceFirst(
                 ':accountAlias',
                 alias,
               ),
+            )
+          // 🆕 R493 — 투자 안내 모의도 가상 초기금 한 칸으로 시작한다(가진 것 0 · 현금만 — 자동 매매 모의와 같은 장부).
+          : const LinkAction(
+              label: '가상 초기금 넣기',
+              deepLink: AppRoutes.m5SimOpeningCash,
             );
-          }
-      }
     }
   }
   final OnboardingFinishStage s6 = OnboardingFinishStage(

@@ -35,7 +35,7 @@
         { "alias": "일반", "label": "일반 위탁 계좌" }
       ],
       "skip_reasons": [
-        { "code": "PRICE_UNACCEPTABLE", "label": "가격이 받아들일 수 없었습니다", "requires_note": true, "deep_link": "aaq://m5/intervention" },
+        { "code": "PRICE_UNACCEPTABLE", "label": "가격을 받아들일 수 없었습니다", "requires_note": true, "deep_link": "aaq://m5/intervention" },
         { "code": "CASH_SHORT", "label": "현금이 모자랐습니다", "requires_note": false },
         { "code": "INTENTIONAL_PAUSE", "label": "의도적으로 쉬었습니다", "requires_note": true, "deep_link": "aaq://m5/intervention" },
         { "code": "BROKER_ISSUE", "label": "증권사 쪽 문제였습니다", "requires_note": false },

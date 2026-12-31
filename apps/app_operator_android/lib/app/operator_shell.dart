@@ -113,8 +113,10 @@ import 'package:ui_analytics/ui_analytics.dart'
         safetyRepositoryProvider;
 import 'package:ui_journal/journal_draft.dart'
     show
+        AdviceSkipForm,
         JournalDraftForm,
         LedgerEventForm,
+        ManualFillForm,
         SelfReportForm,
         journalCommandApiProvider,
         journalDraftStoreProvider,
@@ -122,6 +124,9 @@ import 'package:ui_journal/journal_draft.dart'
         journalSettingsActionsProvider;
 import 'package:ui_journal/ui_journal.dart'
     show
+        AdviceDetail,
+        AdviceHistory,
+        AdviceInbox,
         HoldingDetail,
         HoldingsAllocation,
         HoldingsOverview,
@@ -132,6 +137,8 @@ import 'package:ui_journal/ui_journal.dart'
         JournalUnknownBoard,
         LedgerDiffs,
         LedgerRepairs,
+        journalAdviceCommandApiProvider,
+        journalAdviceRepositoryProvider,
         journalBlindReviewCommandApiProvider,
         journalClockProvider,
         journalConfigRepositoryProvider,
@@ -219,6 +226,7 @@ import '../secret/secret_handoff.dart';
 import '../secret/supabase_connect_field.dart';
 import '../secret/supabase_login_field.dart';
 import '../secret/supabase_sql_field.dart';
+import 'operator_advice.dart';
 import 'operator_archive.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
@@ -362,8 +370,20 @@ final Provider<OperatorCommandApi> operatorCommandApiProvider =
         selfReport: ref.watch(operatorSelfReportProvider),
         // 🆕 R393 — 입출금 · 분배금 기록 제출(L-4).
         ledgerEvent: ref.watch(operatorLedgerEventProvider),
+        // 🆕 R493 — 투자 안내 기록 · 건너뜀 · 미룸.
+        advice: ref.watch(operatorAdviceProvider),
       ),
     );
+
+/// 🆕 R493 — 투자 안내(안내함 · 상세 · 지난 안내 · 기록 폼 · 명령 한 인스턴스 · 앱 안 모의 전용).
+final Provider<OperatorAdvice> operatorAdviceProvider =
+    Provider<OperatorAdvice>((Ref ref) {
+      final ShellRouteBodies bodies = ref.watch(shellRouteBodiesProvider);
+      return OperatorAdvice(
+        ref.watch(operatorRuntimeProvider),
+        hasBody: bodies.byPattern.containsKey,
+      );
+    });
 
 /// 🆕 R393(미결 495) — `L-4` 입출금 · 분배금 기록(폼 · 제출 한 인스턴스).
 final Provider<OperatorLedgerEvent> operatorLedgerEventProvider =
@@ -1022,6 +1042,26 @@ Widget _journalDraft(Map<String, String> p) {
   return JournalDraftForm(key: ValueKey<String>(id), decisionId: id);
 }
 
+// 🆕 R493 — X7 투자 안내 다섯(키 = 안내 id · 바뀌면 폼 상태를 새로).
+Widget _adviceInbox(Map<String, String> _) => const AdviceInbox();
+
+Widget _adviceHistory(Map<String, String> _) => const AdviceHistory();
+
+Widget _adviceDetail(Map<String, String> p) {
+  final String id = p['adviceId'] ?? '';
+  return AdviceDetail(key: ValueKey<String>(id), adviceId: id);
+}
+
+Widget _adviceFill(Map<String, String> p) {
+  final String id = p['adviceId'] ?? '';
+  return ManualFillForm(key: ValueKey<String>(id), adviceId: id);
+}
+
+Widget _adviceSkip(Map<String, String> p) {
+  final String id = p['adviceId'] ?? '';
+  return AdviceSkipForm(key: ValueKey<String>(id), adviceId: id);
+}
+
 Widget _journalUnknownBoard(Map<String, String> _) =>
     const JournalUnknownBoard();
 
@@ -1267,6 +1307,12 @@ kOperatorRouteBodies = ShellRouteBodies(<String, ShellBodyBuilder>{
   // 🆕 미결 220 ⓔ — J-3 사전 저널 쓰기(키 = 저널 id · v1.35 K296 — `JOURNAL_MISSING` 배너 · 차단 보드 · J-2 «저널 작성» 목적지).
   AppRoutes.journalDraft: _journalDraft,
   AppRoutes.journalRebalance: _journalRebalance,
+  // 🆕 R493 — X7 투자 안내(`A-1` 안내함 = 홈 안내 블록 · 알림 목적지 · `A-2` 상세 · `A-3` 기록 · `A-4` 건너뛰기 · 지난 안내).
+  AppRoutes.adviceInbox: _adviceInbox,
+  AppRoutes.adviceDetail: _adviceDetail,
+  AppRoutes.adviceFill: _adviceFill,
+  AppRoutes.adviceSkip: _adviceSkip,
+  AppRoutes.adviceHistory: _adviceHistory,
   // 🆕 E11q-q4b — J-5 미해소 보드(J-1 «확인 중 n건» 배지 · `ORDER_OUTCOME_UNKNOWN` 알림 목적지 · 읽기만).
   AppRoutes.journalUnknownBoard: _journalUnknownBoard,
   // 🆕 E11q-j4 — J-4 사후 blind 리뷰(J-1 «리뷰 대기 n건» 배지 목적지 · 대기 목록의 머리 카드 · K24 = LIVE 원장만).
@@ -1483,8 +1529,8 @@ List<Override> operatorShellOverrides(
   shellOpsSummaryRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorOpsSummaryProvider),
   ),
-  shellAdviceRepositoryProvider.overrideWithValue(
-    const OperatorAdviceRepository(),
+  shellAdviceRepositoryProvider.overrideWith(
+    (Ref ref) => ref.watch(operatorAdviceProvider),
   ),
   // 🆕 R171 — 보유(H6-1 = 원장 · 셸 홈 블록 4 · 일지 패키지 = 한 인스턴스).
   shellHoldingsRepositoryProvider.overrideWith(
@@ -1561,6 +1607,13 @@ List<Override> operatorShellOverrides(
     ) as SettingsActions,
   ),
   journalCommandApiProvider.overrideWith(
+    (Ref ref) => ref.watch(operatorCommandApiProvider) as CommandApi,
+  ),
+  // 🆕 R493 — X7 투자 안내 화면(읽기 = 홈 안내 블록과 한 인스턴스 · 명령 = 위 명령 API 한 인스턴스).
+  journalAdviceRepositoryProvider.overrideWith(
+    (Ref ref) => ref.watch(operatorAdviceProvider),
+  ),
+  journalAdviceCommandApiProvider.overrideWith(
     (Ref ref) => ref.watch(operatorCommandApiProvider) as CommandApi,
   ),
   // 🆕 E11q-j4 — J-4 명령 칸 = 같은 명령 API 인스턴스(v1.7 «같은 API 의 프로바이더가 둘» · 01 §16-8).

@@ -18,6 +18,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'advice_sql.dart' show hasAdviceSql;
 import 'alert_store.dart' show SqliteAlertSink;
 
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
@@ -285,7 +286,8 @@ class SqliteKillSwitchStore implements KillSwitchStore {
         'FROM order_intents i LEFT JOIN broker_orders b ON b.broker_order_no = ('
         'SELECT broker_order_no FROM broker_orders WHERE intent_id = i.intent_id '
         'ORDER BY submitted_at DESC, broker_order_no DESC LIMIT 1) '
-        'WHERE i.trade_date = ? ORDER BY i.intent_id',
+        // 🆕 R493 — 안내로 낸 의도는 증권사에 주문이 없다(취소할 것도 «접수 도중»도 아니다).
+        'WHERE i.trade_date = ? AND NOT ${hasAdviceSql('i')} ORDER BY i.intent_id',
         <Object?>[day],
       ))
         KillCancelCandidate(
