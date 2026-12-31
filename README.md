@@ -35,7 +35,7 @@ AutoAlphaQuant/
 ├─ tool/check_boundaries.sh   경계 규칙 기계 검사(C-3·C-5)
 ├─ tool/check_style.sh        화면 스타일 기계 검사(두 모드 · 규칙 = docs/UI_STYLE.md)
 ├─ tool/preview_screens.py    화면을 실제 테마로 밝음·어둠 두 벌 그려 보기
-├─ .github/workflows/ci.yml   경계·골든·분석·테스트 게이트(PR · main)
+├─ .github/workflows/ci.yml   경계·골든·분석·테스트 게이트(PR · main — PR 에서 통과한 것과 똑같은 트리면 main 은 긴 검사를 건너뜀)
 ├─ .github/workflows/weekly.yml   주 1회 긴 시험(한 해 모의 · 무작위 고장) · 안드로이드 디버그 빌드
 ├─ docs/SETUP.md              🔴 빌드 전제 — SDK 설치와 첫 검증 순서
 ├─ docs/DECISIONS.md          확정된 결정(D1 + 청사진 결정 1~9)과 그 근거 위치
