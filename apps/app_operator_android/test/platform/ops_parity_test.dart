@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:app_operator_android/platform/platform.dart';
 import 'package:core_engine/core_engine.dart' show BiometricOutcome;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:trading_runtime/trading_runtime.dart' show FgsChannel;
+import 'package:trading_runtime/trading_runtime.dart'
+    show FgsChannel, JobSpec, kJobTable;
 
 const String _kt =
     'android/app/src/main/kotlin/com/billybeom/autoalphaquant/operator';
@@ -283,11 +284,11 @@ void main() {
           n,
           contains(
             '.setOnlyAlertOnce(channel == STATUS || '
-            '(n != null && alreadyUp(ctx, n)))',
+            'alreadyUp(ctx, rings))',
           ),
         );
         final String up = _between(n, 'private fun alreadyUp(', '\nfun build(');
-        expect(up, contains('if (n.rings.isEmpty()) return false'));
+        expect(up, contains('if (rings.isEmpty()) return false'));
         expect(
           up,
           contains('.activeNotifications.firstOrNull { it.id == FGS_ID }'),
@@ -296,10 +297,58 @@ void main() {
         expect(
           up,
           contains(
-            'getStringArray(X_RINGS)?.toSet()?.containsAll(n.rings) == true',
+            'getStringArray(X_RINGS)?.toSet()?.containsAll(rings) == true',
           ),
         );
-        expect(n, contains('putStringArray(X_RINGS, n.rings.toTypedArray())'));
+        expect(n, contains('putStringArray(X_RINGS, rings.toTypedArray())'));
+      },
+    );
+
+    test('🔴 R476b(미결 711) 확인하지 않은 긴급은 하루 한 번 다시 울린다 — 날은 그날 가장 이른 알람 시각(KST)에 넘어간다(밤 깨어남은 앞날)', () {
+      int ms(String name) {
+        final RegExpMatch? m = RegExp('const val $name = ([0-9_]+)L')
+            .firstMatch(n);
+        expect(m, isNotNull, reason: 'Kotlin 상수 $name');
+        return int.parse(m!.group(1)!.replaceAll('_', ''));
+      }
+
+      final int dayMs = ms('DAY_MS');
+      final int shift = ms('RING_DAY_SHIFT_MS');
+      int day(DateTime utc) => (utc.millisecondsSinceEpoch + shift) ~/ dayMs;
+      final Duration first = kJobTable
+          .map((JobSpec j) => j.kstTime)
+          .reduce((Duration a, Duration b) => a < b ? a : b);
+      final DateTime turn = DateTime.utc(
+        2027,
+        1,
+        25,
+      ).add(first - const Duration(hours: 9));
+
+      const Duration tick = Duration(milliseconds: 1);
+      expect(day(turn), day(turn.subtract(tick)) + 1);
+      // 하루 안에서는 넘어가지 않는다(자정 포함) · 다음 날 같은 시각에 하나.
+      expect(day(turn.add(const Duration(days: 1)).subtract(tick)), day(turn));
+      expect(day(turn.add(const Duration(days: 1))), day(turn) + 1);
+    });
+
+    test(
+      '🔴 R476b — 날은 긴급에만 · 올리는 그 순간에 한 번 읽어 견주기와 싣기에 같이 쓴다 · 기억에는 넣지 않는다',
+      () {
+        expect(
+          _between(n, 'private fun ringsNow(', '\nprivate fun alreadyUp('),
+          'private fun ringsNow(n: Notice): Set<String> =\n'
+          'if (n.rings.isEmpty()) n.rings else n.rings + '
+          '"day \${(System.currentTimeMillis() + RING_DAY_SHIFT_MS) / DAY_MS}"',
+        );
+        expect('ringsNow('.allMatches(n), hasLength(2));
+        expect(
+          _between(n, 'fun build(', 'setSmallIcon('),
+          contains('val rings = n?.let { ringsNow(it) } ?: emptySet()'),
+        );
+        expect(
+          _between(n, 'fun remember(', '.apply()'),
+          contains('.putStringSet("fgs_rings", n.rings)'),
+        );
       },
     );
 
