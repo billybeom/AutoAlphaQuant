@@ -130,12 +130,10 @@ void main() {
       );
       final AdviceInboxSummary head = await p.advice.watchSummary().first;
       expect((head.openCount, head.overdueUnrecordedCount), (0, 4));
-      expect(
-        (await p.inbox()).rows.where(
-          (AdviceItem a) => a.expiredConfirmLabel != null,
-        ),
-        hasLength(3),
+      final Iterable<AdviceItem> asked = (await p.inbox()).rows.where(
+        (AdviceItem a) => a.expiredConfirmLabel != null,
       );
+      expect(asked, hasLength(3));
       await p.alarmsUntil(kst(2027, 2, 1, 21, 0));
       expect(auditAdvisory(p, openedOn: '2026-12-29'), isEmpty);
       expect(p.held(), isEmpty);
@@ -216,6 +214,8 @@ void main() {
       stdout.writeln(auto.orders().join('\n'));
       stdout.writeln('${p.held()} / ${auto.held()}');
       expect(p.held(), auto.held());
+      expect(p.weights(), isNotEmpty);
+      expect(p.weights(), auto.weights());
     },
     timeout: kSimLong,
   );

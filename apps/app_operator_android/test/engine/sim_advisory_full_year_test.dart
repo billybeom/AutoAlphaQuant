@@ -71,6 +71,7 @@ void main() {
         );
         expect(auditAdvisory(p, openedOn: isoDay(kstOf(at))), isEmpty);
         expect(p.seasonal(), auto.seasonal());
+        expect(p.weights(), isNotEmpty);
         expect(p.weights(), auto.weights());
         // 파는 달이 정말 들어 있고, 따른 사람에게는 못 다 적은 안내가 없다.
         expect(p.advices("a.side = 'SELL'"), isNotEmpty);

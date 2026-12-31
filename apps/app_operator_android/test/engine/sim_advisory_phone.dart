@@ -410,9 +410,10 @@ class AdvisoryPhone {
 
   /// 실패한 회차 — «KST 날 잡 세션».
   List<String> failures() => <String>[
-    for (final RanJob r in ran)
-      if (r.run.status == JobStatus.failed)
-        '${isoDay(kstOf(r.at))} ${r.job} ${r.run.sessionDay.yyyyMmDd}',
+    for (final RanJob r in ran.where(
+      (RanJob x) => x.run.status == JobStatus.failed,
+    ))
+      '${isoDay(kstOf(r.at))} ${r.job} ${r.run.sessionDay.yyyyMmDd}',
   ];
 
   /// 낸 주문 — «날 계좌 전략 종목 방향 수량 상태».
@@ -451,12 +452,17 @@ class AdvisoryPhone {
     for (final Row r in q(
       "SELECT as_of_trade_date, outputs FROM plan_snapshot WHERE plan_id NOT LIKE '%RESUME%' ORDER BY plan_id",
     ))
-      if (outputs(r) case {
-        'month_index': final Object? m,
-        'weights_after': final List<Object?> after,
-      })
-        '${r['as_of_trade_date']} $m ${<String>['B', 'A'].map((String s) => '$s ${_weightOf(after, s)}').join(' ')}',
+      ?_weightLine(r),
   ];
+
+  String? _weightLine(Row r) => switch (outputs(r)) {
+    {
+      'month_index': final Object? m,
+      'weights_after': final List<Object?> after,
+    } =>
+      '${r['as_of_trade_date']} $m ${<String>['B', 'A'].map((String s) => '$s ${_weightOf(after, s)}').join(' ')}',
+    _ => null,
+  };
 
   static String _weightOf(List<Object?> after, String sleeve) {
     for (final Object? w in after) {
