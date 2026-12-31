@@ -269,27 +269,66 @@ void main() {
     expect(api.activations, 1);
   });
 
-  testWidgets('🔴 안내가 서고 걷혀도 쓰던 기록이 지워지지 않는다', (WidgetTester tester) async {
-    final Object vm = singleFixture(
-      'm5/kill_switch_active_unrecorded.json',
-      KillSwitchScreenVm.fromJson,
-    );
-    final _Repo repo = await _pump(
-      tester,
-      const KillSwitchScreen(),
-      api: _Api(),
-      size: const Size(390, 2400),
-    );
-    await _show(tester, repo, vm);
-    final Finder field = find.byType(TextField).first;
-    await tester.enterText(field, '쓰던 글');
-    await _fail(tester, repo);
-    expect(find.byKey(_notice), findsOneWidget);
-    expect(find.text('쓰던 글'), findsOneWidget);
-    await _show(tester, repo, vm);
-    expect(find.byKey(_notice), findsNothing);
-    expect(find.text('쓰던 글'), findsOneWidget);
-  });
+  // 글을 쓰는 화면 — 읽기가 실패했다 풀리는 동안에도 쓰던 글과 커서가 남는다(칸이 새로 만들어지지 않는다).
+  final Map<String, ({Widget screen, Object vm, Key? open})> writing =
+      <String, ({Widget screen, Object vm, Key? open})>{
+        '킬스위치': (
+          screen: const KillSwitchScreen(),
+          vm: singleFixture(
+            'm5/kill_switch_active_unrecorded.json',
+            KillSwitchScreenVm.fromJson,
+          ),
+          open: null,
+        ),
+        '사후 점검': (
+          screen: const PostmortemScreen(),
+          vm: singleFixture(
+            'm5/postmortem_list_due.json',
+            PostmortemListVm.fromJson,
+          ),
+          open: null,
+        ),
+        '차단 현황': (
+          screen: const BlockBoardScreen(),
+          vm: singleFixture(
+            'm5/block_board_recon_mismatch.json',
+            BlockBoardVm.fromJson,
+          ),
+          open: const Key('m55-recon-open'),
+        ),
+      };
+  for (final MapEntry<String, ({Widget screen, Object vm, Key? open})> e
+      in writing.entries) {
+    testWidgets('🔴 ${e.key} — 안내가 서고 걷혀도 쓰던 글과 커서가 그대로다', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = await _pump(
+        tester,
+        e.value.screen,
+        api: _Api(),
+        size: const Size(390, 2400),
+      );
+      await _show(tester, repo, e.value.vm);
+      for (final Key open in <Key>[?e.value.open]) {
+        await tester.tap(find.byKey(open));
+        await tester.pump();
+      }
+      bool typing() => tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .focusNode
+          .hasFocus;
+      await tester.enterText(find.byType(TextField).first, '쓰던 글');
+      expect(typing(), isTrue);
+      await _fail(tester, repo);
+      expect(find.byKey(_notice), findsOneWidget);
+      expect(find.text('쓰던 글'), findsOneWidget);
+      expect(typing(), isTrue);
+      await _show(tester, repo, e.value.vm);
+      expect(find.byKey(_notice), findsNothing);
+      expect(find.text('쓰던 글'), findsOneWidget);
+      expect(typing(), isTrue);
+    });
+  }
 
   testWidgets('킬스위치 재개 — 곁에 보이는 서약만 옛 값이어도 말한다 · 서약을 읽은 적 없으면 0', (
     WidgetTester tester,

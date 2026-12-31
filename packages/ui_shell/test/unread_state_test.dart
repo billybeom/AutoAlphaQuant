@@ -130,6 +130,22 @@ void main() {
       expect(_cardColor(tester), AaqHeroTones.light.stop.tone);
     });
 
+    testWidgets('🔴 막혀 있고 낙폭 단계는 정상 = 막힌 말만(못 읽었다고 «정상»을 덧붙이지 않는다)', (
+      WidgetTester tester,
+    ) async {
+      final StreamController<SafetyState> c = await _home(tester);
+      final SafetyState s = _row(0, kill: true);
+      c.add(s);
+      await _settle(tester);
+      c.addError(StateError('read failed'));
+      await _settle(tester);
+      expect(_said(tester), <String>[
+        s.killSwitch.stateLabel,
+        '위는 마지막으로 읽은 값입니다. 새로 읽지 못했습니다.',
+      ]);
+      expect(_cardColor(tester), AaqHeroTones.light.stop.tone);
+    });
+
     for (final int row in <int>[1, 2, 3, 4]) {
       testWidgets('🔴 낙폭 단계 $row 뒤에 읽기 실패 = 단계 글자와 색은 그대로 · 안내는 아래에', (
         WidgetTester tester,

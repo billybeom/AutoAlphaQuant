@@ -9,7 +9,8 @@ import '../../l10n/labels.dart';
 
 /// 옛 값 안내 — 화면 목록의 맨 앞에 **늘** 둔다.
 ///
-/// 🔴 `if (…)` 로 넣고 빼지 않는다: 목록의 자리가 밀리면 아래 입력 칸이 새로 만들어져 쓰던 글이 사라진다.
+/// 🔵 `if (…)` 로 넣고 빼지 않고 스스로 숨는다 — 지금 입력 칸은 이름표(Key)가 있는 카드 안이라 자리가 밀려도 글과 커서가 남지만,
+/// 이름표 없는 칸이 생기면 자리가 밀릴 때 새로 만들어진다.
 class SafetyStaleNotice extends StatelessWidget {
   /// 만든다.
   const SafetyStaleNotice({required this.stale, super.key});
