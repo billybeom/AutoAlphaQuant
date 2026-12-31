@@ -1092,7 +1092,7 @@ class OperatorSettingsActions implements SettingsActions {
     if (registry) _registry(set, state);
     final Database? db = sim;
     final String? step = _stepOf(set);
-    if (db == null || step == null) return;
+    if (db == null || step == null || _isClosed(db)) return;
     SqliteOnboardingProgressStore(
       db,
       clock: clock,
@@ -1104,7 +1104,7 @@ class OperatorSettingsActions implements SettingsActions {
   void _registry(KisKeySet set, StepState state) {
     final String? alias = kLiveKeyRegistryAlias[set.wire];
     final Database? db = ledger?.call();
-    if (alias == null || db == null) return;
+    if (alias == null || db == null || _isClosed(db)) return;
     SqliteCredentialRegistry(db, clock: clock).recordVerification(
       alias: alias,
       kind: set.wire,
@@ -1112,6 +1112,10 @@ class OperatorSettingsActions implements SettingsActions {
       passed: state == StepState.verified,
     );
   }
+
+  /// 🔴 🆕 R483(미결 692 ⓓ) — 검증은 서버 답을 기다린다: 그 사이 실전 확정이 끝나면 모의 장부는 닫혀 있다 → 적지 않는다(닫힌 장부 =
+  /// 쓰기 0 · K347). 적기 바로 앞에서 본다 · 결과 글 · 저장은 그대로(키 저장은 장부가 아니라 금고 — R279 가 뺀 까닭과 같다).
+  bool _isClosed(Database db) => operatorLedgerClosed(db, clock: clock);
 
   Future<ActionResult> _modeSelect(Database db, Map<String, String> args) {
     const SettingsActionId id = SettingsActionId.onboardingOperatingModeSelect;

@@ -429,11 +429,35 @@ List<Override> credentialsOverrides({
   settingsClockProvider.overrideWithValue(clock),
 ];
 
+/// A slot that keeps what was pasted in its own state, like the real key field: once disposed, the value is gone.
+/// Tap = paste.
+class FakeHoldingSlot extends StatefulWidget {
+  const FakeHoldingSlot({super.key});
+
+  static Widget of(String slotId) =>
+      FakeHoldingSlot(key: ValueKey<String>('hold-$slotId'));
+
+  @override
+  State<FakeHoldingSlot> createState() => FakeHoldingSlotState();
+}
+
+class FakeHoldingSlotState extends State<FakeHoldingSlot> {
+  bool held = false;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => setState(() => held = true),
+    child: const SizedBox(height: 320, width: double.infinity),
+  );
+}
+
 Future<void> pumpCredentials(
   WidgetTester tester, {
   required List<Override> overrides,
+  Size size = const Size(390, 4000),
 }) async {
-  tester.view.physicalSize = const Size(390, 4000);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

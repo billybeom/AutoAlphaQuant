@@ -4,7 +4,8 @@
 //    [SecretHandoff] = 지금 붙어 있는 위젯을 가리킬 뿐(검증 직전에 위젯에게 묻는다) · [ClipboardJanitor] = 값의 지문만.
 // 🔴 원칙 4(검증 전 저장 금지) — 금고 저장은 검증 동작(`credentialVerify` — operator `SettingsActions` 구현 · 다음 조각)이
 //    통과한 뒤에만 · 이 조각에는 저장 호출이 없다.
-// 🔴 원칙 1(붙여넣기 우선) — 클립보드는 붙여넣은 뒤 60초에 비운다(그 사이 다른 것을 복사했으면 두고 · 못 읽으면 비운다).
+// 🔴 원칙 1(붙여넣기 우선) — 클립보드는 붙여넣은 뒤 60초에 비운다(그 사이 다른 것을 복사했으면 두고 · 못 읽으면 비운다 ·
+//    🆕 R483 앱이 뒤에 있으면 돌아왔을 때 — [ClipboardJanitor]).
 // 🔴 원칙 6(형식 감지 거부) — 다른 서비스의 키 꼴 · 빈칸 · 줄바꿈 · 짧은 값은 입력 단계에서 거부(진짜 확인 = 검증 · 원칙 5).
 
 import 'dart:async';
@@ -15,6 +16,8 @@ import 'package:core_engine/core_engine.dart' show secretFingerprint;
 import 'package:domain_contracts/domain_contracts.dart'
     show OnboardingSlotIds, SettingsSlotIds;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 
 /// 🔴 슬롯 이름 → KIS 키 세트(엔진에 있는 세트만 · 없으면 null = 자리 부재) · 🆕 R196 실전 2(`SECRET_KIS_LIVE` · `SECRET_KIS_ISA`) ·
 /// 🆕 R387 연금저축(`SECRET_KIS_PENSION`).
@@ -240,6 +243,10 @@ class SecretHandoff {
 }
 
 /// 🔴 클립보드 정리(원칙 1) — 붙여넣은 뒤 [after] 에 비운다 · 값 대신 지문만 쥔다.
+///
+/// 🔴 🆕 R483(미결 692 ⓒ) — 앱이 앞에 있을 때만 읽고 비운다. 안드로이드는 초점이 없는 앱에 클립보드를 읽혀 주지 않지만(빈 답) 쓰는
+///    것은 받아 준다 → 앱키를 붙이고 브라우저에서 앱 시크릿을 복사하는 사이에 60초가 되면 «못 읽음 = 비움» 이 그 다음 값을 지웠다.
+///    뒤에 있으면 지문만 쥔 채 기다렸다가 돌아오는 때 본다(그대로면 비운다 — 영영 남기지 않는다 · 다른 것이면 둔다).
 class ClipboardJanitor {
   /// 만든다 — [read] · [write] = 플랫폼(시험 = 가짜).
   ClipboardJanitor({
@@ -257,46 +264,67 @@ class ClipboardJanitor {
   Timer? _timer;
   String? _print;
 
+  /// 앱이 돌아오기를 기다리는 귀(미룬 정리가 있을 때만).
+  AppLifecycleListener? _return;
+
   static Future<String?> _readClipboard() async =>
       (await Clipboard.getData(Clipboard.kTextPlain))?.text;
 
   static Future<void> _writeClipboard(String text) =>
       Clipboard.setData(ClipboardData(text: text));
 
+  /// 앱이 앞에 있고 초점이 있나(아직 아무 소식도 없음 = 앞) — Flutter 의 `resumed` = 화면에 떠 있고 창에 초점이 있음 = 읽히는 때.
+  static bool get _inFront {
+    final AppLifecycleState? s = WidgetsBinding.instance.lifecycleState;
+    return s == null || s == AppLifecycleState.resumed;
+  }
+
   /// 방금 붙여넣은 값 — [after] 뒤에 클립보드를 비운다(다시 붙여넣으면 다시 센다).
   void pasted(String value) {
+    _stop();
     _print = secretFingerprint(value);
-    _timer?.cancel();
     _timer = Timer(after, () => unawaited(_sweep()));
   }
 
   Future<void> _sweep() async {
+    _stop();
     final String? mine = _print;
-    _print = null;
-    _timer = null;
     if (mine == null) return;
+    if (!_inFront) return _wait();
     String? now;
     try {
       now = await _read();
     } on Object {
       now = null;
     }
+    // 읽는 사이에 새로 붙였거나(그 값의 시계가 맡는다) 멈췄다.
+    if (_timer != null || _print == null) return;
+    // 읽는 사이에 뒤로 갔다 — 못 읽은 답일 수 있다.
+    if (!_inFront) return _wait();
+    _print = null;
     // 못 읽음 = 비운다(안전 쪽) · 그 사이 다른 것을 복사했으면 둔다.
     if (now == null || now.isEmpty || secretFingerprint(now) == mine) {
       await _write('');
     }
   }
 
-  /// 대기 중인 정리를 지금 한다(앱이 닫힐 때 · 시험).
-  Future<void> flush() async {
+  /// 돌아올 때 다시 본다.
+  void _wait() =>
+      _return ??= AppLifecycleListener(onResume: () => unawaited(_sweep()));
+
+  void _stop() {
     _timer?.cancel();
-    await _sweep();
+    _timer = null;
+    _return?.dispose();
+    _return = null;
   }
+
+  /// 대기 중인 정리를 지금 한다(뒤에 있으면 = 돌아올 때 · 시험).
+  Future<void> flush() => _sweep();
 
   /// 멈춘다(정리하지 않는다).
   void dispose() {
-    _timer?.cancel();
-    _timer = null;
+    _stop();
     _print = null;
   }
 }
