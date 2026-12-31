@@ -868,6 +868,11 @@ class _CellLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final (IconData, Color) look = _cellLook(cs, cell.level);
     final TextTheme tt = Theme.of(context).textTheme;
+    final Widget label = Text(cell.label, style: tt.bodyLarge);
+    final Widget state = Text(
+      cell.stateLabel,
+      style: tt.labelLarge?.copyWith(color: look.$2),
+    );
     return Padding(
       key: ValueKey<String>('h01-cell-$index'),
       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -875,8 +880,17 @@ class _CellLine extends StatelessWidget {
         children: <Widget>[
           Icon(look.$1, color: look.$2, size: 22),
           const SizedBox(width: 12),
-          Expanded(child: Text(cell.label, style: tt.bodyLarge)),
-          Text(cell.stateLabel, style: tt.labelLarge?.copyWith(color: look.$2)),
+          // 🆕 R490 — 글자를 키우면 한 줄에 못 선 상태가 다음 줄로 내려간다. 전에는 이름이 한 글자씩 서고 상태가 그 위에 겹쳤다.
+          if (MediaQuery.textScalerOf(context).scale(1) > 1)
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: <Widget>[label, state],
+              ),
+            )
+          else ...<Widget>[Expanded(child: label), state],
         ],
       ),
     );

@@ -5,6 +5,7 @@
 - 색 · 글자 · 카드 · 단추 · 칩 · 입력칸 · 앱바의 정본 = [`packages/ui_shell/lib/src/theme/aaq_theme.dart`](../packages/ui_shell/lib/src/theme/aaq_theme.dart). 전 화면의 모양을 바꾸려면 화면이 아니라 이 파일을 고친다.
 - 검사 = `bash tool/check_style.sh`(`melos run check:style` · CI «경계 규칙» 잡).
 - 눈으로 보기 = `python tool/preview_screens.py <묶음>[:<골든 시험 이름>]`.
+- 큰 글자로 보기 = `python tool/preview_screens.py --text 1.3,2.0 --width 360 <묶음>`. 넘침 · 잘린 글 · 좁은 글 · 닿지 않는 단추를 점검 줄로 함께 적는다.
 
 ## 새 화면을 만드는 차례
 

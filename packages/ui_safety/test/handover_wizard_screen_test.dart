@@ -62,9 +62,12 @@ class _Repo extends UnimplementedHandoverRepository {
 }
 
 class _Actions extends UnimplementedSettingsActions {
-  _Actions({this.fail = false, this.hold, this.route});
+  _Actions({this.fail = false, this.hold, this.route, this.headline});
 
   final bool fail;
+
+  /// non-null = 결과 글을 이것으로 바꾼다(긴 거절 글).
+  final String? headline;
 
   /// non-null = 이 완료자가 끝날 때까지 결과를 쥐고 있는다(도는 동안 확인).
   final Completer<void>? hold;
@@ -84,6 +87,8 @@ class _Actions extends UnimplementedSettingsActions {
     if (hold != null) await hold!.future;
     if (fail) throw StateError('run failed');
     final ActionResult r = _resultFor(id);
+    final String? words = headline;
+    if (words != null) return r.copyWith(headline: words);
     return route == null ? r : r.copyWith(handoffRoute: route);
   }
 }
@@ -325,6 +330,59 @@ void main() {
       expect(opener.opened, isEmpty);
       expect(find.byType(Dialog), findsNothing);
     });
+  }
+
+  // 🆕 R490 — 거절되면 화면에서 바뀌는 것이 결과 글뿐이다. 맨 위에 있으면 아래 단계에서 누른 사람에게는 아무 일도 없어 보인다.
+  for (final double scale in <double>[1, 1.3, 2]) {
+    for (final bool fail in <bool>[false, true]) {
+      testWidgets(
+        '🔴 폰 크기 · 글자 $scale배 — ${fail ? '접수 실패' : '거절'} 글이 누른 단추 아래 · 화면 안에 선다',
+        (WidgetTester t) async {
+          const String why =
+              '확정하지 못했습니다. 계좌별 예수금이 화면에서 본 금액과 다릅니다. '
+              '금액을 다시 확인한 뒤 «확정하기»를 한 번 더 누르세요.';
+          final (_Repo repo, _) = await _pump(
+            t,
+            actions: _Actions(fail: fail, headline: why),
+          );
+          t.view.physicalSize = const Size(360, 600);
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          final HandoverWizardVm vm = _vm(
+            FixturePaths.m5HandoverWizardCommitReady,
+          );
+          await _show(t, repo, vm);
+          final (int i, _) = _firstActionRow(vm);
+          final Finder button = find.byKey(Key('m511-act-$i-0'));
+          await t.scrollUntilVisible(
+            button,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          // 단추가 화면 맨 아래에 걸친 때 — 결과가 설 자리가 화면 밖이다.
+          await Scrollable.ensureVisible(t.element(button), alignment: 1);
+          await t.pump();
+          await t.tap(button);
+          await t.pumpAndSettle();
+          final Finder answer = find.byKey(
+            Key(fail ? 'm511-result-failed' : 'm511-result'),
+          );
+          expect(answer, findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(Key('m511-step-$i')),
+              matching: answer,
+            ),
+            findsOneWidget,
+          );
+          final Rect at = t.getRect(answer);
+          expect(at.top, greaterThanOrEqualTo(t.getRect(button).bottom));
+          expect(at.top, greaterThanOrEqualTo(0));
+          expect(at.bottom, lessThanOrEqualTo(600));
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
   }
 
   testWidgets('🔴 S5 지우기(DISCARD) — 둘째 버튼 = 둘째 호출 그대로', (WidgetTester t) async {

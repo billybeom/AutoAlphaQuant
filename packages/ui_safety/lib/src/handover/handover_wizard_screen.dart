@@ -5,8 +5,10 @@
 //    (받은 차례 · 카운트다운 0 — 시각이 지나면 엔진이 새 VM) · 색 · 아이콘 = `UiLevel` 하나(`step.state` 미참조 — UNKNOWN ≠ 빨강 · K172).
 // 🔴 `reasonCode` · `blockedReasonCode` · 세션 id 를 읽지도 그리지도 않는다(분기 0).
 // 🔴 동작 = 행의 `actions` 그대로 `SettingsActions.run(id, args)` 1회(화면이 args 를 짓지 않는다 · K169) · 도는 동안 모든 버튼 비활성 ·
-//    결과 = 엔진 `headline` 원문 · `handoffRoute` 가 오면 그대로 연다(K175) · 제출 자체 실패 = 정적 문장 · 확인 대화 0.
+//    결과 = 엔진 `headline` 원문(🆕 R490 누른 단계의 단추 바로 아래) · `handoffRoute` 가 오면 그대로 연다(K175) · 제출 자체 실패 = 정적 문장 · 확인 대화 0.
 // 🔴 쓰기 주입 null(뷰어) · 잠김 · 확정됨 = 버튼 부재(엔진이 비워 주는 것에 더한 이중 방어 · c0 꼴) · 링크는 그대로.
+
+import 'dart:async';
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
@@ -52,7 +54,12 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
   ActionResult? _result;
   bool _busy = false;
 
-  Future<void> _run(SettingsActionCall call) async {
+  /// 🆕 R490 — 마지막에 누른 단추의 단계 번호 — 결과는 그 카드의 단추 바로 아래에 선다(전에는 맨 위라 아래 단계에서 거절되면
+  /// 까닭이 화면 밖이었다).
+  int? _pressed;
+  final GlobalKey _answer = GlobalKey();
+
+  Future<void> _run(int step, SettingsActionCall call) async {
     final SettingsActions? actions = ref.read(safetySettingsActionsProvider);
     if (actions == null || _busy) return;
     setState(() => _busy = true);
@@ -67,10 +74,24 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
       _busy = false;
       _hasResult = true;
       _result = r;
+      _pressed = step;
     });
+    _reveal();
     final String? route = r?.handoffRoute;
     if (route != null) ref.read(safetyLinkOpenerProvider).open(route);
   }
+
+  /// 결과가 화면 아래로 넘치면 보이는 데까지만 올린다(이미 보이면 그대로).
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final BuildContext? at = _answer.currentContext;
+    if (!mounted || at == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        at,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ),
+    );
+  });
 
   Widget _line(String? text, String key, {TextStyle? style}) => text == null
       ? const SizedBox.shrink()
@@ -80,9 +101,9 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
         );
 
   Widget _resultLine() {
-    if (!_hasResult) return const SizedBox.shrink();
     final ActionResult? r = _result;
     return Padding(
+      key: _answer,
       padding: const EdgeInsets.only(top: 12),
       child: r == null
           ? const Text(
@@ -139,7 +160,6 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
           ],
         ),
         _line(vm.pathLabel, 'm511-path', style: theme.textTheme.bodySmall),
-        _resultLine(),
         _line(vm.noticeText, 'm511-notice'),
         _line(vm.lockedLabel, 'm511-locked'),
         _line(vm.doneLabel, 'm511-done'),
@@ -153,7 +173,8 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
             row: r,
             canRun: canRun,
             busy: _busy,
-            onRun: _run,
+            answer: _hasResult && _pressed == i ? _resultLine() : null,
+            onRun: (SettingsActionCall call) => _run(i, call),
             onLink: (String link) =>
                 ref.read(safetyLinkOpenerProvider).open(link),
           ),
@@ -247,6 +268,7 @@ class _StepRow extends StatelessWidget {
     required this.row,
     required this.canRun,
     required this.busy,
+    required this.answer,
     required this.onRun,
     required this.onLink,
   });
@@ -255,6 +277,9 @@ class _StepRow extends StatelessWidget {
   final HandoverWizardStepRow row;
   final bool canRun;
   final bool busy;
+
+  /// 이 카드의 단추를 누른 결과(없음 = null).
+  final Widget? answer;
   final void Function(SettingsActionCall call) onRun;
   final void Function(String link) onLink;
 
@@ -324,6 +349,7 @@ class _StepRow extends StatelessWidget {
                   ],
                 ),
               ),
+            ?answer,
           ],
         ),
       ),
