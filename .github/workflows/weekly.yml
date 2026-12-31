@@ -3,10 +3,13 @@
 # 이 파일이 하는 일: PR 마다 돌리기에는 너무 긴 시험과, `ci.yml` 이 보지 않는 안드로이드 쪽을 따로 돈다.
 #   ① 긴 시험 — 한 해 전체 모의(방어 단계가 걸리고 풀리는 길 · 밴드 매도 · 계절 A)와 무작위 고장 여러 씨앗.
 #      `ci.yml` 에서는 늘 «건너뜀»이고, 건너뜀은 초록으로 보인다.
-#   ② 안드로이드 디버그 빌드 — Kotlin · Gradle · 매니페스트가 지금 판으로 만들어지는가. 서명 키는 쓰지 않는다.
+#   ② 새 판 예행연습(🆕 R482 · 미결 670 ⓑ) — 폰에 깔린 판이 만든 장부를 지금 main 이 이어받아 승인 · 전환 · 확정 · 첫 주문 ·
+#      3월 주문까지 가는가, 매도와 매수가 겹치는 달의 갈래 89개와 새 씨앗. 같은 것을 PC 에서도 한 줄로 돌린다
+#      (`tool/rehearse_release.py`). 폰에 깔린 판의 번호는 그 파일의 `--old` 기본값 한 곳에만 있다.
+#   ③ 안드로이드 디버그 빌드 — Kotlin · Gradle · 매니페스트가 지금 판으로 만들어지는가. 서명 키는 쓰지 않는다.
 #
 # 언제: 일요일 03:17(한국 시각) · 손으로(Actions → «주 1회 긴 시험» → Run workflow) ·
-#      ②는 안드로이드 파일이나 의존이 바뀐 PR 에서도 돈다.
+#      ③은 안드로이드 파일이나 의존이 바뀐 PR 에서도 돈다.
 # 🔵 손으로 여는 단추와 주 1회는 이 파일이 main 에 있어야 생긴다.
 # 🔵 실패 메일은 GitHub 가 이 일정을 마지막으로 고친 사람에게 보낸다. 공개 저장소는 60일 동안 아무 일이 없으면
 #    GitHub 가 주 1회 일정을 스스로 끈다.
@@ -73,6 +76,27 @@ jobs:
             echo "❌ 건너뛴 시험 수가 다르다 — 켜는 환경 변수 이름이 시험 파일과 맞는지 본다."
             exit 1
           fi
+
+  rehearsal:
+    name: 새 판 예행연습(폰 장부 이어받기 · 갈래)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # 폰에 깔린 판의 코드도 꺼내야 한다
+      - uses: ./.github/actions/setup
+
+      # 덜 돌거나 건너뛴 것은 이 도구가 스스로 실패로 센다(갈래 89 · 씨앗 수를 결과 글에서 다시 센다).
+      - name: 예행연습
+        run: |
+          python3 tool/rehearse_release.py --out "$RUNNER_TEMP/jan" \
+            --trees "$RUNNER_TEMP/old,$GITHUB_WORKSPACE" --only old,road,cases,seeds --jan-seeds 1-60
+
+      - name: 요약
+        if: always()
+        run: cat "$RUNNER_TEMP/jan/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
 
   android:
     name: 안드로이드 디버그 빌드
