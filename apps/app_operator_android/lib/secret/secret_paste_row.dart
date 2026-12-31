@@ -61,32 +61,43 @@ class SecretPasteRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Row(
+              // 🆕 R490 — 한 줄에 못 서면(큰 글자) 단추가 다음 줄로 내려간다. 전에는 «APP Secret»이 두 글자씩 여러 줄로 섰다.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: <Widget>[
-                  Icon(
-                    filled ? Icons.check_circle : Icons.radio_button_unchecked,
-                    size: 22,
-                    color: filled ? cs.primary : cs.outline,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(label, style: th.textTheme.titleSmall),
-                        Text(
-                          shown,
-                          key: Key('$id-shown'),
-                          style: th.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        filled
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        size: 22,
+                        color: filled ? cs.primary : cs.outline,
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(label, style: th.textTheme.titleSmall),
+                            Text(
+                              shown,
+                              key: Key('$id-shown'),
+                              style: th.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
                   TextButton(
                     key: Key('$id-paste'),
                     style: TextButton.styleFrom(

@@ -102,9 +102,13 @@ class _KillSwitchActivateButtonState
   Widget build(BuildContext context) {
     final CommandApi? api = ref.watch(safetyKillCommandApiProvider);
     if (api == null) return const SizedBox.shrink();
+    final bool tight =
+        widget.compact && MediaQuery.textScalerOf(context).scale(1) > 1;
     final Widget button = FilledButton(
       key: widget.buttonKey,
       style: FilledButton.styleFrom(
+        // 🆕 R490 — 글자를 키우면 좌우 여백을 줄여 «켜기»까지 다 보이게(보통 글자 = 테마 여백 그대로).
+        padding: tight ? const EdgeInsets.symmetric(horizontal: 12) : null,
         backgroundColor: Theme.of(context).colorScheme.error,
         foregroundColor: Theme.of(context).colorScheme.onError,
       ),
@@ -120,6 +124,10 @@ class _KillSwitchActivateButtonState
 
 /// 셸 자리 최대 너비(폰 앱바 끝 · 웹 사이드바) — 제목을 밀어내지 않게.
 const double _kSlotMaxWidth = 176;
+
+/// 🆕 R490 — 자리 글자를 키우는 끝. 앱바 높이는 그대로라 더 키우면 «킬스위치 켜기»가 «킬스위…»로 잘려 켜는 단추인지 알 수 없다
+/// (묻지 않고 켜지는 단추다). 앱바 제목도 머티리얼이 1.34배에서 멈춘다.
+const double _kSlotMaxTextScale = 1.3;
 
 /// 자리 끝 여백 — 앱바 끝(화면 가장자리)에 붙지 않게(에뮬레이터 실측 · R182).
 const EdgeInsetsDirectional _kSlotPadding = EdgeInsetsDirectional.only(end: 8);
@@ -160,6 +168,17 @@ class KillSwitchSlot extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<KillSwitchScreenVm> data = ref.watch(_screenProvider);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _kSlotMaxTextScale,
+      child: Builder(builder: (BuildContext c) => _slot(c, ref, data)),
+    );
+  }
+
+  Widget _slot(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<KillSwitchScreenVm> data,
+  ) {
     final KillSwitchScreenVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
