@@ -283,4 +283,90 @@ void main() {
     await tester.pump();
     expect(secureCalls, <bool>[true, false]);
   });
+
+  // 🔴 🆕 R483(미결 692 ⓑ) — 보이는 것만 세우는 목록(온보딩 상세 · 키 화면)에서 멀리 갔다 오면 칸이 버려져 붙인 값이 사라졌다.
+  group('🔴 🆕 R483(692 ⓑ) — 같은 화면 안에서 멀리 갔다 와도 붙인 값이 남는다', () {
+    Future<void> pumpLazy(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: <Widget>[
+              KisKeySetField(
+                set: KisKeySet.paper,
+                handoff: handoff,
+                janitor: janitor,
+                secure: SecureScreen((bool on) async => secureCalls.add(on)),
+                readClipboard: () async => board,
+              ),
+              for (int i = 0; i < 12; i++) const SizedBox(height: 400),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    Future<void> jump(WidgetTester tester, double to) async {
+      // 누른 단추의 물결 효과가 끝난 뒤에 옮긴다 — 도는 동안에는 Flutter 가 그 칸을 붙들어 시험이 늘 통과한다.
+      await tester.pump(const Duration(seconds: 1));
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(to);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('값 셋이 남고 · 그동안 캡처 막기도 이어진다 · 화면을 떠나면 지운다', (
+      WidgetTester tester,
+    ) async {
+      await pumpLazy(tester);
+      await paste(tester, KisPasteField.appKey, _key);
+      await paste(tester, KisPasteField.appSecret, _secret);
+      await paste(tester, KisPasteField.account, '12345678');
+      await jump(tester, 3000);
+      expect(handoff.draftOf(KisKeySet.paper)?.appSecret, _secret);
+      expect(secureCalls, <bool>[true]);
+      await jump(tester, 0);
+      expect(shown(tester, KisPasteField.appKey), 'PSTE…0001');
+      expect(shown(tester, KisPasteField.appSecret), 'TEST…9876');
+      expect(shown(tester, KisPasteField.account), '****5678 · 상품 01');
+
+      await jump(tester, 3000);
+      await pump(tester, other: const SizedBox());
+      await tester.pump();
+      expect(handoff.isOnScreen(KisKeySet.paper), false);
+      expect(handoff.draftOf(KisKeySet.paper), isNull);
+      expect(secureCalls, <bool>[true, false]);
+      await tester.pump(const Duration(seconds: 60));
+    });
+
+    testWidgets('거부 까닭 글도 남는다', (WidgetTester tester) async {
+      await pumpLazy(tester);
+      await paste(tester, KisPasteField.account, '1234-5678');
+      await jump(tester, 3000);
+      await jump(tester, 0);
+      expect(
+        find.text(SecretLabels.problem(KisPasteProblem.notAccount)),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 60));
+    });
+
+    testWidgets('붙인 것이 없거나 저장해 비웠으면 붙들지 않는다', (WidgetTester tester) async {
+      await pumpLazy(tester);
+      await jump(tester, 3000);
+      expect(handoff.isOnScreen(KisKeySet.paper), false);
+      await jump(tester, 0);
+      await paste(tester, KisPasteField.appKey, _key);
+      await jump(tester, 3000);
+      expect(handoff.isOnScreen(KisKeySet.paper), true);
+      handoff.clearAfterSave(KisKeySet.paper);
+      await tester.pump();
+      await tester.pump();
+      expect(handoff.isOnScreen(KisKeySet.paper), false);
+      await jump(tester, 0);
+      expect(shown(tester, KisPasteField.appKey), SecretLabels.empty);
+      await tester.pump(const Duration(seconds: 60));
+    });
+  });
 }

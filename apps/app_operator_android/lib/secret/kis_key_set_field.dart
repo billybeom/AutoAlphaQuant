@@ -6,6 +6,8 @@
 // 🔴 원칙 3 값 = 이 위젯 상태에만 · [SecretHandoff] 는 위젯을 가리킬 뿐 · 원칙 4 저장 = 검증 동작 뒤(이 위젯은 저장하지 않는다).
 // 🔴 원칙 5 «한 번 더 입력» 칸 0 · 원칙 6 형식 감지 거부(`kisPasteProblem`).
 // 🔴 이 칸이 서 있는 동안 캡처 막기(FLAG_SECURE · `SecureScope`) — 어느 라우트에 끼워도.
+// 🔵 R483(미결 692 ⓑ) — 붙인 것이 있는 동안은 같은 화면 안에서 멀리 스크롤해도 칸을 버리지 않는다(보이는 것만 세우는 목록 =
+//    온보딩 상세). 비우거나(저장 · 취소) 화면을 떠나면 전처럼 지운다.
 
 import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisKeySet;
@@ -95,6 +97,7 @@ class KisKeySetField extends StatefulWidget {
 }
 
 class _KisKeySetFieldState extends State<KisKeySetField>
+    with AutomaticKeepAliveClientMixin
     implements KisDraftSource, KisDraftProgress {
   String? _appKey;
   String? _appSecret;
@@ -131,6 +134,7 @@ class _KisKeySetFieldState extends State<KisKeySetField>
     _account = null;
     _product = null;
     _notes.clear();
+    updateKeepAlive(); // 붙들던 것이 있으면 놓는다.
   }
 
   /// 🆕 R464 — 붙여넣기를 시작했나(거부된 붙여넣기도 센다).
@@ -163,6 +167,9 @@ class _KisKeySetFieldState extends State<KisKeySetField>
     if (!mounted) return;
     setState(_wipe);
   }
+
+  @override
+  bool get wantKeepAlive => started;
 
   Future<void> _paste(KisPasteField field) async {
     String? raw;
@@ -234,14 +241,17 @@ class _KisKeySetFieldState extends State<KisKeySetField>
   }
 
   @override
-  Widget build(BuildContext context) => SecureScope(
-    screen: widget.secure,
-    child: SecretPasteGroup(
-      key: Key('m4-secret-${widget.set.wire}'),
-      rows: <Widget>[
-        for (final KisPasteField f in KisPasteField.values) _row(f),
-      ],
-      guide: SecretLabels.guide,
-    ),
-  );
+  Widget build(BuildContext context) {
+    super.build(context); // 붙들기(위 [wantKeepAlive]).
+    return SecureScope(
+      screen: widget.secure,
+      child: SecretPasteGroup(
+        key: Key('m4-secret-${widget.set.wire}'),
+        rows: <Widget>[
+          for (final KisPasteField f in KisPasteField.values) _row(f),
+        ],
+        guide: SecretLabels.guide,
+      ),
+    );
+  }
 }

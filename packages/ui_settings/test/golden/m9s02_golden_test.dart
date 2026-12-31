@@ -1,4 +1,4 @@
-// test/golden/m9s02_golden_test.dart -- M9 S02 credentials golden (6 names x light/dark = 12 PNG).
+// test/golden/m9s02_golden_test.dart -- M9 S02 credentials golden (7 names x light/dark = 14 PNG).
 //
 // --update-goldens targets this file only:
 //   flutter test --update-goldens test/golden/m9s02_golden_test.dart
@@ -18,6 +18,9 @@ const Size _kM9s02Tall = Size(390, 960);
 /// SIM scenes: the change button (or the open change place) makes the cards taller.
 const Size _kM9s02Sim = Size(390, 1240);
 
+/// Four cards, one of them with an answer.
+const Size _kM9s02Answer = Size(390, 1400);
+
 class _Flow {
   const _Flow({
     required this.name,
@@ -26,6 +29,7 @@ class _Flow {
     required this.head,
     required this.steps,
     this.size = _kM9s02Tall,
+    this.answer,
   });
 
   final String name;
@@ -34,6 +38,9 @@ class _Flow {
   final Key head;
   final Future<void> Function(WidgetTester tester) steps;
   final Size size;
+
+  /// What a pressed button comes back with (null = this scene presses none).
+  final ActionResult? answer;
 }
 
 void main() {
@@ -49,6 +56,14 @@ void main() {
     FixturePaths.m9CredentialsSimSameAccount,
     CredentialListVm.fromJson,
   );
+  final CredentialListVm simPension = singleFixture(
+    FixturePaths.m9CredentialsSimPension,
+    CredentialListVm.fromJson,
+  );
+  final List<ActionResult> results = listFixture(
+    FixturePaths.m9CredentialActionResults,
+    ActionResult.fromJson,
+  ).rows;
   final CredentialListVm advisory = singleFixture(
     FixturePaths.m9CredentialsAdvisory,
     CredentialListVm.fromJson,
@@ -95,6 +110,19 @@ void main() {
         await t.pump();
       },
     ),
+    // R483: the third card was refused — the answer stands under its button.
+    _Flow(
+      name: 'm9s02_answer_in_card',
+      size: _kM9s02Answer,
+      vm: simPension,
+      answer: results[4],
+      bottom: const Key('m9s02-asof'),
+      head: const Key('m9s02-notice'),
+      steps: (WidgetTester t) async {
+        await t.tap(find.byKey(const ValueKey<String>('m9s02-verify-2')));
+        await t.pump();
+      },
+    ),
     _Flow(
       name: 'm9s02_advisory',
       vm: advisory,
@@ -126,7 +154,9 @@ void main() {
               repo: FakeSettingsCredentialsRepository(
                 credentials: (int call) => one(flow.vm),
               ),
-              actions: UnimplementedSettingsActions(),
+              actions: FakeSettingsActions(
+                result: (int call) => Future<ActionResult>.value(flow.answer!),
+              ),
               slots: FakeSettingsSlotRecorder().build,
               opener: RecordingLinkOpener(),
               clock: FixedClock(kGoldenNowUtc),

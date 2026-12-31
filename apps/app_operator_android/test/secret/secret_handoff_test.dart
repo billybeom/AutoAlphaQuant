@@ -1,10 +1,14 @@
 // E11p3d-5b 시크릿 넘김 · 클립보드 정리 · 붙여넣기 판정(설계 13 §8 R115 · 05 §4 6원칙). 값 = 연습 값만(실키 0).
 
+import 'dart:async';
+
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisEnvironment, KisKeySet;
 import 'package:domain_contracts/domain_contracts.dart'
     show OnboardingSlotIds, SettingsSlotIds;
+import 'package:flutter/services.dart' show StringCodec, SystemChannels;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_test/flutter_test.dart';
 
 const String _key = 'PSTESTAPPKEY0000000000001';
@@ -264,6 +268,182 @@ void main() {
         ..pasted(_key)
         ..dispose();
       await tester.pump(const Duration(seconds: 61));
+      expect(writes, isEmpty);
+    });
+  });
+
+  // 🔴 🆕 R483(미결 692 ⓒ) — 안드로이드는 초점이 있는 앱에만 클립보드를 읽혀 주지만, 쓰는 것은 뒤에 있어도 받아 준다.
+  //    앱키를 붙이고 브라우저로 가서 앱 시크릿을 복사한 사람의 다음 값을 «못 읽음 = 비움» 이 지우고 있었다.
+  group('🔴 🆕 R483(692 ⓒ) — 앱이 뒤에 있는 동안은 클립보드를 건드리지 않고 · 돌아오면 다시 본다', () {
+    const String next = 'TESTSECRETVALUEabcdefghijklmnop9876';
+    late String? board;
+    late List<String> writes;
+    late int reads;
+
+    bool front() =>
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+    /// 안드로이드 흉내 — 앞에 있을 때만 읽히고 · 쓰기는 늘 된다.
+    ClipboardJanitor janitor({Future<String?> Function()? read}) =>
+        ClipboardJanitor(
+          read:
+              read ??
+              () async {
+                reads++;
+                return front() ? board : null;
+              },
+          write: (String t) async {
+            writes.add(t);
+            board = t;
+          },
+        );
+
+    /// 진짜 앱처럼 생명주기 채널로 알린다(사이 상태는 Flutter 가 채운다).
+    Future<void> go(WidgetTester tester, AppLifecycleState state) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.lifecycle.name,
+        const StringCodec().encodeMessage(state.toString()),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    /// 앞에 있는 앱에서 시작하고 · 끝나면 앞으로 돌려놓는다(다음 시험이 뒤에서 시작하지 않게).
+    Future<void> begin(WidgetTester tester) async {
+      board = _key;
+      writes = <String>[];
+      reads = 0;
+      await go(tester, AppLifecycleState.resumed);
+      addTearDown(() => go(tester, AppLifecycleState.resumed));
+    }
+
+    for (final AppLifecycleState away in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      testWidgets('${away.name} — 60초가 지나도 다음에 붙일 값이 남는다 · 돌아와도 남는다', (
+        WidgetTester tester,
+      ) async {
+        await begin(tester);
+        janitor().pasted(_key);
+        await go(tester, away);
+        board = next;
+        await tester.pump(const Duration(seconds: 90));
+        expect(writes, isEmpty);
+        expect(board, next);
+        expect(reads, 0);
+        await go(tester, AppLifecycleState.resumed);
+        expect(writes, isEmpty);
+        expect(board, next);
+      });
+
+      testWidgets('${away.name} — 붙인 값이 그대로면 돌아왔을 때 비운다(영영 남지 않는다)', (
+        WidgetTester tester,
+      ) async {
+        await begin(tester);
+        janitor().pasted(_key);
+        await go(tester, away);
+        await tester.pump(const Duration(seconds: 90));
+        expect(writes, isEmpty);
+        await go(tester, AppLifecycleState.resumed);
+        expect(writes, <String>['']);
+        expect(board, '');
+        // 한 번만 — 다시 나갔다 와도 그대로.
+        await go(tester, away);
+        board = next;
+        await go(tester, AppLifecycleState.resumed);
+        expect(writes, <String>['']);
+        expect(board, next);
+      });
+    }
+
+    testWidgets('60초 안에 돌아오면 = 전처럼 60초에 본다', (WidgetTester tester) async {
+      await begin(tester);
+      janitor().pasted(_key);
+      await go(tester, AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 30));
+      await go(tester, AppLifecycleState.resumed);
+      expect(writes, isEmpty);
+      expect(reads, 0);
+      await tester.pump(const Duration(seconds: 31));
+      expect(writes, <String>['']);
+    });
+
+    testWidgets('앞에 있는데 못 읽으면 = 전처럼 비운다(안전 쪽)', (WidgetTester tester) async {
+      await begin(tester);
+      board = null;
+      janitor().pasted(_key);
+      await tester.pump(const Duration(seconds: 61));
+      expect(writes, <String>['']);
+    });
+
+    testWidgets('읽는 사이에 뒤로 갔으면 그 답을 믿지 않는다 · 돌아와서 다시 본다', (
+      WidgetTester tester,
+    ) async {
+      await begin(tester);
+      final List<Completer<String?>> asks = <Completer<String?>>[];
+      janitor(
+        read: () {
+          asks.add(Completer<String?>());
+          return asks.last.future;
+        },
+      ).pasted(_key);
+      await tester.pump(const Duration(seconds: 61));
+      expect(asks, hasLength(1));
+      await go(tester, AppLifecycleState.inactive);
+      asks[0].complete(null);
+      await tester.pump();
+      expect(writes, isEmpty);
+      await go(tester, AppLifecycleState.resumed);
+      expect(asks, hasLength(2));
+      asks[1].complete(_key);
+      await tester.pump();
+      expect(writes, <String>['']);
+    });
+
+    testWidgets('읽는 사이에 새로 붙였으면 새 값의 60초가 맡는다', (WidgetTester tester) async {
+      await begin(tester);
+      final List<Completer<String?>> asks = <Completer<String?>>[];
+      final ClipboardJanitor j = janitor(
+        read: () {
+          asks.add(Completer<String?>());
+          return asks.last.future;
+        },
+      )..pasted(_key);
+      await tester.pump(const Duration(seconds: 61));
+      j.pasted(next);
+      asks[0].complete(null);
+      await tester.pump(const Duration(seconds: 59));
+      expect(writes, isEmpty);
+      await tester.pump(const Duration(seconds: 2));
+      asks[1].complete(next);
+      await tester.pump();
+      expect(writes, <String>['']);
+    });
+
+    testWidgets('미룬 뒤 새로 붙이면 = 새 값의 60초로 · 멈추면 = 돌아와도 건드리지 않는다', (
+      WidgetTester tester,
+    ) async {
+      await begin(tester);
+      final ClipboardJanitor j = janitor()..pasted(_key);
+      await go(tester, AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 61));
+      j.pasted(next);
+      board = next;
+      await go(tester, AppLifecycleState.resumed);
+      expect(writes, isEmpty);
+      expect(reads, 0);
+      await tester.pump(const Duration(seconds: 61));
+      expect(writes, <String>['']);
+
+      writes.clear();
+      board = _key;
+      j.pasted(_key);
+      await go(tester, AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 61));
+      j.dispose();
+      await go(tester, AppLifecycleState.resumed);
       expect(writes, isEmpty);
     });
   });
