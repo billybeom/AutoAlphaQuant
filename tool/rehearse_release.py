@@ -386,11 +386,15 @@ def main() -> int:
 
     if all(j.ok for j in done):
         todo: list[Job] = []
+        if want("suites"):
+            todo.append(Job("suite-app", "", {}, want=1000))  # 가장 길다(한 시간 남짓) — 맨 뒤에 두면 다른 줄이 놀며 기다린다
         if want("year"):
             todo += [
                 Job(f"year-{i + 1}", YEAR, {"AAQ_SIM_FULL_YEAR": "1"}, ["--plain-name", f"한 해 전체 {y}"])
                 for i, y in enumerate(YEARS)
             ]
+        if want("suites"):
+            todo += [Job(f"suite-{p.split('/')[1]}", "", {}, want=100, cwd=p, dart=True) for p in SUITES]
         if want("cases"):
             todo.append(Job("cases", jan, {"AAQ_JAN_CASES": "all"}, lines=CASES))
         if want("faults"):
@@ -406,11 +410,6 @@ def main() -> int:
             todo += [
                 Job(f"seeds-{i + 1}", jan, {"AAQ_JAN_SEEDS": c}, lines=len(seeds_of(c)))
                 for i, c in enumerate(chunks(a.jan_seeds, 60))
-            ]
-        if want("suites"):
-            todo += [
-                *(Job(f"suite-{p.split('/')[1]}", "", {}, want=100, cwd=p, dart=True) for p in SUITES),
-                Job("suite-app", "", {}, want=1000),
             ]
         line: queue.Queue[Job] = queue.Queue()
         for job in todo:
