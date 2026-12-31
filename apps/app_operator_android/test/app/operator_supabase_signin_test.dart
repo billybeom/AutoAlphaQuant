@@ -81,8 +81,10 @@ void main() {
   late Completer<void>? hold;
   late SupabaseAuth auth;
   late OperatorSettingsActions acts;
+  late bool settled;
 
   setUp(() {
+    settled = false;
     vault = MemorySecretVault(<String, String>{
       'supabase.project_url': _url,
       'supabase.publishable_key': _pub,
@@ -116,6 +118,7 @@ void main() {
       clock: FakeClock(DateTime.utc(2026, 12, 8)),
       sim: files.sim,
       supabaseAuth: auth,
+      settled: () => settled,
     );
   });
   tearDown(() => files.close());
@@ -327,6 +330,112 @@ void main() {
       expect(requests, hasLength(1));
       expect(requests.where(_isSettings), isEmpty);
     });
+  });
+
+  // 🆕 R491(미결 743) — 처음 설정이 끝난 폰이 «연결»에서 다시 로그인한다.
+  group('🔴 R491 다시 로그인(처음 설정이 끝난 폰)', () {
+    void had(StepState st, {String? code}) => SqliteOnboardingProgressStore(
+      files.sim,
+      clock: FakeClock(DateTime.utc(2026, 12, 1)),
+    ).record('o_07', st, failureReasonCode: code);
+
+    ({StepState state, DateTime at, String? code}) last() {
+      final r = SqliteOnboardingProgressStore(
+        files.sim,
+        clock: FakeClock(DateTime.utc(2026, 12, 8)),
+      ).lastRecord('o_07')!;
+      return (
+        state: r.state,
+        at: r.updatedAtUtc.toUtc(),
+        code: r.failureReasonCode,
+      );
+    }
+
+    setUp(() => settled = true);
+
+    for (final StepState before in <StepState>[
+      StepState.verified,
+      StepState.inProgress,
+      StepState.failed,
+    ]) {
+      test(
+        '통과 = VERIFIED 를 지금 시각으로 다시 적음 · SQL 이 남았다고 하지 않음(앞 상태 ${before.name})',
+        () async {
+          had(before);
+          final ActionResult r = await run();
+          expect(
+            (r.level, r.headline, r.reasonCode),
+            (UiLevel.ok, '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인이 적용됩니다.', null),
+          );
+          expect(vault.peek('supabase.refresh_token'), isNotNull);
+          expect(last(), (
+            state: StepState.verified,
+            at: DateTime.utc(2026, 12, 8),
+            code: null,
+          ));
+        },
+      );
+    }
+
+    test('공개 가입이 열림 = 막힘 글자 그대로 · 확인 시각을 새로 적지 않음 · 로그인은 저장됨', () async {
+      had(StepState.verified);
+      respond = (http.Request r) async =>
+          _isSettings(r) ? _settings(false) : _tokens();
+      expect((await run()).reasonCode, 'SUPABASE_SIGNUP_OPEN');
+      expect(last().at, DateTime.utc(2026, 12, 1));
+      expect(vault.peek('supabase.refresh_token'), isNotNull);
+    });
+
+    test('🔴 서버가 공개 키를 거절 = o_07 FAILED(주소 · 공개 키 칸으로 바뀌게) · 코드', () async {
+      had(StepState.verified);
+      respond = (_) async => http.Response('{}', 401);
+      final ActionResult r = await run();
+      expect(
+        (r.reasonCode, r.level),
+        ('SUPABASE_UNAUTHORIZED', UiLevel.blocked),
+      );
+      expect(last(), (
+        state: StepState.failed,
+        at: DateTime.utc(2026, 12, 8),
+        code: 'SUPABASE_UNAUTHORIZED',
+      ));
+    });
+
+    test(
+      '🔴 연결 값이 이 폰에 없음 = 오류로 터지지 않고 그 값을 넣으라고 말한다 · FAILED · 망 0',
+      () async {
+        had(StepState.verified);
+        await vault.delete(SupabaseSecretIds.projectUrl);
+        final ActionResult r = await run();
+        expect(
+          (r.reasonCode, r.level),
+          ('SUPABASE_NOT_CONFIGURED', UiLevel.blocked),
+        );
+        expect(r.headline, contains('프로젝트 주소와 키를 먼저 붙여 넣으세요'));
+        expect(last().state, StepState.failed);
+        expect(requests, isEmpty);
+      },
+    );
+
+    for (final (String name, int? code) in <(String, int?)>[
+      ('비밀번호 틀림', 400),
+      ('과속', 429),
+      ('서버', 503),
+      ('망', null),
+    ]) {
+      test('$name = 진척 그대로(로그인 칸에서 다시 한다)', () async {
+        had(StepState.verified);
+        respond = (_) async => code == null
+            ? throw http.ClientException('끊김')
+            : http.Response('{}', code);
+        expect((await run()).level, isNot(UiLevel.ok));
+        expect(last(), (
+          state: StepState.verified,
+          at: DateTime.utc(2026, 12, 1),
+          code: null,
+        ));
+      });
+    }
   });
 
   test('args 더 = ArgumentError · Auth 없음 = 구현 없음', () async {

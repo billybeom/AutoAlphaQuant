@@ -146,16 +146,17 @@ const Set<String> kX1HandedOverTables = <String>{
   'migration_step',
 };
 
-/// 🔴 첫 실행 판정 — 온보딩이 끝났나 = 모의 `onboarding_choice.committed_at` ∨ 🆕 미결 325 ⓑ(R346) [operatorX1HandedOver] ·
-/// 같은 연결로 바뀔 때마다(모의 · 실전 · 같은 값 = 한 번) · 🆕 X1 받기가 끝나면 실전 원장을 다시 찾는다(그 전엔 없던 파일).
+/// 🔴 첫 실행 판정 — 온보딩이 끝났나 = 모의 `onboarding_choice.committed_at` ∨ 🆕 미결 325 ⓑ(R346) [operatorX1HandedOver].
+/// 🆕 R491(미결 743) — «연결»에서 다시 여는 단계 화면 · 동작도 이 판정을 쓴다.
+bool operatorOnboardingDone(OperatorRuntime rt) =>
+    (SqliteOnboardingStore(rt.files.sim, clock: rt.clock).choice()?.committed ??
+        false) ||
+    operatorX1HandedOver(rt);
+
+/// [operatorOnboardingDone] 을 같은 연결로 바뀔 때마다(모의 · 실전 · 같은 값 = 한 번) · 🆕 X1 받기가 끝나면 실전 원장을 다시
+/// 찾는다(그 전엔 없던 파일).
 Stream<bool> watchOnboardingDone(OperatorRuntime rt) {
-  bool read() =>
-      (SqliteOnboardingStore(
-            rt.files.sim,
-            clock: rt.clock,
-          ).choice()?.committed ??
-          false) ||
-      operatorX1HandedOver(rt);
+  bool read() => operatorOnboardingDone(rt);
   final Listenable? reload = rt.x1PlanReceive?.received;
   late final StreamController<bool> out;
   StreamSubscription<bool>? sim;
@@ -446,12 +447,19 @@ class OperatorOnboardingRepository implements OnboardingRepository {
   @override
   Stream<OnboardingStepDetailVm> watchStep(String stepId) =>
       _live<OnboardingStepDetailVm>(
-        () => onboardingStepDetailVmOf(
-          stepId: stepId,
-          mode: _choice()?.operatingMode,
-          facts: _facts(),
-          nowUtc: _rt.clock.nowUtc(),
-        ),
+        () {
+          // 🆕 R491(미결 743) — «연결»에서 연 단계 화면. X1 로 넘겨받은 새 폰에는 처음 설정의 고름이 없다 → 지금 방식을 쓴다.
+          final bool settled = operatorOnboardingDone(_rt);
+          return onboardingStepDetailVmOf(
+            stepId: stepId,
+            mode:
+                _choice()?.operatingMode ??
+                (settled ? _rt.view.value?.flags.operatingMode : null),
+            facts: _facts(),
+            nowUtc: _rt.clock.nowUtc(),
+            settled: settled,
+          );
+        },
         trip: true,
         // 🆕 R306 — o_11 = 여는 것이 시작이다(주기 · 표 변경으로는 다시 시작하지 않는다 — 실패를 말한 화면이 스스로 다시 재지 않게).
         onOpen: stepId == kSurvivalProbeStepId

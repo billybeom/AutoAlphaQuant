@@ -58,8 +58,10 @@ void main() {
   late int refreshed;
   late Completer<void>? hold;
   late OperatorSettingsActions acts;
+  late bool settled;
 
   setUp(() {
+    settled = false;
     vault = MemorySecretVault();
     handoff = SecretHandoff();
     draft = _Draft(_url, _pub);
@@ -96,6 +98,7 @@ void main() {
         refreshed++;
         return true;
       },
+      settled: () => settled,
     );
   });
   tearDown(() => files.close());
@@ -198,6 +201,26 @@ void main() {
     expect(refreshed, 1);
     expect(vault.peek('supabase.project_url'), _url);
   });
+
+  // 🆕 R491(미결 743) — 처음 설정이 끝난 폰: 거절된 연결 값을 다시 넣으면 같은 화면의 로그인으로 이어진다.
+  test(
+    '🔴 R491 끝난 폰의 다시 연결 = 진행 중(로그인 칸) · «이어서 로그인하세요» · SQL 을 말하지 않음',
+    () async {
+      settled = true;
+      SqliteOnboardingProgressStore(
+        files.sim,
+        clock: FakeClock(DateTime.utc(2026, 12, 8)),
+      ).record(
+        'o_07',
+        StepState.failed,
+        failureReasonCode: 'SUPABASE_UNAUTHORIZED',
+      );
+      final ActionResult r = await run();
+      expect((r.level, r.headline), (UiLevel.ok, '서버 시각을 확인했습니다. 이어서 로그인하세요.'));
+      expect(o07(), StepState.inProgress);
+      expect(vault.peek('supabase.publishable_key'), _pub);
+    },
+  );
 
   test('두 번 누름 = 한 번 잰다 · 같은 결과 · 끝나면 다시 잴 수 있다', () async {
     hold = Completer<void>();

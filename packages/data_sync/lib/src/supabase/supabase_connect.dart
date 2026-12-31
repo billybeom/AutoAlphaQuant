@@ -207,3 +207,40 @@ SupabaseConnectOutcome supabaseSignInOutcome(SupabaseAuthFailure f) {
     ),
   };
 }
+
+// ── 🆕 R491(01 §8 미결 743) — 처음 설정이 끝난 폰의 «다시 로그인» 결과 ──────────────────────────────────────
+// 🔴 그 화면은 로그인 칸부터 선다 → 처음 설정에서는 나올 수 없던 둘(`notConfigured` · `badConfig`)이 나온다.
+// 🔴 SQL 은 처음 설정에서 이미 끝났다 — «SQL 단계가 남았습니다»라고 하지 않는다.
+
+/// 다시 연결 통과(다음 = 같은 화면의 로그인 칸).
+const SupabaseConnectOutcome kSupabaseReconnectOk = (
+  level: UiLevel.ok,
+  headline: '서버 시각을 확인했습니다. 이어서 로그인하세요.',
+  reasonCode: null,
+  retryable: false,
+);
+
+/// 다시 로그인 통과(도는 엔진과 같은 [SupabaseAuth] 가 새 세션을 쥔다).
+const SupabaseConnectOutcome kSupabaseReloginOk = (
+  level: UiLevel.ok,
+  headline: '다시 로그인했습니다. 앱을 다시 켜지 않아도 새 로그인이 적용됩니다.',
+  reasonCode: null,
+  retryable: false,
+);
+
+/// 이 실패는 연결 값(주소 · 공개 키)부터 다시 넣어야 하나 — 비밀번호 틀림 · 과속 · 망 · 서버 = 아니다(로그인 칸에서 다시 한다).
+bool supabaseConnectionRejected(SupabaseAuthFailure f) =>
+    f == SupabaseAuthFailure.notConfigured ||
+    f == SupabaseAuthFailure.badConfig ||
+    f == SupabaseAuthFailure.unauthorized;
+
+/// 다시 로그인 실패 → 결과(같은 코드 = 처음 로그인과 같은 글자).
+SupabaseConnectOutcome supabaseReloginOutcome(SupabaseAuthFailure f) =>
+    f == SupabaseAuthFailure.notConfigured || f == SupabaseAuthFailure.badConfig
+    ? (
+        level: UiLevel.blocked,
+        headline: '이 폰에 저장된 연결 정보가 없거나 맞지 않습니다. 프로젝트 주소와 키를 먼저 붙여 넣으세요.',
+        reasonCode: f.wire,
+        retryable: false,
+      )
+    : supabaseSignInOutcome(f);

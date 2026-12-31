@@ -183,7 +183,11 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
   }
 
   /// 🆕 R423(미결 551) — 온보딩 연결 단계 [step] 의 마지막 확인 기록 + 이 폰의 저장 여부.
-  LinkCheckFacts _link(String step, {required bool stored}) {
+  LinkCheckFacts _link(
+    String step, {
+    required bool stored,
+    bool signedOut = false,
+  }) {
     final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
       _rt.files.sim,
       clock: _rt.clock,
@@ -191,6 +195,7 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     final OnboardingProgressRecord? last = store.lastRecord(step);
     return LinkCheckFacts(
       stored: stored,
+      signedOut: signedOut,
       lastState: last?.state,
       lastAtUtc: last?.updatedAtUtc,
       lastFailureCode: last?.failureReasonCode,
@@ -217,6 +222,13 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     final (HealthchecksReach reach, List<RemoteCheck> checks) = await _reach(
       now,
     );
+    // 🆕 R491(미결 743) — 연결 값은 있는데 로그인만 없음(비밀번호 변경 · 로그아웃 뒤) = 할 일이 다르다.
+    final bool linked = await _stored(<SecretId>[
+      SupabaseSecretIds.projectUrl,
+      SupabaseSecretIds.publishableKey,
+    ]);
+    final bool signedIn =
+        linked && await _stored(<SecretId>[SupabaseSecretIds.refreshToken]);
     return connectionsVmOf(
       ConnectionsFacts(
         runMode: run,
@@ -227,11 +239,8 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
             : const <LiveCredentialFacts>[],
         supabase: _link(
           'o_07',
-          stored: await _stored(<SecretId>[
-            SupabaseSecretIds.projectUrl,
-            SupabaseSecretIds.publishableKey,
-            SupabaseSecretIds.refreshToken,
-          ]),
+          stored: signedIn,
+          signedOut: linked && !signedIn,
         ),
         github: _link(
           'o_08',

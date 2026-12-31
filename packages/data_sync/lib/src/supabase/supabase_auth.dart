@@ -378,6 +378,7 @@ class SupabaseAuth {
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<SupabaseAuthResult> _refresh() async {
+    final _Session? before = _session;
     SupabaseAuthFailure? cfgFail;
     final (Uri, String)? cfg = await _config((SupabaseAuthFailure f) {
       cfgFail = f;
@@ -406,7 +407,10 @@ class SupabaseAuth {
         r.statusCode,
         on400: SupabaseAuthFailure.sessionLost,
       );
-      if (f == SupabaseAuthFailure.sessionLost) await _forget();
+      // 🆕 R491(미결 743) — 🔴 응답을 기다리는 사이 사람이 다시 로그인했으면 지우지 않는다(거절된 것은 옛 토큰이다).
+      if (f == SupabaseAuthFailure.sessionLost && identical(_session, before)) {
+        await _forget();
+      }
       return SupabaseAuthResult.failed(f, statusCode: r.statusCode);
     }
     final (_Session, String)? p = _parse(r);

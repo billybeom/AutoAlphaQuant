@@ -86,11 +86,11 @@ abstract final class DevicePairingTexts {
 
   /// 공용 — 연결 값.
   static String notConfigured(String what) =>
-      'Supabase 연결 정보가 없거나 맞지 않아 $what. 처음 설정의 Supabase 연결을 먼저 마치세요.';
+      'Supabase 연결 정보가 없거나 맞지 않아 $what. 더보기의 «연결»에서 Supabase를 다시 연결하세요.';
 
   /// 공용 — 로그인.
   static String notSignedIn(String what) =>
-      'Supabase에서 로그아웃되어 $what. 설정에서 다시 로그인하세요.';
+      'Supabase에서 로그아웃되어 $what. 더보기의 «연결»에서 다시 로그인하세요.';
 
   /// 공용 — 리스를 쥔 적 없음.
   static String noLease(String what) =>
