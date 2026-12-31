@@ -42,10 +42,10 @@ abstract final class OpsHomePendingText {
   /// 자동 매매 — 신호 일치(섀도 · 신호 원천 없음).
   static const String signalMatch = '신호 일치 판정 보류';
 
-  /// 투자 안내 — 안내 대비 기록(X7 기록 원천 없음).
+  /// 투자 안내 — 안내 대비 기록(안내가 난 적이 없음 · 🔴 실계좌 안내 = 안내 원천 없음).
   static const String adviceRecord = '안내 기록 판정 보류';
 
-  /// 투자 안내 — 오늘 기록 수(X7 수기 기록 원천 없음).
+  /// 투자 안내 — 오늘 기록 수를 모름(실계좌 안내 = 기록 원천 없음).
   static const String todayRecords = '오늘 기록 판정 보류';
 
   /// 규칙 준수 연속(끊김 사건 정의 없음).
@@ -68,6 +68,8 @@ class OpsHomeFacts {
     required this.discretion,
     required this.lastActivityUtc,
     this.resumeLine,
+    this.recordsToday,
+    this.advice,
   });
 
   /// 운영 방식(자동 매매 / 투자 안내 — 문장 갈래).
@@ -87,6 +89,12 @@ class OpsHomeFacts {
 
   /// X2 한 줄(실행 기록 없음 = null).
   final LinkAction? resumeLine;
+
+  /// 🆕 R493 — 투자 안내 모의에서 오늘(KST) 적은 매매 기록 수(원천 없음 = null).
+  final int? recordsToday;
+
+  /// 🆕 R493 — 지금까지 난 안내 수와 그 가운데 끝까지 적은 수(원천 없음 = null).
+  final ({int issued, int filled})? advice;
 }
 
 /// 달력일 D-day(K23) — [fromDay] → [toDay](둘 다 `YYYY-MM-DD`) · 같은 날 = «D-day».
@@ -205,11 +213,18 @@ OpsDailySummary opsDailySummaryOf(
     ),
     todayOrdersText: auto
         ? '오늘 주문 ${f.ordersToday}건'
-        : OpsHomePendingText.todayRecords,
+        : switch (f.recordsToday) {
+            final int n => '오늘 기록 $n건',
+            null => OpsHomePendingText.todayRecords,
+          },
     todayErrorsText: '오늘 오류 ${f.failedJobsToday}건',
     signalMatchText: auto
         ? OpsHomePendingText.signalMatch
-        : OpsHomePendingText.adviceRecord,
+        : switch (f.advice) {
+            (:final int issued, :final int filled) when issued > 0 =>
+              '안내 $issued건 중 $filled건 기록',
+            _ => OpsHomePendingText.adviceRecord,
+          },
     streakText: OpsHomePendingText.streak,
     discretionBudgetText: discretionBudgetText(f.discretion),
     nextRebalanceDDayText: rebalance?.dDayText ?? kOpsHomeNoRebalanceText,

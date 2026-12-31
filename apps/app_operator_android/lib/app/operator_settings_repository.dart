@@ -51,6 +51,7 @@ import 'package:core_engine/core_engine.dart'
         judgeLiveObservation,
         judgeSimTrial,
         kDeviceGoldenSuite,
+        ledgerCheckModeOf,
         monthlyContributionVmOf,
         operationsVmOf,
         runbookLinkOf,
@@ -663,7 +664,13 @@ class OperatorSettingsRepository implements SettingsRepository {
         board: LedgerDiagnosticsSource(
           db,
           clock: _rt.clock,
-          operatingMode: () => (_rt.view.value ?? v).flags.operatingMode,
+          operatingMode: () {
+            final OperatorView now = _rt.view.value ?? v;
+            return ledgerCheckModeOf(
+              now.flags.runMode,
+              now.flags.operatingMode,
+            );
+          },
         ).diagnostics(),
         lastIntegrityOkUtc: ok == null
             ? null

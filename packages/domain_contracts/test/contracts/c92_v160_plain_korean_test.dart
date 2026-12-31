@@ -77,7 +77,8 @@ void main() {
         (OperatingModeOption o) => o.mode == OperatingMode.advisory,
       );
       expect(advisory.prepLine, isNot(contains('잔고 읽기')));
-      expect(vm.recordGapNotice, contains('아직 모의투자를 시작할 수 없습니다'));
+      // 🆕 R493 — 투자 안내로도 모의투자를 시작한다: 못 한다는 끝 문장이 없다.
+      expect(vm.recordGapNotice, isNot(contains('시작할 수 없습니다')));
       // 두 수의 차이(2.75%p)는 같은 기준(백테스트 · 세금 전)의 두 수 옆에 선다.
       for (final String n in <String>['11.13%', '8.38%', '2.75%p', '세금 전']) {
         expect(vm.honestyText, contains(n));

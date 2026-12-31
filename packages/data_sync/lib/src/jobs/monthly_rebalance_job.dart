@@ -28,6 +28,7 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/advice_sql.dart' show kFillOwnerJoinSql, strandedReservedSql;
 import '../local/deposit_ledger.dart';
 import '../local/monthly_report_source.dart'
     show ledgerCloseTextsOf, ledgerExposureTallyOf;
@@ -299,7 +300,7 @@ bool planTargetInterrupted(
     .where(_retriesRejectedPlanTarget)
     .any(
       (OrderTarget t) => db.select(
-        "SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND status = 'RESERVED' LIMIT 1",
+        "SELECT 1 FROM order_intents WHERE $_planTargetIntentSql AND ${strandedReservedSql('order_intents')} LIMIT 1",
         <Object?>[t.logicalDecisionId, t.symbol, t.side.wire],
       ).isNotEmpty,
     );
@@ -622,8 +623,7 @@ class MonthlyRebalanceJob {
     try {
       for (final Row r in _db.select(
         'SELECT i.symbol AS fill_symbol, $kLedgerFillColumnsSql FROM executions e '
-        'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
-        'JOIN order_intents i ON i.intent_id = b.intent_id '
+        '$kFillOwnerJoinSql '
         "WHERE i.market = 'KR' AND i.account = ? AND i.symbol IN ($marks) ORDER BY e.rowid",
         <Object?>[s.taxableAccountAlias, ...symbols],
       )) {

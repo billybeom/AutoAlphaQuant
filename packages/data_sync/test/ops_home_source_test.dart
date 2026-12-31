@@ -189,12 +189,14 @@ void main() {
     expect(s.today().upcoming, r.rows.take(3).toList());
   });
 
-  test('감시 표 = 주문 · 잡 · 재량 · 재개 대기 작업', () {
+  test('감시 표 = 주문 · 잡 · 재량 · 재개 대기 작업 · 안내 · 기록', () {
     expect(SqliteOpsHomeSource.watchedTables, <String>{
       'order_intents',
       'job_run',
       'discretion_adjustment',
       'planned_work',
+      'advice',
+      'executions',
     });
   });
 }

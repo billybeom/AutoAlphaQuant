@@ -44,13 +44,14 @@ import 'package:core_engine/core_engine.dart'
         SecretId,
         SecretVault,
         WatchdogRemote,
-        watchdogCheckPrefix,
         annualReviewIndexVmOf,
         backupVmOf,
         connectionsVmOf,
         deviceAccessVmOf,
         deviceRiskVmOf,
-        kstDateText;
+        kstDateText,
+        ledgerCheckModeOf,
+        watchdogCheckPrefix;
 import 'package:data_sync/data_sync.dart'
     show
         GithubArchiveRemote,
@@ -386,7 +387,10 @@ class OperatorOpsStatusRepository implements OpsStatusRepository {
     return LedgerDiagnosticsSource(
       v.db,
       clock: _rt.clock,
-      operatingMode: () => (_rt.view.value ?? v).flags.operatingMode,
+      operatingMode: () {
+        final OperatorView now = _rt.view.value ?? v;
+        return ledgerCheckModeOf(now.flags.runMode, now.flags.operatingMode);
+      },
     ).watchDiagnostics();
   }
 

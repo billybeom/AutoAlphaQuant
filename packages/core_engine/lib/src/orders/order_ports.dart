@@ -335,3 +335,22 @@ abstract interface class AdviceSink {
   /// 커밋된 의도를 안내로 넘긴다.
   Future<void> publish(IntentRow row);
 }
+
+/// 🆕 R493 — 안내 장부(주문 잡이 본다): 안내가 바꿀 돈 · 기한이 지난 것 정리 · 오늘까지인데 아직 적지 않은 것.
+abstract interface class AdviceBook implements AdviceSink {
+  /// 그 계좌에서 아직 따르지 않은 안내가 바꿀 돈(원 — `AdvisedCash` 설명). [costRate] = 비용률.
+  double openCashEffect(
+    String account,
+    List<OrderIntentDraft> issuing, {
+    required double costRate,
+  });
+
+  /// 아직 따르지 않은 파는 안내의 남은 수량(종목 → 주 수 · 계좌를 가리지 않는다) — 한도를 잴 때 판 것으로 친다(`LimitInputs.afterSelling`).
+  Map<String, int> openSells();
+
+  /// 기한이 지난 열린 안내를 만료로 적는다 — 적은 수.
+  int lapse();
+
+  /// [day] 까지인데 아직 다 적지 않은 안내의 수.
+  int dueOn(TradeDate day);
+}

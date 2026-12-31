@@ -15,6 +15,7 @@ import 'package:domain_contracts/domain_contracts.dart'
     show Clock, OrderSide, TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'advice_sql.dart' show kFillOwnerJoinSql;
 import 'fill_sign_sql.dart' show signedFillSql;
 
 /// 봉 공백 자료 이름.
@@ -127,8 +128,7 @@ class SqliteSimLedgerView implements SimLedgerView {
       'SELECT i.side, ${signedFillSql('e', 'quantity')} AS quantity, e.price, '
       '${signedFillSql('e', 'commission')} AS commission, '
       '${signedFillSql('e', 'tax')} AS tax FROM executions e '
-      'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
-      'JOIN order_intents i ON i.intent_id = b.intent_id '
+      '$kFillOwnerJoinSql '
       'WHERE i.account = ? ORDER BY e.execution_id',
       <Object?>[account],
     ))

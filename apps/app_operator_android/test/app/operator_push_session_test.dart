@@ -52,6 +52,7 @@ void main() {
 
   late FakeClock clock;
   late LedgerFiles files;
+  late OperatorRuntime rt;
   late ProviderContainer c;
   late OperatorSelfReport sr;
   late OperatorReadModelRepos push;
@@ -60,7 +61,7 @@ void main() {
     final DateTime now = kst(2026, 8, 31, 18, 10);
     clock = FakeClock(now);
     files = openFiles(tempLedgerDir(), clock);
-    final OperatorRuntime rt = OperatorRuntime(
+    rt = OperatorRuntime(
       files: files,
       clock: clock,
       deviceId: 'dev-op-1',
@@ -82,7 +83,7 @@ void main() {
         configHash: 'cfg_test',
       ),
     );
-    // 자동으로 모의 개시(현금 1천만 원)한 뒤 «안내만 받기»로 바꾼 폰(실사 세션은 그 모드에서만 열린다) —
+    // 자동으로 모의 개시(현금 1천만 원)한 뒤 «안내만 받기»로 바꾼 폰(실사 세션은 실계좌 안내에서만 열린다 → 여는 순간만 그 화면 상태) —
     // 보유 하나(133690 245주 · 종가 10,000원) + 그 주문.
     final String hash = SqliteConfigVersionStore(
       files.sim,
@@ -165,7 +166,20 @@ void main() {
     expect(allocation.toString(), isNot(contains(_hidden)));
     expect(timeline.rows.single.quantityText, '245주');
 
+    final OperatorView sim = rt.view.value!;
+    rt.view.value = OperatorView(
+      db: sim.db,
+      flags: FeatureFlags(
+        satelliteEnabled: false,
+        webViewerEnabled: false,
+        calendarEnabled: false,
+        runMode: RunMode.live,
+        operatingMode: OperatingMode.advisory,
+        configHash: sim.flags.configHash,
+      ),
+    );
     expect(sr.start('a1', aug).level, UiLevel.ok);
+    rt.view.value = sim;
     expect(await push.holdings.watchAllocation().first, allocation);
     expect(await journal(push.journal), timeline);
     // 화면(같은 앱 · 같은 때) = 가림 그대로.

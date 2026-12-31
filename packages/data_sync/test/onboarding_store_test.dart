@@ -222,8 +222,6 @@ void main() {
     test('선행 · 입력 거부 — 아무것도 쓰지 않는다', () {
       final SqliteOnboardingStore s = store();
       expect(declare(s).reasonCode, SimOpeningCodes.choiceMissing);
-      s.selectOperatingMode(OperatingMode.advisory);
-      expect(declare(s).reasonCode, SimOpeningCodes.advisoryNotReady);
       s.selectOperatingMode(OperatingMode.autoTrade);
       expect(declare(s, cash: '0').reasonCode, SimOpeningCodes.notPositive);
       expect(declare(s, cash: '12.5').reasonCode, SimOpeningCodes.notWholeWon);
@@ -383,7 +381,7 @@ void main() {
       nothingCommitted();
     });
 
-    test('선행 거부 — 선택 없음 · 선언 없음 · 투자 안내', () {
+    test('선행 거부 — 선택 없음 · 선언 없음(두 방식 모두)', () {
       final SqliteOnboardingStore s = store();
       expect(
         s.dryRunStart(card: _card).reasonCode,
@@ -398,9 +396,23 @@ void main() {
       s.selectOperatingMode(OperatingMode.advisory);
       expect(
         s.dryRunStart(card: _card).reasonCode,
-        SimOpeningCodes.advisoryNotReady,
+        SimOpeningCodes.notDeclared,
       );
       nothingCommitted();
+    });
+
+    test('🆕 R493 — 투자 안내도 자동 매매와 같은 한 칸(가상 초기금)으로 시작한다 · 시작 글은 첫 안내를 말한다', () {
+      final SqliteOnboardingStore s = store()
+        ..selectOperatingMode(OperatingMode.advisory);
+      expect(declare(s).ok, isTrue);
+      final OnboardingOutcome o = s.dryRunStart(card: _card);
+      expect(o.ok, isTrue, reason: o.headline);
+      expect(o.headline, contains('첫 안내'));
+      expect(o.headline, isNot(contains('첫 주문')));
+      expect(s.choice()!.operatingMode, OperatingMode.advisory);
+      expect(s.choice()!.committed, isTrue);
+      expect(_count(sim, 'mode_transition'), 1);
+      expect(_count(sim, 'strategy_state_current'), 4);
     });
 
     test('🔴 중간 실패 = 전부 되돌림 → DRY_RUN_START_ROLLED_BACK · 고친 뒤 다시 하면 된다', () {

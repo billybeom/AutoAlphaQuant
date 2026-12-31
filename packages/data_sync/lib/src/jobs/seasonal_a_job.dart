@@ -15,6 +15,7 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/advice_sql.dart' show kFillOwnerJoinSql, strandedReservedSql;
 import '../local/fill_sign_sql.dart' show signedFillSql;
 import '../local/job_run_store.dart' show SqliteJobRunLog;
 import '../local/order_ledger.dart' show SqliteOrderLedger, skippedBeforeBroker;
@@ -312,13 +313,14 @@ class SeasonalAJob {
     );
     return !_db
         .select(
-          'SELECT decision_id, status, error_message FROM order_intents WHERE trade_date = ? AND symbol = ?',
+          'SELECT i.decision_id, i.error_message, i.status, ${strandedReservedSql('i')} AS stranded '
+          'FROM order_intents i WHERE i.trade_date = ? AND i.symbol = ?',
           <Object?>[anchor.yyyyMmDd, _aSymbol],
         )
         .any(
           (Row r) =>
               sharesDecision(id, logicalIdOf(r['decision_id'] as String)) &&
-              r['status'] != 'RESERVED' &&
+              r['stranded'] == 0 &&
               !(r['status'] == 'SKIPPED' &&
                   skippedBeforeBroker(r['error_message'] as String?)),
         );
@@ -802,8 +804,7 @@ List<PotCashFlow> potCashFlowsSinceLiquidation(Database db) {
       'SELECT i.strategy_id, i.side, i.decision_id, ${signedFillSql('e', 'quantity')} AS quantity, '
       'e.price, ${signedFillSql('e', 'commission')} AS commission, '
       '${signedFillSql('e', 'tax')} AS tax '
-      'FROM executions e JOIN broker_orders b ON e.broker_order_no = b.broker_order_no '
-      'JOIN order_intents i ON b.intent_id = i.intent_id '
+      'FROM executions e $kFillOwnerJoinSql '
       "WHERE i.trade_date >= ? AND ((i.strategy_id = ? AND i.side = 'SELL' AND (i.decision_id LIKE 'SEAS-A-OUT-%' "
       "OR i.decision_id LIKE '%+SEAS-A-OUT-%')) "
       "OR (i.strategy_id = ? AND i.decision_id NOT LIKE 'POT-LIQ-%')) ORDER BY e.executed_at",

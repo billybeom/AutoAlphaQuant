@@ -347,7 +347,7 @@ class KrOrderJobs {
   final Future<void> Function(Duration) sleep;
 
   /// 안내 모드 받는 쪽.
-  final AdviceSink? advice;
+  final AdviceBook? advice;
 
   /// 🆕 E14a — 리스(NR-1 0 · 6.9 · 설계 13 §8 R71 · 필수).
   final LeaseGate lease;
@@ -637,6 +637,8 @@ class KrOrderJobs {
         await hold(const _LeaseUnread());
       }
     }
+    // 🆕 R493 — 기한이 지난 안내는 새 안내보다 먼저 닫는다.
+    final int lapsed = advice?.lapse() ?? 0;
     final BatchOutcome batch = await runOrderBatch(
       draft.drafts,
       brokers: brokers,
@@ -650,6 +652,12 @@ class KrOrderJobs {
       lease: lease,
       potGate: config.potGate,
       advice: advice,
+      advisedCash: switch (advice) {
+        final AdviceBook a =>
+          (String account, List<OrderIntentDraft> issuing) async =>
+              a.openCashEffect(account, issuing, costRate: config.buyCostRate),
+        null => null,
+      },
       sellWait: config.runMode == RunMode.simInternal
           ? const SellWait.none()
           : SellWait(sleep: sleep),
@@ -672,6 +680,12 @@ class KrOrderJobs {
       ),
       alerts: <String>{
         ...batch.alertCodes,
+        // 🆕 R493 — 오늘 새 안내가 났다(한 회차에 하나로 묶는다 · 끊긴 뒤 다시 돈 회차도 말한다).
+        if (batch.outcomes.any(
+          (ExecutionOutcome o) => o.status == ExecutionStatus.advised,
+        ))
+          AlertCodes.adviceIssued,
+        if (lapsed > 0) AlertCodes.adviceExpired,
         // 🆕 R417(미결 538 · 04 §3-1 ③-5 «배치를 막고 P1») — 계좌를 못 읽었거나 지난 날 주문이 보여 통째로 보류한 계좌가 있다.
         if (batch.held.isNotEmpty) AlertCodes.staleOrdersHeld,
         ...recon.alertCodes,
@@ -714,6 +728,9 @@ class KrOrderJobs {
         }
         // 🆕 E14c2(R74 M4 · M5) — 그날 발주 · 체결이 끝난 뒤 계획 행을 정리(끝남 = DONE · 기한 지남 = EXPIRED).
         final int settled = await plannedWork.settle(today);
+        // 🆕 R493 — 지난 안내를 닫고 · 오늘까지인데 아직 적지 않은 것을 한 번 더 말한다.
+        final int lapsed = advice?.lapse() ?? 0;
+        final int due = advice?.dueOn(today) ?? 0;
         return JobBody<KrOrderCloseReport>(
           KrOrderCloseReport(
             unknowns: unknowns,
@@ -723,6 +740,8 @@ class KrOrderJobs {
           alerts: <String>{
             if (fills.unresolved.isNotEmpty || unknowns.ambiguous.isNotEmpty)
               AlertCodes.orderOutcomeUnknown,
+            if (lapsed > 0) AlertCodes.adviceExpired,
+            if (due > 0) AlertCodes.adviceDueSoon,
           },
           note:
               '체결 ${fills.applied.length}건을 반영했습니다. '

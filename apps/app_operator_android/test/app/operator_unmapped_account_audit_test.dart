@@ -102,7 +102,7 @@ void main() {
         satelliteEnabled: false,
         webViewerEnabled: false,
         calendarEnabled: false,
-        runMode: RunMode.simInternal,
+        runMode: RunMode.live,
         operatingMode: OperatingMode.advisory,
         configHash: 'cfg_test',
       ),

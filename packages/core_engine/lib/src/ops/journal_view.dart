@@ -27,6 +27,7 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        AdviceStatus,
         AppRoutes,
         AsOf,
         AsOfSource,
@@ -418,6 +419,59 @@ abstract final class JournalStepTexts {
   static const String notSent = '주문이 나가지 않았습니다';
 }
 
+/// 🆕 R493 — 투자 안내로 낸 의도의 일지 글자.
+abstract final class JournalAdviceTexts {
+  /// 열린 안내.
+  static const String waiting = '기록 대기';
+
+  /// 일부만 적음.
+  static const String partial = '일부 기록';
+
+  /// 다 적음.
+  static const String recorded = '기록 완료';
+
+  /// 기한이 지남.
+  static const String expired = '유효기한 지남';
+
+  /// 뒤의 안내가 대신함.
+  static const String superseded = '새 안내로 바뀜';
+
+  /// 거둠.
+  static const String revoked = '회수됨';
+
+  /// 단계 이름.
+  static const String stage = '투자 안내';
+
+  /// 단계 설명.
+  static const String stageLine =
+      '앱은 주문을 내지 않았습니다. 안내함에 올린 뒤 직접 매매한 내용을 기록으로 받습니다.';
+
+  /// 적은 횟수 · 수량.
+  static String recordedTimes(int times, int qty) =>
+      '$times번에 걸쳐 $qty주를 기록했습니다';
+
+  /// 남은 수량.
+  static String left(int n) => '남은 $n주는 아직 기록하지 않았습니다';
+
+  /// 따른 매매.
+  static const String followed = '안내를 보고 직접 매매한 거래입니다';
+
+  /// 따르지 않음.
+  static const String notFollowed = '기록한 매매가 없습니다';
+}
+
+/// 🆕 R493 — 의도로 낸 투자 안내의 지금 상태.
+class JournalAdviceFact {
+  /// 만든다.
+  const JournalAdviceFact({required this.status, this.why});
+
+  /// 오늘 기준 상태(유효기한이 지났으면 만료).
+  final AdviceStatus status;
+
+  /// 끝난 까닭(건너뜀 · 만료 · 바뀜 · 열린 안내는 null).
+  final ReasonChip? why;
+}
+
 /// 원장 주문 의도 한 줄(`order_intents` · 브로커 주문 · 체결).
 class JournalIntentFact {
   /// 만든다.
@@ -440,6 +494,7 @@ class JournalIntentFact {
     this.orders = const <JournalOrderFact>[],
     this.fills = const <JournalFillFact>[],
     this.closeUnconfirmed = false,
+    this.advice,
   });
 
   /// 의도 id.
@@ -495,6 +550,9 @@ class JournalIntentFact {
 
   /// 🆕 R425(미결 505) — 마감에서 결과를 못 받아 [asOf] 가 «결과 모름»(`UNKNOWN`)으로 바꿔 읽은 행인가.
   final bool closeUnconfirmed;
+
+  /// 🆕 R493 — 이 의도로 낸 투자 안내(앱이 주문을 내지 않고 사람이 산다 · 안내가 아니면 null). 상태 글자는 [statusWire] 가 아니라 이것을 읽는다.
+  final JournalAdviceFact? advice;
 
   /// 🔴 🆕 R425(미결 505) — [nowUtc] 에 화면이 볼 상태.
   ///
@@ -1126,6 +1184,15 @@ bool _reportPublished(JournalFacts f, TradeDate day) {
       MonthlyReportReadiness.closed;
 }
 
+/// 🆕 R493 — 투자 안내 [adviceId] 를 따라 적은 매매(먼저 적은 것부터 · J-2 의 체결 줄과 같은 글자).
+List<TradeJournalEntry> journalAdviceFillsOf(JournalFacts f, String adviceId) {
+  final _Book b = _Book(f);
+  return <TradeJournalEntry>[
+    for (final (JournalIntentFact i, JournalFillFact x) in b.fillsOf(f.intents))
+      if (x.adviceId == adviceId) b.fillEntry(i, x),
+  ];
+}
+
 /// J-2 거래 상세 — 모르는 결정 = 실패(잠정 규칙 · 01 §8 미결 50 ③).
 DecisionDetailVm decisionDetailVmOf(JournalFacts f, String routeDecisionId) {
   final String decisionId = journalKeyOf(routeDecisionId);
@@ -1168,6 +1235,8 @@ DecisionDetailVm decisionDetailVmOf(JournalFacts f, String routeDecisionId) {
     fills: fills,
     remainingText: partial && ordered > filled
         ? JournalTexts.remaining(ordered - filled)
+        : head.advice?.status == AdviceStatus.partial && ordered > filled
+        ? JournalAdviceTexts.left(ordered - filled)
         : null,
     pendingNoticeText: unknown ? JournalTexts.pendingNotice : null,
     parentLink: b.decisionLink(src?.parentDecisionId, JournalTexts.parentLink),
@@ -1622,8 +1691,8 @@ class _Book {
       status: status,
       statusLabel: _statusLabel(i, status),
       statusTone: _statusTone(status, i),
-      visibility: _visibility(status),
-      visibilityLabel: _visibilityLabel(_visibility(status)),
+      visibility: _visibilityOf(i, status),
+      visibilityLabel: _visibilityLabel(_visibilityOf(i, status)),
       reasons: _reasons(i, src),
       decision: DecisionRef(
         decisionId: i.decisionId,
@@ -1853,6 +1922,64 @@ class _Book {
           ),
       ],
     );
+    if (head.advice case final JournalAdviceFact a) {
+      final bool open =
+          a.status == AdviceStatus.open || a.status == AdviceStatus.partial;
+      return <DecisionChainStep>[
+        signal,
+        intent,
+        DecisionChainStep(
+          stageCode: DecisionChainStageCodes.brokerOrder,
+          stageLabel: JournalAdviceTexts.stage,
+          stateLabel: JournalStepTexts.done,
+          tone: ChipTone.neutral,
+          occurredAtText: at(head.createdAt),
+          detailLines: const <String>[JournalAdviceTexts.stageLine],
+        ),
+        DecisionChainStep(
+          stageCode: DecisionChainStageCodes.execution,
+          stageLabel: JournalStepTexts.execution,
+          stateLabel: _adviceLabel(a, head),
+          tone: _statusTone(_status(head), head),
+          occurredAtText: live.isEmpty ? null : at(live.last.executedAt),
+          detailLines: <String>[
+            if (live.isNotEmpty)
+              JournalAdviceTexts.recordedTimes(live.length, filled),
+            if (open && filled > 0 && ordered > filled)
+              JournalAdviceTexts.left(ordered - filled),
+            if (why != null) why.label,
+          ],
+        ),
+        DecisionChainStep(
+          stageCode: DecisionChainStageCodes.trade,
+          stageLabel: JournalStepTexts.trade,
+          stateLabel: live.isNotEmpty
+              ? JournalStepTexts.done
+              : open
+              ? JournalStepTexts.waiting
+              : JournalStepTexts.notRun,
+          tone: ChipTone.neutral,
+          detailLines: <String>[
+            if (live.isNotEmpty) JournalStepTexts.settledLine,
+          ],
+        ),
+        DecisionChainStep(
+          stageCode: DecisionChainStageCodes.journal,
+          stageLabel: JournalStepTexts.journal,
+          stateLabel: note != null
+              ? JournalStepTexts.written
+              : JournalStepTexts.notTarget,
+          tone: ChipTone.neutral,
+          occurredAtText: note == null ? null : at(note.createdAt),
+          detailLines: <String>[
+            if (note == null)
+              live.isNotEmpty
+                  ? JournalAdviceTexts.followed
+                  : JournalAdviceTexts.notFollowed,
+          ],
+        ),
+      ];
+    }
     final DecisionChainStep order = rejectedBefore
         ? DecisionChainStep(
             stageCode: DecisionChainStageCodes.brokerOrder,
@@ -2064,7 +2191,36 @@ bool _inFlight(Set<String> st) =>
     st.contains('SUBMITTING') ||
     st.contains('SUBMITTED');
 
-JournalStatus _status(JournalIntentFact i) => switch (i.statusWire) {
+// 🆕 R493 — 안내의 상태 → 일지 상태(열린 안내 = 진행 중 축).
+JournalStatus _adviceStatus(JournalAdviceFact a, JournalIntentFact i) =>
+    switch (a.status) {
+      AdviceStatus.filled => JournalStatus.filled,
+      AdviceStatus.open || AdviceStatus.partial => JournalStatus.partial,
+      _ when _filledQty(i) > 0 => JournalStatus.partial,
+      AdviceStatus.skipped => JournalStatus.skipped,
+      AdviceStatus.expired => JournalStatus.expired,
+      AdviceStatus.superseded ||
+      AdviceStatus.revoked => JournalStatus.cancelled,
+    };
+
+String _adviceLabel(JournalAdviceFact a, JournalIntentFact i) =>
+    switch (a.status) {
+      AdviceStatus.filled => JournalAdviceTexts.recorded,
+      AdviceStatus.partial => JournalAdviceTexts.partial,
+      _ when _filledQty(i) > 0 => JournalAdviceTexts.partial,
+      AdviceStatus.open => JournalAdviceTexts.waiting,
+      AdviceStatus.skipped => JournalTexts.skipped,
+      AdviceStatus.expired => JournalAdviceTexts.expired,
+      AdviceStatus.superseded => JournalAdviceTexts.superseded,
+      AdviceStatus.revoked => JournalAdviceTexts.revoked,
+    };
+
+JournalStatus _status(JournalIntentFact i) => switch (i.advice) {
+  final JournalAdviceFact a => _adviceStatus(a, i),
+  null => _orderStatus(i),
+};
+
+JournalStatus _orderStatus(JournalIntentFact i) => switch (i.statusWire) {
   // 🆕 R469 — 다 체결된 주문의 체결을 전부 되돌렸다 = «취소됨»(원장의 의도 상태는 정정해도 그대로다).
   'FILLED' when i.fills.isNotEmpty && _liveFills(i).isEmpty =>
     JournalStatus.reversed,
@@ -2080,8 +2236,9 @@ JournalStatus _status(JournalIntentFact i) => switch (i.statusWire) {
   final String other => throw StateError('모르는 의도 상태: $other'),
 };
 
-String _statusLabel(JournalIntentFact i, JournalStatus s) =>
-    _inFlight(<String>{i.statusWire})
+String _statusLabel(JournalIntentFact i, JournalStatus s) => i.advice != null
+    ? _adviceLabel(i.advice!, i)
+    : _inFlight(<String>{i.statusWire})
     ? JournalTexts.pending
     : switch (s) {
         JournalStatus.filled => JournalTexts.filled,
@@ -2097,7 +2254,9 @@ String _statusLabel(JournalIntentFact i, JournalStatus s) =>
       };
 
 ChipTone _statusTone(JournalStatus s, JournalIntentFact i) =>
-    _inFlight(<String>{i.statusWire})
+    (i.advice == null
+        ? _inFlight(<String>{i.statusWire})
+        : i.advice!.status == AdviceStatus.open)
     ? ChipTone.neutral
     : switch (s) {
         JournalStatus.partial || JournalStatus.unknown => ChipTone.caution,
@@ -2110,6 +2269,16 @@ ChipTone _statusTone(JournalStatus s, JournalIntentFact i) =>
         JournalStatus.reversed ||
         JournalStatus.restated => ChipTone.neutral,
       };
+
+// 🆕 R493 — 안내를 따른 기록은 적는 그때 장부에 든다(기다리는 작업이 없다).
+FillVisibility _visibilityOf(JournalIntentFact i, JournalStatus s) =>
+    i.advice == null
+    ? _visibility(s)
+    : _filledQty(i) > 0 ||
+          !(i.advice!.status == AdviceStatus.open ||
+              i.advice!.status == AdviceStatus.partial)
+    ? FillVisibility.settled
+    : FillVisibility.awaitingConfirm;
 
 FillVisibility _visibility(JournalStatus s) => switch (s) {
   JournalStatus.partial => FillVisibility.pendingBatch,
@@ -2132,6 +2301,7 @@ String _visibilityLabel(FillVisibility v) => switch (v) {
 
 /// 상태가 말하는 사유(거부 · 건너뜀 · 미해소 · 실효) — 있으면 그 칩 하나(표본 꼴).
 ReasonChip? _statusChip(JournalIntentFact i) {
+  if (i.advice case final JournalAdviceFact a) return a.why;
   switch (i.statusWire) {
     case 'UNKNOWN':
       return ReasonChip(

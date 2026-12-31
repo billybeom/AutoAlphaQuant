@@ -31,7 +31,10 @@ class SqliteSeasonalChoice {
   final Clock _clock;
   final SqliteOrderLedger _ledger;
 
-  bool get _advisory => _operatingMode == OperatingMode.advisory;
+  // 🆕 R493 — 모의 안내는 자동 매매 모의와 같이 고를 수 있다(재개 실행기와 같은 갈래).
+  bool get _advisory =>
+      _runMode != RunMode.simInternal &&
+      _operatingMode == OperatingMode.advisory;
 
   /// child 전제(R3 · R4 결과 · simInternal = 자동 충족) — 재개 실행기 R6 과 같은 셈.
   /// 🆕 R446 — 안전 정지 확인과 한 셈(`resumePreconditionsOf`).

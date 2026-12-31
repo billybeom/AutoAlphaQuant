@@ -250,13 +250,23 @@ void main() {
     expect(run1()['finished_at'], isNotNull);
   });
 
-  test('⑥ 안내 모드 = 차단 · 유지(미결 19)', () async {
+  test('⑥ 실계좌 안내 모드 = 차단 · 유지(미결 19)', () async {
+    db.close();
+    open(RunMode.live);
     await lastSuccess('2026-11-11');
     monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
     final ResumeJobReport r = await job(op: OperatingMode.advisory).run(_today);
     expect(r.haltReason, ResumeReasonCodes.advisoryPending);
     expect((r.flagReleased, flag()), (false, true));
     expect(reeval.calls, isEmpty);
+  });
+
+  test('🆕 R493 — 모의 안내 모드 = 모의 자동 매매와 똑같이 다시 판정하고 푼다', () async {
+    await lastSuccess('2026-11-11');
+    monthlyPlan('MONTH-END-2026-10-30', '2026-11-27');
+    final ResumeJobReport r = await job(op: OperatingMode.advisory).run(_today);
+    expect((r.haltReason, r.flagReleased, flag()), (null, true, false));
+    expect(reeval.calls, isNotEmpty);
   });
 
   test('⑦ 재판정 실패 = 항목 그대로 · 플래그 유지 · 실패 수 · 머리말 꼬리', () async {
@@ -488,7 +498,9 @@ void main() {
       expect(cards(), <String>[entry]);
     });
 
-    test('청산 · 막히지 않은 진입 · 안내 모드 = 쉬지 않은 날에 회차를 열지 않는다', () async {
+    test('청산 · 막히지 않은 진입 · 실계좌 안내 모드 = 쉬지 않은 날에 회차를 열지 않는다', () async {
+      db.close();
+      open(RunMode.live);
       await lastSuccess('2026-11-12');
       blockedEntry(side: 'SELL');
       expect((await job().run(_today)).resumeRunId, isNull);
@@ -663,7 +675,9 @@ void main() {
       expect(count('trading_block'), 0);
     });
 
-    test('안내 모드 = 하지 않는다', () async {
+    test('실계좌 안내 모드 = 하지 않는다', () async {
+      db.close();
+      open(RunMode.live);
       await lastSuccess('2026-11-12');
       overdue();
       final ResumeJobReport r = await job(op: OperatingMode.advisory)
@@ -1105,7 +1119,9 @@ void main() {
       expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
     });
 
-    test('안내 모드 = 하지 않는다 · 막힘이 아닌 끝(한도 위반) · 나간 주문 = 하지 않는다', () async {
+    test('실계좌 안내 모드 = 하지 않는다 · 막힘이 아닌 끝(한도 위반) · 나간 주문 = 하지 않는다', () async {
+      db.close();
+      open(RunMode.live);
       await blockedPlan();
       await job(op: OperatingMode.advisory).run(d2);
       expect(reeval.calls, isEmpty);
@@ -1761,7 +1777,9 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    test('안내 모드 · 세울 길을 주지 않은 회차(15:45 마감) = 하지 않는다', () async {
+    test('실계좌 안내 모드 · 세울 길을 주지 않은 회차(15:45 마감) = 하지 않는다', () async {
+      db.close();
+      open(RunMode.live);
       await alive();
       await go(d2, op: OperatingMode.advisory);
       expect((await job().run(d2)).alerts, isEmpty);
@@ -2584,7 +2602,9 @@ void main() {
       );
     });
 
-    test('계절 매매는 이월하지 않으므로 여기서 말하지 않는다 · 안내 모드 = 말하지 않는다', () async {
+    test('계절 매매는 이월하지 않으므로 여기서 말하지 않는다 · 실계좌 안내 모드 = 말하지 않는다', () async {
+      db.close();
+      open(RunMode.live);
       expired('s', const TradeDate('2026-11-02'), decision: 'SEAS-A-IN-2026');
       expect(await morning('2026-11-13'), isEmpty);
       expired('1', const TradeDate('2026-11-02'));

@@ -53,7 +53,7 @@ OperatorView _viewOf(Database db, OperatingMode mode) => OperatorView(
     satelliteEnabled: false,
     webViewerEnabled: false,
     calendarEnabled: false,
-    runMode: RunMode.simInternal,
+    runMode: RunMode.live,
     operatingMode: mode,
     configHash: 'cfg_test',
   ),

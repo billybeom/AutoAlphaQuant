@@ -26,6 +26,7 @@ import 'package:core_engine/core_engine.dart'
         QuoteFetch,
         QuoteKind,
         SimInternalBroker,
+        ledgerCheckModeOf,
         p0sExposureMap,
         selfReportAccountsOf;
 import 'package:data_sync/data_sync.dart'
@@ -53,7 +54,7 @@ import 'package:data_sync/data_sync.dart'
         currentP0sOpsConfig,
         raiseMonthlyReportPublishAlert;
 import 'package:domain_contracts/domain_contracts.dart'
-    show AlertCodes, Clock, MarketDataSource, RunMode, TradeDate;
+    show AlertCodes, Clock, MarketDataSource, OperatingMode, RunMode, TradeDate;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show JobBody, JobOccurrence, watchdogCheckName;
@@ -208,14 +209,15 @@ bool refreshSelfAuditOf(JobContext c, P0sOpsConfig cfg) {
   final List<String> accounts = selfReportAccountsOf(
     cfg.human.accountByStrategy,
   );
+  final OperatingMode checks = ledgerCheckModeOf(c.runMode, c.operatingMode);
   SqliteLedgerTrustSource(c.db, clock: c.clock).refreshSelfAuditFor(
-    operatingMode: c.operatingMode,
+    operatingMode: checks,
     accounts: accounts,
     trustedNowUtc: trusted,
     kr: c.calendars.kr,
   );
   SqliteSelfAuditResolveSource(c.db).refreshUnverified(
-    operatingMode: c.operatingMode,
+    operatingMode: checks,
     accounts: accounts,
     trustedNowUtc: trusted,
     kr: c.calendars.kr,

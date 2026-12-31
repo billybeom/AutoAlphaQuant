@@ -12,6 +12,7 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/advice_sql.dart' show strandedReservedSql;
 import '../local/deposit_ledger.dart' show openingCashTradeDate;
 import '../market/market_store.dart' show inLedgerTransaction;
 
@@ -125,7 +126,10 @@ bool sleeveACapTrimDue(Database db) {
   }
   return db.select(
     'SELECT 1 FROM order_intents i WHERE i.strategy_id = ? AND i.created_at > ? AND ('
-    "i.status IN ('RESERVED','SUBMITTING','SUBMITTED','PARTIAL','FILLED','UNKNOWN') OR EXISTS ("
+    "i.status IN ('SUBMITTING','SUBMITTED','PARTIAL','FILLED','UNKNOWN') OR ${strandedReservedSql('i')} OR EXISTS ("
+    // 🆕 R493 — 안내는 따르는 중이거나 한 주라도 따랐어야 «나갔다»(끝까지 안 따랐으면 다음 달에 다시 줄이라고 한다).
+    "SELECT 1 FROM advice a WHERE a.intent_id = i.intent_id AND (a.status IN ('OPEN','PARTIAL','FILLED') "
+    'OR EXISTS (SELECT 1 FROM executions e WHERE e.advice_id = a.advice_id))) OR EXISTS ('
     'SELECT 1 FROM broker_orders b WHERE b.intent_id = i.intent_id AND b.filled_qty > 0)) LIMIT 1',
     <Object?>[P0sStrategyIds.sleeveA, rs.first['changed_at'] as String],
   ).isEmpty;

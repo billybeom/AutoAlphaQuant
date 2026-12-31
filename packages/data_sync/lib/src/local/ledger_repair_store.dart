@@ -227,6 +227,7 @@ List<RepairFillCandidate> repairFillCandidatesOf(
         continue;
       }
       if (order != null && r.brokerOrderNo != order) continue;
+      if (r.brokerOrderNo.isEmpty) continue; // 안내를 따라 적은 것 — 증권사와 견줄 주문이 없다.
       if (_openIntentStatuses.contains(statusOf[r.brokerOrderNo])) continue;
       out.add((
         c: RepairFillCandidate(
