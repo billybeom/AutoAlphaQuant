@@ -436,18 +436,18 @@ class _KisAccount {
   /// 🆕 R488 — 오늘 찾을 수 있는 예수금(D+0): [cash] 에 든 사고판 돈 가운데 결제일(거래일로 이틀 뒤) 앞의 것을 되돌린 값.
   int settledOn(String today) {
     final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
-    int out = cash;
-    for (final (DateTime, int) x in late) {
-      out += x.$2;
-    }
-    for (final _KisOrder o in orders) {
-      final TradeDate day = TradeDate(_iso(_kstOf(o.at)));
-      if (kr.nextSession(kr.nextSession(day)).yyyyMmDd.compareTo(today) <= 0) {
-        continue;
-      }
-      out += (o.buy ? 1 : -1) * o.done * o.price;
-    }
-    return out;
+    bool unsettled(_KisOrder o) =>
+        kr
+            .nextSession(kr.nextSession(TradeDate(_iso(_kstOf(o.at)))))
+            .yyyyMmDd
+            .compareTo(today) >
+        0;
+    return orders
+        .where(unsettled)
+        .fold(
+          late.fold(cash, (int s, (DateTime, int) x) => s + x.$2),
+          (int s, _KisOrder o) => s + (o.buy ? 1 : -1) * o.done * o.price,
+        );
   }
 }
 

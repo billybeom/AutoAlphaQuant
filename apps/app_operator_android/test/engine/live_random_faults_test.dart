@@ -649,15 +649,19 @@ class _Kis {
   int _settled(_KisAccount a) {
     final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
     final String today = _kstDay(_w.now);
-    int out = a.cash;
-    for (final _KisOrder o in orders) {
-      if (o.account != a.name) continue;
-      final TradeDate day = TradeDate(_kstDay(o.at));
-      if (kr.nextSession(kr.nextSession(day)).yyyyMmDd.compareTo(today) > 0) {
-        out += (o.buy ? 1 : -1) * o.done * o.price;
-      }
-    }
-    return out;
+    bool unsettled(_KisOrder o) =>
+        o.account == a.name &&
+        kr
+                .nextSession(kr.nextSession(TradeDate(_kstDay(o.at))))
+                .yyyyMmDd
+                .compareTo(today) >
+            0;
+    return orders
+        .where(unsettled)
+        .fold(
+          a.cash,
+          (int s, _KisOrder o) => s + (o.buy ? 1 : -1) * o.done * o.price,
+        );
   }
 
   /// [t] 까지 체결된 보유.
