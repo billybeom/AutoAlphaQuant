@@ -326,7 +326,7 @@ String simToAutoCommitHeadline(
     SimToAutoCommitCodes.alreadyCommitted => '이미 실전으로 옮겼습니다.',
     // 🔵 R464(미결 691) — 할 수 있는 일을 말한다: 잠깐의 연결 문제면 다시 · 키가 죽었으면 카드의 «키 바꾸기».
     SimToAutoCommitCodes.probeMissing => '연결한 실전 계좌 가운데 조회하지 못한 곳이 있습니다. 잠시 뒤 다시 확정해 보고, 그래도 같으면 키 관리에서 그 계좌 카드의 «키 바꾸기»로 키를 새로 넣어 주세요.',
-    SimToAutoCommitCodes.accountDuplicate => '연결한 실전 계좌 두 곳이 같은 계좌를 가리켜 확정하지 않았습니다. 키 관리에서 위탁, ISA, 연금저축 카드의 계좌 끝 4자리를 보고, 잘못 넣은 카드의 «키 바꾸기»로 바꿔 주세요.',
+    SimToAutoCommitCodes.accountDuplicate => '실전 계좌 두 곳이 같은 계좌로 연결되어 있어 확정하지 않았습니다. 키 관리에서 위탁, ISA, 연금저축 카드의 계좌 끝 4자리를 보고, 잘못 넣은 카드의 «키 바꾸기»로 바꿔 주세요.',
     SimToAutoCommitCodes.snapshotStale => '계좌 조회가 오래됐습니다. 다시 조회한 뒤 확정해 주세요.',
     SimToAutoCommitCodes.holdingsNotZero =>
       '실전 계좌에 보유 종목이 있어 확정하지 않았습니다. 기존 보유 종목을 넘겨받는 방법으로 진행해 주세요.',

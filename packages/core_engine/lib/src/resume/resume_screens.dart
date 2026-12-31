@@ -61,13 +61,13 @@ abstract final class ResumeScreenTexts {
   // 🆕 R446(미결 579 · 01 §73) — 안전 정지에서 지금 할 일. 🔴 밀린 월말 계획을 새로 내지 않는다는 말까지 한다(누르면 주문이 나간다고
   //    오해하지 않게).
   static const String _stopped =
-      '오래 쉬었거나 오래된 백업으로 되살려 매매를 멈춰 두었습니다. 날이 바뀌어도 저절로 풀리지 않습니다.';
+      '앱이 오래 쉬었거나 장부를 오래된 백업으로 되살려서 매매를 멈춰 두었습니다. 날이 바뀌어도 저절로 풀리지 않습니다.';
   static const String _afterRelease =
       '다음 점검에서 한 번 더 확인한 뒤 매매를 다시 시작합니다. 밀린 월말 계획은 새로 주문하지 않고 다음 정기 회차로 넘깁니다.';
 
   /// 안전 정지 — 확인할 수 있다(단추와 함께).
   static const String releaseReady =
-      '$_stopped 보유 종목과 현금이 실제와 맞는지 보고, 맞으면 아래 단추를 눌러 주세요. $_afterRelease';
+      '$_stopped 보유 종목과 현금이 실제와 맞는지 확인하고, 맞으면 아래 버튼을 눌러 주세요. $_afterRelease';
 
   /// 안전 정지 — 여기서는 누를 수 없다(잠김 · 창구 없음).
   static const String releaseHeld = _stopped;
@@ -427,15 +427,15 @@ SafetyActionResult resumeReleaseResultOf({
     ),
     ResumeItemReasonCodes.reconMismatch => (
       UiLevel.blocked,
-      '증권사 기록과 어긋난 잔고가 남아 있어 확인을 받지 않았습니다.',
+      '증권사 기록과 어긋난 잔고가 남아 있어 확인을 반영하지 않았습니다.',
     ),
     ResumeItemReasonCodes.unknownOrders => (
       UiLevel.blocked,
-      '체결됐는지 모르는 주문이 남아 있어 확인을 받지 않았습니다.',
+      '체결됐는지 모르는 주문이 남아 있어 확인을 반영하지 않았습니다.',
     ),
     ResumeItemReasonCodes.residualOrders => (
       UiLevel.blocked,
-      '처리 중인 주문이 남아 있어 확인을 받지 않았습니다.',
+      '처리 중인 주문이 남아 있어 확인을 반영하지 않았습니다.',
     ),
     final String other => throw ArgumentError.value(
       other,
