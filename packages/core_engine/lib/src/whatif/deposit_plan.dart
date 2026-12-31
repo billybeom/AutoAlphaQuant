@@ -59,6 +59,12 @@ abstract final class DepositPlanTexts {
 
   static String _pensionMissingHead(String opening) =>
       '연금 한도 계산에는 실전을 시작할 때 연금저축에 있던 $opening과 다른 금융사 연금에 넣은 돈이 빠져';
+
+  /// 🆕 R477 2차분(미결 713) — [band](900만원)는 연금저축 600 + 퇴직연금 300 을 합친 구간이다(소득세법 §59의3).
+  /// 🔴 글만이다 — 600만은 어떤 셈 · 판정 · 배분에도 쓰지 않는다. 법이 바뀌면 이 글과 `taxCreditBand` 를 함께 고친다.
+  static String taxCreditNote(String band) =>
+      '$band은 IRP 같은 퇴직연금까지 합친 값이고, 연금저축만 쓰면 세액공제는 600만원까지입니다.';
+
   static const String sideBuy = '매수';
   static const String reasonLabel = '월 납입 배분';
   static const String reasonLink = 'handbook://plan/deposit';
@@ -282,13 +288,14 @@ PensionLimitVm _pensionLimit(
   final bool bandFull = consumed >= cfg.taxCreditBand;
   final String limit = wonText(cfg.pensionAnnualLimit);
   final String band = wonText(cfg.taxCreditBand);
+  final String bandLine = bandFull
+      ? '세액공제 대상 구간 $band${annualFull ? '도' : '을'} 모두 채웠습니다.'
+      : '세액공제 대상 구간 $band 가운데 ${wonText(consumed)}을 채웠습니다.';
   return PensionLimitVm(
     annualLimitText: annualFull
         ? '올해 연금 합산 납입한도 $limit을 모두 썼습니다.'
         : '올해 연금 합산 납입한도 $limit 가운데 ${wonText(consumed)}을 썼습니다(이번 입금 포함).',
-    taxCreditText: bandFull
-        ? '세액공제 대상 구간 $band${annualFull ? '도' : '을'} 모두 채웠습니다.'
-        : '세액공제 대상 구간 $band 가운데 ${wonText(consumed)}을 채웠습니다.',
+    taxCreditText: '$bandLine ${DepositPlanTexts.taxCreditNote(band)}',
     deadlineText:
         '올해 납입 마감(12월 31일)까지 ${daysToYearEnd(s.asOfTradeDate)}일 남았습니다.',
     suggestionText: suggestionText,

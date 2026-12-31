@@ -146,7 +146,11 @@ void main() {
       p.pensionLimit!.annualLimitText,
       '올해 연금 합산 납입한도 1,800만원 가운데 42만원을 썼습니다(이번 입금 포함).',
     );
-    expect(p.pensionLimit!.taxCreditText, '세액공제 대상 구간 900만원 가운데 42만원을 채웠습니다.');
+    expect(
+      p.pensionLimit!.taxCreditText,
+      '세액공제 대상 구간 900만원 가운데 42만원을 채웠습니다. '
+      '900만원은 IRP 같은 퇴직연금까지 합친 값이고, 연금저축만 쓰면 세액공제는 600만원까지입니다.',
+    );
     expect(p.warningLines, <String>[_notice]);
   });
 
