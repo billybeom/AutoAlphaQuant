@@ -424,31 +424,30 @@ void main() {
   testWidgets('🔴 W01-09 (R496 · 미결 746) 키 바꾸기 = 키를 넣는 화면을 쥔 앱에서만 · 누르면 그 단계', (
     WidgetTester tester,
   ) async {
-    for (final (WatchdogBoardVm v, bool rekey, ShellPlatform platform) c
-        in <(WatchdogBoardVm, bool, ShellPlatform)>[
-          (delayed, true, ShellPlatform.androidOperator),
-          // 체크를 하나도 못 읽어도(키가 죽은 때) 길은 있다.
-          (emptyV, true, ShellPlatform.androidOperator),
-          (delayed, false, ShellPlatform.androidOperator),
-          (delayed, false, ShellPlatform.iosViewer),
-        ]) {
+    Future<RecordingLinkOpener> pump(
+      WatchdogBoardVm v, {
+      required bool rekey,
+      ShellPlatform platform = ShellPlatform.androidOperator,
+    }) async {
       final RecordingLinkOpener opener = RecordingLinkOpener();
       await pumpWatchdogBoard(
         tester,
         overrides: watchdogOverrides(
-          ops: FakeShellWatchdogRepository(watchdog: (int call) => one(c.$1)),
+          ops: FakeShellWatchdogRepository(watchdog: (int call) => one(v)),
           opener: opener,
           clock: FixedClock(kGoldenNowUtc),
-          rekey: c.$2,
-          platform: c.$3,
+          rekey: rekey,
+          platform: platform,
         ),
       );
-      final Finder button = find.byKey(const Key('w01-rekey'));
-      if (!c.$2) {
-        expect(button, findsNothing);
-        expect(find.text(ShellLabels.watchdogRekey), findsNothing);
-        continue;
-      }
+      return opener;
+    }
+
+    final Finder button = find.byKey(const Key('w01-rekey'));
+
+    // 체크를 하나도 못 읽어도(키가 죽은 때) 길은 있다.
+    for (final WatchdogBoardVm v in <WatchdogBoardVm>[delayed, emptyV]) {
+      final RecordingLinkOpener opener = await pump(v, rekey: true);
       expect(
         find.descendant(
           of: button,
@@ -466,6 +465,18 @@ void main() {
       await tester.tap(button);
       await tester.pump();
       expect(opener.opened, <String>['aaq://onboarding/o_10']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // 그 화면이 없는 앱 = 버튼 0.
+    for (final ShellPlatform p in <ShellPlatform>[
+      ShellPlatform.androidOperator,
+      ShellPlatform.iosViewer,
+    ]) {
+      await pump(delayed, rekey: false, platform: p);
+      expect(find.byKey(const Key('w01-limit')), findsOneWidget);
+      expect(button, findsNothing);
+      expect(find.text(ShellLabels.watchdogRekey), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
