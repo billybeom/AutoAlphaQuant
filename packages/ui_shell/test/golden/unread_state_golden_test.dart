@@ -17,7 +17,7 @@ import '../shell_fakes.dart';
 import 'golden_support.dart';
 
 /// 조립 앱이 잇는 엔진 문장의 대역(core `OrderStop.startupRejected` · 이 패키지는 core 를 싣지 않는다) — 가장 긴 글자.
-const String _refused = '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 까닭을 확인하세요.';
+const String _refused = '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 이유를 확인하세요.';
 
 /// 값 하나 뒤에 읽기 실패.
 Stream<SafetyState> _thenFails(SafetyState s) {

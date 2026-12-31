@@ -316,7 +316,7 @@ String _reconWhy(List<LiveObservationRecon> bad) {
         if (why != null) {
           last = (
             line: !ran && seen.isEmpty && !failedRuns.contains(day)
-                ? '$md: $why 세지 않았습니다(폰이 꺼져 있었거나 앱이 돌지 않았습니다)'
+                ? '$md: $why 세지 않았습니다(폰이 꺼져 있었거나 앱이 실행되지 않았습니다)'
                 : '$md: $why 세지 않았습니다',
             today: false,
           );

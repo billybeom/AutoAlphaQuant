@@ -117,7 +117,7 @@ abstract final class BlockBoardTexts {
 enum OrderStop {
   /// 기동 거부 — 잡이 하나도 돌지 않는다(까닭 코드 = 운용 관리의 엔진 줄).
   startupRejected(
-    '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 까닭을 확인하세요.',
+    '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 이유를 확인하세요.',
     AppRoutes.settingsOperations,
   ),
 

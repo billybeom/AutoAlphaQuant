@@ -2872,7 +2872,7 @@ void main() {
       await open(tester, 'aaq://ops/runbooks/secret-leak');
       await settle();
       expect(
-        find.text('앱의 킬스위치를 먼저 켭니다. 이 폰을 쓸 수 없으면 긴급 정지 카드 절차를 씁니다.'),
+        find.text('앱의 킬스위치를 먼저 켭니다. 이 폰을 쓸 수 없으면 긴급 정지 카드 절차를 따릅니다.'),
         findsOneWidget,
       );
       expect(find.text(RunbookTexts.preparingLabel), findsNothing);

@@ -1360,6 +1360,16 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 개정 14 = 사실과 다르던 글자 값만: `m5/kill_switch_{off,locked}`(다른 기기) · `m5/kill_switch_{active_unrecorded,cancel_read_failed}`(5번 보탬 줄 · 선택지) · `m5/kill_resume_gate_*` 6(되보기) · `m8/watchdog_*` 4(한계 고지).
 - 생성기 `tool/gen_v167_live_key_change_fixtures.py`(BASE `525fbdfd` = v1.66 뒤 main · 멱등).
 
+### 🆕 정정 6파일 (2026-12-31 · R492 · 발주자 요청 «새 문구를 자연스럽게» · 계약 1.67.0 유지 · 파일 수 432 그대로)
+
+| 파일 | 무엇이 바뀌었나 |
+|---|---|
+| `m5/block_board_resume_incomplete.json` | 재개 미완의 푸는 길 글자만(«안전 정지이면» → «안전 정지라면»). 뜻 · 키 · `meta` 불변 |
+| `m5/kill_switch_locked.json` · `m5/kill_switch_off.json` | «다른 기기» 줄의 «이 판에서는» → «이 버전에서는» |
+| `x2/resume_gate_safety_stop.json` · `x2/resume_gate_safety_stop_recon.json` · `x2/resume_release_results.json` | 안전 정지의 설명과 거부 결과 글자만(«단추» → «버튼» · «확인을 받지 않았습니다» → «확인을 반영하지 않았습니다» 등) |
+
+글자의 정본 = 엔진 `resume_screens.dart` · `kill_switch_screen.dart` · `safety_text.dart`(core 시험이 견준다). 1.65 · 1.67 의 생성기 산출은 병합 때의 글자다.
+
 ## 계약 v1.66 (2026-12-29 · 운영 권한이 없어 주문을 못 내면 말한다 · 01 §74 · ✅ 병합 앱 PR [#531](https://github.com/billybeom/AutoAlphaQuant/pull/531) squash `525fbdfd`(R458))
 
 - **신설 0 · 개정 0 · 버전 줄만 431** — 계약 + core · data_sync · 운영 앱 한 PR.
@@ -1893,7 +1903,7 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 - `test/` 의 계약 회귀 ~~C-1~C-37~~ ~~C-1~C-40(🆕 v1.5 C-40 회차↔일지 링크 정합)~~ ~~C-1~C-42(🆕 v1.6 C-41 R12 표시 계약 — 이 절의 픽스처끼리 맞대는 불변식 · C-42 R12 화면 소스 스캔)~~ ~~C-1~C-43(🆕 v1.7 C-43 J-4 blind 리뷰 — 픽스처 불변식 ①~⑨ + 화면 소스 스캔 ⑩~⑰)~~ ~~C-1~C-44(🆕 v1.8 C-44 보유현황 `H6-*` — 픽스처 불변식 ①~⑪ + 화면 소스 스캔 ⑫~⑳)~~ C-1~C-47(🆕 v1.12 C-46 X7 안내·기록·실사 · C-47 원장 차이·정정·리듬·알림 등급) — 영역 F 의 다른 몫이며 이 README 의 범위가 아니다.
   C-1 골든(`*.golden.json`)도 아직 없다.
 
-## 부록 — 실제 픽스처 파일 목록 (432개, 2026-12-29 실측)
+## 부록 — 실제 픽스처 파일 목록 (432개, 2026-12-31 실측)
 
 경로 기준 `packages/domain_contracts/fixtures/`. 이 목록은 조립 시점의 실물이며, 명세가 부르는 파일명과 다르면 **실물이 맞습니다**.
 
@@ -1959,8 +1969,8 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m5/kill_switch_active_locked.json` | 1,964 |
 | `m5/kill_switch_active_unrecorded.json` | 4,640 |
 | `m5/kill_switch_cancel_read_failed.json` | 4,156 |
-| `m5/kill_switch_locked.json` | 1,545 |
-| `m5/kill_switch_off.json` | 1,440 |
+| `m5/kill_switch_locked.json` | 1,548 |
+| `m5/kill_switch_off.json` | 1,443 |
 | `m5/kill_switch_recorded_ready.json` | 1,938 |
 | `m5/kill_switch_recorded_waiting.json` | 1,915 |
 | `m5/pledge_edit_window.json` | 1,141 |
@@ -2349,11 +2359,11 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x2/resume_gate_conservative_defer.json` | 2,198 |
 | `x2/resume_gate_locked.json` | 1,875 |
 | `x2/resume_gate_reevaluation_failed.json` | 1,521 |
-| `x2/resume_gate_safety_stop.json` | 2,621 |
+| `x2/resume_gate_safety_stop.json` | 2,637 |
 | `x2/resume_gate_safety_stop_confirmed.json` | 2,327 |
-| `x2/resume_gate_safety_stop_recon.json` | 2,430 |
+| `x2/resume_gate_safety_stop_recon.json` | 2,440 |
 | `x2/resume_gate_seasonal_pending.json` | 2,170 |
-| `x2/resume_release_results.json` | 2,545 |
+| `x2/resume_release_results.json` | 2,563 |
 | `x2/resume_report_normal.json` | 2,004 |
 | `x2/resume_report_recovery_full.json` | 2,232 |
 | `x2/resume_report_screen_empty.json` | 998 |
@@ -2374,4 +2384,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 432개 · 1,457,345 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 432개 · 1,457,395 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

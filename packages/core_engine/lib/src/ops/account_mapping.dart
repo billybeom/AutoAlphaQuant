@@ -63,7 +63,7 @@ enum AccountConfigGap {
   String? line({required bool decided}) => reason == null
       ? (decided ? kSleevePendingLine : null)
       : decided
-      ? '$reason 이 계좌는 앱에 들어 있는 값이며, 이 슬리브의 주문은 내지 않습니다.'
+      ? '$reason 화면에 보이는 계좌는 앱에 미리 정해 둔 계좌이며, 이 슬리브의 주문은 내지 않습니다.'
       : '$reason 이 슬리브의 주문은 내지 않습니다.';
 }
 
