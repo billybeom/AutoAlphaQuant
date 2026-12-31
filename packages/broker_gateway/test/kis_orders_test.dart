@@ -1249,6 +1249,7 @@ void main() {
       String nk = '',
       String fk = '',
       String? cash,
+      String? orderable,
     }) {
       final Map<String, Object?> b = _fixture('balance_balance.json');
       final List<Object?> o2 = b['output2']! as List<Object?>;
@@ -1257,11 +1258,12 @@ void main() {
         'output1': rows,
         'ctx_area_nk100': nk,
         'ctx_area_fk100': fk,
-        if (cash != null)
+        if (cash != null || orderable != null)
           'output2': <Object?>[
             <String, Object?>{
               ...o2.first! as Map<String, Object?>,
-              'dnca_tot_amt': cash,
+              'dnca_tot_amt': ?cash,
+              'prvs_rcdl_excc_amt': ?orderable,
             },
           ],
       };
@@ -1314,6 +1316,8 @@ void main() {
       expect(b.holdings, <String, int>{'133690': 1});
       expect(b.cashKrw, Decimal.parse('49999965'));
       expect(await rig.broker.orderableCashKrw(), Decimal.parse('49832955'));
+      // 🆕 R488(미결 726) — 대사가 받는 D+2 는 매수 앞에 읽는 예수금과 같은 값이다.
+      expect(b.orderableCashKrw, Decimal.parse('49832955'));
       // 🔴 매수 당일: D+0 예수금(dnca_tot_amt)은 그대로 · D+2(prvs_rcdl_excc_amt)만 줄어든다 — 매수에 쓸 돈은 D+2(R37 Y7).
       expect(
         Decimal.parse('49999965') - Decimal.parse('49832955'),
@@ -1402,6 +1406,27 @@ void main() {
       );
     });
 
+    test('🔴 🆕 R488 — D+2 칸이 없거나 숫자가 아니면 그 값만 null 이다: 보유와 D+0 은 그대로 읽는다(대사를 막지 않는다)', () async {
+      for (final String? d2 in <String?>[null, '', 'abc']) {
+        final Map<String, Object?> body = withRows(<Map<String, String>>[
+          <String, String>{'pdno': '133690', 'hldg_qty': '3'},
+        ], cash: '7');
+        final Map<String, Object?> o2 = <String, Object?>{
+          ...(body['output2']! as List<Object?>).first! as Map<String, Object?>,
+        }..remove('prvs_rcdl_excc_amt');
+        if (d2 != null) o2['prvs_rcdl_excc_amt'] = d2;
+        final BrokerBalance b = await rigOf(
+          (http.Request r, int i) async => _json(<String, Object?>{
+            ...body,
+            'output2': <Object?>[o2],
+          }),
+        ).broker.balance();
+        expect(b.holdings, <String, int>{'133690': 3});
+        expect(b.cashKrw, Decimal.parse('7'));
+        expect(b.orderableCashKrw, isNull, reason: '$d2');
+      }
+    });
+
     test('이어받기 — tr_cont M · nk 가 있으면 다음 쪽(tr_cont N · FK · NK) · 행을 모은다 · 현금 = 첫 쪽', () async {
       final _Rig rig = rigOf(
         (http.Request r, int i) async => i == 0
@@ -1412,14 +1437,19 @@ void main() {
                   ],
                   nk: 'NK1',
                   fk: 'FK1',
+                  orderable: '49832955',
                 ),
                 200,
                 <String, String>{'tr_cont': 'M'},
               )
             : _json(
-                withRows(<Map<String, String>>[
-                  <String, String>{'pdno': '133690', 'hldg_qty': '2'},
-                ], cash: '1'),
+                withRows(
+                  <Map<String, String>>[
+                    <String, String>{'pdno': '133690', 'hldg_qty': '2'},
+                  ],
+                  cash: '1',
+                  orderable: '2',
+                ),
                 200,
                 <String, String>{'tr_cont': 'D'},
               ),
@@ -1427,6 +1457,7 @@ void main() {
       final BrokerBalance b = await rig.broker.balance();
       expect(b.holdings, <String, int>{'133690': 5});
       expect(b.cashKrw, Decimal.parse('49999965'));
+      expect(b.orderableCashKrw, Decimal.parse('49832955'));
       expect(rig.gets, hasLength(2));
       expect(rig.gets[0].headers['tr_cont'] ?? '', '');
       expect(rig.gets[1].headers['tr_cont'], 'N');

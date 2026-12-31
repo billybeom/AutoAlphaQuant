@@ -380,6 +380,8 @@ void main() {
       final BrokerBalance b = await broker.balance();
       expect(b.holdings, <String, int>{'A': 7});
       expect(b.cashKrw, Decimal.parse('996990'));
+      // 🆕 R488 — 가상 장부에는 결제일이 없다: 두 예수금이 같다.
+      expect(b.orderableCashKrw, Decimal.parse('996990'));
     });
   });
 }

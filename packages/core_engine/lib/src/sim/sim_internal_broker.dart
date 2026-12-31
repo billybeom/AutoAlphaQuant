@@ -290,8 +290,13 @@ class SimInternalBroker implements AccountBroker {
   );
 
   @override
-  Future<BrokerBalance> balance() async => BrokerBalance(
-    holdings: await _ledger.holdings(),
-    cashKrw: await orderableCashKrw(),
-  );
+  Future<BrokerBalance> balance() async {
+    final Map<String, int> holdings = await _ledger.holdings();
+    final Decimal cash = await orderableCashKrw();
+    return BrokerBalance(
+      holdings: holdings,
+      cashKrw: cash,
+      orderableCashKrw: cash,
+    );
+  }
 }
