@@ -284,6 +284,38 @@ void main() {
       expect(r.auth.userId, isNull);
     });
 
+    // 🆕 R491(미결 743) — 엔진이 도는 동안 사람이 «연결»에서 다시 로그인한다: 옛 토큰의 거절이 늦게 와도 새 로그인을 지우지 않는다.
+    test('🔴 새로고침이 거절되는 사이 다시 로그인했다 = 새 토큰 · 새 세션 그대로', () async {
+      final Completer<void> late = Completer<void>();
+      final _Rig r = _Rig(
+        vault: <String, String>{
+          'supabase.project_url': _url,
+          'supabase.publishable_key': _pub,
+          'supabase.refresh_token': _refresh(1),
+        },
+        respond: (http.Request q, _) async {
+          if (q.url.queryParameters['grant_type'] == 'password') {
+            return _tokens(7);
+          }
+          await late.future;
+          return http.Response('{"error":"x"}', 400);
+        },
+      );
+      final Future<SupabaseAuthResult> old = r.auth.refresh();
+      await pumpEventQueue();
+      expect(r.requests, hasLength(1));
+      expect(
+        (await r.auth.signIn(email: _email, password: _password)).ok,
+        isTrue,
+      );
+      late.complete();
+      expect((await old).failure, SupabaseAuthFailure.sessionLost);
+      expect(r.vault.peek('supabase.refresh_token'), _refresh(7));
+      expect(await r.auth.hasSession(), isTrue);
+      expect(await r.auth.accessToken(), _access(7));
+      expect(r.requests, hasLength(2), reason: '새 세션을 그대로 쓴다');
+    });
+
     for (final (Object reply, SupabaseAuthFailure f)
         in <(Object, SupabaseAuthFailure)>[
           (401, SupabaseAuthFailure.unauthorized),

@@ -32,6 +32,7 @@ import '../onboarding/credential_list.dart'
         LiveCredentialStatus,
         LiveCredentialTexts,
         PaperCredentialFacts;
+import '../onboarding/onboarding_steps.dart' show onboardingStepLink;
 import 'ledger_views.dart' show kstDateText;
 import 'watchdog_ports.dart'
     show
@@ -95,6 +96,7 @@ class LinkCheckFacts {
   /// 사실을 만든다.
   const LinkCheckFacts({
     required this.stored,
+    this.signedOut = false,
     this.lastState,
     this.lastAtUtc,
     this.lastFailureCode,
@@ -103,6 +105,9 @@ class LinkCheckFacts {
 
   /// 연결에 쓰는 값이 이 폰에 모두 저장돼 있나.
   final bool stored;
+
+  /// 🆕 R491 — 연결 값(주소 · 공개 키)은 있는데 로그인만 없나([stored] = false 의 한 갈래 · 할 일 = 다시 로그인).
+  final bool signedOut;
 
   /// 마지막 확인 결과(기록 없음 = null).
   final StepState? lastState;
@@ -324,13 +329,15 @@ ConnectionRow connectionLiveKisRowOf(
   );
 }
 
-/// 🆕 R423 — 원격 사본 · 기록 저장소 행([neverDetail] = 한 번도 연결하지 않았을 때의 한 줄).
+/// 🆕 R423 — 원격 사본 · 기록 저장소 행([neverDetail] = 한 번도 연결하지 않았을 때의 한 줄 · 🆕 R491 [route] = 그 연결을 다시 하는
+/// 단계 화면 — 상태와 무관하게 늘 연다: 끊기기 전에 미리 바꾸는 것도 이 줄에서 한다).
 ConnectionRow connectionLinkRowOf(
   LinkCheckFacts f, {
   required String target,
   required String label,
   required String neverDetail,
   required DateTime nowUtc,
+  String? route,
 }) {
   final DateTime? at = f.lastAtUtc;
   final DateTime? until = f.validUntilUtc;
@@ -349,8 +356,22 @@ ConnectionRow connectionLinkRowOf(
     lastOkText: lastOk,
     detailLine: detail,
     level: level,
+    route: route,
   );
   const String never = '확인에 성공한 기록 없음';
+  final String confirmed = at == null ? '확인 시각 모름' : '$when확인됨';
+  // 🆕 R491(미결 743) — 로그인이 풀리면 운영 권한을 받지 못해 주문이 멈춘다: 저장 값이 없는 것과 할 일이 다르다.
+  if (f.signedOut && f.lastState != StepState.failed) {
+    final bool once =
+        f.lastState == StepState.verified || f.lastState == StepState.expired;
+    return row(
+      ConnectionStatusCodes.notSet,
+      '로그인 풀림',
+      once ? confirmed : never,
+      UiLevel.act,
+      '이 폰의 로그인이 풀렸습니다. 다시 로그인하세요',
+    );
+  }
   switch (f.lastState) {
     case StepState.failed:
       return row(
@@ -361,12 +382,11 @@ ConnectionRow connectionLinkRowOf(
         '$when거절됨(${f.lastFailureCode ?? '코드 없음'})',
       );
     case StepState.verified || StepState.expired:
-      final String ok = at == null ? '확인 시각 모름' : '$when확인됨';
       if (!f.stored) {
         return row(
           ConnectionStatusCodes.notSet,
           '연결 안 됨',
-          ok,
+          confirmed,
           UiLevel.watch,
           '이 폰에 저장된 연결 정보가 없습니다',
         );
@@ -378,8 +398,14 @@ ConnectionRow connectionLinkRowOf(
           f.lastState == StepState.expired ||
           (until != null && !nowUtc.toUtc().isBefore(until.toUtc()));
       return expired
-          ? row(ConnectionStatusCodes.failed, '토큰 만료', ok, UiLevel.act, detail)
-          : row(ConnectionStatusCodes.ok, '연결됨', ok, UiLevel.ok, detail);
+          ? row(
+              ConnectionStatusCodes.failed,
+              '토큰 만료',
+              confirmed,
+              UiLevel.act,
+              detail,
+            )
+          : row(ConnectionStatusCodes.ok, '연결됨', confirmed, UiLevel.ok, detail);
     case StepState.inProgress:
       return row(
         ConnectionStatusCodes.unverified,
@@ -555,6 +581,9 @@ ConnectionRow connectionHealthchecksRowOf(
 /// 🔴 `S07` 연결 관리.
 ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
   String? link(String route) => f.hasBody(route) ? route : null;
+  // 🆕 R491(미결 743) — 처음 설정의 그 단계 화면(본문 = 단계 하나의 화면 · 여는 길 = 단계 id 를 채운 것).
+  String? step(String stepId) =>
+      f.hasBody(AppRoutes.onboardingStep) ? onboardingStepLink(stepId) : null;
   final DateTime k = nowUtc.toUtc().add(const Duration(hours: 9));
   final OperatingMode? op = f.operatingMode;
   return ConnectionsVm(
@@ -577,6 +606,7 @@ ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
         label: '원격 사본(Supabase)',
         neverDetail: '프로젝트 연결 전입니다. 실전 투자 전에 필요합니다(운영 권한 · 조회용 사본)',
         nowUtc: nowUtc,
+        route: step('o_07'),
       ),
       connectionLinkRowOf(
         f.github,
@@ -584,6 +614,7 @@ ConnectionsVm connectionsVmOf(ConnectionsFacts f, {required DateTime nowUtc}) {
         label: '기록 저장소(GitHub)',
         neverDetail: '기록 저장소 · 접근 토큰 등록 전',
         nowUtc: nowUtc,
+        route: step('o_08'),
       ),
       connectionHealthchecksRowOf(
         f.healthchecks,
