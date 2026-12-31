@@ -33,20 +33,21 @@ class _Clock implements Clock {
   DateTime nowUtc() => now;
 }
 
-http.Response _tokens(int n, {int expiresIn = 3600}) => http.Response(
-  jsonEncode(<String, Object?>{
-    'access_token': _access(n),
-    'token_type': 'bearer',
-    'expires_in': expiresIn,
-    'refresh_token': _refresh(n),
-    'user': <String, Object?>{'id': _uid, 'email': _email},
-  }),
-  200,
-  headers: <String, String>{'content-type': 'application/json'},
-);
+http.Response _tokens(int n, {int expiresIn = 3600, String uid = _uid}) =>
+    http.Response(
+      jsonEncode(<String, Object?>{
+        'access_token': _access(n),
+        'token_type': 'bearer',
+        'expires_in': expiresIn,
+        'refresh_token': _refresh(n),
+        'user': <String, Object?>{'id': uid, 'email': _email},
+      }),
+      200,
+      headers: <String, String>{'content-type': 'application/json'},
+    );
 
 class _Rig {
-  _Rig({Map<String, String>? vault, this.respond})
+  _Rig({Map<String, String>? vault, this.respond, this.deviceId})
     : vault = MemorySecretVault(
         vault ??
             <String, String>{
@@ -55,6 +56,7 @@ class _Rig {
             },
       );
 
+  final String? deviceId;
   final MemorySecretVault vault;
   Future<http.Response> Function(http.Request r, int i)? respond;
   final List<http.Request> requests = <http.Request>[];
@@ -70,6 +72,7 @@ class _Rig {
     }),
     vault,
     clock: clock,
+    deviceId: deviceId,
     timeout: const Duration(milliseconds: 200),
   );
 
@@ -316,6 +319,59 @@ void main() {
       expect(r.requests, hasLength(2), reason: '새 세션을 그대로 쓴다');
     });
 
+    // 🆕 R496(미결 750) — 거절만이 아니라 «성공»도 늦게 올 수 있다: 옛 로그인의 새 토큰이 방금 한 로그인을 덮으면 안 된다.
+    test('🔴 새로고침이 성공하는 사이 다시 로그인했다 = 늦게 온 옛 토큰을 쓰지 않는다', () async {
+      final Completer<void> late = Completer<void>();
+      final _Rig r = _Rig(
+        vault: <String, String>{
+          'supabase.project_url': _url,
+          'supabase.publishable_key': _pub,
+          'supabase.refresh_token': _refresh(1),
+        },
+        respond: (http.Request q, _) async {
+          if (q.url.queryParameters['grant_type'] == 'password') {
+            return _tokens(7);
+          }
+          await late.future;
+          return _tokens(2);
+        },
+      );
+      final Future<SupabaseAuthResult> old = r.auth.refresh();
+      await pumpEventQueue();
+      expect(
+        (await r.auth.signIn(email: _email, password: _password)).ok,
+        isTrue,
+      );
+      late.complete();
+      expect((await old).ok, isTrue, reason: '쓸 수 있는 로그인이 있다(새것)');
+      expect(r.vault.peek('supabase.refresh_token'), _refresh(7));
+      expect(await r.auth.accessToken(), _access(7));
+      expect(r.requests, hasLength(2));
+    });
+
+    test('🔴 새로고침이 성공하는 사이 로그아웃했다 = 로그인이 되살아나지 않는다', () async {
+      final Completer<void> late = Completer<void>();
+      final _Rig r = _Rig(
+        respond: (http.Request q, _) async {
+          if (q.url.queryParameters['grant_type'] == 'refresh_token') {
+            await late.future;
+            return _tokens(2);
+          }
+          return q.url.path.endsWith('/logout')
+              ? http.Response('', 204)
+              : _tokens(1);
+        },
+      );
+      await r.auth.signIn(email: _email, password: _password);
+      final Future<SupabaseAuthResult> old = r.auth.refresh();
+      await pumpEventQueue();
+      await r.auth.signOut();
+      late.complete();
+      expect((await old).failure, SupabaseAuthFailure.notSignedIn);
+      expect(r.vault.peek('supabase.refresh_token'), isNull);
+      expect(r.auth.userId, isNull);
+    });
+
     for (final (Object reply, SupabaseAuthFailure f)
         in <(Object, SupabaseAuthFailure)>[
           (401, SupabaseAuthFailure.unauthorized),
@@ -354,6 +410,168 @@ void main() {
       expect(r.vault.peek('supabase.refresh_token'), _refresh(1));
       r.vault.failWritesTo.clear();
       expect((await r.auth.refresh()).failure, isNull);
+    });
+  });
+
+  // 🆕 R496(미결 750) — 처음 설정이 끝난 폰의 다시 로그인: 이 폰을 등록한 계정인지 먼저 보고, 맞을 때만 그 로그인을 쓴다.
+  group('🆕 R496 다시 로그인', () {
+    const String device = 'dev-1';
+
+    /// [rows] = 그 계정으로 읽은 이 폰의 등록 행(글자 = 그대로 · 수 = HTTP 상태 · null = 끊김) · [uid] = 로그인한 사용자.
+    _Rig rig(Object? rows, {String uid = _uid, Map<String, String>? vault}) =>
+        _Rig(
+          deviceId: device,
+          vault: vault,
+          respond: (http.Request q, _) async {
+            if (q.url.path == '/rest/v1/app_device') {
+              if (rows == null) throw http.ClientException('끊김');
+              return rows is int
+                  ? http.Response('{}', rows)
+                  : http.Response(rows as String, 200);
+            }
+            final bool again =
+                q.url.queryParameters['grant_type'] == 'refresh_token';
+            return _tokens(again ? 2 : 7, uid: again ? _uid : uid);
+          },
+        );
+
+    final Map<String, String> signedIn = <String, String>{
+      'supabase.project_url': _url,
+      'supabase.publishable_key': _pub,
+      'supabase.refresh_token': _refresh(1),
+    };
+
+    test('🔴 이 폰을 등록한 계정 = 그 계정의 토큰으로 이 폰의 행을 한 번 읽고 → 새 로그인을 쓴다', () async {
+      final _Rig r = rig('[{"device_id":"$device"}]');
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res, (state: SupabaseReloginState.ok, failure: null));
+      expect(r.requests, hasLength(2));
+      final http.Request q = r.requests.last;
+      // 🔴 읽기뿐이다 — 운영 권한을 얻거나 늘리거나 빼앗는 호출(리스 RPC) 0.
+      expect((q.method, q.body), ('GET', ''));
+      expect(q.url.path, '/rest/v1/app_device');
+      expect(q.url.queryParameters, <String, String>{
+        'select': 'device_id',
+        'device_id': 'eq.$device',
+      });
+      expect(q.headers['apikey'], _pub);
+      expect(q.headers['authorization'], 'Bearer ${_access(7)}');
+      expect(r.vault.peek('supabase.refresh_token'), _refresh(7));
+      expect(await r.auth.accessToken(), _access(7));
+    });
+
+    test('🔴 다른 계정(행 0) = 쓰지 않는다 · 로그인이 풀린 폰은 풀린 그대로', () async {
+      final _Rig r = rig('[]', uid: 'uid-other');
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res, (state: SupabaseReloginState.otherAccount, failure: null));
+      expect(await r.auth.hasSession(), isFalse);
+      expect(r.auth.userId, isNull);
+      expect(await r.auth.accessToken(), isNull);
+      expect(r.vault.calls.where((String c) => c.startsWith('write')), isEmpty);
+    });
+
+    test('🔴 다른 계정 = 쓰던 로그인은 그대로 산다(주문이 이어진다)', () async {
+      final _Rig r = rig('[]', uid: 'uid-other', vault: signedIn);
+      expect(await r.auth.accessToken(), _access(2));
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res.state, SupabaseReloginState.otherAccount);
+      expect(r.vault.peek('supabase.refresh_token'), _refresh(2));
+      expect(r.auth.userId, _uid);
+      expect(await r.auth.accessToken(), _access(2));
+    });
+
+    test('🔴 전에 잘못 저장된 바로 그 계정이면 저장된 로그인도 지운다(«연결됨»으로 남지 않는다)', () async {
+      final _Rig r = rig('[]', vault: signedIn);
+      expect(await r.auth.accessToken(), _access(2));
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res.state, SupabaseReloginState.otherAccount);
+      expect(await r.auth.hasSession(), isFalse);
+      expect(r.auth.userId, isNull);
+    });
+
+    for (final (String name, Object? rows, SupabaseAuthFailure f)
+        in <(String, Object?, SupabaseAuthFailure)>[
+          ('끊김', null, SupabaseAuthFailure.network),
+          ('서버 장애 503', 503, SupabaseAuthFailure.server),
+          ('과속 429', 429, SupabaseAuthFailure.rateLimited),
+          ('거절 401', 401, SupabaseAuthFailure.unauthorized),
+          ('표 없음 404', 404, SupabaseAuthFailure.badResponse),
+          ('배열 아님', '{}', SupabaseAuthFailure.badResponse),
+          ('JSON 아님', '<html>', SupabaseAuthFailure.badResponse),
+          ('남의 행', '[{"device_id":"dev-2"}]', SupabaseAuthFailure.badResponse),
+        ]) {
+      test('🔴 $name = 모름(«다른 계정»이라고 하지 않는다) · 쓰던 로그인 그대로', () async {
+        final _Rig r = rig(rows, uid: 'uid-other', vault: signedIn);
+        expect(await r.auth.accessToken(), _access(2));
+        final SupabaseRelogin res = await r.auth.signInAgain(
+          email: _email,
+          password: _password,
+        );
+        expect(res, (state: SupabaseReloginState.unconfirmed, failure: f));
+        expect(r.vault.peek('supabase.refresh_token'), _refresh(2));
+        expect(await r.auth.accessToken(), _access(2));
+      });
+    }
+
+    test('로그인 실패 = 그 종류 그대로 · 등록 행을 묻지 않는다', () async {
+      final _Rig r = _Rig(
+        deviceId: device,
+        respond: (_, _) async => http.Response('{}', 400),
+      );
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res, (
+        state: SupabaseReloginState.signInFailed,
+        failure: SupabaseAuthFailure.invalidCredentials,
+      ));
+      expect(r.requests, hasLength(1));
+    });
+
+    test('금고에 못 쓰면 = 로그인 실패(vault)', () async {
+      final _Rig r = rig('[{"device_id":"$device"}]');
+      r.vault.failWritesTo.add('supabase.refresh_token');
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res, (
+        state: SupabaseReloginState.signInFailed,
+        failure: SupabaseAuthFailure.vault,
+      ));
+    });
+
+    test('이 폰의 기기 id 를 모르면 물을 수 없다 = 묻지 않고 로그인한다', () async {
+      final _Rig r = _Rig(respond: (_, _) async => _tokens(7));
+      final SupabaseRelogin res = await r.auth.signInAgain(
+        email: _email,
+        password: _password,
+      );
+      expect(res.state, SupabaseReloginState.ok);
+      expect(r.requests, hasLength(1));
+      expect(r.vault.peek('supabase.refresh_token'), _refresh(7));
+    });
+
+    test('처음 로그인([signIn]) = 묻지 않는다(아직 등록 전이다)', () async {
+      final _Rig r = rig('[]');
+      expect(
+        (await r.auth.signIn(email: _email, password: _password)).ok,
+        isTrue,
+      );
+      expect(r.requests, hasLength(1));
     });
   });
 

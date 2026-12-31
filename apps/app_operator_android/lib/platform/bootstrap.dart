@@ -786,6 +786,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
       http.Client(),
       AndroidSecretVault(),
       clock: clock,
+      // 🆕 R496(미결 750) — 다시 로그인할 때 이 폰을 등록한 계정인지 본다.
+      deviceId: deviceId,
     );
     final AnchoredTrustedClock trusted = operatorTrustedClock(
       http: http.Client(),

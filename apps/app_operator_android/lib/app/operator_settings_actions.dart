@@ -31,7 +31,7 @@
 //      (꼴 → 목록 → 시험 · 모의 잡 체크 만들기 → 첫 신호 → 시험 체크 멈춤) → 통과 = 금고 저장 → 칸 비움 → o_10 VERIFIED.
 //    · `connectionTest{target: NOTIFY_CHANNEL}` = 저장된 키로 연동 수 → 체크 다시 만들기 → 시험 체크 `/fail` → o_09 IN_PROGRESS.
 //    · `notifyTestConfirm{}` = o_09 가 진행 중일 때만(아님 = `NOTIFY_TEST_NOT_SENT` · 망 0) → 성공 핑 · 멈춤 → o_09 VERIFIED.
-//    🔴 체크 축 = 고른 운영 방식 × 모의(`sim-…` · 고르기 전 = 오류) · 결과 글자 · 사유 코드 = data_sync(표본 그대로) ·
+//    🔴 체크 축 = 지금 장부의 모드 × 운영 방식(🆕 R496 · 미결 746 — 전에는 늘 모의 · 처음 설정 = 모의 × 고른 방식 · 고르기 전 = 오류) · 결과 글자 · 사유 코드 = data_sync(표본 그대로) ·
 //    FAILED = 사람이 고칠 사유만(키 거절 · 읽기 전용 · 상한 · 연동 0 — 입력 · 망 · 서버 = 진척 그대로) · 🔴 VERIFIED 는 내리지 않는다.
 // 🆕 R308(계약 v1.48 01 §56 K451 · K455 ~ K457 · 01 §8 미결 270 ⓔ · 362 ⓐ) — 온보딩 o_08([github] · [githubRepo] · sim 파일이 있을 때만):
 //    `connectionTest{target: GITHUB_ARCHIVE}` = 슬롯 칸(`GithubArchiveConnectField`)의 저장소 이름 · 토큰을 넘김으로 받아 data_sync 흐름
@@ -89,12 +89,14 @@ import 'package:data_sync/data_sync.dart'
         SupabaseAuth,
         SupabaseAuthResult,
         SupabaseConnectOutcome,
+        SupabaseRelogin,
+        SupabaseReloginState,
         SupabaseServerTime,
         checkSupabaseConnection,
         kSupabaseReconnectOk,
         kSupabaseReloginOk,
         supabaseConnectionRejected,
-        supabaseReloginOutcome,
+        supabaseReloginStateOutcome,
         supabaseSignInOutcome,
         supabaseSignupOutcome,
         storeSupabaseConnection,
@@ -102,10 +104,14 @@ import 'package:data_sync/data_sync.dart'
         LedgerIntegrityReport,
         OnboardingOutcome,
         SqliteCredentialRegistry,
+        SqliteLeaseGate,
+        SqliteModeStore,
         SqliteOnboardingProgressStore,
         SqliteOnboardingStore,
+        SqliteRecoveryCardStore,
         kGithubArchiveConnectFailedCodes,
         kHealthchecksConnectFailedCodes,
+        kHealthchecksRekeyed,
         kNotifySendFailedCodes,
         kNotifyTestNotSent,
         storeGithubArchiveConnection,
@@ -117,6 +123,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         Clock,
         ConnectionTargetCodes,
         ContributionUpdateSubmission,
+        LedgerFile,
         OnboardingResultCodes,
         OperatingMode,
         RunMode,
@@ -127,7 +134,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         UiLevel;
 import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show watchdogCheckSpecsFor;
+    show firstPingChecksFor, newKeyPingNote, watchdogCheckSpecsFor;
 
 import '../secret/secret_handoff.dart';
 import 'operator_backup.dart' show OperatorBackup;
@@ -204,6 +211,13 @@ abstract final class CredentialVerifyText {
 
 /// 검증용 KIS 클라이언트를 만든다(시험 = 가짜 HTTP).
 typedef KisVerifyClientOf = KisRestClient Function(KisCredentials credentials);
+
+/// 🆕 R496 — 감시 체크 묶음(시험 체크 · 잡 체크 · 키를 바꾼 뒤 켤 체크 이름).
+typedef _HcSpecs = ({
+  WatchdogCheckSpec test,
+  List<WatchdogCheckSpec> jobs,
+  List<String> starts,
+});
 
 /// 설정 · 온보딩 «동작» operator 판.
 class OperatorSettingsActions implements SettingsActions {
@@ -380,22 +394,25 @@ class OperatorSettingsActions implements SettingsActions {
     const SettingsActionId id = SettingsActionId.supabaseSignIn;
     final ({String? email, String? password})? draft = secrets
         .supabaseLoginDraft();
-    final SupabaseAuthResult r = await auth.signIn(
-      email: draft?.email ?? '',
-      password: draft?.password ?? '',
-    );
-    secrets.clearSupabaseLogin();
     // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 다시 로그인: SQL 은 이미 끝났다(글자가 다르다) · 연결 값부터 넣어야 하는
     //    실패 = o_07 FAILED(같은 화면이 주소 · 공개 키 칸으로 바뀐다).
     final bool again = settled?.call() ?? false;
+    final SupabaseRelogin r = await _supabaseSession(
+      auth,
+      email: draft?.email ?? '',
+      password: draft?.password ?? '',
+      again: again,
+    );
+    final bool signedIn = r.state == SupabaseReloginState.ok;
+    secrets.clearSupabaseLogin();
     // 🆕 미결 243 ⓔ(설계 13 §8 R276 · 계약 v1.39 K349 ④) — 로그인 통과 뒤 공개 가입 확인 1회(`/auth/v1/settings`):
     //    꺼짐 = 통과 글자 · 열림 = `SUPABASE_SIGNUP_OPEN` · 못 읽음 = 전송 글자(모름 = 통과 아님) · 🔴 로그인 상태 = 금고에 둔다(o_07 진행 중).
-    SupabaseConnectOutcome o = r.ok
+    SupabaseConnectOutcome o = signedIn
         ? supabaseSignupOutcome(await auth.readSignup())
         : again
-        ? supabaseReloginOutcome(r.failure!)
+        ? supabaseReloginStateOutcome(r)
         : supabaseSignInOutcome(r.failure!);
-    final bool passed = r.ok && o.level == UiLevel.ok;
+    final bool passed = signedIn && o.level == UiLevel.ok;
     final Database? db = sim;
     if (db != null) {
       final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
@@ -405,9 +422,11 @@ class OperatorSettingsActions implements SettingsActions {
       if (again && passed) {
         // 쓰기-읽기 왕복은 처음 설정에서 끝났다 — 확인 시각을 새로 적는다(«연결»의 그 줄).
         store.record('o_07', StepState.verified);
-      } else if (again && !r.ok && supabaseConnectionRejected(r.failure!)) {
+      } else if (again &&
+          r.state == SupabaseReloginState.signInFailed &&
+          supabaseConnectionRejected(r.failure!)) {
         store.record('o_07', StepState.failed, failureReasonCode: o.reasonCode);
-      } else if (r.ok &&
+      } else if (signedIn &&
           store.lastRecord('o_07')?.state != StepState.verified) {
         // 진행 중 그대로 다시 적는다(읽기 모델이 다시 짓게) — 🔴 VERIFIED 는 내리지 않는다.
         store.record('o_07', StepState.inProgress);
@@ -421,6 +440,44 @@ class OperatorSettingsActions implements SettingsActions {
       reasonCode: o.reasonCode,
       retryable: o.retryable,
     );
+  }
+
+  /// 🆕 R496(01 §8 미결 750) — 로그인 한 번. 처음 설정이 끝났고([again]) 이 폰이 운영 권한을 얻은 적이 있으면 그 계정으로 이 폰의
+  /// 등록이 보일 때만 새 로그인을 쓴다(다른 계정 · 모름 = 쓰던 로그인 그대로). 처음 설정 · 기기 이전을 마치기 전 = 아직 등록이 끝나지
+  /// 않았으니 묻지 않는다.
+  Future<SupabaseRelogin> _supabaseSession(
+    SupabaseAuth auth, {
+    required String email,
+    required String password,
+    required bool again,
+  }) async {
+    if (again && _heldLease()) {
+      return auth.signInAgain(email: email, password: password);
+    }
+    final SupabaseAuthResult r = await auth.signIn(
+      email: email,
+      password: password,
+    );
+    return (
+      state: r.ok ? SupabaseReloginState.ok : SupabaseReloginState.signInFailed,
+      failure: r.failure,
+    );
+  }
+
+  /// 🆕 R496 — 이 폰이 운영 권한을 얻은 적이 있나(= 서버에 이 폰의 등록 행이 있다) — 장부의 기록만 본다(망 0 · 실전 = 지금 장부의
+  /// 세대 · 실전 전 = 처음 설정의 첫 클레임 기록).
+  bool _heldLease() {
+    final Database? book = ledger?.call();
+    final Database? first = sim;
+    return (book != null &&
+            SqliteLeaseGate(
+                  book,
+                  mode: runMode?.call() ?? RunMode.simInternal,
+                  clock: clock,
+                ).epoch() >
+                0) ||
+        (first != null &&
+            SqliteRecoveryCardStore(first, clock: clock).claimedEpoch() > 0);
   }
 
   /// 🆕 R206 — o_07 ② 연결 확인(입력 문제 = 망 0 · 통과 = 저장 → 칸 비움 → IN_PROGRESS → 신뢰 시각 잼).
@@ -470,19 +527,42 @@ class OperatorSettingsActions implements SettingsActions {
   final Map<_HcStep, Future<ActionResult>> _hcInFlight =
       <_HcStep, Future<ActionResult>>{};
 
-  /// 🆕 R307 — 고른 운영 방식 축의 시험 체크 · 모의 잡 체크(고르기 전 = [StateError] — o_09 · o_10 은 고른 뒤에만 보인다).
-  ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) _hcSpecs(
-    Database db,
-  ) {
-    final OperatingMode? op = SqliteOnboardingStore(
-      db,
-      clock: clock,
-    ).choice()?.operatingMode;
-    if (op == null) throw StateError('healthchecks: 운영 방식 고르기 전');
+  /// 🆕 R307 — 시험 체크 · 잡 체크 묶음 · 🆕 R496(01 §8 미결 746) 지금 장부의 모드 · 운영 방식 축([_hcAxis]) — 실전 폰에서 모의 묶음을
+  /// 만들지 않는다(실전 확정이 만든 것과 같은 이름이라 겹쳐 생기지 않는다).
+  ///
+  /// 🔴 시험 체크 = 늘 모의 이름 하나다(처음 설정 · 새 폰의 키 재발급과 같다) — 키 확인에만 쓰고 바로 멈춘다. 실전 이름으로 하나 더
+  ///    만들면 무료 계정의 체크 수(20)만 줄어든다.
+  /// `starts` = 키를 바꾼 뒤 첫 신호로 켜도 되는 체크(실전 확정 때와 같은 표 `firstPingChecksFor` · 모의 = 없음).
+  _HcSpecs _hcSpecs(Database db) {
+    final (RunMode run, OperatingMode op) = _hcAxis(db);
     return (
       test: onboardingTestCheckSpec(RunMode.simInternal, op),
-      jobs: watchdogCheckSpecsFor(RunMode.simInternal, op),
+      jobs: watchdogCheckSpecsFor(run, op),
+      starts: run.isSim
+          ? const <String>[]
+          : firstPingChecksFor(run, op).values.toList(),
     );
+  }
+
+  /// 🆕 R496 — 지금 장부의 모드 · 운영 방식(엔진이 신호를 보내는 이름과 같은 원천 = `SqliteModeStore`) · 처음 설정 중 = 모의 × 고른 방식
+  /// (고르기 전 = [StateError] — o_09 · o_10 은 고른 뒤에만 보인다).
+  ///
+  /// 🔴 처음 설정이 끝난 폰인데 장부를 아직 못 읽음(켜지는 중 · 못 엶) = [StateError] — 모의로 갈음하면 실전 폰에 모의 체크가 생긴다.
+  (RunMode, OperatingMode) _hcAxis(Database db) {
+    final RunMode run = runMode?.call() ?? RunMode.simInternal;
+    final Database? book = ledger?.call();
+    if (book == null && ledger != null && (settled?.call() ?? false)) {
+      throw StateError('healthchecks: 지금 장부를 아직 읽지 못함');
+    }
+    final OperatingMode? op =
+        SqliteModeStore(
+          book ?? db,
+          run.isSim ? LedgerFile.sim : LedgerFile.live,
+          clock: clock,
+        ).operatingMode() ??
+        SqliteOnboardingStore(db, clock: clock).choice()?.operatingMode;
+    if (op == null) throw StateError('healthchecks: 운영 방식 고르기 전');
+    return (run, op);
   }
 
   ActionResult _hcResult(
@@ -509,13 +589,16 @@ class OperatorSettingsActions implements SettingsActions {
   }
 
   /// 🆕 R307 — o_10 연결 확인(입력 문제 = 망 0 · 통과 = 저장 → 칸 비움 → VERIFIED).
+  ///
+  /// 🆕 R496(미결 746) — 처음 설정이 끝난 폰([settled]) = 키 바꾸기: 알림 채널 없는 프로젝트로는 바꾸지 않는다 · 🔴 저장한 뒤에만 한 번도
+  /// 신호를 못 받은 실전 체크를 켠다(저장 안 된 키로 켜면 폰이 다음 신호를 못 보내 거짓 «중단»이 온다).
   Future<ActionResult> _healthchecksConnect(
     HealthchecksOnboarding hc,
     Database db,
   ) async {
     const SettingsActionId id = SettingsActionId.connectionTest;
-    final ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) specs =
-        _hcSpecs(db);
+    final _HcSpecs specs = _hcSpecs(db);
+    final bool again = settled?.call() ?? false;
     final ({String? apiKey, String? pingKey})? draft = secrets
         .healthchecksDraft();
     final HealthchecksOnboardingOutcome o = await hc.connect(
@@ -523,6 +606,7 @@ class OperatorSettingsActions implements SettingsActions {
       pingKey: draft?.pingKey,
       testCheck: specs.test,
       checks: specs.jobs,
+      needChannel: again,
     );
     final SqliteOnboardingProgressStore store = SqliteOnboardingProgressStore(
       db,
@@ -548,7 +632,14 @@ class OperatorSettingsActions implements SettingsActions {
     }
     secrets.clearHealthchecksAfterSave();
     store.record('o_10', StepState.verified);
-    return _hcResult(id, o);
+    if (!again) return _hcResult(id, o);
+    if (specs.starts.isNotEmpty) {
+      await hc.startNewChecks(
+        specs.starts,
+        note: newKeyPingNote(clock.nowUtc()),
+      );
+    }
+    return _hcResult(id, kHealthchecksRekeyed);
   }
 
   /// 🆕 R307 — o_09 시험 알림 보내기(통과 = 진행 중 · 다시 보내기도 같다 — 확인됐던 단계도 다시 진행 중).
@@ -557,8 +648,7 @@ class OperatorSettingsActions implements SettingsActions {
     Database db,
   ) async {
     const SettingsActionId id = SettingsActionId.connectionTest;
-    final ({WatchdogCheckSpec test, List<WatchdogCheckSpec> jobs}) specs =
-        _hcSpecs(db);
+    final _HcSpecs specs = _hcSpecs(db);
     final HealthchecksOnboardingOutcome o = await hc.sendNotifyTest(
       testCheck: specs.test,
       checks: specs.jobs,

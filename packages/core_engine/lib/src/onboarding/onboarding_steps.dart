@@ -392,6 +392,11 @@ const List<_Spec> _catalogue = <_Spec>[
     verificationLabel: '키 확인 · 감시 체크 만들기 · 첫 신호 1회',
     whereText: 'healthchecks.io 프로젝트의 Settings → API Access 화면에서 API key(읽기쓰기)와 Ping key를 만들어 복사합니다. 읽기 전용 키는 넣지 않습니다.',
     howText: '키를 확인하고 운영 방식에 맞는 감시 체크를 만든 뒤 첫 신호를 한 번 보냅니다. 모두 통과해야 키를 저장합니다.',
+    // 🆕 R496(미결 746) — 감시 보드에서 연 «키 바꾸기».
+    settledHowText:
+        '새 키를 확인한 뒤 저장합니다. 같은 프로젝트의 키를 넣으면 감시 체크를 그대로 이어서 씁니다. '
+        '다른 프로젝트의 키를 넣으면 거기에 체크를 새로 만듭니다. 이때 예전 프로젝트의 체크는 healthchecks.io에서 '
+        '멈추거나 지우세요. 그대로 두면 작업이 멈췄다는 알림이 옵니다.',
     verify: OnboardingAction(
       id: SettingsActionId.connectionTest,
       args: <String, String>{'target': ConnectionTargetCodes.healthchecks},
@@ -637,8 +642,9 @@ OnboardingStepsVm onboardingStepsVmOf({
 
 /// 🔴 `O-02`·`O-03` 단계 상세 — 목록과 같은 객체 · 목록에 없는 id = 빈 문장만(K18).
 ///
-/// 🆕 R491(미결 743) — [settled] = 처음 설정이 끝난 폰(«연결»에서 엶). o_07 만 다르다: 끝난 단계는 VERIFIED 로 굳어 진행 중에만
+/// 🆕 R491(미결 743) — [settled] = 처음 설정이 끝난 폰(«연결»에서 엶). o_07: 끝난 단계는 VERIFIED 로 굳어 진행 중에만
 /// 서는 로그인 칸이 나올 수 없었다 → 로그인 칸이 먼저 선다. 주소 · 공개 키 칸 = 서버가 그 값을 거절했을 때(FAILED)만.
+/// 🆕 R496(미결 746) — o_10 = 칸 · 동작은 같고 안내만 «키 바꾸기»(다른 프로젝트로 옮길 때 할 일).
 OnboardingStepDetailVm onboardingStepDetailVmOf({
   required String stepId,
   required OperatingMode? mode,

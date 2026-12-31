@@ -4,11 +4,14 @@
 //
 // 🔴 래퍼 없음(화면 규칙 · 부모 높이 안 ListView).
 // 🔴 구독 하나(watchWatchdog).
+// 🆕 R496(미결 746) — 맨 아래 «healthchecks 키 바꾸기» = 처음 설정의 그 단계 화면(o_10) · 그 화면을 쥔 앱(운영 폰)에서만 보인다.
+//    «연결»의 생존 신호 줄은 그대로 이 보드를 연다(체크 목록으로 가는 하나뿐인 메뉴 길 · 계약 `ConnectionRow.route`).
 
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/labels.dart';
 import 'common/shell_common.dart';
 import 'routing/shell_router.dart';
 import 'shell_providers.dart';
@@ -19,6 +22,25 @@ final StreamProvider<WatchdogBoardVm> _watchdogProvider =
     StreamProvider<WatchdogBoardVm>(
       (Ref ref) => ref.watch(shellOpsStatusRepositoryProvider).watchWatchdog(),
     );
+
+/// 🆕 R496 — 키를 새로 넣는 화면의 길(처음 설정의 healthchecks 단계).
+final String _rekeyLink = AppRoutes.onboardingStep.replaceFirst(
+  ':stepId',
+  'o_10',
+);
+
+/// 🆕 R496 — 이 앱이 그 화면을 쥐고 있나(조회 전용 앱 = 없음).
+bool _canRekey(WidgetRef ref) =>
+    ref
+        .watch(shellRouteBodiesProvider)
+        .byPattern
+        .containsKey(AppRoutes.onboardingStep) &&
+    shellGuardFor(
+          AppRoutes.onboardingStep,
+          ref.watch(shellPlatformProvider),
+          null,
+        ) ==
+        ShellGuard.open;
 
 // ── WatchdogBoard ──────────────────────────────────────────────────────────────
 
@@ -87,6 +109,20 @@ class WatchdogBoard extends ConsumerWidget {
             key: const Key('w01-limit'),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
             child: Text(limit, style: shellQuietStyle(context)),
+          ),
+        if (_canRekey(ref))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                key: const Key('w01-rekey'),
+                onPressed: () {
+                  ref.read(shellLinkOpenerProvider).open(_rekeyLink);
+                },
+                child: const Text(ShellLabels.watchdogRekey),
+              ),
+            ),
           ),
       ],
     );

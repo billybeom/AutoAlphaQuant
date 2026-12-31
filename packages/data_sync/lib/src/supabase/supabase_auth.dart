@@ -10,6 +10,9 @@
 // 🔴 새로고침 거부(400) = 세션 잃음 → 금고 칸을 지운다(다시 로그인) · 로그아웃 = 서버 결과와 무관하게 금고 칸을 지운다.
 // 🔴 이메일 · 비밀번호 · 토큰 · 주소 · 키는 어떤 문자열(`toString` · 오류 · 기록)에도 나오지 않는다 — 종류 · HTTP 상태만.
 // 🆕 E11k-d2(R216) — 와이어 = enum `wire`(계약 v1.31) · 로그인 결과 글자 = `supabase_connect.dart` `supabaseSignInOutcome`.
+// 🆕 R496(01 §8 미결 750) — 처음 설정이 끝난 폰의 다시 로그인 = [SupabaseAuth.signInAgain]: 로그인한 계정으로 이 폰의 등록 행을
+//    한 번 읽고(`GET /rest/v1/app_device` · 운영 권한 판정 `lease_renew` 가 보는 그 행) 맞을 때만 그 로그인을 쓴다.
+//    🔴 읽기뿐이다 — 리스 RPC 를 부르지 않는다(권한을 얻거나 늘리거나 다른 폰에서 가져오지 않는다).
 
 import 'dart:async';
 import 'dart:convert';
@@ -135,6 +138,27 @@ class SupabaseSignupRead {
             '${statusCode == null ? '' : ' · HTTP $statusCode'})';
 }
 
+/// 🆕 R496(미결 750) — 다시 로그인이 어떻게 끝났나.
+enum SupabaseReloginState {
+  /// 새 로그인을 쓴다.
+  ok,
+
+  /// 로그인하지 못했다([SupabaseRelogin] `failure` = 까닭).
+  signInFailed,
+
+  /// 로그인은 되지만 이 폰을 등록한 계정이 아니다(서버에 그 계정의 이 폰 등록 행이 없다) — 그 로그인을 쓰지 않았다.
+  otherAccount,
+
+  /// 로그인은 되지만 이 폰을 등록한 계정인지 확인하지 못했다(`failure` = 까닭 · 🔴 «다른 계정»이 아니다) — 쓰지 않았다.
+  unconfirmed,
+}
+
+/// 🆕 R496 — 다시 로그인 한 번의 결과(🔴 계정 · 토큰 없음).
+typedef SupabaseRelogin = ({
+  SupabaseReloginState state,
+  SupabaseAuthFailure? failure,
+});
+
 /// 메모리 세션(🔴 문자열에 토큰 0).
 class _Session {
   _Session(this.accessToken, this.expiresAtUtc, this.userId);
@@ -146,6 +170,18 @@ class _Session {
   String toString() => '_Session(…)';
 }
 
+/// 🆕 R496 — 서버가 받아 준, 아직 쓰지 않은 로그인(연결 칸 · 세션 · 새로고침 토큰 · 🔴 문자열에 값 0).
+class _Login {
+  _Login(this.base, this.key, this.session, this.refresh);
+  final Uri base;
+  final String key;
+  final _Session session;
+  final String refresh;
+
+  @override
+  String toString() => '_Login(…)';
+}
+
 final RegExp _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// 🆕 E11k-d2(R216) — 이메일 꼴인가(앞뒤 빈칸은 떼고 본다 · 로그인 칸의 붙여넣기 판정 = [SupabaseAuth.signIn] 과 같은 꼴).
@@ -153,11 +189,13 @@ bool supabaseEmailLooksValid(String raw) => _email.hasMatch(raw.trim());
 
 /// 🆕 Supabase Auth — 이메일 + 비밀번호 · 새로고침 토큰 회전 · 로그아웃(E11k-d1).
 class SupabaseAuth {
-  /// 만든다 — 주소 · 공개 키 · 새로고침 토큰 = [vault] · [clock] = 접근 토큰 만료 판정(기기 시계로 충분 — 서버가 다시 거른다).
+  /// 만든다 — 주소 · 공개 키 · 새로고침 토큰 = [vault] · [clock] = 접근 토큰 만료 판정(기기 시계로 충분 — 서버가 다시 거른다) ·
+  /// 🆕 R496 [deviceId] = 이 폰(`app_device.device_id` · [signInAgain] 이 등록한 계정인지 볼 때만 · 없음 = 묻지 않는다).
   SupabaseAuth(
     this._http,
     this._vault, {
     required this._clock,
+    this.deviceId,
     this.timeout = const Duration(seconds: 10),
     this.refreshMargin = const Duration(minutes: 5),
   });
@@ -165,6 +203,9 @@ class SupabaseAuth {
   final http.Client _http;
   final SecretVault _vault;
   final Clock _clock;
+
+  /// 이 폰의 기기 id(없음 = 모른다).
+  final String? deviceId;
 
   /// 한 번의 상한.
   final Duration timeout;
@@ -293,40 +334,142 @@ class SupabaseAuth {
     required String email,
     required String password,
   }) async {
+    final (_Login? l, SupabaseAuthResult? fail) = await _password(
+      email,
+      password,
+    );
+    return l == null ? fail! : _adopt(l.session, l.refresh);
+  }
+
+  /// 🆕 R496(미결 750) — 처음 설정이 끝난 폰의 다시 로그인 — 🔴 이 폰을 등록한 계정일 때만 그 로그인을 쓴다 · 던지지 않는다.
+  ///
+  /// 다른 계정 · 모름 = 쓰던 로그인(있으면)을 그대로 둔다. 모름일 때 쓰지 않아도 잃는 것이 없다 — 운영 권한도 같은 서버 창구
+  /// (`/rest/v1`)로 받으니, 그 창구가 답하지 않는 동안에는 로그인만으로 주문이 나가지 않는다.
+  Future<SupabaseRelogin> signInAgain({
+    required String email,
+    required String password,
+  }) async {
+    SupabaseRelogin end(SupabaseReloginState state, [SupabaseAuthFailure? f]) =>
+        (state: state, failure: f);
+    final (_Login? l, SupabaseAuthResult? fail) = await _password(
+      email,
+      password,
+    );
+    if (l == null) {
+      return end(SupabaseReloginState.signInFailed, fail!.failure);
+    }
+    final String? device = deviceId;
+    if (device != null) {
+      final (bool? mine, SupabaseAuthFailure? unknown) = await _registered(
+        l,
+        device,
+      );
+      if (mine == null) return end(SupabaseReloginState.unconfirmed, unknown);
+      if (!mine) {
+        // 전에 저장된 로그인이 바로 이 계정이면 그것도 이 폰의 로그인이 아니다 — 남겨 두면 «연결됨»으로 보인다.
+        if (_session?.userId == l.session.userId) await _forget();
+        return end(SupabaseReloginState.otherAccount);
+      }
+    }
+    final SupabaseAuthResult r = await _adopt(l.session, l.refresh);
+    return r.ok
+        ? end(SupabaseReloginState.ok)
+        : end(SupabaseReloginState.signInFailed, r.failure);
+  }
+
+  /// 이메일 + 비밀번호 → 아직 쓰지 않은 로그인 | 실패(메모리 · 금고를 바꾸지 않는다).
+  Future<(_Login?, SupabaseAuthResult?)> _password(
+    String email,
+    String password,
+  ) async {
     final String e = email.trim();
     if (!_email.hasMatch(e) || password.isEmpty) {
-      return const SupabaseAuthResult.failed(SupabaseAuthFailure.badInput);
+      return (
+        null,
+        const SupabaseAuthResult.failed(SupabaseAuthFailure.badInput),
+      );
     }
     SupabaseAuthFailure? cfgFail;
     final (Uri, String)? cfg = await _config((SupabaseAuthFailure f) {
       cfgFail = f;
     });
-    if (cfg == null) return SupabaseAuthResult.failed(cfgFail!);
+    if (cfg == null) return (null, SupabaseAuthResult.failed(cfgFail!));
     final http.Response? r = await _post(
       _token(cfg.$1, 'password'),
       cfg.$2,
       body: <String, String>{'email': e, 'password': password},
     );
     if (r == null) {
-      return const SupabaseAuthResult.failed(SupabaseAuthFailure.network);
+      return (
+        null,
+        const SupabaseAuthResult.failed(SupabaseAuthFailure.network),
+      );
     }
     if (r.statusCode != 200) {
-      return SupabaseAuthResult.failed(
-        _httpFailure(
-          r.statusCode,
-          on400: SupabaseAuthFailure.invalidCredentials,
+      return (
+        null,
+        SupabaseAuthResult.failed(
+          _httpFailure(
+            r.statusCode,
+            on400: SupabaseAuthFailure.invalidCredentials,
+          ),
+          statusCode: r.statusCode,
         ),
-        statusCode: r.statusCode,
       );
     }
     final (_Session, String)? p = _parse(r);
-    if (p == null) {
-      return SupabaseAuthResult.failed(
-        SupabaseAuthFailure.badResponse,
-        statusCode: r.statusCode,
+    return p == null
+        ? (
+            null,
+            SupabaseAuthResult.failed(
+              SupabaseAuthFailure.badResponse,
+              statusCode: r.statusCode,
+            ),
+          )
+        : (_Login(cfg.$1, cfg.$2, p.$1, p.$2), null);
+  }
+
+  /// 🆕 R496 — [l] 의 계정이 [device] 를 등록했나 = 그 계정의 접근 토큰으로 그 행이 보이나(RLS `device_select_own` = 자기 기기만) ·
+  /// 못 읽음 = (null, 까닭). 🔴 은퇴 · 회수된 폰의 행도 보이면 맞는 계정이다(로그인 탓이 아니다) · 토큰을 새로 받지 않는다.
+  Future<(bool?, SupabaseAuthFailure?)> _registered(
+    _Login l,
+    String device,
+  ) async {
+    final http.Response r;
+    try {
+      r = await _http
+          .get(
+            l.base.replace(
+              pathSegments: const <String>['rest', 'v1', 'app_device'],
+              queryParameters: <String, String>{
+                'select': 'device_id',
+                'device_id': 'eq.$device',
+              },
+            ),
+            headers: <String, String>{
+              'apikey': l.key,
+              'authorization': 'Bearer ${l.session.accessToken}',
+              'accept': 'application/json',
+            },
+          )
+          .timeout(timeout);
+    } on Exception {
+      return (null, SupabaseAuthFailure.network);
+    }
+    if (r.statusCode != 200) {
+      return (
+        null,
+        _httpFailure(r.statusCode, on400: SupabaseAuthFailure.badResponse),
       );
     }
-    return _adopt(p.$1, p.$2);
+    final Object? body = supabaseJsonOf(r);
+    if (body is! List<Object?>) return (null, SupabaseAuthFailure.badResponse);
+    for (final Object? row in body) {
+      if (row is! Map<String, Object?> || row['device_id'] != device) {
+        return (null, SupabaseAuthFailure.badResponse);
+      }
+    }
+    return (body.isNotEmpty, null);
   }
 
   /// 🆕 미결 243 ⓔ(설계 13 §8 R276 · 계약 v1.39 K349 ④) — 공개 가입이 꺼져 있나 — `GET /auth/v1/settings` 1회(공개 키 머리만 ·
@@ -419,6 +562,13 @@ class SupabaseAuth {
         SupabaseAuthFailure.badResponse,
         statusCode: r.statusCode,
       );
+    }
+    // 🆕 R496(미결 750) — 🔴 기다리는 사이 사람이 다시 로그인했거나 로그아웃했으면 늦게 온 옛 로그인의 토큰을 쓰지 않는다.
+    final _Session? now = _session;
+    if (!identical(now, before)) {
+      return now == null
+          ? const SupabaseAuthResult.failed(SupabaseAuthFailure.notSignedIn)
+          : SupabaseAuthResult.ok(now.userId);
     }
     return _adopt(p.$1, p.$2);
   }

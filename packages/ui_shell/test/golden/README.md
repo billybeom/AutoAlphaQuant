@@ -91,6 +91,7 @@
 | `w01_delayed` | 2 | `test/golden/w01_golden_test.dart` | `m8/watchdog_delayed`(v1.15 `WatchdogBoardVm` · 6행 — 성공 3 · 지연 2 · 실패 1 · `level` · 머리 «마지막 수신» · 하단 한계 고지) · 🆕 `Key('w01-limit')` < 844 · `Key('w01-asof')` dy 0.0 |
 | `w01_holiday` | 2 | 〃 | `m8/watchdog_holiday`(v1.15 정리 · 휴장 성공 핑 3(`state_code` OK · level ok) · 성공 2 · 🆕 휴장 고지 `holidayNotice` = 하단에 그린다) · 🆕 `Key('w01-limit')` < 844 · 머리 0.0 |
 | `w01_paused` | 2 | 〃 | 🆕 `m8/watchdog_paused`(v1.15 신설 · 일시정지 3 · 성공 2) · 🆕 `Key('w01-limit')` < 844 · 머리 0.0(✅ 발주자 확인 R14b ③ 권고대로 = 이 이름 그대로) |
+| `w01_rekey` | 2 | 〃 | 🆕 R496(미결 746) `m8/watchdog_paused` + 키를 새로 넣는 화면을 쥔 앱(운영 폰) · `Key('w01-rekey')` < 844 · 머리 0.0 |
 
 - 공통: 시계 `FixedClock(kGoldenNowUtc)` · 흐름 = 클로저 칸(전부 `(WidgetTester t) async {}`) · 가짜·저장소·명령 = testWidgets 안에서 새로(공장 꼴 · C4r5d-5) · 크기 = `kGoldenPhoneSize`(390 × 844 · 카드 확정값 — 늘리지 않는다 · 드라이런 dy 로 확인).
 - 드라이런 실측 dy(맨 아래 Key · light = dark · 2026-10-30 · 첫 판 `dry/r14-1`·`dry/r14-1b`(n01·n02) · `dry/r14-2`·`dry/r14-2b`(w01) · 🆕 재드라이런 `dry/r14v-1`(n01·n02 — v1.15 실물 `d9916ca` 위) · `dry/r14v-2`(w01)): `n01_p0_ack` 416.0 · `n01_digest` 244.0 · `n01_empty` 152.0(첫 판 = 재드라이런) · 🆕 `n02_detail` 316.0 · `n02_no_link` 156.0(첫 판 276.0 · 116.0 → +40 = v1.15 머리 `n02-asof` 한 줄) · `w01_delayed` 696.0 · `w01_holiday` 580.0 · `w01_paused` 592.0(맨 아래 = `w01-limit` · 첫 판 행 끝 584.0 · 440.0 · 480.0 → 머리 `w01-received`·하단 `w01-holiday`·`w01-limit` 만큼) — 전부 844 미만 · 머리 dy 0.0 · 높이 늘림 0.

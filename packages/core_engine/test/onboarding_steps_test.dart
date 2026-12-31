@@ -507,6 +507,48 @@ void main() {
       });
     });
 
+    // 🆕 R496(미결 746) — 감시 보드에서 연 o_10(처음 설정이 끝난 폰).
+    group('🔴 R496 처음 설정이 끝난 뒤의 o_10 = 키 바꾸기', () {
+      OnboardingStepDetailVm of(StepState? st, {bool settled = true}) =>
+          onboardingStepDetailVmOf(
+            stepId: 'o_10',
+            mode: OperatingMode.autoTrade,
+            facts: <String, OnboardingStepFact>{
+              if (st != null) 'o_10': OnboardingStepFact(state: st),
+            },
+            nowUtc: _now,
+            settled: settled,
+          );
+
+      for (final StepState? st in <StepState?>[null, ...StepState.values]) {
+        test(
+          '${st?.name ?? '이 폰의 기록 없음'} = 같은 키 칸 · 같은 동작 · 다른 프로젝트로 옮길 때 할 일',
+          () {
+            final OnboardingStepDetailVm got = of(st);
+            final OnboardingStepDetailVm first = of(st, settled: false);
+            expect(got.missingLabel, isNull);
+            expect(got.secretSlotId, OnboardingSlotIds.healthchecksConnect);
+            expect(got.verify, first.verify);
+            expect(got.verify!.args, <String, String>{
+              'target': 'HEALTHCHECKS',
+            });
+            expect(got.whereText, first.whereText);
+            expect(got.howText, isNot(first.howText));
+            // 예전 프로젝트의 체크를 그대로 두면 거기서 «멈춤» 알림이 온다.
+            expect(got.howText, contains('예전 프로젝트'));
+            expect(got.howText, contains('멈추거나 지우세요'));
+          },
+        );
+      }
+
+      test('처음 설정 중 = 예전 글 그대로', () {
+        expect(
+          of(StepState.verified, settled: false).howText,
+          contains('운영 방식에 맞는 감시 체크를 만든 뒤'),
+        );
+      });
+    });
+
     test('R216 o_07 원천 없음 · 실패 = 연결 칸 그대로(진행 중만 로그인 칸)', () {
       OnboardingStepDetailVm of(Map<String, OnboardingStepFact> f) =>
           onboardingStepDetailVmOf(

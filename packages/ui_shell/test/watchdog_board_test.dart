@@ -420,6 +420,56 @@ void main() {
     }
   });
 
+  // ── W01-09 키 바꾸기 ──────────────────────────────────────────────────────
+  testWidgets('🔴 W01-09 (R496 · 미결 746) 키 바꾸기 = 키를 넣는 화면을 쥔 앱에서만 · 누르면 그 단계', (
+    WidgetTester tester,
+  ) async {
+    for (final (WatchdogBoardVm v, bool rekey, ShellPlatform platform) c
+        in <(WatchdogBoardVm, bool, ShellPlatform)>[
+          (delayed, true, ShellPlatform.androidOperator),
+          // 체크를 하나도 못 읽어도(키가 죽은 때) 길은 있다.
+          (emptyV, true, ShellPlatform.androidOperator),
+          (delayed, false, ShellPlatform.androidOperator),
+          (delayed, false, ShellPlatform.iosViewer),
+        ]) {
+      final RecordingLinkOpener opener = RecordingLinkOpener();
+      await pumpWatchdogBoard(
+        tester,
+        overrides: watchdogOverrides(
+          ops: FakeShellWatchdogRepository(watchdog: (int call) => one(c.$1)),
+          opener: opener,
+          clock: FixedClock(kGoldenNowUtc),
+          rekey: c.$2,
+          platform: c.$3,
+        ),
+      );
+      final Finder button = find.byKey(const Key('w01-rekey'));
+      if (!c.$2) {
+        expect(button, findsNothing);
+        expect(find.text(ShellLabels.watchdogRekey), findsNothing);
+        continue;
+      }
+      expect(
+        find.descendant(
+          of: button,
+          matching: find.text(ShellLabels.watchdogRekey),
+        ),
+        findsOneWidget,
+      );
+      // 목록 · 한계 고지보다 아래(보드의 본래 일은 목록이다).
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const Key('w01-limit'))).dy,
+        ),
+      );
+      await tester.tap(button);
+      await tester.pump();
+      expect(opener.opened, <String>['aaq://onboarding/o_10']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   // ── W01-06 재시도 ─────────────────────────────────────────────────────────
   testWidgets('W01-06 retry', (WidgetTester tester) async {
     final RecordingLinkOpener opener = RecordingLinkOpener();

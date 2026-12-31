@@ -6,10 +6,13 @@
 //    ⑧ o_09 보내기 = IN_PROGRESS · 시험 체크 down · 연동 0 = FAILED `NOTIFY_CHANNEL_NONE`(핑 0) ⑨ 🔴 받음 확인 = 진행 중일 때만
 //    (아님 = `NOTIFY_TEST_NOT_SENT` · 망 0) → VERIFIED · 멈춤 · 다시 보내기 = 다시 진행 중 ⑩ args · 대상 · 흐름 없음 = 오류
 //    ⑪ 두 번 누름 = 한 번 ⑫ 🔴 FAILED 로 적는 코드 = 엔진 카탈로그 실패 문장이 결과 글자와 같다 ⑬ 🔴 결과에 키 0.
+//    ⑭ 🆕 R496(미결 746) — 실전 폰의 새 키 = 지금 장부의 체크 묶음(실전) · 있는 체크는 상태 그대로(겹침 0 · 이름 그대로 · 핑 0) · 새
+//    프로젝트면 처음 신호로 켠다 · 실패하면 쓰던 키 그대로 · 기기를 넘겨받은 폰 · 모의 폰.
 // 🔴 시험 키 · uuid 는 이어 붙여 만든다(저장소에 키 꼴 리터럴 0 · 실 healthchecks 호출 0).
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory;
 
 import 'package:app_operator_android/app/operator_settings_actions.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
@@ -21,6 +24,7 @@ import 'package:core_engine/core_engine.dart'
         OnboardingStepFact,
         SecretId,
         SecretVault,
+        WatchdogCheckSpec,
         kOnboardingTestCheck,
         onboardingStepsVmOf;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
@@ -33,6 +37,9 @@ import 'package:data_sync/data_sync.dart'
         SqliteOnboardingStore,
         healthchecksFailureOutcome,
         kHealthchecksConnectFailedCodes,
+        kHealthchecksConnected,
+        kHealthchecksRekeyChannelNone,
+        kHealthchecksRekeyed,
         kNotifyChannelNone,
         kNotifySendFailedCodes;
 import 'package:domain_contracts/domain_contracts.dart'
@@ -50,8 +57,9 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
-    show watchdogCheckSpecsFor;
+    show firstPingChecksFor, newKeyPingNote, watchdogCheckSpecsFor;
 
 import '../engine/support.dart';
 
@@ -91,6 +99,15 @@ class _Hc {
       <String, ({String uuid, String status})>{};
   final List<String> log = <String>[];
 
+  /// 만들기 · 고치기 요청에 실린 이름(슬러그 → 이름).
+  final Map<String, String> names = <String, String>{};
+
+  /// 핑에 실린 메모(슬러그 → 마지막 메모).
+  final Map<String, String> notes = <String, String>{};
+
+  /// 이 이름으로 시작하는 체크의 핑만 끊는다.
+  String? pingDownFor;
+
   Map<String, Object?> _row(String slug) => <String, Object?>{
     'name': slug,
     'slug': slug,
@@ -108,7 +125,7 @@ class _Hc {
     final List<String> seg = r.url.pathSegments
         .where((String s) => s.isNotEmpty)
         .toList();
-    if (r.url.host == 'hc-ping.com') return _ping(seg);
+    if (r.url.host == 'hc-ping.com') return _ping(seg, r.body);
     if (r.headers['X-Api-Key'] != _apiKey) return _unauthorized();
     return switch ((r.method, seg.last)) {
       ('GET', 'channels') => _channels(),
@@ -119,10 +136,15 @@ class _Hc {
     };
   }
 
-  http.Response _ping(List<String> seg) {
+  http.Response _ping(List<String> seg, String note) {
     final String slug = seg[1];
     final String st = seg.length > 2 ? seg[2] : 'success';
     log.add('PING $slug $st');
+    final String? cut = pingDownFor;
+    if (cut != null && slug.startsWith(cut)) {
+      throw http.ClientException('망 끊김');
+    }
+    notes[slug] = note;
     if (seg[0] != _pingKey || !checks.containsKey(slug)) {
       return http.Response('not found', 404);
     }
@@ -159,9 +181,10 @@ class _Hc {
   }
 
   http.Response _ensure(String body) {
-    final String slug =
-        (jsonDecode(body) as Map<String, Object?>)['slug']! as String;
+    final Map<String, Object?> sent = jsonDecode(body) as Map<String, Object?>;
+    final String slug = sent['slug']! as String;
     log.add('ENSURE $slug');
+    names[slug] = sent['name']! as String;
     final bool exists = checks.containsKey(slug);
     if (!exists) {
       checks[slug] = (uuid: _uuidOf(checks.length), status: 'new');
@@ -209,6 +232,9 @@ void main() {
     SecretVault? v,
     bool flow = true,
     OperatingMode? mode = OperatingMode.autoTrade,
+    RunMode? run,
+    Database? Function()? ledger,
+    bool settled = false,
   }) {
     if (mode != null) {
       SqliteOnboardingStore(files.sim, clock: clock).selectOperatingMode(mode);
@@ -232,6 +258,9 @@ void main() {
               sleep: (Duration d) async {},
             )
           : null,
+      runMode: run == null ? null : () => run,
+      ledger: ledger,
+      settled: () => settled,
     );
   }
 
@@ -405,6 +434,227 @@ void main() {
       hc.hold = null;
       expect((await one).actionRunId, (await two).actionRunId);
       expect(hc.log.where((String l) => l == 'LIST'), hasLength(1));
+    });
+  });
+
+  // 🆕 R496(01 §8 미결 746) — 처음 설정이 끝난 폰의 «연결» → 감시 보드 → 키 바꾸기. 전에는 실전 폰도 모의 체크 묶음을 만들었다.
+  group('🆕 미결 746(R496) 새 키 = 지금 장부의 체크 묶음', () {
+    late Database live;
+    late List<String> liveJobs;
+    late List<String> simJobs;
+
+    setUp(() {
+      final Directory dir = tempLedgerDir();
+      live = writeLiveMode(dir, clock);
+      liveJobs = <String>[
+        for (final WatchdogCheckSpec s in watchdogCheckSpecsFor(
+          RunMode.live,
+          OperatingMode.autoTrade,
+        ))
+          s.slug,
+      ];
+      simJobs = <String>[
+        for (final WatchdogCheckSpec s in watchdogCheckSpecsFor(
+          RunMode.simInternal,
+          OperatingMode.autoTrade,
+        ))
+          s.slug,
+      ];
+    });
+
+    /// 실전 폰 — [handedOver] = 이 폰에서 처음 설정을 한 적이 없다(운영 방식 고름 없음).
+    OperatorSettingsActions liveActs({
+      bool handedOver = false,
+      SecretVault? v,
+    }) => acts(
+      v: v,
+      mode: handedOver ? null : OperatingMode.autoTrade,
+      run: RunMode.live,
+      ledger: () => live,
+      settled: true,
+    );
+
+    /// 실전으로 옮긴 뒤의 프로젝트 — 모의 체크는 멈췄고 실전 체크는 돌고 있다(하나는 지금 끊김).
+    void switchedProject() {
+      void put(String slug, String status) =>
+          hc.checks[slug] = (uuid: _uuidOf(hc.checks.length), status: status);
+      put(testSlug('sim-auto'), 'paused');
+      for (final String s in simJobs) {
+        put(s, 'paused');
+      }
+      for (final String s in liveJobs) {
+        put(s, s == liveJobs[1] ? 'down' : 'up');
+      }
+    }
+
+    Map<String, String> statuses() => <String, String>{
+      for (final MapEntry<String, ({String uuid, String status})> e
+          in hc.checks.entries)
+        e.key: e.value.status,
+    };
+
+    Iterable<String> pings(String prefix) =>
+        hc.log.where((String l) => l.startsWith('PING $prefix'));
+
+    for (final bool handedOver in <bool>[false, true]) {
+      final String who = handedOver ? '넘겨받은 실전 폰' : '실전 폰';
+      test(
+        '🔴 $who · 같은 프로젝트의 새 키 = 새 체크 0 · 상태 · 이름 그대로 · 실전 체크에 핑 0',
+        () async {
+          switchedProject();
+          final Map<String, String> before = statuses();
+          await vault.write(SecretId('healthchecks.api_key'), 'ak-${'O' * 20}');
+          final ActionResult r = await liveActs(handedOver: handedOver)
+              .run(SettingsActionId.connectionTest, args: _hcArgs);
+          expect(r.level, UiLevel.ok);
+          expect(r.headline, kHealthchecksRekeyed.headline);
+          // 겹쳐 만든 체크 0 · 끊긴 체크를 «정상»으로 덮지 않는다 · 멈춘 모의 체크가 다시 돌지 않는다.
+          expect(statuses(), before);
+          expect(pings('live-'), isEmpty);
+          for (final WatchdogCheckSpec s in watchdogCheckSpecsFor(
+            RunMode.live,
+            OperatingMode.autoTrade,
+          )) {
+            expect(hc.names[s.slug], s.name, reason: s.slug);
+          }
+          // 모의 잡 체크는 건드리지도 않는다.
+          for (final String s in simJobs) {
+            expect(hc.log, isNot(contains('ENSURE $s')));
+          }
+          expect(vault.peek('healthchecks.api_key'), _apiKey);
+          expect(vault.peek('healthchecks.ping_key'), _pingKey);
+          expect(draft.cleared, 1);
+          expect(state('o_10'), StepState.verified);
+          clean(r);
+        },
+      );
+    }
+
+    test('🔴 실전 폰 · 다른(빈) 프로젝트의 키 = 실전 체크를 만들고 처음 신호로 켠다 · 모의 체크 0', () async {
+      final ActionResult r = await liveActs().run(
+        SettingsActionId.connectionTest,
+        args: _hcArgs,
+      );
+      expect(r.level, UiLevel.ok);
+      expect(statuses(), <String, String>{
+        testSlug('sim-auto'): 'paused',
+        // 한 번도 못 받은 체크(new)는 끊겨도 알리지 않는다 → 켜 둔다.
+        for (final String s in liveJobs) s: 'up',
+      });
+      for (final String s in liveJobs) {
+        expect(hc.log.where((String l) => l.startsWith('PING $s ')), <String>[
+          'PING $s success',
+        ], reason: s);
+        expect(hc.notes[s], newKeyPingNote(clock.nowUtc()), reason: s);
+      }
+      // 저장한 뒤에만 켠다(저장 안 된 키로 켜면 폰이 신호를 못 보내 거짓 «중단»이 온다).
+      expect(vault.peek('healthchecks.ping_key'), _pingKey);
+    });
+
+    test('처음 신호를 받을 체크 = 실전 확정 때와 같은 것만(빠짐없이 도는 잡)', () {
+      expect(
+        firstPingChecksFor(RunMode.live, OperatingMode.autoTrade).values,
+        liveJobs,
+      );
+    });
+
+    test('🔴 처음 신호가 실패해도 새 키는 저장됐다 = 통과 · 첫 실패에서 그친다', () async {
+      hc.pingDownFor = 'live-';
+      final ActionResult r = await liveActs().run(
+        SettingsActionId.connectionTest,
+        args: _hcArgs,
+      );
+      expect(r.level, UiLevel.ok);
+      expect(vault.peek('healthchecks.ping_key'), _pingKey);
+      expect(pings('live-').toSet(), <String>{
+        'PING ${liveJobs.first} success',
+      });
+      expect(statuses()[liveJobs.first], 'new');
+    });
+
+    test('🔴 저장 실패 = 켜지 않는다(실전 체크에 핑 0)', () async {
+      final ActionResult r = await liveActs(v: _BrokenVault())
+          .run(SettingsActionId.connectionTest, args: _hcArgs);
+      expect(r.headline, CredentialVerifyText.saveFailed);
+      expect(pings('live-'), isEmpty);
+    });
+
+    test('🔴 키가 거절됨 = 쓰던 키 그대로 · 체크에 손대지 않는다', () async {
+      switchedProject();
+      final Map<String, String> before = statuses();
+      final String old = 'ak-${'O' * 20}';
+      await vault.write(SecretId('healthchecks.api_key'), old);
+      draft.api = _badApi;
+      final ActionResult r = await liveActs().run(
+        SettingsActionId.connectionTest,
+        args: _hcArgs,
+      );
+      expect(r.reasonCode, 'HEALTHCHECKS_UNAUTHORIZED');
+      expect(vault.peek('healthchecks.api_key'), old);
+      expect(statuses(), before);
+    });
+
+    test(
+      '🔴 새 프로젝트에 알림 채널이 없음 = 그렇게 말하고 바꾸지 않는다(체크 0 · 저장 0) → 붙이고 다시 = 통과',
+      () async {
+        hc.channels = 0;
+        final OperatorSettingsActions a = liveActs();
+        final ActionResult r = await a.run(
+          SettingsActionId.connectionTest,
+          args: _hcArgs,
+        );
+        expect(r.level, UiLevel.blocked);
+        expect(r.reasonCode, NotifyTestResultCodes.channelNone);
+        expect(r.headline, kHealthchecksRekeyChannelNone.headline);
+        expect(hc.checks, isEmpty);
+        expect(await vault.ids(), isEmpty);
+        expect(draft.cleared, 0, reason: '붙여 넣은 칸은 그대로 — 다시 누르기만 하면 된다');
+        hc.channels = 1;
+        expect(
+          (await a.run(SettingsActionId.connectionTest, args: _hcArgs)).level,
+          UiLevel.ok,
+        );
+      },
+    );
+
+    test(
+      '🔴 지금 장부를 아직 모름(켜지는 중) = 만들지 않는다(망 0) — 실전 폰에 모의 체크가 생기지 않게',
+      () async {
+        await expectLater(
+          acts(
+            run: RunMode.simInternal,
+            ledger: () => null,
+            settled: true,
+          ).run(SettingsActionId.connectionTest, args: _hcArgs),
+          throwsStateError,
+        );
+        expect(hc.log, isEmpty);
+      },
+    );
+
+    test('모의 폰(처음 설정 끝) = 모의 묶음 그대로 · 잡 체크에 핑 0', () async {
+      writeSimMode(files.sim, clock);
+      final ActionResult r = await acts(
+        run: RunMode.simInternal,
+        ledger: () => files.sim,
+        settled: true,
+      ).run(SettingsActionId.connectionTest, args: _hcArgs);
+      expect(r.headline, kHealthchecksRekeyed.headline);
+      expect(statuses(), <String, String>{
+        testSlug('sim-auto'): 'paused',
+        for (final String s in simJobs) s: 'new',
+      });
+    });
+
+    test('🔴 처음 설정 중 = 예전 그대로(모의 묶음 · 핑 = 시험 체크만 · 예전 글자)', () async {
+      final ActionResult r = await acts(
+        run: RunMode.simInternal,
+        ledger: () => null,
+      ).run(SettingsActionId.connectionTest, args: _hcArgs);
+      expect(r.headline, kHealthchecksConnected.headline);
+      expect(hc.log.where((String l) => l.startsWith('PING')), <String>[
+        'PING ${testSlug('sim-auto')} success',
+      ]);
     });
   });
 
