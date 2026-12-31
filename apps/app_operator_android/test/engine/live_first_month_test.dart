@@ -432,6 +432,23 @@ class _KisAccount {
 
   /// 🆕 R478 — 팔렸는데 예수금에 아직 안 보이는 돈(보이는 때 · 원).
   final List<(DateTime, int)> late = <(DateTime, int)>[];
+
+  /// 🆕 R488 — 오늘 찾을 수 있는 예수금(D+0): [cash] 에 든 사고판 돈 가운데 결제일(거래일로 이틀 뒤) 앞의 것을 되돌린 값.
+  int settledOn(String today) {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    bool unsettled(_KisOrder o) =>
+        kr
+            .nextSession(kr.nextSession(TradeDate(_iso(_kstOf(o.at)))))
+            .yyyyMmDd
+            .compareTo(today) >
+        0;
+    return orders
+        .where(unsettled)
+        .fold(
+          late.fold(cash, (int s, (DateTime, int) x) => s + x.$2),
+          (int s, _KisOrder o) => s + (o.buy ? 1 : -1) * o.done * o.price,
+        );
+  }
 }
 
 /// 가짜 KIS 가 받은 요청 한 줄.
@@ -698,7 +715,7 @@ class _Kis {
           'output2': <Object>[
             <String, String>{
               'prvs_rcdl_excc_amt': '${a.cash}',
-              'dnca_tot_amt': '${a.cash}',
+              'dnca_tot_amt': '${a.settledOn(_iso(_kstOf(clock.now)))}',
             },
           ],
         });
@@ -2406,6 +2423,26 @@ void main() {
         return revive(p, p.ledgerAtDeath!, kst(2027, 3, 2, 9, 14));
       }
 
+      /// 03-[day] 의 주문 회차 — 일반 계좌의 첫 주문 바로 앞(체결 조회 다음)에 읽는 예수금만 재시도까지 모두 실패한다.
+      Future<void> orderWithoutCashBefore(_Phone p, int day) async {
+        await p.alarmsUntil(kst(2027, 3, day, 9, 9));
+        int failed = 0;
+        String last = '';
+        p.kis.down = (_KisAccount a, String path) {
+          if (a.name != 'general') return false;
+          final bool miss =
+              path == _Kis.balancePath && last == _Kis.fillsPath && failed < 4;
+          if (miss) {
+            failed++;
+          } else {
+            last = path;
+          }
+          return miss;
+        };
+        await p.alarmsUntil(kst(2027, 3, day, 9, 12));
+        expect(failed, 4);
+      }
+
       /// 나간 것 · 장부 = 증권사 · 멈춤 0 · «주문이 빠졌다» 0 — 이월이 끝나는 사흘 뒤까지 본다.
       Future<void> settled(_Phone p, List<String> booked) async {
         await p.alarmsUntil(kst(2027, 3, 8, 21, 0));
@@ -2438,25 +2475,7 @@ void main() {
                 (Duration.zero, sameDay),
               ]) {
             final _Phone p = await ready(pay);
-            await p.alarmsUntil(kst(2027, 3, 2, 9, 9));
-            // 일반 계좌의 첫 주문 바로 앞(체결 조회 다음)에 읽는 예수금만 재시도까지 모두 실패한다.
-            int failed = 0;
-            String last = '';
-            p.kis.down = (_KisAccount a, String path) {
-              if (a.name != 'general') return false;
-              final bool miss =
-                  path == _Kis.balancePath &&
-                  last == _Kis.fillsPath &&
-                  failed < 4;
-              if (miss) {
-                failed++;
-              } else {
-                last = path;
-              }
-              return miss;
-            };
-            await p.alarmsUntil(kst(2027, 3, 2, 9, 12));
-            expect(failed, 4);
+            await orderWithoutCashBefore(p, 2);
             expect(
               marchBooked(p),
               contains('2027-03-02 general 411060 SELL 14 107785'),
@@ -2466,6 +2485,48 @@ void main() {
         },
         timeout: Timeout.none,
       );
+
+      for (final (String name, Duration pay, List<String> bonds)
+          in <(String, Duration, List<String>)>[
+            (
+              '돈도 늦으면 못 산 몫은 03-04',
+              allDay,
+              <String>[
+                '2027-03-03 general 0085P0 BUY 69 10810',
+                '2027-03-03 general 411060 SELL 7 107075',
+                '2027-03-04 general 0085P0 BUY 69 10860',
+              ],
+            ),
+            (
+              '돈이 제때 오면 그날 다 산다',
+              Duration.zero,
+              <String>[
+                '2027-03-03 general 0085P0 BUY 138 10810',
+                '2027-03-03 general 411060 SELL 7 107075',
+              ],
+            ),
+          ]) {
+        test(
+          '🔴 🆕 R488(미결 726) — 어제 판 돈이 결제되기 앞인 03-03 에 또 팔고 사는데 매도 앞 조회가 실패: $name',
+          () async {
+            // 03-02 에는 금 14주 가운데 7주만 팔리고, 그 돈은 저녁에야 보인다 → 03-03 에 나머지 7주를 팔아 채권을 마저 산다.
+            final _Phone p = await ready(allDay);
+            p.kis.cap = (_KisOrder o) => !o.buy && o.qty == 14 ? 7 : o.qty;
+            await p.alarmsUntil(kst(2027, 3, 2, 21, 0));
+            // 이튿날 아침의 두 예수금은 어제 오간 돈만큼 다르다.
+            final _KisAccount a = p.kis.accounts.first;
+            expect(a.cash - a.settledOn('2027-03-03'), 7 * 107785 - 10880);
+            p.kis.payAfter = pay;
+            await orderWithoutCashBefore(p, 3);
+            await settled(p, <String>[
+              '2027-03-02 general 0085P0 BUY 1 10880',
+              ...others,
+              ...bonds,
+            ]);
+          },
+          timeout: Timeout.none,
+        );
+      }
 
       test('🔴 ⓑ 매도만 내고 꺼짐 · 돈이 한 시간 늦음 — 거부되지 않고 미뤘다가 10:30 에 다 산다', () async {
         final _Phone p = await killed(const Duration(hours: 1));

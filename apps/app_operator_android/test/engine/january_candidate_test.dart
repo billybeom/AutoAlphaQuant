@@ -9,6 +9,7 @@
 //   · 사람이 하는 일: 킬스위치(`killsw`) · 추가 입금(`deposit`) · 매도를 기다리는 도중 누르기(`mid`).
 //   · 판정: 매도 대금을 못 받아 넘긴 몫(`SELL_UNFILLED`)까지 한 결정으로 센다 · ⑨ 킬스위치 동안 매수 0 · ⑩ 이월은 세 세션까지 ·
 //     ⑪ 저장된 수정 종가가 증권사의 지금 값과 같다.
+//   · 🆕 R488 — 가짜 증권사의 두 예수금(D+0 · D+2)이 결제일대로 다르다.
 // 켜는 법 = 맨 아래 `main` 의 머리말.
 
 import 'dart:async';
@@ -635,6 +636,25 @@ class _Kis {
 
   int get cash => accounts.fold(0, (int s, _KisAccount a) => s + a.cash);
 
+  /// 🆕 R488 — 오늘 찾을 수 있는 예수금(D+0): 결제일(거래일로 이틀 뒤) 앞의 매수 · 매도 대금을 되돌린 값(아직 안 보이는 판 돈은 어느 쪽에도 없다).
+  int _settled(_KisAccount a) {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    final String today = _kstDay(_w.now);
+    bool unsettled(_KisOrder o) =>
+        o.account == a.name &&
+        kr
+                .nextSession(kr.nextSession(TradeDate(_kstDay(o.at))))
+                .yyyyMmDd
+                .compareTo(today) >
+            0;
+    return orders
+        .where(unsettled)
+        .fold(
+          a.late.fold(a.cash, (int s, (DateTime, int) x) => s + x.$2),
+          (int s, _KisOrder o) => s + (o.buy ? 1 : -1) * o.done * o.price,
+        );
+  }
+
   /// 다른 세상의 증권사를 그대로 이어받는다(원장을 베껴 이어 돌릴 때 · 열린 주문이 없는 때만).
   void restore(_Kis from) {
     orders.addAll(from.orders);
@@ -855,7 +875,7 @@ class _Kis {
           'output2': <Object>[
             <String, String>{
               'prvs_rcdl_excc_amt': '${a.cash}',
-              'dnca_tot_amt': '${a.cash}',
+              'dnca_tot_amt': '${_settled(a)}',
             },
           ],
         });

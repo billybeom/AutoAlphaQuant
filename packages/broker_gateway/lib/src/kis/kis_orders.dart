@@ -5,7 +5,7 @@
 // 🔴 주문 POST 의 재시도 · 분류는 [KisRestClient.postOrder] 한 곳이다 — 여기서 다시 보내지 않는다(NR-2).
 // 🔴 결과 불명은 `OrderOutcomeUnknown` 으로 던진다(순서기가 UNKNOWN 으로 기록한다). 분명한 거절은 `BrokerRejected` 값.
 // 🟡 실전 TR · hashkey · 체결조회 이어받기 머리는 실측 전이다(07 §6-3 «실전 키 때» · R37 Y3 · Y6). 예수금 칸은 모의 실측됨(R41 J8).
-// 🆕 E10g — 대사 잔고 포트(`BrokerBalanceSource` · 설계 13 §8 R41): 보유 = `output1` `pdno` → `hldg_qty` · 관측 현금 = `dnca_tot_amt` · 이어받기.
+// 🆕 E10g — 대사 잔고 포트(`BrokerBalanceSource` · 설계 13 §8 R41): 보유 = `output1` `pdno` → `hldg_qty` · 관측 현금 = `dnca_tot_amt`(D+0) · 🆕 R488 `prvs_rcdl_excc_amt`(D+2) · 이어받기.
 //    🟡 실물 보유 행은 아직 못 봤다(실응답 2026-11-04 = 보유 0주) — 칸 이름은 KIS 문서 · 실험 278 의 같은 해석.
 // 🆕 R442 — 실전 답의 꼴이 모의와 달라도 견딘다(리뷰 4차 A7 · E3 · 설계 13 §8 R442): 주문번호는 [kisOdno] 한 꼴로 맞추고, 취소 확인 수량
 //    칸이 비거나 0 이면 일 마감 확인(15:40) 뒤에 그 주문을 가리키는 취소 행으로 읽는다. 모의에서 잰 답은 한 글자도 다르게 읽지 않는다.
@@ -350,6 +350,16 @@ Decimal? parseKisObservedCash(Map<String, Object?> body) {
   return v == null ? null : Decimal.tryParse(v);
 }
 
+/// 🆕 R488(01 §8 미결 726) — 대사에 함께 적을 매수 예수금(D+2 · [parseKisOrderableCash] 와 같은 값). 못 읽으면 null —
+/// 관측만이라 대사를 막지 않는다.
+Decimal? _orderableCashOrNull(Map<String, Object?> body) {
+  try {
+    return parseKisOrderableCash(body);
+  } on FormatException {
+    return null;
+  }
+}
+
 DateTime _realNow() => DateTime.now().toUtc();
 
 /// 계좌 하나의 KIS 주문 브로커(core `OrderBroker` 구현 · R37 · 🆕 E10g `BrokerBalanceSource` · R41).
@@ -604,23 +614,30 @@ final class KisOrderBroker implements AccountBroker {
   Future<Decimal> orderableCashKrw() async =>
       parseKisOrderableCash((await _balancePage()).body!);
 
-  /// 🆕 E10g — 잔고(보유 · 관측 현금 · R41 J3~J5) — 이어받기로 보유 행을 다 모은다. 관측 현금 = 첫 쪽.
+  /// 🆕 E10g — 잔고(보유 · 관측 현금 · R41 J3~J5) — 이어받기로 보유 행을 다 모은다. 관측 현금 둘(D+0 · 🆕 R488 D+2) = 첫 쪽.
   @override
   Future<BrokerBalance> balance() async {
     final List<Object?> rows = <Object?>[];
-    Decimal? cash;
+    Decimal? cash, orderable;
     String fk = '';
     String nk = '';
     String cont = '';
     for (int page = 0; page < kKisBalancePageLimit; page++) {
       final KisResponse r = await _balancePage(fk: fk, nk: nk, cont: cont);
       final Map<String, Object?> body = r.body!;
-      if (page == 0) cash = parseKisObservedCash(body);
+      if (page == 0) {
+        cash = parseKisObservedCash(body);
+        orderable = _orderableCashOrNull(body);
+      }
       final Object? out = body['output1'];
       if (out is List<Object?>) rows.addAll(out);
       final String nextNk = (body['ctx_area_nk100'] as String? ?? '').trim();
       if (!(r.trCont == 'M' || r.trCont == 'F') || nextNk.isEmpty) {
-        return BrokerBalance(holdings: parseKisHoldings(rows), cashKrw: cash);
+        return BrokerBalance(
+          holdings: parseKisHoldings(rows),
+          cashKrw: cash,
+          orderableCashKrw: orderable,
+        );
       }
       fk = (body['ctx_area_fk100'] as String? ?? '').trim();
       nk = nextNk;

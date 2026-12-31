@@ -49,7 +49,11 @@ List<ReconDiff> _acct({
   List<LedgerOrderFill> fills = const <LedgerOrderFill>[],
 }) => reconcileAccount(
   account: 'pension',
-  balance: BrokerBalance(holdings: broker, cashKrw: null),
+  balance: BrokerBalance(
+    holdings: broker,
+    cashKrw: null,
+    orderableCashKrw: null,
+  ),
   rows: rows,
   holdings: holdings,
   fills: fills,
@@ -384,6 +388,40 @@ void main() {
       },
     );
 
+    test('🔴 🆕 R488(미결 726) — D+0 과 D+2 를 섞지 않고 저마다 제 이름으로 적는다', () async {
+      held(5, 5);
+      broker
+        ..cashKrw = Decimal.parse('520000')
+        ..settledCashKrw = Decimal.parse('20000');
+      final ReconReport r = await run();
+      expect(r.action, ReconAction.matched);
+      expect(r.cashKrw, <String, Decimal?>{'pension': Decimal.parse('20000')});
+      final Map<String, Object?> j = jsonDecode(
+        ledger.reconRecords.single.discrepanciesJson,
+      ) as Map<String, Object?>;
+      expect(j['cash_krw_observed'], <String, Object?>{'pension': '20000'});
+      expect(j['cash_krw_orderable'], <String, Object?>{'pension': '520000'});
+    });
+
+    test('🆕 R488 — 재대사를 하면 두 예수금 모두 마지막 판의 값이다(그사이 움직인 돈)', () async {
+      held(5, 3);
+      broker
+        ..cashKrw = Decimal.parse('520000')
+        ..settledCashKrw = Decimal.parse('20000');
+      onSleep = () {
+        broker.holdings['133690'] = 5;
+        broker
+          ..cashKrw = Decimal.parse('530000')
+          ..settledCashKrw = Decimal.parse('30000');
+      };
+      expect((await run()).action, ReconAction.transient);
+      final Map<String, Object?> j = jsonDecode(
+        ledger.reconRecords.single.discrepanciesJson,
+      ) as Map<String, Object?>;
+      expect(j['cash_krw_observed'], <String, Object?>{'pension': '30000'});
+      expect(j['cash_krw_orderable'], <String, Object?>{'pension': '530000'});
+    });
+
     test('현금 = 관측만 — 예수금이 무엇이든 어긋남이 아니다 · 로그 JSON 에 남는다', () async {
       held(5, 5);
       broker.cashKrw = Decimal.parse('123');
@@ -394,6 +432,7 @@ void main() {
         ledger.reconRecords.single.discrepanciesJson,
       ) as Map<String, Object?>;
       expect(j['cash_krw_observed'], <String, Object?>{'pension': '123'});
+      expect(j[kReconOrderableCashKey], <String, Object?>{'pension': '123'});
       expect(j['first'], isEmpty);
       expect(j.containsKey('recheck'), isFalse);
     });
