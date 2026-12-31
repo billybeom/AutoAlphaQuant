@@ -192,6 +192,16 @@ class _LimitInputsUnread implements Exception {
       '주문 한도 계산에 필요한 계좌 정보를 확인하지 못했습니다. 주문을 하나도 내지 않고 다음 작업으로 미룹니다.';
 }
 
+/// 🆕 R478(01 §8 미결 619 ⓑ) — 앞 회차가 오늘 판 돈이 예수금에 아직 안 보이는 듯하다: 보유는 줄었는데 돈이 없어 하루 손실로 읽히고, 이대로
+/// 배치를 돌면 남은 매수가 모두 거부돼 그 달 계획에서 빠진다 → 내지 않고 회차를 실패로 끝낸다(발주 상한 전 다음 깨어남이 다시 돈다).
+/// 🔴 한도를 풀지 않는다 — 하루 손실이 한도 안으로 읽히기 전에는 한 주도 사지 않는다.
+class _SaleProceedsUnseen implements Exception {
+  const _SaleProceedsUnseen();
+
+  @override
+  String toString() => '오늘 판 돈이 아직 예수금에 보이지 않는 것 같습니다. 남은 주문은 미루고 다음 작업에서 냅니다.';
+}
+
 /// 🆕 R471(01 §8 미결 651 ①) — 첫 주문 앞에서 «이 기기가 주문해도 되는가»를 서버가 답하지 않았다: 이대로 배치를 돌면 주문이 모두 거부로 적혀 그날은
 /// 다시 낼 수 없다(적힌 주문은 같은 날 다시 내지 않는다) → 하나도 적지 않고 회차를 실패로 끝낸다(발주 상한 전 다음 깨어남이 다시 돈다).
 /// 🔴 «무효»(다른 기기가 쥠)는 서버의 답이다 — 미루지 않고 순서기가 거부한다.
@@ -293,6 +303,7 @@ class KrOrderJobs {
     required this.plannedWork,
     required this.modeFacts,
     this.preGuard,
+    this.openingCash,
     Future<void> Function(Duration)? sleep,
     this.advice,
   }) : sleep = sleep ?? Future<void>.delayed;
@@ -348,6 +359,10 @@ class KrOrderJobs {
 
   /// 🆕 E14d2b — 잡 앞 가드(재개 `ResumeJob.run` · 조립 앱이 넣는다 · R77 S2).
   final Future<void> Function(TradeDate sessionDay)? preGuard;
+
+  /// 🆕 R478(01 §8 미결 619) — 오늘 첫 주문 앞의 계좌별 예수금(아침 대사가 적은 것 · 실전만 묻는다). 없거나 던지면 = 모른다: 판 돈이 들어왔는지
+  /// 견줄 수 없는 날은 못 산 몫을 넘기는 쪽으로 본다.
+  final OpeningCash Function(TradeDate today)? openingCash;
 
   /// 🆕 E15a — 모드 판정 입력(#12 세션 · 실키 검증 · 설계 13 §8 R81 V5 · 필수 · 예외 = 거부).
   final ModeFactsSource modeFacts;
@@ -466,6 +481,56 @@ class KrOrderJobs {
     );
   }
 
+  /// 🆕 R478 — [openingCash](못 읽으면 = 모른다).
+  OpeningCash _openingCash(TradeDate today) {
+    try {
+      return openingCash?.call(today) ?? const <String, Never>{};
+    } on Object {
+      return const <String, Never>{};
+    }
+  }
+
+  /// 🆕 R478(01 §8 미결 619 ⓑ) — [drafts] 의 매수를 막을 하루 손실(SAF-403)이 «오늘 판 돈이 아직 안 보여서»일 수 있나(실전만): 잰 손익은 한도
+  /// 밖인데, 앞 회차([own] = 오늘 낸 주문의 번호)가 판 돈을 더하면 한도 안이다. 판 돈을 더해도 한도 밖이면 진짜 손실이다 — 전과 같이 거부된다.
+  /// 🔵 평소(손익이 한도 안)에는 증권사에 더 묻지 않는다. 판 돈을 못 읽으면 가를 수 없다 = 미룬다.
+  Future<bool> _saleProceedsUnseen(
+    Iterable<OrderIntentDraft> drafts,
+    TradeDate today,
+    Set<String> own,
+  ) async {
+    if (own.isEmpty) return false;
+    final OrderIntentDraft? buy = drafts
+        .where((OrderIntentDraft d) => d.side == OrderSide.buy)
+        .firstOrNull;
+    if (buy == null) return false;
+    final LimitState state;
+    try {
+      state = await limitStateFor(buy);
+    } on Object {
+      return false; // 잴 수 없다 — 순서기가 거부한다.
+    }
+    final double? equity = state.totalEquity?.toDouble();
+    final double? pnl = state.dailyPnlPct;
+    final double floor = -config.limits.maxDailyLossPct;
+    if (equity == null || pnl == null || pnl > floor || pnl <= -1) return false;
+    double sold = 0;
+    for (final AccountBroker b in brokers.values) {
+      try {
+        for (final DailyFillRow r in await b.dailyFills(today)) {
+          if (!r.isCancelRow &&
+              r.side == OrderSide.sell &&
+              own.contains(r.brokerOrderNo)) {
+            sold += r.cumFilledAmount.toDouble();
+          }
+        }
+      } on Object {
+        return true;
+      }
+    }
+    // 손익률의 분모(전일 평가 + 입출금) = 지금 총자산 ÷ (1 + 손익률).
+    return pnl + sold * (1 + pnl) / equity > floor;
+  }
+
   /// 오전 배치(09:10 · R42 S4).
   Future<JobRun<KrOrderOpenReport>> runOpen({
     TradeDate? sessionDay,
@@ -543,6 +608,13 @@ class KrOrderJobs {
       throw why;
     }
 
+    // 🆕 R478 — 앱이 오늘 앞 회차에서 낸 주문의 번호(평소 = 비었다 · 모의는 늘 비운다: 가상 돈은 늦지 않는다).
+    final bool live = config.runMode == RunMode.live;
+    final Set<String> own = <String>{
+      if (live)
+        for (final LedgerOrderFill f in await ledger.orderFills(today))
+          f.brokerOrderNo,
+    };
     if (draft.drafts.isNotEmpty) {
       // 🆕 R479 — 오늘 낸 주문의 체결 줄을 읽을 수 없는 것도 같다(산 것이 장부에 없으면 남은 주문이 하루 손실 한도에 거짓으로 걸린다).
       if (earlier.unavailableAccounts.isNotEmpty ||
@@ -555,6 +627,9 @@ class KrOrderJobs {
         await collectLimitInputs(today);
       } on Object {
         await hold(const _LimitInputsUnread());
+      }
+      if (await _saleProceedsUnseen(draft.drafts, today, own)) {
+        await hold(const _SaleProceedsUnseen());
       }
       // 🆕 R471(미결 651 ①) — 첫 주문에 가장 가까운 자리에서 한 번 묻는다. 🔴 첫 주문이 나간 뒤에 끊기는 것은 그대로다(그 주문만 거부).
       if (await confirmLease(lease) == LeaseVerdict.unknown) {
@@ -580,6 +655,8 @@ class KrOrderJobs {
       carried: carry.carried,
       unsentSells: draft.unsentSells,
       cancelledSells: await cancelledSellsOf(ledger, carry, today: today),
+      ownOrders: own,
+      openingCash: live ? _openingCash(today) : const <String, Never>{},
     );
     final ReconReport recon = await _reconcile(today);
     return JobBody<KrOrderOpenReport>(

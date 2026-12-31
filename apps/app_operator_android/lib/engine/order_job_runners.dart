@@ -33,7 +33,8 @@ import 'package:data_sync/data_sync.dart'
         SqliteOrderLedger,
         SqlitePlannedWorkStore,
         SqliteResumeReevaluator,
-        StoredPlanTargetSource;
+        StoredPlanTargetSource,
+        cashBeforeFirstOrder;
 import 'package:domain_contracts/domain_contracts.dart'
     show OperatingMode, TradeDate;
 import 'package:trading_runtime/trading_runtime.dart'
@@ -204,6 +205,7 @@ KrOrderJobs orderJobsOf(
     quotes: KisDraftQuotes(price),
     collectLimitInputs: limits.inputsFor,
     limitStateFor: limits.stateFor,
+    openingCash: (TradeDate day) => cashBeforeFirstOrder(c.db, day),
     heartbeat: c.heartbeat,
     alerts: c.alerts,
     nowUtc: c.clock.nowUtc,
