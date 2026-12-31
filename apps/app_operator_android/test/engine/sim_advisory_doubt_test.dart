@@ -42,24 +42,24 @@ void main() {
   test(
     '🔴 T1b 수량에 0 을 하나 더 적음 — 현금 안이어도 되묻는다 · 고쳐 적으면 안내대로 · 맞다고 하면 적은 대로',
     () async {
+      AdviceItem smallGold(List<AdviceItem> rows) => rows.singleWhere(
+        (AdviceItem a) => a.symbol == '411060' && a.quantity! < 20,
+      );
       final AdvisoryPhone p = await firstMorning();
-      int done = 0;
-      for (final AdviceItem a in (await p.inbox()).rows) {
-        final int q = a.quantity!;
-        if (a.symbol == '411060' && q < 20) {
-          final CommandReceipt r = await recordAdvice(p, a, quantity: q * 10);
-          asked(p, r, executions: done);
-          expect(r.stateLabel, allOf(contains('$q주'), contains('${q * 10}주')));
-        }
+      final List<AdviceItem> rows = (await p.inbox()).rows;
+      final AdviceItem few = smallGold(rows);
+      final int q = few.quantity!;
+      final CommandReceipt r = await recordAdvice(p, few, quantity: q * 10);
+      asked(p, r, executions: 0);
+      expect(r.stateLabel, allOf(contains('$q주'), contains('${q * 10}주')));
+      expect(rows, hasLength(4));
+      for (final AdviceItem a in rows) {
         expect((await recordAdvice(p, a)).state, CommandState.executed);
-        done++;
       }
       expect(p.advices("a.status <> 'FILLED'"), isEmpty);
 
       final AdvisoryPhone sure = await firstMorning();
-      final AdviceItem gold = (await sure.inbox()).rows.firstWhere(
-        (AdviceItem a) => a.symbol == '411060' && a.quantity! < 20,
-      );
+      final AdviceItem gold = smallGold((await sure.inbox()).rows);
       final int many = gold.quantity! * 10;
       asked(
         sure,
