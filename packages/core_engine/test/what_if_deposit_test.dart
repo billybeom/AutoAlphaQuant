@@ -11,6 +11,10 @@ import 'package:test/test.dart';
 
 Decimal _d(String s) => Decimal.parse(s);
 
+/// 🆕 R477 2차분(미결 713) — 세액공제 줄은 언제나 이 말로 끝난다(구간을 다 채웠든 아니든).
+const String _creditNote =
+    '900만원은 IRP 같은 퇴직연금까지 합친 값이고, 연금저축만 쓰면 세액공제는 600만원까지입니다.';
+
 const Set<String> _pension = <String>{'연금저축'};
 const Set<String> _all = <String>{'연금저축', '일반'};
 
@@ -175,7 +179,7 @@ void main() {
         );
         expect(
           p.pensionLimit!.taxCreditText,
-          '세액공제 대상 구간 900만원 가운데 10만원을 채웠습니다.',
+          '세액공제 대상 구간 900만원 가운데 10만원을 채웠습니다. $_creditNote',
         );
         expect(p.pensionLimit!.deadlineText, '올해 납입 마감(12월 31일)까지 122일 남았습니다.');
         expect(p.pensionLimit!.suggestionText, isNull);
@@ -197,7 +201,10 @@ void main() {
         p.pensionLimit!.annualLimitText,
         '올해 연금 합산 납입한도 1,800만원을 모두 썼습니다.',
       );
-      expect(p.pensionLimit!.taxCreditText, '세액공제 대상 구간 900만원도 모두 채웠습니다.');
+      expect(
+        p.pensionLimit!.taxCreditText,
+        '세액공제 대상 구간 900만원도 모두 채웠습니다. $_creditNote',
+      );
       expect(
         p.pensionLimit!.suggestionText,
         DepositPlanTexts.suggestionGeneral,
@@ -223,7 +230,10 @@ void main() {
         p.pensionLimit!.annualLimitText,
         '올해 연금 합산 납입한도 1,800만원을 모두 썼습니다.',
       );
-      expect(p.pensionLimit!.taxCreditText, '세액공제 대상 구간 900만원도 모두 채웠습니다.');
+      expect(
+        p.pensionLimit!.taxCreditText,
+        '세액공제 대상 구간 900만원도 모두 채웠습니다. $_creditNote',
+      );
       expect(p.pensionLimit!.suggestionText, isNull);
     });
 
@@ -294,13 +304,19 @@ void main() {
         p.pensionLimit!.annualLimitText,
         '올해 연금 합산 납입한도 1,800만원 가운데 909만원을 썼습니다(이번 입금 포함).',
       );
-      expect(p.pensionLimit!.taxCreditText, '세액공제 대상 구간 900만원을 모두 채웠습니다.');
+      expect(
+        p.pensionLimit!.taxCreditText,
+        '세액공제 대상 구간 900만원을 모두 채웠습니다. $_creditNote',
+      );
     });
 
     test('경계 — 세액공제 900만을 정확히 채우면 «모두» · 누계가 한도를 넘어도(시스템 밖 납입) 계산은 한다', () {
       final DepositPlan exact = plans['세액공제 구간을 정확히 채움']!;
       expect(exact.pensionLimitConsumed, _d('9000000'));
-      expect(exact.pensionLimit!.taxCreditText, '세액공제 대상 구간 900만원을 모두 채웠습니다.');
+      expect(
+        exact.pensionLimit!.taxCreditText,
+        '세액공제 대상 구간 900만원을 모두 채웠습니다. $_creditNote',
+      );
       final DepositPlan over = plans['시스템 밖 납입으로 한도 초과']!;
       expect(_shares(over).containsKey(SleeveId.b), isFalse);
       expect(over.warningLines, <String>[DepositPlanTexts.quotaExhausted]);
