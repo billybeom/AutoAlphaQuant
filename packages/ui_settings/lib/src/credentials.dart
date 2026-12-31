@@ -2,17 +2,23 @@
 //
 // Credentials — M9 S02 broker credential management (contract v1.20).
 //
-// 🔴 Body only — parent height ListView(padding: EdgeInsets.zero).
+// 🔴 Body only — scrolls in the parent height. Every card stands at all times (four at most), not only the seen ones:
+//    a card that is torn down takes the key pasted into it along (R483 · open issue 692).
 // 🔴 Card count and order = received as-is. No sorting, filtering, counting.
 // 🔴 Received strings are drawn as-is. Slot name goes only to the injected builder.
 // 🔴 Write = SettingsActions action called once per tap (_run). Links open once (_open).
 // 🔵 v1.67 (01 §75) — a card may bring a «change» place. Closed = one button (no slot, no call); open = notice +
 //    slot + verify + cancel. One open at a time. Closed again only when the key was stored (OK / WATCH) or the place is gone.
+// 🔵 R483 (692) — the answer is told in the card whose button was pressed, right under the buttons, brought into sight and
+//    read aloud. There is no line at the top any more: from the third card it was off screen.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:domain_contracts/domain_contracts.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/labels.dart';
@@ -41,15 +47,38 @@ class _CredentialsState extends ConsumerState<Credentials> {
   bool _failed = false;
   ActionResult? _result;
 
+  /// Card index whose button was pressed last — the answer stands in that card (null = nothing pressed yet).
+  int? _pressed;
+
+  /// The one answer on screen (measured to bring it into sight).
+  final GlobalKey _answer = GlobalKey();
+
+  /// The cards as they were at the press. The answer changes them (new check line, slot gone, same-account warning) a moment
+  /// before or after it is told; the first such change after it can push the answer out of sight → brought back once.
+  /// null = done, or the person took over the scrolling.
+  List<CredentialCardVm>? _follow;
+
   /// Card index whose change place is open (null = none).
   int? _changing;
 
+  List<CredentialCardVm>? get _cards =>
+      ref.read(_credentialsProvider).valueOrNull?.cards;
+
   Future<void> _run(
+    int card,
     SettingsActions a,
     SettingsActionCall call, {
     bool change = false,
   }) async {
-    setState(() => _busy = true);
+    final List<CredentialCardVm>? before = _cards;
+    setState(() {
+      _busy = true;
+      // The last answer goes away first: the same words again are a new answer (and are read aloud again).
+      _failed = false;
+      _result = null;
+      _pressed = card;
+      _follow = null;
+    });
     try {
       final ActionResult r = await a.run(call.id, args: call.args);
       if (!mounted) return;
@@ -70,10 +99,45 @@ class _CredentialsState extends ConsumerState<Credentials> {
         _result = null;
       });
     }
+    _follow = listEquals(before, _cards) ? before : null;
+    _reveal();
+  }
+
+  /// Moves only as far as needed: the whole answer, and the name of its card when both fit.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? at = _answer.currentContext;
+      if (!mounted || at == null) return;
+      final RenderObject answer = at.findRenderObject()!;
+      RenderObject card = answer;
+      at.visitAncestorElements((Element e) {
+        if (e.widget is! _CredentialCard) return true;
+        card = e.findRenderObject()!;
+        return false;
+      });
+      final RenderAbstractViewport view = RenderAbstractViewport.of(answer);
+      final ScrollPosition p = Scrollable.of(at).position;
+      final double top = view.getOffsetToReveal(card, 0).offset;
+      final double bottom = view.getOffsetToReveal(answer, 1).offset;
+      final double to = math
+          .max(math.min(p.pixels, top), bottom)
+          .clamp(p.minScrollExtent, p.maxScrollExtent);
+      if (to == p.pixels) return;
+      unawaited(
+        p.animateTo(
+          to,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        ),
+      );
+    });
   }
 
   void _setChanging(int? i) {
-    setState(() => _changing = i);
+    setState(() {
+      _changing = i;
+      _follow = null;
+    });
   }
 
   void _open(LinkAction link) {
@@ -89,7 +153,12 @@ class _CredentialsState extends ConsumerState<Credentials> {
     ) {
       final int? i = _changing;
       final List<CredentialCardVm>? cards = now.valueOrNull?.cards;
-      if (i == null || cards == null) return;
+      if (cards == null) return;
+      if (_follow != null && !listEquals(_follow, cards)) {
+        _follow = null;
+        _reveal();
+      }
+      if (i == null) return;
       if (i >= cards.length || cards[i].change == null) _setChanging(null);
     });
     final AsyncValue<CredentialListVm> data = ref.watch(_credentialsProvider);
@@ -117,10 +186,15 @@ class _CredentialsState extends ConsumerState<Credentials> {
         .isBefore(clock.nowUtc());
     final ColorScheme cs = Theme.of(context).colorScheme;
     final ActionResult? r = _result;
+    final Widget? answer = r != null
+        ? _Answer.result(r)
+        : _failed
+        ? const _Answer.notAccepted()
+        : null;
     final LinkAction? runbook = vm.leakRunbookLink;
 
-    return ListView(
-      padding: EdgeInsets.zero,
+    final Widget body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (stale)
           SettingsStaleBanner(key: const Key('m9s02-stale'), asOf: vm.asOf),
@@ -129,42 +203,6 @@ class _CredentialsState extends ConsumerState<Credentials> {
             key: const Key('m9s02-locked'),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(vm.lockedLabel!),
-          ),
-        if (_failed)
-          Padding(
-            key: const Key('m9s02-not-accepted'),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: Text(SettingsLabels.notAccepted),
-          ),
-        if (r != null)
-          Padding(
-            key: const Key('m9s02-result'),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(
-                      settingsLevelLook(cs, r.level).$1,
-                      key: const Key('m9s02-result-level'),
-                      size: 24,
-                      color: settingsLevelLook(cs, r.level).$2,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        r.headline,
-                        style: settingsTitleStyle(context),
-                      ),
-                    ),
-                  ],
-                ),
-                if (r.reasonCode != null)
-                  Text(r.reasonCode!, style: settingsQuietStyle(context)),
-              ],
-            ),
           ),
         if (vm.modeNotice != null)
           Padding(
@@ -182,9 +220,13 @@ class _CredentialsState extends ConsumerState<Credentials> {
             slot: slot,
             busy: _busy,
             changing: _changing == i,
-            onRun: _run,
+            answer: answer != null && _pressed == i
+                ? KeyedSubtree(key: _answer, child: answer)
+                : null,
+            onRun: (SettingsActions a, SettingsActionCall call) =>
+                _run(i, a, call),
             onRunChange: (SettingsActions a, SettingsActionCall call) =>
-                _run(a, call, change: true),
+                _run(i, a, call, change: true),
             onChanging: (bool open) => _setChanging(open ? i : null),
             onOpen: _open,
           ),
@@ -212,6 +254,79 @@ class _CredentialsState extends ConsumerState<Credentials> {
         SettingsAsOfLine(key: const Key('m9s02-asof'), asOf: vm.asOf),
       ],
     );
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (ScrollStartNotification n) {
+        if (n.dragDetails != null) _follow = null;
+        return false;
+      },
+      child: SingleChildScrollView(child: body),
+    );
+  }
+}
+
+// ── _Answer ────────────────────────────────────────────────────────────────────
+
+/// What the pressed button came back with. A live region: screen readers say it without being asked.
+class _Answer extends StatelessWidget {
+  const _Answer.result(ActionResult this.result);
+
+  /// The press did not go through at all.
+  const _Answer.notAccepted() : result = null;
+
+  final ActionResult? result;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ActionResult? r = result;
+    final String? reason = r?.reasonCode;
+    return Semantics(
+      key: Key(r == null ? 'm9s02-not-accepted' : 'm9s02-result'),
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: r == null
+              ? SizedBox(
+                  width: double.infinity,
+                  child: Text(SettingsLabels.notAccepted),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Icon(
+                          settingsLevelLook(cs, r.level).$1,
+                          key: const Key('m9s02-result-level'),
+                          size: 24,
+                          color: settingsLevelLook(cs, r.level).$2,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            r.headline,
+                            style: settingsTitleStyle(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (reason != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 36, top: 4),
+                        child: Text(reason, style: settingsQuietStyle(context)),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    );
   }
 }
 
@@ -227,6 +342,7 @@ class _CredentialCard extends StatelessWidget {
     required this.slot,
     required this.busy,
     required this.changing,
+    required this.answer,
     required this.onRun,
     required this.onRunChange,
     required this.onChanging,
@@ -240,6 +356,9 @@ class _CredentialCard extends StatelessWidget {
   final SettingsSlotBuilder? slot;
   final bool busy;
   final bool changing;
+
+  /// What this card's button came back with (null = another card's, or nothing yet).
+  final Widget? answer;
   final Future<void> Function(SettingsActions a, SettingsActionCall call) onRun;
   final Future<void> Function(SettingsActions a, SettingsActionCall call)
   onRunChange;
@@ -261,6 +380,7 @@ class _CredentialCard extends StatelessWidget {
     final String? account = card.accountText;
     final String? accountWarn = card.accountWarnText;
     final CredentialChangeVm? change = card.change;
+    final Widget? told = answer;
 
     return SettingsPanel(
       child: Column(
@@ -398,6 +518,11 @@ class _CredentialCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          if (told != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 36, top: 8),
+              child: told,
             ),
           if (rotate != null)
             InkWell(

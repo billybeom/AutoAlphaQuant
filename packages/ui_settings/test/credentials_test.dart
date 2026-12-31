@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:domain_contracts/testing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_settings/ui_settings.dart';
 
@@ -225,40 +226,54 @@ void main() {
   // -- M9S02-04 verify runs once and shows the result six cases ---------------
 
   for (final c
-      in <({String name, Key tap, SettingsActionCall call, ActionResult r})>[
+      in <
+        ({
+          String name,
+          Key tap,
+          Key card,
+          SettingsActionCall call,
+          ActionResult r,
+        })
+      >[
         (
           name: 'saved',
           tap: const ValueKey<String>('m9s02-verify-2'),
+          card: const ValueKey<String>('m9s02-card-2'),
           call: verifyPaper,
           r: results[0],
         ),
         (
           name: 'same',
           tap: const ValueKey<String>('m9s02-verify-0'),
+          card: const ValueKey<String>('m9s02-card-0'),
           call: verifyLive,
           r: results[1],
         ),
         (
           name: 'expiring',
           tap: const ValueKey<String>('m9s02-verify-1'),
+          card: const ValueKey<String>('m9s02-card-1'),
           call: verifyIsa,
           r: results[2],
         ),
         (
           name: 'wrong_set',
           tap: const ValueKey<String>('m9s02-verify-2'),
+          card: const ValueKey<String>('m9s02-card-2'),
           call: verifyPaper,
           r: results[3],
         ),
         (
           name: 'rejected',
           tap: const ValueKey<String>('m9s02-verify-2'),
+          card: const ValueKey<String>('m9s02-card-2'),
           call: verifyPaper,
           r: results[4],
         ),
         (
           name: 'bio',
           tap: const ValueKey<String>('m9s02-verify-0'),
+          card: const ValueKey<String>('m9s02-card-0'),
           call: verifyLive,
           r: results[5],
         ),
@@ -304,13 +319,17 @@ void main() {
       );
       expect(ic.icon, wantLevel(cs, c.r.level).$1);
       expect(ic.color, wantLevel(cs, c.r.level).$2);
+      // Told in the pressed card, under its button (R483).
       expect(
         tester.getTopLeft(find.byKey(const Key('m9s02-result'))).dy,
-        lessThan(
-          tester
-              .getTopLeft(find.byKey(const ValueKey<String>('m9s02-card-0')))
-              .dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(c.tap)).dy),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(c.card),
+          matching: find.byKey(const Key('m9s02-result')),
         ),
+        findsOneWidget,
       );
       expect(opener.opened, <String>[]);
       expect(actions.watchCalls, 0);
@@ -832,6 +851,333 @@ void main() {
     }
   });
 
+  // -- M9S02-16 the answer is told in the pressed card (R483, open issue 692) --
+  // Phone-size screen: the pressed button may sit at the very bottom, so the answer under it starts out of sight.
+
+  group('M9S02-16 answer in the pressed card', () {
+    const Size phone = Size(390, 760);
+    const Key answer = Key('m9s02-result');
+    const Key refusedLine = Key('m9s02-not-accepted');
+    const Key run2 = ValueKey<String>('m9s02-verify-2');
+    const Key card0 = ValueKey<String>('m9s02-card-0');
+    const Key card2 = ValueKey<String>('m9s02-card-2');
+    final CredentialListVm sim = singleFixture(
+      FixturePaths.m9CredentialsSimPension,
+      CredentialListVm.fromJson,
+    );
+    final CredentialCardVm third = sim.cards[2];
+
+    CredentialListVm withThird(CredentialCardVm card) => sim.copyWith(
+      cards: <CredentialCardVm>[sim.cards[0], sim.cards[1], card, sim.cards[3]],
+    );
+    // Refused: the card tells it in two more lines. Stored: the card loses its slot.
+    final CredentialListVm grown = withThird(
+      third.copyWith(
+        lastVerifiedText: sim.cards[3].expiresText,
+        whyLine: sim.cards[3].expiresText,
+      ),
+    );
+    final CredentialListVm stored = withThird(
+      sim.cards[0].copyWith(kindLabel: third.kindLabel),
+    );
+
+    // January: none of the three live keys is in yet, so every card above is tall as well.
+    final CredentialListVm empty = sim.copyWith(
+      cards: <CredentialCardVm>[third, third, third, sim.cards[3]],
+    );
+
+    Finder scroller() => find.byType(Scrollable).first;
+
+    Future<FakeSettingsActions> open(
+      WidgetTester tester, {
+      required Future<ActionResult> Function(int call) result,
+      Stream<CredentialListVm>? source,
+      Size size = phone,
+    }) async {
+      final FakeSettingsActions actions = FakeSettingsActions(result: result);
+      await pumpCredentials(
+        tester,
+        size: size,
+        overrides: credentialsOverrides(
+          repo: FakeSettingsCredentialsRepository(
+            credentials: (int call) => source ?? one(sim),
+          ),
+          actions: actions,
+          slots: FakeHoldingSlot.of,
+          opener: RecordingLinkOpener(),
+          clock: FixedClock(kGoldenNowUtc),
+        ),
+      );
+      return actions;
+    }
+
+    // Brings the button to the bottom edge of the screen.
+    Future<void> bring(WidgetTester tester, Key button) async {
+      await tester.scrollUntilVisible(
+        find.byKey(button),
+        120,
+        scrollable: scroller(),
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(button)),
+        alignment: 1,
+      );
+      await tester.pump();
+    }
+
+    void expectOnScreen(WidgetTester tester, Key k, {Size size = phone}) {
+      expect(find.byKey(k), findsOneWidget);
+      final Rect r = tester.getRect(find.byKey(k));
+      expect(r.top, greaterThanOrEqualTo(0.0), reason: '$k top');
+      expect(r.bottom, lessThanOrEqualTo(size.height), reason: '$k bottom');
+    }
+
+    Finder inCard(Key card, Key k) =>
+        find.descendant(of: find.byKey(card), matching: find.byKey(k));
+
+    testWidgets('third card refused: in that card, under its button, seen', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await open(
+        tester,
+        result: (int call) => Future<ActionResult>.value(results[4]),
+      );
+      await bring(tester, run2);
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+
+      expectOnScreen(tester, answer);
+      expect(inCard(card2, answer), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(answer)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(run2)).dy),
+      );
+      expect(shownTexts(tester, find.byKey(answer)), <String?>[
+        results[4].headline,
+        results[4].reasonCode,
+      ]);
+      // Screen readers say it without being asked.
+      final SemanticsNode said = tester.getSemantics(find.byKey(answer));
+      expect(said, isSemantics(isLiveRegion: true));
+      expect(said.label, contains(results[4].headline));
+      semantics.dispose();
+    });
+
+    testWidgets('third card not accepted: same place, seen, said', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await open(
+        tester,
+        result: (int call) => Future<ActionResult>.error(StateError('x')),
+      );
+      await bring(tester, run2);
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+
+      expectOnScreen(tester, refusedLine);
+      expect(inCard(card2, refusedLine), findsOneWidget);
+      final SemanticsNode said = tester.getSemantics(find.byKey(refusedLine));
+      expect(said, isSemantics(isLiveRegion: true));
+      expect(said.label, contains(SettingsLabels.notAccepted));
+      semantics.dispose();
+    });
+
+    testWidgets('scroll to the top and back: what was pasted is still held', (
+      WidgetTester tester,
+    ) async {
+      await open(
+        tester,
+        source: one(empty),
+        result: (int call) => Future<ActionResult>.value(results[4]),
+      );
+      await bring(tester, run2);
+      final Finder held = find.descendant(
+        of: find.byKey(card2),
+        matching: find.byType(FakeHoldingSlot),
+      );
+      await tester.tap(held);
+      await tester.pump();
+      tester.state<ScrollableState>(scroller()).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await bring(tester, run2);
+      expect(tester.state<FakeHoldingSlotState>(held).held, isTrue);
+    });
+
+    testWidgets('pressed, scrolled to the top, then answered: brought back', (
+      WidgetTester tester,
+    ) async {
+      final Completer<ActionResult> gate = Completer<ActionResult>();
+      await open(tester, source: one(empty), result: (int call) => gate.future);
+      await bring(tester, run2);
+      await tester.tap(find.byKey(run2));
+      await tester.pump();
+      tester.state<ScrollableState>(scroller()).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      gate.complete(results[4]);
+      await tester.pumpAndSettle();
+      expectOnScreen(tester, answer);
+    });
+
+    testWidgets('already seen: the screen does not move', (
+      WidgetTester tester,
+    ) async {
+      await open(
+        tester,
+        result: (int call) => Future<ActionResult>.value(results[4]),
+      );
+      await bring(tester, run2);
+      final ScrollPosition at = tester
+          .state<ScrollableState>(scroller())
+          .position;
+      at.jumpTo(at.pixels + 200);
+      await tester.pump();
+      final double before = at.pixels;
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+      expectOnScreen(tester, answer);
+      expect(at.pixels, before);
+    });
+
+    for (final (String name, ActionResult r, CredentialListVm after, Size size)
+        in <(String, ActionResult, CredentialListVm, Size)>[
+          ('refused_card_grows', results[4], grown, phone),
+          ('stored_card_shrinks', results[0], stored, const Size(390, 340)),
+        ]) {
+      for (final bool listFirst in <bool>[false, true]) {
+        testWidgets('new list $name listFirst=$listFirst: still seen', (
+          WidgetTester tester,
+        ) async {
+          final StreamController<CredentialListVm> src =
+              StreamController<CredentialListVm>();
+          addTearDown(src.close);
+          src.add(sim);
+          final Completer<ActionResult> gate = Completer<ActionResult>();
+          await open(
+            tester,
+            size: size,
+            source: src.stream,
+            result: (int call) => gate.future,
+          );
+          await bring(tester, run2);
+          await tester.tap(find.byKey(run2));
+          await tester.pump();
+          final List<VoidCallback> steps = <VoidCallback>[
+            () => gate.complete(r),
+            () => src.add(after),
+          ];
+          for (final VoidCallback step in listFirst ? steps.reversed : steps) {
+            step();
+            await tester.pumpAndSettle();
+          }
+          expect(inCard(card2, answer), findsOneWidget);
+          expectOnScreen(tester, answer, size: size);
+        });
+      }
+    }
+
+    testWidgets('stored: the name of the card is seen with the answer', (
+      WidgetTester tester,
+    ) async {
+      final StreamController<CredentialListVm> src =
+          StreamController<CredentialListVm>();
+      addTearDown(src.close);
+      src.add(sim);
+      await open(
+        tester,
+        source: src.stream,
+        result: (int call) => Future<ActionResult>.value(results[0]),
+      );
+      await bring(tester, run2);
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+      src.add(stored);
+      await tester.pumpAndSettle();
+      expectOnScreen(tester, answer);
+      expectOnScreen(tester, const ValueKey<String>('m9s02-level-2'));
+    });
+
+    testWidgets('moved away by hand: a late list does not pull back', (
+      WidgetTester tester,
+    ) async {
+      final StreamController<CredentialListVm> src =
+          StreamController<CredentialListVm>();
+      addTearDown(src.close);
+      src.add(sim);
+      await open(
+        tester,
+        source: src.stream,
+        result: (int call) => Future<ActionResult>.value(results[4]),
+      );
+      await bring(tester, run2);
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+      await tester.drag(scroller(), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      final ScrollPosition at = tester
+          .state<ScrollableState>(scroller())
+          .position;
+      final double before = at.pixels;
+      src.add(grown);
+      await tester.pumpAndSettle();
+      expect(at.pixels, before);
+    });
+
+    testWidgets('pressed again: the old answer is gone while waiting', (
+      WidgetTester tester,
+    ) async {
+      final Completer<ActionResult> gate = Completer<ActionResult>();
+      await open(
+        tester,
+        size: const Size(390, 4000),
+        result: (int call) =>
+            call == 0 ? Future<ActionResult>.value(results[4]) : gate.future,
+      );
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+      expect(find.byKey(answer), findsOneWidget);
+      await tester.tap(find.byKey(run2));
+      await tester.pump();
+      expect(find.byKey(answer), findsNothing);
+      gate.complete(results[4]);
+      await tester.pumpAndSettle();
+      expect(inCard(card2, answer), findsOneWidget);
+    });
+
+    testWidgets('another card pressed: the answer moves to that card', (
+      WidgetTester tester,
+    ) async {
+      await open(
+        tester,
+        size: const Size(390, 4000),
+        result: (int call) =>
+            Future<ActionResult>.value(call == 0 ? results[4] : results[3]),
+      );
+      await tester.tap(find.byKey(run2));
+      await tester.pumpAndSettle();
+      expect(inCard(card2, answer), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('m9s02-change-0')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('m9s02-change-verify-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(inCard(card2, answer), findsNothing);
+      expect(inCard(card0, answer), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(answer)).dy,
+        greaterThanOrEqualTo(
+          tester
+              .getBottomLeft(
+                find.byKey(const ValueKey<String>('m9s02-change-verify-0')),
+              )
+              .dy,
+        ),
+      );
+    });
+  });
+
   // -- M9S02-10 locked line plus received as-is two cases ---------------------
 
   for (final c
@@ -967,8 +1313,10 @@ void main() {
     );
     final List<Key> chain = <Key>[
       const Key('m9s02-locked'),
-      const Key('m9s02-result'),
       const ValueKey<String>('m9s02-card-0'),
+      const ValueKey<String>('m9s02-card-2'),
+      const Key('m9s02-result'),
+      const Key('m9s02-runbook'),
     ];
     for (int i = 1; i < chain.length; i++) {
       expect(

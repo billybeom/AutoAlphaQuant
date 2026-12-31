@@ -36,6 +36,7 @@ import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
         P0sHumanDecision,
+        SqliteModeStore,
         SqliteOnboardingProgressStore,
         SqliteOnboardingStore,
         credentialRecordsOf;
@@ -46,6 +47,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         CommandReceipt,
         CommandState,
         CredentialKindCodes,
+        LedgerFile,
         OnboardingResultCodes,
         OperatingMode,
         RunMode,
@@ -748,6 +750,80 @@ void main() {
         <Object?>['kis_live', 'kis.live'],
       );
     });
+
+    // 🔴 🆕 R483(미결 692 ⓓ) — 검증은 서버 답을 기다린다 · 그 사이 실전 확정이 끝나면 모의 장부는 닫혀 있다(K347 — 닫힌 장부 = 쓰기 0).
+    for (final (String what, bool passes) in <(String, bool)>[
+      ('통과', true),
+      ('거절', false),
+    ]) {
+      for (final KisKeySet set in <KisKeySet>[
+        KisKeySet.live,
+        KisKeySet.paper,
+      ]) {
+        test(
+          '🔴 🆕 R483 — 검증하는 사이 모의 장부가 닫히면 $what 기록을 적지 않는다(${set.wire}) · 결과 글 · 저장은 그대로',
+          () async {
+            final FakeClock at = FakeClock(kst(2026, 12, 22, 9, 30));
+            final http.Response Function() pass = balance;
+            int? closedAt;
+            int changes() =>
+                files.sim.select('SELECT total_changes() AS n').first['n']!
+                    as int;
+            balance = () {
+              writeSimMode(files.sim, at, committed: OperatingMode.autoTrade);
+              SqliteModeStore(
+                files.sim,
+                LedgerFile.sim,
+                clock: at,
+              ).close(decisionId: 'D-LIVE');
+              closedAt = changes();
+              return passes
+                  ? pass()
+                  : _json(<String, String>{
+                      'rt_cd': '1',
+                      'msg_cd': 'OPSQ2000',
+                      'msg1': 'ERROR : INPUT_FIELD_NAME CANO',
+                    });
+            };
+            final ActionResult r =
+                await OperatorSettingsActions(
+                  secrets: handoff,
+                  vault: vault,
+                  clientOf: liveClient,
+                  clock: at,
+                  sim: files.sim,
+                  ledger: () => files.sim,
+                  runMode: () => mode,
+                ).run(
+                  SettingsActionId.credentialVerify,
+                  args: <String, String>{'kind': set.wire},
+                );
+            expect(closedAt, isNotNull);
+            expect(changes(), closedAt);
+            expect(registry(), isEmpty);
+            expect(
+              SqliteOnboardingProgressStore(files.sim, clock: at).facts(),
+              isEmpty,
+            );
+            final bool live = set == KisKeySet.live;
+            expect(
+              r.headline,
+              passes
+                  ? CredentialVerifyText.saved
+                  : live
+                  ? CredentialVerifyText.accountRejectedLive
+                  : CredentialVerifyText.accountRejected,
+            );
+            expect(
+              await readKisCredentials(vault, set),
+              passes
+                  ? isA<KisCredentialsStored>()
+                  : isA<KisCredentialsMissing>(),
+            );
+          },
+        );
+      }
+    }
 
     test('🔴 계좌 거절 = 실전 글자 · 기록 INVALID · 저장 0 · ISA = kis_isa', () async {
       balance = () => _json(<String, String>{
