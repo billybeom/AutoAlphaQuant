@@ -312,7 +312,7 @@ def main() -> int:
     ap.add_argument("--jan-seeds", default="1-120")
     ap.add_argument("--live-seeds", default="1-60")
     ap.add_argument("--sim-seeds", default="1-20")
-    ap.add_argument("--test-file", type=Path, help="예행연습 시험 파일(기본 = 깔 판에 든 것)")
+    ap.add_argument("--test-file", type=Path, help="예행연습 시험 파일(기본 = 깔 판에 든 것, 없으면 도구 옆의 것)")
     ap.add_argument("--trees", help="이미 만든 폴더를 쓴다 — 옛판,새판1,새판2(새판들은 같은 커밋)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--clean", action="store_true")
@@ -354,7 +354,11 @@ def main() -> int:
     for tree in (old, *lanes):
         if problem := prepare(tree, logs, SUITES if want("suites") and tree != old else (), lanes[0] / LOCK_FILE):
             raise SystemExit(f"❌ {tree.name} {problem}")
-    body = (a.test_file or lanes[0] / JAN).read_bytes()
+    # 깔 판에 이 시험이 없으면(이 도구가 들어오기 전의 판) 도구 옆의 것을 쓴다.
+    source = a.test_file or next((p for p in (lanes[0] / JAN, Path(__file__).resolve().parent.parent / JAN) if p.exists()), None)
+    if source is None:
+        raise SystemExit(f"❌ {JAN} 을 찾지 못했다 — --test-file 로 준다")
+    body = source.read_bytes()
     for tree in (old, *lanes):
         if not (tree / JAN).exists() or (tree / JAN).read_bytes() != body:
             (tree / JAN).write_bytes(body)
@@ -446,7 +450,7 @@ def main() -> int:
     (out / "summary.md").write_text("\n".join(summary), encoding="utf-8")
     say(f"{'✅ 실패 0' if not bad else '❌ 실패 ' + ' · '.join(j.name for j in bad)} · {minutes}분 · {out / 'summary.md'}")
     if a.clean and not bad:
-        for tree in made:
+        for tree in made if keep else (old, *lanes):  # 사람이 준 폴더는 이번에 새로 만든 것만 지운다
             git(a.repo, "worktree", "remove", "--force", str(tree))
     return 1 if bad else 0
 
