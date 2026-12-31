@@ -1494,6 +1494,7 @@ export 'src/orders/reconcile.dart'
         ReconReport,
         clearRecon,
         kReconClearOriginCodes,
+        kReconOrderableCashKey,
         kReconRecheckDelay,
         freshReconDiffIds,
         ledgerDiffIdOf,

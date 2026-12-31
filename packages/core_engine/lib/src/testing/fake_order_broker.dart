@@ -89,8 +89,11 @@ class FakeOrderBroker implements AccountBroker {
   /// 접수 응답의 주문일.
   final TradeDate orderDate;
 
-  /// 예수금.
+  /// 예수금(D+2 — 매수에 쓸 돈).
   Decimal cashKrw;
+
+  /// 🆕 R488 — 오늘 찾을 수 있는 예수금(D+0 · null = [cashKrw] 와 같다 = 앞 이틀에 사고판 것이 없다).
+  Decimal? settledCashKrw;
 
   /// 예수금 조회가 던질 예외.
   Object? cashError;
@@ -197,7 +200,8 @@ class FakeOrderBroker implements AccountBroker {
     if (error != null) Error.throwWithStackTrace(error, StackTrace.current);
     return BrokerBalance(
       holdings: Map<String, int>.of(holdings),
-      cashKrw: cashKrw,
+      cashKrw: settledCashKrw ?? cashKrw,
+      orderableCashKrw: cashKrw,
     );
   }
 }
