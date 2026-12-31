@@ -173,10 +173,12 @@ void main() {
       final Finder button = find.byKey(const Key('row-paste'));
       final Rect at = tester.getRect(button);
       expect(at.right, lessThanOrEqualTo(252));
+      final Rect n = tester.getRect(find.text(name));
       if (scale == 1) {
-        final Rect n = tester.getRect(find.text(name));
         expect(at.left, greaterThanOrEqualTo(n.right)); // 보통 글자 = 전처럼 옆
         expect(at.right, moreOrLessEquals(242, epsilon: 0.5));
+      } else {
+        expect(at.top, greaterThanOrEqualTo(n.bottom)); // 큰 글자 = 이름 아래
       }
       await tester.tap(button);
       expect(pasted, 1);
