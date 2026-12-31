@@ -107,6 +107,7 @@ import 'package:trading_runtime/trading_runtime.dart'
 import 'operator_golden.dart' show GoldenPrepared, OperatorGolden;
 import 'operator_live_accounts.dart' show readLiveAccounts;
 import 'operator_live_promotion.dart' show OperatorLivePromotion;
+import 'operator_order_stop.dart' show operatorOrderStopOf;
 import 'operator_rule_change.dart' show operatorRuleChangeGateSourceOf;
 import 'operator_runtime.dart';
 import 'operator_safety.dart' show OperatorSafetyRepository;
@@ -298,7 +299,10 @@ class OperatorSettingsRepository implements SettingsRepository {
     }
     bool stopped;
     try {
-      stopped = allOrdersStoppedOf(OperatorSafetyRepository(_rt).state());
+      stopped = allOrdersStoppedOf(
+        OperatorSafetyRepository(_rt).state(),
+        stop: operatorOrderStopOf(_rt),
+      );
     } on Object {
       stopped = true;
     }

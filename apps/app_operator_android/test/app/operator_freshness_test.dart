@@ -345,6 +345,61 @@ void main() {
       },
     );
 
+    testWidgets('🔴 R484 — 읽기에 실패하면 기한을 기다리지 않고 1분마다 다시 연다 · 읽히면 그만둔다', (
+      WidgetTester tester,
+    ) async {
+      final FakeClock clock = FakeClock(kst(2027, 2, 1, 9, 30));
+      final List<StreamController<int>> opened = <StreamController<int>>[];
+      bool broken = true;
+      final List<Object> got = <Object>[];
+      final StreamSubscription<int> sub = rereadBeforeStale<int>(
+        () {
+          final StreamController<int> c = StreamController<int>();
+          broken ? c.addError('실패') : c.add(opened.length);
+          opened.add(c);
+          return c.stream;
+        },
+        clock: clock,
+        staleAfter: const Duration(hours: 10),
+      ).listen(got.add, onError: got.add);
+      await tester.pump();
+      expect(got, <Object>['실패']);
+      await tester.pump(const Duration(minutes: 1));
+      expect(got, <Object>['실패', '실패']);
+      expect(opened.first.hasListener, isFalse);
+      broken = false;
+      await tester.pump(const Duration(minutes: 1));
+      expect(got, <Object>['실패', '실패', 2]);
+      await tester.pump(const Duration(minutes: 5));
+      expect(opened, hasLength(3), reason: '읽혔으면 표가 바뀔 때까지 그대로');
+      unawaited(sub.cancel());
+      await tester.pump();
+    });
+
+    test('🔴 R484 — 탭의 알림 점이 읽는 목록도 이 길을 지난다(값 = data_sync 읽기 그대로)', () async {
+      final FakeClock clock = FakeClock(kst(2026, 12, 22, 9, 30));
+      final LedgerFiles files = openFiles(tempLedgerDir(), clock);
+      addTearDown(files.close);
+      await SqliteAlertSink(files.sim, clock: clock).emit(
+        'sim-auto-daily_reconcile',
+        <String>{AlertCodes.reconMismatch, AlertCodes.resumeCompleted},
+      );
+      final SqliteAlertRepository of = SqliteAlertRepository(
+        files.sim,
+        clock: clock,
+      );
+      final OperatorAlertRepository op = OperatorAlertRepository(
+        files.sim,
+        clock: clock,
+      );
+      for (final AlertLevel? min in <AlertLevel?>[null, AlertLevel.p0]) {
+        expect(
+          await op.watchInbox(min: min).first,
+          await of.watchInbox(min: min).first,
+        );
+      }
+    });
+
     test('🔴 알림 센터의 «P0 만»은 그대로 넘어간다(값 = data_sync 읽기 그대로)', () async {
       final FakeClock clock = FakeClock(kst(2026, 12, 22, 9, 30));
       final LedgerFiles files = openFiles(tempLedgerDir(), clock);

@@ -47,7 +47,7 @@
 | `ui_settings` · `common/settings_common.dart` | `SettingsErrorView` · `SettingsSkeleton` | `SettingsStaleBanner` | `SettingsPanel` · `SettingsLevelTile` |
 | `ui_analytics` · `widgets/` | `AnalyticsErrorView` · `AnalyticsNotYetView` | `StaleBanner` · `SafetyBlockBanner` · `AnalyticsNoticeCard` | `AnalyticsRowsCard` · `TrustBadgeView` |
 | `ui_journal` · `common/journal_common.dart` | `JournalErrorView` · `JournalEmpty` | `JournalStaleBanner` | `JournalEntryCard` |
-| `ui_safety` · `common/` | `SafetyReadFailed` | `SafetyAskPanel`(한 번 더 묻기) | `safetyLevelLook` · `safetyActionButton` |
+| `ui_safety` · `common/` | `SafetyReadFailed` | `SafetyAskPanel`(한 번 더 묻기) · `SafetyStaleNotice`(아래는 마지막으로 읽은 값 · 목록 맨 앞에 늘 둔다) | `safetyLevelLook` · `safetyActionButton` |
 
 ## 까닭 있는 예외
 

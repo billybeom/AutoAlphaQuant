@@ -13,6 +13,7 @@ import 'package:data_sync/data_sync.dart'
 import 'package:domain_contracts/domain_contracts.dart'
     show BlockBoardRepository, BlockBoardVm;
 
+import 'operator_order_stop.dart' show operatorOrderStopOf;
 import 'operator_runtime.dart';
 import 'operator_view.dart';
 import 'view_stream.dart';
@@ -44,7 +45,11 @@ class OperatorBlockBoardRepository implements BlockBoardRepository {
       mode: v.flags.runMode,
       clock: _rt.clock,
       trusted: _rt.trusted,
+      // 🆕 R484 — 홈과 같은 hold · 안전 상태 밖의 까닭(큰 카드가 막혔다고 한 것을 이 화면이 «막힌 것 없이»로 뒤집지 않게).
+      deviceId: _rt.deviceId,
+      startupHolds: v.holds,
     ).state(),
+    stop: operatorOrderStopOf(_rt),
     hasBody: hasBody,
     reconClearable: reconClearable,
   );

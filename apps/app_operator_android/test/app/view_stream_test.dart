@@ -61,4 +61,31 @@ void main() {
       await sub?.cancel();
     },
   );
+
+  test(
+    '🔴 R484 — 읽기 오류 뒤에는 같은 값도 다시 낸다(화면이 «못 읽음»에 머물지 않게) · 멀쩡할 때 같은 값 = 그대로 0',
+    () async {
+      final ValueNotifier<OperatorView?> v = ValueNotifier<OperatorView?>(
+        view('a'),
+      );
+      addTearDown(v.dispose);
+      final StreamController<int> source = StreamController<int>();
+      addTearDown(source.close);
+      final List<Object> seen = <Object>[];
+      final StreamSubscription<int> sub = followView<int>(
+        view: v,
+        changes: (OperatorView _) => source.stream,
+        now: (OperatorView _) => 7,
+        tick: const Duration(milliseconds: 20),
+        noView: () => StateError('없음'),
+      ).listen(seen.add, onError: (Object e) => seen.add('오류'));
+      addTearDown(sub.cancel);
+      source.add(7);
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(seen, <Object>[7], reason: '같은 값은 다시 내지 않는다');
+      source.addError(StateError('읽기 실패'));
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(seen, <Object>[7, '오류', 7]);
+    },
+  );
 }

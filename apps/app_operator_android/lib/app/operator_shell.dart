@@ -45,10 +45,12 @@ import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisKeySet, KisRestClient;
 import 'package:core_engine/core_engine.dart'
     show
+        OrderStop,
         ReissueItem,
         allOrdersStoppedLineOf,
         contributionDefaultRange,
-        kX1EmergencyRestoreOpen;
+        kX1EmergencyRestoreOpen,
+        orderStopLinkOf;
 import 'package:data_sync/data_sync.dart'
     show
         ContributionSettingSource,
@@ -221,7 +223,8 @@ import 'operator_archive.dart';
 import 'operator_backup.dart';
 import 'operator_biometric.dart';
 import 'operator_block_board.dart';
-import 'operator_clock.dart' show operatorScreenClockOf;
+import 'operator_clock.dart'
+    show operatorClockBeatProvider, operatorScreenClockOf;
 import 'operator_command_api.dart';
 import 'operator_display_mode.dart' show OperatorDisplayMode;
 import 'operator_documents.dart';
@@ -236,6 +239,7 @@ import 'operator_migration.dart';
 import 'operator_onboarding.dart';
 import 'operator_ops_status.dart';
 import 'operator_ops_summary.dart';
+import 'operator_order_stop.dart' show operatorOrderStopOf;
 import 'operator_pairing.dart'
     show OperatorPairing, operatorPairingNowUtc, operatorPairingOf;
 import 'operator_performance.dart';
@@ -272,6 +276,19 @@ final ChangeNotifierProvider<ValueNotifier<OperatorView?>>
 operatorViewProvider = ChangeNotifierProvider<ValueNotifier<OperatorView?>>(
   (Ref ref) => ref.watch(operatorRuntimeProvider).view,
 );
+
+/// 🆕 R484(미결 693 ⓑ) — 안전 상태 밖에서 모든 주문을 막는 까닭(홈 큰 카드) — 화면 상태 · 명령 확인이 바뀔 때 + 화면 시계의 박자마다
+/// 다시 본다(봉인은 다른 잡이 원장에 적으므로 알려 주는 이가 없다).
+final Provider<OrderStop?> operatorOrderStopProvider = Provider<OrderStop?>((
+  Ref ref,
+) {
+  final OperatorRuntime rt = ref.watch(operatorRuntimeProvider);
+  ref.watch(operatorViewProvider);
+  ref.watch(operatorClockBeatProvider);
+  rt.commandStop.addListener(ref.invalidateSelf);
+  ref.onDispose(() => rt.commandStop.removeListener(ref.invalidateSelf));
+  return operatorOrderStopOf(rt);
+});
 
 /// 🔴 화면이 읽는 원장 — 기동 판정이 고른 파일(첫 깨어남 전 · 온보딩 미완 = sim 파일).
 final Provider<Database> operatorDbProvider = Provider<Database>(
@@ -899,11 +916,12 @@ Widget operatorOpsSlot(String slotId) {
 }
 
 /// 🆕 R468(미결 693 ⓐ) — 홈 큰 카드의 큰 글자: 킬스위치(늘 먼저 · `ui_safety` 글자) → 모든 주문이 막힌 까닭(엔진 글자 —
-/// 잔고 불일치 · 재개 점검 · 장부 이상 · hold) → 없으면 null(카드 = 낙폭 단계). 막지는 않는다 — 말할 뿐이다.
-Widget? operatorHomeLead(SafetyState safety) {
+/// 잔고 불일치 · 재개 점검 · 장부 이상 · hold · 🆕 R484 [stop] = 기동 거부 · 리스 · 연결) → 없으면 null(카드 = 낙폭 단계).
+/// 막지는 않는다 — 말할 뿐이다.
+Widget? operatorHomeLead(SafetyState safety, {OrderStop? stop}) {
   final Widget? kill = killSwitchHomeLead(safety);
   if (kill != null) return kill;
-  final String? line = allOrdersStoppedLineOf(safety);
+  final String? line = allOrdersStoppedLineOf(safety, stop: stop);
   return line == null ? null : Text(line);
 }
 
@@ -1404,7 +1422,15 @@ List<Override> operatorShellOverrides(
   // 🆕 R182 — M8 운영 슬롯 빌더(셸 킬스위치 자리 = `ui_safety` 발동 버튼 · 켜짐 칩 — 위 R178 주입을 그대로 쓴다).
   shellOpsSlotBuilderProvider.overrideWithValue(operatorOpsSlot),
   // 🆕 R465 — 홈 큰 카드 = 킬스위치가 켜져 있으면 그 글자가 먼저(글자 = `ui_safety` · 틀 = 셸) · 🆕 R468 그 밖에 모든 주문이 막힌 까닭.
-  shellStatusLeadBuilderProvider.overrideWithValue(operatorHomeLead),
+  shellStatusLeadBuilderProvider.overrideWith((Ref ref) {
+    final OrderStop? stop = ref.watch(operatorOrderStopProvider);
+    return (SafetyState s) => operatorHomeLead(s, stop: stop);
+  }),
+  // 🆕 R484 — 안전 상태 밖의 까닭은 할 일이 다른 화면에 있다(그 밖 = 지금처럼 차단 현황).
+  shellStatusLinkBuilderProvider.overrideWith((Ref ref) {
+    final OrderStop? stop = ref.watch(operatorOrderStopProvider);
+    return (SafetyState s) => orderStopLinkOf(s, stop: stop);
+  }),
   // 🆕 E11q-d1 — M8 런북 · 긴급 카드 · 핸드북(🔴 M4-12 ① 핸드북 override 의무 · ② 런북 주입 — 엔진 원고 번들).
   shellRunbookRepositoryProvider.overrideWith(
     (Ref ref) => ref.watch(operatorRunbookProvider),
