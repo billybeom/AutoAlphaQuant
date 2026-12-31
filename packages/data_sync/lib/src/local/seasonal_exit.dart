@@ -11,6 +11,8 @@ import 'package:domain_contracts/domain_contracts.dart'
     show OrderSide, TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'advice_sql.dart' show strandedReservedSql;
+
 /// 계절 청산 [decisionId] 가 아직 못 판 주수 — 목표 − [before] 앞의 누적 체결과 지금 보유 가운데 작은 쪽.
 ///
 /// 청산이 아니거나 가장 최근 계절 판정이 아니면 0.
@@ -54,6 +56,6 @@ bool seasonalExitUnsettled(Database db, String decisionId) => db.select(
   'SELECT 1 FROM order_intents i JOIN rebalance_event e '
   "ON e.kind = 'SEASONAL' AND i.symbol = json_extract(e.trigger_snapshot, '\$.a_symbol') "
   "WHERE e.decision_id = ? AND i.market = 'KR' "
-  "AND i.status IN ('UNKNOWN', 'SUBMITTING', 'RESERVED', 'SUBMITTED', 'PARTIAL') LIMIT 1",
+  "AND (i.status IN ('UNKNOWN', 'SUBMITTING', 'SUBMITTED', 'PARTIAL') OR ${strandedReservedSql('i')}) LIMIT 1",
   <Object?>[decisionId],
 ).isNotEmpty;

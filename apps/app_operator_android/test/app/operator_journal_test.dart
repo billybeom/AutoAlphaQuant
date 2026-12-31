@@ -140,6 +140,7 @@ void main() {
         'order_intents',
         'broker_orders',
         'executions',
+        'advice', // 🆕 R493
         'decision_log',
         'decision_journal',
         'rebalance_event',
@@ -217,6 +218,17 @@ void main() {
         () => row('iC')?.rebalanceEventId == 'REB-MONTHLY-2026-07-31',
         'plan_snapshot',
       );
+      // advice(🆕 R493 — 안내가 난 의도는 안내의 상태로 말한다)
+      final String before = row('iC')!.statusLabel;
+      db().execute(
+        'INSERT INTO advice (advice_id, batch_id, intent_id, decision_id, mode, trade_date, valid_until_date, kind, '
+        'symbol, side, quantity, sleeve, reason, reason_code, account_alias, status, sizing_label, config_hash, '
+        "created_at) VALUES ('AD-iC', 'b-1', 'iC', 'C-REBAL-2026-07-31@2026-08-03', 'SIM_INTERNAL', '2026-08-03', "
+        "'2099-12-31', 'REBALANCE', '133690', 'BUY', 1, 'C', 'r', 'rc', 'pension', 'OPEN', 's', 'cfg', "
+        "'2026-08-03T00:10:00Z')",
+      );
+      await until(() => row('iC')?.statusLabel != before, 'advice');
+      expect(row('iC')!.statusLabel, '기록 대기');
       // decision_journal(이탈 저널 → 이탈 배지)
       db().execute(
         'INSERT INTO decision_journal (journal_id, trade_date, strategy_id, signal_value, action_taken, '

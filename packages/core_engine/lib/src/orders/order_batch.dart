@@ -231,6 +231,13 @@ Future<bool> nothingToOrder(
   return true;
 }
 
+/// 🆕 R493 — 그 계좌에서 아직 따르지 않은 안내가 바꿀 돈(원) = 열린 매도 안내가 들여올 돈 − 열린 매수 안내에 묶인 돈([issuing] = 이번에 낼
+/// 매수 — 이것들이 갈음할 앞 매수 안내는 묶인 돈에서 뺀다). 이번에 방금 낸 매도 안내도 들어 있다.
+typedef AdvisedCash = Future<double> Function(
+  String account,
+  List<OrderIntentDraft> issuing,
+);
+
 /// 배치 결과.
 class BatchOutcome {
   /// 결과를 만든다.
@@ -312,6 +319,8 @@ Decimal _stillOwed(
 /// ([DraftResult.unsentSells]) · [cancelledSells] = 앞날 취소된 매도의 값([cancelledSellsOf]) ·
 /// 🆕 R478 [ownOrders] = 앱이 오늘 앞 회차에서 낸 주문의 번호(`broker_order_no`) · [openingCash] = 계좌 → 오늘 첫 주문 앞의 예수금(모르면 그
 /// 계좌를 뺀다) — 다섯 다 못 산 몫을 다음 거래일로 넘길지 가르는 데만 쓴다(사는 돈은 늘 예수금이다).
+/// 🆕 R493 투자 안내에서 사는 돈 = 지금 예수금 + [advisedCash](안 넣으면 이번에 안내한 매도의 대금만) — 파는 것을 따른 뒤에 사는 것이라 매도
+/// 대금을 기다리지 않고 셈에 넣는다(매수 안내는 그 매도 안내를 먼저 하라고 말한다).
 Future<BatchOutcome> runOrderBatch(
   List<OrderIntentDraft> drafts, {
   required Map<String, OrderBroker> brokers,
@@ -325,6 +334,7 @@ Future<BatchOutcome> runOrderBatch(
   required LeaseGate lease,
   required PotAccountGate potGate,
   AdviceSink? advice,
+  AdvisedCash? advisedCash,
   SellWait sellWait = const SellWait.none(),
   List<ExpiredIntent> carried = const <ExpiredIntent>[],
   Map<String, Decimal?> unsentSells = const <String, Decimal?>{},
@@ -335,6 +345,9 @@ Future<BatchOutcome> runOrderBatch(
   final bool real =
       execPolicy == ExecPolicy.execute &&
       operatingMode == OperatingMode.autoTrade;
+  final bool advised =
+      execPolicy == ExecPolicy.execute &&
+      operatingMode == OperatingMode.advisory;
   final List<ExecutionOutcome> outcomes = <ExecutionOutcome>[];
   final List<OrderOutcomeUnknown> unknowns = <OrderOutcomeUnknown>[];
   final List<CashShortfall> shortfalls = <CashShortfall>[];
@@ -444,8 +457,16 @@ Future<BatchOutcome> runOrderBatch(
           ? await readCash()
           : null,
     );
+    Decimal advisedSales = Decimal.zero;
     for (final OrderIntentDraft d in sells) {
       final ExecutionOutcome? o = await run(d);
+      // 🆕 R493 — 안내한 매도의 대금(비용 뺌) — 그 안내를 따른 뒤에 살 돈이다.
+      if (advised && o?.status == ExecutionStatus.advised) {
+        advisedSales += multiply(
+          multiply(Decimal.fromInt(o!.quantity ?? d.quantity), d.sizingPrice),
+          oneMinus(buyCostRate),
+        );
+      }
       if (o == null || o.status == ExecutionStatus.submitted) {
         watch.sent(
           d,
@@ -459,7 +480,16 @@ Future<BatchOutcome> runOrderBatch(
     final SellMoney money = real && !watch.isEmpty
         ? await watch.settle(sellWait)
         : (cash: await readCash(), owed: Decimal.zero);
-    final Decimal? cash = money.cash;
+    Decimal? cash = money.cash;
+    if (cash != null && advised) {
+      try {
+        cash += advisedCash == null
+            ? advisedSales
+            : promoteRatio(await advisedCash(account, buys));
+      } on Object {
+        cash = null; // 앞 안내가 바꿀 돈을 못 셌다 — 두 번 사라고 하지 않는다.
+      }
+    }
     if (cash == null) {
       held.addAll(<(OrderIntentDraft, String)>[
         for (final OrderIntentDraft d in buys) (d, 'CASH_UNAVAILABLE'),

@@ -24,6 +24,7 @@ import 'package:core_engine/core_engine.dart'
         annualReviewVmOf,
         executionGapResultOf,
         kstDateText,
+        ledgerCheckModeOf,
         p0sExposureMap,
         reportArchiveVmOf;
 import 'package:data_sync/data_sync.dart'
@@ -86,6 +87,11 @@ class OperatorPerformanceRepository implements PerformanceRepository {
   /// 게이트 다시 셈 주기(달 넘어감).
   final Duration tick;
 
+  // 🆕 R493 — 실계좌의 투자 안내인가(신뢰 등급 사다리 전이라 리포트가 없다) · 모의 안내는 장부가 곧 계좌라 자동 매매와 같이 짓는다.
+  static bool _livesOnAdvice(OperatorView v) =>
+      ledgerCheckModeOf(v.flags.runMode, v.flags.operatingMode) ==
+      OperatingMode.advisory;
+
   SqlitePerformanceSource _src(OperatorView v) =>
       SqlitePerformanceSource(v.db, clock: _rt.clock);
 
@@ -133,7 +139,7 @@ class OperatorPerformanceRepository implements PerformanceRepository {
   Future<MonthlyReport> monthlyReport(String yyyyMm) async {
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('월간 리포트: 화면 상태 없음(온보딩 전)');
-    if (v.flags.operatingMode != OperatingMode.autoTrade) {
+    if (_livesOnAdvice(v)) {
       throw UnsupportedError('월간 리포트: 안내 모드 = 원천 없음(X7 신뢰 등급 사다리 · 이행 갭 조각 전)');
     }
     final RunMode mode = v.flags.runMode;
@@ -187,7 +193,10 @@ class OperatorPerformanceRepository implements PerformanceRepository {
     return reportArchiveVmOf(
       ReportArchiveFacts(
         runMode: v.flags.runMode,
-        operatingMode: v.flags.operatingMode,
+        operatingMode: ledgerCheckModeOf(
+          v.flags.runMode,
+          v.flags.operatingMode,
+        ),
         openingDate: openingCashTradeDate(v.db),
         pastSimOpeningDate: live ? openingCashTradeDate(_rt.files.sim) : null,
         nowUtc: _rt.clock.nowUtc(),
@@ -253,7 +262,7 @@ class OperatorPerformanceRepository implements PerformanceRepository {
   Future<GoalPathVm> goalPath({required String yyyyMm}) async {
     final OperatorView? v = _rt.view.value;
     if (v == null) throw StateError('목표 경로: 화면 상태 없음(온보딩 전)');
-    if (v.flags.operatingMode != OperatingMode.autoTrade) {
+    if (_livesOnAdvice(v)) {
       throw UnsupportedError('목표 경로: 안내 모드 = 원천 없음(월간 리포트와 같은 갈래)');
     }
     return ledgerGoalPathOnRead(
@@ -276,6 +285,7 @@ class OperatorExecutionGapRepository implements ExecutionGapRepository {
   Future<ExecutionGapResult> monthly({String? yyyyMm}) async =>
       executionGapResultOf(
         mode: _rt.view.value?.flags.operatingMode,
+        sim: _rt.view.value?.flags.runMode == RunMode.simInternal,
         nowUtc: _rt.clock.nowUtc(),
         yyyyMm: yyyyMm,
       );

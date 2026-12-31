@@ -4,7 +4,7 @@
 //    여기서 `runOccurrence` 로 다시 감싸지 않는다(기록 두 번 · 핑 두 번).
 // 🔴 브로커 = simInternal 계좌마다 가상 체결(`SimInternalBroker`) · 🆕 E11q-c1d(R207 · 실전 개시) live = 계좌마다 KIS 브로커
 //    (별칭 → 세트) · 실키 검증 = 원장 키 검증 기록. 리스 = 로컬 단독(R71 · simInternal 만 유효) — 🔴 live 는 운영 리스 실물(E11k)
-//    전까지 «모름» = 발주 0(6.9) · 커밋 첫 판 `dryRun` = 주문 0. simBroker · 투자 안내(안내 받는 쪽) = `JobNotAssembled`.
+//    전까지 «모름» = 발주 0(6.9) · 커밋 첫 판 `dryRun` = 주문 0. simBroker · 실계좌 투자 안내 = `JobNotAssembled`(🆕 R493 모의 안내 = 안내 원장).
 // 🔴 잡 앞 재개 가드 = `ResumeJob.run`(R77 S2) — 재판정은 월말 본체(c2 와 같은 조립)로.
 // 🔴 본체는 «오늘(KST)» 로 돈다(R42) — 회차의 세션일이 오늘이 아니면 돌리지 않고 그 회차를 실패로 남긴다(지난 날 주문을 오늘 내지 않는다).
 // 🔴 초안 시세 · 한도 현재가 = KIS 국내 현재가(모드 세트) — **쓸 때** 만든다(낼 주문이 없으면 KIS 키를 요구하지 않는다).
@@ -14,19 +14,23 @@ import 'package:broker_gateway/broker_gateway.dart'
 import 'package:core_engine/core_engine.dart'
     show
         AccountBroker,
+        AdviceBook,
         CompositeTargetSource,
         LimitInputsCollector,
+        OrderIntentDraft,
         P0sOpsConfig,
         ResumeLadder,
         TargetSource,
         TaxAccountType,
-        kResumeAlertSource;
+        kResumeAlertSource,
+        limitStateOf;
 import 'package:data_sync/data_sync.dart'
     show
         MonthlyRebalanceJob,
         ResumeJob,
         ResumeJobReport,
         SeasonalTargetSource,
+        SqliteAdviceStore,
         SqliteLeaseGate,
         SqliteLimitLedgerFacts,
         SqliteModeFacts,
@@ -36,7 +40,7 @@ import 'package:data_sync/data_sync.dart'
         StoredPlanTargetSource,
         cashBeforeFirstOrder;
 import 'package:domain_contracts/domain_contracts.dart'
-    show OperatingMode, TradeDate;
+    show OperatingMode, RunMode, TradeDate;
 import 'package:trading_runtime/trading_runtime.dart'
     show
         JobBody,
@@ -107,12 +111,20 @@ KrOrderJobs orderJobsOf(
   String job, {
   required Map<String, TaxAccountType> accountTypes,
 }) {
-  switch (c.operatingMode) {
-    case OperatingMode.autoTrade:
-      break;
-    case OperatingMode.advisory:
-      throw JobNotAssembled(job, const <String>['advice_sink']);
-  }
+  // 🆕 R493 — 투자 안내 = 앱 안 모의에서만(주문 대신 안내를 적고 사람이 산 것을 기록한다). 실계좌 안내 = E18 몫(신뢰 등급 · 실사 규칙 전).
+  final AdviceBook? advice = switch (c.operatingMode) {
+    OperatingMode.autoTrade => null,
+    OperatingMode.advisory when c.runMode == RunMode.simInternal =>
+      SqliteAdviceStore(
+        c.db,
+        mode: c.runMode,
+        clock: c.clock,
+        kr: c.calendars.kr,
+      ),
+    OperatingMode.advisory => throw JobNotAssembled(job, const <String>[
+      'advice_sink',
+    ]),
+  };
   final P0sOpsConfig cfg = opsConfigOf(c);
   final Map<String, AccountBroker> brokers = cashBrokersOf(c, p, cfg, job);
   final SqliteOrderLedger ledger = SqliteOrderLedger(
@@ -184,6 +196,7 @@ KrOrderJobs orderJobsOf(
   );
   return KrOrderJobs(
     ledger: ledger,
+    advice: advice,
     brokers: brokers,
     kr: c.calendars.kr,
     config: KrOrderConfig(
@@ -204,7 +217,14 @@ KrOrderJobs orderJobsOf(
     ]),
     quotes: KisDraftQuotes(price),
     collectLimitInputs: limits.inputsFor,
-    limitStateFor: limits.stateFor,
+    // 🆕 R493 — 안내는 사람이 판 뒤에 산다: 열린 파는 안내를 따른 뒤의 모습으로 한도를 잰다(이번 회차에 방금 낸 것도).
+    limitStateFor: advice == null
+        ? limits.stateFor
+        : (OrderIntentDraft d) async => limitStateOf(
+            (await limits.inputsFor(d.executionDate))
+                .afterSelling(advice.openSells()),
+            d,
+          ),
     openingCash: (TradeDate day) => cashBeforeFirstOrder(c.db, day),
     heartbeat: c.heartbeat,
     alerts: c.alerts,

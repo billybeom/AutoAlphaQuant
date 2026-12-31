@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:app_operator_android/app/operator_advice.dart';
 import 'package:app_operator_android/app/operator_clock.dart'
     show OperatorScreenClock;
 import 'package:app_operator_android/app/operator_documents.dart';
@@ -144,6 +145,8 @@ import 'package:ui_journal/ui_journal.dart'
         LedgerRepairs,
         journalBlindReviewCommandApiProvider,
         JournalTimeline,
+        journalAdviceCommandApiProvider,
+        journalAdviceRepositoryProvider,
         journalClockProvider,
         journalConfigRepositoryProvider,
         journalHoldingsRepositoryProvider,
@@ -500,8 +503,32 @@ void main() {
     );
     expect(
       container.read(shellAdviceRepositoryProvider),
-      isA<OperatorAdviceRepository>(),
+      isA<OperatorAdvice>(),
     );
+    // 🆕 R493 — 홈 · 일지의 안내 창구 = 한 인스턴스.
+    expect(
+      identical(
+        container.read(shellAdviceRepositoryProvider),
+        container.read(journalAdviceRepositoryProvider),
+      ),
+      true,
+    );
+    expect(
+      identical(
+        container.read(journalAdviceCommandApiProvider),
+        container.read(journalCommandApiProvider),
+      ),
+      true,
+    );
+    for (final String route in <String>[
+      AppRoutes.adviceInbox,
+      AppRoutes.adviceDetail,
+      AppRoutes.adviceFill,
+      AppRoutes.adviceSkip,
+      AppRoutes.adviceHistory,
+    ]) {
+      expect(kOperatorRouteBodies.byPattern, contains(route));
+    }
     // 🆕 R172 — 다음 리밸런싱(H6-3 하단) = 한 인스턴스.
     expect(
       identical(

@@ -577,16 +577,22 @@ void main() {
     expect(brokerOrders(), 0);
   });
 
-  test('🔴 투자 안내 = 안내 받는 쪽이 아직 없다 → 미조립', () async {
+  test('🔴 투자 안내 — 모의는 돈다(🆕 R493) · 실계좌 안내는 안내 받는 쪽이 아직 없다 → 미조립', () async {
     openSim();
     clock.now = kst(2026, 12, 22, 9, 15);
-    final JobRun<Object?> r = await run(
+    final JobRun<Object?> sim = await run(
       'kr_order',
       '2026-12-22',
       c: ctx(operating: OperatingMode.advisory),
     );
+    expect(sim.status, JobStatus.success, reason: '${sim.error}');
+    expect(brokerOrders(), 0);
+    final JobRun<Object?> r = await run(
+      'kr_order',
+      '2026-12-22',
+      c: ctx(mode: RunMode.live, operating: OperatingMode.advisory),
+    );
     expect('${r.error}', 'UNASSEMBLED kr_order: advice_sink');
-    expect(log.entriesOf('kr_order').single.status, JobRunStatus.failed);
   });
 
   test('🔴 simBroker = KIS 계좌 · 원격 리스가 아직 없다 → 미조립', () async {

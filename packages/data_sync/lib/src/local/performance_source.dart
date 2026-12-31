@@ -43,6 +43,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart' show Database, Row;
 
 import '../jobs/tier_b_step.dart' show tierBSeries;
+import 'advice_sql.dart' show kFillOwnerJoinSql;
 
 /// 원장 무결성 점검 중인가(`LEDGER_INTEGRITY` 풀리지 않은 차단) — 🆕 R231 월간 리포트도 같은 판정.
 bool ledgerIntegrityHidden(Database db) => db.select(
@@ -131,8 +132,7 @@ class SqlitePerformanceSource {
       for (final Row r in _db.select(
         'SELECT i.strategy_id, i.symbol, i.trade_date, i.side, e.fill_kind, e.quantity, e.price, '
         'e.commission, e.tax FROM executions e '
-        'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
-        'JOIN order_intents i ON i.intent_id = b.intent_id '
+        '$kFillOwnerJoinSql '
         "WHERE i.market = 'KR' AND i.trade_date > ? ORDER BY i.trade_date, e.rowid",
         <Object?>[after],
       ))

@@ -75,13 +75,17 @@ class _Trusted implements TrustedClock {
 
 bool _all(String _) => true;
 
-OperatorView _viewOf(Database db, OperatingMode mode) => OperatorView(
+OperatorView _viewOf(
+  Database db,
+  OperatingMode mode, {
+  RunMode run = RunMode.simInternal,
+}) => OperatorView(
   db: db,
   flags: FeatureFlags(
     satelliteEnabled: false,
     webViewerEnabled: false,
     calendarEnabled: false,
-    runMode: RunMode.simInternal,
+    runMode: run,
     operatingMode: mode,
     configHash: 'cfg_test',
   ),
@@ -634,7 +638,11 @@ void main() {
         hasBody: _all,
       );
       await expectLater(p.monthlyReport('2026-10'), throwsStateError);
-      r.view.value = _viewOf(files.sim, OperatingMode.advisory);
+      r.view.value = _viewOf(
+        files.sim,
+        OperatingMode.advisory,
+        run: RunMode.live,
+      );
       await expectLater(
         p.monthlyReport('2026-10'),
         throwsA(isA<UnsupportedError>()),
@@ -663,6 +671,10 @@ void main() {
       expect(m.generatedAtText, '2026-11-19 생성');
       expect(m.asOf.label, '리포트 기준 2026-10-30');
       expect(m.trust.grade, LedgerTrustGrade.reconciled);
+      // 🆕 R493 — 모의 안내도 같은 리포트(장부가 곧 가상 계좌다).
+      r.view.value = _viewOf(files.sim, OperatingMode.advisory);
+      expect(await p.monthlyReport('2026-10'), m);
+      r.view.value = _viewOf(files.sim, OperatingMode.autoTrade);
       expect(m.trust.lastVerifiedOn, const TradeDate('2026-10-30'));
       expect(m.disclosureViewCountText, '이번 달 0번 열어 보셨습니다');
       expect(
@@ -824,7 +836,11 @@ void main() {
           hasBody: _all,
         );
         await expectLater(p.goalPath(yyyyMm: '2026-10'), throwsStateError);
-        r.view.value = _viewOf(files.sim, OperatingMode.advisory);
+        r.view.value = _viewOf(
+          files.sim,
+          OperatingMode.advisory,
+          run: RunMode.live,
+        );
         await expectLater(
           p.goalPath(yyyyMm: '2026-10'),
           throwsA(isA<UnsupportedError>()),
@@ -919,6 +935,14 @@ void main() {
       await expectLater(g.monthly(yyyyMm: '2026-1'), throwsArgumentError);
 
       r.view.value = _viewOf(files.sim, OperatingMode.advisory);
+      final ExecutionGapResult sim = await g.monthly();
+      expect(sim.emptyKind, EmptyKind.notApplicable);
+      expect(sim.emptyLabel, AnnualReviewVmTexts.gapSimAdvisory);
+      r.view.value = _viewOf(
+        files.sim,
+        OperatingMode.advisory,
+        run: RunMode.live,
+      );
       await expectLater(g.monthly(), throwsStateError);
       await expectLater(g.watchRolling(), emitsError(isA<UnsupportedError>()));
     });

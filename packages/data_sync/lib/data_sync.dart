@@ -43,6 +43,8 @@ export 'src/jobs/seasonal_choice.dart';
 export 'src/jobs/shared_push_alerts.dart'; // 🆕 미결 243 ⓒ — 공유 계층 push 경보(K344 · K372 · 13 R273)
 export 'src/jobs/supabase_stamp_sync_job.dart'; // 🆕 미결 244 ⓑ — X5 원격 사본 스탬프 실행기(op_push · 13 R271)
 export 'src/jobs/tier_b_step.dart';
+// 🆕 R493 — 투자 안내 원장(앱 안 모의 · 안내 내기 · 기록 · 건너뜀 · 미룸).
+export 'src/local/advice_store.dart';
 export 'src/local/alert_read_model.dart';
 export 'src/local/alert_store.dart';
 export 'src/local/biometric_sign_store.dart';

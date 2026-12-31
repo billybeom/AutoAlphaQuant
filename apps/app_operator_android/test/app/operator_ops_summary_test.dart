@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:app_operator_android/app/operator_advice.dart';
 import 'package:app_operator_android/app/operator_ops_summary.dart';
 import 'package:app_operator_android/app/operator_runtime.dart';
 import 'package:app_operator_android/app/operator_view.dart';
@@ -107,25 +108,31 @@ void main() {
     await until(() => got.last.nextRebalanceDDayText == 'D-12');
   });
 
-  test('🔴 원천 없는 셋(안내 요약 · 보유 목록 · 실사 배지) = «원천 없음» 오류(지어내지 않는다)', () async {
-    await expectLater(
-      const OperatorAdviceRepository().watchSummary(),
-      emitsError(isA<UnsupportedError>()),
-    );
-    await expectLater(
-      OperatorHoldingsRepository(
+  test(
+    '🔴 원천 없는 셋(자동 매매의 안내 요약 · 보유 목록 · 실사 배지) = «원천 없음» 오류(지어내지 않는다)',
+    () async {
+      final OperatorAdvice advice = OperatorAdvice(
         rt,
         hasBody: (String _) => true,
-      ).watchHoldings(),
-      emitsError(isA<UnsupportedError>()),
-    );
-    await expectLater(
-      const OperatorLedgerTrustRepository().watchGrade(),
-      emitsError(isA<UnsupportedError>()),
-    );
-    await expectLater(
-      const OperatorAdviceRepository().findById('x'),
-      throwsA(isA<UnsupportedError>()),
-    );
-  });
+      );
+      await expectLater(
+        OperatorHoldingsRepository(
+          rt,
+          hasBody: (String _) => true,
+        ).watchHoldings(),
+        emitsError(isA<UnsupportedError>()),
+      );
+      await expectLater(
+        const OperatorLedgerTrustRepository().watchGrade(),
+        emitsError(isA<UnsupportedError>()),
+      );
+      await expectLater(advice.watchSummary(), emitsError(isA<StateError>()));
+      await ready();
+      await expectLater(
+        advice.watchSummary(),
+        emitsError(isA<UnsupportedError>()),
+      );
+      await expectLater(advice.findById('x'), throwsA(isA<UnsupportedError>()));
+    },
+  );
 }
