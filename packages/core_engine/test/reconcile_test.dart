@@ -126,10 +126,49 @@ void main() {
       );
     });
 
-    test('체결조회에 같은 원주문 행이 둘이면 StateError', () {
+    // 🆕 R479(01 §8 미결 637) — 전에는 던져서 다른 주문 · 다른 계좌도 견주지 못했다. 엄격함은 그대로다: 장부와 다르면 어긋남이다.
+    test('🔴 같은 원주문 행이 둘 = 하나라도 장부와 다르면 어긋남 한 건 · 둘 다 같으면 없음 · 다른 주문도 견준다', () {
+      List<(ReconKind, String, int, int)> of(
+        List<DailyFillRow> rows,
+        List<LedgerOrderFill> fills,
+      ) => <(ReconKind, String, int, int)>[
+        for (final ReconDiff d in _acct(rows: rows, fills: fills))
+          (d.kind, d.key, d.ledger, d.broker),
+      ];
+      final DailyFillRow other = _row(odno: '0000000002', cum: 4);
+      const (ReconKind, String, int, int) otherDiff = (
+        ReconKind.fillCount,
+        '2026-11-02:0000000002',
+        1,
+        4,
+      );
+      final LedgerOrderFill otherFill = _fill('0000000002', 1);
       expect(
-        () => _acct(rows: <DailyFillRow>[_row(), _row()]),
-        throwsStateError,
+        of(
+          <DailyFillRow>[_row(), _row(), other],
+          <LedgerOrderFill>[_fill('0000000001', 5), otherFill],
+        ),
+        <(ReconKind, String, int, int)>[otherDiff],
+      );
+      // 줄 차례가 바뀌어도 같은 어긋남이다(재확인 앞뒤가 달라지면 막지 못한다).
+      for (final List<DailyFillRow> rows in <List<DailyFillRow>>[
+        <DailyFillRow>[_row(cum: 2), _row(cum: 3), _row(cum: 0), other],
+        <DailyFillRow>[other, _row(cum: 3), _row(cum: 0), _row(cum: 2)],
+      ]) {
+        expect(
+          of(rows, <LedgerOrderFill>[_fill('0000000001', 0), otherFill]),
+          <(ReconKind, String, int, int)>[
+            (ReconKind.fillCount, '2026-11-02:0000000001', 0, 3),
+            otherDiff,
+          ],
+        );
+      }
+      // 장부에 없는 주문도 같다.
+      expect(
+        of(<DailyFillRow>[_row(), _row()], const <LedgerOrderFill>[]),
+        <(ReconKind, String, int, int)>[
+          (ReconKind.unknownOrder, '2026-11-02:0000000001', 0, 5),
+        ],
       );
     });
 

@@ -13,7 +13,8 @@
 //    `AAQ_FAULT_SEEDS=1-40`(실전) · `AAQ_FAULT_SIM_SEEDS=1-40`(모의) · `AAQ_FAULT_LIST=파일`(한 줄에 일정 하나 · «모의 »로 시작하면
 //    모의) · 한 일정만 자세히 = `AAQ_FAULT_PLAN='off 2027-02-01T08:30 2027-02-02T06:30; …'`(`|` 로 여럿 · 모의는 `AAQ_FAULT_SIM=1`) ·
 //    실패를 줄이기 = `AAQ_FAULT_SHRINK=1` · 결과 줄 = `AAQ_FAULT_OUT` 파일.
-// 🔵 이름 붙은 재현 아홉 = R413 이 찾고 R417 이 고친 결함(설계 01 §8 미결 535 ~ 539) 일곱 + 그날 다시 하기(미결 576 · 584) 둘.
+// 🔵 이름 붙은 재현 열 = R413 이 찾고 R417 이 고친 결함(설계 01 §8 미결 535 ~ 539) 일곱 + 그날 다시 하기(미결 576 · 584) 둘 + 쉰 다음 날
+//    접수 순간의 끊김(미결 708) 하나.
 //    판정([_audit])을 결함에 맞춰 늦추지 않는다.
 // 🔴 못 보는 것 — 실제 KIS · FRED 응답의 꼴과 시각, 실기기의 알람 · 절전 · 생체, Supabase · healthchecks · 파일 백업.
 // 🔴 화면 · 알림의 글자는 보지 않는다 — 코드 · 상태 · 수량 · 건수만 본다.
@@ -2328,6 +2329,32 @@ void main() {
       );
       expect(_ledgerHeld(r), r.world.kis.holdings);
     }
+  }, timeout: _long);
+
+  test('🔴 저녁 평가를 놓친 다음 날 접수 순간에 끊겨도 거짓 «잔고 불일치»로 멈추지 않는다(미결 708)', () async {
+    // 02-01 에 금을 절반만 샀고(나머지 = 이튿날 이월) 저녁에 폰이 꺼져 평가를 놓쳤다 → 02-02 의 재개는 대사부터 한다.
+    final _Run r = await replay(
+      'fill 2027-02-01T09:00 2027-02-01T09:15 percent=50 symbol=411060; '
+          'off 2027-02-01T18:00 2027-02-02T07:00; '
+          'kill 2027-02-02T09:05 2027-02-02T09:40 at=BOOKED symbol=411060',
+      '2027-02-03T12:00',
+    );
+    expect(r.world.killed, <String>['2027-02-02T09:10']);
+    expect(
+      _raised(r, '2027-02-02T00:00'),
+      isNot(contains(AlertCodes.reconMismatch)),
+    );
+    expect(
+      r.q(
+        "SELECT flag_id FROM trading_block WHERE cleared_at IS NULL AND flag_id = 'RECON_MISMATCH'",
+      ),
+      isEmpty,
+    );
+    // 끊긴 뒤에도 남은 계좌의 이월을 그날 낸다 · 같은 주문을 두 번 내지 않는다.
+    final List<String> gold = _sent(r)['2027-02-02']!;
+    expect(gold, hasLength(2));
+    expect(gold.toSet(), hasLength(2));
+    expect(_ledgerHeld(r), r.world.kis.holdings);
   }, timeout: _long);
 
   test('계좌 조회가 안 돼 보류한 날은 보류했다고 알린다(미결 538)', () async {

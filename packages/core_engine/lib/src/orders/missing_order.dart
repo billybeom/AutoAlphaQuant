@@ -7,6 +7,7 @@
 // 🔴 행이 나오면 그대로 적는다(체결 · 실효 · 취소 — 마감과 같은 판정). 행이 없다는 것만으로 닫지 않는다: 같은 날 3분 이상 사이를 둔
 //    두 번째 놓침 ∧ 적힌 체결 0 ∧ 같은 계좌 · 종목에 반대 방향의 결과 모를 주문 0 ∧ 증권사 보유 = 장부 보유, 넷이 다 맞을 때만.
 //    하나라도 아니면 UNKNOWN 그대로(NR-1 2.5단계가 같은 종목 주문을 계속 막는다).
+// 🔴 🆕 R479 — 행은 있는데 읽을 수 없는 것(앞뒤가 안 맞는다)은 «행이 없다»가 아니다: 적지도 닫지도 않고 까닭만 적어 둔다.
 // 🔴 닫을 때 = REJECTED(`UNKNOWN_NOT_FOUND`) — 실효(EXPIRED)로 쓰면 다음 날 이월이 같은 주문을 자동으로 다시 낸다.
 
 import 'package:decimal/decimal.dart';
@@ -49,6 +50,7 @@ class MissingOrderReport {
     required this.closed,
     required this.waiting,
     required this.kept,
+    required this.unreadable,
     required this.unavailableAccounts,
   });
 
@@ -61,8 +63,11 @@ class MissingOrderReport {
   /// 이번에도 행이 없다 — 두 번째 놓침을 기다린다.
   final List<OpenIntent> waiting;
 
-  /// 두 번 놓쳤지만 닫을 수 없다(보유가 다르다 · 적힌 체결이 있다 · 반대 방향 주문 · 앞뒤가 안 맞는 응답) — 사람이 본다.
+  /// 두 번 놓쳤지만 닫을 수 없다(보유가 다르다 · 적힌 체결이 있다 · 반대 방향 주문) — 사람이 본다.
   final List<OpenIntent> kept;
+
+  /// 🆕 R479 — 행은 있는데 앞뒤가 안 맞거나 장부에 적을 수 없다(까닭 = 그 의도의 `error_message` · 까닭이 바뀐 때만 새로 적는다).
+  final List<OpenIntent> unreadable;
 
   /// 체결조회나 잔고를 못 읽은 계좌(별칭).
   final Set<String> unavailableAccounts;
@@ -84,6 +89,7 @@ Future<MissingOrderReport> resolveMissingOrders({
   final List<OpenIntent> closed = <OpenIntent>[];
   final List<OpenIntent> waiting = <OpenIntent>[];
   final List<OpenIntent> kept = <OpenIntent>[];
+  final List<OpenIntent> unreadable = <OpenIntent>[];
   final Set<String> unavailable = <String>{};
   final Map<(String, TradeDate), List<DailyFillRow>?> rowsOf =
       <(String, TradeDate), List<DailyFillRow>?>{};
@@ -111,29 +117,35 @@ Future<MissingOrderReport> resolveMissingOrders({
       continue;
     }
     final RecordedFill? recorded = await ledger.recordedFill(it.brokerOrderNo);
-    try {
-      final FillVerdict v = reconcileFills(
-        intents: <OpenIntent>[it],
-        rows: rows,
-        recorded: <String, RecordedFill>{it.brokerOrderNo: ?recorded},
-        dayEnd: true,
-      ).single;
-      if (v.row != null) {
+    final FillVerdict found = reconcileFills(
+      intents: <OpenIntent>[it],
+      rows: rows,
+      recorded: <String, RecordedFill>{it.brokerOrderNo: ?recorded},
+      dayEnd: true,
+    ).single;
+    String? odd = found.unreadable ? found.message : null;
+    if (found.row != null) {
+      try {
         await ledger.applyFill(
           FillApplication(
-            verdict: v,
+            verdict: found,
             costs: <({Decimal commission, Decimal tax})>[
-              for (final FillDelta d in v.deltas) estimateFillCost(d, costs),
+              for (final FillDelta d in found.deltas)
+                estimateFillCost(d, costs),
             ],
             seenAtUtc: now,
           ),
         );
-        applied.add(v);
+        applied.add(found);
         continue;
+      } on StateError catch (e) {
+        odd = '$kFillNotAppliedPrefix${e.message}';
       }
-    } on StateError {
-      // 앞뒤가 안 맞는 응답 · 매도가 보유를 넘음 — 적지도 닫지도 않는다(다른 주문의 회차까지 세우지 않는다).
-      kept.add(it);
+    }
+    if (odd != null) {
+      // 적지도 닫지도 않는다(다른 주문의 회차까지 세우지 않는다).
+      if (o.errorMessage != odd) await ledger.noteUnknownMiss(it.intentId, odd);
+      unreadable.add(it);
       continue;
     }
     switch (unknownMissStep(o.errorMessage, now, missGap: missGap)) {
@@ -171,6 +183,7 @@ Future<MissingOrderReport> resolveMissingOrders({
     closed: closed,
     waiting: waiting,
     kept: kept,
+    unreadable: unreadable,
     unavailableAccounts: unavailable,
   );
 }
