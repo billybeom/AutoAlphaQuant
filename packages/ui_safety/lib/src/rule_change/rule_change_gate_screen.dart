@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
 import '../common/level_look.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
 
@@ -466,6 +467,7 @@ class _RuleChangeGateScreenState extends ConsumerState<RuleChangeGateScreen> {
       controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

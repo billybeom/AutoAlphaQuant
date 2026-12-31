@@ -540,6 +540,8 @@ Future<OperatorEngine> _assemble(
         clock: clock,
         calendars: cals,
         killBrokersOf: _killBrokers,
+        // 🆕 R484(미결 693 ⓑ) — 홈 큰 카드가 «정상» 대신 말할 까닭.
+        onReport: runtime?.onCommandReport,
       ),
       killFollowUpOf(
         brokersOf: _killBrokers,

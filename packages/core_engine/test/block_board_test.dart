@@ -543,4 +543,101 @@ void main() {
     // 🔴 «모든 주문을 막는 표시»마다 짧은 이름이 있다(없으면 긴 문장이 큰 글자가 된다).
     expect(BlockBoardTexts.flagShort.keys, containsAll(BlockBundles.allOrders));
   });
+
+  group('🔴 R484(미결 693 ⓑ) — 안전 상태 밖의 까닭(기동 거부 · 리스 · 연결)', () {
+    final DateTime at = DateTime.utc(2027, 2, 1);
+    final String hold = kSafetyHoldLabels[SafetyHoldCodes.liveAwaitingKeys]!;
+    SafetyState flag(String id, {BreakerLevel level = BreakerLevel.normal}) =>
+        _state(level: level, flags: <StoredBlockFlag>[StoredBlockFlag(id, at)]);
+    SafetyState held(SafetyState s) => s.copyWith(
+      holds: <String>[SafetyHoldCodes.liveAwaitingKeys],
+      holdLabels: <String>[hold],
+    );
+
+    test('차례 = 킬스위치 · 낙폭 정지 · 차단 표시 · hold 뒤 — 그때만 그 화면으로 보낸다', () {
+      for (final OrderStop stop in OrderStop.values) {
+        expect(allOrdersStoppedLineOf(_state(), stop: stop), stop.text);
+        expect(allOrdersStoppedOf(_state(), stop: stop), isTrue);
+        expect(orderStopLinkOf(_state(), stop: stop), stop.link);
+        // 매수만 막는 표시는 이 까닭을 가리지 않는다.
+        final SafetyState partial = flag(FlagIds.journalMissing);
+        expect(allOrdersStoppedLineOf(partial, stop: stop), stop.text);
+        expect(orderStopLinkOf(partial, stop: stop), stop.link);
+
+        final SafetyState kill = _state(
+          ks: KillSwitchRecord(activatedAtUtc: at),
+        );
+        expect(orderStopLinkOf(kill, stop: stop), isNull);
+        final SafetyState stopped = _state(level: BreakerLevel.stopped);
+        expect(allOrdersStoppedLineOf(stopped, stop: stop), isNull);
+        expect(orderStopLinkOf(stopped, stop: stop), isNull);
+        final SafetyState recon = flag(FlagIds.reconMismatch);
+        expect(allOrdersStoppedLineOf(recon, stop: stop), '막힌 것 1: 잔고 불일치');
+        expect(orderStopLinkOf(recon, stop: stop), isNull);
+        expect(allOrdersStoppedLineOf(held(_state()), stop: stop), hold);
+        expect(orderStopLinkOf(held(_state()), stop: stop), isNull);
+      }
+      expect(orderStopLinkOf(_state()), isNull);
+    });
+
+    test('같은 일을 말하는 알림과 말 · 화면이 같다', () {
+      final AlertText lease = alertTextOf(AlertCodes.operatorLeaseRefused);
+      expect(OrderStop.leaseRefused.text, startsWith(lease.title));
+      expect(OrderStop.leaseRefused.link, lease.deepLink);
+      expect(
+        OrderStop.connectionBroken.link,
+        alertTextOf(AlertCodes.viewerCommandPullBlocked).deepLink,
+      );
+      for (final OrderStop s in OrderStop.values) {
+        expect(AppRoutes.all, contains(s.link));
+        expect(s.text, contains('주문을 내지 않습니다'));
+      }
+    });
+
+    test('🔴 차단 현황이 카드를 뒤집지 않는다 — 머리 = 그 까닭 · BLOCKED · «막힌 것이 없습니다» 0', () {
+      BlockBoardVm board(SafetyState s, {OrderStop? stop}) {
+        final BlockBoardVm vm = blockBoardVmOf(
+          state: s,
+          hasBody: _all,
+          stop: stop,
+        );
+        _invariants(vm);
+        return vm;
+      }
+
+      for (final (SafetyState s, OrderStop? stop, String text)
+          in <(SafetyState, OrderStop?, String)>[
+            (
+              _state(),
+              OrderStop.startupRejected,
+              OrderStop.startupRejected.text,
+            ),
+            (held(_state()), null, hold),
+            (held(_state()), OrderStop.leaseRefused, hold),
+            (
+              _state(level: BreakerLevel.reduced),
+              OrderStop.leaseRefused,
+              OrderStop.leaseRefused.text,
+            ),
+          ]) {
+        final BlockBoardVm vm = board(s, stop: stop);
+        expect(vm.headline, text);
+        expect(vm.level, UiLevel.blocked);
+        expect(vm.emptyLabel, isNull);
+      }
+      // 줄이 이미 전부 막힘을 말하면(차단 표시 · 킬스위치 · 낙폭 정지) 머리는 지금까지와 같다.
+      for (final SafetyState s in <SafetyState>[
+        flag(FlagIds.reconMismatch),
+        flag(FlagIds.reconMismatch, level: BreakerLevel.reduced),
+        _state(ks: KillSwitchRecord(activatedAtUtc: at)),
+        _state(level: BreakerLevel.stopped),
+      ]) {
+        expect(
+          board(s, stop: OrderStop.startupRejected),
+          board(s),
+          reason: board(s).headline,
+        );
+      }
+    });
+  });
 }

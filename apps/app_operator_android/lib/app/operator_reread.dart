@@ -8,6 +8,9 @@
 // 🔴 원장 창구는 감싸지 않고 **하위 클래스**로 둔다 — 읽기 모델 push 가 `is SqliteLedgerRepository` 로 «목록 전부»를 얻는다(감싸면 그
 //    목록이 조용히 빠진다).
 
+// 🆕 R484 — 읽기에 실패하면 다음 주기에 다시 연다(표가 바뀔 때만 다시 읽는 원천은 한 번 실패하면 다음 표 변경까지 «못 읽음»에 머문다).
+//    탭의 알림 점(`watchInbox`)도 그래서 이 길을 지난다.
+
 import 'dart:async';
 
 import 'package:core_engine/core_engine.dart'
@@ -18,6 +21,8 @@ import 'package:domain_contracts/domain_contracts.dart'
     show
         AlertCenterVm,
         AlertDetailVm,
+        AlertItem,
+        AlertLevel,
         Clock,
         LedgerDiffRow,
         LedgerRepairRow,
@@ -25,7 +30,8 @@ import 'package:domain_contracts/domain_contracts.dart'
 
 import 'operator_self_report.dart' show OperatorSelfReportSessions, mergeKicks;
 
-/// [open](들으면 곧바로 지금 값을 내는 흐름)을 따라가다가, 읽은 지 [staleAfter] 의 절반이 지나면 다시 연다([tick] = 나이를 보는 주기).
+/// [open](들으면 곧바로 지금 값을 내는 흐름)을 따라가다가, 읽은 지 [staleAfter] 의 절반이 지나거나 🆕 읽기에 실패했으면 다시 연다([tick] =
+/// 나이 · 실패를 보는 주기).
 Stream<T> rereadBeforeStale<T>(
   Stream<T> Function() open, {
   required Clock clock,
@@ -36,6 +42,7 @@ Stream<T> rereadBeforeStale<T>(
   StreamSubscription<T>? sub;
   Timer? timer;
   late DateTime readAt;
+  bool failed = false;
 
   void follow() {
     unawaited(sub?.cancel());
@@ -43,9 +50,11 @@ Stream<T> rereadBeforeStale<T>(
     sub = open().listen(
       (T v) {
         readAt = clock.nowUtc();
+        failed = false;
         if (!c.isClosed) c.add(v);
       },
       onError: (Object e, StackTrace st) {
+        failed = true;
         if (!c.isClosed) c.addError(e, st);
       },
     );
@@ -54,7 +63,9 @@ Stream<T> rereadBeforeStale<T>(
   c = StreamController<T>(
     onListen: () {
       timer = Timer.periodic(tick, (_) {
-        if (clock.nowUtc().difference(readAt) >= staleAfter ~/ 2) follow();
+        if (failed || clock.nowUtc().difference(readAt) >= staleAfter ~/ 2) {
+          follow();
+        }
       });
       follow();
     },
@@ -67,7 +78,7 @@ Stream<T> rereadBeforeStale<T>(
   return c.stream;
 }
 
-/// 알림 읽기(operator) — 센터 · 상세의 관측이 기한 전에 새로 선다(탭 배지 `watchInbox` = 관측 칸 없음 → 그대로).
+/// 알림 읽기(operator) — 센터 · 상세의 관측이 기한 전에 새로 선다 · 🆕 R484 셋 다 실패하면 다음 주기에 다시 읽는다.
 class OperatorAlertRepository extends SqliteAlertRepository {
   /// 만든다.
   OperatorAlertRepository(super.db, {required super.clock}) : _wall = clock;
@@ -76,6 +87,10 @@ class OperatorAlertRepository extends SqliteAlertRepository {
 
   Stream<T> _reread<T>(Stream<T> Function() open) =>
       rereadBeforeStale(open, clock: _wall, staleAfter: kReconStaleAfter);
+
+  @override
+  Stream<List<AlertItem>> watchInbox({AlertLevel? min}) =>
+      _reread(() => super.watchInbox(min: min));
 
   @override
   Stream<AlertCenterVm> watchCenter({required bool p0Only}) =>

@@ -214,6 +214,13 @@ typedef ShellStatusLeadBuilder = Widget? Function(SafetyState safety);
 final Provider<ShellStatusLeadBuilder?> shellStatusLeadBuilderProvider =
     Provider<ShellStatusLeadBuilder?>((Ref ref) => null);
 
+/// 🆕 R484 — 큰 카드를 누르면 갈 곳(까닭과 할 일이 다른 화면에 있을 때만 · null = 차단 현황).
+typedef ShellStatusLinkBuilder = String? Function(SafetyState safety);
+
+/// 기본 null = 늘 차단 현황.
+final Provider<ShellStatusLinkBuilder?> shellStatusLinkBuilderProvider =
+    Provider<ShellStatusLinkBuilder?>((Ref ref) => null);
+
 // ── R16b — B-01·B-02 injection providers ──────────────────────────────────
 
 final Provider<HandbookRepository?> shellHandbookRepositoryProvider =

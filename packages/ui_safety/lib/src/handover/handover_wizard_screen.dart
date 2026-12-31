@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 
@@ -120,6 +121,7 @@ class _HandoverWizardScreenState extends ConsumerState<HandoverWizardScreen> {
       key: const Key('m511-root'),
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

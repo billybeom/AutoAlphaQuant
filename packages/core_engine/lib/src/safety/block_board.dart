@@ -110,28 +110,84 @@ abstract final class BlockBoardTexts {
   };
 }
 
+/// 🆕 R484(미결 693 ⓑ) — 안전 상태(`SafetyState`) **밖에서** 모든 주문을 막는 까닭 — 사람이 풀 때까지 이어지는 것만.
+///
+/// 🔴 말일 뿐이다 — 막는 정본 = 기동 판정 · 리스 · 명령 소비(여기서 막지 않는다). 어느 것인지는 조립 앱이 그 판정의 결과로 고른다.
+/// 🔴 기다리면 풀리는 일(망 끊김 · 서버 오류 · 그 회차만의 명령 확인 실패)은 여기 없다 — 넣으면 거짓 경보가 된다.
+enum OrderStop {
+  /// 기동 거부 — 잡이 하나도 돌지 않는다(까닭 코드 = 운용 관리의 엔진 줄).
+  startupRejected(
+    '시작 전 점검을 통과하지 못해 주문을 내지 않습니다. 운용 관리에서 까닭을 확인하세요.',
+    AppRoutes.settingsOperations,
+  ),
+
+  /// 기동 거부 가운데 기기 이전으로 운영을 내려놓은 옛 폰(`X1_DEMOTED` — 고장이 아니다).
+  deviceRetired(
+    '운영을 새 폰으로 넘겨 이 폰은 주문을 내지 않습니다. 남은 단계는 기기 이전에서 확인하세요.',
+    AppRoutes.x1Migration,
+  ),
+
+  /// 서버가 이 폰의 운영 권한(리스)을 거부했거나 이 원장이 봉인됐다(알림 `OPERATOR_LEASE_REFUSED` 와 같은 일 · 같은 화면).
+  leaseRefused(
+    '이 폰에 운영 권한이 없어 주문을 내지 않습니다. 기기·접근에서 상태를 확인하세요.',
+    AppRoutes.settingsDevices,
+  ),
+
+  /// 이 폰의 기기 번호를 읽지 못했다 — 운영 권한을 물을 수도 없어 모든 회차가 «모름»으로 막힌다(앱이 새로 뜰 때만 다시 읽는다).
+  deviceUnreadable(
+    '이 폰의 기기 번호를 읽지 못해 주문을 내지 않습니다. 폰을 껐다가 다시 켜세요.',
+    AppRoutes.settingsDevices,
+  ),
+
+  /// 연결 설정 · 로그인이 풀려 확인을 못 한다(알림 `VIEWER_COMMAND_PULL_BLOCKED` 와 같은 일 · 같은 화면).
+  connectionBroken(
+    '서버 연결이나 로그인이 풀려 주문을 내지 않습니다. 연결 관리에서 확인하세요.',
+    AppRoutes.settingsConnections,
+  );
+
+  const OrderStop(this.text, this.link);
+
+  /// 한 줄(까닭 + 어디서 볼지).
+  final String text;
+
+  /// 할 일이 있는 화면.
+  final String link;
+}
+
+/// 전 주문 차단 표시의 짧은 이름들(엔진 차례).
+List<String> _allOrderFlagNames(SafetyState s) => <String>[
+  for (final BlockFlag f in s.activeFlags)
+    if (BlockBundles.allOrders.contains(f.flagId))
+      BlockBoardTexts.flagShort[f.flagId] ?? f.label,
+];
+
 /// 🆕 R468(미결 693 ⓐ) — 모든 주문이 막힌 까닭 한 줄(홈 큰 카드의 큰 글자) — 없으면 null.
 ///
 /// 🔴 킬스위치는 보지 않는다 — 그 글자는 `ui_safety` 몫이고 언제나 먼저다(조립 앱이 차례를 정한다).
 /// 🔴 낙폭 «정지»면 null — 카드가 이미 그 단계를 큰 글자로 말하므로 더 무거운 말을 이것이 밀어내지 않는다.
-/// 🔵 차례 = 전 주문 차단 표시([BlockBundles.allOrders] · 카드를 누르면 열리는 이 보드의 머리와 같은 말) → hold 짝 문장(첫째).
-String? allOrdersStoppedLineOf(SafetyState s) {
+/// 🔵 차례 = 전 주문 차단 표시([BlockBundles.allOrders] · 카드를 누르면 열리는 이 보드의 머리와 같은 말) → hold 짝 문장(첫째) →
+///    🆕 R484 안전 상태 밖의 까닭([stop]).
+String? allOrdersStoppedLineOf(SafetyState s, {OrderStop? stop}) {
   if (s.breakerLevel == c.BreakerLevel.stopped) return null;
-  final List<String> names = <String>[
-    for (final BlockFlag f in s.activeFlags)
-      if (BlockBundles.allOrders.contains(f.flagId))
-        BlockBoardTexts.flagShort[f.flagId] ?? f.label,
-  ];
+  final List<String> names = _allOrderFlagNames(s);
   if (names.isNotEmpty) return BlockBoardTexts.rowsHeadline(names, null);
-  return s.holdLabels.firstOrNull;
+  return s.holdLabels.firstOrNull ?? stop?.text;
 }
+
+/// 🆕 R484 — 큰 카드가 말하는 까닭이 [stop] 일 때만 그 화면(그 밖 = null — 카드는 지금처럼 차단 현황을 연다).
+String? orderStopLinkOf(SafetyState s, {OrderStop? stop}) =>
+    stop != null &&
+        !s.killSwitch.active &&
+        allOrdersStoppedLineOf(s, stop: stop) == stop.text
+    ? stop.link
+    : null;
 
 /// 🆕 R468 — 지금 모든 주문이 막혀 있나(킬스위치 · 낙폭 정지 · [allOrdersStoppedLineOf]) — 🔴 화면 색에만 쓴다(주문을 막는 판정은
 /// 엔진의 게이트가 따로 한다).
-bool allOrdersStoppedOf(SafetyState s) =>
+bool allOrdersStoppedOf(SafetyState s, {OrderStop? stop}) =>
     s.killSwitch.active ||
     s.breakerLevel == c.BreakerLevel.stopped ||
-    allOrdersStoppedLineOf(s) != null;
+    allOrdersStoppedLineOf(s, stop: stop) != null;
 
 /// 엔진 목적지(구체 링크) → 계약 라우트 패턴(`:이름` 칸 = 빈 아닌 한 마디) · 없으면 null.
 String? routePatternOf(String link) {
@@ -189,13 +245,18 @@ BreakerLadderVm breakerLadderVmOf(
 
 /// M5-5 한 화면 — [state] = 홈과 같은 안전 상태 · [hasBody] = 조립 앱에 그 라우트 본문이 있나 ·
 /// [config] · [satelliteActive] = 사다리 글자(`breakerLadderOf` 와 같은 뜻) ·
-/// 🆕 [reconClearable] = RECON 해제를 낼 쓰기 창구가 있고 잠김이 아닌가(R189 — 거짓 = 폼 0 · 뷰어 · 잠김).
+/// 🆕 [reconClearable] = RECON 해제를 낼 쓰기 창구가 있고 잠김이 아닌가(R189 — 거짓 = 폼 0 · 뷰어 · 잠김) ·
+/// 🆕 R484 [stop] = 안전 상태 밖의 까닭(없음 = 뷰어 · 막힘 없음).
+///
+/// 🔴 R484 — 행이 말하지 않는 까닭(hold · [stop])으로 모든 주문이 막혀 있으면 머리 = 그 문장 · BLOCKED · «막힌 것이 없습니다» 0
+/// (홈 큰 카드가 막혔다고 한 것을 이 화면이 뒤집지 않는다).
 BlockBoardVm blockBoardVmOf({
   required SafetyState state,
   required bool Function(String route) hasBody,
   BreakerConfig? config,
   bool satelliteActive = false,
   bool reconClearable = false,
+  OrderStop? stop,
 }) {
   final BreakerLevel level = BreakerLevel.fromCode(state.breakerLevel.wire);
   final List<BreakerLadderStep> steps = breakerLadderOf(
@@ -250,13 +311,23 @@ BlockBoardVm blockBoardVmOf({
           : BlockBoardTexts.flagShort[r.rowId] ?? r.label,
   ];
   final UiLevel level0 = _breakerLevel(level);
+  final String? beyondRows =
+      state.killSwitch.active || _allOrderFlagNames(state).isNotEmpty
+      ? null
+      : allOrdersStoppedLineOf(state, stop: stop);
   return BlockBoardVm(
-    headline: rows.isNotEmpty
-        ? BlockBoardTexts.rowsHeadline(names, normal ? null : current.label)
-        : normal
-        ? BlockBoardTexts.clearHeadline
-        : BlockBoardTexts.breakerHeadline(current.label, current.actionText),
+    headline:
+        beyondRows ??
+        (rows.isNotEmpty
+            ? BlockBoardTexts.rowsHeadline(names, normal ? null : current.label)
+            : normal
+            ? BlockBoardTexts.clearHeadline
+            : BlockBoardTexts.breakerHeadline(
+                current.label,
+                current.actionText,
+              )),
     level: <UiLevel>[
+      if (beyondRows != null) UiLevel.blocked,
       level0,
       for (final BlockBoardRow r in rows) r.level,
     ].reduce((UiLevel a, UiLevel b) => a.index >= b.index ? a : b),
@@ -277,7 +348,9 @@ BlockBoardVm blockBoardVmOf({
       label: BlockBoardTexts.killSwitchLink,
       deepLink: AppRoutes.m5KillSwitch,
     ),
-    emptyLabel: rows.isEmpty && normal ? BlockBoardTexts.empty : null,
+    emptyLabel: rows.isEmpty && normal && beyondRows == null
+        ? BlockBoardTexts.empty
+        : null,
     asOf: state.asOf,
   );
 }

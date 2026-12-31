@@ -16,7 +16,8 @@ import 'package:app_operator_android/engine/operator_engine.dart'
     show CommandConsumeHook;
 import 'package:app_operator_android/platform/bootstrap.dart'
     show operatorLeaseParts;
-import 'package:core_engine/core_engine.dart' show LeaseGate, LeaseVerdict;
+import 'package:core_engine/core_engine.dart'
+    show LeaseGate, LeaseVerdict, OrderStop;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
     show
@@ -181,6 +182,8 @@ void main() {
     OpsPusher? p,
     LeaseGate? Function(Database db)? remote,
     String? device = 'op-1',
+    void Function(CommandConsumeReport report, {required bool needsHand})?
+    onReport,
   }) => commandConsumeHookOf(
     reader: r,
     pusher: p,
@@ -189,6 +192,7 @@ void main() {
     trusted: const UnknownTrustedClock(),
     clock: clock,
     calendars: calendars(),
+    onReport: onReport,
   );
 
   void epoch(Database db, int e) => db.execute(
@@ -699,6 +703,116 @@ void main() {
         ..lease = (_) => asked++ < 2 ? http.Response('', 403) : _Server.cut();
       expect((await pull(s))!.stop, CommandConsumeStop.leaseUnknown);
       expect(alerts(), isEmpty);
+    });
+  });
+
+  group('🔴 R484(693 ⓑ) — 홈이 말할 까닭: 진짜 리스 답 → 화면에 넘김', () {
+    OrderStop? stop;
+    setUp(() => stop = null);
+
+    Future<CommandConsumeReport?> pull(
+      _Server s, {
+      void Function(CommandConsumeReport, {required bool needsHand})? onReport,
+    }) => hook(
+      r: reader,
+      p: _Pusher(),
+      onReport:
+          onReport ??
+          (CommandConsumeReport r, {required bool needsHand}) =>
+              stop = orderStopAfter(r, needsHand: needsHand, before: stop),
+      remote: operatorLeaseParts(
+        rpc: SupabaseLeaseRpc(
+          s.net,
+          s.vault,
+          SupabaseAuth(s.net, s.vault, clock: clock),
+        ),
+        sim: files.sim,
+        deviceId: 'op-1',
+        clock: clock,
+      ).leaseRemote,
+    )!(ready(files.sim, RunMode.live));
+
+    _Server ineligible() =>
+        _Server()
+          ..lease = (_) =>
+              _Server.row(LeaseRpcResultCodes.deviceNotEligible, 3);
+    _Server signedOut() => _Server()..auth = () => http.Response('{}', 400);
+    _Server cut() => _Server()..auth = _Server.cut;
+
+    test('거부 = 운영 권한 없음 · 망 끊김은 걷지 않는다 · 쥐면 걷힌다', () async {
+      epoch(files.sim, 3);
+      await pull(cut());
+      expect(stop, isNull, reason: '일시 = 말 0');
+      await pull(ineligible());
+      expect(stop, OrderStop.leaseRefused);
+      await pull(cut());
+      expect(stop, OrderStop.leaseRefused);
+      await pull(_Server());
+      expect(stop, isNull);
+    });
+
+    test('로그인 풀림 = 연결 관리 · 쥐면 걷힌다', () async {
+      epoch(files.sim, 3);
+      await pull(signedOut());
+      expect(stop, OrderStop.connectionBroken);
+      await pull(cut());
+      expect(stop, OrderStop.connectionBroken);
+      await pull(_Server());
+      expect(stop, isNull);
+    });
+
+    test('리스는 쥐었는데 명령 표: 사람 몫 = 연결 관리 · 일시 = 앞의 «권한 없음»만 걷는다', () async {
+      epoch(files.sim, 3);
+      await pull(ineligible());
+      reader.failure = CommandOpenFailure.network;
+      await pull(_Server());
+      expect(stop, isNull);
+      reader.failure = CommandOpenFailure.unauthorized;
+      await pull(_Server());
+      expect(stop, OrderStop.connectionBroken);
+      reader.failure = CommandOpenFailure.network;
+      await pull(_Server());
+      expect(stop, OrderStop.connectionBroken);
+    });
+
+    test('🔴 말할 때 = 알림을 낼 때(같은 가름) · 화면이 던져도 보고 · 알림은 그대로', () async {
+      epoch(files.sim, 3);
+      final CommandConsumeReport? r = await pull(
+        ineligible(),
+        onReport: (_, {required bool needsHand}) => throw StateError('화면'),
+      );
+      expect(r!.stop, CommandConsumeStop.leaseNotHeld);
+      expect(
+        files.sim.select('SELECT code FROM alert_event').single['code'],
+        AlertCodes.operatorLeaseRefused,
+      );
+      for (final CommandConsumeStop? s in <CommandConsumeStop?>[
+        null,
+        ...CommandConsumeStop.values,
+      ]) {
+        for (final bool hand in <bool>[true, false]) {
+          for (final CommandOpenFailure? f in <CommandOpenFailure?>[
+            null,
+            if (s == CommandConsumeStop.pullFailed)
+              ...CommandOpenFailure.values,
+          ]) {
+            final CommandConsumeReport report = CommandConsumeReport(
+              stop: s,
+              pullFailure: f,
+            );
+            final Set<String> codes = commandConsumeAlertCodes(
+              report,
+              needsHand: hand,
+            );
+            expect(
+              orderStopAfter(report, needsHand: hand, before: null) != null,
+              codes.contains(AlertCodes.viewerCommandPullBlocked) ||
+                  codes.contains(AlertCodes.operatorLeaseRefused),
+              reason: '$report · $hand',
+            );
+          }
+        }
+      }
     });
   });
 }

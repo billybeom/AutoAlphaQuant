@@ -20,6 +20,7 @@ import 'package:core_engine/core_engine.dart'
         Market,
         OperationsConfig,
         OrderBroker,
+        OrderStop,
         ReissueItem,
         SecretVault,
         TrustedClock,
@@ -31,6 +32,7 @@ import 'package:core_engine/core_engine.dart'
         journalSleeveCatalogOf;
 import 'package:data_sync/data_sync.dart'
     show
+        CommandConsumeReport,
         CommandOpenReader,
         GapRebuildReport,
         LedgerStampReader,
@@ -71,6 +73,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:trading_runtime/trading_runtime.dart'
     show AlarmTrouble, JobCalendars;
 
+import '../engine/command_wiring.dart' show orderStopAfter;
 import '../engine/engine_boot.dart' show EngineBoot;
 import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
@@ -352,6 +355,20 @@ class OperatorRuntime {
   void onLedgerRefused() {
     if (files.lost(view.value?.db)) view.value = null;
   }
+
+  /// 🆕 R484(01 §8 미결 693 ⓑ) — 마지막 명령 확인이 남긴, 사람이 풀 때까지 모든 회차가 막히는 까닭(없음 = null · 메모리뿐 — 프로세스가
+  /// 새로 뜨면 첫 깨어남의 확인이 다시 채운다 · 읽는 곳 = `operatorOrderStopOf`).
+  final ValueNotifier<OrderStop?> commandStop = ValueNotifier<OrderStop?>(null);
+
+  /// 🆕 R484 — 명령 확인 한 번의 보고(엔진 깨어남 · 사이 당김) → [commandStop].
+  void onCommandReport(
+    CommandConsumeReport report, {
+    required bool needsHand,
+  }) => commandStop.value = orderStopAfter(
+    report,
+    needsHand: needsHand,
+    before: commandStop.value,
+  );
 
   Future<void> Function()? _readModelPush;
   Future<void> Function()? _opsPush;

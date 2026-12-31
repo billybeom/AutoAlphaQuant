@@ -18,8 +18,11 @@
 //    서버가 거부(다른 기기가 쥠 · 자격 없음 · 세대 다름 · 이 원장 봉인) = `OPERATOR_LEASE_REFUSED`(P1 · 기기 화면) ·
 //    모르는 까닭이 연결 칸 · 로그인 · 키 거절 = 할 일이 같은 `VIEWER_COMMAND_PULL_BLOCKED` · 망 · 서버 오류 · 과속 = 0(일시).
 
+// 🆕 R484(01 §8 미결 693 ⓑ) — 같은 보고로 «모든 주문이 막힌 까닭»을 화면에 넘긴다([orderStopAfter] · 말일 뿐 — 막는 판정 0줄):
+//    알림을 내는 까닭과 같은 가름이라, 일시(망 · 서버 · 과속)에는 홈도 말하지 않는다.
+
 import 'package:core_engine/core_engine.dart'
-    show LeaseGate, LeaseVerdict, TrustedClock;
+    show LeaseGate, LeaseVerdict, OrderStop, TrustedClock;
 import 'package:data_sync/data_sync.dart'
     show
         CommandConsumeJob,
@@ -44,7 +47,8 @@ import 'lease_wiring.dart'
     show LeaseRemoteOf, leaseNeedsHand, leaseRemoteApplies, operatorLeaseGate;
 import 'operator_engine.dart' show CommandConsumeHook;
 
-/// 🆕 회차 앞 명령 소비 한 번 — 포트 · 원천 하나라도 없으면 null(조립 밖 · 시험 = 소비 0) · 🆕 R309 [killBrokersOf] = 뷰어 발동의 취소 브로커.
+/// 🆕 회차 앞 명령 소비 한 번 — 포트 · 원천 하나라도 없으면 null(조립 밖 · 시험 = 소비 0) · 🆕 R309 [killBrokersOf] = 뷰어 발동의 취소 브로커 ·
+/// 🆕 R484 [onReport] = 보고를 화면에 넘기는 자리(던져도 소비 결과 · 판정은 그대로).
 CommandConsumeHook? commandConsumeHookOf({
   required CommandOpenReader? reader,
   required OpsPusher? pusher,
@@ -54,6 +58,8 @@ CommandConsumeHook? commandConsumeHookOf({
   required Clock clock,
   required JobCalendars calendars,
   KillBrokersOf? killBrokersOf,
+  void Function(CommandConsumeReport report, {required bool needsHand})?
+  onReport,
 }) {
   if (reader == null || pusher == null || leaseRemote == null) return null;
   return (EngineReady ready) async {
@@ -93,11 +99,17 @@ CommandConsumeHook? commandConsumeHookOf({
           },
           ordersAhead: kstTimeOfDay(clock.nowUtc()) < kKrOrderCutoffKst,
         );
+    final bool needsHand = leaseNeedsHand(asked);
+    try {
+      onReport?.call(r, needsHand: needsHand);
+    } on Object {
+      // 화면에 못 넘긴 것뿐이다(다음 확인이 다시).
+    }
     await commandConsumeAlerts(
       ready.db,
       clock: clock,
       report: r,
-      needsHand: leaseNeedsHand(asked),
+      needsHand: needsHand,
     );
     return r;
   };
@@ -129,6 +141,30 @@ Set<String> commandConsumeAlertCodes(
     AlertCodes.operatorLeaseRefused,
   if (report.localFailed > 0) AlertCodes.viewerCommandHandlerFailed,
 };
+
+/// 🆕 R484(693 ⓑ) — 이 확인 뒤 «사람이 풀 때까지 모든 회차가 막히는» 까닭(없음 = null) · [before] = 앞 확인이 남긴 것.
+///
+/// 🔴 알림([commandConsumeAlertCodes])과 같은 가름 — 일시(망 · 서버 오류 · 과속)는 새로 말하지도, 앞의 말을 걷지도 않는다. 다만 리스를
+/// 쥐었다는 답까지 받았으면(당김만 실패) 앞의 «권한 없음»은 걷는다.
+OrderStop? orderStopAfter(
+  CommandConsumeReport report, {
+  required bool needsHand,
+  required OrderStop? before,
+}) {
+  if (commandConsumeAlertCodes(
+    report,
+    needsHand: needsHand,
+  ).contains(AlertCodes.viewerCommandPullBlocked)) {
+    return OrderStop.connectionBroken;
+  }
+  return switch (report.stop) {
+    null || CommandConsumeStop.noDevice || CommandConsumeStop.noEpoch => null,
+    CommandConsumeStop.leaseNotHeld => OrderStop.leaseRefused,
+    CommandConsumeStop.leaseUnknown => before,
+    CommandConsumeStop.pullFailed =>
+      before == OrderStop.leaseRefused ? null : before,
+  };
+}
 
 /// 🆕 R362(248 ⓑ) — ack 보내기의 사람이 볼 실패 → K344 P1 · 🆕 R366(433) 당김 구조 실패 · 처리기 던짐 → 명령 소비 알림을 그 원장에
 /// 적는다(🆕 R458 [needsHand] = 리스 까닭이 사람 몫 · 없음 · 다음에 다시 = 0 · 낸 곳마다 따로 적어 하나가 던져도 다른 쪽은 남는다 · 던지지 않는다).

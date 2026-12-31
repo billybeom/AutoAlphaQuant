@@ -2,7 +2,7 @@
 //
 // 🔴 낸다 = 들을 때 · 원천이 바뀔 때([changes] — 같은 연결 `db.updates`) · [tick] 마다(시간만 흐르는 몫 — 달이 바뀌어
 //    예정 값이 지금 값이 되는 일 · 해제 카운트다운 등) · 화면 상태가 바뀔 때(다시 구독 · 마지막 값 비움 — 오류 뒤 같은 값도 다시 낸다).
-//    바뀐 값만.
+//    바뀐 값만 · 🆕 R484 — 읽기 오류를 낸 뒤에는 같은 값도 다시 낸다(안 내면 화면이 «못 읽음»에 머문다).
 // 🔴 화면 상태가 없으면(온보딩 전) [noView] 오류 — 지어내지 않는다.
 
 import 'dart:async';
@@ -34,6 +34,8 @@ Stream<T> followView<T>({
   }
 
   void fail(Object e, StackTrace st) {
+    has = false;
+    last = null;
     if (!c.isClosed) c.addError(e, st);
   }
 

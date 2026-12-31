@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 
 /// 킬스위치 화면 읽기 창구 — 조립 앱이 공급한다(🔴 throw 기본값 · 규칙 10).
@@ -528,6 +529,7 @@ class _KillSwitchScreenState extends ConsumerState<KillSwitchScreen> {
       controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         Text(
           vm.stateLabel,
           key: const Key('m51-state'),

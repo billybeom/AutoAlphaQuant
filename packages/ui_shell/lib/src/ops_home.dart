@@ -150,7 +150,7 @@ class _OpsHomeState extends ConsumerState<OpsHome> with WidgetsBindingObserver {
             onRetry: () => ref.invalidate(_homeSafetyProvider),
           )
         else if (safety != null)
-          _Block1Status(safety: safety),
+          _Block1Status(safety: safety, unread: safetyAv.hasError),
 
         // 블록 2 — 재개 한 줄
         _Block2Resume(today: today),
@@ -202,9 +202,12 @@ class _OpsHomeState extends ConsumerState<OpsHome> with WidgetsBindingObserver {
 // ── Block 1 ────────────────────────────────────────────────────────────────────
 
 class _Block1Status extends ConsumerWidget {
-  const _Block1Status({required this.safety});
+  const _Block1Status({required this.safety, required this.unread});
 
   final SafetyState safety;
+
+  /// 새 값을 읽지 못했나 — [safety] 는 마지막으로 읽은 값이다.
+  final bool unread;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -214,12 +217,22 @@ class _Block1Status extends ConsumerWidget {
     final Widget? lead = ref
         .watch(shellStatusLeadBuilderProvider)
         ?.call(safety);
+    // 🔴 못 읽었으면 «정상»이라고 하지 않는다(R484) — 막혔는지도 모르므로 막혔다고도 하지 않는다. 이미 나쁜 말을 하고 있었으면
+    //    그 말이 먼저다(아래에 «마지막으로 읽은 값»만 덧붙인다).
+    final bool doubtful =
+        unread && lead == null && safety.breakerLevel == BreakerLevel.normal;
     final IconData icon = lead != null
         ? Icons.power_settings_new_rounded
+        : doubtful
+        ? Icons.sync_problem_rounded
         : _breakerIcon(safety.breakerLevel);
     final AaqHeroTone look = _breakerTone(
       th,
-      lead != null ? BreakerLevel.stopped : safety.breakerLevel,
+      lead != null
+          ? BreakerLevel.stopped
+          : doubtful
+          ? BreakerLevel.alert
+          : safety.breakerLevel,
     );
     final Color ink = look.ink;
     // 화면의 기억점 하나 — 앱을 열자마자 «괜찮은가»를 색으로 답한다. 카드 전체가 안전 상태의 색이다.
@@ -232,7 +245,12 @@ class _Block1Status extends ConsumerWidget {
         child: InkWell(
           key: const Key('h01-status'),
           onTap: () {
-            ref.read(shellLinkOpenerProvider).open(AppRoutes.m5BlockBoard);
+            ref
+                .read(shellLinkOpenerProvider)
+                .open(
+                  ref.read(shellStatusLinkBuilderProvider)?.call(safety) ??
+                      AppRoutes.m5BlockBoard,
+                );
           },
           child: Stack(
             children: <Widget>[
@@ -301,8 +319,22 @@ class _Block1Status extends ConsumerWidget {
                         ),
                     ] else
                       Text(
-                        safety.breakerLabel,
-                        style: th.textTheme.displaySmall?.copyWith(color: ink),
+                        doubtful
+                            ? ShellLabels.safetyUnread
+                            : safety.breakerLabel,
+                        style: doubtful
+                            ? th.textTheme.headlineMedium?.copyWith(color: ink)
+                            : th.textTheme.displaySmall?.copyWith(color: ink),
+                      ),
+                    if (unread)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          doubtful
+                              ? '${ShellLabels.lastReadPrefix}${safety.breakerLabel}'
+                              : ShellLabels.aboveIsLastRead,
+                          style: th.textTheme.titleMedium?.copyWith(color: ink),
+                        ),
                       ),
                   ],
                 ),

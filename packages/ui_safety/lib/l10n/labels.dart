@@ -34,6 +34,9 @@ abstract final class SafetyLabels {
   /// 제출 자체가 실패했다(접수증 없음 — 거부와 다르다).
   static const String submitNotAccepted = '제출하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
 
+  /// 🆕 R484 — 값을 받은 뒤 새로 읽지 못했다(안전 화면 공용 · 다시 읽히면 걷힌다).
+  static const String staleNotice = '최신 값을 읽지 못했습니다. 아래는 마지막으로 읽은 값입니다.';
+
   // ── M5-8 본인 서약 3문장(O-04 ② 슬롯 `PLEDGE_WRITE` · 06 M5-8 · 설계 13 §8 R157) ──
   // 🔴 예시 문장 · 힌트를 두지 않는다(본인이 쓴 문장이라는 것이 이 장치의 전부 — 04 §9-5 ②).
   // 🔴 결과 문장(저장했다 · 거부 사유)은 `SafetyActionResult.headline` 그대로다(엔진).

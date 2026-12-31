@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
@@ -343,6 +344,7 @@ class _PlanState extends ConsumerState<X1PlanWizardScreen>
       controller: scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         _head(context, vm.headline, vm.level, 'x1p-headline'),
         headResult(_places(vm)!),
         if (vm.lockedLabel != null) _line(vm.lockedLabel!, 'x1p-locked'),
@@ -439,6 +441,7 @@ class _RecoveryState extends ConsumerState<X1RecoveryScreen>
       controller: scroll,
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         _head(context, vm.headline, vm.level, 'x1r-headline'),
         headResult(_places(vm)!),
         _line(vm.kindLabel, 'x1r-kind', style: theme.textTheme.bodySmall),

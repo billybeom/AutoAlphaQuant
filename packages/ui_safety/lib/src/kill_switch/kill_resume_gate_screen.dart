@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 import '../pledge/pledge_panel.dart'
     show safetyActionsProvider, safetyPledgeRepositoryProvider;
@@ -218,7 +219,8 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
   Widget build(BuildContext context) {
     final AsyncValue<KillResumeGateVm> data = ref.watch(_gateProvider);
     final SafetyActions? actions = ref.watch(safetyActionsProvider);
-    final PledgeVm? pledge = ref.watch(_pledgeProvider).valueOrNull;
+    final AsyncValue<PledgeVm> pledgeRead = ref.watch(_pledgeProvider);
+    final PledgeVm? pledge = pledgeRead.valueOrNull;
     final KillResumeGateVm? vm = data.valueOrNull;
     if (vm == null) {
       return data.hasError
@@ -235,6 +237,10 @@ class _KillResumeGateScreenState extends ConsumerState<KillResumeGateScreen> {
       key: const Key('m52-root'),
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        // 서약도 이 화면에 함께 보인다 — 읽은 적이 있는데 새로 못 읽었으면 그것도 옛 값이다.
+        SafetyStaleNotice(
+          stale: data.hasError || (pledge != null && pledgeRead.hasError),
+        ),
         Text(
           vm.readinessLabel,
           key: const Key('m52-readiness'),

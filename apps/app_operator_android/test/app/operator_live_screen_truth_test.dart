@@ -53,9 +53,11 @@ OperatorView _view(
   Database db, {
   RunMode run = RunMode.live,
   Set<String> holds = const <String>{},
+  List<String> rejected = const <String>[],
 }) => OperatorView(
   db: db,
   holds: holds,
+  rejected: rejected,
   flags: FeatureFlags(
     satelliteEnabled: false,
     webViewerEnabled: false,
@@ -104,6 +106,7 @@ void main() {
     late OperatorGolden golden;
     late GoldenPrepared prep;
     late OperatorSettingsRepository repo;
+    late OperatorRuntime rt;
     int n = 0;
 
     setUp(() async {
@@ -114,9 +117,11 @@ void main() {
         isolate: false,
       );
       prep = await golden.prepare();
-      final OperatorRuntime rt = OperatorRuntime(
+      rt = OperatorRuntime(
         files: files,
         clock: clock,
+        // 🆕 R484 — 기기 번호가 없는 실전 = 모든 회차가 막힌 상태라 칩이 초록일 수 없다.
+        deviceId: 'dev-1',
         vault: MemorySecretVault(),
         liveObservation: LiveObservationConfig(requiredTradingDays: 2),
         golden: golden,
@@ -199,6 +204,20 @@ void main() {
       record(ok: true);
       block(FlagIds.reconMismatch);
       expect(await chip(), ('실전 · 자동 주문 중 · 계산 자가 검사 통과', UiLevel.watch));
+    });
+
+    test('🆕 R484 — 기동 거부 · 봉인된 리스도 초록이 아니다(홈 큰 카드와 같은 판단)', () async {
+      record(ok: true);
+      expect((await chip()).$2, UiLevel.ok, reason: '전제');
+      rt.view.value = _view(live, rejected: const <String>['SAF-405']);
+      expect((await chip()).$2, UiLevel.watch);
+      rt.view.value = _view(live);
+      expect((await chip()).$2, UiLevel.ok);
+      live.execute(
+        'INSERT INTO sync_state (target, status, operator_epoch, updated_at) '
+        "VALUES ('SUPABASE', 'SEALED', 3, 'u0')",
+      );
+      expect((await chip()).$2, UiLevel.watch);
     });
   });
 

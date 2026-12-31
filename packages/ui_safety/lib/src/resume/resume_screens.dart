@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/labels.dart';
 import '../common/action_button.dart';
 import '../common/level_look.dart';
+import '../common/stale_notice.dart';
 import '../common/state_panels.dart';
 import '../kill_switch/kill_switch_screen.dart' show safetyLinkOpenerProvider;
 import '../pledge/pledge_panel.dart' show safetyActionsProvider;
@@ -72,6 +73,7 @@ class ResumeReportScreen extends ConsumerWidget {
       key: const Key('x2r-root'),
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         if (r == null && vm.emptyLabel != null)
           Text(vm.emptyLabel!, key: const Key('x2r-empty')),
         if (r != null) ...<Widget>[
@@ -211,6 +213,7 @@ class _ResumeGateScreenState extends ConsumerState<ResumeGateScreen> {
       key: const Key('x2g-root'),
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        SafetyStaleNotice(stale: data.hasError),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
