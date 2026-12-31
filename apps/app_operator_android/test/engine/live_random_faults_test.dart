@@ -645,6 +645,25 @@ class _Kis {
 
   int get cash => accounts.fold(0, (int s, _KisAccount a) => s + a.cash);
 
+  /// 🆕 R488 — 오늘 찾을 수 있는 예수금(D+0): D+2 예수금에서 결제일(거래일로 이틀 뒤) 앞의 매수 · 매도 대금을 되돌린 값.
+  int _settled(_KisAccount a) {
+    final ExchangeCalendar kr = frozenExchangeCalendar(Market.kr);
+    final String today = _kstDay(_w.now);
+    bool unsettled(_KisOrder o) =>
+        o.account == a.name &&
+        kr
+                .nextSession(kr.nextSession(TradeDate(_kstDay(o.at))))
+                .yyyyMmDd
+                .compareTo(today) >
+            0;
+    return orders
+        .where(unsettled)
+        .fold(
+          a.cash,
+          (int s, _KisOrder o) => s + (o.buy ? 1 : -1) * o.done * o.price,
+        );
+  }
+
   /// [t] 까지 체결된 보유.
   Map<String, int> heldAt(DateTime t) {
     final Map<String, int> out = <String, int>{};
@@ -795,7 +814,7 @@ class _Kis {
           'output2': <Object>[
             <String, String>{
               'prvs_rcdl_excc_amt': '${a.cash}',
-              'dnca_tot_amt': '${a.cash}',
+              'dnca_tot_amt': '${_settled(a)}',
             },
           ],
         });

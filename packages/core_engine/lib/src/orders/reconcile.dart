@@ -21,6 +21,9 @@ import 'order_ports.dart';
 /// 재대사 전 기다림(R40 A6 · 🟡 실전 키 때 재고).
 const Duration kReconRecheckDelay = Duration(seconds: 30);
 
+/// 🆕 R488(01 §8 미결 726) — 대사 로그 JSON 에서 계좌별 매수 예수금(D+2)의 이름. 🔴 `cash_krw_observed` 는 D+0 이라 잣대가 다르다.
+const String kReconOrderableCashKey = 'cash_krw_orderable';
+
 /// 해제 원인 코드(R40 A8) — 브로커 계열 6 + X7 6. 파생 7 은 주문을 막지 않으니 해제 사유가 아니다.
 final Set<String> kReconClearOriginCodes = <String>{
   for (final String c in OriginCodes.writable)
@@ -30,13 +33,20 @@ final Set<String> kReconClearOriginCodes = <String>{
 /// 브로커 계좌의 잔고(R40 A2).
 class BrokerBalance {
   /// 잔고를 만든다.
-  const BrokerBalance({required this.holdings, required this.cashKrw});
+  const BrokerBalance({
+    required this.holdings,
+    required this.cashKrw,
+    required this.orderableCashKrw,
+  });
 
   /// 종목 → 보유 수량(0 은 넣지 않아도 된다).
   final Map<String, int> holdings;
 
-  /// 예수금(원 · 관측만 — 모르면 null).
+  /// 예수금(원 · 관측만 — 모르면 null). 🔴 KIS = D+0(오늘 찾을 수 있는 돈) — 매수에 쓸 돈과 견주지 않는다.
   final Decimal? cashKrw;
+
+  /// 🆕 R488(01 §8 미결 726) — 매수에 쓸 예수금(원 · D+2 · [OrderBroker.orderableCashKrw] 와 같은 칸 · 관측만 — 모르면 null).
+  final Decimal? orderableCashKrw;
 }
 
 /// 잔고 포트(R40 A2) — 계좌 한 벌. 🟡 KIS 구현 = E10g(실응답 픽스처 뒤).
@@ -406,11 +416,11 @@ class ReconReport {
 }
 
 class _Pass {
-  _Pass(this.diffs, this.unavailable, this.cash);
+  _Pass(this.diffs, this.unavailable, this.cash, this.orderable);
 
   final List<ReconDiff> diffs;
   final List<String> unavailable;
-  final Map<String, Decimal?> cash;
+  final Map<String, Decimal?> cash, orderable;
 }
 
 Future<_Pass> _pass({
@@ -449,6 +459,7 @@ Future<_Pass> _pass({
   }.toList()..sort();
   final List<String> unavailable = <String>[];
   final Map<String, Decimal?> cash = <String, Decimal?>{};
+  final Map<String, Decimal?> orderable = <String, Decimal?>{};
   for (final String account in accounts) {
     final OrderBroker? broker = brokers[account];
     final BrokerBalanceSource? source = balances[account];
@@ -465,6 +476,7 @@ Future<_Pass> _pass({
       continue;
     }
     cash[account] = balance.cashKrw;
+    orderable[account] = balance.orderableCashKrw;
     diffs.addAll(
       reconcileAccount(
         account: account,
@@ -478,7 +490,7 @@ Future<_Pass> _pass({
       ),
     );
   }
-  return _Pass(diffs, unavailable, cash);
+  return _Pass(diffs, unavailable, cash, orderable);
 }
 
 /// 🆕 E16j-a(01 §8 미결 217 ⓒ) — 직전 재대사 한 판(재확인 대기 0 · 쓰기 0) → 그 집행일의 diff id 들(«delta 같음» 재료).
@@ -574,6 +586,10 @@ Future<ReconReport> runReconciliation({
       : unavailable.isNotEmpty
       ? ReconAction.unavailable
       : ReconAction.matched;
+  Map<String, Object?> won(Map<String, Decimal?> of) => <String, Object?>{
+    for (final MapEntry<String, Decimal?> e in of.entries)
+      e.key: e.value?.toString(),
+  };
   final String json = jsonEncode(<String, Object?>{
     'trade_date': tradeDate.yyyyMmDd,
     'first': <Object?>[for (final ReconDiff d in first.diffs) d.toJson()],
@@ -581,10 +597,9 @@ Future<ReconReport> runReconciliation({
       'recheck': <Object?>[for (final ReconDiff d in second.diffs) d.toJson()],
     'unavailable': unavailable,
     if (syncFailures > 0) 'fill_sync_failures': syncFailures,
-    'cash_krw_observed': <String, Object?>{
-      for (final MapEntry<String, Decimal?> e in last.cash.entries)
-        e.key: e.value?.toString(),
-    },
+    'cash_krw_observed': won(last.cash),
+    // 🆕 R488 — 매도 뒤 매수가 «오늘 첫 주문 앞의 예수금»으로 읽는다(data_sync `cashBeforeFirstOrder`).
+    kReconOrderableCashKey: won(last.orderable),
   });
   final String reconId = await ledger.recordReconciliation(
     ReconRecord(
