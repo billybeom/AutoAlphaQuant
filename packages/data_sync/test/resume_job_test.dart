@@ -1872,6 +1872,7 @@ void main() {
     ]) {
       test('🔴 $name에 시작한 원장 = 첫 계획은 다음 월말(R85 AA6) · 말하지 않는다', () async {
         startedAt(start);
+        expect(lastEvaluatedSessionOf(db, _kr), isNull);
         await lastSuccess(d1.yyyyMmDd);
         expect((await go(d2)).alerts, isEmpty);
         await lastSuccess(d3.yyyyMmDd);
