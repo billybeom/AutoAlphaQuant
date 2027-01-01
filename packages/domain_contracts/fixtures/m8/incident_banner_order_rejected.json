@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "banner": { "kind": "ORDER_REJECTED", "level": "ACT", "title": "주문 한 건이 거부되었습니다", "body_text": "증권사가 오늘 주문 한 건을 받지 않았습니다. 알림에서 원인을 확인하세요.", "action_link": { "label": "알림 보기", "deep_link": "aaq://alerts/inbox" } }
+      "banner": { "kind": "ORDER_REJECTED", "level": "ACT", "title": "주문 한 건이 거부되었습니다", "body_text": "오늘 주문 한 건이 접수되지 않았습니다. 알림에서 이유를 확인하세요.", "action_link": { "label": "알림 보기", "deep_link": "aaq://alerts/inbox" } }
     }
   ]
 }

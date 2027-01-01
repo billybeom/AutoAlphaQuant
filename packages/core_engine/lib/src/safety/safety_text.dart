@@ -337,7 +337,7 @@ AsOf safetyAsOf({required String? lastSnapshotDate, required DateTime nowUtc}) {
 ///    화면은 코드를 보지 않고 이 문장만 차례대로 그린다(C-68 ⑧) · 키 = `SafetyHoldCodes.values` 전량(대조 시험).
 const Map<String, String> kSafetyHoldLabels = <String, String>{
   SafetyHoldCodes.liveAwaitingKeys:
-      '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.',
+      '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. «증권사 키»에서 확인하면 다시 작동합니다.',
   SafetyHoldCodes.migrationInProgress:
       '기기 이전 중입니다. 새 주문을 멈췄습니다. 이전을 마치거나 그만두면 다시 작동합니다.',
   // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold(과세 · 확인 안 됨 둘 다 맞는 문장 · 할 일 = 온보딩 o_03 과 같다).

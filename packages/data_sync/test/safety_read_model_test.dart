@@ -124,7 +124,7 @@ void main() {
       ).state();
       expect(s.holds, <String>[SafetyHoldCodes.liveAwaitingKeys]);
       expect(s.holdLabels, <String>[
-        '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.',
+        '실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. «증권사 키»에서 확인하면 다시 작동합니다.',
       ]);
       // 🆕 R378(계약 v1.56 · 미결 377) — SAF-309 주문 hold 도 같은 길로 싣는다.
       final SafetyState pot = SqliteSafetyRepository(

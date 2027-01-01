@@ -14,7 +14,7 @@
   "has_more": false,
   "rows": [
     {
-      "banner": { "kind": "TOKEN_EXPIRED", "level": "BLOCKED", "title": "증권사 접근 토큰이 만료되었습니다", "body_text": "주문이 멈춰 있습니다. 연결 설정에서 토큰을 다시 받으면 이어서 진행합니다.", "action_link": { "label": "연결 설정 열기", "deep_link": "aaq://settings/credentials" } }
+      "banner": { "kind": "TOKEN_EXPIRED", "level": "BLOCKED", "title": "증권사 접근 토큰이 만료되었습니다", "body_text": "주문이 멈춰 있습니다. «증권사 키»에서 키를 다시 검증하면 이어서 진행합니다.", "action_link": { "label": "증권사 키 열기", "deep_link": "aaq://settings/credentials" } }
     }
   ]
 }

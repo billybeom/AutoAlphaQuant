@@ -141,7 +141,7 @@ enum OrderStop {
 
   /// 연결 설정 · 로그인이 풀려 확인을 못 한다(알림 `VIEWER_COMMAND_PULL_BLOCKED` 와 같은 일 · 같은 화면).
   connectionBroken(
-    '서버 연결이나 로그인이 풀려 주문을 내지 않습니다. 연결 관리에서 확인하세요.',
+    '서버 연결이나 로그인이 풀려 주문을 내지 않습니다. «연결»에서 확인하세요.',
     AppRoutes.settingsConnections,
   );
 

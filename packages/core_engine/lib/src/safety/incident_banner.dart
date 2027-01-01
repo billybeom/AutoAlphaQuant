@@ -104,15 +104,15 @@ abstract final class IncidentBannerTexts {
         ),
         IncidentKind.tokenExpired: IncidentBannerCopy(
           title: '증권사 접근 토큰이 만료되었습니다',
-          bodyText: '주문이 멈춰 있습니다. 연결 설정에서 토큰을 다시 받으면 이어서 진행합니다.',
+          bodyText: '주문이 멈춰 있습니다. «증권사 키»에서 키를 다시 검증하면 이어서 진행합니다.',
           action: LinkAction(
-            label: '연결 설정 열기',
+            label: '증권사 키 열기',
             deepLink: AppRoutes.settingsCredentials,
           ),
         ),
         IncidentKind.orderRejected: IncidentBannerCopy(
           title: '주문 한 건이 거부되었습니다',
-          bodyText: '증권사가 오늘 주문 한 건을 받지 않았습니다. 알림에서 원인을 확인하세요.',
+          bodyText: '오늘 주문 한 건이 접수되지 않았습니다. 알림에서 이유를 확인하세요.',
           action: LinkAction(label: '알림 보기', deepLink: AppRoutes.alertsInbox),
         ),
         IncidentKind.other: IncidentBannerCopy(
