@@ -6,10 +6,14 @@
 //    새 날만 덧붙인다. 그래서 시드 뒤 첫 실행이 곧 2026-08-15~ 백필이고, 실패한 날 뒤 다음 성공이 곧 소급이다(D10).
 // 🔴 끝내 실패 = `fetch_log` FAILED + `data_gap(macro, MISSING_ROW, recoverable 1)` — P1 `DATA_SOURCE_DOWN` 알림은
 //    잡(E11)이 [SeriesCollectResult.failed] 를 보고 낸다. 미국·매크로 결측은 그날 계획을 멈추지 않는다(재정규화 · D4).
+// 🔴 🆕 R497(미결 730) — 실패가 아닌데 새 값이 멈춘 지표는 상한(`RegimeFreshnessCaps` — 날마다 5세션 · 주마다 21일 · 달마다 45일)을 넘은
+//    날부터 말없이 국면 점수에서 빠졌다. [MacroCollector.recordDropped] 가 **빠지기 시작한 날 한 번만** 이름을 돌려준다(잡이 P1). 무엇이 언제
+//    빠지는지는 core `regimeStaleDays` 에 묻는다 = 점수가 쓰는 바로 그 판정이라 쉬는 날 · 원래 늦게 나오는 지표를 따로 셈하지 않는다.
 // 🔵 KIS 가 평소 원천인 4계열(SPY·RSP·VIX·VIX3M)과 ^GSPC·KOSDAQ 일봉은 E8d — 여기서 받지 않는다.
 //    🆕 단 VIX·VIX3M 은 KIS 지수 코드를 아직 재지 않아 FRED 가 대신 받는다([standIns] · 설계 13 §8 R30 N5).
 
-import 'package:core_engine/core_engine.dart' show DataGapCause, plusDays;
+import 'package:core_engine/core_engine.dart'
+    show DataGapCause, RegimeSources, kstDateText, plusDays, regimeStaleDays;
 import 'package:domain_contracts/domain_contracts.dart'
     show Clock, MarketDataSource;
 import 'package:sqlite3/sqlite3.dart';
@@ -102,6 +106,56 @@ class MacroCollector {
     ])
       await collectOne(p, asOf: asOf),
   ];
+
+  /// 🆕 R497(미결 730) — 국면 달력의 마지막 날에 점수에서 빠져 있는 지표를 `data_gap(regime)` 에 적고, **처음 빠진 것**의 이름만 돌려준다.
+  ///
+  /// 🔴 이미 적힌 일이 이어지는 중이면 끝날짜만 늘리고 돌려주지 않는다. «이어진다»는 적힌 끝날이 이번에 빠진 첫날의 바로 앞 세션이거나 그 뒤인
+  /// 것 — 날마다 늦게 오는 원천은 지난 날이 채워지며 첫날이 하루씩 밀리므로, 첫날만 맞대면 날마다 울린다.
+  /// 🔵 오늘(한국 날) 적은 것은 다시 돌려준다 — 적고 나서 알리기 전에 앱이 죽으면 그날 다시 도는 회차가 말한다(알림은 하루 한 건으로 묶인다).
+  List<String> recordDropped() {
+    final RegimeSources s = SqliteMarketStore(_db).regimeSources();
+    final List<String> cal = s.usDates;
+    if (cal.isEmpty) return const <String>[];
+    final DateTime now = _clock.nowUtc();
+    final SqliteGapStore gaps = SqliteGapStore(_db);
+    return inLedgerTransaction(_db, () {
+      final List<StoredGap> known = gaps.all(dataset: GapDataset.regime);
+      final List<String> dropped = <String>[];
+      for (final MapEntry<String, List<String>> e in regimeStaleDays(
+        s,
+      ).entries) {
+        if (e.value.isEmpty || e.value.last != cal.last) continue;
+        // 끝에서 이어진 낡은 날의 첫날.
+        int back = 1;
+        while (back < e.value.length &&
+            e.value[e.value.length - 1 - back] == cal[cal.length - 1 - back]) {
+          back++;
+        }
+        final int first = cal.length - back;
+        final String joins = cal[first == 0 ? 0 : first - 1];
+        final StoredGap? same = known
+            .where(
+              (StoredGap g) =>
+                  g.gapId.startsWith('${GapDataset.regime.wire}:${e.key}:') &&
+                  g.toDate.compareTo(joins) >= 0,
+            )
+            .firstOrNull;
+        gaps.record(
+          dataset: GapDataset.regime,
+          key: e.key,
+          fromDate: same?.fromDate ?? cal[first],
+          toDate: cal.last,
+          cause: DataGapCause.missingRow,
+          detectedAt: now.toIso8601String(),
+        );
+        if (same == null ||
+            kstDateText(DateTime.parse(same.detectedAt)) == kstDateText(now)) {
+          dropped.add(e.key);
+        }
+      }
+      return dropped;
+    });
+  }
 
   /// 계열 하나.
   Future<SeriesCollectResult> collectOne(

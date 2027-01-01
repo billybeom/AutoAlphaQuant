@@ -8,6 +8,9 @@
 // 🔴 키는 부를 때마다 금고에서 읽는다(E11d 회전이 재기동 없이 먹게).
 // 🔵 재시도 = 망 · 시간 초과 · 429 · 5xx 만(같은 핑을 두 번 보내도 해가 없다 — 성공 둘 = 성공 · start 둘 = 시간만 다시 잰다).
 //    🆕 R463(미결 628) — 보안 연결을 맺다가 끊긴 것도 망이다(시도 수는 그대로) · 인증서가 틀린 것은 한 번에 끝낸다(종류는 같은 `network`).
+// 🔴 🆕 R497(미결 731) — 시작 핑은 그만 기다릴 때 **요청도 거둔다**. `Future.timeout` 은 기다림만 멈추고 요청은 살아 있어서, 느린 망에서는 끝 핑보다
+//    늦게 닿았다(2027-01-01 이 PC 안의 TLS 서버로 재현). healthchecks 는 늦은 시작을 거르지 않는다 — 문서에는 없고 공개 소스 `Check.ping` 이 그렇다
+//    (같은 `rid` 의 성공이 이미 왔어도 `last_start` 를 다시 적고, 유예가 지나면 down). 이미 망에 나간 요청은 거둘 수 없다(남은 틈).
 // 🆕 E15f4b1(R105 AJ3 · 문서 2026-11-14 확인) — 생성 `POST /api/v3/checks/` · `unique: ["slug"]`(같은 슬러그 = 고침 ·
 //    재시도해도 하나) · 201 = 새로 · 200 = 고침 · 403 = 체크 상한 · 새 체크엔 연동이 안 붙으므로 `channels: "*"`.
 // 🆕 R307(계약 v1.48 01 §56 K454 · K456) — 실패 종류의 와이어 글자(`wire` = 계약 `HealthchecksResultCodes` 1:1 · 이름 ≠ 엔진) ·
@@ -178,16 +181,18 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
 
   static bool _retryable(int code) => code == 429 || code >= 500;
 
-  /// 보내고 받는다 — 망 · 시간 초과 · 429 · 5xx 는 [backoff] 만큼 다시. 마지막 응답 또는 망 실패. 🆕 R471 [once] = [startTimeout] 안에 한 번만.
+  /// 보내고 받는다 — 망 · 시간 초과 · 429 · 5xx 는 [backoff] 만큼 다시. 마지막 응답 또는 망 실패. 🆕 R471 [once] = [startTimeout] 안에 한 번만
+  /// (🆕 R497 — 그 시간이 지나면 [once] 를 끝낸다 = 요청을 거두라는 신호).
   Future<(http.Response?, int)> _send(
     Future<http.Response> Function() call, {
-    bool once = false,
+    Completer<void>? once,
   }) async {
     for (int attempt = 1; ; attempt++) {
       http.Response? r;
       try {
-        r = await call().timeout(once ? startTimeout : timeout);
+        r = await call().timeout(once == null ? timeout : startTimeout);
       } on TimeoutException {
+        once?.complete();
         r = null;
       } on http.ClientException {
         r = null;
@@ -196,7 +201,9 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
         r = null;
       }
       final bool again = r == null || _retryable(r.statusCode);
-      if (!again || once || attempt > backoff.length) return (r, attempt);
+      if (!again || once != null || attempt > backoff.length) {
+        return (r, attempt);
+      }
       await _sleep(backoff[attempt - 1]);
     }
   }
@@ -248,15 +255,18 @@ class HealthchecksClient implements JobHeartbeat, WatchdogRemote {
       body = '${body.substring(0, kHealthchecksNoteLimit)}…';
     }
     body = redactSecrets(body, <String>[key, ...await _knownApiKey()]);
+    final Completer<void>? giveUp = status == PingStatus.start
+        ? Completer<void>()
+        : null;
     final (http.Response? r, int attempts) = await _send(
-      () => _http.post(
-        uri,
-        headers: const <String, String>{
-          'content-type': 'text/plain; charset=utf-8',
-        },
-        body: utf8.encode(body),
+      () async => http.Response.fromStream(
+        await _http.send(
+          http.AbortableRequest('POST', uri, abortTrigger: giveUp?.future)
+            ..headers['content-type'] = 'text/plain; charset=utf-8'
+            ..bodyBytes = utf8.encode(body),
+        ),
       ),
-      once: status == PingStatus.start,
+      once: giveUp,
     );
     if (r != null && r.statusCode == 200) return;
     throw _errorOf(r, attempts, slugPing: true);
