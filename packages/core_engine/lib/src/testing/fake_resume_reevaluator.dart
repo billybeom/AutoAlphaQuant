@@ -18,6 +18,9 @@ class FakeResumeReevaluator implements ResumeReevaluator {
   /// 던질 `work_id`.
   final Set<String> throwingFor = <String>{};
 
+  /// 🆕 R507 — [throwingFor] 에 던질 것(null = `StateError`).
+  Object? error;
+
   /// 부른 (work_id · 날).
   final List<(String, TradeDate)> calls = <(String, TradeDate)>[];
 
@@ -25,7 +28,8 @@ class FakeResumeReevaluator implements ResumeReevaluator {
   Future<bool> actionNeeded(ResumeWorkItem item, TradeDate today) async {
     calls.add((item.workId, today));
     if (throwingFor.contains(item.workId)) {
-      throw StateError('재판정 자료 없음: ${item.workId}');
+      // ignore: only_throw_errors — 시험이 넣은 예외 · 오류를 그대로 던진다.
+      throw error ?? StateError('재판정 자료 없음: ${item.workId}');
     }
     return answers[item.workId] ?? fallback;
   }

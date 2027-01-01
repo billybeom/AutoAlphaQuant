@@ -30,6 +30,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/job_run_store.dart' show SqliteJobRunLog;
 import '../local/kill_switch_store.dart' show killCancelledIntents;
+import '../local/mode_anchor.dart'
+    show kMonthlyPlanKst, lastEvaluatedSessionOf, startedTooLateFor;
 import '../local/order_ledger.dart'
     show SqliteOrderLedger, carriedIntentSql, kNeverSubmittedMessage;
 import '../local/planned_work_store.dart'
@@ -102,7 +104,7 @@ class ResumeJobReport implements DailyJobReport {
   );
 
   /// 🆕 R384 — 막혔던 월말 계획을 다시 계산하지 못했다(시세 · 현금 조회 실패 등 — 계획은 그대로 · 다음 회차가 다시 · 다른
-  /// 주문은 막지 않는다 · 재개 회차 아님).
+  /// 주문은 막지 않는다 · 재개 회차 아님). 알림은 까닭을 아는 부르는 쪽이 싣는다(🆕 R507 · 미결 785).
   static const ResumeJobReport blockedPlanNotReplanned = ResumeJobReport(
     resumeRunId: null,
     continued: false,
@@ -116,7 +118,7 @@ class ResumeJobReport implements DailyJobReport {
     haltReason: null,
     flagReleased: false,
     reevaluationFailures: 1,
-    alerts: <String>{AlertCodes.dataSourceDown},
+    alerts: <String>{},
   );
 
   /// 회차 id(null = 할 일 없음).
@@ -581,7 +583,9 @@ class ResumeJob {
   //
   // 🔴 이중 주문 0 — 계획이 하나라도 있으면 보지 않는다(그 뒤는 재개 재판정 · R384 의 몫) · 재개를 마친 뒤에만(대사 · 결과 모르는
   //    주문 전제 = child 와 같다) · 앞 세션에 실효된 주문이 있으면(오늘 이월이 나간다) 다음 세션으로 미룬다.
-  // 🔴 만들지 않는 달 — 월말 잡이 일부러 세우지 않았다(차단기 정지 = 잡은 성공) · 월말 뒤에 시작한 원장(첫 계획 = 다음 월말 · R85 AA6).
+  // 🔴 만들지 않는 달 — 월말 잡이 일부러 세우지 않았다(차단기 정지 = 잡은 성공) · 계획 날 08:00 을 넘겨 시작한 원장(첫 계획 = 시작 뒤 첫
+  //    월말 잡 · R85 AA6). 🆕 R507(01 §8 미결 782 ⓑ) — 잣대 = 월말 잡이 도는 원장인가. 월말 저녁 평가가 있나로 가르면 그 평가 뒤 ~ 08:00
+  //    앞(월말 밤 · 주말)에 시작한 원장은 하루만 놓쳐도 그달을 말없이 건너뛴다.
   // 🔴 며칠까지 = 재개 사다리 NORMAL(R384 와 같은 셈) — 그 뒤는 다음 월말이 메운다 · 그 달에 한 번 말한다.
   Future<Set<String>> _planMissed(TradeDate today) async {
     final Future<Set<String>> Function(TradeDate, TradeDate)? plan =
@@ -603,7 +607,7 @@ class ResumeJob {
         log
             .doneSessions('monthly_rebalance', from: monthEnd)
             .contains(monthEnd) ||
-        log.lastSuccessSession('equity_snapshot', through: monthEnd) == null) {
+        startedTooLateFor(_db, _kr.nextSession(monthEnd), kMonthlyPlanKst)) {
       return const <String>{};
     }
     final ResumeMode mode = resumeModeOf(
@@ -624,12 +628,18 @@ class ResumeJob {
     }
     try {
       return await plan(monthEnd, today);
-    } on MonthEndDataGapError {
-      return const <String>{AlertCodes.dataSourceDown};
-    } on Object {
-      return const <String>{AlertCodes.watchdogLate};
+    } on Object catch (e) {
+      return _planFailedAlerts(e);
     }
   }
+
+  // 월말 계획을 세우지(다시 계산하지) 못한 까닭에 맞는 알림 — 시세가 비었으면 시세 쪽, 그 밖(계좌 조회 실패 등)은 «제때 실행되지 않았다»
+  // (월말 잡과 같은 규칙 · R409 MP7 · 🆕 R507 다시 계산도 · 미결 785).
+  static Set<String> _planFailedAlerts(Object e) => <String>{
+    e is MonthEndDataGapError
+        ? AlertCodes.dataSourceDown
+        : AlertCodes.watchdogLate,
+  };
 
   // 🆕 R446 — [monthEnd] 뒤에 안전 정지를 확인했나(= 그 월말은 정지 동안 지나갔다).
   bool _releasedAfter(TradeDate monthEnd) => _db.select(
@@ -689,8 +699,7 @@ class ResumeJob {
     final bool continued = r != null;
     LeaseVerdict? lease;
     if (r == null) {
-      final TradeDate? evaluated = SqliteJobRunLog(_db)
-          .lastSuccessSession('equity_snapshot');
+      final TradeDate? evaluated = lastEvaluatedSessionOf(_db, _kr);
       final int? gap = resumeGapSessions(
         calendar: _kr,
         lastSuccessSession: evaluated,
@@ -1209,8 +1218,10 @@ class ResumeJob {
     final bool needed;
     try {
       needed = await _reevaluator.actionNeeded(item, today);
-    } on Object {
-      return ResumeJobReport.blockedPlanNotReplanned;
+    } on Object catch (e) {
+      return ResumeJobReport.blockedPlanNotReplanned.withAlerts(
+        _planFailedAlerts(e),
+      );
     }
     _apply(
       item,
@@ -1323,8 +1334,7 @@ class ResumeJob {
 
   // 갭 세션(마지막 성공 다음 ~ 오늘 앞)을 `data_gap` 1행으로(같은 회차 두 번 = 한 행).
   void _recordUnrecoverable(String runId, TradeDate today) {
-    final TradeDate? last = SqliteJobRunLog(_db)
-        .lastSuccessSession('equity_snapshot');
+    final TradeDate? last = lastEvaluatedSessionOf(_db, _kr);
     if (last == null) return;
     final List<String> gap = <String>[];
     for (

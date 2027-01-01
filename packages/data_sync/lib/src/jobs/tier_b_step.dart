@@ -7,6 +7,9 @@
 // 🆕 R247(R50 T10 · 03 §1-5 «P0S 등록») — PROBATION 전략은 진입 다음 달 월말부터 복귀 판정(롤링 12M ≥ +5% AND B1~B3 안 걸림 →
 //    ACTIVE · 상한 1) · 진입 판정 뒤 24번째 판정까지 복귀 못 하면 자동 RETIRED(상한 0) · 신호 일치(B5) = 판정 보류라 조건 밖.
 //    🔴 회수처 C(`tierBCapReceiver`)는 상태 라벨만 함께 옮기고 `capital_cap` 은 그대로 · 전이 = 판정 행과 한 트랜잭션.
+// 🆕 R507(01 §8 미결 782 ⓐ) — 그 월말 저녁 평가(20:30)보다 늦게 시작한 원장은 그 달 스냅숏이 있을 수 없다 → 실패가 아니라 «판정할 것 없음» =
+//    걸린 것 없음(0 · 0 · 0)으로 판정 행을 쓴다. 그 평가 바로 앞에 시작해 스냅숏이 하나뿐인 원장이 쓰는 행과 같다. 🔴 행을 안 쓰면 SAF-410 이
+//    «배치가 죽었다»로 읽어 넷째 세션부터 매수를 막고, 그 표시가 다음 달 첫 사흘까지 남는다. 🔴 그 평가 앞에 시작했는데 비었으면 지금처럼 실패.
 
 import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
@@ -14,6 +17,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../local/advice_sql.dart' show strandedReservedSql;
 import '../local/deposit_ledger.dart' show openingCashTradeDate;
+import '../local/mode_anchor.dart' show kEveningSnapshotKst, startedTooLateFor;
 import '../market/market_store.dart' show inLedgerTransaction;
 
 /// 전이 사유 코드(`strategy_state_log.reason`).
@@ -48,6 +52,7 @@ class TierBStepReport {
     this.verdict,
     this.returned = const <String>[],
     this.retired = const <String>[],
+    this.nothingToJudge = false,
   });
 
   /// 판정 달(`YYYY-MM`).
@@ -74,9 +79,13 @@ class TierBStepReport {
   /// 🆕 R247 — 이번에 PROBATION 기간 만료로 RETIRED 가 된 전략.
   final List<String> retired;
 
+  /// 🆕 R507 — 그 월말 저녁 평가 뒤에 시작해 판정할 기록이 없는 달이다(걸린 것 없음으로 적었다).
+  final bool nothingToJudge;
+
   String get _exitsText =>
       '${returned.isEmpty ? '' : ' · 복귀 ${returned.length}'}'
-      '${retired.isEmpty ? '' : ' · 은퇴 ${retired.length}'}';
+      '${retired.isEmpty ? '' : ' · 은퇴 ${retired.length}'}'
+      '${nothingToJudge ? ' · 기록 없는 첫 달' : ''}';
 
   @override
   String toString() =>
@@ -246,8 +255,27 @@ class TierBStep {
         transitioned: const <String>[],
       );
     }
+    final List<EquityPoint> series = tierBSeries(_db, d);
+    final DateTime now = _clock.nowUtc();
+    final String at = now.toIso8601String();
+    if (series.isEmpty &&
+        startedTooLateFor(_db, monthEnd, kEveningSnapshotKst)) {
+      const TierBVerdict none = TierBVerdict(b1: false, b2: false, b3: false);
+      inLedgerTransaction(_db, () {
+        for (final (String id, _, _) in pending) {
+          _judge(month, id, at, none, transitioned: false);
+        }
+      });
+      return TierBStepReport(
+        judgedMonth: month,
+        cardMissing: false,
+        judged: <String>[for (final (String id, _, _) in pending) id],
+        transitioned: const <String>[],
+        nothingToJudge: true,
+      );
+    }
     // 스냅숏 없음 · 그 달 스냅숏 없음 = tierBMetrics 가 TierBError.
-    final TierBMetrics m = tierBMetrics(tierBSeries(_db, d), d);
+    final TierBMetrics m = tierBMetrics(series, d);
     final TierBVerdict v = judgeTierB(m, card);
     final (double, double)? trigger = tierBTrigger(m, card, v);
     // 🆕 R247 — PROBATION 전략의 복귀 · 만료(쓰기 전에 다 읽는다 · 진입 판정이 없으면 = 무결성 실패 · 아무것도 안 씀).
@@ -261,8 +289,6 @@ class TierBStep {
       final int n = _observations(id, entry, month);
       exits[id] = (judgeProbation(m, v, observations: n, rule: rule), n);
     }
-    final DateTime now = _clock.nowUtc();
-    final String at = now.toIso8601String();
     final String since = _kstYmd(now);
     final List<String> moved = <String>[];
     final List<String> back = <String>[];
@@ -272,18 +298,12 @@ class TierBStep {
         final bool move = v.any && state == 'ACTIVE';
         final (TierBProbationOutcome, int)? exit = exits[id];
         final TierBProbationOutcome po = exit?.$1 ?? TierBProbationOutcome.stay;
-        _db.execute(
-          'INSERT INTO tier_b_judgement(judged_month, strategy_id, judged_at, b1_breached, b2_breached, '
-          'b3_breached, transitioned) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          <Object?>[
-            month,
-            id,
-            at,
-            v.b1 ? 1 : 0,
-            v.b2 ? 1 : 0,
-            v.b3 ? 1 : 0,
-            move || po != TierBProbationOutcome.stay ? 1 : 0,
-          ],
+        _judge(
+          month,
+          id,
+          at,
+          v,
+          transitioned: move || po != TierBProbationOutcome.stay,
         );
         if (po == TierBProbationOutcome.returned) {
           _exit(
@@ -350,6 +370,27 @@ class TierBStep {
       retired: gone,
     );
   }
+
+  /// 판정 행 하나(부르는 쪽 트랜잭션 안).
+  void _judge(
+    String month,
+    String id,
+    String at,
+    TierBVerdict v, {
+    required bool transitioned,
+  }) => _db.execute(
+    'INSERT INTO tier_b_judgement(judged_month, strategy_id, judged_at, b1_breached, b2_breached, '
+    'b3_breached, transitioned) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    <Object?>[
+      month,
+      id,
+      at,
+      v.b1 ? 1 : 0,
+      v.b2 ? 1 : 0,
+      v.b3 ? 1 : 0,
+      transitioned ? 1 : 0,
+    ],
+  );
 
   /// 🆕 R247 — PROBATION 에서 나가는 전이 한 건(상태 · 상한 · 기록 — 부르는 쪽 트랜잭션 안).
   void _exit(
