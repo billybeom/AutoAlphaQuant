@@ -75,6 +75,8 @@ WhatIfState _state({
   facts: facts ?? _facts(),
   accountCashTexts: cash,
   potAlias: potAlias,
+  riskCaps: P0sRiskCaps.full,
+  sleeveATrimDue: false,
   pensionRows: <LedgerCashRow>[
     _cash('연금저축', '3000000', '2026-03-02'),
     _cash('연금저축', '5000000', '2025-12-01'),

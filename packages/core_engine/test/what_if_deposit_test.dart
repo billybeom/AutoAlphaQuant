@@ -181,7 +181,8 @@ void main() {
           p.pensionLimit!.taxCreditText,
           '세액공제 대상 구간 900만원 가운데 10만원을 채웠습니다. $_creditNote',
         );
-        expect(p.pensionLimit!.deadlineText, '올해 납입 마감(12월 31일)까지 122일 남았습니다.');
+        // 계산 시각 = 한국 09-01 06:05 → 오늘부터 센다(🆕 R499 · 기준일 08-31 이 아니다).
+        expect(p.pensionLimit!.deadlineText, '올해 납입 마감(12월 31일)까지 121일 남았습니다.');
         expect(p.pensionLimit!.suggestionText, isNull);
         expect(p.fundingSteps, isNull, reason: 'D-15');
         expect(p.warningLines, isEmpty);
@@ -192,7 +193,10 @@ void main() {
       final DepositPlan p = plans['한도 소진 — B 제외']!;
       expect(_shares(p), <SleeveId, Decimal>{SleeveId.a: _d('20000')});
       expect(p.residualKrwCash, _d('80000'));
-      expect(p.residualKrwCashText, '8만원은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).');
+      expect(
+        p.residualKrwCashText,
+        '8만원은 올해 연금 납입한도를 넘는 몫이라 일반 계좌에 더 넣습니다. 다음 리밸런싱에 쓸 때까지 원화 현금으로 대기합니다.',
+      );
       expect(p.orderDrafts, isEmpty);
       expect(p.ordersEmptyText, DepositPlanTexts.ordersEmpty);
       expect(p.costs.totalText, DepositPlanTexts.costNone);
@@ -277,7 +281,10 @@ void main() {
           SleeveId.c: _d('160001'),
         });
         expect(p.residualKrwCash, Decimal.one);
-        expect(p.residualKrwCashText, '1원은 원화 현금으로 대기합니다(다음 리밸런싱에 사용).');
+        expect(
+          p.residualKrwCashText,
+          '1원은 일반 계좌에 더 넣습니다. 다음 리밸런싱에 쓸 때까지 원화 현금으로 대기합니다.',
+        );
       },
     );
 

@@ -75,6 +75,8 @@ WhatIfState _state({
   krCalendar: frozenExchangeCalendar(Market.kr),
   accountCashTexts: cash,
   potAlias: 'isa',
+  riskCaps: P0sRiskCaps.full,
+  sleeveATrimDue: false,
 );
 
 DepositPlan _plan(WhatIfState s, String amount) => simulateDepositPreview(

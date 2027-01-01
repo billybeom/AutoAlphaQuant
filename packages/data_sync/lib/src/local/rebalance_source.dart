@@ -5,6 +5,8 @@
 // 🔴 미리보기 상태 = 월말 잡과 같은 입력: 보유 현황 장부(현금 포함 · H6-1 과 한 장부) · 연금 누계(`SqliteDepositLedger`) ·
 //    회차 번호(마지막 월말 계획 + 1) · 국면(`monthEndRegimeAt` — 기준일 이하 마지막 행 · 🔴 미리보기는 국면을 다시 계산 ·
 //    저장하지 않는다) · 달마다 마지막 수정 종가 · 다음 세션 유무. 차단 플래그 = 안전 읽기 모델(주입) · 복구 = 재개 상태.
+// 🔴 🆕 R499(미결 668) — 계층 B 자금 상한 · 슬리브 A 축소 매도 = 월말 작업과 같은 원천(`p0sRiskCapsOf` · `sleeveACapTrimDue`) ·
+//    읽지 못하면 null(모름 — 미리보기가 그렇게 말한다 · 상한이 없다고 지어내지 않는다).
 // 🔴 운영 설정이 없으면(개시 전) 계산하지 않는다 — 실패(Future 에러 = «계산을 못 했다» · 지어낸 0원 장부로 초안을 내지 않는다).
 
 import 'dart:convert';
@@ -14,6 +16,7 @@ import 'package:core_engine/core_engine.dart'
         ExchangeCalendar,
         HoldingsOverviewFacts,
         P0sOpsConfig,
+        P0sRiskCaps,
         P0sStrategyIds,
         RebalanceEventFact,
         WhatIfAccounts,
@@ -32,6 +35,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../jobs/monthly_rebalance_job.dart'
     show SqliteRebalancePlanStore, monthEndRegimeAt;
+import '../jobs/tier_b_step.dart' show p0sRiskCapsOf, sleeveACapTrimDue;
 import '../market/market_store.dart' show PriceBar, SqliteMarketStore;
 import 'deposit_ledger.dart' show SqliteDepositLedger;
 import 'holdings_overview_source.dart' show SqliteHoldingsOverviewSource;
@@ -107,6 +111,7 @@ class SqliteRebalanceSource {
     final SqliteMarketStore market = SqliteMarketStore(_db);
     final String month = day.substring(0, 7);
     final SqliteDepositLedger deposits = SqliteDepositLedger(_db);
+    final (P0sRiskCaps, bool)? tierB = _tierB();
     return whatIfStateFromLedger(
       facts: facts,
       pensionRows: deposits.cashRows(cfg.pensionAlias),
@@ -141,7 +146,19 @@ class SqliteRebalanceSource {
       cashCloses: _holdings.cashCloses(),
       accountCashTexts: _holdings.accountCashTexts(),
       potAlias: cfg.human.accountByStrategy[P0sStrategyIds.pot],
+      riskCaps: tierB?.$1,
+      sleeveATrimDue: tierB?.$2 ?? false,
     );
+  }
+
+  /// 🆕 R499 — (계층 B 자금 상한, 슬리브 A 축소 매도가 남았나) · null = 읽지 못했다.
+  (P0sRiskCaps, bool)? _tierB() {
+    try {
+      final P0sRiskCaps caps = p0sRiskCapsOf(_db);
+      return (caps, caps.a < 1.0 && sleeveACapTrimDue(_db));
+    } on Object {
+      return null;
+    }
   }
 
   List<RebalanceEventFact> _facts() {
