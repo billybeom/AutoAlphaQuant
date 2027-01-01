@@ -392,14 +392,13 @@ void main() {
       <String>[b],
     );
     expect(brokerOrders(), 1);
-    expect(
-      files.sim
-          .select(
-            "SELECT source FROM alert_event WHERE code = '${AlertCodes.plannedOrdersMissed}'",
-          )
-          .map((row) => row['source']),
-      hasLength(1),
-    );
+    final List<Object?> told = files.sim
+        .select(
+          "SELECT source FROM alert_event WHERE code = '${AlertCodes.plannedOrdersMissed}'",
+        )
+        .map((row) => row['source'])
+        .toList();
+    expect(told, hasLength(1));
   });
 
   test(

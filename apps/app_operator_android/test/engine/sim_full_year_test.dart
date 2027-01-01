@@ -1028,10 +1028,12 @@ void main() {
       expect(bought, greaterThan(want ~/ 2));
 
       // 둘째 날 저녁에 꺼져 하루 쉰 날이 됐다 → 마지막 날 아침 재개가 진입을 막고 묻는다.
-      for (final (String choice, int last) in <(String, int)>[
-        ('REDUCED', 0), // 절반(목표)보다 이미 많이 샀다 → 더 사지 않는다.
-        ('AS_IS', want - bought),
-      ]) {
+      for (final (String choice, Map<String, int> last)
+          in <(String, Map<String, int>)>[
+            // 절반(목표)보다 이미 많이 샀다 → 더 사지 않는다.
+            ('REDUCED', const <String, int>{}),
+            ('AS_IS', <String, int>{'2027-10-29': want - bought}),
+          ]) {
         final _Phone f = on.fork();
         await f.offUntil(kst(2027, 10, 29, 7, 30));
         expect(f.work().last, 'SEASONAL_WINDOW BLOCKED');
@@ -1047,7 +1049,7 @@ void main() {
         expect(f.failures(), isEmpty, reason: choice);
         expect(perDay(f, 'BUY'), <String, int>{
           ...twoDays,
-          if (last > 0) '2027-10-29': last,
+          ...last,
         }, reason: choice);
         expect(missed(f), 0, reason: choice);
         // 그달 월말 계획의 주문은 그대로 나갔다.
