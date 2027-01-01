@@ -3,6 +3,7 @@
 import 'dart:math' show Random;
 
 import 'package:core_engine/core_engine.dart';
+import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart' hide BreakerLevel;
 import 'package:test/test.dart';
 
@@ -32,11 +33,14 @@ StoredAdvice _a({
   String? replacedBy,
   String? deferredOn,
   String? close,
+  int credited = 0,
+  String logical = 'C-REBAL-2026-12-30',
+  bool limited = true,
 }) => StoredAdvice(
   adviceId: id,
   batchId: 'AB-${day.yyyyMmDd}',
   intentId: 'I-$id',
-  decisionId: 'C-REBAL-2026-12-30@${day.yyyyMmDd}',
+  decisionId: '$logical@${day.yyyyMmDd}',
   issuedAtUtc: DateTime.parse('${day.yyyyMmDd}T00:10:00Z'),
   tradeDate: day,
   validUntil: until,
@@ -48,10 +52,11 @@ StoredAdvice _a({
   side: side,
   quantity: quantity,
   recorded: recorded,
+  credited: credited,
   priceLow: 10000,
   priceHigh: 10050,
   priceRef: ref,
-  limited: true,
+  limited: limited,
   isUrgent: kind == AdviceKind.exit,
   reason: '매달 한 번 하는 정기 리밸런싱입니다',
   reasonCode: 'MONTHLY_REGULAR',
@@ -151,6 +156,8 @@ void main() {
       int held = 100,
       String cash = '1000000',
       List<AdviceFillFact> fills = const <AdviceFillFact>[],
+      List<StoredAdvice> others = const <StoredAdvice>[],
+      List<AdviceFillFact> otherFills = const <AdviceFillFact>[],
       AdvicePriceFacts? basis,
       DateTime? now,
     }) {
@@ -172,6 +179,8 @@ void main() {
           held: held,
           cashText: cash,
           fills: fills,
+          others: others,
+          otherFills: otherFills,
           price: basis,
         ),
         rates: const FillCostRates(commissionRate: 0.001, sellTaxRate: 0.002),
@@ -211,10 +220,23 @@ void main() {
       expect(sell.estimated, <String>['tax']);
     });
 
-    test('🔴 닫힌 안내 = 받지 않는다 · 새 안내가 난 만료 안내도(두 번 사지 않게)', () {
+    test('🔴 R506 앞 안내에 적은 매매 때문에 남은 몫의 돈이 모자라면 할 일을 함께 말한다', () {
+      final AdviceRejected plain = judge(cash: '99000') as AdviceRejected;
+      expect(plain.why, isNot(contains(AdviceRecordTexts.cashAfterCredit)));
+      final AdviceRejected late =
+          judge(a: _a(credited: 7), q: '3', cash: '29000') as AdviceRejected;
+      expect(
+        late.why,
+        allOf(
+          startsWith('가상 현금이 모자랍니다.'),
+          endsWith(AdviceRecordTexts.cashAfterCredit),
+        ),
+      );
+    });
+
+    test('🔴 닫힌 안내 = 받지 않는다(건너뜀 · 회수 · 모르는 안내)', () {
       expect(code(judge(known: false)), AdviceRejectCodes.adviceNotOpen);
       for (final AdviceStatus s in <AdviceStatus>[
-        AdviceStatus.superseded,
         AdviceStatus.skipped,
         AdviceStatus.revoked,
       ]) {
@@ -224,15 +246,190 @@ void main() {
           reason: '$s',
         );
       }
-      expect(
-        code(
-          judge(
-            a: _a(replacedBy: 'AD-2'),
-            now: _kst(7, 10),
-          ),
-        ),
-        AdviceRejectCodes.adviceNotOpen,
+    });
+
+    test(
+      '🔴 R506(미결 773 ⓑ) 새 안내로 바뀐 안내도 제 날짜의 매매를 받는다 · 상태는 그대로 · 늦은 기록이라고 적는다',
+      () {
+        for (final (StoredAdvice a, AdviceStatus to)
+            in <(StoredAdvice, AdviceStatus)>[
+              (
+                _a(status: AdviceStatus.superseded, replacedBy: 'AD-2'),
+                AdviceStatus.superseded,
+              ),
+              (_a(status: AdviceStatus.expired), AdviceStatus.expired),
+              (_a(replacedBy: 'AD-2'), AdviceStatus.expired),
+            ]) {
+          final AdviceFillAccepted f = ok(judge(a: a, now: _kst(21, 10)));
+          expect((f.toStatus, f.late), (to, true));
+          expect(f.backdate, 13);
+          // 제 창 밖은 여전히 받지 않는다.
+          expect(
+            code(
+              judge(
+                a: a,
+                day: const TradeDate('2027-01-07'),
+                now: _kst(21, 10),
+              ),
+            ),
+            AdviceRejectCodes.fillDateOutsideAdviceWindow,
+          );
+        }
+      },
+    );
+
+    test('🔴 R506 그날 매매를 받을 안내가 따로 있으면 어느 안내인지 말한다 · 없으면 까닭과 할 일을 말한다', () {
+      String why(AdviceOutcome o) => (o as AdviceRejected).why;
+      final StoredAdvice old = _a(
+        id: 'AD-old',
+        status: AdviceStatus.superseded,
       );
+      final StoredAdvice now = _a(id: 'AD-now', day: _tue, until: _thu);
+      // 어제 산 것을 오늘 안내에 적으려 했다.
+      final AdviceOutcome o = judge(
+        a: now,
+        others: <StoredAdvice>[old],
+        now: _kst(5, 10),
+      );
+      expect(code(o), AdviceRejectCodes.fillDateOutsideAdviceWindow);
+      expect(why(o), contains('1월 4일(월)에 나온 안내'));
+      expect(why(o), contains('지난 안내'));
+      // 열려 있는 안내를 가리키면 «지난 안내»라고 하지 않는다.
+      final AdviceOutcome up = judge(
+        a: old,
+        day: _thu,
+        others: <StoredAdvice>[now],
+        now: _kst(7, 10),
+      );
+      expect(why(up), contains('1월 5일(화)에 나온 안내'));
+      expect(why(up), isNot(contains('지난 안내')));
+      // 거기서도 받지 못하는 안내는 가리키지 않는다(건너뜀 · 다 적음 · 반대 방향).
+      for (final StoredAdvice no in <StoredAdvice>[
+        _a(id: 'AD-x', status: AdviceStatus.skipped),
+        _a(id: 'AD-x', status: AdviceStatus.filled, recorded: 10),
+        _a(id: 'AD-x', side: OrderSide.sell),
+      ]) {
+        expect(
+          why(judge(a: now, others: <StoredAdvice>[no], now: _kst(5, 10))),
+          AdviceRecordTexts.outsideWindow(_tue, _thu),
+        );
+      }
+      // 기한이 지난 뒤에 한 매매 = 어느 안내에도 적을 수 없다.
+      expect(
+        why(judge(day: const TradeDate('2027-01-08'), now: _kst(21, 10))),
+        allOf(
+          contains('2027-01-04부터 2027-01-06까지'),
+          contains(AdviceRecordTexts.afterDeadline),
+        ),
+      );
+    });
+
+    test('🔴 R506 앞 안내에 적은 매매가 채운 몫은 남은 수량에서 빠진다 · 그래도 더 샀으면 되묻고 받는다', () {
+      final StoredAdvice some = _a(credited: 7);
+      expect(some.remaining, 3);
+      expect(ok(judge(a: some, q: '3')).toStatus, AdviceStatus.filled);
+      expect(ok(judge(a: some, q: '2')).toStatus, AdviceStatus.partial);
+      final AdviceRejected more = judge(a: some) as AdviceRejected;
+      expect(more.why, AdviceRecordTexts.quantityDoubt(3, 10));
+      // 다 채워져 닫힌 안내.
+      final StoredAdvice done = _a(credited: 12, status: AdviceStatus.filled);
+      expect(done.remaining, 0);
+      final AdviceRejected r = judge(a: done, q: '5') as AdviceRejected;
+      expect(r.retryCode, AdviceRetryCodes.duplicateAck);
+      expect(r.why, AdviceRecordTexts.creditDoubt(5));
+      final AdviceFillAccepted f = ok(
+        judge(
+          a: done,
+          q: '5',
+          retry: const <String>{AdviceRetryCodes.duplicateAck},
+        ),
+      );
+      expect((f.toStatus, f.late), (AdviceStatus.filled, false));
+      // 그 안내에 이미 다 적었으면 지금처럼 받지 않는다.
+      expect(
+        (judge(
+          a: _a(recorded: 10, credited: 3, status: AdviceStatus.filled),
+        ) as AdviceRejected).why,
+        AdviceRecordTexts.complete,
+      );
+    });
+
+    test('🔴 R506 그 매매를 뒤 안내에 이미 적었을 수 있으면 한 번 되묻는다', () {
+      final StoredAdvice old = _a(
+        status: AdviceStatus.superseded,
+        replacedBy: 'AD-2',
+      );
+      StoredAdvice later({
+        int recorded = 10,
+        OrderSide side = OrderSide.buy,
+        String logical = 'C-REBAL-2027-01-29',
+        bool limited = true,
+      }) => _a(
+        id: 'AD-2',
+        day: _tue,
+        until: _thu,
+        side: side,
+        recorded: recorded,
+        status: AdviceStatus.filled,
+        logical: logical,
+        limited: limited,
+      );
+      AdviceOutcome at(
+        StoredAdvice l, {
+        StoredAdvice? a,
+        String q = '10',
+        Set<String> retry = const <String>{},
+      }) => judge(
+        a: a ?? old,
+        q: q,
+        others: <StoredAdvice>[l],
+        retry: retry,
+        now: _kst(5, 10),
+      );
+      final AdviceRejected r = at(later()) as AdviceRejected;
+      expect(r.retryCode, AdviceRetryCodes.duplicateAck);
+      expect(r.why, AdviceRecordTexts.laterRecorded(_tue, 10));
+      ok(at(later(), retry: const <String>{AdviceRetryCodes.duplicateAck}));
+      // 뒤 안내에 적은 것과 합쳐도 그 안내의 수량 안이다 = 겹친 것이 아니다.
+      ok(at(later(recorded: 3), q: '7'));
+      ok(at(later(recorded: 0)));
+      ok(at(later(side: OrderSide.sell)));
+      // 여러 날에 나눠 사는 계절 매매 — 가운데 날 안내는 앞날 몫을 세지 않는다(묻지 않는다) · 마지막 날은 센다.
+      const String seas = 'SEAS-A-IN-2026-10-28';
+      final StoredAdvice first = _a(
+        status: AdviceStatus.superseded,
+        replacedBy: 'AD-2',
+        logical: seas,
+      );
+      ok(at(later(logical: seas), a: first));
+      expect(
+        (at(
+          later(logical: seas, limited: false),
+          a: first,
+        ) as AdviceRejected).why,
+        AdviceRecordTexts.laterRecorded(_tue, 10),
+      );
+    });
+
+    test('🔴 R506 겹침 확인은 같은 자리의 다른 안내에 적은 것도 본다', () {
+      final List<AdviceFillFact> there = <AdviceFillFact>[
+        AdviceFillFact(
+          tradeDate: _mon,
+          quantity: 10,
+          price: 10000,
+          authoredAtUtc: _kst(4, 9, 30),
+        ),
+      ];
+      final AdviceRejected r = judge(otherFills: there) as AdviceRejected;
+      expect(r.code, AdviceRejectCodes.duplicateSuspected);
+      expect(r.why, AdviceRecordTexts.duplicateElsewhere);
+      ok(
+        judge(
+          otherFills: there,
+          retry: const <String>{AdviceRetryCodes.duplicateAck},
+        ),
+      );
+      ok(judge(otherFills: there, q: '9'));
     });
 
     test('종목 · 방향 · 계좌가 안내와 다르면 받지 않는다', () {
@@ -677,7 +874,7 @@ void main() {
       for (final AdviceStatus s in <AdviceStatus>[
         AdviceStatus.filled,
         AdviceStatus.skipped,
-        AdviceStatus.superseded,
+        AdviceStatus.revoked,
       ]) {
         final StoredAdvice a = _a(
           status: s,
@@ -708,7 +905,86 @@ void main() {
       expect(sell.priceBand?.label, '1주에 10,000원 이상으로 파세요');
     });
 
-    test('폼 사양 — 고를 날 = 적을 수 있는 안내의 첫날부터 오늘까지(많아야 열 개) · 건너뛸 까닭 여섯', () {
+    test('🔴 R506(미결 773) 새 안내로 바뀐 안내에도 «기록한다»가 있고, 언제 한 매매를 적는지 말한다', () {
+      AdviceItem item(StoredAdvice a) =>
+          adviceItemOf(a, facts(<StoredAdvice>[a], now: _kst(21, 10)));
+      for (final StoredAdvice a in <StoredAdvice>[
+        _a(status: AdviceStatus.superseded, replacedBy: 'AD-2'),
+        _a(status: AdviceStatus.expired, replacedBy: 'AD-2'), // 만료로 적어 둔 것.
+        _a(replacedBy: 'AD-2'),
+      ]) {
+        final AdviceItem i = item(a);
+        expect(
+          i.actions.map((AdviceAction x) => (x.actionId, x.label)),
+          <(AdviceActionId, String)>[(AdviceActionId.record, '기록한다')],
+        );
+        expect(i.closeReasonLabel, AdviceViewTexts.replacedWhy(_mon, _wed));
+        expect(i.closeReasonLabel, contains('1월 4일(월)'));
+        expect(i.closeReasonLabel, contains('1월 6일(수)'));
+        expect(i.validityLabel, '1월 6일(수)까지였습니다');
+        expect(i.prefillQuantityText, '10');
+      }
+      // 하루짜리 · 다 적은 것.
+      expect(
+        item(
+          _a(status: AdviceStatus.superseded, replacedBy: 'AD-2', until: _mon),
+        ).closeReasonLabel,
+        AdviceViewTexts.replacedWhy(_mon, _mon),
+      );
+      final AdviceItem full = item(
+        _a(status: AdviceStatus.superseded, replacedBy: 'AD-2', recorded: 10),
+      );
+      expect(full.actions, isEmpty);
+      expect(full.closeReasonLabel, AdviceViewTexts.supersededWhy);
+    });
+
+    test('🔴 R506 「지난 안내」 — 화면이 부르는 기간보다 오래됐어도 아직 적을 수 있는 안내는 남는다', () {
+      final AdviceViewFacts f = facts(<StoredAdvice>[
+        _a(id: 'AD-old', status: AdviceStatus.superseded, replacedBy: 'AD-9'),
+        _a(id: 'AD-full', status: AdviceStatus.filled, recorded: 10),
+        _a(id: 'AD-skip', status: AdviceStatus.skipped),
+        _a(
+          id: 'AD-new',
+          day: const TradeDate('2027-02-01'),
+          until: const TradeDate('2027-02-03'),
+          status: AdviceStatus.filled,
+          recorded: 10,
+        ),
+      ], now: DateTime.utc(2027, 2, 19, 1));
+      expect(
+        adviceHistoryOf(
+          f,
+          range: const DateRange(
+            from: TradeDate('2027-01-20'),
+            to: TradeDate('2027-02-19'),
+          ),
+        ).rows.map((AdviceItem a) => a.adviceId),
+        <String>['AD-new', 'AD-old'],
+      );
+    });
+
+    test('🔴 R506 앞 안내에 적은 매매가 채운 몫을 카드가 말한다 · 다 채웠으면 묻지 않는다', () {
+      final AdviceItem some = adviceItemOf(
+        _a(credited: 7),
+        facts(const <StoredAdvice>[]),
+      );
+      expect(some.progressLabel, AdviceViewTexts.credited(10, 0, 7, 3));
+      expect(some.progressLabel, allOf(contains('7주'), contains('3주')));
+      expect(
+        (some.prefillQuantityText, some.prefillQuantityLabel),
+        ('3', '남은 수량(3주) 채우기'),
+      );
+      final StoredAdvice done = _a(credited: 12, status: AdviceStatus.filled);
+      final AdviceItem i = adviceItemOf(done, facts(const <StoredAdvice>[]));
+      expect(i.progressLabel, AdviceViewTexts.credited(10, 0, 10, 0));
+      expect(i.prefillQuantityText, isNull);
+      // 정말 둘 다 산 사람이 적을 길은 남긴다.
+      expect(i.actions.single.actionId, AdviceActionId.record);
+      expect(adviceNeedsConfirm(_a(credited: 10), _thu), isFalse);
+      expect(adviceNeedsConfirm(_a(credited: 7), _thu), isTrue);
+    });
+
+    test('🔴 폼 사양 — 고를 날 = 적을 수 있는 안내들의 날(오늘까지) · 안내가 오래됐어도 그 안내의 날이 있다', () {
       ManualFillFormSpec spec(List<StoredAdvice> rows, DateTime now) =>
           adviceFormSpecOf(
             facts(rows, now: now),
@@ -730,23 +1006,49 @@ void main() {
         _tue,
         _wed,
       ]);
-      // 다 적은 안내 · 새 안내가 갈음한 만료 안내는 날짜를 늘리지 않는다.
+      // 다 적은 안내 · 건너뛴 안내는 날짜를 늘리지 않는다.
       expect(
         days(
           spec(<StoredAdvice>[
             _a(status: AdviceStatus.filled, recorded: 10),
+            _a(status: AdviceStatus.skipped),
             _a(day: _wed),
           ], _kst(6, 10)),
         ),
         <TradeDate>[_wed],
       );
-      // 오래 지난 만료 안내라도 열 거래일까지만.
-      final ManualFillFormSpec old = spec(<StoredAdvice>[
-        _a(until: _wed),
-      ], DateTime.utc(2027, 2, 26, 1));
-      expect(days(old), hasLength(kAdviceDateChoices));
-      expect(old.minTradeDate, days(old).first);
-      expect(old.nonTradingDates, isNotEmpty);
+      // 🔴 773 ⓐ — 1월 4일 안내를 1월 21일에 연다(새 안내가 났어도 같다).
+      for (final StoredAdvice a in <StoredAdvice>[
+        _a(),
+        _a(status: AdviceStatus.superseded, replacedBy: 'AD-2'),
+      ]) {
+        final ManualFillFormSpec late = spec(<StoredAdvice>[a], _kst(21, 10));
+        expect(days(late), <TradeDate>[_mon, _tue, _wed]);
+        expect(late.minTradeDate, _mon);
+        expect(late.maxTradeDate, const TradeDate('2027-01-21'));
+        expect(late.nonTradingDates, contains(const TradeDate('2027-01-09')));
+      }
+      // 여러 안내의 날을 모은다 — 그 사이의 날은 어느 안내도 받지 않는다.
+      expect(
+        days(
+          spec(<StoredAdvice>[
+            _a(until: _tue),
+            _a(
+              id: 'AD-2',
+              day: const TradeDate('2027-01-20'),
+              until: const TradeDate('2027-01-22'),
+            ),
+          ], _kst(21, 10)),
+        ),
+        <TradeDate>[
+          _mon,
+          _tue,
+          const TradeDate('2027-01-20'),
+          const TradeDate('2027-01-21'),
+        ],
+      );
+      // 폼은 어느 안내에 적는지 말한다.
+      expect(s.appendOnlyNotice, contains('지난 안내'));
     });
 
     test('일지가 받는 안내 상태 — 만료 · 건너뜀은 까닭을 함께', () {
@@ -763,6 +1065,45 @@ void main() {
         '현금이 모자랐습니다',
       );
     });
+
+    test(
+      '🔴 R506 일지 — 늦게 다 적은 안내는 «기록 완료» · 앞 안내에 적은 매매로 닫힌 안내는 그 까닭을 말한다',
+      () {
+        for (final StoredAdvice a in <StoredAdvice>[
+          _a(status: AdviceStatus.expired, recorded: 10),
+          _a(status: AdviceStatus.superseded, recorded: 10, replacedBy: 'AD-9'),
+        ]) {
+          final JournalAdviceFact f = journalAdviceFactOf(a, _thu);
+          expect((f.status, f.why), (AdviceStatus.filled, null));
+        }
+        // 덜 적었으면 종전 그대로.
+        expect(
+          journalAdviceFactOf(
+            _a(
+              status: AdviceStatus.superseded,
+              recorded: 4,
+              replacedBy: 'AD-9',
+            ),
+            _thu,
+          ).status,
+          AdviceStatus.superseded,
+        );
+        expect(
+          journalAdviceFactOf(
+            _a(status: AdviceStatus.filled, credited: 12),
+            _mon,
+          ).why?.label,
+          AdviceViewTexts.credited(10, 0, 10, 0),
+        );
+        expect(
+          journalAdviceFactOf(
+            _a(status: AdviceStatus.filled, recorded: 10),
+            _mon,
+          ).why,
+          isNull,
+        );
+      },
+    );
   });
 
   test('🔴 장부를 무엇과 맞춰 보나 — 앱 안 모의는 늘 증권사 대조 쪽 · 실계좌 안내만 사람 잔고 점검', () {
@@ -773,6 +1114,40 @@ void main() {
       );
       expect(ledgerCheckModeOf(RunMode.live, op), op);
     }
+  });
+
+  test('🔴 R506 계획이 사려던 수량 — 순서기와 같은 내림 · 모르면 null', () {
+    OrderTarget t(OrderSide side, OrderSizing z) => OrderTarget(
+      logicalDecisionId: 'C-REBAL-2027-01-29',
+      strategyId: P0sStrategyIds.sleeveC,
+      symbol: '0085P0',
+      side: side,
+      sizing: z,
+      instrument: InstrumentKind.etf,
+    );
+    int? shares(OrderSide side, List<OrderTarget> ts) => advicePlannedShares(
+      ts,
+      side: side,
+      limitPrice: Decimal.fromInt(10000),
+      buyCostRate: 0.01,
+    );
+    AmountSizing won(int krw) => AmountSizing(Decimal.fromInt(krw));
+    const OrderSide buy = OrderSide.buy;
+    const OrderSide sell = OrderSide.sell;
+    // 살 때는 비용까지(10,100원) · 팔 때는 값 그대로.
+    expect(shares(buy, <OrderTarget>[t(buy, won(100999))]), 9);
+    expect(shares(buy, <OrderTarget>[t(buy, won(101000))]), 10);
+    expect(shares(sell, <OrderTarget>[t(sell, won(100000))]), 10);
+    expect(
+      shares(buy, <OrderTarget>[
+        t(buy, won(101000)),
+        t(buy, const ShareSizing(3)),
+      ]),
+      13,
+    );
+    expect(shares(buy, const <OrderTarget>[]), isNull);
+    expect(shares(buy, <OrderTarget>[t(sell, won(100000))]), isNull);
+    expect(shares(sell, <OrderTarget>[t(sell, const AllHeldSizing())]), isNull);
   });
 
   test('수량 글자 — 값을 모르면 수량만', () {

@@ -62,6 +62,10 @@ abstract final class AdviceRecordTexts {
   /// 기록함.
   static const String recorded = '기록됨: 체결이 장부에 남았습니다';
 
+  /// 🆕 R506 — 지난 날 매매를 기록함(그사이의 평가는 다시 세지 않는다).
+  static const String recordedLate =
+      '기록됨: 체결이 장부에 남았습니다. 보유와 현금은 지금부터 바뀌고 지난 날의 평가 금액은 그대로 둡니다';
+
   /// 건너뜀.
   static const String skipped = '기록됨: 이 안내를 하지 않은 것으로 닫았습니다';
 
@@ -78,8 +82,8 @@ abstract final class AdviceRecordTexts {
   /// 닫힌 안내.
   static const String closed = '이미 닫힌 안내입니다.';
 
-  /// 새 안내가 갈음함.
-  static const String replaced = '이 안내는 새 안내로 바뀌었습니다. 안내 목록에서 새 안내를 열어 기록하세요.';
+  /// 새 안내가 갈음함(건너뛰기 · 미루기) — 🆕 R506 매매했으면 이 안내에 그대로 적는다.
+  static const String replaced = '이 안내는 새 안내로 바뀌었습니다. 매매하지 않았으면 그대로 두어도 됩니다.';
 
   /// 다 적음.
   static const String complete = '안내한 수량을 이미 모두 기록했습니다.';
@@ -106,6 +110,18 @@ abstract final class AdviceRecordTexts {
   static String outsideWindow(TradeDate from, TradeDate to) =>
       '이 안내에는 ${from.yyyyMmDd}부터 ${to.yyyyMmDd}까지의 매매만 기록할 수 있습니다.';
 
+  /// 🆕 R506 — 창 밖인데 그날 매매를 받는 안내가 따로 있다([open] = 아직 열려 있다).
+  static String otherAdvice(TradeDate issued, {required bool open}) {
+    final String day = adviceDayText(issued);
+    return open
+        ? '그날 매매는 $day에 나온 안내에 기록합니다. 안내 목록에서 그 안내를 여세요.'
+        : '그날 매매는 $day에 나온 안내에 기록합니다. 안내 목록 아래의 ‘지난 안내’에서 그 안내를 여세요.';
+  }
+
+  /// 🆕 R506 — 기한이 지난 뒤에 한 매매(받을 안내가 없다).
+  static const String afterDeadline =
+      '기한이 지난 뒤에 한 매매는 장부에 넣을 수 없습니다. 다음 안내는 그 매매를 모르고 나오니, 이미 매매한 수량만큼 빼고 따르세요.';
+
   /// 수량.
   static const String quantity = '수량 칸을 확인하세요.';
 
@@ -127,11 +143,25 @@ abstract final class AdviceRecordTexts {
   static String cashShort(Decimal need, Decimal cash) =>
       '가상 현금이 모자랍니다. 필요한 돈은 ${commaWonText(need.ceil())}, 지금 있는 돈은 ${commaWonText(cash < Decimal.zero ? Decimal.zero : cash.floor())}입니다.';
 
+  /// 🆕 R506 — 앞 안내에 적은 매매를 뺀 남은 몫의 돈이 모자람(앞 안내와 이 안내의 값이 달라 생긴다).
+  static const String cashAfterCredit =
+      '앞 안내에서 매매한 가격이 지금과 달라 돈이 조금 모자랄 수 있습니다. 살 수 있는 만큼만 사고 나머지는 건너뛰어도 됩니다.';
+
   /// 가진 것보다 많이 팜.
   static String tooMany(int held) => '가진 수량은 $held주입니다. 그보다 많이 팔 수 없습니다.';
 
   /// 겹침.
   static const String duplicate = '24시간 안에 같은 안내·거래일·수량·가격의 기록이 있습니다.';
+
+  /// 🆕 R506 — 같은 자리의 다른 안내에 같은 줄.
+  static const String duplicateElsewhere =
+      '24시간 안에 같은 거래일·수량·가격으로 다른 안내에 적은 기록이 있습니다.';
+
+  /// 🆕 R506 — 뒤 안내에 이미 적은 것과 겹칠 수 있음.
+  static String laterRecorded(TradeDate issued, int recorded) {
+    final String day = adviceDayText(issued);
+    return '$day에 나온 안내에 이미 $recorded주를 기록했습니다. 그때 적은 매매라면 또 적지 마세요.';
+  }
 
   /// 겹침 아님.
   static const String duplicateRetry = '같은 체결이 아닙니다. 다시 제출';
@@ -139,6 +169,10 @@ abstract final class AdviceRecordTexts {
   /// 🆕 R501 — 남은 수량보다 많음.
   static String quantityDoubt(int remaining, int quantity) =>
       '안내에 남은 수량은 $remaining주인데 $quantity주로 적었습니다.';
+
+  /// 🆕 R506 — 앞 안내에 적은 매매로 이미 다 찬 안내.
+  static String creditDoubt(int quantity) =>
+      '앞 안내에 기록한 매매로 이 안내의 수량은 다 찼는데 $quantity주를 더 적었습니다.';
 
   /// 🆕 R501 — 직전 종가에서 멂.
   static String priceDoubt(Decimal close, Decimal price) =>
@@ -174,6 +208,14 @@ abstract final class AdviceRecordTexts {
 
   /// 거부 한 문장.
   static String refused(String why) => '$_refused$why$_kept';
+}
+
+const List<String> _weekdays = <String>['월', '화', '수', '목', '금', '토', '일'];
+
+/// «1월 4일(월)».
+String adviceDayText(TradeDate d) {
+  final DateTime t = DateTime.parse('${d.yyyyMmDd}T00:00:00Z');
+  return '${t.month}월 ${t.day}일(${_weekdays[t.weekday - 1]})';
 }
 
 /// 안내에 적은 체결 한 줄(겹침 판정이 본다).
@@ -229,6 +271,8 @@ class AdviceRecordFacts {
     required this.cashText,
     required this.fills,
     required this.price,
+    this.others = const <StoredAdvice>[],
+    this.otherFills = const <AdviceFillFact>[],
   });
 
   /// 그 안내(없으면 null).
@@ -245,6 +289,12 @@ class AdviceRecordFacts {
 
   /// 거래일의 가격 근거(모르면 null — 안내의 기준값을 쓴다).
   final AdvicePriceFacts? price;
+
+  /// 🆕 R506 같은 (계좌 · 종목 · 전략)의 다른 안내(낸 차례).
+  final List<StoredAdvice> others;
+
+  /// 🆕 R506 [others] 에 적힌 같은 방향의 체결(되돌린 것 제외).
+  final List<AdviceFillFact> otherFills;
 }
 
 /// 판정 결과.
@@ -316,10 +366,10 @@ final class AdviceFillAccepted extends AdviceOutcome {
   /// 「안내 수량 채우기」를 쓴 칸.
   final List<String> prefilled;
 
-  /// 적은 뒤의 상태(늦은 기록이면 지금 상태 그대로 = 만료).
+  /// 적은 뒤의 상태(늦은 기록이면 지금 상태 그대로 = 만료 · 새 안내로 바뀜).
   final AdviceStatus toStatus;
 
-  /// 기한이 지난 뒤 적었나.
+  /// 기한이 지났거나 새 안내로 바뀐 뒤 적었나.
   final bool late;
 }
 
@@ -344,22 +394,28 @@ final class AdviceDeferAccepted extends AdviceOutcome {
   final StoredAdvice advice;
 }
 
+// 체결을 받지 않는 안내인가 — 🆕 R506 기한이 지났거나 새 안내로 바뀌었어도 그날 한 매매는 받는다.
+AdviceRejected? _unrecordable(StoredAdvice? a) => switch (a?.status) {
+  null => const AdviceRejected(
+    AdviceRejectCodes.adviceNotOpen,
+    AdviceRecordTexts.unknown,
+  ),
+  AdviceStatus.skipped || AdviceStatus.revoked => const AdviceRejected(
+    AdviceRejectCodes.adviceNotOpen,
+    AdviceRecordTexts.closed,
+  ),
+  _ => null,
+};
+
+// 건너뛰거나 미룰 수 없는 안내인가.
 AdviceRejected? _closed(StoredAdvice? a, TradeDate today) {
-  if (a == null) {
-    return const AdviceRejected(
-      AdviceRejectCodes.adviceNotOpen,
-      AdviceRecordTexts.unknown,
-    );
-  }
+  if (a == null) return _unrecordable(a);
   return switch (a.effectiveStatus(today)) {
     AdviceStatus.superseded => const AdviceRejected(
       AdviceRejectCodes.adviceNotOpen,
       AdviceRecordTexts.replaced,
     ),
-    AdviceStatus.skipped || AdviceStatus.revoked => const AdviceRejected(
-      AdviceRejectCodes.adviceNotOpen,
-      AdviceRecordTexts.closed,
-    ),
+    AdviceStatus.skipped || AdviceStatus.revoked => _unrecordable(a),
     AdviceStatus.expired when a.replacedBy != null => const AdviceRejected(
       AdviceRejectCodes.adviceNotOpen,
       AdviceRecordTexts.replaced,
@@ -381,7 +437,7 @@ AdviceOutcome judgeAdviceFill(
 }) {
   final TradeDate today = TradeDate(kstDateText(nowUtc));
   final StoredAdvice? stored = facts.advice;
-  final AdviceRejected? closed = _closed(stored, today);
+  final AdviceRejected? closed = _unrecordable(stored);
   if (closed != null) return closed;
   final StoredAdvice a = stored!;
   AdviceRejected bad(String why) =>
@@ -423,11 +479,25 @@ AdviceOutcome judgeAdviceFill(
   if (day == today && kst.hour * 60 + kst.minute < _kOpenMinuteKst) {
     return bad(AdviceRecordTexts.beforeOpen);
   }
-  if (day.yyyyMmDd.compareTo(a.recordableFrom.yyyyMmDd) < 0 ||
-      day.yyyyMmDd.compareTo(a.validUntil.yyyyMmDd) > 0) {
+  if (!a.takes(day)) {
+    // 🆕 R506 — 그날을 받는 안내가 따로 있으면 그것을 말한다(거기서도 받지 않는 안내는 가리키지 않는다).
+    final StoredAdvice? owner = facts.others
+        .where(
+          (StoredAdvice o) => o.side == a.side && o.canRecord && o.takes(day),
+        )
+        .lastOrNull;
     return AdviceRejected(
       AdviceRejectCodes.fillDateOutsideAdviceWindow,
-      AdviceRecordTexts.outsideWindow(a.recordableFrom, a.validUntil),
+      owner != null
+          ? AdviceRecordTexts.otherAdvice(
+              owner.tradeDate,
+              open: owner.isOpen(today),
+            )
+          : <String>[
+              AdviceRecordTexts.outsideWindow(a.recordableFrom, a.validUntil),
+              if (day.yyyyMmDd.compareTo(a.validUntil.yyyyMmDd) > 0)
+                AdviceRecordTexts.afterDeadline,
+            ].join(' '),
     );
   }
 
@@ -508,9 +578,20 @@ AdviceOutcome judgeAdviceFill(
 
   // 🆕 R501 — 받을 수는 있지만 안내와 많이 다르다. 파는 세금은 이익에 붙어 1% 를 쉽게 넘는다 → 보지 않는다.
   final Decimal cost = a.side == OrderSide.sell ? commission : commission + tax;
+  // 🆕 R506 — 이 매매를 뒤 안내에 이미 적었나: 그 안내에 적은 것이 있고, 이것까지 더하면 그 안내의 수량을 넘는다.
+  final StoredAdvice? later = facts.others
+      .where(
+        (StoredAdvice o) =>
+            o.countsUnrecordedOf(a) && o.recorded > 0 && quantity > o.remaining,
+      )
+      .lastOrNull;
   final List<String> doubts = <String>[
-    if (a.remaining > 0 && quantity > a.remaining)
-      AdviceRecordTexts.quantityDoubt(a.remaining, quantity),
+    if (!a.fullyRecorded && quantity > a.remaining)
+      a.remaining > 0
+          ? AdviceRecordTexts.quantityDoubt(a.remaining, quantity)
+          : AdviceRecordTexts.creditDoubt(quantity),
+    if (later != null)
+      AdviceRecordTexts.laterRecorded(later.tradeDate, later.recorded),
     if (farFrom != null) AdviceRecordTexts.priceDoubt(farFrom, price),
     if (cost > multiply(notional, kAdviceCostDoubt))
       AdviceRecordTexts.costDoubt(cost),
@@ -520,24 +601,28 @@ AdviceOutcome judgeAdviceFill(
   // 겹침 — 다 적은 안내에 같은 줄이 또 온 것도 «다 적었다»보다 이쪽이 먼저 말한다.
   final double priceReal = demoteToDouble(price);
   final DateTime since = nowUtc.toUtc().subtract(kAdviceDuplicateWindow);
-  if (!confirmed &&
-      facts.fills.any(
-        (AdviceFillFact f) =>
-            f.tradeDate == day &&
-            f.quantity == quantity &&
-            f.price == priceReal &&
-            !f.authoredAtUtc.isBefore(since),
-      )) {
+  bool same(AdviceFillFact f) =>
+      f.tradeDate == day &&
+      f.quantity == quantity &&
+      f.price == priceReal &&
+      !f.authoredAtUtc.isBefore(since);
+  final bool here = facts.fills.any(same);
+  if (!confirmed && (here || facts.otherFills.any(same))) {
     return AdviceRejected(
       AdviceRejectCodes.duplicateSuspected,
-      <String>[AdviceRecordTexts.duplicate, ...doubts].join(' '),
+      <String>[
+        here
+            ? AdviceRecordTexts.duplicate
+            : AdviceRecordTexts.duplicateElsewhere,
+        ...doubts,
+      ].join(' '),
       retryCode: AdviceRetryCodes.duplicateAck,
       retryLabel: doubts.isEmpty
           ? AdviceRecordTexts.duplicateRetry
           : AdviceRecordTexts.doubtRetry,
     );
   }
-  if (a.recorded >= a.quantity) return bad(AdviceRecordTexts.complete);
+  if (a.fullyRecorded) return bad(AdviceRecordTexts.complete);
 
   // 장부가 설 수 있나.
   if (a.side == OrderSide.sell) {
@@ -547,7 +632,14 @@ AdviceOutcome judgeAdviceFill(
   } else {
     final Decimal need = notional + commission + tax;
     final Decimal cash = Decimal.parse(facts.cashText);
-    if (need > cash) return bad(AdviceRecordTexts.cashShort(need, cash));
+    if (need > cash) {
+      return bad(
+        <String>[
+          AdviceRecordTexts.cashShort(need, cash),
+          if (a.credited > 0) AdviceRecordTexts.cashAfterCredit,
+        ].join(' '),
+      );
+    }
   }
 
   if (!confirmed && doubts.isNotEmpty) {
@@ -559,7 +651,9 @@ AdviceOutcome judgeAdviceFill(
     );
   }
 
-  final bool late = a.effectiveStatus(today) == AdviceStatus.expired;
+  final AdviceStatus now = a.effectiveStatus(today);
+  final bool late =
+      now == AdviceStatus.expired || now == AdviceStatus.superseded;
   return AdviceFillAccepted(
     advice: a,
     tradeDate: day,
@@ -573,8 +667,8 @@ AdviceOutcome judgeAdviceFill(
     backdate: _sessionsBetween(kr, day, today),
     prefilled: input.prefilledFields,
     toStatus: late
-        ? AdviceStatus.expired
-        : a.recorded + quantity >= a.quantity
+        ? now
+        : quantity >= a.remaining
         ? AdviceStatus.filled
         : AdviceStatus.partial,
     late: late,

@@ -17,6 +17,13 @@ class _Clock implements Clock {
   DateTime nowUtc() => at;
 }
 
+class _Trusted implements TrustedClock {
+  _Trusted(this.clock);
+  final _Clock clock;
+  @override
+  DateTime? trustedNowUtc() => clock.at;
+}
+
 /// 한국 시각.
 DateTime _kst(int month, int day, int h, [int m = 0]) =>
     DateTime.utc(2027, month, day, h, m).subtract(const Duration(hours: 9));
@@ -311,24 +318,292 @@ void main() {
     },
   );
 
-  test('🔴 새 안내가 같은 자리의 열린 안내를 대신한다 · 앞 것에는 못 적고, 어제 산 것은 새 안내에 적는다', () async {
+  test(
+    '🔴 새 안내가 같은 자리의 열린 안내를 대신한다 · 🆕 R506 어제 산 것은 어제 안내에 적고, 새 안내는 그만큼 준다',
+    () async {
+      final String old = await issue();
+      clock.at = _kst(1, 5, 9, 11);
+      final String next = await issue(day: '2027-01-05', quantity: 12);
+      expect((status(old), status(next)), ('SUPERSEDED', 'OPEN'));
+      expect(store.byId(next)!.recordableFrom, const TradeDate('2027-01-05'));
+      // 새 안내에 어제 날짜로 적으려 하면 어디에 적을지 말한다.
+      final CommandReceipt no = record(next);
+      expect(
+        no.rejectReasonCode,
+        AdviceRejectCodes.fillDateOutsideAdviceWindow,
+      );
+      expect(no.stateLabel, contains('1월 4일(월)에 나온 안내'));
+      clock.at = _kst(1, 5, 9, 30);
+      expect(record(old).state, CommandState.executed);
+      expect((status(old), status(next)), ('SUPERSEDED', 'OPEN'));
+      expect(causes(old).last, 'SUPERSEDED SUPERSEDED LATE_FILL');
+      final StoredAdvice left = store.byId(next)!;
+      expect((left.credited, left.remaining), (10, 2));
+      expect(
+        record(next, quantity: '2', day: '2027-01-05').state,
+        CommandState.executed,
+      );
+      expect((status(next), held()), ('FILLED', 12));
+      // 다른 전략 · 다른 종목은 서로 대신하지 않는다.
+      clock.at = _kst(1, 6, 9, 11);
+      final String other = await issue(
+        day: '2027-01-06',
+        logical: 'B-SMA-2026-12-30',
+        strategy: P0sStrategyIds.sleeveB,
+        account: 'pension',
+      );
+      expect((status(next), status(other)), ('FILLED', 'OPEN'));
+      expect(store.byId(other)!.credited, 0);
+    },
+  );
+
+  test(
+    '🔴 R506 늦게 적은 안내도 홈의 «기록» 수에 들고 «기록하지 않은 안내»에서 빠진다 · 덜 적었으면 그대로 센다',
+    () async {
+      String home() => SqliteOpsHomeSource(
+        db,
+        clock: clock,
+        trusted: _Trusted(clock),
+        kr: store.kr,
+        runMode: RunMode.simInternal,
+        operatingMode: OperatingMode.advisory,
+      ).today().signalMatchText;
+      int lapsed() =>
+          SqliteSelfAuditResolveSource(db)
+              .lapsedAdvices(TradeDate(kstDateText(clock.at)))
+              .length;
+      final String id = await issue();
+      clock.at = _kst(1, 21, 10);
+      expect(store.lapse(), 1);
+      expect((home(), lapsed()), ('안내 1건 중 0건 기록', 1));
+      expect(record(id, quantity: '4').state, CommandState.executed);
+      expect((home(), lapsed()), ('안내 1건 중 0건 기록', 1));
+      expect(record(id, quantity: '6').state, CommandState.executed);
+      expect(status(id), 'EXPIRED');
+      expect((home(), lapsed()), ('안내 1건 중 1건 기록', 0));
+    },
+  );
+
+  test('🔴 R506 새 안내로 바뀐 안내는 적었을 때만 홈의 수에 든다', () async {
+    String home() => SqliteOpsHomeSource(
+      db,
+      clock: clock,
+      trusted: _Trusted(clock),
+      kr: store.kr,
+      runMode: RunMode.simInternal,
+      operatingMode: OperatingMode.advisory,
+    ).today().signalMatchText;
     final String old = await issue();
     clock.at = _kst(1, 5, 9, 11);
-    final String next = await issue(day: '2027-01-05', quantity: 8);
-    expect((status(old), status(next)), ('SUPERSEDED', 'OPEN'));
-    expect(record(old).rejectReasonCode, AdviceRejectCodes.adviceNotOpen);
-    expect(store.byId(next)!.recordableFrom, const TradeDate('2027-01-04'));
-    expect(record(next, quantity: '8').state, CommandState.executed);
-    expect(held(), 8);
-    // 다른 전략 · 다른 종목은 서로 대신하지 않는다.
-    clock.at = _kst(1, 6, 9, 11);
-    final String other = await issue(
-      day: '2027-01-06',
-      logical: 'B-SMA-2026-12-30',
+    await issue(day: '2027-01-05', quantity: 12);
+    expect(home(), '안내 1건 중 0건 기록');
+    clock.at = _kst(1, 5, 9, 30);
+    expect(record(old).state, CommandState.executed);
+    expect(home(), '안내 2건 중 1건 기록');
+  });
+
+  // 월말 계획 한 벌 — 수량을 정한 때([at]) · 담은 결정 · 살 금액([krw]원).
+  void plan(DateTime at, String logical, {int krw = 151000}) => db.execute(
+    'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '
+    "VALUES (?, 'REBALANCE', ?, '2027-01-29', '2027-03-02', '{}', ?, 'cfg')",
+    <Object?>[
+      'REBAL-$logical',
+      at.toIso8601String(),
+      '{"targets":[{"logical_decision_id":"$logical","strategy_id":"P0S_C","symbol":"0085P0","side":"BUY",'
+          '"sizing":{"kind":"AMOUNT","krw":"$krw"},"instrument":"ETF","market_order":false}]}',
+    ],
+  );
+
+  const String feb = 'C-REBAL-2027-01-29';
+
+  test(
+    '🔴 R506 계획이 수량을 정한 뒤 · 안내가 나기 전에 적은 것도 뺀다 · 수량을 정하기 전에 적은 것은 빼지 않는다',
+    () async {
+      final String jan = await issue(quantity: 20);
+      clock.at = _kst(1, 21, 10);
+      // 계획보다 먼저 = 계획이 이미 본 보유다.
+      expect(record(jan, quantity: '5').state, CommandState.executed);
+      plan(_kst(2, 1, 8), feb);
+      clock.at = _kst(2, 1, 8, 30);
+      expect(record(jan, quantity: '8').state, CommandState.executed);
+      clock.at = _kst(2, 1, 9, 11);
+      final String next = await issue(
+        day: '2027-02-01',
+        logical: feb,
+        quantity: 15,
+      );
+      expect((store.byId(next)!.credited, status(next)), (8, 'OPEN'));
+      clock.at = _kst(2, 1, 10);
+      expect(record(jan, quantity: '7').state, CommandState.executed);
+      // 다 찼다 = 같은 트랜잭션에서 닫는다.
+      expect((store.byId(next)!.remaining, status(next)), (0, 'FILLED'));
+      expect(causes(next), <String>['OPEN FILLED RECORD']);
+      expect(store.openSells(), isEmpty);
+      expect(store.dueOn(const TradeDate('2027-02-03')), 0);
+    },
+  );
+
+  test('🔴 R506 안내가 가진 돈에 맞춰 이미 줄어 나왔으면 두 번 빼지 않는다', () async {
+    final String jan = await issue(quantity: 20);
+    plan(_kst(2, 1, 8), feb); // 15주를 사려던 계획.
+    clock.at = _kst(2, 1, 8, 30);
+    expect(record(jan, quantity: '8').state, CommandState.executed);
+    clock.at = _kst(2, 1, 9, 11);
+    // 8주를 적어 돈이 줄었다 → 4주만 나왔다. 아직 7주가 모자라므로 4주는 그대로 사야 한다.
+    final String next = await issue(
+      day: '2027-02-01',
+      logical: feb,
+      quantity: 4,
+    );
+    expect((store.byId(next)!.remaining, status(next)), (4, 'OPEN'));
+    // 안내가 난 뒤에 적은 것은 그만큼 준다.
+    clock.at = _kst(2, 1, 10);
+    expect(record(jan, quantity: '3').state, CommandState.executed);
+    expect((store.byId(next)!.remaining, status(next)), (1, 'OPEN'));
+  });
+
+  test('🔴 R506 계획 뒤에 적은 것이 새 안내를 다 채우면 그 안내는 나자마자 닫힌다', () async {
+    final String jan = await issue();
+    plan(_kst(2, 1, 8), feb, krw: 101000);
+    clock.at = _kst(2, 1, 8, 30);
+    expect(record(jan).state, CommandState.executed);
+    clock.at = _kst(2, 1, 9, 11);
+    final String next = await issue(day: '2027-02-01', logical: feb);
+    expect((store.byId(next)!.credited, status(next)), (10, 'FILLED'));
+    expect(
+      store.openCashEffect('general', const <OrderIntentDraft>[], costRate: 0),
+      0,
+    );
+  });
+
+  test('🔴 R506(773 ⓑ) 새 안내가 반대 방향이어도 앞 안내에 적는다 · 새 안내의 수량은 그대로', () async {
+    final String buy = await issue();
+    clock.at = _kst(1, 5, 9, 11);
+    final String sell = await issue(
+      day: '2027-01-05',
+      logical: 'BAND-2027-01-04',
+      side: OrderSide.sell,
+      quantity: 6,
+    );
+    expect(status(buy), 'SUPERSEDED');
+    clock.at = _kst(1, 5, 9, 30);
+    expect(record(buy).state, CommandState.executed);
+    expect((held(), store.byId(sell)!.remaining), (10, 6));
+    expect(
+      record(sell, quantity: '6', day: '2027-01-05').state,
+      CommandState.executed,
+    );
+    expect(held(), 4);
+  });
+
+  test('🔴 R506(772 ⓐ) 사흘에 나눠 사기 — 앞날 것을 늦게 적어도 가운데 날 안내는 그대로', () async {
+    const String seas = 'SEAS-A-IN-2026-10-28';
+    final String first = await issue(logical: seas);
+    clock.at = _kst(1, 5, 9, 11);
+    final String second = await issue(day: '2027-01-05', logical: seas);
+    clock.at = _kst(1, 5, 9, 30);
+    expect(record(first).state, CommandState.executed);
+    expect(
+      (store.byId(second)!.credited, store.byId(second)!.remaining),
+      (0, 10),
+    );
+    expect(record(second, day: '2027-01-05').state, CommandState.executed);
+    expect((status(second), held()), ('FILLED', 20));
+  });
+
+  test('🔴 R506 앞 안내의 기한과 새 안내 사이에 낀 날 매매는 새 안내가 받는다(적을 곳이 없어지지 않게)', () async {
+    record(await issue());
+    clock.at = _kst(1, 5, 9, 11);
+    const String out = 'SEAS-A-OUT-2027-01-05';
+    final String exit = await issue(
+      day: '2027-01-05',
+      logical: out,
+      side: OrderSide.sell,
+    );
+    expect(store.byId(exit)!.validUntil, const TradeDate('2027-01-05'));
+    clock.at = _kst(1, 7, 9, 11);
+    final String late = await issue(
+      day: '2027-01-07',
+      logical: out,
+      side: OrderSide.sell,
+    );
+    expect(store.byId(late)!.recordableFrom, const TradeDate('2027-01-06'));
+    expect(record(late, day: '2027-01-06').state, CommandState.executed);
+    expect(held(), 0);
+  });
+
+  test('🔴 R506 낀 날을 받는 것은 같은 방향 · 닷새 안 · 끝까지 적지 않은 앞 안내 뒤뿐이다', () async {
+    Future<TradeDate> fromOf(String day, {String? symbol}) async {
+      final List<String> md = day.split('-');
+      clock.at = _kst(int.parse(md[1]), int.parse(md[2]), 9, 11);
+      return store
+          .byId(await issue(day: day, symbol: symbol ?? '0085P0'))!
+          .recordableFrom;
+    }
+
+    // 기한 01-06 → 01-08 에 난 안내가 01-07 을 받는다.
+    await issue();
+    expect(await fromOf('2027-01-08'), const TradeDate('2027-01-07'));
+    // 닷새가 넘었다(기한 01-12 → 01-20).
+    expect(await fromOf('2027-01-20'), const TradeDate('2027-01-20'));
+    // 방향이 다르다.
+    clock.at = _kst(1, 4, 9, 11);
+    await issue(symbol: '411060', side: OrderSide.sell);
+    expect(
+      await fromOf('2027-01-08', symbol: '411060'),
+      const TradeDate('2027-01-08'),
+    );
+    // 끝까지 적었다.
+    clock.at = _kst(1, 4, 9, 11);
+    record(await issue(symbol: '133690'));
+    expect(
+      await fromOf('2027-01-08', symbol: '133690'),
+      const TradeDate('2027-01-08'),
+    );
+  });
+
+  test('🔴 R506 다른 종목 · 다른 전략의 안내에 적은 같은 줄은 겹침으로 묻지 않는다', () async {
+    final String c = await issue();
+    final String b = await issue(
       strategy: P0sStrategyIds.sleeveB,
+      logical: DecisionIds.sleeveBSma(const TradeDate('2026-12-30')),
       account: 'pension',
     );
-    expect((status(next), status(other)), ('FILLED', 'OPEN'));
+    final String other = await issue(symbol: '133690');
+    for (final String id in <String>[c, b, other]) {
+      expect(record(id, quantity: '5').state, CommandState.executed);
+    }
+  });
+
+  test('🔴 R506 같은 매매를 두 안내에 적으면 되묻는다 · 뒤 안내에 이미 적었어도 되묻는다', () async {
+    final String old = await issue();
+    clock.at = _kst(1, 5, 9, 11);
+    final String next = await issue(day: '2027-01-05');
+    expect(record(next, day: '2027-01-05').state, CommandState.executed);
+    clock.at = _kst(1, 7, 10);
+    final CommandReceipt r = record(old);
+    expect(
+      (r.state, r.retryCode),
+      (CommandState.rejected, AdviceRetryCodes.duplicateAck),
+    );
+    expect(r.stateLabel, contains('1월 5일(화)'));
+    // 겹치는 창(1월 5일)의 똑같은 줄.
+    clock.at = _kst(1, 5, 11);
+    expect(
+      record(old, day: '2027-01-05').rejectReasonCode,
+      AdviceRejectCodes.duplicateSuspected,
+    );
+    expect(held(), 10);
+  });
+
+  test('🔴 R506 지난 날 매매를 적으면 접수증이 지난 평가는 그대로라고 말한다', () async {
+    final String id = await issue();
+    expect(record(id, quantity: '4').stateLabel, AdviceRecordTexts.recorded);
+    clock.at = _kst(1, 7, 10);
+    expect(
+      record(id, quantity: '6').stateLabel,
+      AdviceRecordTexts.recordedLate,
+    );
   });
 
   test('만료 — 정리는 뒤따를 뿐 · 늦은 기록은 받되 상태는 만료 · 건너뜀 · 미룸 한 번', () async {
