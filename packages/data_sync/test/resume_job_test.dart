@@ -1025,7 +1025,7 @@ void main() {
       reeval.throwingFor.add(work);
       expect((await job().run(d2)).alerts, <String>{
         kResumeCompletedAlertCode,
-        AlertCodes.dataSourceDown,
+        AlertCodes.watchdogLate,
       });
     });
 
@@ -1106,18 +1106,32 @@ void main() {
       expect(row(), ('SUPERSEDED', 'SUPERSEDED'));
     });
 
-    test('재판정 실패 = 계획 그대로(다음 회차가 다시) · 🔴 다른 주문은 막지 않는다 · 시세 알림', () async {
-      await blockedPlan();
-      reeval.throwingFor.add(work);
-      final ResumeJobReport r = await job().run(d2);
-      expect(row(), ('PLANNED', null));
-      expect(r.reevaluationFailures, 1);
-      expect(r.alerts, <String>{AlertCodes.dataSourceDown});
-      expect(flag(), isFalse);
-      reeval.throwingFor.clear();
-      await job().run(d2);
-      expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
-    });
+    test(
+      '재판정 실패 = 계획 그대로(다음 회차가 다시) · 🔴 다른 주문은 막지 않는다 · 🆕 R507 까닭에 맞는 알림',
+      () async {
+        await blockedPlan();
+        reeval.throwingFor.add(work);
+        // 🆕 R507(미결 785) — 시세가 비었을 때만 시세 알림 · 계좌 조회 실패 같은 그 밖은 «제때 실행되지 않았다».
+        for (final (Object error, String code) in <(Object, String)>[
+          (
+            const MonthEndDataGapError('종가 없음(2026-11-02)'),
+            AlertCodes.dataSourceDown,
+          ),
+          (const MonthlyRebalanceError('현금 조회 실패'), AlertCodes.watchdogLate),
+          (StateError('원 계획 없음'), AlertCodes.watchdogLate),
+        ]) {
+          reeval.error = error;
+          final ResumeJobReport r = await job().run(d2);
+          expect(row(), ('PLANNED', null));
+          expect(r.reevaluationFailures, 1);
+          expect(r.alerts, <String>{code}, reason: '$error');
+          expect(flag(), isFalse);
+        }
+        reeval.throwingFor.clear();
+        await job().run(d2);
+        expect(row(), ('REEVALUATED', 'EXECUTED_AS_REEVALUATED'));
+      },
+    );
 
     test('실계좌 안내 모드 = 하지 않는다 · 막힘이 아닌 끝(한도 위반) · 나간 주문 = 하지 않는다', () async {
       db.close();
@@ -1769,13 +1783,102 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    test('🔴 월말 뒤에 시작한 원장 = 첫 계획은 다음 월말(R85 AA6)', () async {
-      await lastSuccess(d1.yyyyMmDd);
-      expect((await go(d2)).alerts, isEmpty);
-      await lastSuccess(d3.yyyyMmDd);
-      expect((await go(d4)).alerts, isEmpty);
-      expect(calls, isEmpty);
+    // 🆕 R507(미결 782 ⓑ) — 월말 잡이 도는 원장인가로 가른다(그 아침 08:00 KST 전에 시작했나 · R85 AA6 «첫 계획 = 시작 뒤 첫 월말 잡»).
+    void startedAt(DateTime utc) => db.execute(
+      'INSERT INTO mode_transition(transition_id, axis, mode, exec_policy, decision_id, committed_at) '
+      "VALUES ('MT-000001', 'RUN_MODE', ?, 'EXECUTE', 'D-1', ?)",
+      <Object?>[runMode.wire, utc.toIso8601String()],
+    );
+    final DateTime planAt = DateTime.utc(2026, 11, 1, 23); // 계획 날 08:00 KST
+    const Duration second = Duration(seconds: 1);
+
+    String workState() =>
+        db.select('SELECT state FROM planned_work').single['state'] as String;
+
+    for (final (String name, DateTime start) in <(String, DateTime)>[
+      ('월말 20:30 정각', DateTime.utc(2026, 10, 30, 11, 30)),
+      ('계획 날 08:00 바로 앞', planAt.subtract(second)),
+    ]) {
+      test(
+        '🔴 $name에 시작한 원장도 첫날을 놓쳤으면 세운다(거래일 2일까지) · 월말까지 돌던 원장처럼 재개를 마친 뒤',
+        () async {
+          startedAt(start);
+          expect((await go(d1)).alerts, isEmpty); // 그날 잡의 몫
+          expect(calls, isEmpty);
+          for (final (TradeDate day, int gap) in <(TradeDate, int)>[
+            (d2, 1),
+            (d3, 2),
+          ]) {
+            final ResumeJobReport r = await go(day);
+            expect((r.gapTradingDays, r.flagReleased), (gap, true));
+            expect(r.alerts, contains(kResumeCompletedAlertCode));
+            expect(r.alerts, isNot(contains(AlertCodes.watchdogLate)));
+          }
+          expect(calls, <(TradeDate, TradeDate)>[(m, d2), (m, d3)]);
+          expect(
+            db
+                .select(
+                  'SELECT from_date, to_date FROM data_gap ORDER BY to_date',
+                )
+                .map((Row r) => r.values.join(' ')),
+            <String>['2026-11-02 2026-11-02', '2026-11-02 2026-11-03'],
+          );
+        },
+      );
+
+      test('🔴 $name에 시작한 원장 = 사흘째부터는 세우지 않고 한 번 말한다', () async {
+        startedAt(start);
+        final ResumeJobReport r = await go(d4);
+        expect(calls, isEmpty);
+        expect(r.alerts, contains(AlertCodes.watchdogLate));
+        await SqliteAlertSink(
+          db,
+          clock: _Clock(),
+        ).emit(kResumeAlertSource, r.alerts);
+        expect((await go(d4)).alerts, isNot(contains(AlertCodes.watchdogLate)));
+      });
+
+      test('🔴 $name에 시작해 계획만 서고 꺼진 원장 = 사흘 넘게 쉬었으면 그 계획을 접는다', () async {
+        startedAt(start);
+        planned(d1, late: false);
+        expect((await go(d4)).gapTradingDays, 3);
+        expect(workState(), 'SUPERSEDED');
+        expect(calls, isEmpty);
+      });
+    }
+
+    test('월말 20:30 바로 앞에 시작했는데 평가가 없는 원장 = 세운다 · 쉰 날은 지금처럼 세지 않는다', () async {
+      startedAt(DateTime.utc(2026, 10, 30, 11, 29, 59));
+      final ResumeJobReport r = await go(d2);
+      expect(r.resumeRunId, isNull);
+      expect(calls, <(TradeDate, TradeDate)>[(m, d2)]);
     });
+
+    test(
+      '쉰 날을 세는 기준 — 시작 기록 없음 · 달 가운데 시작 = 없음 · 평가가 한 번이라도 있으면 그 날',
+      () async {
+        expect(lastEvaluatedSessionOf(db, _kr), isNull);
+        startedAt(DateTime.utc(2026, 11, 3, 12));
+        expect(lastEvaluatedSessionOf(db, _kr), isNull);
+        await lastSuccess(d3.yyyyMmDd);
+        expect(lastEvaluatedSessionOf(db, _kr), d3);
+      },
+    );
+
+    for (final (String name, DateTime start) in <(String, DateTime)>[
+      ('계획 날 08:00 정각', planAt),
+      ('계획 날 11:00', planAt.add(const Duration(hours: 3))),
+      ('다음 날', planAt.add(const Duration(days: 1, hours: 3))),
+    ]) {
+      test('🔴 $name에 시작한 원장 = 첫 계획은 다음 월말(R85 AA6) · 말하지 않는다', () async {
+        startedAt(start);
+        await lastSuccess(d1.yyyyMmDd);
+        expect((await go(d2)).alerts, isEmpty);
+        await lastSuccess(d3.yyyyMmDd);
+        expect((await go(d4)).alerts, isEmpty);
+        expect(calls, isEmpty);
+      });
+    }
 
     test('실계좌 안내 모드 · 세울 길을 주지 않은 회차(15:45 마감) = 하지 않는다', () async {
       db.close();

@@ -1789,6 +1789,25 @@ void main() {
       expect(third.tierB!.judged, isEmpty);
       expect(_count(db, 'tier_b_judgement'), 2);
     });
+
+    test(
+      '🆕 R507(미결 782 ⓐ) — 월말 저녁 평가 뒤에 시작한 원장 = 성공 · 계획 · 판정 행 · 다시 돌려도 성공',
+      () async {
+        strategies();
+        // 2026-07-31 20:31 KST.
+        db.execute(
+          'INSERT INTO mode_transition(transition_id, axis, mode, exec_policy, decision_id, committed_at) '
+          "VALUES ('MT-000001', 'RUN_MODE', ?, 'EXECUTE', 'D-1', '2026-07-31T11:31:00.000Z')",
+          <Object?>[RunMode.live.wire],
+        );
+        final MonthlyRebalanceReport r = await job().run(_me);
+        expect(r.created, isTrue);
+        expect(r.tierB!.judged, hasLength(2));
+        expect(_count(db, 'plan_snapshot'), 1);
+        expect(_count(db, 'tier_b_judgement'), 2);
+        expect((await job().run(_me)).created, isFalse);
+      },
+    );
   });
 
   // ── 🆕 R247(R50 T10) — 판정이 계획 앞 · 전이 달 계획부터 상한 · A 축소 매도 ──

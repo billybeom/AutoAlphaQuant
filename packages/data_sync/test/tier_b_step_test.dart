@@ -459,6 +459,100 @@ void main() {
     });
   });
 
+  // ── 🆕 R507(미결 782 ⓐ) — 그 월말 저녁 평가(20:30)보다 늦게 시작한 원장은 그 달 기록이 있을 수 없다 ──
+  group('🆕 R507 월말 평가 뒤에 시작한 원장', () {
+    // 2026-07-31(금) 20:30 KST.
+    final DateTime evening = DateTime.utc(2026, 7, 31, 11, 30);
+    void startedAt(DateTime utc) => db.execute(
+      'INSERT INTO mode_transition(transition_id, axis, mode, exec_policy, decision_id, committed_at) '
+      "VALUES ('MT-000001', 'RUN_MODE', 'LIVE', 'EXECUTE', 'D-1', ?)",
+      <Object?>[utc.toIso8601String()],
+    );
+    void strategies() {
+      _strategy(db, P0sStrategyIds.sleeveB, 'ACTIVE');
+      _strategy(db, P0sStrategyIds.sleeveC, 'ACTIVE');
+    }
+
+    for (final (String name, DateTime start) in <(String, DateTime)>[
+      ('20:30 정각', evening),
+      ('20:31', evening.add(const Duration(minutes: 1))),
+      ('주말', DateTime.utc(2026, 8, 1, 5)),
+    ]) {
+      test(
+        '$name 시작 = 걸린 것 없음으로 적는다(전이 0 · 기록 0) · 넷째 세션에도 안 막는다 · 멱등',
+        () async {
+          strategies();
+          startedAt(start);
+          final TierBStepReport r = step().run(_me);
+          expect(r.judged, <String>[
+            P0sStrategyIds.sleeveB,
+            P0sStrategyIds.sleeveC,
+          ]);
+          expect(r.transitioned, isEmpty);
+          expect((r.metrics, r.verdict), (null, null));
+          expect(r.toString(), contains('기록 없는 첫 달'));
+          for (final Row x in db.select('SELECT * FROM tier_b_judgement')) {
+            expect(
+              (
+                x['judged_month'],
+                x['b1_breached'],
+                x['b2_breached'],
+                x['b3_breached'],
+                x['transitioned'],
+              ),
+              ('2026-07', 0, 0, 0, 0),
+            );
+          }
+          expect(_count(db, 'strategy_state_log'), 0);
+          expect(
+            await SqliteOrderLedger(
+              db,
+              mode: RunMode.live,
+              clock: clock,
+              kr: frozenExchangeCalendar(Market.kr),
+            ).tierBUnjudged(const TradeDate('2026-08-06')),
+            isFalse,
+          );
+          expect(step().run(_me).judged, isEmpty);
+          expect(_count(db, 'tier_b_judgement'), 2);
+        },
+      );
+    }
+
+    test('🔴 20:29:59 에 시작했는데 기록이 없으면 = 지금처럼 실패(평가가 돌았어야 한다)', () {
+      strategies();
+      startedAt(evening.subtract(const Duration(seconds: 1)));
+      expect(() => step().run(_me), throwsA(isA<TierBError>()));
+      expect(_count(db, 'tier_b_judgement'), 0);
+    });
+
+    test('🔴 다음 달 월말은 평소대로 — 기록이 없으면 실패 · 있으면 판정', () {
+      strategies();
+      startedAt(evening.add(const Duration(minutes: 1)));
+      const TradeDate next = TradeDate('2026-08-31');
+      expect(() => step().run(next), throwsA(isA<TierBError>()));
+      _snap(db, '2026-08-03', 100);
+      _snap(db, '2026-08-31', 90);
+      final TierBStepReport r = step().run(next);
+      expect(r.metrics!.dd, closeTo(-0.1, 1e-12));
+      expect(r.verdict, isNotNull);
+    });
+
+    test('🔴 카드 미등록 = 그래도 판정 행 0(사는 것을 막는 것이 정답 · D7 ③)', () {
+      strategies();
+      startedAt(evening.add(const Duration(minutes: 1)));
+      expect(step(card: null).run(_me).cardMissing, isTrue);
+      expect(_count(db, 'tier_b_judgement'), 0);
+    });
+
+    test('늦게 시작했어도 그 달 기록이 있으면 평소대로 판정한다', () {
+      _history(db);
+      strategies();
+      startedAt(evening.add(const Duration(minutes: 1)));
+      expect(step().run(_me).metrics, isNotNull);
+    });
+  });
+
   // ── 🆕 R247(R50 T10 · 03 §1-5 «P0S 등록») — PROBATION 효과 · 복귀 · 만료 ──
   group('🆕 R247 복귀 · 만료 · 회수처 C', () {
     // _history: r12 = +8% · DD = −28% · TUW 7달 — 이 카드면 하나도 안 걸림.
