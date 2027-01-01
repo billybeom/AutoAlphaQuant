@@ -3,7 +3,7 @@
 // 🔵 잡는 것: ① 통과 = 넘김 값으로 로그인 · 새로고침 토큰 금고 · 🔴 칸 비움 · o_07 진행 중 · 표본 OK 글자 ② 🔴 실패도 칸 비움 ·
 //    진척 그대로 · 표본 글자(자격 · 과속 · 키 · 서버 · 망) ③ 칸 없음 = 입력 문제(망 0) ④ 금고 쓰기 실패 = 인증 금고 글자
 //    ⑤ 🔴 VERIFIED 는 내리지 않는다 ⑥ 두 번 누름 = 한 번 ⑦ args 더 = ArgumentError · Auth 없음 = 구현 없음
-//    ⑧ 🔴 연결 칸 없음 = 표본에 없는 실패 → 오류(글자를 짓지 않는다) ⑨ 결과 문자열에 이메일 · 비밀번호 0.
+//    ⑧ 🔴 연결 칸 없음 = 먼저 넣으라고 말하고 연결 칸으로(R505) ⑨ 결과 문자열에 이메일 · 비밀번호 0.
 // 🔴 시험 값은 이어 붙여 만든다(실 Supabase 호출 0).
 
 import 'dart:async';
@@ -203,17 +203,22 @@ void main() {
           '서버가 응답하지 못했습니다. 잠시 뒤 다시 로그인하세요.',
         ),
       ]) {
-    test('🔴 HTTP $code = $reason · 칸도 비운다 · 진척 그대로 · 금고 0', () async {
-      respond = (_) async => http.Response('{"error":"x"}', code);
-      final ActionResult r = await run();
-      expect(r.reasonCode, reason);
-      expect(r.level, level);
-      expect(r.retryable, retry);
-      expect(r.headline, text);
-      expect(draft.cleared, 1);
-      expect(o07(), isNull);
-      expect(vault.peek('supabase.refresh_token'), isNull);
-    });
+    // 🆕 R505(미결 781 ⓑ) — 키 거절만 진척에 적는다(처음 설정에서도 같은 화면이 주소 · 공개 키 칸으로 바뀐다).
+    final bool rejected = code == 401;
+    test(
+      '🔴 HTTP $code = $reason · 칸도 비운다 · 진척 ${rejected ? '= 실패(연결 칸으로)' : '그대로'} · 금고 0',
+      () async {
+        respond = (_) async => http.Response('{"error":"x"}', code);
+        final ActionResult r = await run();
+        expect(r.reasonCode, reason);
+        expect(r.level, level);
+        expect(r.retryable, retry);
+        expect(r.headline, text);
+        expect(draft.cleared, 1);
+        expect(o07(), rejected ? StepState.failed : isNull);
+        expect(vault.peek('supabase.refresh_token'), isNull);
+      },
+    );
   }
 
   test('망 끊김 = SUPABASE_NETWORK(재시도)', () async {
@@ -607,9 +612,12 @@ void main() {
     expect(requests, isEmpty);
   });
 
-  test('🔴 연결 칸 없음 = 표본에 없는 실패 → 오류(글자를 짓지 않는다) · 칸은 비운다', () async {
+  test('🔴 저장된 연결 정보가 없음 = 먼저 넣으라고 말하고 연결 칸으로(R505) · 칸은 비운다 · 망 0', () async {
     await vault.delete(SupabaseSecretIds.projectUrl);
-    await expectLater(run(), throwsA(isA<StateError>()));
+    final ActionResult r = await run();
+    expect(r.level, UiLevel.blocked);
+    expect(r.headline, contains('프로젝트 주소와 키를 먼저 붙여 넣으세요'));
+    expect(o07(), StepState.failed);
     expect(draft.cleared, 1);
     expect(requests, isEmpty);
   });

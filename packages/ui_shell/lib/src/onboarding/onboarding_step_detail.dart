@@ -21,6 +21,11 @@ final StreamProviderFamily<OnboardingStepDetailVm, String> _stepDetailProvider =
           ref.watch(shellOnboardingRepositoryProvider).watchStep(stepId),
     );
 
+/// 슬롯이 위로 보내는 신호 — 앞 지점으로 되돌아갔다 → 마지막 검증 결과는 이제 다른 칸의 말이다(R505 · 01 §8 781).
+class OnboardingStepResultDismissed extends Notification {
+  const OnboardingStepResultDismissed();
+}
+
 /// O-02 단계 상세 + O-03 검증 결과.
 class OnboardingStepDetail extends ConsumerStatefulWidget {
   const OnboardingStepDetail({super.key, required this.stepId});
@@ -120,7 +125,16 @@ class _OnboardingStepDetailState extends ConsumerState<OnboardingStepDetail> {
           Padding(
             key: const Key('o02-secret'),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-            child: builder(slotId),
+            child: NotificationListener<OnboardingStepResultDismissed>(
+              onNotification: (_) {
+                setState(() {
+                  _result = null;
+                  _failed = false;
+                });
+                return true;
+              },
+              child: builder(slotId),
+            ),
           ),
         if (verify != null && actions != null)
           Padding(
@@ -141,11 +155,11 @@ class _OnboardingStepDetailState extends ConsumerState<OnboardingStepDetail> {
             padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(ShellLabels.onboardingNotAccepted),
           ),
-        if (r != null)
+        // R505 (01 §8 781) - the engine took the action away (the step is done): its last result is no longer true.
+        if (r != null && verify != null)
           _VerifyResult(
             result: r,
-            onRetry:
-                (r.retryable && verify != null && actions != null && !_busy)
+            onRetry: (r.retryable && actions != null && !_busy)
                 ? () {
                     unawaited(_run(actions, verify));
                   }

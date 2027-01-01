@@ -33,6 +33,8 @@ import 'package:app_operator_android/secret/supabase_connect_field.dart'
     show SupabaseConnectField;
 import 'package:app_operator_android/secret/supabase_login_field.dart'
     show SupabaseLoginPanel;
+import 'package:app_operator_android/secret/supabase_reconnect.dart'
+    show SupabaseReconnectAsk, SupabaseReconnectField;
 import 'package:broker_gateway/broker_gateway.dart' show KisKeySet;
 import 'package:core_engine/core_engine.dart'
     show
@@ -961,14 +963,23 @@ void main() {
       } else if (id == OnboardingSlotIds.biometricSign) {
         expect(w, isA<BiometricSignField>());
       } else if (id == OnboardingSlotIds.supabaseLogin) {
-        expect(w, isA<SupabaseLoginPanel>());
-        final SupabaseLoginPanel l = w as SupabaseLoginPanel;
+        // 🆕 R505 — 처음 설정 중 = 로그인 칸 + «주소와 키 다시 넣기»(누름 = 실행 묶음의 깃발 하나).
+        final List<Widget> parts = (w as Column).children;
+        final SupabaseLoginPanel l = parts
+            .whereType<SupabaseLoginPanel>()
+            .single;
+        final SupabaseReconnectAsk ask = parts
+            .whereType<SupabaseReconnectAsk>()
+            .single;
+        expect(identical(ask.asked, rt.secrets.supabaseReconnect), true);
         expect(identical(l.handoff, rt.secrets), true);
         expect(identical(l.janitor, rt.clipboard), true);
         expect(identical(l.secure, rt.secure), true);
       } else if (id == OnboardingSlotIds.supabaseConnect) {
-        expect(w, isA<SupabaseConnectField>());
-        final SupabaseConnectField s = w as SupabaseConnectField;
+        // 🆕 R505 — 되돌아온 사람에게만 «그만두기»를 그리는 껍데기 안의 칸.
+        final SupabaseReconnectField back = w as SupabaseReconnectField;
+        expect(identical(back.asked, rt.secrets.supabaseReconnect), true);
+        final SupabaseConnectField s = back.field as SupabaseConnectField;
         expect(identical(s.handoff, rt.secrets), true);
         expect(identical(s.janitor, rt.clipboard), true);
         expect(identical(s.secure, rt.secure), true);

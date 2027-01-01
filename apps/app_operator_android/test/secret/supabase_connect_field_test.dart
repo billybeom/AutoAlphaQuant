@@ -13,6 +13,7 @@ import 'package:app_operator_android/app/secure_screen.dart';
 import 'package:app_operator_android/engine/ledger_files.dart';
 import 'package:app_operator_android/secret/secret_handoff.dart';
 import 'package:app_operator_android/secret/supabase_connect_field.dart';
+import 'package:app_operator_android/secret/supabase_reconnect.dart';
 import 'package:data_sync/data_sync.dart'
     show SupabaseConnectText, SupabaseInputProblem;
 import 'package:domain_contracts/domain_contracts.dart' show OnboardingSlotIds;
@@ -212,8 +213,13 @@ void main() {
       clock: FakeClock(DateTime.utc(2026, 12, 8)),
     );
     final Widget w = operatorSlotBuilder(rt)(OnboardingSlotIds.supabaseConnect);
-    expect(w, isA<SupabaseConnectField>());
-    expect(identical((w as SupabaseConnectField).handoff, rt.secrets), isTrue);
-    expect(identical(w.janitor, rt.clipboard), isTrue);
+    // 🆕 R505 — 되돌아온 사람에게만 «그만두기»를 그리는 껍데기 안의 칸.
+    final Widget field = (w as SupabaseReconnectField).field;
+    expect(field, isA<SupabaseConnectField>());
+    expect(
+      identical((field as SupabaseConnectField).handoff, rt.secrets),
+      isTrue,
+    );
+    expect(identical(field.janitor, rt.clipboard), isTrue);
   });
 }

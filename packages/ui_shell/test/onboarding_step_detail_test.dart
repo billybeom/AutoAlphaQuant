@@ -569,6 +569,64 @@ void main() {
   }
 
   // O03-07 no second run while waiting.
+  // R505 (01 §8 781) - a finished step takes its action away; the old «... 단계가 남았습니다» must not stay.
+  testWidgets('O03-08 result goes away with its action', (
+    WidgetTester tester,
+  ) async {
+    final StreamController<OnboardingStepDetailVm> c =
+        StreamController<OnboardingStepDetailVm>();
+    addTearDown(c.close);
+    c.add(kisMock);
+    await pumpStepDetail(
+      tester,
+      stepId: askedId,
+      overrides: stepOverrides(
+        repo: detailRepo((int call) => c.stream),
+        actions: operatorOk(),
+        slots: FakeShellSlotRecorder().build,
+        opener: RecordingLinkOpener(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('o03-run')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('o03-result')), findsOneWidget);
+    c.add(kisMock.copyWith(verify: null));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('o03-run')), findsNothing);
+    expect(find.byKey(const Key('o03-result')), findsNothing);
+  });
+
+  testWidgets('O03-09 a slot can dismiss the last result (went back a stage)', (
+    WidgetTester tester,
+  ) async {
+    await pumpStepDetail(
+      tester,
+      stepId: askedId,
+      overrides: stepOverrides(
+        repo: detailRepo((_) => Stream<OnboardingStepDetailVm>.value(kisMock)),
+        actions: operatorOk(),
+        slots: (String slotId) => Builder(
+          builder: (BuildContext context) => TextButton(
+            key: const Key('slot-back'),
+            onPressed: () =>
+                const OnboardingStepResultDismissed().dispatch(context),
+            child: const Text('back'),
+          ),
+        ),
+        opener: RecordingLinkOpener(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('o03-run')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('o03-result')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('o03-result')), findsNothing);
+    expect(find.byKey(const Key('o03-run')), findsOneWidget);
+  });
+
   testWidgets('O03-07 no second tap while waiting', (
     WidgetTester tester,
   ) async {

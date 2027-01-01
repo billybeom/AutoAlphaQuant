@@ -5,12 +5,15 @@
 // 🔴 칸 = 같은 슬롯 빌더(`SupabaseConnectField` · `SupabaseLoginPanel` — 붙여넣기만 · 클립보드 정리 · 캡처 막기 = 칸이 스스로).
 // 🔴 제출 = `SettingsActions.run`(엔진이 완성한 id · 인자 그대로) · 결과 글자 = 동작 결과 · 끝나면 R-01 다시 읽기([onSettled]).
 // 🔴 지점 사실 = 금고 연결 칸 유무([connected] · 망 0) — 모르는 동안 = 칸 0(기다림 표시만).
+// 🆕 R505(01 §8 미결 781) — 연결 뒤에도 «주소와 키 다시 넣기»를 누르면 연결 지점으로 되돌아간다([reconnect] · 저장되면 저절로 내려간다).
 
 import 'package:core_engine/core_engine.dart'
     show SupabaseSignInStage, supabaseSignInStageOf;
 import 'package:domain_contracts/domain_contracts.dart'
     show ActionResult, OnboardingAction;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:ui_shell/ui_shell.dart' show OnboardingStepResultDismissed;
 
 /// R-01 로그인 자리.
 class RestartLoginSlot extends StatefulWidget {
@@ -21,6 +24,7 @@ class RestartLoginSlot extends StatefulWidget {
     required this.field,
     required this.run,
     required this.onSettled,
+    required this.reconnect,
   });
 
   /// 금고에 연결 칸이 있나(망 0).
@@ -34,6 +38,9 @@ class RestartLoginSlot extends StatefulWidget {
 
   /// 동작이 끝났다(R-01 다시 읽기).
   final VoidCallback onSettled;
+
+  /// «주소와 키 다시 넣기»를 눌렀나.
+  final ValueListenable<bool> reconnect;
 
   @override
   State<RestartLoginSlot> createState() => _RestartLoginSlotState();
@@ -86,7 +93,12 @@ class _RestartLoginSlotState extends State<RestartLoginSlot> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: widget.reconnect,
+    builder: (BuildContext _, bool again, Widget? _) => _body(again),
+  );
+
+  Widget _body(bool again) {
     final bool? on = _connected;
     if (on == null) {
       return const Padding(
@@ -95,7 +107,9 @@ class _RestartLoginSlotState extends State<RestartLoginSlot> {
         child: LinearProgressIndicator(),
       );
     }
-    final SupabaseSignInStage stage = supabaseSignInStageOf(connected: on);
+    final SupabaseSignInStage stage = supabaseSignInStageOf(
+      connected: on && !again,
+    );
     final ActionResult? r = _result;
     return Column(
       key: ValueKey<String>('r01-login-${stage.slotId}'),
@@ -105,7 +119,13 @@ class _RestartLoginSlotState extends State<RestartLoginSlot> {
         const SizedBox(height: 8),
         KeyedSubtree(
           key: ValueKey<String>('r01-login-field-${stage.slotId}'),
-          child: widget.field(stage.slotId),
+          child: NotificationListener<OnboardingStepResultDismissed>(
+            onNotification: (_) {
+              setState(() => _result = null);
+              return true;
+            },
+            child: widget.field(stage.slotId),
+          ),
         ),
         const SizedBox(height: 8),
         if (widget.run != null)

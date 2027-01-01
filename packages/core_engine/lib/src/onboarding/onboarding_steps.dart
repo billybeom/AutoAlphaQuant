@@ -129,6 +129,7 @@ class _Spec {
     this.whereText,
     this.howText,
     this.settledHowText,
+    this.doneText,
     this.verify,
     this.secretSlotId,
     this.failureTexts = const <String, String>{},
@@ -164,6 +165,9 @@ class _Spec {
 
   /// 🆕 R491 — 처음 설정이 끝난 뒤에도 다시 할 수 있는 단계의 «어떻게 확인하나»(없음 = 끝난 뒤에도 같은 상세).
   final String? settledHowText;
+
+  /// 🆕 R505(01 §8 미결 781) — 처음 설정 중에 끝난 단계의 글(없음 = 끝나도 같은 상세) — 있으면 «어디서» · 동작을 걷고 이 글만 싣는다.
+  final String? doneText;
   final OnboardingAction? verify;
   final String? secretSlotId;
   final Map<String, String> failureTexts;
@@ -276,6 +280,8 @@ const List<_Spec> _catalogue = <_Spec>[
     howText: '서버 시각을 한 번 읽어 연결을 확인합니다. 로그인과 SQL 실행은 다음 단계에서 합니다.',
     // 🆕 R491(미결 743) — 처음 설정이 끝난 폰(«연결»에서 엶)에는 SQL 단계가 없다.
     settledHowText: '서버 시각을 한 번 읽어 연결을 확인합니다. 확인되면 이 화면에서 이어서 로그인합니다.',
+    // 🆕 R505(미결 781 ⓒ) — 전에는 끝나면 빈 주소 칸으로 돌아가 덜 끝난 것처럼 보였다.
+    doneText: 'Supabase 연결을 마쳤습니다. 이 단계에서 더 할 일은 없습니다.',
     verify: OnboardingAction(
       id: SettingsActionId.connectionTest,
       args: <String, String>{'target': ConnectionTargetCodes.supabase},
@@ -650,12 +656,16 @@ OnboardingStepsVm onboardingStepsVmOf({
 /// 🆕 R491(미결 743) — [settled] = 처음 설정이 끝난 폰(«연결»에서 엶). o_07: 끝난 단계는 VERIFIED 로 굳어 진행 중에만
 /// 서는 로그인 칸이 나올 수 없었다 → 로그인 칸이 먼저 선다. 주소 · 공개 키 칸 = 서버가 그 값을 거절했을 때(FAILED)만.
 /// 🆕 R496(미결 746) — o_10 = 칸 · 동작은 같고 안내만 «키 바꾸기»(다른 프로젝트로 옮길 때 할 일).
+///
+/// 🆕 R505(미결 781) — 처음 설정 중의 o_07: 끝났으면 끝났다는 글만(칸 이름 = 로그인 칸 그대로 · 조립 앱이 그 자리에 «다시 넣기»만
+/// 둔다) · [reconnect] = 사람이 «주소와 키 다시 넣기»를 눌렀다 → 진행 중 · 끝남이어도 첫 지점(주소 · 공개 키)의 상세.
 OnboardingStepDetailVm onboardingStepDetailVmOf({
   required String stepId,
   required OperatingMode? mode,
   required Map<String, OnboardingStepFact> facts,
   required DateTime nowUtc,
   bool settled = false,
+  bool reconnect = false,
 }) {
   final OnboardingStepsVm list = onboardingStepsVmOf(
     mode: mode,
@@ -675,10 +685,20 @@ OnboardingStepDetailVm onboardingStepDetailVmOf({
   final bool blocked = step.gate?.state == GateState.block;
   // 🆕 R491 — 끝난 뒤에 다시 하는 단계(글이 따로 있는 단계만).
   final bool again = settled && s.settledHowText != null;
+  // 🆕 R505 — 처음 설정 중에 첫 지점으로 되돌아갈 수 있는 단계 = 끝난 글이 따로 있는 단계(o_07).
+  final bool first = !again && s.doneText != null;
+  final bool back = first && reconnect;
+  if (first && !back && step.state == StepState.verified) {
+    return OnboardingStepDetailVm(
+      step: step,
+      howText: s.doneText,
+      secretSlotId: s.inProgressPhase?.secretSlotId,
+    );
+  }
   // 🆕 R216 — 진행 중이면 그 단계의 진행 중 상세(K241 · 사실 = 상태 하나).
   final bool inPhase = again
       ? step.state != StepState.failed
-      : step.state == StepState.inProgress;
+      : !back && step.state == StepState.inProgress;
   final _Phase? phase = inPhase ? s.inProgressPhase : null;
   final String? settledHow = again
       ? (phase == null ? s.settledHowText : phase.settledHowText)

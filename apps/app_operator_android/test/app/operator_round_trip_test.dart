@@ -17,6 +17,8 @@ import 'package:app_operator_android/platform/bootstrap.dart'
     show operatorRoundTrip;
 import 'package:app_operator_android/secret/supabase_login_field.dart'
     show SupabaseLoginPanel;
+import 'package:app_operator_android/secret/supabase_reconnect.dart'
+    show SupabaseReconnectAsk;
 import 'package:app_operator_android/secret/supabase_sql_field.dart'
     show SupabaseSqlField;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
@@ -51,18 +53,20 @@ void main() {
   });
   tearDown(() => files.close());
 
-  OperatorRuntime rt({bool withTrip = true}) => OperatorRuntime(
-    files: files,
-    clock: clock,
-    deviceId: 'dev-me',
-    onboardingProbe: () async => probe,
-    supabaseRoundTrip: withTrip
-        ? () {
-            trips++;
-            return trip();
-          }
-        : null,
-  );
+  OperatorRuntime rt({bool withTrip = true, SupabaseFirstClaim? claim}) =>
+      OperatorRuntime(
+        files: files,
+        clock: clock,
+        deviceId: 'dev-me',
+        firstClaim: claim,
+        onboardingProbe: () async => probe,
+        supabaseRoundTrip: withTrip
+            ? () {
+                trips++;
+                return trip();
+              }
+            : null,
+      );
 
   SqliteOnboardingProgressStore progress() =>
       SqliteOnboardingProgressStore(files.sim, clock: clock);
@@ -362,7 +366,7 @@ void main() {
     test('🔴 왕복이 있으면 로그인 칸 위에 SQL 전문 칸 · 없으면 로그인 칸만', () {
       expect(
         kinds(operatorSlotBuilder(rt())(OnboardingSlotIds.supabaseLogin)),
-        <Type>[SupabaseSqlField, SupabaseLoginPanel],
+        <Type>[SupabaseSqlField, SupabaseLoginPanel, SupabaseReconnectAsk],
       );
       expect(
         kinds(
@@ -370,7 +374,7 @@ void main() {
             OnboardingSlotIds.supabaseLogin,
           ),
         ),
-        <Type>[SupabaseLoginPanel],
+        <Type>[SupabaseLoginPanel, SupabaseReconnectAsk],
       );
     });
 
@@ -381,8 +385,80 @@ void main() {
             OnboardingSlotIds.supabaseLogin,
           ),
         ),
-        <Type>[SupabaseLoginPanel],
+        <Type>[SupabaseLoginPanel, SupabaseReconnectAsk],
       );
+    });
+
+    // 🆕 R505(미결 781) — 끝난 단계에 빈 로그인 칸이 서면 덜 끝난 것처럼 보인다.
+    test('🔴 처음 설정 중 o_07 이 끝났으면 «다시 넣기»만 · R-01 은 로그인 칸 그대로', () {
+      final OperatorRuntime r = rt();
+      SqliteOnboardingProgressStore(
+        r.files.sim,
+        clock: r.clock,
+      ).record('o_07', StepState.verified);
+      expect(
+        kinds(operatorSlotBuilder(r)(OnboardingSlotIds.supabaseLogin)),
+        <Type>[SupabaseReconnectAsk],
+      );
+      expect(
+        kinds(
+          operatorSlotBuilder(r, bootstrapSql: false)(
+            OnboardingSlotIds.supabaseLogin,
+          ),
+        ),
+        <Type>[SupabaseLoginPanel, SupabaseReconnectAsk],
+      );
+    });
+
+    // 🆕 R505 — 복구 코드는 그 프로젝트에 등록된다: 바꾸면 새 프로젝트에는 운영 권한도 복구 코드도 없다.
+    test('🔴 복구 코드를 등록한 뒤 = «다시 넣기» 없음(마무리 화면까지 갔다 돌아온 사람)', () async {
+      final MemorySecretVault vault = MemorySecretVault();
+      final SupabaseFirstClaim claim = SupabaseFirstClaim(
+        SupabaseLeaseRpc(
+          MockClient((_) async => http.Response('', 500)),
+          vault,
+          SupabaseAuth(
+            MockClient((_) async => http.Response('', 500)),
+            vault,
+            clock: clock,
+            deviceId: 'dev-me',
+          ),
+        ),
+        files.sim,
+        deviceId: 'dev-me',
+        clock: clock,
+      );
+      final OperatorRuntime r = rt(claim: claim);
+      pick();
+      progress().record('o_07', StepState.verified);
+      expect(
+        kinds(operatorSlotBuilder(r)(OnboardingSlotIds.supabaseLogin)),
+        <Type>[SupabaseReconnectAsk],
+        reason: '등록 전 = 바꿀 수 있다',
+      );
+      SqliteRecoveryCardStore(files.sim, clock: clock)
+        ..append(
+          commandId: 'c-1',
+          state: RecoveryCardState.pending,
+          hash: 'a' * 64,
+        )
+        ..append(
+          commandId: 'c-2',
+          state: RecoveryCardState.claimed,
+          hash: 'a' * 64,
+          epoch: 1,
+        );
+      expect(
+        kinds(operatorSlotBuilder(r)(OnboardingSlotIds.supabaseLogin)),
+        <Type>[SizedBox],
+      );
+      // 눌러 둔 채 마무리까지 갔다 와도 주소 칸이 서지 않는다.
+      r.secrets.supabaseReconnect.value = true;
+      final OnboardingStepDetailVm vm = await OperatorOnboardingRepository(r)
+          .watchStep('o_07')
+          .first;
+      expect(vm.secretSlotId, OnboardingSlotIds.supabaseLogin);
+      expect(vm.verify, isNull);
     });
 
     test('SQL 칸의 전문 = 완성 판 · 저장소 파일과 같은 판', () {
