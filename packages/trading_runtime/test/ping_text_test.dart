@@ -56,6 +56,16 @@ void main() {
     expect(PingText.firstPing, isNot(contains('마쳤')));
   });
 
+  test('🆕 R496(미결 746) — 키를 바꾼 뒤 첫 신호 메모 = 보낸 때 + «실행됐다는 뜻이 아니다»', () {
+    expect(
+      newKeyPingNote(DateTime.utc(2027, 3, 2, 0, 30)),
+      '[3월 2일 09:30] ${PingText.newKeyPing}',
+    );
+    expect(PingText.newKeyPing, contains('키'));
+    expect(PingText.newKeyPing, isNot(contains('마쳤')));
+    expect(PingText.newKeyPing, isNot(contains('실전으로 옮긴')));
+  });
+
   test('실패 메모 = 한 문장 + 줄 바꿔 이유', () {
     expect(
       pingFailureText(PingText.failed, StateError('시세를 받지 못했습니다.')),

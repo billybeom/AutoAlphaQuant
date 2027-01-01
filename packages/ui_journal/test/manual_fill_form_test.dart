@@ -811,6 +811,76 @@ void main() {
     expect(find.text(JournalLabels.retry), findsNothing);
   });
 
+  // 🆕 R501(01 §8 미결 771) — 되묻기에 한 «맞다»는 그때 적은 값의 것이다: 칸을 고치면 접수 글 · 되묻기 버튼 · 확인이 함께 사라진다.
+  testWidgets('A3-18 edit after a rejection drops the answer and the button', (
+    WidgetTester tester,
+  ) async {
+    final RecordingDraftStore store = RecordingDraftStore(
+      seed: <DraftRecord>[drafts.rows[0]],
+    );
+    final FakeAdviceFormRepository repo = FakeAdviceFormRepository(
+      item: (int call) => Future<AdviceItem?>.value(ad0002),
+      spec: (int call) => Stream<ManualFillFormSpec>.value(spec),
+    );
+    final StreamController<CommandReceipt> late_ =
+        StreamController<CommandReceipt>.broadcast(sync: true);
+    addTearDown(late_.close);
+    final FakeManualFillCommandApi cmd = FakeManualFillCommandApi(
+      record: (int call) => Future<CommandReceipt>.value(rejectedPrice),
+      watch: (int call) => late_.stream,
+    );
+    await pumpManualFill(
+      tester,
+      overrides: manualFillOverrides(repo: repo, cmd: cmd, store: store),
+      adviceId: ad0002.adviceId,
+    );
+    Future<void> press(Key k) async {
+      await tester.ensureVisible(find.byKey(k));
+      await tester.tap(find.byKey(k));
+      await tester.pump();
+    }
+
+    void answered(Matcher m) {
+      expect(find.byKey(const Key('a3-receipt')), m);
+      expect(find.byKey(const Key('a3-retry')), m);
+    }
+
+    await press(const Key('a3-submit'));
+    answered(findsOneWidget);
+    await press(const Key('a3-retry'));
+    answered(findsOneWidget);
+    expect(cmd.recorded.last.retryCodes, <String>[rejectedPrice.retryCode!]);
+    expect(store.saved.last.lastCommandId, rejectedPrice.commandId);
+
+    // 칸을 누르기만 한 것(글자 그대로)은 고친 것이 아니다.
+    await press(const Key('a3-quantity'));
+    answered(findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('a3-quantity')), '77');
+    await tester.pump();
+    answered(findsNothing);
+    // 다시 열어도 앞 접수 글이 되살아나지 않는다.
+    expect(store.saved.last.manualFill?.quantityText, '77');
+    expect(store.saved.last.lastCommandId, isNull);
+    // 앞 명령의 늦은 소식도 고친 칸에 붙지 않는다.
+    late_.add(rejectedPrice);
+    await tester.pump();
+    answered(findsNothing);
+
+    await press(const Key('a3-submit'));
+    expect(cmd.recorded.last.input.quantityText, '77');
+    expect(cmd.recorded.last.retryCodes, <String>[]);
+    answered(findsOneWidget);
+
+    // 고르는 칸도 같다.
+    final int other = spec.tradeDateOptions.indexWhere(
+      (TradeDateOption o) => o.date != cmd.recorded.last.input.tradeDate,
+    );
+    await press(ValueKey<String>('a3-date-$other'));
+    answered(findsNothing);
+    expect(store.saved.last.lastCommandId, isNull);
+  });
+
   testWidgets('A3-07 draft restored into inputs and chips', (
     WidgetTester tester,
   ) async {

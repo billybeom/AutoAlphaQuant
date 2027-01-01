@@ -16,7 +16,13 @@ import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisRestClient;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
-    show SqliteOnboardingProgressStore, SupabaseAuth, SupabaseSecretIds;
+    show
+        RecoveryCardState,
+        SqliteOnboardingProgressStore,
+        SqliteRecoveryCardStore,
+        SupabaseAuth,
+        SupabaseSecretIds,
+        kSupabaseOtherAccount;
 import 'package:domain_contracts/domain_contracts.dart'
     show ActionResult, SettingsActionId, StepState, UiLevel;
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +75,9 @@ http.Response _settings(Object? disableSignup) => http.Response(
 
 bool _isSettings(http.Request r) => r.url.path == '/auth/v1/settings';
 
+/// 🆕 R496 — 이 폰의 등록 행 읽기.
+bool _isDevice(http.Request r) => r.url.path == '/rest/v1/app_device';
+
 void main() {
   tearDownAll(deleteTempDirs);
 
@@ -106,6 +115,7 @@ void main() {
       }),
       vault,
       clock: FakeClock(DateTime.utc(2026, 12, 8)),
+      deviceId: 'dev-1',
     );
     acts = OperatorSettingsActions(
       secrets: handoff,
@@ -119,6 +129,7 @@ void main() {
       sim: files.sim,
       supabaseAuth: auth,
       settled: () => settled,
+      ledger: () => files.sim,
     );
   });
   tearDown(() => files.close());
@@ -436,6 +447,139 @@ void main() {
         ));
       });
     }
+  });
+
+  // 🆕 R496(01 §8 미결 750) — 로그인은 되지만 이 폰을 등록한 계정이 아니면 다음 깨어남부터 주문이 모두 멈춘다.
+  group('🆕 미결 750(R496) — 다시 로그인한 계정이 이 폰을 등록한 계정인가', () {
+    void claimed({RecoveryCardState state = RecoveryCardState.claimed}) =>
+        SqliteRecoveryCardStore(
+          files.sim,
+          clock: FakeClock(DateTime.utc(2026, 12, 1)),
+        ).append(
+          commandId: 'CLAIM-${state.wire}',
+          state: state,
+          hash: 'sha256:${'a' * 32}:${'b' * 64}',
+          epoch: state == RecoveryCardState.claimed ? 1 : null,
+        );
+
+    /// [rows] = 로그인한 계정으로 읽은 이 폰의 등록 행(수 = HTTP 상태 · null = 끊김).
+    void server(Object? rows) => respond = (http.Request r) async {
+      if (_isDevice(r)) {
+        if (rows == null) throw http.ClientException('끊김');
+        return rows is int
+            ? http.Response('{}', rows)
+            : http.Response(rows as String, 200);
+      }
+      return _isSettings(r) ? _settings(true) : _tokens();
+    };
+
+    ({StepState state, DateTime at}) last() {
+      final r = SqliteOnboardingProgressStore(
+        files.sim,
+        clock: FakeClock(DateTime.utc(2026, 12, 8)),
+      ).lastRecord('o_07')!;
+      return (state: r.state, at: r.updatedAtUtc.toUtc());
+    }
+
+    setUp(() {
+      settled = true;
+      SqliteOnboardingProgressStore(
+        files.sim,
+        clock: FakeClock(DateTime.utc(2026, 12, 1)),
+      ).record('o_07', StepState.verified);
+    });
+
+    test('🔴 등록한 계정 = 로그인 → 이 폰의 행 읽기 → 가입 확인 → 통과(리스 RPC 0)', () async {
+      claimed();
+      server('[{"device_id":"dev-1"}]');
+      expect((await run()).level, UiLevel.ok);
+      expect(
+        requests.map((http.Request r) => '${r.method} ${r.url.path}'),
+        <String>[
+          'POST /auth/v1/token',
+          'GET /rest/v1/app_device',
+          'GET /auth/v1/settings',
+        ],
+      );
+      expect(vault.peek('supabase.refresh_token'), isNotNull);
+      expect(last().at, DateTime.utc(2026, 12, 8));
+    });
+
+    test('🔴 다른 계정 = 그렇게 말한다 · 로그인을 저장하지 않는다 · «확인됨»을 새로 적지 않는다', () async {
+      claimed();
+      server('[]');
+      final ActionResult r = await run();
+      expect(
+        (r.level, r.reasonCode, r.headline),
+        (
+          UiLevel.blocked,
+          'LEASE_DEVICE_NOT_ELIGIBLE',
+          kSupabaseOtherAccount.headline,
+        ),
+      );
+      expect(vault.peek('supabase.refresh_token'), isNull);
+      expect(auth.userId, isNull);
+      expect(draft.cleared, 1, reason: '비밀번호는 남기지 않는다');
+      // 🔴 FAILED 로 내리면 화면이 주소 · 공개 키 칸으로 바뀐다 — 연결 값은 맞다.
+      expect(last(), (
+        state: StepState.verified,
+        at: DateTime.utc(2026, 12, 1),
+      ));
+    });
+
+    for (final (String name, Object? rows, String code)
+        in <(String, Object?, String)>[
+          ('망 끊김', null, 'SUPABASE_NETWORK'),
+          ('서버 장애', 503, 'SUPABASE_SERVER_ERROR'),
+          ('거절', 401, 'SUPABASE_UNAUTHORIZED'),
+        ]) {
+      test('🔴 $name = 모른다고 말한다(«다른 계정» 0) · 진척 그대로', () async {
+        claimed();
+        server(rows);
+        final ActionResult r = await run();
+        expect(
+          (r.level, r.reasonCode, r.retryable),
+          (UiLevel.watch, code, true),
+        );
+        expect(r.headline, isNot(kSupabaseOtherAccount.headline));
+        expect(vault.peek('supabase.refresh_token'), isNull);
+        expect(last(), (
+          state: StepState.verified,
+          at: DateTime.utc(2026, 12, 1),
+        ));
+      });
+    }
+
+    test('🔴 처음 설정 중 = 묻지 않는다(아직 등록 전)', () async {
+      settled = false;
+      claimed();
+      server('[]');
+      expect((await run()).level, UiLevel.ok);
+      expect(requests.where(_isDevice), isEmpty);
+    });
+
+    for (final RecoveryCardState? s in <RecoveryCardState?>[
+      null,
+      RecoveryCardState.pending,
+      RecoveryCardState.rejected,
+    ]) {
+      test('🔴 이 폰이 운영 권한을 얻은 적 없음(${s?.name ?? '기록 0'}) = 막지 않는다', () async {
+        if (s != null) claimed(state: s);
+        server('[]');
+        expect((await run()).level, UiLevel.ok);
+        expect(requests.where(_isDevice), isEmpty);
+        expect(vault.peek('supabase.refresh_token'), isNotNull);
+      });
+    }
+
+    test('🔴 실전 · 넘겨받은 폰 = 장부의 운영 권한 세대로 안다(첫 클레임 기록이 없어도 묻는다)', () async {
+      files.sim.execute(
+        'INSERT INTO sync_state (target, status, operator_epoch, updated_at) '
+        "VALUES ('SUPABASE', 'OK', 3, '2026-12-01T00:00:00.000Z')",
+      );
+      server('[]');
+      expect((await run()).reasonCode, 'LEASE_DEVICE_NOT_ELIGIBLE');
+    });
   });
 
   test('args 더 = ArgumentError · Auth 없음 = 구현 없음', () async {

@@ -83,7 +83,8 @@ export 'src/jobs/operations_jobs.dart'
         operationsScheduleTextOf,
         operationsWhenText;
 // 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 신호의 메모(다른 신호 메모는 잡 규약 안에서만 쓴다).
-export 'src/jobs/ping_text.dart' show firstPingNote;
+// 🆕 R496(미결 746) — 감시 키를 바꾼 뒤 새 체크를 켜는 첫 신호의 메모(같은 꼴).
+export 'src/jobs/ping_text.dart' show firstPingNote, newKeyPingNote;
 export 'src/jobs/watchdog_board.dart'
     show
         RemoteAuditFinding,

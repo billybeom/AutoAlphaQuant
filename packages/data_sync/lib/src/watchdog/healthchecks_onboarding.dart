@@ -11,12 +11,16 @@
 // 🔴 o_09 보내기 = 연동 0 이면 보내지 않는다(`NOTIFY_CHANNEL_NONE`) → 시험 체크 · 잡 체크를 다시 `ensure`(연동 `*` 다시 붙임 —
 //    o_10 뒤에 붙인 연동도 잡 체크에 붙는다 · 시험이 증명한 길 = 잡 경보의 길) → 시험 체크에 `/fail` 1회(멈춘 체크는 핑으로 깨어난다).
 // 🔴 o_09 받음 확인 = 시험 체크에 성공 핑(경보를 거둔다) → 다시 멈춤 · «보낸 적 없음» 판정은 진척을 쥔 부르는 쪽(K452).
+// 🆕 R496(미결 746) — 처음 설정이 끝난 폰의 키 바꾸기 = 같은 o_10 흐름 + ⓐ 알림 채널이 없으면 바꾸지 않는다(만들기 · 저장 0)
+//    ⓑ 저장한 뒤 한 번도 신호를 못 받은 체크만 성공 신호로 켠다([HealthchecksOnboarding.startNewChecks]).
 // 🔴 키 · 핑 주소 · 체크 uuid 값은 어떤 글자 · 결과에도 싣지 않는다(K456).
 
 import 'package:core_engine/core_engine.dart'
     show
         PauseReason,
         PingStatus,
+        RemoteCheck,
+        RemoteCheckStatus,
         SecretId,
         SecretVault,
         SecretVaultError,
@@ -60,6 +64,14 @@ enum HealthchecksOnboardingStep {
 abstract final class HealthchecksOnboardingText {
   /// o_10 통과.
   static const String connected = '키를 확인하고 감시 체크를 만들었습니다. 첫 신호를 보냈습니다.';
+
+  /// 🆕 R496(미결 746) — 처음 설정이 끝난 폰에서 키를 바꿈.
+  static const String rekeyed =
+      '새 키를 확인하고 저장했습니다. 이제 새 키로 감시 신호를 보냅니다. 연결 화면에는 몇 분 뒤에 반영됩니다.';
+
+  /// 🆕 R496 — 새 키의 프로젝트에 알림 채널이 없음(바꾸지 않았다).
+  static const String rekeyChannelNone =
+      '이 프로젝트에 붙인 알림 채널이 없어 키를 바꾸지 않았습니다. Integrations 화면에서 이메일과 텔레그램을 붙인 뒤 다시 확인하세요.';
 
   /// o_09 보냄(진행 중).
   static const String notifySent = '시험 알림을 보냈습니다. 받았으면 받음 확인을 누르세요.';
@@ -167,6 +179,22 @@ const HealthchecksOnboardingOutcome kHealthchecksConnected = (
   level: UiLevel.ok,
   headline: HealthchecksOnboardingText.connected,
   reasonCode: null,
+  retryable: false,
+);
+
+/// 🆕 R496(미결 746) — 처음 설정이 끝난 폰에서 키를 바꿈(체크는 이미 있을 수 있다 = «만들었습니다»라고 하지 않는다).
+const HealthchecksOnboardingOutcome kHealthchecksRekeyed = (
+  level: UiLevel.ok,
+  headline: HealthchecksOnboardingText.rekeyed,
+  reasonCode: null,
+  retryable: false,
+);
+
+/// 🆕 R496 — 키를 바꾸려는 프로젝트에 알림 채널이 없음(체크 만들기 · 저장 0) — 그대로 바꾸면 작업이 멈춰도 알림이 갈 곳이 없다.
+const HealthchecksOnboardingOutcome kHealthchecksRekeyChannelNone = (
+  level: UiLevel.blocked,
+  headline: HealthchecksOnboardingText.rekeyChannelNone,
+  reasonCode: NotifyTestResultCodes.channelNone,
   retryable: false,
 );
 
@@ -345,12 +373,15 @@ class HealthchecksOnboarding {
   );
 
   /// o_10 연결 확인 — 통과 = [kHealthchecksConnected](🔴 저장 = 부르는 쪽이 이 뒤에만 [storeHealthchecksKeys]).
-  /// [testCheck] = 온보딩 시험 체크 · [checks] = 고른 방식 축의 모의 잡 체크.
+  /// [testCheck] = 온보딩 시험 체크 · [checks] = 지금 축의 잡 체크.
+  /// 🆕 R496 [needChannel] = 키 바꾸기 — 그 프로젝트에 알림 채널이 하나도 없으면 [kHealthchecksRekeyChannelNone](체크 만들기 0). 처음
+  /// 설정은 묻지 않는다(채널은 다음 단계 o_09 가 본다).
   Future<HealthchecksOnboardingOutcome> connect({
     required String? apiKey,
     required String? pingKey,
     required WatchdogCheckSpec testCheck,
     required List<WatchdogCheckSpec> checks,
+    bool needChannel = false,
   }) async {
     final String? input = healthchecksInputProblem(
       apiKey: apiKey,
@@ -372,6 +403,9 @@ class HealthchecksOnboarding {
         ? HealthchecksErrorKind.readOnlyKey
         : k;
     try {
+      if (needChannel && await c.channelCount() == 0) {
+        return kHealthchecksRekeyChannelNone;
+      }
       await c.ensure(testCheck);
       for (final WatchdogCheckSpec spec in checks) {
         await c.ensure(spec);
@@ -400,6 +434,30 @@ class HealthchecksOnboarding {
       return healthchecksFailureOutcome(writeKind(e.kind), s);
     }
     return kHealthchecksConnected;
+  }
+
+  /// 🆕 R496(01 §8 미결 746) — 새 키를 저장한 뒤(저장된 키로), [slugs] 가운데 아직 한 번도 신호를 못 받은 체크에 성공 신호를 한 번씩
+  /// 보내 켠다. 그런 체크는 바깥이 알리지 않아, 다른 프로젝트로 옮긴 뒤 작업이 한 번도 못 돌면 아무도 모른다(미결 663 과 같은 틈).
+  ///
+  /// 🔴 이미 신호를 받아 온 체크(정상 · 늦음 · 끊김)와 멈춘 체크에는 보내지 않는다 — 끊김을 «정상»으로 덮거나 멈춘 것을 깨우지 않는다.
+  /// 🔴 던지지 않는다 · 첫 실패에서 그친다 — 못 켠 체크는 제 작업이 처음 돌 때 켜진다(키는 이미 저장됐다).
+  Future<void> startNewChecks(
+    Iterable<String> slugs, {
+    required String note,
+  }) async {
+    final HealthchecksClient c = _client(_vault);
+    try {
+      final Set<String> fresh = <String>{
+        for (final RemoteCheck r in await c.checks())
+          if (r.status == RemoteCheckStatus.fresh && !r.started) r.slug,
+      };
+      for (final String slug in slugs) {
+        if (!fresh.contains(slug)) continue;
+        await c.ping(slug, PingStatus.success, note: note);
+      }
+    } on Object {
+      // 켜지 못함 = 키 바꾸기는 그대로 끝났다.
+    }
   }
 
   /// o_09 시험 알림 보내기 — 연동 0 = [kNotifyChannelNone](보내지 않음) · 통과 = [kNotifyTestSent](부르는 쪽 = 진행 중).

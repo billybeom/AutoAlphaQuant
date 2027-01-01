@@ -161,6 +161,20 @@ void main() {
       );
     });
 
+    test('🔴 R501(미결 770) 투자 안내 모의 = 창구가 다 있어도 실전 전환 요청 버튼 · 고지 부재', () async {
+      writeSimMode(files.sim, clock);
+      final OperatorRuntime rt = runtime(bio: (_) async => BiometricOutcome.ok);
+      rt.view.value = viewOf(files.sim, op: OperatingMode.advisory);
+      final OperationsVm vm = await OperatorSettingsRepository(
+        rt,
+        hasBody: wizardOnly,
+        canAct: true,
+      ).operations();
+      expect(vm.operatingMode.current, OperatingMode.advisory);
+      expect(vm.mode.switchActions, isEmpty);
+      expect(vm.mode.switchNoticeText, isNull);
+    });
+
     test(
       '🔴 실전 관찰 = 관찰 판정(실전 파일 · 관찰 설정) · 칩 승격 줄 = S01 과 같은 값 · 아직 불가 = 승격 버튼 0',
       () async {

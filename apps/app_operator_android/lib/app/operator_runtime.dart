@@ -79,7 +79,8 @@ import '../engine/fgs_status_source.dart' show UnknownTrustedClock;
 import '../engine/lease_wiring.dart' show LeaseRemoteOf;
 import '../engine/ledger_files.dart';
 import '../engine/operator_engine.dart' show EngineWakeReport;
-import '../platform/android_ops.dart' show QrScanResult;
+import '../platform/android_ops.dart'
+    show PermissionRequestOutcome, QrScanResult;
 import '../secret/secret_handoff.dart' show ClipboardJanitor, SecretHandoff;
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_onboarding.dart' show OnboardingProbe;
@@ -111,6 +112,8 @@ class OperatorRuntime {
     this.vault,
     this.kisHttp,
     this.onboardingProbe,
+    this.askNotifications,
+    this.foreground,
     this.deviceProbe,
     this.deviceId,
     this.humanDecision,
@@ -208,6 +211,13 @@ class OperatorRuntime {
 
   /// 🆕 E11p4b(R125) — 온보딩 실측(알림 권한 · 배터리 예외 · 없음 = 진척 행만).
   final Future<OnboardingProbe?> Function()? onboardingProbe;
+
+  /// 🆕 R501(01 §8 미결 769) — 알림 권한을 묻는다(시스템 화면을 띄운 결과 · 허용 여부는 [onboardingProbe] 로 다시 잰다 · 없음 = 묻지 않는다).
+  final Future<PermissionRequestOutcome> Function()? askNotifications;
+
+  /// 🆕 R501 — 앱이 앞으로 올 때마다 부른다(돌려주는 것 = 그만 듣기) · 시스템 화면에서 돌아오면 [onboardingProbe] 를 바로 다시 잰다 ·
+  /// 없음 = 주기(1분)만.
+  final void Function() Function(void Function() onFront)? foreground;
 
   /// 🆕 E11p3d-5g(R142) — 이 기기 id(백업 제외 자리 · `AndroidOps.deviceId` · 없음 = 못 얻음 · 플랫폼 밖).
   /// 🔴 X1 «이 기기» 판정 재료 — 엔진 기동 입력(`BootInputs.deviceId`)은 엔진 E16t2b 가 넣는다.

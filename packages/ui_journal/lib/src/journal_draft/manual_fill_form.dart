@@ -120,6 +120,7 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
 
   void _persist() {
     if (!_restoreDone || _applyingRestore) return;
+    if (_input() != _lastPersisted?.manualFill) _dropAnswer();
     final DraftRecord record = DraftRecord(
       key: _draftKey,
       manualFill: _input(),
@@ -128,6 +129,19 @@ class _ManualFillFormState extends ConsumerState<ManualFillForm> {
     if (record == _lastPersisted) return;
     _lastPersisted = record;
     _port((DraftStore s) => s.save(record));
+  }
+
+  /// 🆕 R501(01 §8 미결 771) — 칸을 고쳤다: 앞 접수 글 · 되묻기 버튼 · 이미 한 확인은 고치기 전 값의 것이다(확인이 고친 값에 옮겨
+  /// 붙거나, 다시 열었을 때 앞 거부가 되살아나지 않게).
+  void _dropAnswer() {
+    if (_commandId == null && _receipt == null && _retryCodes.isEmpty) return;
+    unawaited(_cmdSub?.cancel() ?? Future<void>.value());
+    setState(() {
+      _cmdSub = null;
+      _commandId = null;
+      _receipt = null;
+      _retryCodes = <String>[];
+    });
   }
 
   Future<void> _restore() async {

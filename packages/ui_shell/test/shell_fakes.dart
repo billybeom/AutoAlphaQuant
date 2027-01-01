@@ -637,10 +637,19 @@ List<Override> watchdogOverrides({
   required FakeShellWatchdogRepository ops,
   required RecordingLinkOpener opener,
   required Clock clock,
+  // 🆕 R496 — 키를 새로 넣는 화면을 쥔 앱인가(운영 폰) · 기본 = 조회 전용.
+  bool rekey = false,
+  ShellPlatform platform = ShellPlatform.androidOperator,
 }) => <Override>[
   shellOpsStatusRepositoryProvider.overrideWithValue(ops),
   shellLinkOpenerProvider.overrideWithValue(opener),
   shellClockProvider.overrideWithValue(clock),
+  shellPlatformProvider.overrideWithValue(platform),
+  shellRouteBodiesProvider.overrideWithValue(
+    ShellRouteBodies(<String, ShellBodyBuilder>{
+      if (rekey) AppRoutes.onboardingStep: (_) => const SizedBox.shrink(),
+    }),
+  ),
 ];
 
 Future<void> pumpWatchdogBoard(

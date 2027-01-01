@@ -284,6 +284,33 @@ void main() {
     },
   );
 
+  test(
+    '🔴 R501(미결 771) 안내보다 많이 적으면 되묻는다 — 그때까지 체결 · 보유 0행 · «맞다»고 다시 내면 적은 대로 선다',
+    () async {
+      final String id = await issue();
+      final CommandReceipt r = record(id, quantity: '20');
+      expect(
+        (r.state, r.rejectReasonCode, r.retryCode),
+        (
+          CommandState.rejected,
+          AdviceRejectCodes.inputInvalid,
+          AdviceRetryCodes.duplicateAck,
+        ),
+      );
+      expect((count('executions'), count('positions')), (0, 0));
+      expect(status(id), 'OPEN');
+      expect(
+        record(
+          id,
+          quantity: '20',
+          retry: <String>[AdviceRetryCodes.duplicateAck],
+        ).state,
+        CommandState.executed,
+      );
+      expect((status(id), held()), ('FILLED', 20));
+    },
+  );
+
   test('🔴 새 안내가 같은 자리의 열린 안내를 대신한다 · 앞 것에는 못 적고, 어제 산 것은 새 안내에 적는다', () async {
     final String old = await issue();
     clock.at = _kst(1, 5, 9, 11);

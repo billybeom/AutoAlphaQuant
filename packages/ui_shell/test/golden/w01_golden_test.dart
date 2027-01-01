@@ -1,4 +1,4 @@
-// test/golden/w01_golden_test.dart — W-01 워치독 상태 골든 (3 names x light/dark = 6 PNG).
+// test/golden/w01_golden_test.dart — W-01 워치독 상태 골든 (4 names x light/dark = 8 PNG).
 //
 // 🔴 --update-goldens targets this file only:
 //      flutter test --update-goldens test/golden/w01_golden_test.dart
@@ -19,12 +19,16 @@ class _Flow {
     required this.fixture,
     required this.bottom,
     required this.steps,
+    this.rekey = false,
   });
 
   final String name;
   final WatchdogBoardVm fixture;
   final Key bottom;
   final Future<void> Function(WidgetTester tester) steps;
+
+  /// 🆕 R496 — 키를 새로 넣는 화면을 쥔 앱(운영 폰) = «키 바꾸기» 버튼이 보인다.
+  final bool rekey;
 }
 
 void main() {
@@ -60,6 +64,13 @@ void main() {
       bottom: const Key('w01-limit'),
       steps: (_) async {},
     ),
+    _Flow(
+      name: 'w01_rekey',
+      fixture: paused,
+      bottom: const Key('w01-rekey'),
+      steps: (_) async {},
+      rekey: true,
+    ),
   ];
 
   for (final _Flow flow in flows) {
@@ -80,6 +91,7 @@ void main() {
               ),
               opener: RecordingLinkOpener(),
               clock: FixedClock(kGoldenNowUtc),
+              rekey: flow.rekey,
             ),
             child: app,
           ),
