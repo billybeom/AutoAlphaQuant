@@ -7,7 +7,7 @@
 // 🔴 주소 · 키 값은 어떤 글자에도 싣지 않는다.
 
 import 'package:domain_contracts/domain_contracts.dart'
-    show SupabaseSignupResultCodes, UiLevel;
+    show LeaseRpcResultCodes, SupabaseSignupResultCodes, UiLevel;
 
 import 'supabase_auth.dart';
 import 'supabase_server_time.dart';
@@ -227,6 +227,34 @@ const SupabaseConnectOutcome kSupabaseReloginOk = (
   reasonCode: null,
   retryable: false,
 );
+
+/// 🆕 R496(01 §8 미결 750) — 로그인은 되지만 이 폰을 등록한 계정이 아니다(그 로그인을 쓰지 않았다 · 쓰던 로그인은 그대로).
+/// 사유 코드 = 서버가 그 계정의 운영 권한 요청을 거절할 때 쓰는 글자(새 코드 0).
+const SupabaseConnectOutcome kSupabaseOtherAccount = (
+  level: UiLevel.blocked,
+  headline: '이 폰을 등록한 계정이 아니어서 로그인하지 않았습니다. 처음 설정할 때 쓴 계정으로 다시 로그인하세요.',
+  reasonCode: LeaseRpcResultCodes.deviceNotEligible,
+  retryable: false,
+);
+
+/// 🆕 R496 — 이 폰을 등록한 계정인지 확인하지 못했다([f] = 까닭 · 🔴 «다른 계정»이라고 말하지 않는다 · 그 로그인을 쓰지 않았다).
+SupabaseConnectOutcome supabaseUnconfirmedOutcome(SupabaseAuthFailure f) => (
+  level: UiLevel.watch,
+  headline: '이 폰을 등록한 계정인지 확인하지 못해 로그인을 마치지 않았습니다. 잠시 뒤 다시 로그인하세요.',
+  reasonCode: f.wire,
+  retryable: true,
+);
+
+/// 🆕 R496 — 다시 로그인 한 번 → 결과(🔴 [SupabaseReloginState.ok] 의 마지막 글자 = 공개 가입 확인까지 본 뒤 부르는 쪽이 정한다).
+SupabaseConnectOutcome supabaseReloginStateOutcome(SupabaseRelogin r) =>
+    switch (r.state) {
+      SupabaseReloginState.ok => kSupabaseReloginOk,
+      SupabaseReloginState.signInFailed => supabaseReloginOutcome(r.failure!),
+      SupabaseReloginState.otherAccount => kSupabaseOtherAccount,
+      SupabaseReloginState.unconfirmed => supabaseUnconfirmedOutcome(
+        r.failure!,
+      ),
+    };
 
 /// 이 실패는 연결 값(주소 · 공개 키)부터 다시 넣어야 하나 — 비밀번호 틀림 · 과속 · 망 · 서버 = 아니다(로그인 칸에서 다시 한다).
 bool supabaseConnectionRejected(SupabaseAuthFailure f) =>

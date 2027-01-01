@@ -529,6 +529,83 @@ void main() {
     });
   });
 
+  // 🆕 R496(미결 746) — 처음 설정이 끝난 폰의 키 바꾸기.
+  group('🆕 R496 키 바꾸기', () {
+    Future<HealthchecksOnboardingOutcome> rekey(_Rig rig) => rig.flow.connect(
+      apiKey: _apiKey,
+      pingKey: _pingKey,
+      testCheck: _test,
+      checks: _jobs,
+      needChannel: true,
+    );
+
+    test('🔴 알림 채널 0 = 바꾸지 않는다(체크 만들기 0) · 있으면 예전과 같은 차례', () async {
+      final _Rig none = _Rig(_Hc(channels: 0));
+      final HealthchecksOnboardingOutcome o = await rekey(none);
+      expect(o, kHealthchecksRekeyChannelNone);
+      expect(o.reasonCode, NotifyTestResultCodes.channelNone);
+      expect(none.hc.log, <String>['LIST', 'CHANNELS']);
+      expect(none.hc.checks, isEmpty);
+      final _Rig rig = _Rig(_Hc());
+      expect(await rekey(rig), kHealthchecksConnected);
+      expect(rig.hc.checks[_test.slug]!.status, 'paused');
+      // 처음 설정(묻지 않음)은 그대로다 — 채널은 다음 단계가 본다.
+      final _Rig first = _Rig(_Hc(channels: 0));
+      expect(await first.connect(), kHealthchecksConnected);
+      expect(first.hc.log, isNot(contains('CHANNELS')));
+    });
+
+    test('🔴 처음 신호 = 한 번도 못 받은 체크만 · 끊김 · 멈춤 · 정상은 그대로 · 저장된 키로', () async {
+      final _Rig rig = _Rig(_Hc(), stored: _stored);
+      void put(String slug, String status) => rig.hc.checks[slug] = (
+        uuid: _uuidOf(rig.hc.checks.length),
+        status: status,
+      );
+      put('a-new', 'new');
+      put('b-down', 'down');
+      put('c-paused', 'paused');
+      put('d-up', 'up');
+      put('e-new-not-asked', 'new');
+      await rig.flow.startNewChecks(<String>[
+        'a-new',
+        'b-down',
+        'c-paused',
+        'd-up',
+        'f-absent',
+      ], note: '메모');
+      expect(rig.hc.log, <String>['LIST', 'PING a-new success']);
+      expect(rig.hc.requests.last.body, '메모');
+      expect(rig.hc.checks['b-down']!.status, 'down');
+      expect(rig.hc.checks['c-paused']!.status, 'paused');
+      expect(rig.hc.checks['e-new-not-asked']!.status, 'new');
+    });
+
+    test('🔴 처음 신호 = 던지지 않는다 — 키 없음 · 목록을 못 읽음 · 망 끊김', () async {
+      for (final _Rig rig in <_Rig>[
+        _Rig(_Hc()),
+        _Rig(_Hc(listStatus: 500), stored: _stored),
+        _Rig(_Hc(down: true), stored: _stored),
+      ]) {
+        await rig.flow.startNewChecks(<String>['a'], note: '메모');
+        expect(rig.hc.log.where((String l) => l.startsWith('PING')), isEmpty);
+      }
+    });
+
+    test('등급 · 글자 — 통과는 «만들었습니다»라고 하지 않는다 · 막힘은 할 일을 말한다', () {
+      expect(kHealthchecksRekeyed.level, UiLevel.ok);
+      expect(kHealthchecksRekeyed.reasonCode, isNull);
+      expect(kHealthchecksRekeyed.headline, isNot(contains('만들')));
+      expect(kHealthchecksRekeyChannelNone.level, UiLevel.blocked);
+      expect(kHealthchecksRekeyChannelNone.headline, contains('Integrations'));
+      expect(kHealthchecksRekeyChannelNone.headline, contains('바꾸지 않았습니다'));
+      // 사람이 붙이면 되는 일이라 단계를 «실패»로 적지 않는다.
+      expect(
+        kHealthchecksConnectFailedCodes,
+        isNot(contains(kHealthchecksRekeyChannelNone.reasonCode)),
+      );
+    });
+  });
+
   group('o_09 시험 알림', () {
     Future<_Rig> connected(_Hc hc) async {
       final _Rig rig = _Rig(hc, stored: _stored);

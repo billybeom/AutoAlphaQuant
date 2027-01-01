@@ -54,6 +54,9 @@ abstract final class ShellLabels {
   // 공통
   static const String staleBannerTitle = '오래된 데이터';
 
+  // 🆕 R496(미결 746) — W-01 감시 보드
+  static const String watchdogRekey = 'healthchecks 키 바꾸기';
+
   // 🆕 R484 — 새 값을 못 읽음(H-01 큰 상태 카드 · 홈 탭의 알림 점)
   static const String safetyUnread = '안전 상태를 읽지 못했습니다';
   static const String lastReadPrefix = '마지막으로 읽은 값: ';

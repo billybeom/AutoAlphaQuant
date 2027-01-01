@@ -46,6 +46,10 @@ abstract final class PingText {
   /// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 감시 체크를 켜는 첫 신호(작업이 돈 것이 아니다 — 그렇게 읽히지 않게 적는다).
   static const String firstPing =
       '실전으로 옮긴 직후 감시를 켜려고 보낸 첫 신호입니다. 이 작업은 실전에서 아직 실행되지 않았습니다.';
+
+  /// 🆕 R496(미결 746) — 감시 키를 다른 프로젝트의 것으로 바꾼 뒤, 새로 만든 체크를 켜는 첫 신호(작업이 돈 것이 아니다).
+  static const String newKeyPing =
+      '감시 키를 바꾼 뒤 새 체크를 켜려고 보낸 첫 신호입니다. 이 작업이 실행됐다는 뜻은 아닙니다.';
 }
 
 final RegExp _hangul = RegExp('[가-힣]');
@@ -85,3 +89,7 @@ String pingStamped(DateTime startUtc, String text) {
 /// 🆕 R457(미결 663 ㉮) — 실전 확정 직후 첫 신호의 메모([sentUtc] = 보낸 때 · 다른 메모와 같은 꼴).
 String firstPingNote(DateTime sentUtc) =>
     pingStamped(sentUtc, PingText.firstPing);
+
+/// 🆕 R496(미결 746) — 감시 키를 바꾼 뒤 새 체크를 켜는 첫 신호의 메모([sentUtc] = 보낸 때).
+String newKeyPingNote(DateTime sentUtc) =>
+    pingStamped(sentUtc, PingText.newKeyPing);

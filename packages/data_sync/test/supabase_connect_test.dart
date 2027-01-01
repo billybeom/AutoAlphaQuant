@@ -367,6 +367,60 @@ void main() {
       );
     }
 
+    // 🆕 R496(미결 750) — 다른 계정 · 모름.
+    test('🔴 다른 계정 = 막힘 · 처음 계정으로 하라고 말한다 · 로그인했다고 하지 않는다', () {
+      final SupabaseConnectOutcome o = supabaseReloginStateOutcome((
+        state: SupabaseReloginState.otherAccount,
+        failure: null,
+      ));
+      expect(o, kSupabaseOtherAccount);
+      expect(
+        (o.level, o.reasonCode, o.retryable),
+        (UiLevel.blocked, 'LEASE_DEVICE_NOT_ELIGIBLE', false),
+      );
+      expect(o.headline, contains('이 폰을 등록한 계정이 아'));
+      expect(o.headline, contains('처음 설정할 때 쓴 계정'));
+      expect(o.headline, isNot(contains('로그인했습니다')));
+    });
+
+    for (final SupabaseAuthFailure f in <SupabaseAuthFailure>[
+      SupabaseAuthFailure.network,
+      SupabaseAuthFailure.server,
+      SupabaseAuthFailure.rateLimited,
+      SupabaseAuthFailure.unauthorized,
+      SupabaseAuthFailure.badResponse,
+    ]) {
+      test('🔴 확인 못 함(${f.name}) = 모른다고 말한다 · «다른 계정» 0 · 다시 할 수 있다', () {
+        final SupabaseConnectOutcome o = supabaseReloginStateOutcome((
+          state: SupabaseReloginState.unconfirmed,
+          failure: f,
+        ));
+        expect(
+          (o.level, o.reasonCode, o.retryable),
+          (UiLevel.watch, f.wire, true),
+        );
+        expect(o.headline, contains('확인하지 못'));
+        expect(o.headline, isNot(contains('계정이 아')));
+      });
+    }
+
+    test('통과 · 로그인 실패 = 지금까지와 같은 글자', () {
+      expect(
+        supabaseReloginStateOutcome((
+          state: SupabaseReloginState.ok,
+          failure: null,
+        )),
+        kSupabaseReloginOk,
+      );
+      expect(
+        supabaseReloginStateOutcome((
+          state: SupabaseReloginState.signInFailed,
+          failure: SupabaseAuthFailure.invalidCredentials,
+        )),
+        supabaseReloginOutcome(SupabaseAuthFailure.invalidCredentials),
+      );
+    });
+
     test('연결 값을 다시 넣어야 하는 실패 = 셋뿐(비밀번호 틀림 · 망은 로그인 칸 그대로)', () {
       expect(
         SupabaseAuthFailure.values.where(supabaseConnectionRejected).toSet(),
