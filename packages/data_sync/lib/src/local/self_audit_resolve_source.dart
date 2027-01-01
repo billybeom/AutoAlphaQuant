@@ -36,6 +36,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart' show Database, ResultSet, Row;
 
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'advice_sql.dart' show fullyRecordedSql;
 import 'ledger_read_model.dart' show storedLedgerDiffs;
 import 'self_report_source.dart'
     show ZeroErrorAudit, latestZeroErrorAuditsIn, latestZeroErrorByAccountIn;
@@ -172,10 +173,10 @@ class SqliteSelfAuditResolveSource {
   Map<String, TradeDate> lastVerifiedByAccount() =>
       _lastVerifiedByAccountIn(_db);
 
-  /// 만료(미이행 · 미기록)로 닫힌 안내 — [today] = 신뢰 시각의 한국 날(마감이 지난 `OPEN` · `PARTIAL` = 만료 파생 · A4).
+  /// 만료(미이행 · 미기록 · 🆕 R506 늦게라도 다 적은 것은 뺀다)로 닫힌 안내 — [today] = 신뢰 시각의 한국 날(마감이 지난 `OPEN` · `PARTIAL` = 만료 파생 · A4).
   List<LapsedAdvice> lapsedAdvices(TradeDate today) => <LapsedAdvice>[
     for (final Row r in _db.select(
-      "SELECT valid_until_date, account_alias FROM advice WHERE kind <> 'NO_ACTION' "
+      "SELECT valid_until_date, account_alias FROM advice a WHERE kind <> 'NO_ACTION' AND NOT ${fullyRecordedSql('a')} "
       "AND COALESCE(close_reason_code, '') <> 'HANDOVER_CLOSED' "
       "AND (status = 'EXPIRED' OR (status IN ('OPEN', 'PARTIAL') AND valid_until_date < ?)) "
       'ORDER BY valid_until_date, advice_id',

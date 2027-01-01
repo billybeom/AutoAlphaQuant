@@ -2,6 +2,8 @@
 //
 // 🔴 안내 행이 없으면(= 자동 매매) 모든 조각이 종전과 글자 그대로 같은 결과를 낸다.
 
+import 'fill_sign_sql.dart' show signedFillSql;
+
 /// 의도 [a] 에 안내가 났나 — 안내 모드의 의도는 `RESERVED` 로 남고 진행은 `advice` 가 말한다(접수 도중 멈춘 것이 아니다).
 String hasAdviceSql(String a) =>
     'EXISTS (SELECT 1 FROM advice av WHERE av.intent_id = $a.intent_id)';
@@ -9,6 +11,11 @@ String hasAdviceSql(String a) =>
 /// 의도 [a] 가 정말 접수 전에 멈췄나(`RESERVED` 이고 안내도 나지 않았다).
 String strandedReservedSql(String a) =>
     "($a.status = 'RESERVED' AND NOT ${hasAdviceSql(a)})";
+
+/// 🆕 R506 — 안내 [a] 에 안내한 수량을 모두 적었나(상태와 따로 — 기한이 지났거나 새 안내로 바뀐 안내에도 늦게 적는다).
+String fullyRecordedSql(String a) =>
+    "((SELECT COALESCE(SUM(${signedFillSql('fr', 'quantity')}), 0) FROM executions fr "
+    'WHERE fr.advice_id = $a.advice_id) >= COALESCE($a.quantity, 1))';
 
 /// 체결 `e` 의 주인 `i` — 브로커(가상) 체결 = 그 주문의 의도 · 안내를 따라 적은 체결 = 그 행이 스스로 말하는 칸.
 ///

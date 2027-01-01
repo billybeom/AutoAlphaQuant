@@ -6,6 +6,7 @@
 // 🔴 만료는 저장값이 아니라 파생이다(`StoredAdvice.effectiveStatus`) — [lapse] 는 뒤따라 적는 정리일 뿐이다.
 
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:core_engine/core_engine.dart'
     show
@@ -26,16 +27,23 @@ import 'package:core_engine/core_engine.dart'
         FillDelta,
         IntentRow,
         OrderIntentDraft,
+        OrderTarget,
         StoredAdvice,
+        adviceCountsUnrecorded,
         adviceDraftOf,
+        advicePlannedShares,
         averagePriceAfterBuy,
         judgeAdviceDefer,
         judgeAdviceFill,
         judgeAdviceSkip,
         kAdviceBatchHeadline,
+        kP0sBuyCostRate,
         killSwitchActive,
         kstDateText,
-        promoteRatio;
+        logicalIdOf,
+        orderTargetFromJson,
+        promoteRatio,
+        sharesDecision;
 import 'package:domain_contracts/domain_contracts.dart'
     show
         AdviceKind,
@@ -60,7 +68,7 @@ import 'fill_sign_sql.dart' show signedFillSql;
 import 'kill_switch_store.dart' show readKillSwitchRecord;
 import 'sim_ledger_view.dart' show SqliteSimLedgerView;
 
-/// 앞 안내의 매매를 뒤 안내에 적을 수 있는 거래일 수(이보다 오래된 앞 안내는 잇지 않는다).
+/// 앞 안내와 이어진 것으로 보는 거래일 수 — 그 사이에 낀 날(앞 안내의 기한 뒤 ~ 새 안내 앞)의 매매는 새 안내가 받는다.
 const int kAdviceCatchUpSessions = 5;
 
 /// 안내 원장(모의 파일 하나).
@@ -136,27 +144,29 @@ class SqliteAdviceStore implements AdviceBook {
     final Map<String, bool> open = <String, bool>{
       for (final Row r in rows) r['advice_id'] as String: openAt(r),
     };
-    // 앞 안내가 갈음됐거나 만료된 채 이어지면 그 첫날부터 적을 수 있다(아침에 새 안내가 나기 전 어제 산 것).
+    // 🆕 R506 안내마다 제 날의 매매만 받는다(어제 산 것은 어제 안내에 적는다). 앞 안내의 기한과 이 안내 사이에 낀 날만은 받을 안내가 따로
+    // 없어 이 안내가 받는다(끝까지 적지 않고 끝난 같은 방향의 앞 안내 · 닷새 안).
     String fromOf(Row r) {
       final List<Row> line = chain[key(r)]!;
-      String from = r['trade_date'] as String;
-      final String floor = _sessionsBack(from);
-      for (int k = line.indexOf(r) - 1; k >= 0; k--) {
-        final Row p = line[k];
-        final AdviceStatus s = statusOf(p);
-        final bool passed =
-            s == AdviceStatus.superseded ||
-            s == AdviceStatus.expired ||
-            StoredAdvice.isOpenStatus(s);
-        final String day = p['trade_date'] as String;
-        if (!passed || p['side'] != r['side'] || day.compareTo(floor) < 0) {
-          break;
-        }
-        from = day;
+      final String day = r['trade_date'] as String;
+      final int k = line.indexOf(r) - 1;
+      if (k < 0) return day;
+      final Row p = line[k];
+      final AdviceStatus s = statusOf(p);
+      final bool unfinished =
+          s == AdviceStatus.superseded ||
+          s == AdviceStatus.expired ||
+          StoredAdvice.isOpenStatus(s);
+      if (!unfinished ||
+          p['side'] != r['side'] ||
+          (p['trade_date'] as String).compareTo(_sessionsBack(day)) < 0) {
+        return day;
       }
-      return from;
+      final String next = _sessionAfter(p['valid_until_date'] as String);
+      return next.compareTo(day) < 0 ? next : day;
     }
 
+    final Map<String, int> credits = _credits(chain.values);
     return <StoredAdvice>[
       for (final Row r in rows)
         StoredAdvice(
@@ -207,8 +217,117 @@ class SqliteAdviceStore implements AdviceBook {
                 _ => null,
               },
           deferredOn: deferred[r['advice_id']],
+          credited: credits[r['advice_id']] ?? 0,
         ),
     ];
+  }
+
+  /// 🆕 R506 안내 → 그 수량을 정한 뒤 앞 안내에 적힌 같은 방향의 수량(`StoredAdvice.credited`) — 저장하지 않고 읽을 때마다 센다.
+  Map<String, int> _credits(Iterable<List<Row>> chains) {
+    final Map<String, int> out = <String, int>{};
+    final Map<String, List<(DateTime, int)>> fills =
+        <String, List<(DateTime, int)>>{};
+    for (final Row e in _db.select(
+      "SELECT e.advice_id, e.authored_at, ${signedFillSql('e', 'quantity')} AS q "
+      'FROM executions e WHERE e.advice_id IS NOT NULL',
+    )) {
+      (fills[e['advice_id'] as String] ??= <(DateTime, int)>[]).add((
+        DateTime.parse(e['authored_at'] as String),
+        e['q'] as int,
+      ));
+    }
+    if (fills.isEmpty) return out;
+    final List<(DateTime, String)> plans = <(DateTime, String)>[
+      for (final Row p in _db.select(
+        "SELECT plan_id, computed_at FROM plan_snapshot WHERE kind = 'REBALANCE' ORDER BY computed_at",
+      ))
+        (DateTime.parse(p['computed_at'] as String), p['plan_id'] as String),
+    ];
+    for (final List<Row> line in chains) {
+      for (int k = 1; k < line.length; k++) {
+        final Row r = line[k];
+        final DateTime issued = DateTime.parse(r['created_at'] as String);
+        final (DateTime, String)? plan = plans
+            .where(((DateTime, String) p) => !p.$1.isAfter(issued))
+            .lastOrNull;
+        final DateTime floor = plan?.$1 ?? issued;
+        final List<(DateTime, int)> after = <(DateTime, int)>[
+          for (final Row p in line.take(k))
+            if (p['side'] == r['side'] &&
+                p['trade_date'] != r['trade_date'] &&
+                adviceCountsUnrecorded(
+                  decisionId: r['decision_id'] as String,
+                  limited: r['limit_price'] != null,
+                  earlierDecisionId: p['decision_id'] as String,
+                ))
+              for (final (DateTime, int) e
+                  in fills[p['advice_id']] ?? const <(DateTime, int)>[])
+                if (e.$1.isAfter(floor)) e,
+        ];
+        if (after.isEmpty) continue;
+        int before = 0; // 계획을 세운 뒤 · 안내가 나기 전.
+        int n = 0; // 안내가 난 뒤.
+        for (final (DateTime at, int q) in after) {
+          if (at.isAfter(issued)) {
+            n += q;
+          } else {
+            before += q;
+          }
+        }
+        // 월말 계획의 안내는 계획을 세운 때의 보유로 셌다 → 그 뒤에 적은 것도 뺀다. 🔴 다만 안내의 수량은 가진 돈에 맞춰 이미 줄었을 수 있다
+        // (앞 안내를 적으면 돈이 준다) → 계획이 사려던 수량에서 빼고, 안내의 수량보다 모자란 만큼만 센다. 그 밖의 안내는 낼 때의 보유로 셌다.
+        if (before > 0 && plan != null) {
+          final int issuedQty = r['quantity'] as int;
+          final int? wanted = _wantedBy(plan.$2, r);
+          if (wanted != null) n += max(0, issuedQty - max(0, wanted - before));
+        }
+        if (n > 0) out[r['advice_id'] as String] = n;
+      }
+    }
+    return out;
+  }
+
+  // 월말 계획 [planId] 이 안내 [r] 로 사거나 팔려던 수량 — 그 계획의 안내가 아니면 null(금액 · 수량으로 정한 것이 아니면 안내의 수량).
+  int? _wantedBy(String planId, Row r) {
+    final Object? o = jsonDecode(
+      _db.select(
+            'SELECT outputs FROM plan_snapshot WHERE plan_id = ?',
+            <Object?>[planId],
+          ).single['outputs']
+          as String,
+    );
+    final Object? targets = o is Map<String, Object?> ? o['targets'] : null;
+    if (targets is! List<Object?>) return null;
+    final String id = logicalIdOf(r['decision_id'] as String);
+    final List<OrderTarget> mine = <OrderTarget>[
+      for (final Object? t in targets)
+        if (t is Map<String, Object?> &&
+            t['symbol'] == r['symbol'] &&
+            t['strategy_id'] == r['strategy_id'] &&
+            sharesDecision('${t['logical_decision_id']}', id))
+          orderTargetFromJson(t),
+    ];
+    if (mine.isEmpty) return null;
+    final double? limit = (r['limit_price'] as num?)?.toDouble();
+    return (limit == null
+            ? null
+            : advicePlannedShares(
+                mine,
+                side: OrderSide.values.firstWhere(
+                  (OrderSide s) => s.wire == r['side'],
+                ),
+                limitPrice: promoteRatio(limit),
+                buyCostRate: kP0sBuyCostRate,
+              )) ??
+        r['quantity'] as int;
+  }
+
+  String _sessionAfter(String day) {
+    try {
+      return kr.nextSession(TradeDate(day)).yyyyMmDd;
+    } on StateError {
+      return day;
+    }
   }
 
   String _sessionsBack(String day) {
@@ -379,7 +498,28 @@ class SqliteAdviceStore implements AdviceBook {
           );
         }
       }
+      // 🆕 R506 — 계획이 수량을 정한 뒤 이 안내가 나기 전에 앞 안내에 적은 것이 이미 다 채웠다.
+      _closeCredited(at);
     });
+  }
+
+  // 🆕 R506 앞 안내에 적은 매매가 다 채운 열린 안내를 닫는다(더 따를 것이 없다 — 열어 두면 또 사라는 말이 된다).
+  void _closeCredited(String at, {String? commandId, String? fillId}) {
+    for (final StoredAdvice a in all()) {
+      if (a.credited > 0 &&
+          a.remaining == 0 &&
+          StoredAdvice.isOpenStatus(a.status)) {
+        _move(
+          a.adviceId,
+          a.status,
+          AdviceStatus.filled,
+          'RECORD',
+          at,
+          commandId: commandId,
+          fillId: fillId,
+        );
+      }
+    }
   }
 
   /// 🔴 기한이 지난 열린 안내를 `EXPIRED` 로 적는다 — 적은 수. 화면은 이것을 기다리지 않는다.
@@ -502,7 +642,20 @@ class SqliteAdviceStore implements AdviceBook {
     required bool leaseSealed,
   }) => _submit(command, context, leaseSealed, (DateTime now) {
     final String? id = submission.adviceId;
-    final StoredAdvice? a = id == null ? null : byId(id);
+    final List<StoredAdvice> rows = all();
+    final StoredAdvice? a = rows
+        .where((StoredAdvice x) => x.adviceId == id)
+        .firstOrNull;
+    // 🆕 R506 같은 자리의 다른 안내 — 그날을 받는 안내 · 뒤 안내에 이미 적은 것 · 겹친 줄을 본다.
+    final List<StoredAdvice> others = <StoredAdvice>[
+      for (final StoredAdvice x in rows)
+        if (a != null &&
+            x.adviceId != a.adviceId &&
+            x.accountAlias == a.accountAlias &&
+            x.symbol == a.symbol &&
+            x.strategyId == a.strategyId)
+          x,
+    ];
     final TradeDate? day = submission.input.tradeDate;
     return judgeAdviceFill(
       submission.input,
@@ -513,6 +666,18 @@ class SqliteAdviceStore implements AdviceBook {
         cashText: a == null ? '0' : _cash(a.accountAlias, accountByStrategy),
         fills: a == null ? const <AdviceFillFact>[] : _fillsOf(a.adviceId),
         price: a == null || day == null ? null : _priceOf(a.symbol, day),
+        others: others,
+        otherFills: <AdviceFillFact>[
+          for (final StoredAdvice x in others)
+            if (x.side == a!.side) ..._fillsOf(x.adviceId),
+        ],
+        sellUnrecorded: rows.any(
+          (StoredAdvice x) =>
+              x.side == OrderSide.sell &&
+              x.accountAlias == a?.accountAlias &&
+              x.tradeDate == a?.tradeDate &&
+              x.canRecord,
+        ),
       ),
       rates: rates,
       kr: kr,
@@ -589,7 +754,9 @@ class SqliteAdviceStore implements AdviceBook {
         _writeFill(c, o, at, now);
         r = c.receipt(
           state: CommandState.executed,
-          stateLabel: AdviceRecordTexts.recorded,
+          stateLabel: o.backdate > 0
+              ? AdviceRecordTexts.recordedLate
+              : AdviceRecordTexts.recorded,
         );
       case AdviceSkipAccepted():
         _move(
@@ -710,6 +877,7 @@ class SqliteAdviceStore implements AdviceBook {
       commandId: c.commandId,
       fillId: fillId,
     );
+    _closeCredited(at, commandId: c.commandId, fillId: fillId);
   }
 
   // 보유 — 주문 원장의 체결 적용과 같은 규칙(매수 = 평단 갱신 · 매도 = 수량만 · 0 = 지운다).

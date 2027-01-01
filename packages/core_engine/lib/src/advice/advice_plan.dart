@@ -9,10 +9,38 @@ import 'package:domain_contracts/domain_contracts.dart'
     show AdviceKind, OrderSide, SleeveId, TradeDate;
 
 import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
+import '../decimal_rules.dart' show divide, multiply, promoteRatio;
 import '../orders/carry_over.dart' show logicalIdOf;
-import '../orders/order_draft.dart' show P0sStrategyIds;
+import '../orders/order_draft.dart'
+    show AllHeldSizing, AmountSizing, OrderTarget, P0sStrategyIds, ShareSizing;
 import '../orders/order_ports.dart' show IntentRow;
 import '../whatif/what_if_text.dart' show commaWonText;
+
+/// 🆕 R506 계획의 대상들([targets] = 한 종목 · 한 전략)이 사거나 팔려던 수량 — 순서기가 가진 돈에 맞춰 줄이기 **전**의 값이다
+/// (`buildOrderDrafts` 와 같은 내림). 방향이 섞였거나 금액 · 수량으로 정하지 않았으면 null.
+int? advicePlannedShares(
+  Iterable<OrderTarget> targets, {
+  required OrderSide side,
+  required Decimal limitPrice,
+  required double buyCostRate,
+}) {
+  final Decimal unit = side == OrderSide.buy
+      ? multiply(limitPrice, Decimal.one + promoteRatio(buyCostRate))
+      : limitPrice;
+  int? n;
+  for (final OrderTarget t in targets) {
+    if (t.side != side) return null;
+    switch (t.sizing) {
+      case AmountSizing(:final Decimal krw):
+        n = (n ?? 0) + divide(krw, unit).floor().toBigInt().toInt();
+      case ShareSizing(:final int shares):
+        n = (n ?? 0) + shares;
+      case AllHeldSizing():
+        return null;
+    }
+  }
+  return n;
+}
 
 /// 안내 한 건의 까닭(코드 · 글자).
 typedef AdviceWhy = ({String code, String label});

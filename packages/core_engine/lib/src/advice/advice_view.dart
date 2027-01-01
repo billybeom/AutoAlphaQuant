@@ -39,14 +39,12 @@ import '../calendar/exchange_calendar.dart' show ExchangeCalendar;
 import '../ops/journal_view.dart' show JournalAdviceFact;
 import '../ops/ledger_views.dart' show kReconStaleAfter, kstDateText;
 import '../whatif/what_if_text.dart' show commaWonText;
-import 'advice_record.dart' show AdviceRecordTexts, kAdviceQuantityMax;
+import 'advice_record.dart'
+    show AdviceRecordTexts, adviceDayText, kAdviceQuantityMax;
 import 'advice_state.dart';
 
 /// 확인 카드의 최대 수(02 §3-6 C16).
 const int kAdviceConfirmCards = 3;
-
-/// 기록 폼에서 고를 수 있는 거래일 수(오늘부터 뒤로 · 적을 수 있는 안내의 첫날보다 앞은 보이지 않는다).
-const int kAdviceDateChoices = 10;
 
 /// 안내 화면 글자.
 abstract final class AdviceViewTexts {
@@ -83,7 +81,7 @@ abstract final class AdviceViewTexts {
   static const String confirmQuestion = '혹시 이미 매매하셨나요?';
 
   /// 앞 매도 기다림.
-  static const String hold = '같은 계좌에서 파는 안내를 먼저 기록하세요. 판 돈으로 사는 안내입니다.';
+  static const String hold = AdviceRecordTexts.sellFirst;
 
   /// 근거 링크.
   static const String decision = '결정 당시 근거 보기';
@@ -94,13 +92,31 @@ abstract final class AdviceViewTexts {
   /// 폼 — 고치지 못함.
   static const String appendOnly =
       '거래일, 수량, 가격만 적으면 됩니다. 나머지를 비워 두면 종목, 방향, 계좌는 안내대로 적고 수수료와 세금은 계산해서 넣습니다. '
-      '기록은 지우거나 고칠 수 없으니 제출하기 전에 확인하세요.';
+      '기록은 지우거나 고칠 수 없으니 제출하기 전에 확인하세요. '
+      '며칠 전에 한 매매는 그날 나온 안내에 적습니다. 안내 목록의 ‘지난 안내’에서 찾을 수 있습니다.';
 
   /// 폼 — 건너뛰기.
   static const String skipNotice = '이 안내는 오늘로 닫히고, 다음 작업은 지금 보유 상태로 다시 계산합니다';
 
   /// 새 안내로 바뀜.
   static const String supersededWhy = '뒤에 나온 안내가 이 안내를 대신합니다.';
+
+  /// 🆕 R506 — 새 안내로 바뀌었지만 그날 한 매매는 여기에 적는다([from] ~ [to] = 받는 날).
+  static String replacedWhy(TradeDate from, TradeDate to) {
+    final String a = adviceDayText(from);
+    final String b = adviceDayText(to);
+    return from == to
+        ? '$supersededWhy $a에 이미 매매했다면 여기에 기록하세요.'
+        : '$supersededWhy $a부터 $b 사이에 이미 매매했다면 여기에 기록하세요.';
+  }
+
+  /// 🆕 R506 — 앞 안내에 적은 매매가 채운 몫([recorded] = 이 안내에 적은 수량 · [left] = 남은 수량).
+  static String credited(int quantity, int recorded, int credited, int left) {
+    final String done = recorded > 0
+        ? '$quantity주 중 $recorded주를 기록했고 $credited주는 앞 안내에 기록한 매매로 채웠습니다'
+        : '$quantity주 중 $credited주를 앞 안내에 기록한 매매로 채웠습니다';
+    return left > 0 ? '$done. 남은 수량은 $left주입니다' : done;
+  }
 }
 
 /// 건너뛴 까닭 → 글자(폼의 버튼 · 지난 안내의 칩).
@@ -160,13 +176,6 @@ class AdviceViewFacts {
 String _route(String pattern, String id) =>
     '${pattern.split('/:').first}/${id.replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('?', '%3F').replaceAll('/', '%2F')}';
 
-const List<String> _weekdays = <String>['월', '화', '수', '목', '금', '토', '일'];
-
-String _dayText(TradeDate d) {
-  final DateTime t = DateTime.parse('${d.yyyyMmDd}T00:00:00Z');
-  return '${t.month}월 ${t.day}일(${_weekdays[t.weekday - 1]})';
-}
-
 Decimal? _dec(double? v) => v == null ? null : Decimal.parse(v.toString());
 
 AdvicePriceBand? _band(StoredAdvice a) {
@@ -189,10 +198,18 @@ AdvicePriceBand? _band(StoredAdvice a) {
 
 /// 일지 · 결정 상세가 읽는 안내 상태(글자는 안내 화면과 같다).
 JournalAdviceFact journalAdviceFactOf(StoredAdvice a, TradeDate today) {
-  final AdviceStatus now = a.effectiveStatus(today);
+  // 🆕 R506 — 늦게라도 다 적었거나 앞 안내가 채웠으면 «기록 완료»다(안내의 상태는 만료 · 바뀜 그대로).
+  final AdviceStatus now = a.settled
+      ? AdviceStatus.filled
+      : a.effectiveStatus(today);
   return JournalAdviceFact(
     status: now,
     why: switch (now) {
+      AdviceStatus.filled when !a.fullyRecorded && a.credited > 0 => ReasonChip(
+        code: 'ADVICE_CREDITED',
+        label: _progress(a, now),
+        tone: ChipTone.neutral,
+      ),
       AdviceStatus.skipped => _skipChip(a),
       AdviceStatus.expired when a.recorded == 0 => const ReasonChip(
         code: 'ADVICE_EXPIRED',
@@ -220,18 +237,11 @@ ReasonChip _skipChip(StoredAdvice a) => ReasonChip(
   tone: ChipTone.caution,
 );
 
-/// 아직 적을 수 있는 안내인가 — 열렸거나, 기한은 지났지만 같은 자리의 새 안내가 없고 남은 수량이 있다.
-bool _recordable(StoredAdvice a, TradeDate today) {
-  final AdviceStatus now = a.effectiveStatus(today);
-  return a.remaining > 0 &&
-      (StoredAdvice.isOpenStatus(now) ||
-          (now == AdviceStatus.expired && a.replacedBy == null));
-}
-
 /// 확인을 물어야 하는 안내인가.
 bool adviceNeedsConfirm(StoredAdvice a, TradeDate today) =>
     a.effectiveStatus(today) == AdviceStatus.expired &&
     a.recorded == 0 &&
+    a.remaining > 0 &&
     a.replacedBy == null &&
     a.deferredOn != today.yyyyMmDd;
 
@@ -244,10 +254,15 @@ AdviceItem adviceItemOf(
   final TradeDate today = f.today;
   final AdviceStatus now = a.effectiveStatus(today);
   final bool open = StoredAdvice.isOpenStatus(now);
-  // 기한이 지났어도 같은 자리의 새 안내가 없으면 늦게라도 적을 수 있다.
-  final bool late = now == AdviceStatus.expired && a.replacedBy == null;
-  final bool canSkip = open || (late && a.recorded == 0);
-  final bool canRecord = _recordable(a, today);
+  final bool past = now == AdviceStatus.expired;
+  // 기한이 지났고 같은 자리의 새 안내도 없으면 «안 했다»고 답할 수 있다.
+  final bool canSkip =
+      open || (past && a.replacedBy == null && a.recorded == 0);
+  // 🆕 R506 — 기한이 지났거나 새 안내로 바뀌었어도 그날 한 매매는 여기에 적는다.
+  final bool canRecord = a.canRecord;
+  final bool replaced =
+      now == AdviceStatus.superseded || (past && a.replacedBy != null);
+  final bool fill = canRecord && a.remaining > 0;
   final bool hold = open && a.dependencyOpen;
   final String symbol = f.symbolLabels[a.symbol] ?? a.symbol;
   return AdviceItem(
@@ -257,11 +272,13 @@ AdviceItem adviceItemOf(
     tradeDate: a.tradeDate,
     issuedAt: a.issuedAtUtc,
     validUntilDate: a.validUntil,
-    validityLabel: now == AdviceStatus.expired
-        ? '${_dayText(a.validUntil)}까지였습니다'
+    validityLabel:
+        past ||
+            (replaced && today.yyyyMmDd.compareTo(a.validUntil.yyyyMmDd) > 0)
+        ? '${adviceDayText(a.validUntil)}까지였습니다'
         : a.validUntil == today
         ? '오늘까지 기록하세요'
-        : '${_dayText(a.validUntil)}까지 기록하세요',
+        : '${adviceDayText(a.validUntil)}까지 기록하세요',
     sleeve: a.sleeve,
     // 어느 계좌에서 사고팔지도 함께 — 계좌가 셋이라 이것이 없으면 따를 수 없다.
     sizingLabel: <String>[
@@ -326,9 +343,11 @@ AdviceItem adviceItemOf(
     priceBand: _band(a),
     recordedQuantity: a.recorded == 0 ? null : a.recorded,
     closeReasonCode: a.closeReasonCode,
-    closeReasonLabel: now == AdviceStatus.superseded
-        ? AdviceViewTexts.supersededWhy
-        : null,
+    closeReasonLabel: !replaced
+        ? null
+        : canRecord
+        ? AdviceViewTexts.replacedWhy(a.recordableFrom, a.validUntil)
+        : AdviceViewTexts.supersededWhy,
     dependsOnAdviceId: a.dependsOn,
     accountAlias: a.accountAlias,
     detailDeepLink: _route(AppRoutes.adviceDetail, a.adviceId),
@@ -339,16 +358,22 @@ AdviceItem adviceItemOf(
             deepLink: _route(AppRoutes.journalDecision, a.decisionId),
           )
         : null,
-    prefillQuantityText: canRecord ? '${a.remaining}' : null,
-    prefillQuantityLabel: !canRecord
+    prefillQuantityText: fill ? '${a.remaining}' : null,
+    prefillQuantityLabel: !fill
         ? null
-        : a.recorded == 0
+        : a.remaining == a.quantity
         ? '안내 수량(${a.remaining}주) 채우기'
         : '남은 수량(${a.remaining}주) 채우기',
   );
 }
 
 String _progress(StoredAdvice a, AdviceStatus now) => switch (now) {
+  _ when a.credited > 0 && !a.fullyRecorded => AdviceViewTexts.credited(
+    a.quantity,
+    a.recorded,
+    a.quantity - a.recorded - a.remaining,
+    a.remaining,
+  ),
   AdviceStatus.filled => '${a.quantity}주를 모두 기록했습니다',
   AdviceStatus.skipped when a.recorded == 0 => '건너뛰었습니다',
   AdviceStatus.expired when a.recorded == 0 => '기록 없이 유효기한이 지났습니다',
@@ -372,20 +397,24 @@ List<ReasonChip> _chips(StoredAdvice a, AdviceStatus now) => <ReasonChip>[
     ),
 ];
 
+// 파는 것부터 — 그 돈으로 산다.
+int _sellFirst(StoredAdvice x, StoredAdvice y) =>
+    (x.side == OrderSide.sell ? 0 : 1).compareTo(
+      y.side == OrderSide.sell ? 0 : 1,
+    );
+
 int _byIssue(StoredAdvice x, StoredAdvice y) {
   int c = (y.isUrgent ? 1 : 0).compareTo(x.isUrgent ? 1 : 0);
   if (c == 0) c = x.issuedAtUtc.compareTo(y.issuedAtUtc);
-  // 파는 것부터 — 그 돈으로 산다.
-  if (c == 0) {
-    c = (x.side == OrderSide.sell ? 0 : 1).compareTo(
-      y.side == OrderSide.sell ? 0 : 1,
-    );
-  }
+  if (c == 0) c = _sellFirst(x, y);
   return c == 0 ? x.adviceId.compareTo(y.adviceId) : c;
 }
 
+// 새것부터 — 🆕 R506 같은 날 것은 파는 안내가 위(늦게 적을 때도 그것부터 적어야 산 것을 적을 돈이 생긴다).
 int _newest(StoredAdvice x, StoredAdvice y) {
-  final int c = y.issuedAtUtc.compareTo(x.issuedAtUtc);
+  int c = y.tradeDate.yyyyMmDd.compareTo(x.tradeDate.yyyyMmDd);
+  if (c == 0) c = _sellFirst(x, y);
+  if (c == 0) c = y.issuedAtUtc.compareTo(x.issuedAtUtc);
   return c == 0 ? x.adviceId.compareTo(y.adviceId) : c;
 }
 
@@ -421,7 +450,8 @@ ListResult<AdviceItem> adviceInboxOf(
   );
 }
 
-/// 「지난 안내」 — 끝난 것 전부(확인할 것 포함 · 새것부터).
+/// 「지난 안내」 — [range] 에 난 끝난 것 전부(확인할 것 포함 · 새것부터). 🆕 R506 아직 적을 수 있는 것은 그보다 오래됐어도 남긴다 — 화면은
+/// 최근 30일만 부르고 늦은 기록은 여기서만 열 수 있다.
 ListResult<AdviceItem> adviceHistoryOf(
   AdviceViewFacts f, {
   required DateRange range,
@@ -430,7 +460,8 @@ ListResult<AdviceItem> adviceHistoryOf(
   final List<StoredAdvice> rows = <StoredAdvice>[
     for (final StoredAdvice a in f.rows)
       if (!a.isOpen(today) &&
-          a.tradeDate.yyyyMmDd.compareTo(range.from.yyyyMmDd) >= 0 &&
+          (a.canRecord ||
+              a.tradeDate.yyyyMmDd.compareTo(range.from.yyyyMmDd) >= 0) &&
           a.tradeDate.yyyyMmDd.compareTo(range.to.yyyyMmDd) <= 0)
         a,
   ]..sort(_newest);
@@ -502,36 +533,44 @@ ManualFillFormSpec adviceFormSpecOf(
   required List<SymbolOption> symbols,
   required List<AccountOption> accounts,
 }) {
-  // 적을 수 있는 안내들의 첫날 — 그 앞을 고르면 늘 거부된다(모의투자를 시작하기 전 날짜도 여기서 빠진다).
+  // 🆕 R506 고를 날 = 적을 수 있는 안내들이 받는 날(오늘까지) — 안내가 오래됐어도 그 안내의 날이 있다. 어느 안내도 받지 않는 날은 고르면
+  // 늘 거부된다 → 보이지 않는다(모의투자를 시작하기 전 날짜도 여기서 빠진다).
+  final List<StoredAdvice> takers = <StoredAdvice>[
+    for (final StoredAdvice a in f.rows)
+      if (a.canRecord) a,
+  ];
   String first = f.today.yyyyMmDd;
-  for (final StoredAdvice a in f.rows) {
-    if (_recordable(a, f.today) &&
-        a.recordableFrom.yyyyMmDd.compareTo(first) < 0) {
+  for (final StoredAdvice a in takers) {
+    if (a.recordableFrom.yyyyMmDd.compareTo(first) < 0) {
       first = a.recordableFrom.yyyyMmDd;
     }
   }
   final List<TradeDate> days = <TradeDate>[];
   final List<TradeDate> closed = <TradeDate>[];
-  DateTime t = DateTime.parse('${f.today.yyyyMmDd}T00:00:00Z');
-  final List<TradeDate> gap = <TradeDate>[];
-  while (days.length < kAdviceDateChoices) {
+  TradeDate? last;
+  for (
+    DateTime t = DateTime.parse('${f.today.yyyyMmDd}T00:00:00Z');
+    ;
+    t = t.subtract(const Duration(days: 1))
+  ) {
     final TradeDate d = TradeDate(t.toIso8601String().substring(0, 10));
-    if (days.isNotEmpty && d.yyyyMmDd.compareTo(first) < 0) break;
+    final bool past = d.yyyyMmDd.compareTo(first) < 0;
+    if (past && last != null) break;
     final bool session;
     try {
       session = kr.isSession(d);
     } on Object {
       break;
     }
-    if (session) {
-      days.add(d);
-      closed.addAll(gap);
-      gap.clear();
-    } else {
-      gap.add(d);
+    if (!session) {
+      closed.add(d);
+      continue;
     }
-    t = t.subtract(const Duration(days: 1));
+    last ??= d;
+    if (takers.any((StoredAdvice a) => a.takes(d))) days.add(d);
   }
+  // 적을 안내가 하나도 없어도 칸은 비우지 않는다(고르면 까닭을 말한다).
+  if (days.isEmpty && last != null) days.add(last);
   return ManualFillFormSpec(
     symbols: symbols,
     accounts: accounts,
@@ -557,7 +596,7 @@ ManualFillFormSpec adviceFormSpecOf(
     ],
     tradeDateOptions: <TradeDateOption>[
       for (final TradeDate d in days.reversed)
-        TradeDateOption(date: d, label: _dayText(d)),
+        TradeDateOption(date: d, label: adviceDayText(d)),
     ],
     skipNoticeText: AdviceViewTexts.skipNotice,
     blockedText: f.integrityBroken ? AdviceRecordTexts.held : null,
