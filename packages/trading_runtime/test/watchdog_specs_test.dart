@@ -1,6 +1,7 @@
 // 🆕 E15f4b1 — 잡 표 → 감시 체크 생성 꼴(설계 13 §8 R105 AJ5).
 
-import 'package:core_engine/core_engine.dart' show WatchdogCheckSpec;
+import 'package:core_engine/core_engine.dart'
+    show WatchdogCheckSpec, kAlertTexts;
 import 'package:domain_contracts/domain_contracts.dart'
     show OperatingMode, RunMode;
 import 'package:test/test.dart';
@@ -44,6 +45,11 @@ void main() {
       '실전 · 미국 시세 받기',
     ]);
     expect(kWatchdogSpecExcluded.keys, <String>['monthly_rebalance']);
+    // 🆕 R503 — 그래서 «자동 작업이 늦어집니다» 알림이 월말 계획의 자리를 따로 말한다(이 표가 바뀌면 그 글도 고친다).
+    expect(
+      kAlertTexts['WATCHDOG_LATE']!.action,
+      contains('월말 계획은 그 화면에 나오지 않으니'),
+    );
     expect(
       s.any((WatchdogCheckSpec x) => x.slug.endsWith('monthly_rebalance')),
       isFalse,

@@ -462,7 +462,7 @@ void main() {
     testWidgets('hold = 그 짝 문장', (WidgetTester tester) async {
       expect(
         await card(tester, holds: <String>{SafetyHoldCodes.liveAwaitingKeys}),
-        <String>['실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.'],
+        <String>['실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. «증권사 키»에서 확인하면 다시 작동합니다.'],
       );
     });
 

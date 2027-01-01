@@ -223,8 +223,7 @@ kRunbookCatalog = List<RunbookEntry>.unmodifiable(<RunbookEntry>[
         ),
         RunbookStep(
           orderText: '6.',
-          text:
-              '평소에 «증권사 키» 화면에서 앱키 만료일을 보고, 가까워지면 미리 바꿉니다. 인증서 유효기간도 함께 챙깁니다.',
+          text: '앱은 앱키 만료일을 보여 주지도, 미리 알려 주지도 않습니다. 평소에 증권사 개발자 센터에서 만료일을 확인해 달력에 적어 둡니다. 인증서 유효기간도 함께 적어 둡니다.',
         ),
       ],
     ),

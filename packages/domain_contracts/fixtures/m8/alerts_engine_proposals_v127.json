@@ -65,7 +65,7 @@
       "code": "FINANCIAL_INCOME_CAP_EXCEEDED",
       "title": "올해 금융소득이 종합과세 기준을 넘었습니다",
       "body_text": "일반계좌의 올해 누계 금융소득이 기준을 넘었습니다. 주문은 막지 않습니다.",
-      "action_line": "세후 리포트에서 올해 누계를 확인하고 세무 영향을 검토하세요.",
+      "action_line": "올해 금융소득은 증권사 앱에서 확인하고 내년 5월 종합소득세 신고 때 챙기세요.",
       "grouped_count": 1,
       "deep_link": "aaq://report/aftertax",
       "ack": null,
