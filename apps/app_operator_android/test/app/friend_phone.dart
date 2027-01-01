@@ -306,8 +306,10 @@ class World {
     final String? only = r.url.queryParameters['slug'];
     return _j(<String, Object?>{
       'checks': <Object?>[
-        for (final String s in checks.keys)
-          if (only == null || only == s) one(s),
+        for (final String s in checks.keys.where(
+          (String s) => only == null || only == s,
+        ))
+          one(s),
       ],
     });
   }
