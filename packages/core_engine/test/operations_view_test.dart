@@ -172,6 +172,29 @@ void main() {
       },
     );
 
+    test('🔴 R501(미결 770) 투자 안내 모의 = 실전 전환 요청 부재(눌러도 갈 곳이 없다) · 카드 = O-00b 와 같은 글 · 자동 매매 카드 글은 그대로', () {
+      final OperationsVm adv = operationsVmOf(
+        _facts(op: OperatingMode.advisory, trial: _trial(), canSwitch: true),
+      );
+      expect(adv.mode.switchActions, isEmpty);
+      expect(adv.mode.switchNoticeText, isNull);
+      expect(
+        adv.operatingMode.options,
+        onboardingModeChoiceVmOf(
+          selected: OperatingMode.advisory,
+          committed: true,
+        ).options,
+      );
+      final OperationsVm auto = operationsVmOf(
+        _facts(trial: _trial(), canSwitch: true),
+      );
+      expect(auto.mode.switchActions, hasLength(1));
+      expect(
+        auto.operatingMode.options,
+        _fixture('sim_auto').operatingMode.options,
+      );
+    });
+
     test('🔴 실전 관찰 — 칩 승격 줄 = 관찰 판정 · 모드 = 관찰 중 WATCH · 승격 버튼 = 가능 ∧ 창구(표본 live_promotable)', () {
       final OperationsVm promotable = _fixture('live_promotable');
       final OperationsVm vm = operationsVmOf(

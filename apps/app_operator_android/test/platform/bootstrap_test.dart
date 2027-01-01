@@ -274,6 +274,19 @@ void main() {
     });
 
     test(
+      '🔴 R496(미결 750) 조립 = 로그인이 이 폰의 기기 id 를 쥔다(다시 로그인할 때 등록한 계정인지 본다)',
+      () async {
+        final Directory root = tempLedgerDir();
+        channel(root, deviceId: uuid);
+        final OperatorRuntime? rt = await openOperatorRuntime(
+          platform: AndroidOps(),
+        );
+        addTearDown(rt!.files.close);
+        expect(rt.supabaseAuth!.deviceId, uuid);
+      },
+    );
+
+    test(
       '🔴 실행 묶음의 기기 id → 기동 입력 — 옛 폰 DEMOTED = 기동 거부(SAF-405 · X1_DEMOTED)',
       () async {
         final Directory root = tempLedgerDir();

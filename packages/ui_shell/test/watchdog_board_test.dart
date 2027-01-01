@@ -420,6 +420,67 @@ void main() {
     }
   });
 
+  // ── W01-09 키 바꾸기 ──────────────────────────────────────────────────────
+  testWidgets('🔴 W01-09 (R496 · 미결 746) 키 바꾸기 = 키를 넣는 화면을 쥔 앱에서만 · 누르면 그 단계', (
+    WidgetTester tester,
+  ) async {
+    Future<RecordingLinkOpener> pump(
+      WatchdogBoardVm v, {
+      required bool rekey,
+      ShellPlatform platform = ShellPlatform.androidOperator,
+    }) async {
+      final RecordingLinkOpener opener = RecordingLinkOpener();
+      await pumpWatchdogBoard(
+        tester,
+        overrides: watchdogOverrides(
+          ops: FakeShellWatchdogRepository(watchdog: (int call) => one(v)),
+          opener: opener,
+          clock: FixedClock(kGoldenNowUtc),
+          rekey: rekey,
+          platform: platform,
+        ),
+      );
+      return opener;
+    }
+
+    final Finder button = find.byKey(const Key('w01-rekey'));
+
+    // 체크를 하나도 못 읽어도(키가 죽은 때) 길은 있다.
+    for (final WatchdogBoardVm v in <WatchdogBoardVm>[delayed, emptyV]) {
+      final RecordingLinkOpener opener = await pump(v, rekey: true);
+      expect(
+        find.descendant(
+          of: button,
+          matching: find.text(ShellLabels.watchdogRekey),
+        ),
+        findsOneWidget,
+      );
+      // 목록 · 한계 고지보다 아래(보드의 본래 일은 목록이다).
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const Key('w01-limit'))).dy,
+        ),
+      );
+      await tester.tap(button);
+      await tester.pump();
+      expect(opener.opened, <String>['aaq://onboarding/o_10']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // 그 화면이 없는 앱 = 버튼 0.
+    for (final ShellPlatform p in <ShellPlatform>[
+      ShellPlatform.androidOperator,
+      ShellPlatform.iosViewer,
+    ]) {
+      await pump(delayed, rekey: false, platform: p);
+      expect(find.byKey(const Key('w01-limit')), findsOneWidget);
+      expect(button, findsNothing);
+      expect(find.text(ShellLabels.watchdogRekey), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   // ── W01-06 재시도 ─────────────────────────────────────────────────────────
   testWidgets('W01-06 retry', (WidgetTester tester) async {
     final RecordingLinkOpener opener = RecordingLinkOpener();

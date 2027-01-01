@@ -786,6 +786,8 @@ Future<OperatorRuntime?> openOperatorRuntime({
       http.Client(),
       AndroidSecretVault(),
       clock: clock,
+      // 🆕 R496(미결 750) — 다시 로그인할 때 이 폰을 등록한 계정인지 본다.
+      deviceId: deviceId,
     );
     final AnchoredTrustedClock trusted = operatorTrustedClock(
       http: http.Client(),
@@ -853,6 +855,10 @@ Future<OperatorRuntime?> openOperatorRuntime({
           supabaseSignedIn: await supabaseAuth.hasSession(),
         );
       },
+      // 🆕 R501(미결 769) — o_05 를 열면 알림 권한을 묻는다 · 시스템 화면에서 돌아오면 바로 다시 잰다.
+      askNotifications: () =>
+          ops.requestPermission(OpsPermission.notifications),
+      foreground: operatorForegroundSignal,
       // 🆕 R136 — H-03 기기 측정(값만 · 판정 = 엔진).
       deviceProbe: () => ops.deviceRisk(clock.nowUtc()),
       // 🆕 R159 — O-04 ③ 생체 서명(프레임워크 BiometricPrompt).
