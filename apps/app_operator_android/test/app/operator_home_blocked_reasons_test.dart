@@ -28,7 +28,7 @@ const String _refusedText = '시작 전 점검을 통과하지 못해 주문을 
 const String _retiredText =
     '운영을 새 폰으로 넘겨 이 폰은 주문을 내지 않습니다. 남은 단계는 기기 이전에서 확인하세요.';
 const String _leaseText = '이 폰에 운영 권한이 없어 주문을 내지 않습니다. 기기·접근에서 상태를 확인하세요.';
-const String _connectionText = '서버 연결이나 로그인이 풀려 주문을 내지 않습니다. 연결 관리에서 확인하세요.';
+const String _connectionText = '서버 연결이나 로그인이 풀려 주문을 내지 않습니다. «연결»에서 확인하세요.';
 const String _deviceText = '이 폰의 기기 번호를 읽지 못해 주문을 내지 않습니다. 폰을 껐다가 다시 켜세요.';
 
 OperatorView _view(

@@ -242,6 +242,43 @@ void main() {
     }
   });
 
+  test('🔴 R503 — 한 코드로 여러 일을 알리는 글은 그 일 모두에 맞다(미결 740 · 747 · 766 · 593)', () {
+    String all(AlertText t) => '${t.title}${t.body}${t.action}';
+    // 주문 거부 = 증권사가 거부한 것과 앱이 보내기 전에 막은 것(안전 한도 · 킬스위치 · 접속 실패) 둘 다 · 먼저 볼 곳 = 일지의 이유.
+    final AlertText rejected = kAlertTexts['ORDER_REJECTED']!;
+    expect(rejected.body, contains('증권사가 거부했거나'));
+    expect(rejected.body, contains('앱이 안전 한도 등의 이유로 보내기 전에 멈춘'));
+    expect(rejected.action, contains('일지'));
+    // 시세 = 못 받음 · 받았는데 새 값이 없음 · 지표 하나가 멈춤 · 주식 분할 — 어느 하나로 못 박지 않는다(제공처 탓 0).
+    final AlertText source = kAlertTexts['DATA_SOURCE_DOWN']!;
+    for (final String cause in <String>['받지 못했거나', '새 값', '지표', '주식 분할']) {
+      expect(source.body, contains(cause));
+    }
+    expect(source.title, isNot(contains('받지 못했습니다')));
+    expect(all(source), isNot(contains('제공처')));
+    expect(source.action, contains('할 일은 없습니다'));
+    // 작업 지연 = 실행되지 않음과 실행됐지만 실패함 둘 다 · 작업 감시 화면에 줄이 없는 월말 계획의 자리를 따로 말한다.
+    final AlertText late = kAlertTexts['WATCHDOG_LATE']!;
+    expect(late.body, contains('실행되지 않았거나'));
+    expect(late.body, contains('마치지 못했습니다'));
+    expect(late.action, contains('«운용 관리»'));
+    // 원격 사본 거부 = 앱 안에서 못 하는 일(서버 표 고치기)을 앱에서 하라고 하지 않는다.
+    final AlertText push = kAlertTexts['READ_MODEL_PUSH_REJECTED']!;
+    expect(push.action, contains('앱 안에서 할 수 없으니'));
+    expect(all(push), isNot(contains('SQL')));
+    for (final AlertText t in <AlertText>[rejected, source, late, push]) {
+      expect(all(t), isNot(contains(RegExp(r'\d|[A-Z]{2}| — '))));
+    }
+    // 운영 앱에 본문이 없는 화면(유지보수 · 세후 리포트)으로 가라고 하지 않는다.
+    for (final MapEntry<String, AlertText> e in kAlertTexts.entries) {
+      expect(
+        e.value.action,
+        isNot(contains(RegExp('유지보수 화면|세후 리포트'))),
+        reason: e.key,
+      );
+    }
+  });
+
   test('픽스처 글자 — 그대로 쓴 9코드 · 빈 문장 · 상세 없음 문장', () {
     // 🟡 픽스처끼리 글자가 다른 5코드(ADVICE_DUE_SOON · ADVICE_EXPIRED · ADVICE_ISSUED · CONTRIBUTION_CHANGED ·
     //    SELF_AUDIT_DUE) — 엔진 사전 = 센터 픽스처(`alert_center_*`) 쪽 · 뒤 파일이 이긴다(R69 · 정정 제안).

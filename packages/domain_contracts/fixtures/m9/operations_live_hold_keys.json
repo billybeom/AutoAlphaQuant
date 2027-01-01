@@ -18,7 +18,7 @@
       "mode": {
         "label": "실전 · 자동 주문",
         "level": "WATCH",
-        "hold_label": "실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. 키 관리에서 확인하면 다시 작동합니다.",
+        "hold_label": "실전 키를 확인하기 전이라 자동 작업을 멈췄습니다. «증권사 키»에서 확인하면 다시 작동합니다.",
         "observation": null,
         "promotion_action": null,
         "switch_notice_text": null,

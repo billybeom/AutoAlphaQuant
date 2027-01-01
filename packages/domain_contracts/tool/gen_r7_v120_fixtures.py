@@ -404,7 +404,7 @@ def build_results(rejected_headline):
             result('ar_s03_02', 'ACCOUNT_MAP_SLEEVE', 'INFO', '이미 그 계좌에 연결돼 있습니다.'),
             result('ar_s03_03', 'ACCOUNT_MAP_SLEEVE', 'BLOCKED', 'POT 서브북은 절세계좌에서만 운용합니다 — 일반 계좌로 바꾸지 않았습니다.',
                    'SAF309_DENY_TAXABLE_ACCOUNT'),
-            result('ar_s03_04', 'ACCOUNT_MAP_SLEEVE', 'ACT', '잔고 조회를 확인하지 못해 바꾸지 않았습니다. 키 관리에서 먼저 검증하세요.',
+            result('ar_s03_04', 'ACCOUNT_MAP_SLEEVE', 'ACT', '잔고 조회를 확인하지 못해 바꾸지 않았습니다. «증권사 키»에서 먼저 검증하세요.',
                    'MAPPING_VERIFY_FAILED'),
             result('ar_s03_05', 'ACCOUNT_MAP_SLEEVE', 'BLOCKED', '생체 확인이 없어 바꾸지 않았습니다.', 'BIOMETRIC_UNAVAILABLE'),
             result('ar_s03_06', 'ACCOUNT_VERIFY_MAPPING', 'OK', '세 슬리브 모두 계좌 연결과 잔고 조회를 확인했습니다.'),

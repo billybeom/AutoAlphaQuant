@@ -20,7 +20,7 @@
         {
           "header_text": "오늘",
           "rows": [
-            { "alert_id": "al_c_p1_03", "level": "P1", "raised_at": "2026-08-31T00:30:00Z", "code": "MAINTENANCE_WINDOW_OVERDUE", "title": "예정한 유지보수 시간이 지났습니다", "body_text": "유지보수를 마치기로 한 시간이 지났습니다.", "action_line": "유지보수 화면을 여세요.", "grouped_count": 1, "deep_link": "aaq://ops/maintenance", "ack": null, "raised_at_text": "09:30", "grouped_text": null, "detail_deep_link": null }
+            { "alert_id": "al_c_p1_03", "level": "P1", "raised_at": "2026-08-31T00:30:00Z", "code": "MAINTENANCE_WINDOW_OVERDUE", "title": "예정한 유지보수 시간이 지났습니다", "body_text": "유지보수를 마치기로 한 시간이 지났습니다.", "action_line": "기기를 옮기는 중이라면 더보기의 «백업·복원»에서 기기 이전을 열어 마치거나 그만두세요.", "grouped_count": 1, "deep_link": "aaq://ops/maintenance", "ack": null, "raised_at_text": "09:30", "grouped_text": null, "detail_deep_link": null }
           ],
           "digest_label": null,
           "digest_rows": []

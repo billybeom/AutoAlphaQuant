@@ -178,7 +178,7 @@ MODE_SIMI = mode_card('모의 · 내부 가상 체결', 'INFO', None, None, None
 MODE_SIMB = mode_card('모의 · KIS 모의투자 서버', 'INFO', None, None, None, NOTICE_LIVE, [SW_LIVE])
 MODE_OBS1 = mode_card('실전 · 관찰 중', 'WATCH', None, OBS1, None, None, [])
 MODE_OBS2 = mode_card('실전 · 관찰 중', 'WATCH', None, OBS2, PROMO, None, [])
-MODE_HOLD = mode_card('실전 · 자동 주문', 'WATCH', '실키 검증 전 — 배치를 멈췄습니다. 키 관리에서 검증하면 다시 돕니다.',
+MODE_HOLD = mode_card('실전 · 자동 주문', 'WATCH', '실키 검증 전 — 배치를 멈췄습니다. «증권사 키»에서 확인하면 다시 작동합니다.',
                       None, None, None, [])
 MODE_ADV = mode_card('실전 · 실계좌', 'OK', None, None, None, None, [])
 

@@ -44,7 +44,7 @@
       "action_run_id": "ar_s03_04",
       "id": "ACCOUNT_MAP_SLEEVE",
       "level": "ACT",
-      "headline": "잔고 조회를 확인하지 못해 바꾸지 않았습니다. 키 관리에서 먼저 검증하세요.",
+      "headline": "잔고 조회를 확인하지 못해 바꾸지 않았습니다. «증권사 키»에서 먼저 검증하세요.",
       "reason_code": "MAPPING_VERIFY_FAILED",
       "handoff_route": null,
       "retryable": false

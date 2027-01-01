@@ -134,7 +134,7 @@ P1B = alert('al_c_p1_02', 'P1', '2026-08-30T23:40:00Z', 'ADVICE_DUE_SOON', '유�
             '오늘 장 마감까지 유효한 안내가 있습니다.', '기한 전에 기록하십시오.', 1, 'aaq://advice/inbox', None,
             '08:40', None, dl('al_c_p1_02'))
 P1C = alert('al_c_p1_03', 'P1', '2026-08-31T00:30:00Z', 'MAINTENANCE_WINDOW_OVERDUE', '유지보수 창을 넘겼습니다',
-            '예정한 유지보수 창이 지났습니다.', '유지보수 화면을 여십시오.', 1, 'aaq://ops/maintenance', None,
+            '예정한 유지보수 창이 지났습니다.', '기기를 옮기는 중이라면 더보기의 «백업·복원»에서 기기 이전을 열어 마치거나 그만두세요.', 1, 'aaq://ops/maintenance', None,
             '09:30', None, None)
 P2A = alert('al_c_p2_01', 'P2', '2026-08-30T03:00:00Z', 'ADVICE_EXPIRED', '만료된 안내',
             '기한이 지난 안내가 있습니다.', '지난 안내를 확인하십시오.', 1, 'aaq://advice/history', None,
