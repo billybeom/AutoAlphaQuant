@@ -7,6 +7,8 @@
 //    월말 계획기의 POT 입력. 예약 원화 = 0(S7).
 // 🆕 R424(01 §8 미결 513 · 519 ⓑ · 04 §3-1 v2.42 ③) — 놓친 판정은 그 사흘 안의 다음 주문 잡이 다시 본다([SeasonalAJob.runMissed]):
 //    청산 = 남은 날로 판다 · 진입 = 사람이 고를 때까지 막아 둔다(BLOCKED). 늦게 한 판정 = `trigger_snapshot` 의 `late: true`.
+// 🆕 R504(01 §8 미결 624 · 630 · 567 ⓒ) — 계절 셈이 예상 밖의 값으로 깨져도 그 몫만 건너뛰고 알린다([SeasonalTargetSource]) · 창이 끝나도록
+//    못 낸 대상을 센다([unissuedSeasonalTargets] — 말하는 것은 재개).
 // 🆕 R247(R50 T10) — 진입 금액 × 계층 B 상한(P0S_A · PROBATION 0.5 · RETIRED 0 · `p0sRiskCapsOf`) · 덜 산 몫 = 원화 = 회수처 C.
 
 import 'dart:convert';
@@ -632,32 +634,188 @@ bool _wentOut(Database db, Map<String, Object?> trigger) {
       );
 }
 
-/// 계절 대상 출처(R49 Q5) — 최근 SEASONAL 판정의 집행일에만 · A 몫(분할) · 진입 첫날 POT 청산 · 🆕 R434 다 못 판 청산은 그 뒤에도.
-class SeasonalTargetSource implements TargetSource {
-  /// 출처를 만든다.
-  SeasonalTargetSource(this._db, {required this._ledger});
+/// 🆕 R504(01 §8 미결 630 · 567 ⓒ) — 가장 최근 계절 창이 끝나도록([closesAt] = 그날 주문을 더는 못 내는 때 · UTC) 못 낸 대상과 그것이 정해진 때.
+/// 창이 아직 열려 있거나 다 냈으면 대상이 비고, 계절 판정이 없으면 null.
+///
+/// 매수 = 목표(축소 진입이면 절반) − 누적 체결. 마지막 날 몫을 냈으면 남은 것이 없다(돈에 맞춰 줄여 냈어도 · 거부 · 취소는 낸 곳이 말한다).
+/// 마지막 날 시장가가 덜 체결된 채 실효됐으면 그만큼 남았다(계절은 이월하지 않는다).
+/// 임시 보유(POT) = 첫날 한 번 내는 매도를 내지 못했고 아직 들고 있는 것.
+/// 🔵 청산의 남은 몫은 세지 않는다 — 다음 거래일에 이어 판다(R434 `unsoldSeasonalExit`).
+/// 🔵 사람이 고르지 않았거나 건너뛴 진입은 낼 차례가 아니었다 — 물었고, 사람이 안다.
+Future<({TradeDate last, List<(OrderTarget, DateTime)> left})?>
+unissuedSeasonalTargets(
+  Database db,
+  CarryLedger ledger, {
+  required DateTime nowUtc,
+  required DateTime Function(TradeDate day) closesAt,
+}) async {
+  final Map<String, Object?>? s = _latestSeasonal(db);
+  if (s == null) return null;
+  final TradeDate anchor = TradeDate(s['anchor']! as String);
+  final List<(OrderTarget, DateTime)> left = <(OrderTarget, DateTime)>[];
+  final DateTime end = closesAt(anchor);
+  if (nowUtc.isBefore(end)) return (last: anchor, left: left);
+  final String id = seasonalDecisionIdOf(
+    SeasonalAOutcome.values.byName(s['outcome']! as String),
+    anchor,
+  );
+  final bool due = _wasDue(db, id);
+  if (s['liquidate_pot'] == true && (s['late'] != true || due)) {
+    final String potId = DecisionIds.potLiquidation(anchor);
+    final String from =
+        (s['execution_days']! as List<Object?>).first! as String;
+    for (final String sym in _potHeld(db)) {
+      if (_issuedSince(db, potId, from, sym, OrderSide.sell)) continue;
+      left.add((_potSale(potId, sym), end));
+    }
+  }
+  if (due && s['side'] == OrderSide.buy.wire) {
+    final String sym = s['a_symbol']! as String;
+    final SplitProgress p = await ledger.splitProgress(
+      id,
+      strategyId: P0sStrategyIds.sleeveA,
+      symbol: sym,
+      before: TradeDate(_dayAfter(anchor)),
+    );
+    final int shares = _targetShares(db, id, s) - p.filled;
+    final DateTime? since = _lastLegMissedAt(db, id, anchor, sym, end);
+    if (shares > 0 && since != null) {
+      left.add((
+        OrderTarget(
+          logicalDecisionId: id,
+          strategyId: P0sStrategyIds.sleeveA,
+          symbol: sym,
+          side: OrderSide.buy,
+          sizing: ShareSizing(shares),
+          instrument: InstrumentKind.etf,
+          marketOrder: true,
+        ),
+        since,
+      ));
+    }
+  }
+  return (last: anchor, left: left);
+}
 
-  final Database _db;
-  final CarryLedger _ledger;
+// 다음 달력 날 — «그날까지»를 «그다음 날 앞»으로 묻는다(주말 · 휴장은 상관없다).
+String _dayAfter(TradeDate d) =>
+    DateTime.parse('${d.yyyyMmDd}T00:00:00Z')
+        .add(const Duration(days: 1))
+        .toIso8601String()
+        .substring(0, 10);
 
-  bool _reducedChosen(String decisionId) => _db.select(
+// 마지막 날 몫이 안 나간 것으로 정해진 때 — 주문이 없다 = [end] · 덜 체결된 채 실효됐다 = 그때(마감이 늦을 수 있다) · 냈다 = null.
+DateTime? _lastLegMissedAt(
+  Database db,
+  String id,
+  TradeDate anchor,
+  String symbol,
+  DateTime end,
+) {
+  DateTime since = end;
+  for (final Row r in db.select(
+    'SELECT decision_id, status, updated_at FROM order_intents WHERE trade_date = ? AND symbol = ?',
+    <Object?>[anchor.yyyyMmDd, symbol],
+  )) {
+    if (!sharesDecision(id, logicalIdOf(r['decision_id'] as String))) continue;
+    if (r['status'] != 'EXPIRED') return null;
+    final DateTime closed = DateTime.parse(r['updated_at'] as String);
+    if (closed.isAfter(since)) since = closed;
+  }
+  return since;
+}
+
+// 창이 열려 있는 동안 낼 차례였던 판정인가 — [_legAllowed] 의 지난 뒤 판: 끝남(DONE) · 기한 지남(EXPIRED)도 그때까지는 낼 차례였다.
+// 사람의 답을 기다리다(BLOCKED) 기한이 지난 것은 아니다.
+bool _wasDue(Database db, String decisionId) {
+  final String work = plannedWorkIdOf(decisionId);
+  final ResultSet rs = db.select(
+    'SELECT state FROM planned_work WHERE work_id = ?',
+    <Object?>[work],
+  );
+  if (rs.isEmpty) return true;
+  return switch (rs.first['state']) {
+    'PLANNED' || 'DONE' => true,
+    'EXPIRED' => db.select(
+      "SELECT 1 FROM planned_work_transition WHERE work_id = ? AND from_state = 'BLOCKED' AND to_state = 'EXPIRED'",
+      <Object?>[work],
+    ).isEmpty,
+    _ => _handedOver(db, decisionId),
+  };
+}
+
+// 들고 있는 임시 보유(POT) 종목.
+List<String> _potHeld(Database db) => <String>[
+  for (final Row r in db.select(
+    "SELECT symbol, SUM(quantity) AS q FROM positions WHERE market = 'KR' AND strategy_id = ? "
+    'GROUP BY symbol ORDER BY symbol',
+    <Object?>[P0sStrategyIds.pot],
+  ))
+    if ((r['q'] as int) > 0) r['symbol'] as String,
+];
+
+OrderTarget _potSale(String id, String symbol) => OrderTarget(
+  logicalDecisionId: id,
+  strategyId: P0sStrategyIds.pot,
+  symbol: symbol,
+  side: OrderSide.sell,
+  sizing: const AllHeldSizing(),
+  instrument: InstrumentKind.etf,
+);
+
+// 판정([trigger])이 사고팔 주수 — 🆕 E14d2b(R77 · 🔴 발주자 결정) 사람이 축소 진입을 골랐으면 원 목표의 50%(내림).
+int _targetShares(
+  Database db,
+  String decisionId,
+  Map<String, Object?> trigger,
+) {
+  final int shares = trigger['target_shares'] as int? ?? 0;
+  final bool reduced = db.select(
     'SELECT 1 FROM decision_log WHERE parent_decision_id = ? AND reason_code = ? LIMIT 1',
     <Object?>[decisionId, ResumeReasonCodes.humanReduced],
   ).isNotEmpty;
+  return reduced ? seasonalReducedShares(shares) : shares;
+}
 
-  // 🆕 R417 — 같은 종목의 다른 대상과 합쳐 낸 결합 id(`A+B@일`)도 조각이 [id] 면 «냄»이다([planTargetIssued] 와 같은 눈 · 합친 의도의
-  // 방향은 순방향이라 보지 않는다). 🔴 글자 그대로만 견주면 같은 날 다시 도는 배치가 같은 몫을 새 키로 또 낸다(두 번 판다).
-  bool _issued(String id, String from, String symbol, OrderSide side) => _db
-      .select(
-        'SELECT decision_id, side FROM order_intents WHERE trade_date >= ? AND symbol = ?',
-        <Object?>[from, symbol],
-      )
-      .any((Row r) {
-        final String issued = logicalIdOf(r['decision_id'] as String);
-        return issued == id
-            ? r['side'] == side.wire
-            : issued.contains('+') && sharesDecision(id, issued);
-      });
+// [from] 부터 대상 [id] · [symbol] 의 주문을 냈나.
+// 🆕 R417 — 같은 종목의 다른 대상과 합쳐 낸 결합 id(`A+B@일`)도 조각이 [id] 면 «냄»이다([planTargetIssued] 와 같은 눈 · 합친 의도의
+// 방향은 순방향이라 보지 않는다). 🔴 글자 그대로만 견주면 같은 날 다시 도는 배치가 같은 몫을 새 키로 또 낸다(두 번 판다).
+bool _issuedSince(
+  Database db,
+  String id,
+  String from,
+  String symbol,
+  OrderSide side,
+) => db
+    .select(
+      'SELECT decision_id, side FROM order_intents WHERE trade_date >= ? AND symbol = ?',
+      <Object?>[from, symbol],
+    )
+    .any((Row r) {
+      final String issued = logicalIdOf(r['decision_id'] as String);
+      return issued == id
+          ? r['side'] == side.wire
+          : issued.contains('+') && sharesDecision(id, issued);
+    });
+
+/// 계절 대상 출처(R49 Q5) — 최근 SEASONAL 판정의 집행일에만 · A 몫(분할) · 진입 첫날 POT 청산 · 🆕 R434 다 못 판 청산은 그 뒤에도.
+///
+/// 🆕 R504(01 §8 미결 624) — 계절 셈이 예상 밖의 값으로 깨지면 그 몫만 빼고 [onBroken] 으로 알린다. 그날의 다른 주문(월말 계획 · 이월)은 그대로
+/// 나간다. 🔴 알리지 못하면 · 원장을 읽지 못하면([SqliteException]) 종전처럼 던진다(그 회차 실패 → 다음 회차가 다시 본다).
+class SeasonalTargetSource implements TargetSource {
+  /// 출처를 만든다 — [onBroken] = 셈이 깨져 건너뛴 몫을 알린다(없이 만들 수 없다 — 말없이 빠지지 않게).
+  SeasonalTargetSource(
+    this._db, {
+    required this._ledger,
+    required this._onBroken,
+  });
+
+  final Database _db;
+  final CarryLedger _ledger;
+  final Future<void> Function(Object error) _onBroken;
+
+  bool _issued(String id, String from, String symbol, OrderSide side) =>
+      _issuedSince(_db, id, from, symbol, side);
 
   // 🆕 R434(01 §8 미결 581 · 04 §3-1 v2.42 ③) — 청산 창이 지났는데 다 못 팔았다 → 남은 주식을 시장가로 하루 한 번, 다 팔릴 때까지.
   // 🔴 재개가 넘긴 것만(창 안에서 넘긴 것도 같다 — 몇 주를 낼지는 오늘 다시 센다) · 매수는 남은 주수가 늘 0 이라 이 길이 없다.
@@ -694,9 +852,22 @@ class SeasonalTargetSource implements TargetSource {
 
   @override
   Future<List<OrderTarget>> targetsFor(TradeDate today) async {
+    final List<OrderTarget> out = <OrderTarget>[];
+    try {
+      await _collect(today, out);
+    } on SqliteException {
+      rethrow;
+    } on Object catch (e) {
+      await _onBroken(e);
+    }
+    return out;
+  }
+
+  // 오늘의 대상을 [out] 에 담는다 — 도중에 깨져도 앞서 담은 것은 남는다.
+  Future<void> _collect(TradeDate today, List<OrderTarget> out) async {
     final String t = today.yyyyMmDd;
     final Map<String, Object?>? s = _latestSeasonal(_db, before: '${t}z');
-    if (s == null) return const <OrderTarget>[];
+    if (s == null) return;
     final List<String> days = <String>[
       for (final Object? d in s['execution_days']! as List<Object?>)
         d! as String,
@@ -706,54 +877,33 @@ class SeasonalTargetSource implements TargetSource {
       s['outcome']! as String,
     );
     if (!days.contains(t)) {
-      return t.compareTo(anchor.yyyyMmDd) > 0
-          ? _lateExit(
-              seasonalDecisionIdOf(outcome, anchor),
-              s['a_symbol']! as String,
-              today,
-            )
-          : const <OrderTarget>[];
+      if (t.compareTo(anchor.yyyyMmDd) > 0) {
+        out.addAll(
+          await _lateExit(
+            seasonalDecisionIdOf(outcome, anchor),
+            s['a_symbol']! as String,
+            today,
+          ),
+        );
+      }
+      return;
     }
-    final List<OrderTarget> out = <OrderTarget>[];
     // 🆕 R424 — 늦게 한 판정은 첫날이 지났다 → 낼 수 있게 된 날 한 번(그 창에서 이미 냈으면 = 남은 몫은 이월이 맡는다).
     final bool late = s['late'] == true;
     if ((late || t == days.first) && _liquidatesPot(_db, s)) {
       final String id = DecisionIds.potLiquidation(anchor);
-      for (final Row r in _db.select(
-        "SELECT symbol, SUM(quantity) AS q FROM positions WHERE market = 'KR' AND strategy_id = ? "
-        'GROUP BY symbol ORDER BY symbol',
-        <Object?>[P0sStrategyIds.pot],
-      )) {
-        final String sym = r['symbol'] as String;
-        if ((r['q'] as int) <= 0 ||
-            _issued(id, late ? days.first : t, sym, OrderSide.sell)) {
-          continue;
-        }
-        out.add(
-          OrderTarget(
-            logicalDecisionId: id,
-            strategyId: P0sStrategyIds.pot,
-            symbol: sym,
-            side: OrderSide.sell,
-            sizing: const AllHeldSizing(),
-            instrument: InstrumentKind.etf,
-          ),
-        );
+      for (final String sym in _potHeld(_db)) {
+        if (_issued(id, late ? days.first : t, sym, OrderSide.sell)) continue;
+        out.add(_potSale(id, sym));
       }
     }
     final String? sideWire = s['side'] as String?;
-    int shares = s['target_shares'] as int? ?? 0;
-    // 🆕 E14d2b(R77 · 🔴 발주자 결정) — 사람이 축소 진입을 골랐으면 원 목표의 50%(내림).
-    if (_reducedChosen(seasonalDecisionIdOf(outcome, anchor))) {
-      shares = seasonalReducedShares(shares);
-    }
-    if (sideWire != null &&
-        shares > 0 &&
-        _legAllowed(_db, seasonalDecisionIdOf(outcome, anchor))) {
+    final String id = seasonalDecisionIdOf(outcome, anchor);
+    final int shares = _targetShares(_db, id, s);
+    if (sideWire != null && shares > 0 && _legAllowed(_db, id)) {
       final OrderSide side = OrderSide.values.firstWhere(
         (OrderSide x) => x.wire == sideWire,
       );
-      final String id = seasonalDecisionIdOf(outcome, anchor);
       final String sym = s['a_symbol']! as String;
       final SplitDay split = await seasonalShareToday(
         _ledger,
@@ -778,7 +928,6 @@ class SeasonalTargetSource implements TargetSource {
         );
       }
     }
-    return out;
   }
 }
 

@@ -17,6 +17,7 @@
 //    주문을 다 적은 뒤 증권사 보유와 견준다) · 계획한 주문이 끝내 나가지 못했으면 한 번 말한다([ResumeJob._ordersMissed]).
 // 🆕 R452(미결 583 ⓑ · 618) — «끝내 나가지 못했다»에 둘을 더한다: 달 끝까지 한 번도 못 낸 계획 대상([ResumeJob._planLeftOver] · 시세가 내내
 //    비었다) · 앱이 취소하지 않았는데 «취소됨»으로 끝난 주문.
+// 🆕 R504(미결 630 · 567 ⓒ) — 하나 더: 계절 매수 창이 끝나도록 못 낸 몫([ResumeJob._seasonalLeftOver]).
 // 🆕 R434(미결 581) — 4월에 다 팔지 못한 계절 A 는 기한이 지나도 닫지 않는다: 재개할 것이 없는 날에도 다시 판정해 다음 주문에 넘기고
 //    말한다([ResumeJob._seasonalRound]). 매수 · 월말 계획은 지금처럼 기한에 닫힌다.
 // 🆕 R474(미결 705 ㉮ · 634 · 발주자 2026-12-30) — 사흘 넘게 쉬었어도(보수) 그날 아침 제때 세운 월말 계획은 접지 않고 그날 낸다
@@ -50,6 +51,7 @@ import 'monthly_rebalance_job.dart'
         blockedPlanDay,
         blockedPlanDecisions,
         monthEndOfDecision,
+        nothingToOrderOn,
         planDecisionIdOf,
         planExpiredOn,
         planFullyIssued,
@@ -57,6 +59,7 @@ import 'monthly_rebalance_job.dart'
         planPricedOn;
 import 'resume_reevaluator.dart'
     show isResumeChildOfDay, resumeChildDecisionIdOf;
+import 'seasonal_a_job.dart' show unissuedSeasonalTargets;
 import 'seasonal_choice.dart' show SqliteSeasonalChoice;
 
 // 월말 계획의 마지막 날에 주문을 낼 수 있는 끝(KST 15:00 = trading_runtime `kKrOrderCutoffKst`)을 UTC 로.
@@ -335,8 +338,8 @@ class ResumeJob {
   // 🆕 R417(01 §8 미결 535 ⓐ · 536 · 03 §5-4) — 계획한 주문이 끝내 나가지 못했으면 말한다(P1 한 번): 이월 상한(3세션)까지 못 산 · 못 판
   // 몫을 버림 · 접수하기 전에 끊겨 닫은 주문 · 결과를 모르다가 «접수 안 됨»으로 닫은 주문 · 🆕 R433(미결 574) 접수 직전 주문 권한(리스)을
   // 확인하지 못해 건너뛴 주문 · 🆕 R452(미결 583 ⓑ) 달 끝까지 한 번도 못 낸 계획 대상([_planLeftOver]) · 🆕 R452(미결 618) 앱이 취소를 보내지
-  // 않았는데 «취소됨»으로 끝난 주문(증권사가 마감 때 정리했거나 사람이 증권사 앱에서 취소했다 — 가를 수 없어 다시 내지는 않는다). 낼 알림을
-  // 돌려준다.
+  // 않았는데 «취소됨»으로 끝난 주문(증권사가 마감 때 정리했거나 사람이 증권사 앱에서 취소했다 — 가를 수 없어 다시 내지는 않는다) · 🆕 R504(미결
+  // 630) 계절 매수 창이 끝나도록 못 낸 몫([_seasonalLeftOver]). 낼 알림을 돌려준다.
   //
   // 🔵 R433 — 리스로 건너뛴 것 가운데 앱이 다시 내는 것은 뺀다([_reissuedLater]): 이월하던 몫 · 통째로 막힌 월말 계획.
   //    0단계 거부는 배치가 «주문 거부»로 이미 말했고, 킬스위치는 사람이 눌렀다.
@@ -405,7 +408,8 @@ class ResumeJob {
         );
     bool untold(DateTime t) => said == null || said.isBefore(t);
     return since.any(untold) ||
-            latest != null && await _planLeftOver(latest, untold)
+            latest != null && await _planLeftOver(latest, untold) ||
+            await _seasonalLeftOver(untold)
         ? const <String>{AlertCodes.plannedOrdersMissed}
         : const <String>{};
   }
@@ -421,7 +425,7 @@ class ResumeJob {
   ) async {
     final (String asOf, String expires, Map<String, Object?> plan) = latest;
     final TradeDate last = _kr.nthSessionBefore(TradeDate(expires), 1);
-    final DateTime end = DateTime.parse('${last.yyyyMmDd}$_lastOrderUtc');
+    final DateTime end = _closesAt(last);
     if (_clock.nowUtc().isBefore(end) || !untold(end)) return false;
     final ResultSet work = _db.select(
       "SELECT 1 FROM planned_work WHERE work_id = ? AND state IN ('DONE', 'SUPERSEDED', 'REEVALUATED')",
@@ -437,6 +441,59 @@ class ResumeJob {
           accountByStrategy: _accountByStrategy,
           awaitsFirstMoney: false,
         );
+  }
+
+  // [day] 의 주문을 더는 낼 수 없는 때(15:00 KST).
+  static DateTime _closesAt(TradeDate day) =>
+      DateTime.parse('${day.yyyyMmDd}$_lastOrderUtc');
+
+  // 🆕 R504(01 §8 미결 630 · 567 ⓒ) — 끝난 계절 창에 못 낸 대상이 남았고, 그것을 아직 말하지 않았나([untold]). 계절 매수는 이월하지 않고 월말
+  // 계획도 메우지 않는다 → 마지막 날(시장가로 모두 메우는 날)에 그 종목의 시세가 비거나 폰이 꺼져 있었으면 그해에 그대로 빠진다.
+  // 🔵 말하지 않는 것: 돈이 모자라 다시 내도 0주(LF10 · [_planLeftOver] 와 같다) · 다음 거래일에 이어 파는 청산(R434).
+  // 🔴 정해진 뒤에 돈 첫 회차만 본다([_lookedSince]) — 다음 계절까지 반년 넘게 비는 자리라, 계속 보면 나중에 들어온 돈으로 뒤늦게 울린다.
+  // 🔴 여기서 던지면 그날 주문이 모두 멈춘다 — 셈이 깨지는 판정은 주문 잡이 이미 말한다([SeasonalTargetSource]).
+  Future<bool> _seasonalLeftOver(bool Function(DateTime) untold) async {
+    final ({TradeDate last, List<(OrderTarget, DateTime)> left})? window;
+    try {
+      window = await unissuedSeasonalTargets(
+        _db,
+        _ledger,
+        nowUtc: _clock.nowUtc(),
+        closesAt: _closesAt,
+      );
+    } on SqliteException {
+      rethrow;
+    } on Object {
+      return false;
+    }
+    if (window == null) return false;
+    final List<OrderTarget> left = <OrderTarget>[
+      for (final (OrderTarget t, DateTime since) in window.left)
+        if (untold(since) && !_lookedSince(since)) t,
+    ];
+    return left.isNotEmpty &&
+        !await nothingToOrderOn(
+          _db,
+          left,
+          today: window.last, // 늦게 봐도 마지막 날의 기준가로 센다.
+          kr: _kr,
+          brokers: _brokers,
+          accountByStrategy: _accountByStrategy,
+          awaitsFirstMoney: false,
+        );
+  }
+
+  // [since] 뒤에 시작한 주문 잡이 끝까지 돌았나 — 재개 단계는 세 잡의 앞에서 돈다 → 그 회차가 이미 보고 판단했다.
+  bool _lookedSince(DateTime since) {
+    final SqliteJobRunLog log = SqliteJobRunLog(_db);
+    return <String>['daily_reconcile', 'kr_order', 'kr_order_close'].any(
+      (String job) => log
+          .entriesOf(job)
+          .any(
+            (JobRunEntry e) =>
+                e.status.succeeded && e.startedAtUtc.isAfter(since),
+          ),
+    );
   }
 
   // 🆕 R433 — [r] 의 몫을 앱이 다시 내나(결합 id = 조각 모두): 통째로 막힌 계획이 맡은 것([replanned]) · 앞날 실효된 몫(🆕 R435 못 산 몫도)을
