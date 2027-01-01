@@ -4,6 +4,7 @@
 //    감싸고 보고의 [DailyJobReport.alerts] 를 `JobBody` 알림으로 넘긴다(trading_runtime ↛ data_sync — R42 S2).
 // 🔴 수집 실패는 잡을 실패시키지 않는다 — 나머지를 모으고 P1 `DATA_SOURCE_DOWN` 코드를 싣는다(결측은 `data_gap` 이 말한다).
 //    🆕 R463(미결 661) — 실패는 아닌데 줄이 이어서 비는 것도 같은 코드로 말한다([QuoteCollectResult.quietGap] · 하루만 비면 말하지 않는다).
+//    🆕 R497(미결 730) — 응답은 정상인데 새 값이 멈춘 지표가 국면 점수에서 빠지면 그날 한 번만 같은 코드로 말한다([UsDataReport.dropped]).
 // 🔴 `equity_snapshot` 은 소급 불가라 **틀린 값을 쓰지 않는다** — 종가 · 현금을 못 얻으면 쓰지 않고 던진다(늦은 끝까지 재시도).
 //    🆕 R404(01 §8 미결 504) — 산 것 · 판 것을 아직 모르면 그것도 쓰지 않는다(현금은 움직였는데 보유는 그대로라 평가가 꺼지거나 부푼다 ·
 //    브레이커는 저장된 행을 처음부터 다시 읽어 한 번 굳은 거짓 정지가 풀리지 않는다).
@@ -166,6 +167,7 @@ class UsDataReport implements DailyJobReport {
   const UsDataReport({
     required this.quotes,
     required this.series,
+    this.dropped = const <String>[],
     this.seriesFailed = false,
   });
 
@@ -175,12 +177,16 @@ class UsDataReport implements DailyJobReport {
   /// 매크로 계열별 결과(계열 하나라도 예외면 빈 목록 + [seriesFailed]).
   final List<SeriesCollectResult> series;
 
+  /// 🆕 R497(미결 730) — 응답은 정상인데 새 값이 멈춰 **이번에 처음** 국면 점수에서 빠진 지표([MacroCollector.recordDropped]).
+  final List<String> dropped;
+
   /// 매크로 수집이 통째로 실패했나.
   final bool seriesFailed;
 
   @override
   Set<String> get alerts => <String>{
     if (seriesFailed ||
+        dropped.isNotEmpty ||
         quotes.any((QuoteCollectResult r) => r.failed || r.quietGap) ||
         series.any((SeriesCollectResult r) => r.outcome == FetchOutcome.failed))
       AlertCodes.dataSourceDown,
@@ -224,13 +230,20 @@ class UsDataJob {
       }
     }
     List<SeriesCollectResult> s = const <SeriesCollectResult>[];
+    List<String> dropped = const <String>[];
     bool failed = false;
     try {
       s = await _macro.collect(asOf: sessionDay.yyyyMmDd, withStandIns: true);
+      dropped = _macro.recordDropped();
     } on Object {
       failed = true;
     }
-    return UsDataReport(quotes: q, series: s, seriesFailed: failed);
+    return UsDataReport(
+      quotes: q,
+      series: s,
+      dropped: dropped,
+      seriesFailed: failed,
+    );
   }
 }
 
