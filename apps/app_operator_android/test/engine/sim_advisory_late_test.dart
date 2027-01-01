@@ -81,13 +81,25 @@ void main() {
 
   // 열린 안내를 돈이 닿는 만큼 따른다 — 늦게 적은 달에는 한두 주의 돈이 모자랄 수 있고, 그때 화면이 할 일을 말한다.
   Future<void> followsWhatCashAllows(AdvisoryPhone p) async {
-    for (final AdviceItem a in (await p.inbox()).rows) {
-      if (a.effectiveStatus != AdviceStatus.open) continue;
-      for (int n = int.parse(a.prefillQuantityText!); n > 0; n--) {
-        final CommandReceipt r = await recordAdvice(p, a, quantity: n);
-        if (r.state == CommandState.executed) break;
+    final List<AdviceItem> open = (await p.inbox()).rows
+        .where((AdviceItem a) => a.effectiveStatus == AdviceStatus.open)
+        .toList();
+    for (final AdviceItem a in open) {
+      int n = int.parse(a.prefillQuantityText!);
+      CommandReceipt r = await recordAdvice(p, a, quantity: n);
+      while (r.state != CommandState.executed && n > 1) {
         expect(r.stateLabel, contains(AdviceRecordTexts.cashAfterCredit));
+        n -= 1;
+        r = await recordAdvice(p, a, quantity: n);
       }
+      // 적었거나, 한 주도 살 돈이 없다고 말한다.
+      expect(
+        r.stateLabel,
+        anyOf(
+          AdviceRecordTexts.recorded,
+          contains(AdviceRecordTexts.cashAfterCredit),
+        ),
+      );
     }
   }
 
