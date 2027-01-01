@@ -15,6 +15,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 
 import '../calendar/exchange_calendar.dart';
 import '../ops/cash_close_trail.dart' show CashCloseTrail;
+import '../ops/tier_b.dart' show P0sRiskCaps;
 import '../portfolio/month_end_plan.dart';
 
 /// 계좌 매핑 — 별칭만 싣는다(계좌 번호는 엔진 밖으로 내지 않는다 · 01 §5).
@@ -67,6 +68,8 @@ class WhatIfState {
     this.krCalendar,
     this.cashCloses,
     this.accountCash = const <String, Decimal>{},
+    this.riskCaps = P0sRiskCaps.full,
+    this.sleeveATrims = const <(String, int)>[],
   });
 
   /// 입력 기준 거래일(그날 종가로 계산한다).
@@ -82,7 +85,8 @@ class WhatIfState {
   final bool recovery;
   final WhatIfAccounts accounts;
 
-  /// 올해 연금 합산 납입 누계(원 · 이번 입금 전).
+  /// 올해 연금 합산 납입 누계(원 · 이번 입금 전). 🆕 R499(미결 733) — «올해» = 오늘(한국 날짜)의 해(등록이 세는 해와 같다).
+  /// 월말 계획의 누계([MonthEndState.pensionUsedThisYear])는 판정하는 달의 해라 새해 첫 마감까지 다를 수 있다.
   final Decimal pensionUsedThisYear;
 
   /// 🆕 R477(미결 706) — 올해 실전을 시작할 때 연금 계좌에 있던 돈(원). null · 0 = 말할 것이 없다(모의 장부 · 개시한 해가 아님).
@@ -116,6 +120,13 @@ class WhatIfState {
   /// 🆕 R432(미결 577) — 계좌 별칭 → 장부가 아는 그 계좌의 현금(원 · POT 현금은 이미 A 몫이라 뺀 값). 빈 맵 = 옮길 것이 없다 ·
   /// null = 모른다(어느 계좌 것인지 가를 수 없는 줄이 장부에 있다 — 배분은 옛 뜻대로 하고 계획이 그렇게 말한다).
   final Map<String, Decimal>? accountCash;
+
+  /// 🆕 R499(미결 668) — 계층 B 자금 상한(보호관찰 0.5 · 은퇴 0): 리밸런싱 미리보기가 실제 월말 작업과 같은 값으로 계산한다.
+  /// null = 읽지 못했다(모름 — 상한 없이 계산하고 화면이 그렇게 말한다). 🔴 입금 배분은 이 값을 보지 않는다.
+  final P0sRiskCaps? riskCaps;
+
+  /// 🆕 R499(미결 668) — 월말 작업이 이번 회차에 함께 낼 슬리브 A 축소 매도(종목, 주) · 빈 목록 = 없다.
+  final List<(String, int)> sleeveATrims;
 
   /// 입금 [amount] 을 나눌 때 보는 상태 — 바뀌는 것은 입금 배분의 입력([sleeveValues])뿐이고 합은 [amount] 몫 말고는 그대로다.
   /// 리밸런싱 초안([monthEnd])은 계좌에 있는 돈을 그대로 본다(노는 돈 = C · 미결 506).
@@ -156,6 +167,8 @@ class WhatIfState {
       cashCloses: cashCloses,
       // 이미 옮겼다 — 다시 불러도 두 번 옮기지 않는다(모름은 모름으로 남는다).
       accountCash: accountCash == null ? null : const <String, Decimal>{},
+      riskCaps: riskCaps,
+      sleeveATrims: sleeveATrims,
     );
   }
 

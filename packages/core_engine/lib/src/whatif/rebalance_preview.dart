@@ -10,6 +10,9 @@
 //    계좌 안 이체(재분류 · 환원)는 초안이 아니다. 연금 **납입**(램프 · 코어 밴드)은 사람이 돈을 옮겨야 하므로 경고 줄로 알린다.
 // 🔴 전후 비중 = 회계 기준 A(POT 포함) · B · C(재분류 파킹 포함) 세 줄 — P0S 에서 밴드는 B 에만 있다(코어 밴드 ± band).
 //    R12 화면은 이 칸을 그리지 않는다(C-42 · 01 §8 미결 92).
+// 🔴 🆕 R499(미결 668) — 실제 월말 작업과 같은 계층 B 자금 상한(B · POT)을 계획기에 넣는다 — 빼면 보호관찰 중에 연금 납입액을 두 배로 말한다.
+//    슬리브 A 축소 매도는 계획기 밖에서 나가므로 초안이 아니라 경고 한 줄로 알린다(전후 비중에도 넣지 않는다 — 화면은 그 칸을 그리지 않는다).
+//    상한을 읽지 못했으면 상한 없이 계산하고 «모른다»고 말한다. 🔵 이번 월말에 새로 내려질 판정은 미리 알 수 없다(지금 상태로 계산한다).
 // 🔴 결과 캐시 0(01 §15-4 ②) — 저장하지 않는다. 계획 id 는 순번만 받는다.
 
 import 'package:decimal/decimal.dart';
@@ -38,6 +41,18 @@ abstract final class RebalancePreviewTexts {
   /// 🆕 E8b2(R23 D5) — 국면 UNKNOWN 월말.
   static const String warnRegimeUnknown =
       '시장 국면을 판정할 수 없어 이번 회차의 슬리브 B 추세 조정은 보류합니다(지난달 비율 유지).';
+
+  /// 🆕 R499(미결 668) — 월말 작업이 함께 내는 슬리브 A 축소 매도 · [what] = «229200 51주».
+  static String sleeveATrim(String what) =>
+      '성과 점검에서 전략 규모를 줄이기로 해서 이번 회차에 슬리브 A의 $what도 팝니다. 이 매도는 주문 초안에 없습니다.';
+
+  /// 초안은 없지만 슬리브 A 축소 매도가 있다 — «이번 회차에 낼 초안이 없습니다»만으로 끝나지 않는다.
+  static const String ordersEmptyButTrim =
+      '슬리브 A를 줄이는 매도 말고는 이번 회차에 낼 초안이 없습니다.';
+
+  /// 계층 B 상한을 읽지 못했다.
+  static const String warnCapsUnknown =
+      '전략 규모를 줄이는 중인지 알 수 없어서 줄이지 않는 것으로 계산했습니다. 실제 주문은 초안과 다를 수 있습니다.';
 }
 
 const Map<MonthEndActionKind, (String, String, String?)> _reasons =
@@ -95,7 +110,12 @@ RebalancePreviewResult previewRebalancePlan(
   }
   final WhatIfGate gate = rebalanceGate(s, hasPlannedDate: true);
   final MonthEndConfig mc = cfg.monthEnd;
-  final MonthEndPlan plan = planMonthEnd(input, mc);
+  final MonthEndPlan plan = planMonthEnd(
+    input,
+    mc,
+    capB: _capOf(s.riskCaps?.b),
+    capPot: _capOf(s.riskCaps?.pot),
+  );
 
   final List<OrderDraft> drafts = <OrderDraft>[];
   final List<FundingStep> funding = <FundingStep>[];
@@ -196,9 +216,11 @@ RebalancePreviewResult previewRebalancePlan(
       after: _weights(plan.after, cfg),
       orderDraftsTitle: RebalancePreviewTexts.ordersTitle,
       orderDrafts: drafts,
-      ordersEmptyText: drafts.isEmpty
+      ordersEmptyText: drafts.isNotEmpty
+          ? null
+          : s.sleeveATrims.isEmpty
           ? RebalancePreviewTexts.ordersEmpty
-          : null,
+          : RebalancePreviewTexts.ordersEmptyButTrim,
       costs: CostEstimate(
         commission: commission,
         tax: Decimal.zero,
@@ -215,6 +237,14 @@ RebalancePreviewResult previewRebalancePlan(
         ...gate.warningLines,
         if (contribution >= Decimal.one)
           '이번 회차에는 연금저축으로 ${wonText(contribution.floor())} 납입이 함께 필요합니다.',
+        if (s.sleeveATrims.isNotEmpty)
+          RebalancePreviewTexts.sleeveATrim(
+            <String>[
+              for (final (String sym, int q) in s.sleeveATrims)
+                '${cfg.symbolLabels[sym] ?? sym} ${sharesText(q)}',
+            ].join(' · '),
+          ),
+        if (s.riskCaps == null) RebalancePreviewTexts.warnCapsUnknown,
         if (plan.sleeveBHeld) RebalancePreviewTexts.warnRegimeUnknown,
         if (drafts.isEmpty) RebalancePreviewTexts.warnEmpty,
       ],
@@ -222,6 +252,10 @@ RebalancePreviewResult previewRebalancePlan(
     ),
   );
 }
+
+/// 상한 → 계획기 입력(월말 작업의 `computeMonthEndRun` 과 같은 꼴 — 1 이상 · 모름 = 상한 없음).
+Decimal? _capOf(double? c) =>
+    c == null || c >= 1.0 ? null : Decimal.parse(c.toString());
 
 /// 회계 기준 A(POT 포함) · B · C(재분류 파킹 포함) 비중 — 목표 = 설정 비중 · 밴드는 B 에만(코어 밴드).
 List<SleeveWeight> _weights(MonthEndState st, WhatIfConfig cfg) {

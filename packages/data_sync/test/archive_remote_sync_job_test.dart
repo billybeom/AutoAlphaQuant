@@ -18,6 +18,8 @@
 //    한 행 · 다시 돌면 원격 최신) · 지울 것 0 = 여느 커밋(지우기 없는 원격도) · 지울 것 있는데 지우기 없는 원격 = 건너뜀 · 로컬이 아직
 //    옛 체인 · 원격 날이 로컬보다 뒤 = 건너뜀(리스 묻지 않음) · 리스 아님 · 로컬을 다시 쓴 날(하루 상한) = 미룸 → 다음 날 바로잡음 ·
 //    커밋 실패 = 던짐 · 기록 0 → 다시 하면 바로잡음 · 목록 실패 = 던짐.
+// 🆕 R497(01 §8 미결 728) ⑲ 올라갔는데 답만 못 받은 지점 — 다음 깨어남이 바깥에서 찾아 적는다(커밋 0 · 리스 0 · 적은 뒤에는 다시 찾지 않음) ·
+//    🔴 온전하지 않거나(파일 하나 없음 · 못 읽음 · sha 다름) 바깥 체크포인트와 짝이 아니거나 뒷날 이름이면 적지 않음 · 못 읽음 = 보고 그대로.
 // 🟡 같은 뜻 변이 1 — FORK 기록의 «바뀌었나»를 늘 참으로: FORK · 봉인 상태는 그 앞에서 이미 건너뛰어 거짓이 나올 길이 없다.
 
 import 'dart:convert';
@@ -55,8 +57,12 @@ class _Remote implements ArchiveRemote {
   final List<String> messages = <String>[];
   final List<Map<String, Uint8List>> commitsMade = <Map<String, Uint8List>>[];
   int reads = 0;
+  int lists = 0;
   bool failCommit = false;
   bool failList = false;
+
+  /// 🆕 R497 — 커밋은 됐는데 답만 못 받는다.
+  bool loseAnswer = false;
 
   int get commits => messages.length;
 
@@ -68,6 +74,7 @@ class _Remote implements ArchiveRemote {
 
   @override
   Future<List<String>> list(String dir) async {
+    lists++;
     if (failList) throw const SocketException('망 끊김(주입)');
     return <String>[
       for (final String p in files.keys)
@@ -85,6 +92,7 @@ class _Remote implements ArchiveRemote {
     files.addAll(add);
     messages.add(message);
     commitsMade.add(Map<String, Uint8List>.of(add));
+    if (loseAnswer) throw const SocketException('답을 못 받음(주입)');
   }
 }
 
@@ -998,8 +1006,8 @@ void main() {
             writerDeviceId: _dev,
             operatorEpoch: _epoch,
           ).archiveStamped();
-          final ArchivePushReport r =
-              await ArchiveRemoteSyncJob(
+          Future<ArchivePushReport> go() =>
+              ArchiveRemoteSyncJob(
                 sim,
                 clock: clock,
                 root: root.path,
@@ -1014,7 +1022,9 @@ void main() {
                 backupUpload: true,
                 staging: staging,
                 scratch: scratch,
+                backupDir: Directory('${dir.path}/backup'),
               );
+          final ArchivePushReport r = await go();
           expect(r.pushedDays, <String>['2026-11-02']);
           expect(r.snapshotName, isNull);
           expect(r.snapshotReject, isNull);
@@ -1033,6 +1043,11 @@ void main() {
             'OK',
           );
           expect(github(), isEmpty);
+          // 🆕 R497 — 모의는 바깥 지점이 없다 = 원격 최신이어도 찾지 않는다.
+          final ArchivePushReport again = await go();
+          expect(again.inSync, isTrue);
+          expect(again.remotePoint, isNull);
+          expect(remote.lists, 0);
         } finally {
           sim.close();
         }
@@ -1437,6 +1452,140 @@ void main() {
       expect(r.remotePoint, backupSnapshotNameOf(_t1));
       expect(github().single['status'], 'OK');
       expect(blocker.readAsStringSync(), 'x');
+    });
+  });
+
+  group('🆕 R497(미결 728) 올라갔는데 답만 못 받은 지점', () {
+    /// 11-02 를 올렸는데 답을 못 받았다 → 올라간 지점 이름.
+    Future<String> loseAnswer() async {
+      stampAndArchive('2026-11-02');
+      remote.loseAnswer = true;
+      await expectLater(
+        run(keep: backupDir()),
+        throwsA(isA<SocketException>()),
+      );
+      remote.loseAnswer = false;
+      expect(remote.commits, 1);
+      expect(remoteBackupPointOf(backupDir()), isNull);
+      clock.at = _t1.add(const Duration(hours: 3));
+      leaseCalls = 0;
+      return backupSnapshotNameOf(_t1);
+    }
+
+    test(
+      '🔴 다음 깨어남이 바깥에서 찾아 적는다 · 커밋 0 · 리스 묻지 않음 · 적은 뒤에는 다시 찾지 않는다',
+      () async {
+        final String name = await loseAnswer();
+        final ArchivePushReport r = await run(keep: backupDir());
+        expect(r.inSync, isTrue);
+        expect(r.remotePoint, name);
+        expect(r.snapshotName, isNull);
+        expect(remoteBackupPointOf(backupDir()), name);
+        expect(remote.commits, 1);
+        expect(leaseCalls, 0);
+        expect(await restoreReject(name), isNull, reason: '적은 지점은 되살아난다');
+
+        final int lists = remote.lists;
+        final int reads = remote.reads;
+        final ArchivePushReport again = await run(keep: backupDir());
+        expect(again.inSync, isTrue);
+        expect(again.remotePoint, isNull);
+        expect(remote.lists, lists);
+        expect(remote.reads, reads + 1, reason: '체크포인트만 읽는다');
+      },
+    );
+
+    for (final (String why, void Function(_Remote r, String name) spoil)
+        in <(String, void Function(_Remote, String))>[
+          (
+            '스냅숏 파일이 없다',
+            (_Remote r, String n) =>
+                r.files.remove(backupRemoteSnapshotPath(n)),
+          ),
+          (
+            '매니페스트가 없다',
+            (_Remote r, String n) =>
+                r.files.remove(backupRemoteManifestPath(n)),
+          ),
+          (
+            '매니페스트를 읽을 수 없다',
+            (_Remote r, String n) =>
+                r.files[backupRemoteManifestPath(n)] = _b('{"x":1}\n'),
+          ),
+          (
+            '매니페스트가 글자가 아니다',
+            (_Remote r, String n) => r.files[backupRemoteManifestPath(n)] =
+                Uint8List.fromList(<int>[0xff, 0xfe]),
+          ),
+          (
+            '스냅숏이 매니페스트와 다르다(sha)',
+            (_Remote r, String n) =>
+                r.files[backupRemoteSnapshotPath(n)] = _b('반쪽'),
+          ),
+          (
+            '이름이 지금보다 뒤다(앞서간 시계)',
+            (_Remote r, String n) {
+              final String ahead = backupSnapshotNameOf(
+                _t1.add(const Duration(days: 30)),
+              );
+              r.files[backupRemoteSnapshotPath(ahead)] = r.files.remove(
+                backupRemoteSnapshotPath(n),
+              )!;
+              r.files[backupRemoteManifestPath(ahead)] = r.files.remove(
+                backupRemoteManifestPath(n),
+              )!;
+            },
+          ),
+        ]) {
+      test('🔴 $why = 적지 않는다(보고 = 원격 최신 그대로)', () async {
+        final String name = await loseAnswer();
+        spoil(remote, name);
+        final ArchivePushReport r = await run(keep: backupDir());
+        expect(r.inSync, isTrue);
+        expect(r.remotePoint, isNull);
+        expect(remoteBackupPointOf(backupDir()), isNull);
+      });
+    }
+
+    test('🔴 바깥의 가장 새 지점이 옛것이면(그 뒤 아카이브만 올라감) 새것이라고 적지 않는다', () async {
+      stampAndArchive('2026-11-02');
+      final ArchivePushReport old = await run(keep: backupDir());
+      clock.at = _t2;
+      stampAndArchive('2026-11-04');
+      expect(
+        (await run(upload: false, keep: backupDir())).pushedDays,
+        isNotEmpty,
+      );
+      // 올리기를 다시 켰다 — 바깥 체크포인트는 11-04 인데 지점은 11-02 것뿐이다.
+      final ArchivePushReport r = await run(keep: backupDir());
+      expect(r.inSync, isTrue);
+      expect(r.remotePoint, isNull);
+      expect(remoteBackupPointOf(backupDir()), old.snapshotName);
+      // 기록이 없는 폰도 짝이 아닌 지점은 적지 않는다.
+      final Directory blank = Directory('${dir.path}/blank');
+      expect((await run(keep: blank)).remotePoint, isNull);
+      expect(remoteBackupPointOf(blank), isNull);
+    });
+
+    test('바깥 목록을 못 읽으면 적지 않고 보고도 그대로다(던지지 않음) → 다음 깨어남에 적는다', () async {
+      final String name = await loseAnswer();
+      remote.failList = true;
+      final ArchivePushReport r = await run(keep: backupDir());
+      expect(r.inSync, isTrue);
+      expect(r.remotePoint, isNull);
+      expect(github().single['status'], 'OK');
+      expect(remoteBackupPointOf(backupDir()), isNull);
+      remote.failList = false;
+      expect((await run(keep: backupDir())).remotePoint, name);
+      expect(remoteBackupPointOf(backupDir()), name);
+    });
+
+    test('올리기 꺼짐 · 적을 폴더 없음 = 찾지 않는다', () async {
+      await loseAnswer();
+      expect((await run(upload: false, keep: backupDir())).remotePoint, isNull);
+      expect((await run()).remotePoint, isNull);
+      expect(remote.lists, 0);
+      expect(remoteBackupPointOf(backupDir()), isNull);
     });
   });
 
