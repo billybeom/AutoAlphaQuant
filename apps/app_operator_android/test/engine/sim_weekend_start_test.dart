@@ -267,8 +267,10 @@ void main() {
         discretionUseDates: () => const <String>[],
       ).reportOnRead('2027-02', nowUtc: p.clock.nowUtc(), configHash: '');
       return <String>[
-        for (final ReportItem i in m.items)
-          if (i.code != 'G1_SAMPLE_NOTICE') '${i.code} ${i.valueText}',
+        for (final ReportItem i in m.items.where(
+          (ReportItem i) => i.code != 'G1_SAMPLE_NOTICE',
+        ))
+          '${i.code} ${i.valueText}',
       ];
     }
 
@@ -297,15 +299,16 @@ void main() {
       expect(judged(p), <String>['2027-01 4 0', '2027-02 4 0']);
       expect(trouble(p), isEmpty);
       expect(p.count('trading_block'), 0);
-      if (mode == OperatingMode.advisory) {
-        expect(auditAdvisory(p, openedOn: isoDay(kstOf(start))), isEmpty);
-      }
+      expect(
+        mode == OperatingMode.advisory
+            ? auditAdvisory(p, openedOn: isoDay(kstOf(start)))
+            : const <String>[],
+        isEmpty,
+      );
       orders.add(<String>[
         for (final String o in p.orders()) o.substring(0, o.lastIndexOf(' ')),
       ]);
-      if (mode == OperatingMode.autoTrade) {
-        reports.add(await report(p));
-      }
+      reports.add(await report(p));
     }
     expect(
       orders.first.where((String o) => o.startsWith('2027-03-02 ')),
@@ -313,6 +316,7 @@ void main() {
     );
     expect(orders[1], orders.first);
     expect(orders[2], orders.first);
-    expect(reports.last, reports.first);
+    expect(reports[1], reports.first);
+    expect(reports[2], reports.first);
   }, timeout: kSimLong);
 }
