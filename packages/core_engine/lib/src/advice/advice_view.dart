@@ -81,7 +81,7 @@ abstract final class AdviceViewTexts {
   static const String confirmQuestion = '혹시 이미 매매하셨나요?';
 
   /// 앞 매도 기다림.
-  static const String hold = '같은 계좌에서 파는 안내를 먼저 기록하세요. 판 돈으로 사는 안내입니다.';
+  static const String hold = AdviceRecordTexts.sellFirst;
 
   /// 근거 링크.
   static const String decision = '결정 당시 근거 보기';
@@ -198,8 +198,8 @@ AdvicePriceBand? _band(StoredAdvice a) {
 
 /// 일지 · 결정 상세가 읽는 안내 상태(글자는 안내 화면과 같다).
 JournalAdviceFact journalAdviceFactOf(StoredAdvice a, TradeDate today) {
-  // 🆕 R506 — 늦게라도 다 적었으면 «기록 완료»다(안내의 상태는 만료 · 바뀜 그대로).
-  final AdviceStatus now = a.fullyRecorded
+  // 🆕 R506 — 늦게라도 다 적었거나 앞 안내가 채웠으면 «기록 완료»다(안내의 상태는 만료 · 바뀜 그대로).
+  final AdviceStatus now = a.settled
       ? AdviceStatus.filled
       : a.effectiveStatus(today);
   return JournalAdviceFact(
@@ -397,20 +397,24 @@ List<ReasonChip> _chips(StoredAdvice a, AdviceStatus now) => <ReasonChip>[
     ),
 ];
 
+// 파는 것부터 — 그 돈으로 산다.
+int _sellFirst(StoredAdvice x, StoredAdvice y) =>
+    (x.side == OrderSide.sell ? 0 : 1).compareTo(
+      y.side == OrderSide.sell ? 0 : 1,
+    );
+
 int _byIssue(StoredAdvice x, StoredAdvice y) {
   int c = (y.isUrgent ? 1 : 0).compareTo(x.isUrgent ? 1 : 0);
   if (c == 0) c = x.issuedAtUtc.compareTo(y.issuedAtUtc);
-  // 파는 것부터 — 그 돈으로 산다.
-  if (c == 0) {
-    c = (x.side == OrderSide.sell ? 0 : 1).compareTo(
-      y.side == OrderSide.sell ? 0 : 1,
-    );
-  }
+  if (c == 0) c = _sellFirst(x, y);
   return c == 0 ? x.adviceId.compareTo(y.adviceId) : c;
 }
 
+// 새것부터 — 🆕 R506 같은 날 것은 파는 안내가 위(늦게 적을 때도 그것부터 적어야 산 것을 적을 돈이 생긴다).
 int _newest(StoredAdvice x, StoredAdvice y) {
-  final int c = y.issuedAtUtc.compareTo(x.issuedAtUtc);
+  int c = y.tradeDate.yyyyMmDd.compareTo(x.tradeDate.yyyyMmDd);
+  if (c == 0) c = _sellFirst(x, y);
+  if (c == 0) c = y.issuedAtUtc.compareTo(x.issuedAtUtc);
   return c == 0 ? x.adviceId.compareTo(y.adviceId) : c;
 }
 

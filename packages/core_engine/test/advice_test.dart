@@ -378,10 +378,12 @@ void main() {
         StoredAdvice l, {
         StoredAdvice? a,
         String q = '10',
+        String cash = '1000000',
         Set<String> retry = const <String>{},
       }) => judge(
         a: a ?? old,
         q: q,
+        cash: cash,
         others: <StoredAdvice>[l],
         retry: retry,
         now: _kst(5, 10),
@@ -409,6 +411,19 @@ void main() {
         ) as AdviceRejected).why,
         AdviceRecordTexts.laterRecorded(_tue, 10),
       );
+      // 가운데 날 안내에 그날 몫보다 많이 적었다 = 이틀 치를 몰아 적었을 수 있다.
+      expect(
+        (at(
+          later(logical: seas, recorded: 16),
+          a: first,
+        ) as AdviceRejected).why,
+        AdviceRecordTexts.laterRecorded(_tue, 16),
+      );
+      // 그래서 돈이 모자란 것일 수도 있다 — 거절하면서도 말한다.
+      final AdviceRejected poor = at(later(), cash: '1000') as AdviceRejected;
+      expect(poor.retryCode, isNull);
+      expect(poor.why, startsWith('가상 현금이 모자랍니다.'));
+      expect(poor.why, endsWith(AdviceRecordTexts.laterRecorded(_tue, 10)));
     });
 
     test('🔴 R506 겹침 확인은 같은 자리의 다른 안내에 적은 것도 본다', () {
@@ -961,6 +976,17 @@ void main() {
         ).rows.map((AdviceItem a) => a.adviceId),
         <String>['AD-new', 'AD-old'],
       );
+      // 같은 날 것은 파는 안내가 위 — 그것부터 적어야 산 것을 적을 돈이 생긴다.
+      expect(
+        adviceHistoryOf(
+          facts(<StoredAdvice>[
+            _a(id: 'AD-1buy'),
+            _a(id: 'AD-2sell', side: OrderSide.sell),
+          ], now: _kst(21, 10)),
+          range: const DateRange(from: _mon, to: TradeDate('2027-01-21')),
+        ).rows.map((AdviceItem a) => a.adviceId),
+        <String>['AD-2sell', 'AD-1buy'],
+      );
     });
 
     test('🔴 R506 앞 안내에 적은 매매가 채운 몫을 카드가 말한다 · 다 채웠으면 묻지 않는다', () {
@@ -1094,6 +1120,22 @@ void main() {
             _mon,
           ).why?.label,
           AdviceViewTexts.credited(10, 0, 10, 0),
+        );
+        // 기한이 지난 뒤에 앞 안내가 채웠다 — «기록 없이 지났다»가 아니다 · 건너뛴 것은 건너뛴 것이다.
+        final JournalAdviceFact after = journalAdviceFactOf(
+          _a(status: AdviceStatus.expired, credited: 12),
+          _thu,
+        );
+        expect(
+          (after.status, after.why?.label),
+          (AdviceStatus.filled, AdviceViewTexts.credited(10, 0, 10, 0)),
+        );
+        expect(
+          journalAdviceFactOf(
+            _a(status: AdviceStatus.skipped, credited: 12),
+            _thu,
+          ).status,
+          AdviceStatus.skipped,
         );
         expect(
           journalAdviceFactOf(

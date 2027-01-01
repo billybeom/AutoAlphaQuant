@@ -10,6 +10,7 @@ import 'package:core_engine/core_engine.dart'
         ExchangeCalendar,
         JobRunStatus,
         OpsHomeFacts,
+        StoredAdvice,
         TrustedClock,
         kstDateText,
         opsDailySummaryOf,
@@ -17,6 +18,7 @@ import 'package:core_engine/core_engine.dart'
         watchdogCheckPrefix;
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        AdviceStatus,
         Clock,
         ListResult,
         OperatingMode,
@@ -26,7 +28,7 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeDate;
 import 'package:sqlite3/sqlite3.dart';
 
-import 'advice_sql.dart' show fullyRecordedSql;
+import 'advice_store.dart' show SqliteAdviceStore;
 import 'discretion_store.dart' show SqliteDiscretionStore;
 import 'order_ledger.dart' show SqliteOrderLedger;
 import 'resume_status.dart' show SqliteResumeStatus;
@@ -106,13 +108,22 @@ class SqliteOpsHomeSource {
 
   // 🆕 R493 — 난 안내 · 끝까지 적은 안내(새 안내가 갈음한 것은 빼고 센다 — 따를 것이 하나로 모였다 · 🆕 R506 늦게라도 다 적었으면 둘 다 센다).
   ({int issued, int filled}) _adviceCounts() {
-    final Row r = _db
-        .select(
-          "SELECT COUNT(*) AS n, COALESCE(SUM(a.status = 'FILLED' OR ${fullyRecordedSql('a')}), 0) AS f FROM advice a "
-          "WHERE a.status <> 'SUPERSEDED' OR ${fullyRecordedSql('a')}",
-        )
-        .single;
-    return (issued: r['n'] as int, filled: r['f'] as int);
+    final List<StoredAdvice> counted =
+        SqliteAdviceStore(_db, mode: _run, clock: _clock, kr: _kr)
+            .all()
+            .where(
+              (StoredAdvice a) =>
+                  a.status != AdviceStatus.superseded || a.fullyRecorded,
+            )
+            .toList();
+    return (
+      issued: counted.length,
+      filled: counted
+          .where(
+            (StoredAdvice a) => a.status == AdviceStatus.filled || a.settled,
+          )
+          .length,
+    );
   }
 
   /// 오늘의 사실.

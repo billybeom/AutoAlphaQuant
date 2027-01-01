@@ -143,6 +143,9 @@ abstract final class AdviceRecordTexts {
   static String cashShort(Decimal need, Decimal cash) =>
       '가상 현금이 모자랍니다. 필요한 돈은 ${commaWonText(need.ceil())}, 지금 있는 돈은 ${commaWonText(cash < Decimal.zero ? Decimal.zero : cash.floor())}입니다.';
 
+  /// 같은 날 난 파는 안내를 아직 적지 않음.
+  static const String sellFirst = '같은 계좌에서 파는 안내를 먼저 기록하세요. 판 돈으로 사는 안내입니다.';
+
   /// 🆕 R506 — 앞 안내에 적은 매매를 뺀 남은 몫의 돈이 모자람(앞 안내와 이 안내의 값이 달라 생긴다).
   static const String cashAfterCredit =
       '앞 안내에서 매매한 가격이 지금과 달라 돈이 조금 모자랄 수 있습니다. 살 수 있는 만큼만 사고 나머지는 건너뛰어도 됩니다.';
@@ -273,6 +276,7 @@ class AdviceRecordFacts {
     required this.price,
     this.others = const <StoredAdvice>[],
     this.otherFills = const <AdviceFillFact>[],
+    this.sellUnrecorded = false,
   });
 
   /// 그 안내(없으면 null).
@@ -295,6 +299,9 @@ class AdviceRecordFacts {
 
   /// 🆕 R506 [others] 에 적힌 같은 방향의 체결(되돌린 것 제외).
   final List<AdviceFillFact> otherFills;
+
+  /// 🆕 R506 같은 계좌에 같은 날 난 파는 안내가 아직 적을 것을 남겼나(기한이 지났어도).
+  final bool sellUnrecorded;
 }
 
 /// 판정 결과.
@@ -578,11 +585,16 @@ AdviceOutcome judgeAdviceFill(
 
   // 🆕 R501 — 받을 수는 있지만 안내와 많이 다르다. 파는 세금은 이익에 붙어 1% 를 쉽게 넘는다 → 보지 않는다.
   final Decimal cost = a.side == OrderSide.sell ? commission : commission + tax;
-  // 🆕 R506 — 이 매매를 뒤 안내에 이미 적었나: 그 안내에 적은 것이 있고, 이것까지 더하면 그 안내의 수량을 넘는다.
+  // 🆕 R506 — 이 매매를 뒤 안내에 이미 적었나: 그 안내에 적은 것이 있고, 이것까지 더하면 그 안내의 수량을 넘는다. 여러 날에 나눠 사는 가운데
+  // 날의 안내는 앞날 몫을 세지 않으므로, 그날 몫보다 많이 적혀 있을 때만 묻는다(이틀 치를 몰아 적었을 수 있다).
   final StoredAdvice? later = facts.others
       .where(
         (StoredAdvice o) =>
-            o.countsUnrecordedOf(a) && o.recorded > 0 && quantity > o.remaining,
+            o.side == a.side &&
+            o.recorded > 0 &&
+            o.tradeDate.yyyyMmDd.compareTo(a.tradeDate.yyyyMmDd) > 0 &&
+            (o.recorded > o.quantity ||
+                (o.countsUnrecordedOf(a) && quantity > o.remaining)),
       )
       .lastOrNull;
   final List<String> doubts = <String>[
@@ -636,7 +648,12 @@ AdviceOutcome judgeAdviceFill(
       return bad(
         <String>[
           AdviceRecordTexts.cashShort(need, cash),
-          if (a.credited > 0) AdviceRecordTexts.cashAfterCredit,
+          if (facts.sellUnrecorded)
+            AdviceRecordTexts.sellFirst
+          else if (a.credited > 0)
+            AdviceRecordTexts.cashAfterCredit,
+          if (later != null)
+            AdviceRecordTexts.laterRecorded(later.tradeDate, later.recorded),
         ].join(' '),
       );
     }

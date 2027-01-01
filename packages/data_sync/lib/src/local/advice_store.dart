@@ -671,6 +671,13 @@ class SqliteAdviceStore implements AdviceBook {
           for (final StoredAdvice x in others)
             if (x.side == a!.side) ..._fillsOf(x.adviceId),
         ],
+        sellUnrecorded: rows.any(
+          (StoredAdvice x) =>
+              x.side == OrderSide.sell &&
+              x.accountAlias == a?.accountAlias &&
+              x.tradeDate == a?.tradeDate &&
+              x.canRecord,
+        ),
       ),
       rates: rates,
       kr: kr,

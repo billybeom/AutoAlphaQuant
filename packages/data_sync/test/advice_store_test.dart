@@ -402,6 +402,53 @@ void main() {
     expect(home(), '안내 2건 중 1건 기록');
   });
 
+  test('🔴 R506 기한이 지난 안내를 앞 안내의 늦은 기록이 다 채우면 홈은 둘 다 기록한 것으로 센다', () async {
+    final String old = await issue();
+    clock.at = _kst(1, 5, 9, 11);
+    final String last = await issue(day: '2027-01-05');
+    clock.at = _kst(1, 21, 10);
+    store.lapse();
+    expect(record(old).state, CommandState.executed);
+    expect((status(last), store.byId(last)!.remaining), ('EXPIRED', 0));
+    expect(
+      SqliteOpsHomeSource(
+        db,
+        clock: clock,
+        trusted: _Trusted(clock),
+        kr: store.kr,
+        runMode: RunMode.simInternal,
+        operatingMode: OperatingMode.advisory,
+      ).today().signalMatchText,
+      '안내 2건 중 2건 기록',
+    );
+  });
+
+  test('🔴 R506 판 돈으로 산 것을 늦게 적을 때 산 것부터 열면 «파는 안내를 먼저»라고 말한다', () async {
+    expect(
+      record(await issue(symbol: '411060', quantity: 30), quantity: '30').state,
+      CommandState.executed,
+    );
+    clock.at = _kst(1, 5, 9, 11);
+    final String sell = await issue(
+      day: '2027-01-05',
+      symbol: '411060',
+      side: OrderSide.sell,
+      quantity: 30,
+    );
+    final String buy = await issue(day: '2027-01-05', quantity: 90);
+    clock.at = _kst(1, 21, 10);
+    CommandReceipt bought() =>
+        record(buy, quantity: '90', day: '2027-01-05'); // 90만 원 · 가진 돈 70만 원.
+    final CommandReceipt r = bought();
+    expect(r.state, CommandState.rejected);
+    expect(r.stateLabel, contains(AdviceViewTexts.hold));
+    expect(
+      record(sell, quantity: '30', day: '2027-01-05').state,
+      CommandState.executed,
+    );
+    expect(bought().state, CommandState.executed);
+  });
+
   // 월말 계획 한 벌 — 수량을 정한 때([at]) · 담은 결정 · 살 금액([krw]원).
   void plan(DateTime at, String logical, {int krw = 151000}) => db.execute(
     'INSERT INTO plan_snapshot(plan_id, kind, computed_at, as_of_trade_date, expires_at, inputs, outputs, config_hash) '

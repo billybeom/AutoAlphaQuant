@@ -126,6 +126,12 @@ class StoredAdvice {
     return left > 0 ? left : 0;
   }
 
+  /// 🆕 R506 더 따를 것이 없나 — 다 적었거나 앞 안내에 적은 매매가 채웠다(기한이 지난 뒤에 채워졌어도 · 건너뛰었거나 회수된 것은 아니다).
+  bool get settled =>
+      remaining == 0 &&
+      status != AdviceStatus.skipped &&
+      status != AdviceStatus.revoked;
+
   /// 🆕 R506 아직 여기에 적을 수 있나 — 🔴 기한이 지났거나 새 안내로 바뀌었어도 그 안내의 날에 한 매매는 그 안내에 적는다. 건너뛰었거나
   /// 회수된 안내 · 다 적은 안내는 아니다.
   bool get canRecord =>
@@ -138,15 +144,12 @@ class StoredAdvice {
       day.yyyyMmDd.compareTo(recordableFrom.yyyyMmDd) >= 0 &&
       day.yyyyMmDd.compareTo(validUntil.yyyyMmDd) <= 0;
 
-  /// 이 안내의 수량에 [earlier] 에 아직 적지 않은 몫이 들어 있나([adviceCountsUnrecorded]).
-  bool countsUnrecordedOf(StoredAdvice earlier) =>
-      side == earlier.side &&
-      tradeDate.yyyyMmDd.compareTo(earlier.tradeDate.yyyyMmDd) > 0 &&
-      adviceCountsUnrecorded(
-        decisionId: decisionId,
-        limited: limited,
-        earlierDecisionId: earlier.decisionId,
-      );
+  /// 이 안내의 수량에 같은 방향의 앞 안내 [earlier] 에 아직 적지 않은 몫이 들어 있나.
+  bool countsUnrecordedOf(StoredAdvice earlier) => adviceCountsUnrecorded(
+    decisionId: decisionId,
+    limited: limited,
+    earlierDecisionId: earlier.decisionId,
+  );
 
   /// 🔴 지금 상태 — 저장값이 열려 있어도 기한이 지났으면 만료다.
   AdviceStatus effectiveStatus(TradeDate today) =>
