@@ -153,7 +153,14 @@ class SupabaseFirstClaim {
       recoveryCodeHash: hash,
     );
     final LeaseRpcFailure? f = res.failure;
-    if (f != null) return _failure(f);
+    if (f != null) {
+      // 🆕 R505(미결 783 ⓐ) — 망이 끊겨 새로고침을 못 한 것도 `notSignedIn` 으로 온다 → 진짜 까닭으로 가른다.
+      return _failure(
+        f == LeaseRpcFailure.notSignedIn
+            ? leaseFailureOfAuth(res.authFailure)
+            : f,
+      );
+    }
     if (res.granted) {
       _store.append(
         commandId: newCommandId(_random),

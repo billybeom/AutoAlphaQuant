@@ -519,11 +519,7 @@ void main() {
         );
       }
 
-      test('처음 설정 중(settled 아님)은 그대로 — VERIFIED = 연결 칸 · 다른 단계 = 무관', () {
-        expect(
-          of(StepState.verified, settled: false).secretSlotId,
-          OnboardingSlotIds.supabaseConnect,
-        );
+      test('다른 단계 = 무관', () {
         OnboardingStepDetailVm github({required bool settled}) =>
             onboardingStepDetailVmOf(
               stepId: 'o_08',
@@ -538,6 +534,59 @@ void main() {
         expect(
           github(settled: true).secretSlotId,
           OnboardingSlotIds.githubArchive,
+        );
+      });
+    });
+
+    // 🆕 R505(미결 781) — 처음 설정 중의 o_07: 끝났으면 끝났다고 말하고, 주소 · 키를 다시 넣을 길이 늘 있다.
+    group('🔴 R505 처음 설정 중의 o_07 = 막다른 길 없음', () {
+      OnboardingStepDetailVm of(
+        StepState st, {
+        String stepId = 'o_07',
+        bool settled = false,
+        bool reconnect = false,
+      }) => onboardingStepDetailVmOf(
+        stepId: stepId,
+        mode: OperatingMode.autoTrade,
+        facts: <String, OnboardingStepFact>{
+          ...facts,
+          stepId: OnboardingStepFact(state: st),
+        },
+        nowUtc: _now,
+        settled: settled,
+        reconnect: reconnect,
+      );
+
+      test('끝난 단계 = 끝났다는 말 · 누를 동작 0 · 빈 주소 칸으로 돌아가지 않는다', () {
+        final OnboardingStepDetailVm got = of(StepState.verified);
+        expect(got.howText, startsWith('Supabase 연결을 마쳤습니다.'));
+        expect(got.whereText, isNull);
+        expect(got.verify, isNull);
+        expect(got.secretSlotId, OnboardingSlotIds.supabaseLogin);
+      });
+
+      for (final StepState st in <StepState>[
+        StepState.inProgress,
+        StepState.verified,
+      ]) {
+        test('${st.name}에서 «다시 넣기» = 주소 · 공개 키 칸과 연결 확인', () {
+          final OnboardingStepDetailVm got = of(st, reconnect: true);
+          final OnboardingStepDetailVm first = of(StepState.notStarted);
+          expect(got.secretSlotId, OnboardingSlotIds.supabaseConnect);
+          expect(got.verify, first.verify);
+          expect(got.whereText, first.whereText);
+          expect(got.howText, first.howText);
+        });
+      }
+
+      test('끝난 폰(settled) · 다른 단계 = «다시 넣기»를 보지 않는다', () {
+        expect(
+          of(StepState.verified, settled: true, reconnect: true),
+          of(StepState.verified, settled: true),
+        );
+        expect(
+          of(StepState.verified, stepId: 'o_08', reconnect: true),
+          of(StepState.verified, stepId: 'o_08'),
         );
       });
     });

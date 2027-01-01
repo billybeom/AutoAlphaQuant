@@ -587,6 +587,33 @@ void main() {
       await done(tester);
     });
 
+    // 🆕 R505(미결 781) — 새 폰에서 주소를 잘못 붙인 사람도 그 칸으로 돌아갈 수 있다.
+    testWidgets('🔴 R505 연결 뒤에도 «다시 넣기» → ② 칸 · 그만두면 ③ 칸', (
+      WidgetTester tester,
+    ) async {
+      vault = MemorySecretVault(_vault(session: false));
+      await pump(tester, runtime());
+      await open(tester, AppRoutes.onboardingRestart);
+      expect(find.byType(SupabaseLoginPanel), findsOneWidget);
+      // 로그인이 안 됐다(빈 칸) → 되돌아가면 그 글은 내려간다.
+      await tester.tap(find.byKey(const Key('r01-login-submit')));
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const Key('r01-login-result')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('m4-supabase-reconnect')));
+      await tester.pump();
+      expect(find.byType(SupabaseConnectField), findsOneWidget);
+      expect(find.byType(SupabaseLoginPanel), findsNothing);
+      expect(find.text('연결 확인'), findsOneWidget);
+      expect(find.byKey(const Key('r01-login-result')), findsNothing);
+      await tester.tap(find.byKey(const Key('m4-supabase-reconnect-cancel')));
+      await tester.pump();
+      expect(find.byType(SupabaseLoginPanel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await done(tester);
+    });
+
     testWidgets(
       '🔴 R287 — 왕복이 조립된 폰이어도 R-01 로그인 자리 = SQL 칸 0 · 왕복 0번(R-01 = 쓰기 0)',
       (WidgetTester tester) async {

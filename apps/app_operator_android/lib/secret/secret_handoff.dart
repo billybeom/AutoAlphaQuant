@@ -15,6 +15,7 @@ import 'package:broker_gateway/broker_gateway.dart'
 import 'package:core_engine/core_engine.dart' show secretFingerprint;
 import 'package:domain_contracts/domain_contracts.dart'
     show OnboardingSlotIds, SettingsSlotIds;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
@@ -204,11 +205,15 @@ class SecretHandoff {
   /// 🆕 R206 — 연결 확인 직전 — 지금 칸의 값(칸 없음 = null) · 🔴 복사해 두지 않는다.
   ({String? url, String? key})? supabaseDraft() => _supabase.top?.current();
 
+  /// 🆕 R505(01 §8 미결 781) — 처음 설정 중에 «주소와 키 다시 넣기»를 눌렀나(값 0 · 이 프로세스에만 · 새 값이 저장되면 내려간다).
+  final ValueNotifier<bool> supabaseReconnect = ValueNotifier<bool>(false);
+
   /// 🆕 R206 — 저장 뒤 — 칸을 비운다.
   void clearSupabaseAfterSave() {
     for (final SupabaseDraftSource s in _supabase.all) {
       s.clear();
     }
+    supabaseReconnect.value = false;
   }
 
   /// 위젯이 설 때 붙는다(같은 세트 = 나중 것이 이긴다).

@@ -189,8 +189,11 @@ void main() {
       clock: FakeClock(DateTime.utc(2026, 12, 8)),
     );
     final Widget w = operatorSlotBuilder(rt)(OnboardingSlotIds.supabaseLogin);
-    expect(w, isA<SupabaseLoginPanel>());
-    expect(identical((w as SupabaseLoginPanel).handoff, rt.secrets), isTrue);
-    expect(identical(w.secure, rt.secure), isTrue);
+    // 🆕 R505 — 처음 설정 중 = 이 칸 아래에 «주소와 키 다시 넣기»가 함께 선다.
+    final SupabaseLoginPanel p = (w as Column).children
+        .whereType<SupabaseLoginPanel>()
+        .single;
+    expect(identical(p.handoff, rt.secrets), isTrue);
+    expect(identical(p.secure, rt.secure), isTrue);
   });
 }

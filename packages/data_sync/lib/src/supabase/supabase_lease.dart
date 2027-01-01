@@ -117,6 +117,24 @@ class LeaseRpcResult {
       : 'LeaseRpcResult(${code ?? 'OK'} · epoch $epoch)';
 }
 
+/// 🆕 R505(01 §8 미결 783 ⓐ) — 접근 토큰을 못 받은 까닭 → 실패 종류: 망 · 서버 · 과속 = 기다리면 풀린다(로그인은 그대로다) · 그 밖 =
+/// 로그인부터([LeaseRpcFailure.notSignedIn]).
+LeaseRpcFailure leaseFailureOfAuth(SupabaseAuthFailure? why) => switch (why) {
+  SupabaseAuthFailure.network => LeaseRpcFailure.network,
+  SupabaseAuthFailure.server ||
+  SupabaseAuthFailure.rateLimited => LeaseRpcFailure.server,
+  null ||
+  SupabaseAuthFailure.notConfigured ||
+  SupabaseAuthFailure.badConfig ||
+  SupabaseAuthFailure.vault ||
+  SupabaseAuthFailure.badInput ||
+  SupabaseAuthFailure.notSignedIn ||
+  SupabaseAuthFailure.invalidCredentials ||
+  SupabaseAuthFailure.sessionLost ||
+  SupabaseAuthFailure.unauthorized ||
+  SupabaseAuthFailure.badResponse => LeaseRpcFailure.notSignedIn,
+};
+
 final RegExp _offset = RegExp(r'(Z|[+-]\d\d:?\d\d)$');
 
 /// 🆕 넘김 티켓 논스 해시 꼴(sha256 16진 64 · 소문자 — 서버 `device_retire` 와 같은 글자).
@@ -177,7 +195,8 @@ class SupabaseLeaseRpc {
   }, _leaseCodes);
 
   /// 🆕 E11k-e3(R229) — 운영 기기 행 등록(자기 기기 · viewer · PENDING — 승격 = [claim] 성공 때 서버) ·
-  /// null = 넣음 · 이미 있음(409) · 그 밖 = 실패 종류(로그인 사용자 id 없음 = [LeaseRpcFailure.notSignedIn]).
+  /// null = 넣음 · 이미 있음(409) · 그 밖 = 실패 종류(로그인 사용자 id 없음 = [LeaseRpcFailure.notSignedIn] · 🆕 R505 토큰을 못 받음 =
+  /// 그 까닭대로 [leaseFailureOfAuth]).
   Future<LeaseRpcFailure?> registerDevice({
     required String deviceId,
     required String label,
@@ -199,14 +218,16 @@ class SupabaseLeaseRpc {
             'owner_uid': uid,
             'auth_uid': uid,
           };
-    String? token = await _auth.accessToken();
+    SupabaseAuthFailure? why;
+    String? token;
+    (token, why) = await _auth.accessTokenOrFailure();
     Map<String, Object?>? body = row(_auth.userId);
-    if (token == null || body == null) return LeaseRpcFailure.notSignedIn;
+    if (token == null || body == null) return leaseFailureOfAuth(why);
     http.Response? r = await _post(uri, cfg.$2, token, body, minimal: true);
     if (r != null && (r.statusCode == 401 || r.statusCode == 403)) {
-      token = await _auth.accessToken(forceRefresh: true);
+      (token, why) = await _auth.accessTokenOrFailure(forceRefresh: true);
       body = row(_auth.userId);
-      if (token == null || body == null) return LeaseRpcFailure.notSignedIn;
+      if (token == null || body == null) return leaseFailureOfAuth(why);
       r = await _post(uri, cfg.$2, token, body, minimal: true);
     }
     if (r == null) return LeaseRpcFailure.network;

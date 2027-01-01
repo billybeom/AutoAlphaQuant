@@ -156,6 +156,13 @@ bool operatorOnboardingDone(OperatorRuntime rt) =>
         false) ||
     operatorX1HandedOver(rt);
 
+/// 🆕 R505(미결 781) — 처음 설정 중에 «주소와 키 다시 넣기»를 둘 수 있나.
+///
+/// 🔴 끝난 폰 = 없음(다른 프로젝트로 옮기면 기록이 갈라진다) · 🔴 복구 코드를 등록한 폰(첫 클레임 끝) = 없음 — 운영 권한과 복구 코드는
+/// 그 프로젝트에 있다. 바꾸면 새 프로젝트에는 둘 다 없는데 앱은 끝난 줄 안다.
+bool operatorSupabaseReconnectAllowed(OperatorRuntime rt) =>
+    !operatorOnboardingDone(rt) && !(rt.firstClaim?.fact().done ?? false);
+
 /// [operatorOnboardingDone] 을 같은 연결로 바뀔 때마다(모의 · 실전 · 같은 값 = 한 번) · 🆕 X1 받기가 끝나면 실전 원장을 다시
 /// 찾는다(그 전엔 없던 파일).
 Stream<bool> watchOnboardingDone(OperatorRuntime rt) {
@@ -384,6 +391,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     Set<String> tables = SqliteOnboardingProgressStore.watchedTables,
     bool golden = false,
     bool trip = false,
+    Listenable? also,
     void Function()? onOpen,
   }) {
     late final StreamController<T> c;
@@ -441,8 +449,18 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       }
     }
 
+    // 🆕 R505 — 표에 없는 사실([also] — 사람이 누른 것)이 바뀌면 바로 다시.
+    void rebuild() {
+      try {
+        put(build());
+      } on Object catch (e, st) {
+        if (!c.isClosed) c.addError(e, st);
+      }
+    }
+
     c = StreamController<T>(
       onListen: () {
+        also?.addListener(rebuild);
         sub = watchLedgerQuery<T>(_db, tables, build).listen((T v) {
           put(v);
           // 🆕 R287 — 로그인 동작이 진척을 적으면 주기를 기다리지 않고 돈다.
@@ -454,6 +472,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
         onOpen?.call();
       },
       onCancel: () async {
+        also?.removeListener(rebuild);
         stopFront?.call();
         timer?.cancel();
         await sub?.cancel();
@@ -510,9 +529,15 @@ class OperatorOnboardingRepository implements OnboardingRepository {
             facts: _facts(),
             nowUtc: _rt.clock.nowUtc(),
             settled: settled,
+            // 🆕 R505(미결 781) — «주소와 키 다시 넣기»를 눌렀다.
+            reconnect:
+                stepId == 'o_07' &&
+                _rt.secrets.supabaseReconnect.value &&
+                operatorSupabaseReconnectAllowed(_rt),
           );
         },
         trip: true,
+        also: stepId == 'o_07' ? _rt.secrets.supabaseReconnect : null,
         // 🆕 R306 — o_11 = 여는 것이 시작이다(주기 · 표 변경으로는 다시 시작하지 않는다 — 실패를 말한 화면이 스스로 다시 재지 않게).
         onOpen: stepId == kSurvivalProbeStepId
             ? () => unawaited(_rt.startSurvival())

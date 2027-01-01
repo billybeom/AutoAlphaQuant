@@ -91,13 +91,14 @@ import 'package:data_sync/data_sync.dart'
         SupabaseConnectOutcome,
         SupabaseRelogin,
         SupabaseReloginState,
+        SupabaseSecretIds,
         SupabaseServerTime,
         checkSupabaseConnection,
         kSupabaseReconnectOk,
         kSupabaseReloginOk,
         supabaseConnectionRejected,
+        supabaseProjectUri,
         supabaseReloginStateOutcome,
-        supabaseSignInOutcome,
         supabaseSignupOutcome,
         storeSupabaseConnection,
         LedgerIntegrityCheck,
@@ -394,8 +395,9 @@ class OperatorSettingsActions implements SettingsActions {
     const SettingsActionId id = SettingsActionId.supabaseSignIn;
     final ({String? email, String? password})? draft = secrets
         .supabaseLoginDraft();
-    // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 다시 로그인: SQL 은 이미 끝났다(글자가 다르다) · 연결 값부터 넣어야 하는
-    //    실패 = o_07 FAILED(같은 화면이 주소 · 공개 키 칸으로 바뀐다).
+    // 🆕 R491(미결 743) — 처음 설정이 끝난 폰의 다시 로그인: SQL 은 이미 끝났다(글자가 다르다).
+    // 🆕 R505(미결 781 ⓑ) — 연결 값부터 넣어야 하는 실패 = o_07 FAILED(같은 화면이 주소 · 공개 키 칸으로 바뀐다) — 처음 설정
+    //    중에도. 전에는 끝난 폰만 그래서, 처음 설정 중인 사람은 «연결 단계를 다시 확인하세요»만 보고 그 칸이 없었다.
     final bool again = settled?.call() ?? false;
     final SupabaseRelogin r = await _supabaseSession(
       auth,
@@ -409,9 +411,7 @@ class OperatorSettingsActions implements SettingsActions {
     //    꺼짐 = 통과 글자 · 열림 = `SUPABASE_SIGNUP_OPEN` · 못 읽음 = 전송 글자(모름 = 통과 아님) · 🔴 로그인 상태 = 금고에 둔다(o_07 진행 중).
     SupabaseConnectOutcome o = signedIn
         ? supabaseSignupOutcome(await auth.readSignup())
-        : again
-        ? supabaseReloginStateOutcome(r)
-        : supabaseSignInOutcome(r.failure!);
+        : supabaseReloginStateOutcome(r);
     final bool passed = signedIn && o.level == UiLevel.ok;
     final Database? db = sim;
     if (db != null) {
@@ -422,8 +422,7 @@ class OperatorSettingsActions implements SettingsActions {
       if (again && passed) {
         // 쓰기-읽기 왕복은 처음 설정에서 끝났다 — 확인 시각을 새로 적는다(«연결»의 그 줄).
         store.record('o_07', StepState.verified);
-      } else if (again &&
-          r.state == SupabaseReloginState.signInFailed &&
+      } else if (r.state == SupabaseReloginState.signInFailed &&
           supabaseConnectionRejected(r.failure!)) {
         store.record('o_07', StepState.failed, failureReasonCode: o.reasonCode);
       } else if (signedIn &&
@@ -493,6 +492,15 @@ class OperatorSettingsActions implements SettingsActions {
       // 🆕 R491 — 처음 설정이 끝난 폰 = 다음은 같은 화면의 로그인(SQL 단계 없음).
       if (settled?.call() ?? false) o = kSupabaseReconnectOk;
       try {
+        // 🆕 R505(미결 781 ⓓ) — 로그인은 그 프로젝트의 것이다: 처음 설정 중에 주소가 바뀌면 옛 주소가 금고에 있을 때 로그아웃한다(옛 토큰을
+        //    새 주소로 보내지 않는다 · 철회가 안 돼도 이 폰에서는 지워진다). 같은 주소(키만 새로 만듦) = 로그인 그대로.
+        final String? old = (settled?.call() ?? false)
+            ? null
+            : await vault.read(SupabaseSecretIds.projectUrl);
+        if (old != null &&
+            supabaseProjectUri(old) != supabaseProjectUri(draft!.url!)) {
+          await supabaseAuth?.signOut();
+        }
         await storeSupabaseConnection(vault, url: draft!.url!, key: draft.key!);
       } on Object {
         return _result(
@@ -507,8 +515,10 @@ class OperatorSettingsActions implements SettingsActions {
       if (db != null) {
         final SqliteOnboardingProgressStore store =
             SqliteOnboardingProgressStore(db, clock: clock);
-        // 🔴 이미 VERIFIED(쓰기-읽기 왕복 — E11k-d · e 뒤)면 진행 중으로 내리지 않는다.
-        if (store.lastRecord('o_07')?.state != StepState.verified) {
+        // 🔴 끝난 폰의 VERIFIED(쓰기-읽기 왕복 — E11k-d · e 뒤)는 진행 중으로 내리지 않는다.
+        // 🆕 R505(미결 781 ⓓ) — 처음 설정 중이면 내린다: 새 주소로는 아직 로그인도 SQL 확인도 하지 않았다(같은 주소면 왕복이 곧 다시 통과한다).
+        if (!(settled?.call() ?? false) ||
+            store.lastRecord('o_07')?.state != StepState.verified) {
           store.record('o_07', StepState.inProgress);
         }
       }

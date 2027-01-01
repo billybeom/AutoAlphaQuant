@@ -15,7 +15,11 @@ import 'package:broker_gateway/broker_gateway.dart'
     show KisCredentials, KisRestClient;
 import 'package:core_engine/testing.dart' show MemorySecretVault;
 import 'package:data_sync/data_sync.dart'
-    show SqliteOnboardingProgressStore, SupabaseServerTime;
+    show
+        SqliteOnboardingProgressStore,
+        SupabaseAuth,
+        SupabaseSecretIds,
+        SupabaseServerTime;
 import 'package:domain_contracts/domain_contracts.dart'
     show ActionResult, SettingsActionId, StepState, UiLevel;
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +58,7 @@ void main() {
   late _Draft draft;
   late LedgerFiles files;
   late List<http.Request> requests;
+  late List<http.Request> authCalls;
   late Future<http.Response> Function(http.Request) respond;
   late int refreshed;
   late Completer<void>? hold;
@@ -71,6 +76,7 @@ void main() {
       FakeClock(DateTime.utc(2026, 12, 8, 0, 0, 5)),
     );
     requests = <http.Request>[];
+    authCalls = <http.Request>[];
     respond = (_) async =>
         http.Response('{}', 200, headers: <String, String>{'date': _date});
     refreshed = 0;
@@ -93,6 +99,21 @@ void main() {
           return respond(r);
         }),
         vault,
+      ),
+      supabaseAuth: SupabaseAuth(
+        MockClient((http.Request r) async {
+          authCalls.add(r);
+          return r.url.path == '/auth/v1/logout'
+              ? http.Response('', 204)
+              : http.Response(
+                  '{"access_token":"acc-1","expires_in":3600,'
+                  '"refresh_token":"ref-2","user":{"id":"uid-1"}}',
+                  200,
+                );
+        }),
+        vault,
+        clock: FakeClock(DateTime.utc(2026, 12, 8)),
+        deviceId: 'dev-1',
       ),
       refreshTrusted: () async {
         refreshed++;
@@ -191,7 +212,71 @@ void main() {
     expect(refreshed, 0);
   });
 
-  test('🔴 이미 VERIFIED = 진행 중으로 내리지 않는다(금고 · 잼은 그대로 한다)', () async {
+  // 🆕 R505(미결 781 ⓓ) — 처음 설정 중에 주소를 다시 넣었으면 로그인과 SQL 확인도 그 주소로 다시 받는다.
+  test('🔴 처음 설정 중 이미 VERIFIED = 진행 중으로(새 주소는 아직 확인 전이다)', () async {
+    SqliteOnboardingProgressStore(
+      files.sim,
+      clock: FakeClock(DateTime.utc(2026, 12, 8)),
+    ).record('o_07', StepState.verified);
+    handoff.supabaseReconnect.value = true;
+    expect((await run()).level, UiLevel.ok);
+    expect(o07(), StepState.inProgress);
+    expect(handoff.supabaseReconnect.value, isFalse, reason: '다시 넣기가 끝났다');
+  });
+
+  test('연결 확인이 실패하면 «다시 넣기» 그대로(같은 칸에서 고친다)', () async {
+    respond = (_) async => http.Response('', 401);
+    handoff.supabaseReconnect.value = true;
+    expect((await run()).level, UiLevel.blocked);
+    expect(handoff.supabaseReconnect.value, isTrue);
+  });
+
+  // 🆕 R505(미결 781 ⓓ) — 로그인은 그 프로젝트의 것이다: 주소가 바뀌면 옛 로그인을 지운다(옛 토큰을 새 주소로 보내지 않는다).
+  Future<void> signedInAt(String url) async {
+    await vault.write(SupabaseSecretIds.projectUrl, url);
+    await vault.write(SupabaseSecretIds.publishableKey, _pub);
+    await vault.write(SupabaseSecretIds.refreshToken, 'ref-1');
+  }
+
+  test('🔴 처음 설정 중 다른 프로젝트로 바꾸면 옛 로그인은 옛 주소에서 로그아웃', () async {
+    final String old = 'https://${'w' * 12}${'3' * 8}.supabase.co';
+    await signedInAt(old);
+    expect((await run()).level, UiLevel.ok);
+    expect(vault.peek('supabase.project_url'), _url);
+    expect(vault.peek('supabase.refresh_token'), isNull);
+    expect(authCalls.last.url.path, '/auth/v1/logout');
+    expect(
+      <String>{for (final http.Request r in authCalls) r.url.origin},
+      <String>{old},
+      reason: '새 주소로는 옛 토큰이 가지 않는다',
+    );
+  });
+
+  test('같은 프로젝트에 키만 다시 넣으면 로그인은 그대로', () async {
+    await signedInAt(_url);
+    expect((await run()).level, UiLevel.ok);
+    expect(vault.peek('supabase.refresh_token'), 'ref-1');
+    expect(authCalls, isEmpty);
+  });
+
+  test('🔴 끝난 폰은 주소를 바꿔도 로그인을 건드리지 않는다(다시 로그인은 사람이)', () async {
+    settled = true;
+    await signedInAt('https://${'w' * 12}${'3' * 8}.supabase.co');
+    expect((await run()).level, UiLevel.ok);
+    expect(vault.peek('supabase.refresh_token'), 'ref-1');
+    expect(authCalls, isEmpty);
+  });
+
+  test('연결 확인이 실패하면 옛 로그인도 그대로', () async {
+    await signedInAt('https://${'w' * 12}${'3' * 8}.supabase.co');
+    respond = (_) async => http.Response('', 401);
+    expect((await run()).level, UiLevel.blocked);
+    expect(vault.peek('supabase.refresh_token'), 'ref-1');
+    expect(authCalls, isEmpty);
+  });
+
+  test('🔴 끝난 폰의 VERIFIED = 진행 중으로 내리지 않는다(금고 · 잼은 그대로 한다)', () async {
+    settled = true;
     SqliteOnboardingProgressStore(
       files.sim,
       clock: FakeClock(DateTime.utc(2026, 12, 8)),

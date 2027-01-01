@@ -74,6 +74,9 @@ class _Rig {
   /// RPC 응답 차례.
   http.Response Function(int i) rpc = (_) => _row(null, 1, _exp);
 
+  /// 🆕 R505 — 로그인 새로고침이 받는 답(null = 통과).
+  http.Response Function()? authDown;
+
   List<http.Request> get rest => calls
       .where((http.Request r) => !r.url.path.startsWith('/auth/'))
       .toList();
@@ -81,6 +84,8 @@ class _Rig {
   late final http.Client net = MockClient((http.Request r) async {
     calls.add(r);
     if (r.url.path.startsWith('/auth/')) {
+      final http.Response Function()? down = authDown;
+      if (down != null) return down();
       tokenN++;
       return http.Response(
         jsonEncode(<String, Object?>{
@@ -386,6 +391,38 @@ void main() {
         },
       );
       expect(await s.flow.retry(), FirstClaimOutcome.notConnected);
+    });
+
+    // 🆕 R505(01 §8 미결 783 ⓐ) — 로그인은 마쳤는데 새로고침이 막힌 것뿐이면 «로그인을 먼저 마치세요»가 아니다.
+    for (final (String name, http.Response Function() down)
+        in <(String, http.Response Function())>[
+          ('인터넷 끊김', () => throw http.ClientException('끊김')),
+          ('서버 장애', () => http.Response('down', 503)),
+          ('과속', () => http.Response('{}', 429)),
+        ]) {
+      test('🔴 로그인 새로고침 실패($name) = retryLater · 풀리면 다시 시도로 끝난다', () async {
+        final _Rig r = _Rig(db: db)..authDown = down;
+        expect(await r.flow.confirm(r.code()), FirstClaimOutcome.retryLater);
+        expect(r.flow.fact().pending, isTrue);
+        r.authDown = null;
+        expect(await r.flow.retry(), FirstClaimOutcome.claimed);
+      });
+
+      test('🔴 등록 뒤 클레임에서 새로고침 실패($name) = retryLater', () async {
+        final _Rig r = _Rig(db: db);
+        r.rpc = (_) {
+          r.authDown = down;
+          return http.Response('{}', 401);
+        };
+        expect(await r.flow.confirm(r.code()), FirstClaimOutcome.retryLater);
+      });
+    }
+
+    test('로그인이 정말 풀림(새로고침 토큰 거절) = notConnected 그대로', () async {
+      final _Rig r = _Rig(db: db)
+        ..authDown = () =>
+            http.Response('{"error_code":"refresh_token_not_found"}', 400);
+      expect(await r.flow.confirm(r.code()), FirstClaimOutcome.notConnected);
     });
 
     test('카드 없음(발급 전) = noCard · 겹쳐 누름 = 한 번만 보낸다', () async {

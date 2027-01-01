@@ -225,6 +225,7 @@ import '../secret/restart_login_slot.dart';
 import '../secret/secret_handoff.dart';
 import '../secret/supabase_connect_field.dart';
 import '../secret/supabase_login_field.dart';
+import '../secret/supabase_reconnect.dart';
 import '../secret/supabase_sql_field.dart';
 import 'operator_advice.dart';
 import 'operator_archive.dart';
@@ -750,16 +751,20 @@ ShellSlotBuilder operatorSlotBuilder(
               ? null
               : (OnboardingAction a) => actions.run(a.id, args: a.args),
           onSettled: ref.read(operatorOnboardingProvider).poke,
+          reconnect: rt.secrets.supabaseReconnect,
         );
       },
     );
   }
   // 🆕 R206 — o_07 ② 주소 · 공개 키 붙여넣기(KIS 칸과 같은 넘김 · 클립보드 정리 · 캡처 막기).
   if (slotId == OnboardingSlotIds.supabaseConnect) {
-    return SupabaseConnectField(
-      handoff: rt.secrets,
-      janitor: rt.clipboard,
-      secure: rt.secure,
+    return SupabaseReconnectField(
+      asked: rt.secrets.supabaseReconnect,
+      field: SupabaseConnectField(
+        handoff: rt.secrets,
+        janitor: rt.clipboard,
+        secure: rt.secure,
+      ),
     );
   }
   // 🆕 R216 — o_07 ③ 이메일 · 비밀번호 붙여넣기(② 통과 뒤 같은 단계 · 엔진 상세 VM 이 슬롯을 바꾼다).
@@ -769,21 +774,41 @@ ShellSlotBuilder operatorSlotBuilder(
       janitor: rt.clipboard,
       secure: rt.secure,
     );
-    if (!bootstrapSql ||
-        rt.supabaseRoundTrip == null ||
-        operatorOnboardingDone(rt)) {
-      return login;
+    // 끝난 폰 = 다시 로그인만(다른 프로젝트로 옮기는 길은 두지 않는다).
+    if (operatorOnboardingDone(rt)) return login;
+    // 🆕 R505(미결 781) — 처음 설정 중: 주소 · 공개 키 칸으로 되돌아가는 길이 있다 · 끝난 단계 = 그 길만(빈 로그인 칸 0 — 엔진 상세도
+    //    동작을 걷는다). R-01([bootstrapSql] = false)은 진척이 아니라 금고를 본다 → 로그인 칸.
+    final ValueNotifier<bool> asked = rt.secrets.supabaseReconnect;
+    final bool allowed = operatorSupabaseReconnectAllowed(rt);
+    if (bootstrapSql &&
+        SqliteOnboardingProgressStore(
+              rt.files.sim,
+              clock: rt.clock,
+            ).lastRecord('o_07')?.state ==
+            StepState.verified) {
+      return allowed
+          ? SupabaseReconnectAsk(
+              asked: asked,
+              hint: SupabaseReconnectLabels.doneHint,
+            )
+          : const SizedBox.shrink();
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SupabaseSqlField(
-          sql: () => SupabaseBootstrapSql.assemble(
-            readModelsSql: supabaseReadModelsSql(),
+        if (bootstrapSql && rt.supabaseRoundTrip != null)
+          SupabaseSqlField(
+            sql: () => SupabaseBootstrapSql.assemble(
+              readModelsSql: supabaseReadModelsSql(),
+            ),
           ),
-        ),
         login,
+        if (allowed)
+          SupabaseReconnectAsk(
+            asked: asked,
+            hint: SupabaseReconnectLabels.loginHint,
+          ),
       ],
     );
   }
