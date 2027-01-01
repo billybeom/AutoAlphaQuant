@@ -18,8 +18,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 const String kOnboardingModeSelectedText = '운영 방식을 기록했습니다. 다음 단계 목록이 바뀝니다.';
 
 /// 확정 뒤 선택 거부(표본 · `ONBOARDING_CHOICE_COMMITTED`).
-const String kOnboardingModeCommittedText =
-    '온보딩을 마쳐 여기서는 바꿀 수 없습니다. 바꾸려면 설정에서 전환 절차를 진행하세요.';
+const String kOnboardingModeCommittedText = '온보딩을 마쳐 운영 방식을 바꿀 수 없습니다.';
 
 const String _startHeadline = '이 폰을 어떻게 쓸지 고르세요.';
 
@@ -54,22 +53,39 @@ OnboardingStartVm onboardingStartVmOf({
       : null,
 );
 
-const List<OperatingModeOption> _options = <OperatingModeOption>[
-  OperatingModeOption(
-    mode: OperatingMode.autoTrade,
-    title: '자동으로 맡기기',
-    body: '규칙이 정한 대로 앱이 직접 주문을 냅니다.',
-    prepLine: '증권사 주문 권한이 필요하고, 새벽마다 앱이 자동으로 작업합니다.',
-    honestyLine: '사람이 할 일은 줄지만, 폰이 멈추면 매매도 모두 멈춥니다.',
-  ),
-  OperatingModeOption(
-    mode: OperatingMode.advisory,
-    title: '안내만 받기',
-    body: '무엇을 사고팔지 앱이 알려 주고, 주문은 직접 냅니다.',
-    prepLine: '시세 조회용 KIS 앱키가 필요합니다.',
-    honestyLine: '직접 주문하다 보면 빠뜨리거나 골라서 따르게 됩니다. 안내와 실제 매매의 차이는 기록으로 남습니다.',
-  ),
-];
+const OperatingModeOption _autoCard = OperatingModeOption(
+  mode: OperatingMode.autoTrade,
+  title: '자동으로 맡기기',
+  body: '규칙이 정한 대로 앱이 직접 주문을 냅니다.',
+  prepLine: '증권사 주문 권한이 필요하고, 새벽마다 앱이 자동으로 작업합니다.',
+  honestyLine: '사람이 할 일은 줄지만, 폰이 멈추면 매매도 모두 멈춥니다.',
+);
+
+const String _advisoryBody = '무엇을 사고팔지 앱이 알려 주고, 주문은 직접 냅니다.';
+
+OperatingModeOption _advisoryCard(String body) => OperatingModeOption(
+  mode: OperatingMode.advisory,
+  title: '안내만 받기',
+  body: body,
+  prepLine: '시세 조회용 KIS 앱키가 필요합니다.',
+  honestyLine: '직접 주문하다 보면 빠뜨리거나 골라서 따르게 됩니다. 안내와 실제 매매의 차이는 기록으로 남습니다.',
+);
+
+/// 🆕 R501(01 §8 미결 770) — 고르는 화면의 카드 둘 · 안내 카드 = 시작한 뒤에는 못 바꾼다고 고르기 전에 말한다(운영 방식 전환 = 이 판에 구현 없음).
+final List<OperatingModeOption> _options =
+    List<OperatingModeOption>.unmodifiable(<OperatingModeOption>[
+      _autoCard,
+      _advisoryCard('$_advisoryBody 시작하면 바꿀 수 없습니다.'),
+    ]);
+
+/// 🆕 R501(미결 770) — 설정(S05)의 카드 둘 · 투자 안내로 쓰는 폰 = 고르는 화면과 같은 글 · 🔴 자동 매매 폰 = 전과 같은 글(고르는 자리가 아니다).
+List<OperatingModeOption> operatingModeCardsOf(OperatingMode current) =>
+    switch (current) {
+      OperatingMode.advisory => _options,
+      OperatingMode.autoTrade => List<OperatingModeOption>.unmodifiable(
+        <OperatingModeOption>[_autoCard, _advisoryCard(_advisoryBody)],
+      ),
+    };
 
 /// 🔴 `O-00b` 운영 방식 선택 — [selected] = `onboarding_choice`(null = 고르기 전) · [committed] = `committed_at` 이 찼나.
 OnboardingModeChoiceVm onboardingModeChoiceVmOf({
@@ -93,8 +109,6 @@ OnboardingModeChoiceVm onboardingModeChoiceVmOf({
     nextDeepLink: selected != null && !committed
         ? AppRoutes.onboardingSteps
         : null,
-    lockedLabel: committed
-        ? '온보딩을 마쳐 운영 방식이 확정되었습니다. 바꾸려면 설정에서 전환 절차를 진행하세요.'
-        : null,
+    lockedLabel: committed ? '온보딩을 마쳐 운영 방식이 확정되었습니다. 이제는 바꿀 수 없습니다.' : null,
   );
 }

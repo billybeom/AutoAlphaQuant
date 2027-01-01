@@ -60,6 +60,36 @@ void main() {
     );
   });
 
+  test('🔴 R501(미결 770) 운영 방식은 시작한 뒤 바꿀 수 없다 — 고르기 전에 안내 카드가 말한다 · 없는 «전환 절차»로 보내지 않는다', () {
+    for (final OperatingMode? m in <OperatingMode?>[
+      null,
+      ...OperatingMode.values,
+    ]) {
+      final OnboardingModeChoiceVm vm = onboardingModeChoiceVmOf(
+        selected: m,
+        committed: false,
+      );
+      OperatingModeOption card(OperatingMode x) =>
+          vm.options.singleWhere((OperatingModeOption o) => o.mode == x);
+      expect(card(OperatingMode.advisory).body, contains('바꿀 수 없습니다'));
+      // 자동 매매 카드는 그대로다.
+      expect(card(OperatingMode.autoTrade).body, '규칙이 정한 대로 앱이 직접 주문을 냅니다.');
+    }
+    for (final OperatingMode m in OperatingMode.values) {
+      final String locked = onboardingModeChoiceVmOf(
+        selected: m,
+        committed: true,
+      ).lockedLabel!;
+      for (final String text in <String>[
+        locked,
+        kOnboardingModeCommittedText,
+      ]) {
+        expect(text, contains('바꿀 수 없습니다'));
+        expect(text, isNot(contains('전환 절차')));
+      }
+    }
+  });
+
   test('🔴 선택 결과 문장 = 표본 `_mode_select_results`', () {
     final List<ActionResult> r = <ActionResult>[
       for (final Object? x in _rows('onboarding_mode_select_results'))

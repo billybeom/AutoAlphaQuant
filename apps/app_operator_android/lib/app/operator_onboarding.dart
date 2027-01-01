@@ -15,6 +15,8 @@
 // 🆕 R305(01 §8 미결 270 ⓒ) — o_03 절세계좌 판정 = 저장하지 않고 그때그때 판정한다(o_02 통과 ∧ 사람 값 있음 → SAF-309 시작 시 검사
 //    · 실전 잣대 · 사람이 누르는 동작 0) · 사람 값 못 읽음 = 원천 없음 그대로(막힘).
 // 🆕 R306(미결 270 ⓓ) — o_11 상세를 열면 5분 실측을 시작한다(실측기 = `operator_survival.dart` · 진척 행 = 실측기가 적는다).
+// 🆕 R501(미결 769) — o_05 상세를 열면 알림 권한을 한 번 묻는다(처음 설정 동안 · 꺼져 있을 때만) · 물은 기록 = 진척 행
+//    `FAILED · PERMISSION_DENIED` · 앱이 앞으로 오면 실측을 바로 다시 잰다(시스템 화면에서 돌아온 사람이 1분을 기다리지 않는다).
 // 🔴 첫 실행 판정(미결 158) = [watchOnboardingDone] — `committed_at` 전이면 조립 앱 루트가 온보딩을 띄운다 ·
 //    🆕 미결 325 ⓑ(설계 13 §8 R346) X1 로 넘겨받은 새 폰(모의 커밋 0) = 실전 모드 행 ∧ 복구의 X1 게이트 승인 끝([operatorX1HandedOver]).
 
@@ -83,6 +85,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import '../platform/android_ops.dart' show PermissionRequestOutcome;
 import 'operator_biometric.dart';
 import 'operator_golden.dart' show OperatorGolden;
 import 'operator_runtime.dart';
@@ -236,11 +239,13 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     };
     final OnboardingProbe? p = _probe;
     if (p != null) {
-      f['o_05'] = OnboardingStepFact(
-        state: p.notificationsEnabled
-            ? StepState.verified
-            : StepState.notStarted,
-      );
+      // 🆕 R501(미결 769) — 꺼짐 = 물은 기록이 있으면 그대로(글이 남는다) · 켜짐이 늘 이긴다.
+      final OnboardingStepFact? asked = f['o_05'];
+      f['o_05'] = p.notificationsEnabled
+          ? const OnboardingStepFact(state: StepState.verified)
+          : asked?.failureReasonCode == _permissionDenied
+          ? asked!
+          : const OnboardingStepFact(state: StepState.notStarted);
       f['o_06'] = OnboardingStepFact(
         state: p.batteryExempt ? StepState.verified : StepState.notStarted,
       );
@@ -340,6 +345,39 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     }
   }
 
+  static const String _notifyStepId = 'o_05';
+
+  /// o_05 실패 코드(카탈로그 `failureTexts` 의 키).
+  static const String _permissionDenied = 'PERMISSION_DENIED';
+
+  /// 🆕 R501(미결 769) — 알림 권한을 한 번 묻는다(처음 설정 동안 · 꺼져 있다고 잰 때만).
+  /// 🔴 답을 기다리지 않는다 — 시스템 화면을 띄우면 «물었다»로 적고, 허용 여부는 실측이 정한다(허용 = 실측이 이긴다).
+  Future<void> _askNotifications() async {
+    final Future<PermissionRequestOutcome> Function()? ask =
+        _rt.askNotifications;
+    final OnboardingChoice? c = _choice();
+    if (ask == null || c == null || c.committed) return;
+    final SqliteOnboardingProgressStore progress =
+        SqliteOnboardingProgressStore(_db, clock: _rt.clock);
+    if (progress.lastRecord(_notifyStepId)?.failureReasonCode ==
+        _permissionDenied) {
+      return;
+    }
+    await _measure();
+    if (_probe?.notificationsEnabled ?? true) return;
+    try {
+      // 띄울 화면이 없었다 = 묻지 못했다 → 다음에 열 때 다시.
+      if (await ask() == PermissionRequestOutcome.noActivity) return;
+      progress.record(
+        _notifyStepId,
+        StepState.failed,
+        failureReasonCode: _permissionDenied,
+      );
+    } on Object {
+      // 묻지 못했거나 적지 못했다 — 화면은 그대로 서고 다음에 열 때 다시 묻는다.
+    }
+  }
+
   /// 진척 · 선택 표 + 실측 + 주기를 따라 다시 짓는 흐름(바뀐 값만).
   Stream<T> _live<T>(
     T Function() build, {
@@ -351,6 +389,7 @@ class OperatorOnboardingRepository implements OnboardingRepository {
     late final StreamController<T> c;
     StreamSubscription<T>? sub;
     Timer? timer;
+    void Function()? stopFront;
     bool has = false;
     T? last;
 
@@ -391,6 +430,17 @@ class OperatorOnboardingRepository implements OnboardingRepository {
       }
     }
 
+    // 🆕 R501 — 앞으로 옴 = 실측만 다시(망 0).
+    Future<void> remeasure() async {
+      await _measure();
+      if (c.isClosed) return;
+      try {
+        put(build());
+      } on Object catch (e, st) {
+        if (!c.isClosed) c.addError(e, st);
+      }
+    }
+
     c = StreamController<T>(
       onListen: () {
         sub = watchLedgerQuery<T>(_db, tables, build).listen((T v) {
@@ -400,9 +450,11 @@ class OperatorOnboardingRepository implements OnboardingRepository {
         }, onError: c.addError);
         timer = Timer.periodic(tick, (_) => unawaited(refresh()));
         unawaited(refresh());
+        stopFront = _rt.foreground?.call(() => unawaited(remeasure()));
         onOpen?.call();
       },
       onCancel: () async {
+        stopFront?.call();
         timer?.cancel();
         await sub?.cancel();
         await c.close();
@@ -464,6 +516,8 @@ class OperatorOnboardingRepository implements OnboardingRepository {
         // 🆕 R306 — o_11 = 여는 것이 시작이다(주기 · 표 변경으로는 다시 시작하지 않는다 — 실패를 말한 화면이 스스로 다시 재지 않게).
         onOpen: stepId == kSurvivalProbeStepId
             ? () => unawaited(_rt.startSurvival())
+            : stepId == _notifyStepId
+            ? () => unawaited(_askNotifications())
             : null,
       );
 

@@ -2,7 +2,7 @@
 //
 // 🔴 글자 = 엔진(표본 `m9/operations_*` 꼴) — 화면은 세지도 · 판정하지도 · 키를 짓지도 · 토글하지도 않는다(01 §28-1).
 // 🔴 버튼 = 엔진이 `id`·`args` 까지 완성한 호출뿐 · 조립 앱 구현이 없는 동작은 싣지 않는다(빈 목록 · null = 부재 — 지어내지 않는다):
-//    · 실전 전환 요청(`runtimeModeSwitchRequest{run_mode: LIVE}`) = 모의일 때 ∧ [OperationsFacts.canRequestSwitch](위저드 본문 · 동작 창구).
+//    · 실전 전환 요청(`runtimeModeSwitchRequest{run_mode: LIVE}`) = 모의일 때 ∧ 자동 매매(🆕 R501 · 미결 770) ∧ [OperationsFacts.canRequestSwitch](위저드 본문 · 동작 창구).
 //    · 승격(`runtimeLivePromotion{}`) = 관찰 중 ∧ 승격 가능 ∧ [OperationsFacts.canPromote](생체 · 관찰 설정 · 동작 창구).
 //    · 운영 방식 전환 · 엔진 시작 · 중지 = 구현 원천 없음(미결 173 · M5-11 위저드 = simToAuto 갈래만 — K174) → 버튼 0.
 // 🔴 원천 없는 칸 = 비운다 — 업데이트 게이트 · 지난 요청 줄 = null(미결 174) · 램프 승급 조건 = 빈 + 까닭 글자(미결 172).
@@ -37,7 +37,7 @@ import '../mode/handover_wizard.dart' show simTrialCardOf;
 import '../mode/live_observation.dart'
     show LiveObservationBlock, LiveObservationReport;
 import '../mode/live_promotion.dart' show LivePromotionCodes;
-import '../onboarding/onboarding_choice.dart' show onboardingModeChoiceVmOf;
+import '../onboarding/onboarding_choice.dart' show operatingModeCardsOf;
 import '../safety/safety_text.dart'
     show kOrderOnlyHolds, kSafetyHoldLabels, rampLevelOf;
 import '../sim/sim_trial.dart' show SimTrialReport;
@@ -219,7 +219,9 @@ RunModeCard _modeCard(OperationsFacts f, String? hold) {
               OperatingMode.advisory => '실전 · 실계좌',
             },
   };
-  final bool canSwitch = !live && f.canRequestSwitch;
+  // 🔴 R501(미결 770) — 투자 안내는 실전으로 넘기지 못한다(위저드 = 자동 매매 갈래뿐) → 눌러도 갈 곳이 없는 버튼을 내지 않는다.
+  final bool canSwitch =
+      !live && f.operatingMode == OperatingMode.autoTrade && f.canRequestSwitch;
   return RunModeCard(
     label: label,
     level: !live
@@ -265,8 +267,8 @@ OperatingModeView _operatingMode(OperationsFacts f) {
             : '규칙이 정한 대로 앱이 주문을 냅니다.',
       OperatingMode.advisory => '무엇을 살지 알려 드리고 주문은 직접 내십니다.',
     },
-    // 🔴 O-00b 와 같은 카드(엔진 한 벌) · 기본 선택 칸 없음(카드에 버튼 0 — K8).
-    options: onboardingModeChoiceVmOf(selected: op, committed: false).options,
+    // 🔴 O-00b 와 같은 카드(엔진 한 벌 · 🆕 R501 자동 매매 폰 = «못 바꾼다» 문장 없음) · 기본 선택 칸 없음(카드에 버튼 0 — K8).
+    options: operatingModeCardsOf(op),
     trust: f.trust,
     // 🔴 운영 방식 전환 = 이 판에 구현 없음(M5-11 위저드 = simToAuto 갈래 · K174) — 해당 없음 표시 · 버튼 0.
     switchGates: const <GateBadge>[

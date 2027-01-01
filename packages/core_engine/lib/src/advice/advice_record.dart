@@ -1,7 +1,10 @@
 // 🆕 R493 — 안내를 따른 기록(`A-3`) · 건너뜀(`A-4`) · 「내일 다시」의 판정(순수) · 접수증. 저장 = data_sync `SqliteAdviceStore`.
 //
-// 🔴 판정 차례(01 §10-6): 안내가 열려 있나 → 칸 → 날짜 → 가격 → 가진 수량 · 돈 → 겹침. 거부 = 장부에 0행(접수함 1행) · 화면의 입력값은 남는다.
+// 🔴 판정 차례(01 §10-6): 안내가 열려 있나 → 칸 → 날짜 → 가격 → 겹침 → 가진 수량 · 돈 → 🆕 R501 되묻기. 거부 = 장부에 0행(접수함 1행) · 화면의 입력값은 남는다.
 // 🔴 만료는 닫힌 것이 아니다 — 기한 안에 매매하고 늦게 적은 것은 받는다(`LATE_FILL` · 안내 상태는 그대로).
+// 🆕 R501(01 §8 미결 771) — 받을 수 있지만 안내와 많이 다른 기록(남은 수량보다 많음 · 직전 종가에서 멂 · 큰 비용)은 한 번 되묻는다(기록은
+//    지우거나 고칠 수 없다). 의심은 한 번에 모아 말하고 확인 코드도 하나다(`DUPLICATE_ACK` · 계약 무변경) — 따로 물으면 겹침에 한
+//    «맞다»가 묻지 않은 수량까지 넘긴다. 받을 수 없는 기록은 묻지 않고 거부한다.
 // 🔴 이 회차의 안내는 앱 안 모의뿐이다 — 가상 현금보다 많이 사거나 가진 것보다 많이 판 기록은 장부가 설 수 없으므로 받지 않는다.
 
 import 'dart:convert';
@@ -41,6 +44,12 @@ final Decimal kOffHourBand = Decimal.parse('0.1');
 
 /// 그날 가격을 아직 모를 때의 폭(전 거래일 종가에서 — KRX 하루 가격 제한과 같다).
 final Decimal kDailyLimitBand = Decimal.parse('0.3');
+
+/// 🆕 R501 — 직전 종가에서 이만큼 넘게 멀면 되묻는다(그날 일봉이 없을 때 — 있으면 그 폭이 더 좁은 잣대다).
+final Decimal kAdvicePriceDoubt = Decimal.parse('0.05');
+
+/// 🆕 R501 — 비용이 거래 금액의 이만큼을 넘으면 되묻는다.
+final Decimal kAdviceCostDoubt = Decimal.parse('0.01');
 
 /// 장이 열리는 시각(한국 · 분).
 const int _kOpenMinuteKst = 9 * 60;
@@ -126,6 +135,24 @@ abstract final class AdviceRecordTexts {
 
   /// 겹침 아님.
   static const String duplicateRetry = '같은 체결이 아닙니다. 다시 제출';
+
+  /// 🆕 R501 — 남은 수량보다 많음.
+  static String quantityDoubt(int remaining, int quantity) =>
+      '안내에 남은 수량은 $remaining주인데 $quantity주로 적었습니다.';
+
+  /// 🆕 R501 — 직전 종가에서 멂.
+  static String priceDoubt(Decimal close, Decimal price) =>
+      '직전 종가는 ${_won(close)}인데 가격을 ${_won(price)}으로 적었습니다.';
+
+  /// 🆕 R501 — 큰 비용.
+  static String costDoubt(Decimal cost) =>
+      '수수료와 세금으로 적은 ${_won(cost)}이 거래 금액의 1%를 넘습니다.';
+
+  /// 🆕 R501 — 적은 대로가 맞다.
+  static const String doubtRetry = '적은 대로 거래했습니다. 다시 제출';
+
+  // 원 아래까지 적은 값은 적은 그대로 보인다.
+  static String _won(Decimal v) => v.isInteger ? commaWonText(v) : '$v원';
 
   /// 장 밖 거래.
   static const String offHourRetry = '장이 끝난 뒤 거래한 가격입니다. 다시 제출';
@@ -437,6 +464,7 @@ AdviceOutcome judgeAdviceFill(
 
   // 가격 — 그날 일봉이 있으면 그 안(밖이면 ±10% 까지만 «장 밖 거래»로) · 없으면 앞 종가 ±30%.
   bool offHour = false;
+  Decimal? farFrom;
   final AdvicePriceFacts? basis = facts.price;
   final double? low = basis?.low;
   final double? high = basis?.high;
@@ -472,12 +500,27 @@ AdviceOutcome judgeAdviceFill(
         AdviceRecordTexts.rangeOfDay(lo, hi),
       );
     }
+    final Decimal close = promoteRatio(ref);
+    if ((price - close).abs() > multiply(close, kAdvicePriceDoubt)) {
+      farFrom = close;
+    }
   }
+
+  // 🆕 R501 — 받을 수는 있지만 안내와 많이 다르다. 파는 세금은 이익에 붙어 1% 를 쉽게 넘는다 → 보지 않는다.
+  final Decimal cost = a.side == OrderSide.sell ? commission : commission + tax;
+  final List<String> doubts = <String>[
+    if (a.remaining > 0 && quantity > a.remaining)
+      AdviceRecordTexts.quantityDoubt(a.remaining, quantity),
+    if (farFrom != null) AdviceRecordTexts.priceDoubt(farFrom, price),
+    if (cost > multiply(notional, kAdviceCostDoubt))
+      AdviceRecordTexts.costDoubt(cost),
+  ];
+  final bool confirmed = retryCodes.contains(AdviceRetryCodes.duplicateAck);
 
   // 겹침 — 다 적은 안내에 같은 줄이 또 온 것도 «다 적었다»보다 이쪽이 먼저 말한다.
   final double priceReal = demoteToDouble(price);
   final DateTime since = nowUtc.toUtc().subtract(kAdviceDuplicateWindow);
-  if (!retryCodes.contains(AdviceRetryCodes.duplicateAck) &&
+  if (!confirmed &&
       facts.fills.any(
         (AdviceFillFact f) =>
             f.tradeDate == day &&
@@ -485,11 +528,13 @@ AdviceOutcome judgeAdviceFill(
             f.price == priceReal &&
             !f.authoredAtUtc.isBefore(since),
       )) {
-    return const AdviceRejected(
+    return AdviceRejected(
       AdviceRejectCodes.duplicateSuspected,
-      AdviceRecordTexts.duplicate,
+      <String>[AdviceRecordTexts.duplicate, ...doubts].join(' '),
       retryCode: AdviceRetryCodes.duplicateAck,
-      retryLabel: AdviceRecordTexts.duplicateRetry,
+      retryLabel: doubts.isEmpty
+          ? AdviceRecordTexts.duplicateRetry
+          : AdviceRecordTexts.doubtRetry,
     );
   }
   if (a.recorded >= a.quantity) return bad(AdviceRecordTexts.complete);
@@ -503,6 +548,15 @@ AdviceOutcome judgeAdviceFill(
     final Decimal need = notional + commission + tax;
     final Decimal cash = Decimal.parse(facts.cashText);
     if (need > cash) return bad(AdviceRecordTexts.cashShort(need, cash));
+  }
+
+  if (!confirmed && doubts.isNotEmpty) {
+    return AdviceRejected(
+      AdviceRejectCodes.inputInvalid,
+      doubts.join(' '),
+      retryCode: AdviceRetryCodes.duplicateAck,
+      retryLabel: AdviceRecordTexts.doubtRetry,
+    );
   }
 
   final bool late = a.effectiveStatus(today) == AdviceStatus.expired;

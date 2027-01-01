@@ -49,6 +49,9 @@ class _Native {
 
   final Directory root;
   final List<String> log = <String>[];
+
+  /// 🆕 R501 — 물은 권한 종류.
+  final List<Object?> permissions = <Object?>[];
   final List<Map<Object?, Object?>> posted = <Map<Object?, Object?>>[];
   bool pathsFail = false;
   bool fgsFail = false;
@@ -72,6 +75,9 @@ class _Native {
         return true;
       case 'deviceId':
         return device;
+      case 'requestPermission':
+        permissions.add((c.arguments as Map<Object?, Object?>)['kind']);
+        return 'REQUESTED';
     }
     return null;
   }
@@ -477,6 +483,21 @@ void main() {
       spoil(LedgerFile.sim);
       expect(await openOperatorRuntime(platform: AndroidOps()), isNull);
     });
+
+    test(
+      '🔴 R501(미결 769) 알림 권한을 묻는 창구 · 앞으로 옴 신호가 이어져 있다(없으면 아무도 묻지 않는다)',
+      () async {
+        seed();
+        final OperatorRuntime? rt = await open();
+        addTearDown(rt!.files.close);
+        expect(
+          await rt.askNotifications?.call(),
+          PermissionRequestOutcome.requested,
+        );
+        expect(native.permissions, <String>['notifications']);
+        expect(rt.foreground, isNotNull);
+      },
+    );
 
     test('🆕 D9f2b2a(R348) 기기 id 있음 = 받기 조립 · 원장 폴더 · 받다 꺼짐 표식 폴더 = 326 표식과 같은 원장 밖 폴더', () async {
       seed();

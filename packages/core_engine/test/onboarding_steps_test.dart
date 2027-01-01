@@ -296,6 +296,41 @@ void main() {
     );
   });
 
+  test('🆕 R501(미결 769) o_05 — 꺼져 있으면 단계 화면이 그 글을 말한다 · 켜짐 · 묻기 전 = 없음 · 다른 단계는 그대로', () {
+    OnboardingStepDetailVm at(String id, OnboardingStepFact f) =>
+        onboardingStepDetailVmOf(
+          stepId: id,
+          mode: OperatingMode.advisory,
+          facts: <String, OnboardingStepFact>{id: f},
+          nowUtc: _now,
+        );
+    final OnboardingStepDetailVm denied = at(
+      'o_05',
+      const OnboardingStepFact(
+        state: StepState.failed,
+        failureReasonCode: 'PERMISSION_DENIED',
+      ),
+    );
+    expect(denied.howText, '알림 권한이 꺼져 있습니다. 휴대폰 설정에서 켠 뒤 다시 확인하세요.');
+    expect(denied.howText, denied.step!.failureText);
+    for (final StepState s in <StepState>[
+      StepState.notStarted,
+      StepState.verified,
+    ]) {
+      expect(at('o_05', OnboardingStepFact(state: s)).howText, isNull);
+    }
+    expect(
+      at(
+        'o_11',
+        const OnboardingStepFact(
+          state: StepState.failed,
+          failureReasonCode: SurvivalProbeCodes.fgsStopped,
+        ),
+      ).howText,
+      at('o_11', const OnboardingStepFact(state: StepState.notStarted)).howText,
+    );
+  });
+
   group('🆕 R305 · R306 — o_03 · o_11 글자', () {
     OnboardingStep at(String id, OnboardingStepFact f) => onboardingStepsVmOf(
       mode: OperatingMode.autoTrade,
