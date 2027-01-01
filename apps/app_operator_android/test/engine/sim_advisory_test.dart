@@ -1,5 +1,6 @@
 // 🆕 R493 — «안내만 받기» 모의 첫 달들(시험 받침 = `sim_advisory_phone.dart` · 한 해 = `sim_advisory_full_year_test.dart`).
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show min, pow;
 
@@ -216,6 +217,56 @@ void main() {
       expect(p.held(), auto.held());
       expect(p.weights(), isNotEmpty);
       expect(p.weights(), auto.weights());
+    },
+    timeout: kSimLong,
+  );
+
+  test(
+    '🔴 R504(미결 772 ⓑ) 계절 첫날에 안내보다 많이 산 사람 — 둘째 · 셋째 날은 남은 몫만 나온다',
+    () async {
+      final String a = human.inputs.aSymbol;
+      final AdvisoryPhone p = await opened(
+        kst(2027, 9, 28, 8, 40),
+        cash: '20,000,000',
+        person: followsAll,
+      );
+      await p.alarmsUntil(kst(2027, 10, 26, 21, 0));
+      p.person = null;
+      await p.alarmsUntil(kst(2027, 10, 27, 9, 11));
+      final AdviceItem first = (await p.inbox()).rows.singleWhere(
+        (AdviceItem x) => x.symbol == a,
+      );
+      final int part = int.parse(first.prefillQuantityText!);
+      final int more = part * 3 ~/ 2;
+      p.clock.now = kst(2027, 10, 27, 10, 0);
+      final CommandReceipt r = await recordAdvice(
+        p,
+        first,
+        quantity: more,
+        // 안내보다 많다고 되물으면 «맞다»고 답한 사람.
+        retry: const <String>[AdviceRetryCodes.duplicateAck],
+      );
+      expect(r.state, CommandState.executed, reason: r.stateLabel);
+      p.person = followsAll;
+      await p.alarmsUntil(kst(2027, 10, 29, 21, 0));
+      final int want =
+          (jsonDecode(
+                p
+                        .q(
+                          "SELECT trigger_snapshot FROM rebalance_event WHERE kind = 'SEASONAL'",
+                        )
+                        .single['trigger_snapshot']!
+                    as String,
+              ) as Map<String, Object?>)['target_shares']!
+              as int;
+      final int second = ((want - more) / 2).ceil();
+      expect(p.advices("i.strategy_id = 'P0S_A'"), <String>[
+        '2027-10-27 P0S_A $a BUY $part FILLED',
+        '2027-10-28 P0S_A $a BUY $second FILLED',
+        '2027-10-29 P0S_A $a BUY ${want - more - second} FILLED',
+      ]);
+      expect(p.held()['P0S_A $a'], want);
+      expect(auditAdvisory(p, openedOn: '2027-09-28'), isEmpty);
     },
     timeout: kSimLong,
   );

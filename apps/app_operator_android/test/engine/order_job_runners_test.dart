@@ -56,6 +56,7 @@ import 'package:data_sync/data_sync.dart'
 import 'package:decimal/decimal.dart';
 import 'package:domain_contracts/domain_contracts.dart'
     show
+        AlertCodes,
         CommandContext,
         ExecPolicy,
         OrderSide,
@@ -351,6 +352,54 @@ void main() {
       expect('${rows.single['broker_order_no']}', contains('SIM'));
     },
   );
+
+  test('🔴 R504(미결 624) — 계절 셈이 깨져도 그날의 월말 주문은 나가고, 빠진 몫은 알린다', () async {
+    openSim();
+    final String b = cfg.krSymbols.firstWhere((String s) => s != cfg.aSymbol);
+    seedPlan(b);
+    // 목표 주수가 숫자가 아니다 = 셀 수 없다.
+    files.sim.execute(
+      'INSERT INTO rebalance_event(event_id, trade_date, mode, kind, decision_id, trigger_snapshot, weights_before, '
+      "weights_after, config_hash, created_at) VALUES ('E', '2026-12-30', 'SIM_INTERNAL', 'SEASONAL', "
+      "'SEAS-A-IN-2027-01-04', ?, '[]', '[]', 'c', 'x')",
+      <Object?>[
+        jsonEncode(<String, Object?>{
+          'outcome': 'enter',
+          'anchor': '2027-01-04',
+          'execution_days': <String>['2026-12-29', '2026-12-30', '2027-01-04'],
+          'a_symbol': cfg.aSymbol,
+          'side': 'BUY',
+          'target_shares': 'x',
+          'liquidate_pot': false,
+        }),
+      ],
+    );
+    price = KisPrice(
+      price: 10000,
+      basePrice: Decimal.parse('10000'),
+      tickSize: Decimal.parse('5'),
+      upperLimit: Decimal.parse('13000'),
+      lowerLimit: Decimal.parse('7000'),
+      halted: false,
+    );
+    clock.now = kst(2027, 1, 4, 9, 15);
+    final JobRun<Object?> r = await run('kr_order', '2027-01-04');
+    expect(r.status, JobStatus.success, reason: '${r.error}');
+    expect(
+      files.sim
+          .select('SELECT symbol FROM order_intents')
+          .map((row) => row['symbol']),
+      <String>[b],
+    );
+    expect(brokerOrders(), 1);
+    final List<Object?> told = files.sim
+        .select(
+          "SELECT source FROM alert_event WHERE code = '${AlertCodes.plannedOrdersMissed}'",
+        )
+        .map((row) => row['source'])
+        .toList();
+    expect(told, hasLength(1));
+  });
 
   test(
     '🔴 잡 앞 재개 가드(R77) — 마지막 성공 스냅숏 뒤 갭이 있으면 kr_order 가 재개 회차를 먼저 연다',

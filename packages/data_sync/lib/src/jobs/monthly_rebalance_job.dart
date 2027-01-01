@@ -433,29 +433,48 @@ Future<bool> planFullyIssued(
           .yyyyMmDd
           .compareTo(outputs['execution_day']! as String) <
       0;
-  return nothingToOrder(
+  return nothingToOrderOn(
+    db,
     left,
-    closeTexts: ledgerCloseTextsOf(
-      db,
-      kr.nthSessionBefore(today, 1).yyyyMmDd,
-      <String>{for (final OrderTarget t in left) t.symbol},
-    ),
-    holdings: <(String, String), int>{
-      for (final Row h in db.select(
-        "SELECT strategy_id, symbol, quantity FROM positions WHERE market = 'KR'",
-      ))
-        (h['strategy_id'] as String, h['symbol'] as String):
-            h['quantity'] as int,
-    },
-    config: DraftConfig(
-      limitOffsetPct: kP0sLimitOffsetPct,
-      buyCostRate: kP0sBuyCostRate,
-      accountByStrategy: accountByStrategy,
-    ),
+    today: today,
+    kr: kr,
     brokers: waitsForCash ? const <String, OrderBroker>{} : brokers,
+    accountByStrategy: accountByStrategy,
     awaitsFirstMoney: awaitsFirstMoney,
   );
 }
+
+/// [left] 를 [today] 의 기준가(전 세션 종가) · 지금 보유 · 계좌 예수금([brokers])으로 다시 내 봐도 0주인가(core [nothingToOrder]).
+/// 🆕 R504 — [planFullyIssued] 에서 떼었다(끝난 계절 매수의 남은 몫도 같은 눈으로 본다).
+Future<bool> nothingToOrderOn(
+  Database db,
+  List<OrderTarget> left, {
+  required TradeDate today,
+  required ExchangeCalendar kr,
+  required Map<String, OrderBroker> brokers,
+  required Map<String, String> accountByStrategy,
+  required bool awaitsFirstMoney,
+}) => nothingToOrder(
+  left,
+  closeTexts: ledgerCloseTextsOf(
+    db,
+    kr.nthSessionBefore(today, 1).yyyyMmDd,
+    <String>{for (final OrderTarget t in left) t.symbol},
+  ),
+  holdings: <(String, String), int>{
+    for (final Row h in db.select(
+      "SELECT strategy_id, symbol, quantity FROM positions WHERE market = 'KR'",
+    ))
+      (h['strategy_id'] as String, h['symbol'] as String): h['quantity'] as int,
+  },
+  config: DraftConfig(
+    limitOffsetPct: kP0sLimitOffsetPct,
+    buyCostRate: kP0sBuyCostRate,
+    accountByStrategy: accountByStrategy,
+  ),
+  brokers: brokers,
+  awaitsFirstMoney: awaitsFirstMoney,
+);
 
 /// `monthly_rebalance`(월말 다음 KR 세션 08:00 · R48).
 class MonthlyRebalanceJob {
