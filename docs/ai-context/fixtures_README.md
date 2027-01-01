@@ -1360,6 +1360,15 @@ POT 행 0 · 전 표본 `CREDENTIAL_VERIFY` kind ∈ 사전 · 키 조각 꼴·8
 - 개정 14 = 사실과 다르던 글자 값만: `m5/kill_switch_{off,locked}`(다른 기기) · `m5/kill_switch_{active_unrecorded,cancel_read_failed}`(5번 보탬 줄 · 선택지) · `m5/kill_resume_gate_*` 6(되보기) · `m8/watchdog_*` 4(한계 고지).
 - 생성기 `tool/gen_v167_live_key_change_fixtures.py`(BASE `525fbdfd` = v1.66 뒤 main · 멱등).
 
+### 🆕 정정 8파일 (2026-12-31 · R493 · 모의투자에서 «안내만 받기»를 연다 · 계약 1.67.0 유지 · 파일 수 432 그대로)
+
+| 파일 | 무엇이 바뀌었나 |
+|---|---|
+| `m8/onboarding_mode_unselected.json` · `m8/onboarding_mode_auto.json` · `m8/onboarding_mode_advisory.json` · `m8/onboarding_mode_locked.json` | «안내만 받기» 카드에서 «이 방식으로는 아직 모의투자를 시작할 수 없습니다.» 문장을 뺐다(이제 시작할 수 있다). 키 · `meta` 불변 |
+| `m6/advice_skip_reasons.json` · `m6/fill_form_spec.json` · `m6/fill_form_spec_blocked.json` · `m6/fill_form_spec_stale.json` | `PRICE_UNACCEPTABLE` 의 글자만(«가격이 받아들일 수 없었습니다» → «가격을 받아들일 수 없었습니다» · 조사 바로잡기) |
+
+글자의 정본 = 엔진 `onboarding_choice.dart` · `advice_view.dart`. 1.16 · 1.12 · 1.60 의 생성기 산출은 병합 때의 글자다.
+
 ### 🆕 정정 6파일 (2026-12-31 · R492 · 발주자 요청 «새 문구를 자연스럽게» · 계약 1.67.0 유지 · 파일 수 432 그대로)
 
 | 파일 | 무엇이 바뀌었나 |
@@ -2199,12 +2208,12 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `m8/onboarding_fresh_advisory.json` | 4,681 |
 | `m8/onboarding_github_results.json` | 5,529 |
 | `m8/onboarding_healthchecks_results.json` | 4,248 |
-| `m8/onboarding_mode_advisory.json` | 2,240 |
-| `m8/onboarding_mode_auto.json` | 2,242 |
-| `m8/onboarding_mode_locked.json` | 2,337 |
+| `m8/onboarding_mode_advisory.json` | 2,169 |
+| `m8/onboarding_mode_auto.json` | 2,171 |
+| `m8/onboarding_mode_locked.json` | 2,266 |
 | `m8/onboarding_mode_pick.json` | 1,933 |
 | `m8/onboarding_mode_select_results.json` | 1,218 |
-| `m8/onboarding_mode_unselected.json` | 2,214 |
+| `m8/onboarding_mode_unselected.json` | 2,143 |
 | `m8/onboarding_notify_results.json` | 2,358 |
 | `m8/onboarding_start.json` | 1,136 |
 | `m8/onboarding_start_no_viewer.json` | 959 |
@@ -2384,4 +2393,4 @@ simToAuto 단계 7 차례·제목·이유 == 엔진 · BLOCK ⇒ 코드 ∈ `sim
 | `x5/repair_input_results.json` | 877 |
 | `x5/repair_integrity_ready.json` | 2,478 |
 
-**합계 432개 · 1,457,415 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).
+**합계 432개 · 1,457,131 바이트.** `fixtures/README.md` 1부는 이 표에 세지 않습니다 (JSON 픽스처만 셉니다).

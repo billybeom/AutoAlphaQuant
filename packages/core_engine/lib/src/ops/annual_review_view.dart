@@ -63,6 +63,11 @@ abstract final class AnnualReviewVmTexts {
   static String gapAsOfLabel(String day) => '계획·실행 차이 기준 $day';
 
   /// 자동 매매 구간 — 해당 없음(표본 `execution_gap_not_applicable`).
+  /// 🆕 R493 — 투자 안내로 하는 모의투자(차이를 셈하는 규칙은 실계좌 안내의 몫이다).
+  static const String gapSimAdvisory =
+      '모의투자에서는 계획·실행 차이를 따로 계산하지 않습니다. 안내마다 어떻게 했는지는 지난 안내에서 볼 수 있습니다.';
+
+  /// 자동 매매.
   static const String gapNotApplicable =
       '자동 매매 구간이라 안내 이행 리포트가 없습니다. 지난 안내 구간의 리포트는 그대로 남습니다.';
 
@@ -189,11 +194,13 @@ AnnualReviewVm annualReviewVmOf({
 }
 
 /// 🔴 `S7-10` 이행 갭 결과 — [mode] = 지금 운영 방식(null = 운용 전) · [yyyyMm] = 받은 달(꼴만 본다 · null = 기본 달).
-/// 자동 매매 = 해당 없음 문장 · 운용 전 = 발행된 안내 0 문장 · 안내 모드 = 산출 원천 없음(X7 조각 전) 실패.
+/// 자동 매매 = 해당 없음 문장 · 운용 전 = 발행된 안내 0 문장 · 안내 모드 = 산출 원천 없음(X7 조각 전) 실패 ·
+/// 🆕 R493 앱 안 모의의 안내([sim]) = 셈하지 않는다는 문장.
 ExecutionGapResult executionGapResultOf({
   required OperatingMode? mode,
   required DateTime nowUtc,
   String? yyyyMm,
+  bool sim = false,
 }) {
   if (yyyyMm != null && !_monthForm.hasMatch(yyyyMm)) {
     throw ArgumentError.value(yyyyMm, 'yyyyMm', '달 꼴(yyyy-MM) 아님');
@@ -203,6 +210,11 @@ ExecutionGapResult executionGapResultOf({
     AnnualReviewVmTexts.gapAsOfLabel(kstDateText(nowUtc)),
   );
   return switch (mode) {
+    OperatingMode.advisory when sim => ExecutionGapResult(
+      emptyKind: EmptyKind.notApplicable,
+      emptyLabel: AnnualReviewVmTexts.gapSimAdvisory,
+      asOf: asOf,
+    ),
     OperatingMode.autoTrade => ExecutionGapResult(
       emptyKind: EmptyKind.notApplicable,
       emptyLabel: AnnualReviewVmTexts.gapNotApplicable,

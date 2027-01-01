@@ -34,6 +34,10 @@
 //    여느 [ArchiveRemote.commit] · 있음 = [ArchiveRemoteReplace.commitReplacing] 한 커밋(날 + 체크포인트 + 스냅숏 + 지우기) · 지우기를
 //    못 하는 원격 = 건너뜀(닫힌 쪽) ⓕ 커밋 뒤 = OK + `last_ok_at` · 재생성 기록 `recordArchiveResync(GITHUB)`(같은 첫 날 · 체인 =
 //    로컬 재생성과 같은 id — 다시 적어도 한 행).
+// 🆕 R497(01 §8 미결 728) — 커밋은 됐는데 답만 못 받으면(던짐) 다음 깨어남은 «이미 같다»(⑦)로 끝나 그 지점이 폰에 적히지 않았고, 26h 뒤
+//    `BACKUP_STALE` 이 거짓으로 섰다. ⑦ 에서 폰의 기록이 바깥 체크포인트보다 옛것이면 바깥의 가장 새 지점을 찾아 적는다 — 🔴 체크포인트와 짝이고
+//    온전한 것만([pairedRemoteBackupOf]) · 적는 것은 그 지점의 이름(= 만든 시각)이라 옛 백업은 옛 나이 그대로다. 기록이 이미 새로우면 바깥을 더 부르지
+//    않는다(평소 깨어남 = 그대로).
 
 import 'dart:convert';
 import 'dart:io';
@@ -47,7 +51,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../local/derived_sync_store.dart';
 import '../local/ledger_archive_writer.dart';
 import '../migration/ledger_backup_points.dart'
-    show recordRemoteBackupPoint, takeLedgerBackup;
+    show recordRemoteBackupPoint, remoteBackupPointOf, takeLedgerBackup;
 import '../migration/ledger_backup_remote.dart';
 import '../migration/ledger_snapshot.dart'
     show LedgerSnapshot, SnapshotTakeResult;
@@ -140,7 +144,8 @@ class ArchivePushReport {
   /// 어긋난 날([ArchivePushSkip.localMismatch] 때).
   final String? mismatchDay;
 
-  /// 🆕 R353 — 이번에 바깥 저장소에 있다고 확인한 지점 이름(실은 커밋 · 같은 매니페스트가 이미 있음 · 없음 = null).
+  /// 🆕 R353 — 이번에 바깥 저장소에 있다고 확인한 지점 이름(실은 커밋 · 같은 매니페스트가 이미 있음 · 🆕 R497 답을 못 받은 커밋을 찾아 적음 ·
+  /// 없음 = null).
   final String? remotePoint;
 
   /// 🆕 R356(366) — 이번 커밋에서 지운 원격 옛 파일(REBASED 바로잡기 · 차례 = 경로 · 날 · 표 이름만).
@@ -361,7 +366,16 @@ class ArchiveRemoteSyncJob {
         there.authoredDate.compareTo(local.authoredDate) >= 0) {
       _markOk(epoch, now);
       if (point == null) {
-        return ArchivePushReport(relation: relation, inSync: true);
+        return ArchivePushReport(
+          relation: relation,
+          inSync: true,
+          remotePoint: await _adoptRemotePoint(
+            backupDir,
+            backupUpload: backupUpload,
+            there: there,
+            now: now,
+          ),
+        );
       }
       // 🆕 «지금 백업» — 원격 아카이브 = 로컬 체크포인트 → 지점만 한 커밋(올리기 참 · 리스 유효일 때만 · 망 0 인 것 먼저).
       if (backupUpload != true) {
@@ -714,6 +728,32 @@ class ArchiveRemoteSyncJob {
     } on FileSystemException {
       // 기록 = S09 표시 · 나이 재료뿐 — 원격 커밋은 이미 끝났다.
     }
+  }
+
+  // 🆕 R497(728) — 원격 최신인데 폰의 지점 기록이 바깥 체크포인트보다 옛것 = 답을 못 받은 커밋일 수 있다 → 바깥에서 확인한 이름을 적는다
+  // (적은 이름 · 적을 것이 없거나 확인하지 못함 = null). 🔴 못 읽음 = 적지 않는다 — 다음 깨어남이 다시 보고, 끝내 못 보면 `BACKUP_STALE` 이 선다.
+  Future<String?> _adoptRemotePoint(
+    Directory? backupDir, {
+    required bool? backupUpload,
+    required ArchiveCheckpoint there,
+    required DateTime now,
+  }) async {
+    if (mode.isSim || backupUpload != true || backupDir == null) return null;
+    final String? was = remoteBackupPointOf(backupDir);
+    final DateTime? committed = DateTime.tryParse(there.committedAt);
+    if (was != null &&
+        committed != null &&
+        was.compareTo(backupSnapshotNameOf(committed)) >= 0) {
+      return null;
+    }
+    final String? name;
+    try {
+      name = await pairedRemoteBackupOf(remote, checkpoint: there, nowUtc: now);
+    } on Exception {
+      return null;
+    }
+    _record(backupDir, name);
+    return name;
   }
 
   // 지점 이름 = 매니페스트 파일 이름 앞(`{이름}.manifest.json` — 꼴이 아니면 원격 경로가 거부한다).

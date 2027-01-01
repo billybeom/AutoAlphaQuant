@@ -4,20 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/labels.dart';
 import 'advice/advice_card.dart';
+import 'advice/advice_revision.dart';
 import 'advice_inbox.dart';
 import 'common/journal_common.dart';
 import 'timeline.dart';
 
-final _adviceDetailProvider = FutureProvider.family<AdviceItem?, String>(
-  (Ref ref, String id) =>
-      ref.watch(journalAdviceRepositoryProvider).findById(id),
-);
+final _adviceDetailProvider = FutureProvider.autoDispose
+    .family<AdviceItem?, String>((Ref ref, String id) {
+      ref.watch(adviceRevisionProvider);
+      return ref.watch(journalAdviceRepositoryProvider).findById(id);
+    });
 
-final _adviceFillsProvider =
-    FutureProvider.family<List<TradeJournalEntry>, String>(
-      (Ref ref, String id) =>
-          ref.watch(journalAdviceRepositoryProvider).fillsOfAdvice(id),
-    );
+final _adviceFillsProvider = FutureProvider.autoDispose
+    .family<List<TradeJournalEntry>, String>((Ref ref, String id) {
+      ref.watch(adviceRevisionProvider);
+      return ref.watch(journalAdviceRepositoryProvider).fillsOfAdvice(id);
+    });
 
 /// A-2 안내 상세 — 계획의 근거를 읽기만 한다. 수량·지정가 편집 0.
 ///
@@ -37,6 +39,7 @@ class AdviceDetail extends ConsumerWidget {
       _adviceDetailProvider(_id),
     );
     return detail.when(
+      skipLoadingOnReload: true,
       loading: () => const JournalSkeleton(key: Key('a2-loading')),
       error: (Object e, StackTrace s) => JournalErrorView(
         key: const Key('a2-fail'),

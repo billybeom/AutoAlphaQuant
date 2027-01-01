@@ -20,6 +20,12 @@ const String kModeCombinationDenied = 'MODE_COMBINATION_DENIED';
 /// 금고 자격증명의 환경 ≠ 실행 모드가 기대하는 환경(02 §4 v2.44 `brokerKindFor`).
 const String kCredentialEnvMismatch = 'CREDENTIAL_ENV_MISMATCH';
 
+/// 🆕 R493 — 장부를 무엇과 맞춰 보나: 증권사 잔고와 스스로 대조([OperatingMode.autoTrade]) · 사람이 적는 잔고 점검([OperatingMode.advisory]).
+///
+/// 투자 안내라도 앱 안 모의는 앞의 것이다 — 가상 계좌가 곧 이 장부라 사람이 따로 적을 잔고가 없다(잔고 점검 표식 · 알림 · 화면도 서지 않는다).
+OperatingMode ledgerCheckModeOf(RunMode run, OperatingMode op) =>
+    run == RunMode.simInternal ? OperatingMode.autoTrade : op;
+
 /// 12칸 한 칸의 판정.
 enum ModeCell {
   /// 허용.

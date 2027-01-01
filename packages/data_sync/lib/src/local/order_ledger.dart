@@ -84,6 +84,7 @@ import 'package:domain_contracts/domain_contracts.dart'
 import 'package:sqlite3/sqlite3.dart';
 
 import '../market/market_store.dart' show inLedgerTransaction;
+import 'advice_sql.dart' show hasAdviceSql, strandedReservedSql;
 import 'fill_sign_sql.dart' show signedFillSql;
 import 'kill_switch_store.dart' show readKillSwitchRecord;
 import 'ledger_presence.dart' show settleLedger;
@@ -881,10 +882,13 @@ final class SqliteOrderLedger implements OrderPathLedger {
     required TradeDate before,
   }) async {
     final Row r = _db.select(
-      'SELECT COALESCE(SUM(i.quantity), 0) AS planned, COALESCE(SUM(b.filled_qty), 0) AS filled '
+      // 🆕 R493 — 안내도 «낸 것»이다 · 이룬 것 = 그 안내를 따라 적은 수량.
+      'SELECT COALESCE(SUM(i.quantity), 0) AS planned, COALESCE(SUM(COALESCE(b.filled_qty, 0) + '
+      "COALESCE((SELECT SUM(${signedFillSql('e', 'quantity')}) FROM executions e JOIN advice a "
+      'ON a.advice_id = e.advice_id WHERE a.intent_id = i.intent_id), 0)), 0) AS filled '
       'FROM order_intents i LEFT JOIN broker_orders b ON b.intent_id = i.intent_id '
       'WHERE i.strategy_id = ? AND i.symbol = ? AND substr(i.decision_id, 1, ?) = ? '
-      'AND i.trade_date < ? AND ${_sentWhere('i')}',
+      'AND i.trade_date < ? AND (${hasAdviceSql('i')} OR ${_sentWhere('i')})',
       <Object?>[
         strategyId,
         symbol,
@@ -923,7 +927,8 @@ final class SqliteOrderLedger implements OrderPathLedger {
   static int residualCountOf(Database db) =>
       db
               .select(
-                "SELECT COUNT(*) AS n FROM order_intents WHERE status IN ('RESERVED', 'SUBMITTING')",
+                'SELECT COUNT(*) AS n FROM order_intents i '
+                "WHERE i.status = 'SUBMITTING' OR ${strandedReservedSql('i')}",
               )
               .first['n']!
           as int;
@@ -1107,21 +1112,22 @@ final class SqliteOrderLedger implements OrderPathLedger {
   }
 
   /// 🆕 R410 — [before] 앞 집행일에 접수 도중 멈춘 의도(id · 상태) — RESERVED(브로커를 부르기 전) · SUBMITTING(부르는 중).
-  List<(String, IntentStatus)> interruptedBefore(TradeDate before) =>
-      <(String, IntentStatus)>[
-        for (final Row r in _db.select(
-          'SELECT intent_id, status FROM order_intents '
-          "WHERE status IN ('RESERVED', 'SUBMITTING') AND trade_date < ? "
-          'ORDER BY created_at, intent_id',
-          <Object?>[before.yyyyMmDd],
-        ))
-          (
-            r['intent_id'] as String,
-            r['status'] == 'RESERVED'
-                ? IntentStatus.reserved
-                : IntentStatus.submitting,
-          ),
-      ];
+  List<(String, IntentStatus)> interruptedBefore(
+    TradeDate before,
+  ) => <(String, IntentStatus)>[
+    for (final Row r in _db.select(
+      'SELECT i.intent_id, i.status FROM order_intents i '
+      "WHERE (i.status = 'SUBMITTING' OR ${strandedReservedSql('i')}) AND i.trade_date < ? "
+      'ORDER BY i.created_at, i.intent_id',
+      <Object?>[before.yyyyMmDd],
+    ))
+      (
+        r['intent_id'] as String,
+        r['status'] == 'RESERVED'
+            ? IntentStatus.reserved
+            : IntentStatus.submitting,
+      ),
+  ];
 
   // ── 🆕 E10f 대사 원장(ReconLedger · R40 A2 · A7 · A8) ─────────────────────────
 

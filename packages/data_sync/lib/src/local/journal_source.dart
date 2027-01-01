@@ -2,7 +2,7 @@
 // 슬리브 목록 · S7-6b 회차 ↔ 주문 묶음).
 //
 // 🔴 셈 · 글자 = 엔진(`journalTimelineOf` …) · 여기는 원장 원문만 모은다(금액 = 글자 · 01 §1-1 · q1 꼴).
-// 🔴 행 = `order_intents`(KR) · 브로커 주문 · 체결(브로커 주문을 거친 것 — 수기 체결 = 안내 갈래 · 이 판 밖) ·
+// 🔴 행 = `order_intents`(KR) · 브로커 주문 · 체결(브로커 주문을 거친 것 · 🆕 R493 안내를 따라 적은 것) · 안내(`advice` — 난 의도의 상태) ·
 //    결정 = `decision_log` · 저널 = `decision_journal` · 회차 = `rebalance_event` + 묶는 논리 id
 //    (월말 = 그 달 계획 스냅샷(재개 child 포함)의 대상 · 계절 = 판정 결정 · POT 청산).
 // 🔴 가림 = 서 있는 차단(`LEDGER_INTEGRITY` · `RECON_MISMATCH` — q1 과 같은 읽기) · 🆕 E11q-q6 `L-3` 실사 세션(그 폰) = «숨김».
@@ -16,8 +16,9 @@ import 'dart:convert';
 
 import 'package:core_engine/core_engine.dart'
     show
-        ExchangeCalendar,
         BlindReviewScoreFact,
+        ExchangeCalendar,
+        JournalAdviceFact,
         JournalCorporateActionFact,
         JournalDecisionFact,
         JournalEventFact,
@@ -26,11 +27,14 @@ import 'package:core_engine/core_engine.dart'
         JournalIntentFact,
         JournalNoteFact,
         JournalOrderFact,
+        StoredAdvice,
         WhatIfConfig,
         blindReviewCardOf,
         blindReviewQueueOf,
         decisionDetailVmOf,
         decisionJournalVmOf,
+        journalAdviceFactOf,
+        journalAdviceFillsOf,
         journalEventIdOf,
         journalFilterCatalogOf,
         journalRangePresetsOf,
@@ -38,6 +42,7 @@ import 'package:core_engine/core_engine.dart'
         journalSleeveCatalogOf,
         journalTimelineBadgesOf,
         journalTimelineOf,
+        kstDateText,
         unknownBoardVmOf;
 import 'package:domain_contracts/domain_contracts.dart'
     show
@@ -60,6 +65,8 @@ import 'package:domain_contracts/domain_contracts.dart'
         TradeJournalEntry,
         UnknownBoardVm;
 import 'package:sqlite3/sqlite3.dart';
+
+import 'advice_store.dart' show SqliteAdviceStore;
 
 /// 매매일지 읽기(동기 — 화면 흐름이 원장 변경 · 주기마다 다시 부른다).
 class SqliteJournalSource {
@@ -95,6 +102,7 @@ class SqliteJournalSource {
     'order_intents',
     'broker_orders',
     'executions',
+    'advice',
     'decision_log',
     'decision_journal',
     'rebalance_event',
@@ -167,6 +175,27 @@ class SqliteJournalSource {
   /// 회차 id → 묶인 의도 id(원장 순 — S7-6b «이 회차의 주문 n건» · `orderIntentIds`).
   Map<String, List<String>> intentIdsByEvent() => journalIntentIdsByEvent(_db);
 
+  /// 🆕 R493 — 안내 [adviceId] 를 따라 적은 매매(먼저 적은 것부터 · 일지의 체결 줄과 같은 글자).
+  List<TradeJournalEntry> fillsOfAdvice(String adviceId) =>
+      journalAdviceFillsOf(facts(), adviceId);
+
+  // 🆕 R493 — 안내로 낸 의도의 상태(앱 안 모의에만 있다).
+  Map<String, JournalAdviceFact> _advice() {
+    if (_runMode != RunMode.simInternal) {
+      return const <String, JournalAdviceFact>{};
+    }
+    final TradeDate today = TradeDate(kstDateText(_clock.nowUtc()));
+    return <String, JournalAdviceFact>{
+      for (final StoredAdvice a in SqliteAdviceStore(
+        _db,
+        mode: _runMode,
+        clock: _clock,
+        kr: _kr,
+      ).all())
+        a.intentId: journalAdviceFactOf(a, today),
+    };
+  }
+
   /// 엔진 사실.
   JournalFacts facts() {
     final Set<String> flags = <String>{
@@ -178,7 +207,7 @@ class SqliteJournalSource {
     };
     return JournalFacts(
       runMode: _runMode,
-      intents: journalIntentFactsOf(_db),
+      intents: journalIntentFactsOf(_db, advice: _advice()),
       decisions: <String, JournalDecisionFact>{
         for (final Row r in _db.select(
           'SELECT decision_id, created_at, trade_date, kind, reason, reason_code, rule_cited, '
@@ -262,7 +291,7 @@ List<JournalCorporateActionFact> journalCorporateActionsOf(Database db) =>
 /// 로트 축을 모른다 → J-4 결과 «셀 수 없음» · SPEC 02 §3-3 ② ⓒ).
 bool journalUnattributedFillsOf(Database db) => db
     .select(
-      "SELECT 1 FROM executions e WHERE e.broker_order_no IS NULL AND e.fill_kind <> 'REVERSAL' "
+      "SELECT 1 FROM executions e WHERE e.broker_order_no IS NULL AND e.advice_id IS NULL AND e.fill_kind <> 'REVERSAL' "
       'AND NOT EXISTS (SELECT 1 FROM executions v WHERE v.reverses_fill_id = e.execution_id) LIMIT 1',
     )
     .isNotEmpty;
@@ -286,7 +315,12 @@ List<DateRange> journalRangePresetsFromLedger(
 );
 
 /// 원장 KR 주문 의도 · 브로커 주문 · 체결(원장 순 — 정렬 = 엔진).
-List<JournalIntentFact> journalIntentFactsOf(Database db) {
+///
+/// 🆕 R493 — [advice] = 안내로 낸 의도의 상태(의도 id → 사실 · 없으면 주문의 상태 그대로).
+List<JournalIntentFact> journalIntentFactsOf(
+  Database db, {
+  Map<String, JournalAdviceFact> advice = const <String, JournalAdviceFact>{},
+}) {
   final Map<String, List<JournalOrderFact>> orders =
       <String, List<JournalOrderFact>>{};
   for (final Row r in db.select(
@@ -303,10 +337,12 @@ List<JournalIntentFact> journalIntentFactsOf(Database db) {
   final Map<String, List<JournalFillFact>> fills =
       <String, List<JournalFillFact>>{};
   for (final Row r in db.select(
-    'SELECT b.intent_id, e.execution_id, e.broker_order_no, e.executed_at, e.authored_at, e.quantity, '
+    'SELECT COALESCE(b.intent_id, a.intent_id) AS intent_id, e.execution_id, e.broker_order_no, e.executed_at, e.authored_at, e.quantity, '
     'e.price, e.commission, e.tax, e.fill_origin, e.fill_kind, e.cost_source, e.advice_id, '
     'e.backdate_trading_days, e.price_range_source_date, e.reverses_fill_id FROM executions e '
-    'JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
+    'LEFT JOIN broker_orders b ON b.broker_order_no = e.broker_order_no '
+    'LEFT JOIN advice a ON a.advice_id = e.advice_id '
+    'WHERE b.intent_id IS NOT NULL OR a.intent_id IS NOT NULL '
     'ORDER BY e.executed_at, e.execution_id',
   )) {
     (fills[r['intent_id'] as String] ??= <JournalFillFact>[]).add(
@@ -362,6 +398,7 @@ List<JournalIntentFact> journalIntentFactsOf(Database db) {
         errorMessage: r['error_message'] as String?,
         orders: orders[r['intent_id'] as String] ?? const <JournalOrderFact>[],
         fills: fills[r['intent_id'] as String] ?? const <JournalFillFact>[],
+        advice: advice[r['intent_id'] as String],
       ),
   ];
 }

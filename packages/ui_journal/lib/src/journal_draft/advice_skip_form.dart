@@ -5,15 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/labels.dart';
+import '../advice/advice_revision.dart';
 import '../advice_inbox.dart';
 import '../common/journal_common.dart';
 import '../timeline.dart';
 import 'journal_draft_form.dart';
 
-final _adviceSkipItemProvider = FutureProvider.family<AdviceItem?, String>(
-  (Ref ref, String id) =>
-      ref.watch(journalAdviceRepositoryProvider).findById(id),
-);
+final _adviceSkipItemProvider = FutureProvider.autoDispose
+    .family<AdviceItem?, String>((Ref ref, String id) {
+      ref.watch(adviceRevisionProvider);
+      return ref.watch(journalAdviceRepositoryProvider).findById(id);
+    });
 
 final _adviceSkipSpecProvider = StreamProvider<ManualFillFormSpec>(
   (Ref ref) =>
@@ -143,6 +145,7 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
   }
 
   void _afterExecuted() {
+    ref.read(adviceRevisionProvider.notifier).state++;
     if (_issuedHere) {
       ref.read(journalLinkOpenerProvider).open(AppNavActions.back);
     } else {
@@ -238,6 +241,7 @@ class _AdviceSkipFormState extends ConsumerState<AdviceSkipForm> {
     );
     if (!_restoreDone) return _skipLoading;
     return item.when(
+      skipLoadingOnReload: true,
       loading: () => _skipLoading,
       error: (Object e, StackTrace s) => _skipFail(
         () => ref.invalidate(_adviceSkipItemProvider(widget.adviceId)),

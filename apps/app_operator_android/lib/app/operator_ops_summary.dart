@@ -3,8 +3,7 @@
 // 🔴 오늘 요약 · 리듬 = 화면 상태(마지막 깨어남의 원장 · 모드)의 `SqliteOpsHomeSource` — 원장이 바뀌면 · 1분마다(날짜 ·
 //    D-day 넘어감) · 화면 상태가 바뀌면 다시 낸다(`followView`).
 // 🔴 신뢰 시각 = 실행 묶음의 것(🆕 E11k-a R197) — 연결 전 · 못 잼 = 모름 → 재량 예산 = 엔진 문장 «신뢰 시각 확인 중».
-// 🔴 홈의 나머지 셋(안내 요약 · 슬리브 비중 · 원장 실사 배지)은 원천이 없다 — 지어내지 않고 «원천 없음» 오류를 낸다
-//    (안내 · 실사 = 블록 부재 · 비중 = 블록 다시 시도 · 04 §4-1 표시 조건 그대로).
+// 🔴 원천이 없는 것은 지어내지 않고 «원천 없음» 오류를 낸다(홈 = 블록 부재 · 04 §4-1 표시 조건 그대로 · 🆕 R493 안내 = `operator_advice.dart`).
 
 import 'package:core_engine/core_engine.dart'
     show EngineWhatIfApi, nextRebalanceVmOf;
@@ -19,10 +18,6 @@ import 'package:data_sync/data_sync.dart'
         watchLedgerQuery;
 import 'package:domain_contracts/domain_contracts.dart'
     show
-        AdviceInboxSummary,
-        AdviceItem,
-        AdviceRepository,
-        AdviceStatus,
         CostEstimate,
         DateRange,
         DepositPlan,
@@ -34,7 +29,6 @@ import 'package:domain_contracts/domain_contracts.dart'
         LedgerTrustBadge,
         LedgerTrustRepository,
         ListResult,
-        ManualFillFormSpec,
         NextRebalanceVm,
         OpsDailySummary,
         OpsRhythmRow,
@@ -45,7 +39,6 @@ import 'package:domain_contracts/domain_contracts.dart'
         SelfReportSession,
         SleeveAllocationVm,
         TradeDate,
-        TradeJournalEntry,
         WhatIfApi,
         WithdrawalPlan;
 
@@ -102,39 +95,6 @@ class OperatorOpsSummaryRepository implements OpsSummaryRepository {
 
 Stream<T> _none<T>(String what) =>
     Stream<T>.error(UnsupportedError('$what: 원천 없음(R133)'));
-
-Future<T> _noneNow<T>(String what) =>
-    Future<T>.error(UnsupportedError('$what: 원천 없음(R133)'));
-
-/// 안내(X7) — 원천 없음(엔진 E18 전 · 홈 블록 3b = 부재).
-class OperatorAdviceRepository implements AdviceRepository {
-  /// 만든다.
-  const OperatorAdviceRepository();
-
-  @override
-  Stream<ListResult<AdviceItem>> watchInbox({
-    AdviceStatus? status,
-    int limit = 50,
-  }) => _none('watchInbox');
-
-  @override
-  Stream<AdviceInboxSummary> watchSummary() => _none('watchSummary');
-
-  @override
-  Future<AdviceItem?> findById(String adviceId) => _noneNow('findById');
-
-  @override
-  Stream<ListResult<AdviceItem>> watchHistory({required DateRange range}) =>
-      _none('watchHistory');
-
-  @override
-  Stream<ManualFillFormSpec> watchManualFillFormSpec() =>
-      _none('watchManualFillFormSpec');
-
-  @override
-  Future<List<TradeJournalEntry>> fillsOfAdvice(String adviceId) =>
-      _noneNow('fillsOfAdvice');
-}
 
 /// 보유 · 슬리브 비중 — 🆕 E11q1(R171) H6-1 보유 현황 · 🆕 E11q1b(R172) H6-2 종목 상세 · H6-3 슬리브 배분(= 홈 블록 4) =
 /// 원장(모의 = 가상 현금 · 엔진 VM · 세 화면 = 한 장부) · 보유 목록(`watchHoldings`) = 원천 없음(계약 경로 · 화면 0).

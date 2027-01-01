@@ -9,6 +9,7 @@
 // 것만 여기에서 export 한다. 진척은 README «지금 상태»와 설계 저장소
 // `11_앱설계/13_엔진레인_착수계획.md` §2 를 본다.
 
+export 'src/advice/advice.dart';
 export 'src/calendar/exchange_calendar.dart' show ExchangeCalendar, Market;
 export 'src/calendar/frozen_calendar.dart'
     show FrozenCalendarInfo, frozenCalendarInfo, frozenExchangeCalendar;
@@ -363,6 +364,7 @@ export 'src/mode/mode_guard.dart'
         ModeStartupGate,
         kCredentialEnvMismatch,
         kModeCombinationDenied,
+        ledgerCheckModeOf,
         liveAwaitingKeys,
         modeCombinationAllowed,
         modeCombinationCell,
@@ -831,6 +833,8 @@ export 'src/ops/journal_view.dart'
         JournalDecisionFact,
         JournalEventFact,
         JournalFacts,
+        JournalAdviceFact,
+        JournalAdviceTexts,
         JournalFillFact,
         JournalIntentFact,
         JournalNoteFact,
@@ -853,6 +857,7 @@ export 'src/ops/journal_view.dart'
         journalSleeveCatalogOf,
         journalTimelineBadgesOf,
         journalTimelineLinkOf,
+        journalAdviceFillsOf,
         journalTimelineOf,
         kJournalStaleAfter,
         kKrCloseCheckKst,
@@ -1435,6 +1440,7 @@ export 'src/orders/missing_order.dart'
         resolveMissingOrders;
 export 'src/orders/order_batch.dart'
     show
+        AdvisedCash,
         BatchOutcome,
         CashFit,
         CashShortfall,
@@ -1463,6 +1469,7 @@ export 'src/orders/order_path_ports.dart'
     show AccountBroker, LazyAccountBroker, OrderPathLedger;
 export 'src/orders/order_ports.dart'
     show
+        AdviceBook,
         AdviceSink,
         BrokerAccepted,
         BrokerOrderRequest,

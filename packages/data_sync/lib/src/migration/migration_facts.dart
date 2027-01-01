@@ -8,6 +8,8 @@ import 'package:core_engine/core_engine.dart';
 import 'package:domain_contracts/domain_contracts.dart' show FlagIds;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../local/advice_sql.dart' show strandedReservedSql;
+
 int _count(Database db, String sql, [List<Object?> args = const <Object?>[]]) =>
     db.select(sql, args).single['n'] as int;
 
@@ -19,8 +21,8 @@ PlanStepFacts migrationPlanFactsOf(Database db, {BackupManifest? backup}) {
   return PlanStepFacts(
     openOrders: _count(
       db,
-      'SELECT COUNT(*) AS n FROM order_intents '
-      "WHERE status IN ('RESERVED', 'SUBMITTING', 'SUBMITTED', 'PARTIAL')",
+      'SELECT COUNT(*) AS n FROM order_intents i '
+      "WHERE i.status IN ('SUBMITTING', 'SUBMITTED', 'PARTIAL') OR ${strandedReservedSql('i')}",
     ),
     unknownOrders: _count(
       db,

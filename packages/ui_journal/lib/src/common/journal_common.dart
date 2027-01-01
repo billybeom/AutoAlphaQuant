@@ -5,6 +5,8 @@
 // 🔴 이 파일은 배럴(lib/ui_journal.dart)에 export 하지 않는다(02 §주입 구조).
 // 🔴 렌더 불변 «순수 이동» — 패딩·순서·위젯 종류·조건은 timeline.dart 원본 그대로.
 
+import 'dart:math' as math;
+
 import 'package:domain_contracts/domain_contracts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +50,35 @@ TextStyle? journalQuietStyle(BuildContext context) {
   );
 }
 
+/// 표식 글자 — 칸보다 긴 글을 자르지 않고 다음 줄로 넘긴다(R498).
+///
+/// Chip 의 글자는 기본이 한 줄이라 긴 사유의 끝이 흐려지며 사라졌다.
+/// 🔴 여백을 Chip 이 아니라 여기서 준다(부르는 쪽은 `padding` · `labelPadding` = 0) — Chip 은
+/// 여백을 빼지 않은 폭으로 높이를 먼저 재서, 여백만큼 모자라 접힌 줄은 아래가 잘린다.
+/// 한 줄짜리의 크기와 글자 자리는 Chip 이 여백을 줄 때와 같다(차이 1px 안).
+class _TagLabel extends StatelessWidget {
+  const _TagLabel(this.label, {this.style});
+
+  final String label;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final EdgeInsets chip =
+        ChipTheme.of(context).padding?.resolve(Directionality.of(context)) ??
+        const EdgeInsets.all(8);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        chip.left + 8,
+        math.max(chip.top, 6),
+        chip.right + 8,
+        math.max(chip.bottom, 6),
+      ),
+      child: Text(label, style: style, softWrap: true, maxLines: 8),
+    );
+  }
+}
+
 /// 누를 수 없는 표식 — 테두리 없이 채운다. 누를 수 있는 칩(테두리)과 눈으로 갈린다.
 class JournalTag extends StatelessWidget {
   const JournalTag({
@@ -66,14 +97,16 @@ class JournalTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData th = Theme.of(context);
+    final TextStyle? style = th.textTheme.labelMedium?.copyWith(
+      color: foreground ?? th.colorScheme.onSurface,
+    );
+    // 그림이 앞에 붙는 표식은 짧은 상태 이름뿐이라 Chip 의 한 줄 그대로 둔다.
+    final bool wraps = avatar == null;
     return Chip(
       avatar: avatar,
-      label: Text(
-        label,
-        style: th.textTheme.labelMedium?.copyWith(
-          color: foreground ?? th.colorScheme.onSurface,
-        ),
-      ),
+      label: wraps ? _TagLabel(label, style: style) : Text(label, style: style),
+      padding: wraps ? EdgeInsets.zero : null,
+      labelPadding: wraps ? EdgeInsets.zero : null,
       backgroundColor: background ?? th.colorScheme.surfaceContainerHigh,
       side: BorderSide.none,
       visualDensity: VisualDensity.compact,
@@ -402,7 +435,9 @@ class JournalReasonChip extends ConsumerWidget {
     final String? link = chip.detailDeepLink;
     if (link != null) {
       return ActionChip(
-        label: Text(chip.label),
+        label: _TagLabel(chip.label),
+        padding: EdgeInsets.zero,
+        labelPadding: EdgeInsets.zero,
         onPressed: () => ref.read(journalLinkOpenerProvider).open(link),
       );
     }

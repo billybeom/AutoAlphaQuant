@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
 
-      - name: 긴 시험 둘
+      - name: 긴 시험 셋
         working-directory: apps/app_operator_android
         env:
           AAQ_SIM_FULL_YEAR: "1"
@@ -65,7 +65,8 @@ jobs:
           AAQ_FAULT_SIM_SEEDS: ${{ inputs.sim_seeds || '1-20' }}
         run: |
           flutter test --no-pub -j 2 --reporter expanded --file-reporter "json:$RUNNER_TEMP/long.json" \
-            test/engine/sim_full_year_test.dart test/engine/live_random_faults_test.dart
+            test/engine/sim_full_year_test.dart test/engine/sim_advisory_full_year_test.dart \
+            test/engine/live_random_faults_test.dart
 
       # 🔴 환경 변수 이름이 바뀌면 이 시험들은 다시 «건너뜀 = 초록»이 된다 — 건너뛴 것이 «한 일정»(진단 도구) 하나뿐인지 본다.
       - name: 정말 돌았는지 확인

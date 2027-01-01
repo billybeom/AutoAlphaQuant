@@ -83,7 +83,7 @@ OnboardingModeChoiceVm onboardingModeChoiceVmOf({
     headline: '운영 방식을 고르세요. 고른 방식에 따라 다음 준비물 목록이 달라집니다.',
     options: _options,
     selected: selected,
-    recordGapNotice: '투자 안내 방식에서는 앱이 계좌를 읽지 못합니다. 기록하지 않은 매매는 앱이 알 수 없습니다. 이 방식으로는 아직 모의투자를 시작할 수 없습니다.',
+    recordGapNotice: '투자 안내 방식에서는 앱이 계좌를 읽지 못합니다. 기록하지 않은 매매는 앱이 알 수 없습니다.',
     honestyText:
         '규칙을 지켰을 때의 기대치는 전 계좌 세후 10.2% 안팎(최악 9.7%)입니다. '
         '과거 자료로 계산한 결과(세금 전)는 규칙대로 했을 때 연 11.13% · 최대 낙폭 −12.60%, '

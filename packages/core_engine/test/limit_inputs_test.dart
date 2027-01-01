@@ -67,6 +67,39 @@ class _Facts implements LimitLedgerFactsSource {
 }
 
 void main() {
+  group('🆕 R493 afterSelling — 파는 안내를 따른 뒤의 모습', () {
+    test('🔴 현금이 없을 때 «팔아서 사라»의 사는 쪽이 비중 한도(1배)를 넘지 않는다 · 총자산과 손익은 그대로', () {
+      final LimitInputs now = _inputs(cash: '0');
+      final OrderIntentDraft buy = draftOf(quantity: 2, price: '2000');
+      expect(limitStateOf(now, buy).leverageAfter, greaterThan(1));
+      final LimitInputs then = now.afterSelling(const <String, int>{
+        '999990': 4,
+      });
+      final LimitState s = limitStateOf(then, buy);
+      expect(s.leverageAfter, 1);
+      expect(s.totalEquity, limitStateOf(now, buy).totalEquity);
+      expect(s.dailyPnlPct, limitStateOf(now, buy).dailyPnlPct);
+      expect(then.cashKrw, _d('4000'));
+    });
+
+    test('가진 것보다 많이 팔지 않는다 · 안 가진 종목 · 빈 표는 그대로', () {
+      final LimitInputs now = _inputs();
+      expect(identical(now.afterSelling(const <String, int>{}), now), isTrue);
+      expect(
+        identical(now.afterSelling(const <String, int>{'229200': 3}), now),
+        isTrue,
+      );
+      final LimitInputs all = now.afterSelling(const <String, int>{
+        '999990': 99,
+      });
+      expect(all.cashKrw, _d('15000'));
+      expect(
+        limitStateOf(all, draftOf(quantity: 1, price: '2000')).totalEquity,
+        _d('28000'),
+      );
+    });
+  });
+
   group('limitStateOf', () {
     test('🔴 총자산 = 보유 × 현재가 + 현금 · 수량 0 종목은 현재가가 없어도 된다', () {
       final LimitState s = limitStateOf(

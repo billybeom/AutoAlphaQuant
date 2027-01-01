@@ -3,15 +3,18 @@
 // 🔵 잡는 것: ① 슬러그 핑 꼴 · `rid`(UUID 일 때만) · 🔴 `create` 없음 ② 200 만 성공 · 코드별 종류 · 재시도(망 · 429 · 5xx 만)
 //    ③ 키는 부를 때마다 금고에서 · 없으면 망에 안 간다 ④ 체크 읽기 = 🔴 uuid 를 담지 않는다 ⑤ pause · resume = 그때 다시
 //    찾는다 · 엔진 생존 체크 거절 · 읽기 전용 키 ⑥ 🔴 오류 · 문자열에 핑 키 · API 키 · uuid · 주소 0.
+//    ⑦ 🆕 R497 그만 기다린 시작 핑은 나가지 않는다(진짜 `IOClient` · 이 PC 안의 서버).
 // 🔴 시험 키 · uuid 는 이어 붙여 만든다(저장소에 키 꼴 리터럴 0).
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:core_engine/core_engine.dart';
 import 'package:core_engine/testing.dart';
 import 'package:data_sync/data_sync.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
@@ -231,6 +234,73 @@ void main() {
         ).startTimeout,
         const Duration(seconds: 3),
       );
+    });
+
+    test('🔴 🆕 R497(미결 731) — 그만 기다린 시작 핑은 나가지 않는다 — 끝 핑 뒤에 닿으면 바깥 감시가 «시작했는데 안 끝남»으로 읽는다', () async {
+      final List<String> arrived = <String>[];
+      final HttpServer server = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      server.listen((HttpRequest r) async {
+        arrived.add(r.uri.pathSegments.last);
+        await r.drain<void>();
+        await r.response.close();
+      });
+      // 시작 핑의 연결만 [slow] 가 풀릴 때까지 맺어지지 않는다 · 그 연결로 온 글자를 [late] 가 적는다(글자가 오거나 닫히면 끝).
+      final Completer<void> slow = Completer<void>();
+      final Completer<String> late = Completer<String>();
+      final ServerSocket lateServer = await ServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      lateServer.listen((Socket s) {
+        void end(String got) {
+          if (!late.isCompleted) late.complete(got);
+        }
+
+        s.listen(
+          (List<int> d) => end(latin1.decode(d)),
+          onDone: () => end(''),
+          onError: (_) => end(''),
+        );
+      });
+      int opened = 0;
+      final IOClient net = IOClient(
+        HttpClient()
+          ..connectionFactory = (Uri u, String? h, int? p) async {
+            final bool first = opened++ == 0;
+            Future<Socket> open() async {
+              if (first) await slow.future;
+              return Socket.connect(
+                InternetAddress.loopbackIPv4,
+                first ? lateServer.port : server.port,
+              );
+            }
+
+            return ConnectionTask.fromSocket(open(), () {});
+          },
+      );
+      addTearDown(() async {
+        net.close();
+        await server.close(force: true);
+        await lateServer.close();
+      });
+      final HealthchecksClient client = HealthchecksClient(
+        net,
+        MemorySecretVault(<String, String>{'healthchecks.ping_key': _pingKey}),
+        startTimeout: const Duration(milliseconds: 50),
+      );
+
+      final HealthchecksError e = await _fails(
+        client.ping(_slug, PingStatus.start, rid: _rid),
+      );
+      expect((e.kind, e.attempts), (HealthchecksErrorKind.network, 1));
+      await client.ping(_slug, PingStatus.success, rid: _rid);
+      expect(arrived, <String>[_slug]);
+
+      slow.complete(); // 이제야 망이 풀린다.
+      expect(await late.future.timeout(const Duration(seconds: 10)), isEmpty);
     });
 
     test('429 · 5xx · 망 실패 · 시간 초과 = 1 → 2초 기다려 두 번 더 · 끝내 실패면 시도 3', () async {

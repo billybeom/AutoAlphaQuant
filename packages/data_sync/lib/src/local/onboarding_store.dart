@@ -92,13 +92,12 @@ const Map<String, String> _rejectHeadline = <String, String>{
   SimOpeningCodes.notPositive: '가상 초기금은 0원보다 커야 합니다.',
   SimOpeningCodes.notWholeWon: '가상 초기금은 원 단위로 적어 주세요.',
   SimOpeningCodes.accountUnmapped: '전략의 계좌 대응이 비어 있어 가상 초기금을 나눌 수 없습니다.',
-  SimOpeningCodes.linesNotAllowed: '자동 매매 모의투자를 시작할 때는 금액만 적으면 됩니다.',
+  SimOpeningCodes.linesNotAllowed: '모의투자를 시작할 때는 금액만 적으면 됩니다.',
   SimOpeningCodes.wrongPurpose: '모의 시작 선언이 아닙니다.',
   SimOpeningCodes.alreadyDeclared:
       '가상 초기금은 이미 선언했습니다. 바꾸려면 모의 장부를 지우고 새로 시작해야 합니다.',
   SimOpeningCodes.notDeclared: '가상 초기금을 먼저 선언해 주세요.',
   SimOpeningCodes.choiceMissing: '운영 방식을 먼저 골라 주세요.',
-  SimOpeningCodes.advisoryNotReady: '투자 안내 모의 시작은 아직 준비되지 않았습니다.',
   SimOpeningCodes.tierBCardMissing: '계층 B 기준값이 정해지지 않아 모의 체험을 시작할 수 없습니다.',
   OnboardingResultCodes.choiceCommitted: '모의투자를 이미 시작했습니다. 이후 변경은 전환 절차에서 합니다.',
 };
@@ -160,7 +159,7 @@ final class SqliteOnboardingStore {
         return OnboardingOutcome.ok('운영 방식을 «${_modeLabel(mode)}»(으)로 골랐습니다.');
       });
 
-  /// 🔴 X6-5 ⓑ — 가상 초기금 선언(자동 매매 · `simInternal`) — 개시 결정 1행 + 계좌별 입금 행(한 트랜잭션).
+  /// 🔴 X6-5 ⓑ — 가상 초기금 선언(`simInternal` · 🆕 R493 두 운영 방식 모두) — 개시 결정 1행 + 계좌별 입금 행(한 트랜잭션).
   ///
   /// [accountByStrategy] = 주문 초안과 같은 대응(`DraftConfig.accountByStrategy`) · [configHash] = 지금 설정의 해시.
   OnboardingOutcome declareSimOpening(
@@ -177,9 +176,6 @@ final class SqliteOnboardingStore {
       final OnboardingChoice? c = choice();
       if (c == null) return _no(SimOpeningCodes.choiceMissing);
       if (c.committed) return _no(OnboardingResultCodes.choiceCommitted);
-      if (c.operatingMode == OperatingMode.advisory) {
-        return _no(SimOpeningCodes.advisoryNotReady);
-      }
       if (openingDecisionId() != null) {
         return _no(SimOpeningCodes.alreadyDeclared);
       }
@@ -236,9 +232,6 @@ final class SqliteOnboardingStore {
         final OnboardingChoice? c = choice();
         if (c == null) return _no(SimOpeningCodes.choiceMissing);
         if (c.committed) return _no(OnboardingResultCodes.choiceCommitted);
-        if (c.operatingMode == OperatingMode.advisory) {
-          return _no(SimOpeningCodes.advisoryNotReady);
-        }
         final String? decision = openingDecisionId();
         if (decision == null) return _no(SimOpeningCodes.notDeclared);
         final String? gate = simTrialStartReject(card: card);
@@ -279,10 +272,14 @@ final class SqliteOnboardingStore {
         if (_db.updatedRows != 1) {
           throw StateError('온보딩 선택 행을 커밋하지 못했다');
         }
-        return const OnboardingOutcome.ok(
-          '모의투자를 시작했습니다. 첫 주문은 다음 정기 리밸런싱(매달 마지막 거래일의 다음 거래일 08:00)부터 '
-          '나갑니다. 그때까지 가상 초기금은 현금으로 둡니다.',
-        );
+        return OnboardingOutcome.ok(switch (c.operatingMode) {
+          OperatingMode.autoTrade =>
+            '모의투자를 시작했습니다. 첫 주문은 다음 정기 리밸런싱(매달 마지막 거래일의 다음 거래일 08:00)부터 '
+                '나갑니다. 그때까지 가상 초기금은 현금으로 둡니다.',
+          OperatingMode.advisory =>
+            '모의투자를 시작했습니다. 첫 안내는 매달 첫 거래일 09:10 무렵에 나옵니다. '
+                '그때까지 가상 초기금은 현금으로 둡니다.',
+        });
       });
     } on SqliteException {
       return const OnboardingOutcome.no(

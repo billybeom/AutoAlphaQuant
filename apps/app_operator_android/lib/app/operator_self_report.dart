@@ -34,6 +34,7 @@ import 'package:core_engine/core_engine.dart'
         SelfReportWireResult,
         SimOpeningCommand,
         kP0sMappedStrategies,
+        ledgerCheckModeOf,
         maskedLedgerDiffRowOf,
         selfAuditOpenDiffAccountsOf,
         selfReportAccountsOf,
@@ -188,7 +189,7 @@ class OperatorSelfReport {
     SelfReportStartVerdict verdict = selfReportStartOf(
       yyyyMm: m,
       accountAlias: alias,
-      operatingMode: v.flags.operatingMode,
+      operatingMode: ledgerCheckModeOf(v.flags.runMode, v.flags.operatingMode),
       accountByStrategy: _accounts(),
       openDiffAccounts: _openDiffAccounts(v),
       trustedNowUtc: trusted,
@@ -391,7 +392,7 @@ class OperatorSelfReport {
           : outcome(SelfReportOutcome.outsideSession);
     }
     final OperatingMode mode = v.flags.operatingMode;
-    if (mode != OperatingMode.advisory) {
+    if (ledgerCheckModeOf(v.flags.runMode, mode) != OperatingMode.advisory) {
       return outcome(SelfReportOutcome.operatingModeMismatch);
     }
     final P0sHumanDecision? human = _rt.humanDecision;
@@ -512,7 +513,10 @@ class OperatorSelfReport {
   /// 🆕 E11q-q6c(R240) — 실사 예정 · 기한 표식 · 알림을 맞춘다(신뢰 시각 · 운영 방식 · 계좌 차례 = 엔진 판정).
   void refreshSelfAudit(OperatorView v, DateTime trustedNowUtc) =>
       SqliteLedgerTrustSource(v.db, clock: _rt.clock).refreshSelfAuditFor(
-        operatingMode: v.flags.operatingMode,
+        operatingMode: ledgerCheckModeOf(
+          v.flags.runMode,
+          v.flags.operatingMode,
+        ),
         accounts: selfReportAccountsOf(_accounts()),
         trustedNowUtc: trustedNowUtc,
         kr: _rt.calendars.kr,
@@ -525,7 +529,8 @@ class OperatorSelfReport {
       v.db,
       clock: _rt.clock,
     );
-    if (v.flags.operatingMode != OperatingMode.advisory) {
+    if (ledgerCheckModeOf(v.flags.runMode, v.flags.operatingMode) !=
+        OperatingMode.advisory) {
       return src.reconBadge(hasBody: hasBody);
     }
     return src.selfAuditBadge(
