@@ -23,7 +23,8 @@ import 'package:core_engine/core_engine.dart'
         TargetSource,
         TaxAccountType,
         kResumeAlertSource,
-        limitStateOf;
+        limitStateOf,
+        watchdogCheckName;
 import 'package:data_sync/data_sync.dart'
     show
         MonthlyRebalanceJob,
@@ -40,7 +41,7 @@ import 'package:data_sync/data_sync.dart'
         StoredPlanTargetSource,
         cashBeforeFirstOrder;
 import 'package:domain_contracts/domain_contracts.dart'
-    show OperatingMode, RunMode, TradeDate;
+    show AlertCodes, OperatingMode, RunMode, TradeDate;
 import 'package:trading_runtime/trading_runtime.dart'
     show
         JobBody,
@@ -213,7 +214,15 @@ KrOrderJobs orderJobsOf(
     ),
     targets: CompositeTargetSource(<TargetSource>[
       StoredPlanTargetSource(c.db),
-      SeasonalTargetSource(c.db, ledger: ledger),
+      SeasonalTargetSource(
+        c.db,
+        ledger: ledger,
+        // 🆕 R504(미결 624) — 계절 셈이 깨지면 그 몫만 빼고 나머지 주문은 낸다. 빠진 것은 이 알림이 말한다(못 적으면 그 회차 실패).
+        onBroken: (Object _) => c.alerts.emit(
+          watchdogCheckName(c.runMode, c.operatingMode, 'kr_order'),
+          const <String>{AlertCodes.plannedOrdersMissed},
+        ),
+      ),
     ]),
     quotes: KisDraftQuotes(price),
     collectLimitInputs: limits.inputsFor,

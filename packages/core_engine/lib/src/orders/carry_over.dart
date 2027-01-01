@@ -361,7 +361,7 @@ Future<Map<String, Decimal?>> cancelledSellsOf(
 /// 오늘의 계절 분할 몫 — 원장 진행을 `splitDay` 에 넣는다(R39 T4).
 ///
 /// 🟡 «앞날 계획»은 실제 낸 수량이다(예수금 축소로 줄면 앞이 덜 무거워진다 — 마지막 날이 메운다).
-/// 🔴 앞날 낸 수량이 목표를 넘으면 `splitDay` 의 ArgumentError(원장이 틀렸다).
+/// 🆕 R504 — 앞날에 낸 · 산 것이 목표를 넘어도(축소 진입 · 안내보다 많이 산 날) 남은 몫만 낸다(`splitDay`).
 Future<SplitDay> seasonalShareToday(
   CarryLedger ledger, {
   required String logicalDecisionId,

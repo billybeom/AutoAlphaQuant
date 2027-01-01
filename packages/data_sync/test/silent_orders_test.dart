@@ -1,5 +1,6 @@
 // 🆕 R452(01 §8 미결 583 ⓑ · 616 · 618) — 계획한 주문이 말없이 그달에 빠지는 자리: 달 끝까지 못 나간 대상 · 다시 낸 날 못 산 몫의 값 ·
-// 앱이 취소하지 않았는데 «취소됨»으로 끝난 주문. 모두 `PLANNED_ORDERS_MISSED` 한 번이고, 다시 내지 않는다.
+// 앱이 취소하지 않았는데 «취소됨»으로 끝난 주문 · 🆕 R504(630 · 567 ⓒ) 계절 매수 창이 끝나도록 못 낸 몫. 모두 `PLANNED_ORDERS_MISSED` 한
+// 번이고, 다시 내지 않는다.
 
 import 'dart:convert';
 import 'dart:io';
@@ -74,7 +75,9 @@ void main() {
       ledger: ledger,
       brokers: <String, AccountBroker>{'general': general},
       accountByStrategy: const <String, String>{
+        P0sStrategyIds.sleeveA: 'general',
         P0sStrategyIds.sleeveC: 'general',
+        P0sStrategyIds.pot: 'general',
       },
       fillCosts: const FillCostRates(commissionRate: 0, sellTaxRate: 0),
       lease: FakeLeaseGate(),
@@ -332,6 +335,413 @@ void main() {
         await at(_expires, '07:00', op: OperatingMode.advisory),
         isNot(contains(AlertCodes.plannedOrdersMissed)),
       );
+    });
+  });
+
+  group('🔴 R504 — 계절 매수 창이 끝나도록 못 낸 몫은 말한다(미결 630 · 567 ⓒ)', () {
+    // 10월 창 = 10-28 · 29 · 30(마지막 날) · 다음 세션 = 11-02.
+    const List<String> days = <String>[
+      '2026-10-28',
+      '2026-10-29',
+      '2026-10-30',
+    ];
+    const String entry = 'SEAS-A-IN-2026-10-30';
+    const String kosdaq = '229200';
+    const String parked = '133690';
+
+    /// 계절 판정 하나 — [state] = 남은 일의 상태(null = 그 행이 없다) · [from] = 그 상태로 옮기기 앞의 상태.
+    void judged({
+      String outcome = 'enter',
+      String? side = 'BUY',
+      int shares = 200,
+      bool pot = false,
+      bool late = false,
+      String? state = 'PLANNED',
+      String? verdict,
+      String? from,
+    }) {
+      final String id = side == 'SELL' ? 'SEAS-A-OUT-2026-10-30' : entry;
+      final String trigger = jsonEncode(<String, Object?>{
+        'outcome': outcome,
+        'anchor': days.last,
+        'execution_days': days,
+        'a_symbol': kosdaq,
+        'side': side,
+        'target_shares': shares,
+        'liquidate_pot': pot,
+        if (late) 'late': true,
+      });
+      db.execute(
+        'INSERT INTO rebalance_event(event_id, trade_date, mode, kind, decision_id, trigger_snapshot, weights_before, '
+        "weights_after, config_hash, created_at) VALUES ('E', ?, 'LIVE', 'SEASONAL', ?, ?, '[]', '[]', 'c', 'x')",
+        <Object?>[days.first, id, trigger],
+      );
+      if (state == null) return;
+      inLedgerTransaction(
+        db,
+        () => registerPlannedWork(
+          db,
+          kind: ResumeWorkKinds.seasonalWindow,
+          decisionId: id,
+          dueBy: TradeDate(days.last),
+          oneLine: '계절',
+          payloadJson: trigger,
+          createdAtUtc: '2026-10-27T23:00:00.000Z',
+        ),
+      );
+      db.execute(
+        'UPDATE planned_work SET state = ?, verdict_code = ? WHERE decision_id = ?',
+        <Object?>[state, verdict, id],
+      );
+      if (from == null) return;
+      db.execute(
+        'INSERT INTO planned_work_transition(transition_id, work_id, from_state, to_state, occurred_at) '
+        "VALUES ('T', ?, ?, ?, 'x')",
+        <Object?>[plannedWorkIdOf(id), from, state],
+      );
+    }
+
+    /// [day] 에 [quantity]주를 내고 [filled]주가 체결된 계절 매수.
+    void leg(
+      String day,
+      int quantity, {
+      int? filled,
+      String? status,
+      String updated = '2026-10-30T06:45:09.000Z',
+    }) {
+      final int done = filled ?? quantity;
+      intent(
+        day,
+        day: day,
+        symbol: kosdaq,
+        logical: entry,
+        strategy: P0sStrategyIds.sleeveA,
+        type: day == days.last ? 'MARKET' : 'LIMIT',
+        status: status ?? (done == quantity ? 'FILLED' : 'EXPIRED'),
+        updated: updated,
+      );
+      db
+        ..execute(
+          'UPDATE order_intents SET quantity = ? WHERE intent_id = ?',
+          <Object?>[quantity, day],
+        )
+        ..execute(
+          'INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status, filled_qty, remaining_qty, raw_response) '
+          "VALUES (?, ?, 'x', 'x', ?, ?, ?)",
+          <Object?>[
+            '$day:1',
+            day,
+            done,
+            quantity - done,
+            recordedFillJson(
+              DailyFillRow(
+                orderDate: TradeDate(day),
+                odno: '1',
+                isCancelRow: false,
+                symbol: kosdaq,
+                side: OrderSide.buy,
+                orderQty: quantity,
+                orderPrice: Decimal.fromInt(10050),
+                cumFilledQty: done,
+                cumFilledAmount: Decimal.fromInt(done * 10000),
+                remainingQty: quantity - done,
+              ),
+              clock.now,
+            ),
+          ],
+        );
+    }
+
+    /// 재개를 앞세운 주문 잡이 [day] 의 [kst] 에 돌았다.
+    Future<void> ran(
+      String job,
+      String day,
+      String kst, [
+      JobRunStatus status = JobRunStatus.success,
+    ]) {
+      final DateTime start = DateTime.parse('${day}T$kst:05Z')
+          .subtract(const Duration(hours: 9));
+      return SqliteJobRunLog(db).record(
+        JobRunEntry(
+          rid: '$job-$day-$kst',
+          checkName: 'live-auto-$job',
+          sessionDay: TradeDate(day),
+          startedAtUtc: start,
+          finishedAtUtc: start.add(const Duration(seconds: 20)),
+          status: status,
+        ),
+      );
+    }
+
+    void park(int quantity) => db.execute(
+      'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+      "VALUES ('KR', ?, ?, ?, 1, '2026-05-04', 'x')",
+      <Object?>[parked, P0sStrategyIds.pot, quantity],
+    );
+
+    setUp(() {
+      for (final String day in <String>[
+        '2026-10-28',
+        '2026-10-29',
+        '2026-10-30',
+      ]) {
+        db.execute(
+          'INSERT INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+          "VALUES (?, 'KR', ?, 1, 1, 1, 1, 10000, 1)",
+          <Object?>[day, kosdaq],
+        );
+      }
+    });
+
+    test('🔴 마지막 날 몫이 안 나갔으면 그날 마감 때 한 번 — 그 앞은 조용하고, 말한 뒤로도 조용하다', () async {
+      judged();
+      leg(days[0], 67);
+      leg(days[1], 67);
+      expect(await at(days[1], '15:45'), isEmpty);
+      expect(await at(days[2], '10:30'), isEmpty); // 아직 낼 수 있다.
+      expect(await at(days[2], '15:45', tell: false), missed);
+      // 알리기 전에 죽었으면 다시 말한다.
+      expect(await at('2026-11-02', '07:00'), missed);
+      expect(await at('2026-11-02', '09:10'), isEmpty);
+      expect(await at('2026-12-01', '09:10'), isEmpty);
+    });
+
+    test('사흘 다 냈으면 조용하다 — 마지막 날 몫이 아직 열려 있어도 · 돈을 묻지도 않는다', () async {
+      judged();
+      leg(days[0], 67);
+      leg(days[1], 67, filled: 60);
+      leg(days[2], 73, filled: 0, status: 'SUBMITTED');
+      expect(await at(days[2], '15:45'), isEmpty);
+      db
+        ..execute("UPDATE order_intents SET status = 'FILLED'")
+        ..execute(
+          'UPDATE broker_orders SET filled_qty = 73, remaining_qty = 0 WHERE intent_id = ?',
+          <Object?>[days[2]],
+        );
+      expect(await at('2026-11-02', '07:00'), isEmpty);
+      expect(general.asked, 0);
+    });
+
+    test('돈이 모자라 줄여 낸 마지막 날 몫은 «낸 것»이다(LF10)', () async {
+      judged();
+      leg(days[0], 67);
+      leg(days[1], 67);
+      leg(days[2], 10);
+      expect(await at(days[2], '15:45'), isEmpty);
+      expect(await at('2026-11-02', '07:00'), isEmpty);
+    });
+
+    test('🔴 마지막 날 시장가가 덜 체결된 채 마감됐으면 다음 거래일 아침에 한 번', () async {
+      judged(state: 'DONE');
+      leg(days[0], 67);
+      leg(days[1], 67);
+      leg(days[2], 66, filled: 50);
+      await ran('kr_order_close', days[2], '15:45');
+      // 남은 몫 = 목표 200 − 사흘의 체결 184.
+      final List<(OrderTarget, DateTime)> left = (await unissuedSeasonalTargets(
+        db,
+        ledger,
+        nowUtc: DateTime.utc(2026, 11, 1, 22),
+        closesAt: (TradeDate d) => DateTime.parse('${d.yyyyMmDd}T06:00:00Z'),
+      ))!.left;
+      expect((left.single.$1.sizing as ShareSizing).shares, 16);
+      expect(left.single.$2, DateTime.utc(2026, 10, 30, 6, 45, 9));
+      expect(await at('2026-11-02', '07:00'), missed);
+      expect(await at('2026-11-02', '09:10'), isEmpty);
+    });
+
+    for (final (int filled, bool told) in <(int, bool)>[
+      (20, true),
+      (50, false),
+      (67, false),
+    ]) {
+      test(
+        '축소 진입이면 절반(100주)이 목표다 — 날마다 $filled주 체결 = ${told ? '말한다' : '조용하다'}',
+        () async {
+          judged(state: 'REEVALUATED', verdict: 'EXECUTED_AS_REEVALUATED');
+          db.execute(
+            'INSERT INTO decision_log(decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, '
+            "config_hash, parent_decision_id) VALUES ('D', 'x', ?, 'LIVE', 'ENTRY', 'P0S_A', 'r', 'HUMAN_REDUCED', 'c', ?)",
+            <Object?>[days[1], entry],
+          );
+          leg(days[0], 67, filled: filled);
+          leg(days[1], 67, filled: filled);
+          expect(await at(days[2], '15:45'), told ? missed : isEmpty);
+        },
+      );
+    }
+
+    for (final (String? state, String? verdict, String? from, bool told)
+        in <(String?, String?, String?, bool)>[
+          ('PLANNED', null, null, true),
+          ('EXPIRED', 'EXPIRED', 'PLANNED', true),
+          ('REEVALUATED', 'EXECUTED_AS_REEVALUATED', 'BLOCKED', true),
+          (null, null, null, true),
+          // 사람에게 물었는데 고르지 않았다 · 건너뛰기를 골랐다 = 사람이 안다.
+          ('BLOCKED', 'BLOCKED', 'PLANNED', false),
+          ('EXPIRED', 'EXPIRED', 'BLOCKED', false),
+          ('SUPERSEDED', 'SUPERSEDED', 'BLOCKED', false),
+          ('REEVALUATED', 'SUPERSEDED', 'PLANNED', false),
+        ]) {
+      test(
+        '진입의 상태 $state · $verdict ← $from = ${told ? '말한다' : '조용하다'}',
+        () async {
+          judged(state: state, verdict: verdict, from: from);
+          final Set<String> alerts = await at(days[2], '15:45');
+          expect(alerts.containsAll(missed), told, reason: '$alerts');
+        },
+      );
+    }
+
+    test('🔴 한 주도 못 살 돈이면 조용하고(LF10), 그렇게 본 뒤에 들어온 돈으로 뒤늦게 울리지 않는다', () async {
+      judged();
+      general.cashKrw = Decimal.fromInt(10061);
+      expect(await at(days[2], '15:45'), isEmpty);
+      await ran('kr_order_close', days[2], '15:45');
+      general.cashKrw = Decimal.fromInt(900000);
+      general.asked = 0;
+      expect(await at('2026-11-02', '07:00'), isEmpty);
+      expect(await at('2026-11-25', '09:10'), isEmpty);
+      expect(general.asked, 0);
+    });
+
+    test(
+      '🔴 폰이 꺼져 며칠 뒤에 봐도 한 번은 말한다 — 창 안에서 돈 회차 · 실패한 회차는 «본 것»이 아니다',
+      () async {
+        judged();
+        await ran('kr_order_close', days[1], '15:45');
+        await ran('kr_order_close', days[2], '15:45', JobRunStatus.failed);
+        expect(await at('2026-11-04', '09:10'), containsAll(missed));
+        expect(await at('2026-11-04', '15:45'), isEmpty);
+      },
+    );
+
+    test('마지막 날 몫이 같은 종목의 다른 주문과 합쳐 나갔으면 «낸 것»이다 · 다른 결정의 주문은 아니다', () async {
+      const String merged = 'B-REBAL-2026-09-30+$entry';
+      for (final (String logical, String status, bool told)
+          in <(String, String, bool)>[
+            (merged, 'FILLED', false),
+            // 덜 체결된 채 마감됐다 — 계절이 섞인 주문은 이월하지 않는다.
+            (merged, 'EXPIRED', true),
+            ('B-REBAL-2026-09-30', 'FILLED', true),
+          ]) {
+        db
+          ..execute('DELETE FROM order_intents')
+          ..execute('DELETE FROM planned_work_transition')
+          ..execute('DELETE FROM planned_work')
+          ..execute('DELETE FROM rebalance_event');
+        judged();
+        intent(
+          'x',
+          day: days[2],
+          symbol: kosdaq,
+          logical: logical,
+          strategy: P0sStrategyIds.sleeveA,
+          type: 'MARKET',
+          status: status,
+          updated: '2026-10-30T06:45:09.000Z',
+        );
+        expect(
+          await at('2026-11-02', '07:00', tell: false),
+          told ? missed : isEmpty,
+          reason: '$logical $status',
+        );
+      }
+    });
+
+    test('🔴 늦게 봐도 돈은 마지막 날의 기준가로 센다', () async {
+      judged();
+      // 그 뒤로 값이 백 배가 됐다 → 오늘 값으로 세면 «한 주도 못 산다»가 되어 말없이 넘어간다.
+      db.execute(
+        'INSERT INTO daily_prices(trade_date, market, symbol, open, high, low, close, close_unadj, volume) '
+        "VALUES ('2026-11-03', 'KR', ?, 1, 1, 1, 1, 1000000, 1)",
+        <Object?>[kosdaq],
+      );
+      expect(await at('2026-11-04', '09:10'), containsAll(missed));
+    });
+
+    test('🔴 판정 기록이 깨져 있어도 재개는 끝까지 돈다 — 그날의 다른 주문을 멈추지 않는다', () async {
+      judged();
+      db.execute(
+        "UPDATE rebalance_event SET trigger_snapshot = json_remove(trigger_snapshot, '\$.outcome')",
+      );
+      expect(await at(days[2], '15:45'), isEmpty);
+    });
+
+    test('🔴 다 못 판 계절 청산은 여기서 말하지 않는다 — 다음 거래일에 이어 판다(R434)', () async {
+      judged(outcome: 'exit', side: 'SELL', shares: 30);
+      db.execute(
+        'INSERT INTO positions (market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
+        "VALUES ('KR', ?, ?, 30, 1, '2026-05-04', 'x')",
+        <Object?>[kosdaq, P0sStrategyIds.sleeveA],
+      );
+      expect(await at(days[2], '15:45'), isEmpty);
+      expect(
+        await at('2026-11-02', '07:00'),
+        isNot(contains(AlertCodes.plannedOrdersMissed)),
+      );
+    });
+
+    group('임시 보유(POT)를 파는 주문은 첫날 한 번뿐이다', () {
+      // A 몫은 사흘 다 냈다.
+      void allBought() {
+        leg(days[0], 67);
+        leg(days[1], 67);
+        leg(days[2], 66);
+      }
+
+      void sold(String status) => intent(
+        'pot',
+        day: days[0],
+        symbol: parked,
+        side: 'SELL',
+        logical: 'POT-LIQ-2026-10-30',
+        strategy: P0sStrategyIds.pot,
+        status: status,
+      );
+
+      test('🔴 내지 못하고 아직 들고 있으면 말한다', () async {
+        judged(pot: true);
+        allBought();
+        park(4);
+        expect(await at(days[2], '15:45'), missed);
+      });
+
+      for (final (String what, int held, String? status)
+          in <(String, int, String?)>[
+            ('팔았다', 0, 'FILLED'),
+            ('냈는데 거부됐다 = 그때 말했다', 4, 'REJECTED'),
+            ('들고 있는 것이 없다', 0, null),
+          ]) {
+        test('$what = 조용하다', () async {
+          judged(pot: true);
+          allBought();
+          park(held);
+          if (status != null) sold(status);
+          expect(await at(days[2], '15:45'), isEmpty);
+        });
+      }
+
+      test('사지 않는 해(차단기)도 POT 는 판다 → 못 냈으면 말한다', () async {
+        judged(
+          outcome: 'breakerSkip',
+          side: null,
+          shares: 0,
+          pot: true,
+          state: null,
+        );
+        park(4);
+        expect(await at(days[2], '15:45'), missed);
+      });
+
+      test('늦게 한 진입을 사람이 고르지 않았으면 POT 도 팔 차례가 아니다', () async {
+        judged(pot: true, late: true, state: 'BLOCKED', verdict: 'BLOCKED');
+        park(4);
+        expect(
+          await at(days[2], '15:45'),
+          isNot(contains(AlertCodes.plannedOrdersMissed)),
+        );
+      });
     });
   });
 

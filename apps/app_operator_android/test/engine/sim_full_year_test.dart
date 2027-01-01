@@ -129,6 +129,9 @@ class _Market implements DailyQuoteFeed {
   /// 그날 그 종목에 곱하는 값(1 = 평온).
   double Function(String symbol, String day) shape = (_, _) => 1;
 
+  /// 참이면 그 종목이 거래정지다(KST 시각 · 종목) — 낼 값이 없어 주문이 나가지 않는다. 다른 종목은 그대로다.
+  bool Function(DateTime kst, String symbol) halted = (_, _) => false;
+
   /// 매크로 값 — null = 평온한 값.
   double? Function(String series, String day) macro = (_, _) => null;
 
@@ -219,7 +222,7 @@ class _Market implements DailyQuoteFeed {
       tickSize: Decimal.fromInt(5),
       upperLimit: won(c * 1.3),
       lowerLimit: won(c * 0.7),
-      halted: false,
+      halted: halted(_kst, code),
     );
   }
 
@@ -1009,6 +1012,68 @@ void main() {
     expect(perDay(p, 'SELL'), <String, int>{...twoDays, '2027-04-30': 10});
     expect(p.work().first, 'SEASONAL_WINDOW DONE');
   }, timeout: _long);
+
+  test(
+    '🔴 R504 계절 A 진입이 어긋난 해 — 이틀 산 뒤 «축소 진입»(미결 624) · 마지막 날을 놓침(630)',
+    () async {
+      int missed(_Phone p) => p.count(
+        "alert_event WHERE code = '${AlertCodes.plannedOrdersMissed}'",
+      );
+      final _Phone on = await opened(kst(2027, 9, 28, 8, 40));
+      await on.alarmsUntil(kst(2027, 10, 28, 16, 0));
+      final int want = sharesWanted(on);
+      final Map<String, int> twoDays = perDay(on, 'BUY');
+      expect(twoDays.keys, <String>['2027-10-27', '2027-10-28']);
+      final int bought = twoDays.values.fold(0, (int a, int b) => a + b);
+      expect(bought, greaterThan(want ~/ 2));
+
+      // 둘째 날 저녁에 꺼져 하루 쉰 날이 됐다 → 마지막 날 아침 재개가 진입을 막고 묻는다.
+      for (final (String choice, int last) in <(String, int)>[
+        ('REDUCED', 0), // 절반(목표)보다 이미 많이 샀다 → 더 사지 않는다.
+        ('AS_IS', want - bought),
+      ]) {
+        final _Phone f = on.fork();
+        await f.offUntil(kst(2027, 10, 29, 7, 30));
+        expect(f.work().last, 'SEASONAL_WINDOW BLOCKED');
+        final SafetyActionResult picked = await OperatorSafetyActions(f.rt).run(
+          SafetyActionId.seasonalWindowChoice,
+          args: <String, String>{
+            'work_id': 'PW-SEAS-A-IN-2027-10-29',
+            'choice': choice,
+          },
+        );
+        expect(picked.level, UiLevel.ok, reason: picked.headline);
+        await f.alarmsUntil(kst(2027, 11, 3, 21, 0));
+        expect(f.failures(), isEmpty, reason: choice);
+        expect(perDay(f, 'BUY'), <String, int>{
+          ...twoDays,
+          if (last > 0) '2027-10-29': last,
+        }, reason: choice);
+        expect(missed(f), 0, reason: choice);
+        // 그달 월말 계획의 주문은 그대로 나갔다.
+        expect(f.orders("trade_date = '2027-11-01'"), isNotEmpty);
+      }
+
+      // 마지막 날에 못 샀다 — 폰이 낮에 꺼짐 · 켜져 있었는데 그 종목이 거래정지. 그해에 더 사지 않으므로 한 번 말한다.
+      await on.alarmsUntil(kst(2027, 10, 28, 21, 0));
+      final _Phone off = on.fork();
+      await off.offUntil(kst(2027, 10, 29, 18, 0));
+      final _Phone blank = on.fork();
+      blank.market.halted = (DateTime k, String s) =>
+          s == human.inputs.aSymbol && _iso(k) == '2027-10-29';
+      for (final _Phone f in <_Phone>[off, blank]) {
+        await f.alarmsUntil(kst(2027, 11, 3, 21, 0));
+        expect(f.failures(), isEmpty);
+        expect(perDay(f, 'BUY'), twoDays);
+        expect(missed(f), 1);
+      }
+      // 제대로 산 짝 = 조용하다.
+      await on.alarmsUntil(kst(2027, 11, 3, 21, 0));
+      expect(perDay(on, 'BUY').values.fold(0, (int a, int b) => a + b), want);
+      expect(missed(on), 0);
+    },
+    timeout: _long,
+  );
 
   test('한 주도 못 사는 대상이 있는 달 — 다 산 뒤 하루 꺼짐 · 하루 시세가 빔', () async {
     final _Phone off = await opened(kst(2027, 7, 29, 8, 40), cash: '1,000,000');

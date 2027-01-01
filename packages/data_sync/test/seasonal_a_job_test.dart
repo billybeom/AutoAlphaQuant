@@ -57,6 +57,9 @@ void _price(Database db, String symbol, String day, double c) => db.execute(
   <Object?>[day, symbol, c, c, c, c, c],
 );
 
+/// 셈이 깨질 일이 없는 시험 — 깨지면 떨어진다.
+Future<void> _unbroken(Object e) async => fail('계절 셈이 깨졌다: $e');
+
 void _position(Database db, String strategy, String symbol, int q) =>
     db.execute(
       'INSERT OR REPLACE INTO positions(market, symbol, strategy_id, quantity, avg_price, entry_date, updated_at) '
@@ -86,6 +89,36 @@ class _Progress implements CarryLedger {
     asked.add((logicalDecisionId, strategyId, symbol, before));
     return SplitProgress(planned: filled, filled: filled);
   }
+}
+
+/// 분할 진행을 물으면 [error] 를 던지는 원장.
+class _Throws extends _Progress {
+  _Throws(this.error);
+
+  final Object error;
+
+  @override
+  Future<SplitProgress> splitProgress(
+    String logicalDecisionId, {
+    required String strategyId,
+    required String symbol,
+    required TradeDate before,
+  }) => Future<SplitProgress>.error(error);
+}
+
+/// 그날의 다른 주문 하나.
+class _Fixed implements TargetSource {
+  @override
+  Future<List<OrderTarget>> targetsFor(TradeDate today) async => <OrderTarget>[
+    OrderTarget(
+      logicalDecisionId: 'B-REBAL-2025-09-30',
+      strategyId: 'P0S_B',
+      symbol: '133690',
+      side: OrderSide.buy,
+      sizing: const ShareSizing(1),
+      instrument: InstrumentKind.etf,
+    ),
+  ];
 }
 
 /// 부른 차례를 적고 [onKr] 로 원장을 채우는 가짜.
@@ -361,6 +394,7 @@ void main() {
         clock: _Clock(),
         kr: _kr,
       ),
+      onBroken: _unbroken,
     );
     Future<int> aLeg() async =>
         (await src.targetsFor(const TradeDate('2025-10-29')))
@@ -405,6 +439,7 @@ void main() {
           clock: _Clock(),
           kr: _kr,
         ),
+        onBroken: _unbroken,
       );
       Future<int> aShares() async {
         final OrderTarget a = (await src.targetsFor(
@@ -636,6 +671,7 @@ void main() {
           clock: _Clock(),
           kr: _kr,
         ),
+        onBroken: _unbroken,
       ).targetsFor(day))
         (
           t.logicalDecisionId,
@@ -1407,6 +1443,7 @@ void main() {
         clock: _Clock(),
         kr: _kr,
       ),
+      onBroken: _unbroken,
     );
 
     test('첫날 = POT 청산(전량 · POT 보유 종목마다) + A 몫 ⌈200 ÷ 3⌉ · 둘째 날 = A 몫만 · 마지막 날 = 시장가 · 집행일 밖 = 0', () async {
@@ -1446,6 +1483,146 @@ void main() {
         <Object?>[_a],
       );
       expect(await src().targetsFor(const TradeDate('2025-10-29')), isEmpty);
+    });
+
+    group('🔴 R504(미결 624 · 772 ⓑ) — 앞날이 어긋나도 셈이 깨지지 않는다', () {
+      // [day] 에 [quantity]주를 내고 [filled]주가 체결된 A 매수(주문 번호 있음).
+      void bought(String day, int quantity, int filled) {
+        db.execute(
+          'INSERT INTO order_intents(intent_id, idempotency_key, created_at, trade_date, market, account, strategy_id, '
+          "decision_id, symbol, side, order_type, quantity, status, config_hash, updated_at, mode) VALUES (?, ?, 'x', "
+          "?, 'KR', 'main', 'P0S_A', ?, ?, 'BUY', 'LIMIT', ?, ?, 'c', 'x', 'LIVE')",
+          <Object?>[
+            'a$day',
+            'ka$day',
+            day,
+            'SEAS-A-IN-2025-10-31@$day',
+            _a,
+            quantity,
+            filled == quantity ? 'FILLED' : 'EXPIRED',
+          ],
+        );
+        db.execute(
+          'INSERT INTO broker_orders(broker_order_no, intent_id, submitted_at, status, filled_qty, remaining_qty) '
+          "VALUES (?, ?, 'x', 'x', ?, ?)",
+          <Object?>['b$day', 'a$day', filled, quantity - filled],
+        );
+      }
+
+      void choseReduced() => db.execute(
+        'INSERT INTO decision_log(decision_id, created_at, trade_date, mode, kind, strategy_id, reason, reason_code, '
+        "config_hash, parent_decision_id) VALUES ('D-H1', 'x', '2025-10-30', 'LIVE', 'ENTRY', 'P0S_A', 'r', "
+        "'HUMAN_REDUCED', 'c', 'SEAS-A-IN-2025-10-31')",
+      );
+
+      Future<List<(int, bool)>> aLeg(String day) async => <(int, bool)>[
+        for (final OrderTarget t in await src().targetsFor(TradeDate(day)))
+          if (t.strategyId == 'P0S_A')
+            ((t.sizing as ShareSizing).shares, t.marketOrder),
+      ];
+
+      for (final (int filled, List<(int, bool)> last)
+          in <(int, List<(int, bool)>)>[
+            (67, const <(int, bool)>[]),
+            (20, const <(int, bool)>[(60, true)]),
+          ]) {
+        test(
+          '목표 200 · 67 + 67 을 낸 뒤 축소 진입(날마다 $filled주 체결) → 마지막 날 $last',
+          () async {
+            await enter();
+            bought('2025-10-29', 67, filled);
+            bought('2025-10-30', 67, filled);
+            choseReduced();
+            expect(await aLeg('2025-10-31'), last);
+          },
+        );
+      }
+
+      test('첫날 안내보다 많이(67 → 90) 샀다 → 둘째 날 · 셋째 날은 남은 110주를 나눈다', () async {
+        await enter();
+        bought('2025-10-29', 67, 90);
+        expect(await aLeg('2025-10-30'), <(int, bool)>[(55, false)]);
+        bought('2025-10-30', 55, 55);
+        expect(await aLeg('2025-10-31'), <(int, bool)>[(55, true)]);
+      });
+    });
+
+    group('🔴 R504 — 셈이 예상 밖의 값으로 깨지면 그 몫만 건너뛰고 알린다', () {
+      late List<Object> told;
+      setUp(() => told = <Object>[]);
+      SeasonalTargetSource broken(CarryLedger ledger) => SeasonalTargetSource(
+        db,
+        ledger: ledger,
+        onBroken: (Object e) async => told.add(e),
+      );
+      Future<List<String>> ids(TargetSource s, String day) async => <String>[
+        for (final OrderTarget t in await s.targetsFor(TradeDate(day)))
+          t.logicalDecisionId,
+      ];
+
+      test('진행 셈이 깨졌다 → A 몫만 빠지고 같은 날의 POT 청산 · 월말 계획은 그대로다', () async {
+        _position(db, 'P0S_POT', '133690', 4);
+        await enter();
+        final CompositeTargetSource all = CompositeTargetSource(<TargetSource>[
+          broken(_Throws(ArgumentError('예상 밖의 값'))),
+          StoredPlanTargetSource(db),
+          _Fixed(),
+        ]);
+        expect(await ids(all, '2025-10-29'), <String>[
+          'POT-LIQ-2025-10-31',
+          'B-REBAL-2025-09-30',
+        ]);
+        expect(told.single, isA<ArgumentError>());
+      });
+
+      test('판정 기록을 읽을 수 없다 → 아무것도 내지 않고 알린다', () async {
+        await enter();
+        db.execute(
+          "UPDATE rebalance_event SET trigger_snapshot = json_remove(trigger_snapshot, '\$.anchor')",
+        );
+        expect(await ids(broken(_Progress()), '2025-10-30'), isEmpty);
+        expect(told, hasLength(1));
+      });
+
+      test('다 못 판 청산을 잇는 셈이 깨져도 같다(R434)', () async {
+        _price(db, _a, '2026-04-27', 12000);
+        await job(held: const <LedgerHolding>[LedgerHolding('P0S_A', _a, 30)])
+            .run(const TradeDate('2026-04-28'));
+        db.execute(
+          "UPDATE planned_work SET state = 'REEVALUATED', verdict_code = 'EXECUTED_AS_REEVALUATED'",
+        );
+        expect(
+          await ids(broken(_Throws(StateError('셀 수 없다'))), '2026-05-04'),
+          isEmpty,
+        );
+        expect(told.single, isA<StateError>());
+      });
+
+      test('🔴 원장을 못 읽는 것은 종전처럼 던진다(그 회차 실패 → 다시 본다) · 알림 0', () async {
+        await enter();
+        await expectLater(
+          ids(
+            broken(
+              _Throws(SqliteException(extendedResultCode: 5, message: '잠김')),
+            ),
+            '2025-10-30',
+          ),
+          throwsA(isA<SqliteException>()),
+        );
+        expect(told, isEmpty);
+      });
+
+      test('🔴 알리지 못하면 던진다 — 말없이 빠지지 않는다', () async {
+        await enter();
+        await expectLater(
+          SeasonalTargetSource(
+            db,
+            ledger: _Throws(ArgumentError('예상 밖의 값')),
+            onBroken: (Object _) async => throw StateError('알림함 쓰기 실패'),
+          ).targetsFor(const TradeDate('2025-10-30')),
+          throwsStateError,
+        );
+      });
     });
 
     test('🔴 R417 — 그날 다른 대상과 합쳐 낸 몫(`A+B@그날`)도 뺀다(같은 날 다시 돌면 두 번 낸다) · 다른 날 · 다른 종목은 아니다', () async {
